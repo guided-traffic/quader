@@ -15,4 +15,6 @@ No host is bound to this repository yet. An administrator binds one in `endpoint
 {{else}}
 Name a model by the host your administrator bound to the repository (`endpoints.<name>.hostRoots` of the installation's values): `<host>/<namespace>/<model>:<tag>`.
 {{end}}
+A remote, or a virtual repository with a remote member, fetches a model it does not hold yet only on an endpoint with `cacheFill: true`. A further endpoint has `false` by default; its bound host then serves only what the repository already holds.
+
 Names compare without regard to case: `Team/Llama3.2` and `team/llama3.2` are one model.

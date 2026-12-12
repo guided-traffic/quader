@@ -6,12 +6,13 @@ Push and pull models with Ollama, cache the Ollama library and Hugging Face's GG
 |---|---|---|
 | Local | the models you push, each tag a model or a model list | by a host your operator binds to the repository: `ollama pull <host>/<namespace>/<model>:<tag>` |
 | Remote | the models of `registry.ollama.ai` or of Hugging Face's Ollama view, fetched when a client first asks | the same, by the remote's bound host |
+| Virtual | its members' models under one host: a tag from the first member that has it, a push into its deploy target | the same, by the virtual repository's bound host |
 
 A model is a package, each tag of it a version.
 
 ## Configure the client
 
-Ollama reads a registry only at the root of a host, the one a model's name starts with. A repository therefore answers Ollama on a host the installation binds to it (`endpoints.<name>.hostRoots` of the installation's values). **Set up client** names that host, or says that none is bound yet and shows no command.
+Ollama reads a registry only at the root of a host, the one a model's name starts with. A repository therefore answers Ollama on a host the installation binds to it (`endpoints.<name>.hostRoots` of the installation's values). **Set up client** names that host, or says that none is bound yet and shows no command. A remote, or a virtual repository with a remote member, fetches a model it does not hold yet only when that endpoint has `cacheFill: true`. A further endpoint has `false` by default; its host then serves only what is already stored.
 
 ![Set up client of an Ollama repository bound to a host: the server's key, the pull and the push](../shots/setup-ollama.light.png)
 

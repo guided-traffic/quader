@@ -636,7 +636,8 @@ port's `StoredFile`; the version's size, the model's and not the tag file's, by 
 [ollama-model.ts](../../../web/src/app/views/packages/ollama-model.ts) and the tab **Model** of
 [package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts), the words of
 [content-shape.ts](../../../web/src/app/views/repositories/content-shape.ts); unit `TestR_OLL_018_AModelsPageReadsItsConfigAndTextLayers`,
-`TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren`; web unit "An Ollama tag's page" of `package-version.spec.ts`; renders
+`TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren`; integration, the subtest R-OLL-018 of
+`TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` ([view_test.go](../../../test/integration/ollamalocal/view_test.go)); web unit "An Ollama tag's page" of `package-version.spec.ts`; renders
 `package-ollama-versions`, `package-version-ollama*`, `repository-ollama*`. A remote's tags are not listed on the package screens yet
 ([H-3210](#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)).
 
@@ -700,6 +701,9 @@ ollama push ollama.quader.example.com/team/llama3.2:3b
   question to the server, which resolves it.
 - **No bound host.** The screen says that Ollama reaches a repository only through a host bound to it, names the `host_roots` value an
   administrator adds, and shows no command.
+- **Cache fill on the host's endpoint.** A further endpoint has `cache_fill: false` by default (endpoints.md R-EP-019), so a remote, or
+  a virtual repository with a remote member, bound on it serves only what it already holds. The note of an unbound repository, the
+  guide and the manual say so in one line each and name `cacheFill: true` of the chart's endpoint for a host that should fill.
 - **No token.** Ollama sends none, so the screen offers none: its credential row says that Ollama signs with the server's key and links
   **User settings › Ollama keys**; its address is the bound host, as a Terraform repository's is.
 - A remote's screen also shows the remote's public key (R-OLL-011) in its details.

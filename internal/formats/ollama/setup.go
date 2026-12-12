@@ -17,11 +17,14 @@ const (
 
 // unboundNote is what the install snippet says of a repository the endpoint of the page binds to no host (R-OLL-019): Ollama reads a
 // registry only at the root of a host, the one a model's name starts with (Q-OLL-2), so there is no command to show; the note names the
-// value an administrator adds. Its lines are short: a window of the page is narrow.
+// value an administrator adds, and that a remote or a virtual repository with a remote member fills its cache only on an endpoint with
+// cacheFill: true, which a further endpoint is not by default (endpoints.md R-EP-019). Its lines are short: a window of the page is narrow.
 const unboundNote = `{{if not .BoundHost}}# No host is bound to this repository, and Ollama reads a registry only
 # at the root of a host. An administrator binds one in the installation's
 # values, endpoints.<name>.hostRoots:
 #   ollama.example.com: {{if .Repository}}{{.Repository}}{{else}}<project>/<repository>{{end}}
+# A remote, or a virtual repository with a remote member, fetches a model
+# it lacks only with cacheFill: true there (a further endpoint has false).
 {{end}}`
 
 // keyTemplate says where the Ollama server's public key lives, which the user registers once per server (R-OLL-019, R-UI-284): a private
