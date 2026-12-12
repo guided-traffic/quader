@@ -12,6 +12,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 func probePathsOf(p formats.Probe) []string {
@@ -114,6 +116,64 @@ func TestR_REPO_065_WhatAProbeOfOllamaIs(t *testing.T) {
 			t.Errorf("content %v, want %v", paths, want)
 		}
 	})
+}
+
+// remoteMemberResolver plans one remote member, which the caller may fill, for every path of a virtual repository.
+type remoteMemberResolver struct {
+	proceedResolver
+	member formats.RepoRef
+}
+
+func (r remoteMemberResolver) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
+	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: r.member, Tier: formats.TierRemote, MayFill: true}}}, nil
+}
+
+// TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository: the manifest of a tag by GET or HEAD through a virtual repository is a
+// probe, told to the host with the request of the remote member that answered it (the walk serves a member's answer through the member's
+// own handler, R-OLL-015), with the same files as on the remote; a blob and a tag no member holds are none. Milliseconds; bytes.
+func TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository(t *testing.T) {
+	const name = "team/llama"
+	cfg, layers := model("3b")
+	body := manifestOf(cfg, layers)
+	mem := &formattest.MemRemote{
+		Docs:      map[string][]byte{TagPath(name, "3b"): body},
+		Artifacts: map[string][]byte{ManifestPath(name, digest(body)): body, BlobPath(name, cfg.digest()): cfg.data},
+	}
+	member := repository.Repository{ID: "2", Name: qname.Repo{Project: "team", Key: "ollama-hub"}, Class: repository.Remote, Format: string(ID), Lifecycle: "active"}
+	h := formattest.NewHost(New(), formattest.HostOptions{
+		Class: formats.Virtual, RepoKey: "ollama", Remote: mem, Data: newTwin(),
+		Resolver: remoteMemberResolver{member: formats.RepoRef{ID: 2, Name: member.Name, Class: formats.Remote, Format: ID}},
+	})
+	bind(h)
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{member}, nil, 60)
+	files := []string{ManifestPath(name, digest(body)), BlobPath(name, cfg.digest()), BlobPath(name, layers[0].digest()), BlobPath(name, layers[1].digest())}
+	for _, tc := range []struct {
+		method, path string
+		code         int
+		files        []string // nil: no probe
+	}{
+		{http.MethodGet, "v2/team/llama/manifests/3b", http.StatusOK, files},
+		{http.MethodHead, "v2/team/llama/manifests/3b", http.StatusOK, files},
+		{http.MethodGet, "v2/team/llama/blobs/" + cfg.digest(), http.StatusOK, nil},
+		{http.MethodGet, "v2/team/llama/manifests/9b", http.StatusNotFound, nil},
+	} {
+		mem.Probes, mem.ProbedOn = nil, nil
+		resp, err := h.Serve(context.Background(), tc.method, tc.path, nil, false)
+		if err != nil {
+			t.Fatalf("%s %s: %v", tc.method, tc.path, err)
+		}
+		got, on := mem.ProbesSeen(), mem.ProbedOnSeen()
+		switch {
+		case resp.Code != tc.code:
+			t.Errorf("%s %s: %d, want %d", tc.method, tc.path, resp.Code, tc.code)
+		case tc.files == nil && len(got) != 0:
+			t.Errorf("%s %s (%d) is no probe and told the host of %+v", tc.method, tc.path, resp.Code, got)
+		case tc.files != nil && (len(got) != 1 || !reflect.DeepEqual(probePathsOf(got[0]), tc.files)):
+			t.Errorf("%s %s: %d, probes %+v, want the files %v", tc.method, tc.path, resp.Code, got, tc.files)
+		case tc.files != nil && (on[0].Name != member.Name || on[0].Class != formats.Remote):
+			t.Errorf("%s %s was told on %+v, want the remote member", tc.method, tc.path, on[0])
+		}
+	}
 }
 
 // probeUpstream reads the fake upstream's artifacts as a run's upstream reads them.

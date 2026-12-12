@@ -4,7 +4,8 @@ Status: L2 in work (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-
 build plan is [ollama-plan.md](../../projektplan/plans/ollama-plan.md)). Package OL-1 built the format's frame with the class `local` on
 2026-12-12, tested at the unit and kit tier; package OL-3 the class `remote` with its presets, its key, its catalogue and its probes, tested
 at the unit and kit tier and in the integration area `ollamaremote`; OL-2 the bound host with its handshake, the blob's `Location` and
-the integration area `ollamalocal`; the virtual class, the screens and the real client's tests follow.
+the integration area `ollamalocal`; OL-4 the class `virtual` and the integration area `ollamavirtual`; the screens and the real client's
+tests follow.
 Each requirement names the package that builds it.
 
 This page specifies how Quader serves Ollama: the format `ollama` with the classes `local`, `remote` and `virtual`; how an Ollama
@@ -77,11 +78,11 @@ Ollama's documentation at the commit above; [I] inferred; [NV] not verified.
 ### R-OLL-001 · The format `ollama`, its classes and where a client reaches a repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Built in part** (OL-1, OL-3, OL-2): [internal/formats/ollama](../../../internal/formats/ollama) registered by
-`internal/formats/all` with the classes `local` and `remote`, `ollama` among `FormatName`, `LocalFormatName` and `RemoteFormatName` of
-the API, the two presets, the default artifact limit, `DownloadUnitImage`, `NoSignatures`, no runtimes, no dependencies and no version
+Status: **Built in part** (OL-1, OL-3, OL-2, OL-4): [internal/formats/ollama](../../../internal/formats/ollama) registered by
+`internal/formats/all` with the classes `local`, `remote` and `virtual` (Q-OLL-18), `ollama` among `FormatName`, `LocalFormatName`,
+`RemoteFormatName` and `VirtualFormatName` of the API, the two presets, the default artifact limit, `DownloadUnitImage`, `NoSignatures`, no runtimes, no dependencies and no version
 line; `BoundRegistry` (OL-2) on the bound `/v2/` of OL-P1, integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`
-([bound_test.go](../../../test/integration/ollamalocal/bound_test.go)). The class `virtual` joins with OL-4 (Q-OLL-18).
+([bound_test.go](../../../test/integration/ollamalocal/bound_test.go)).
 
 Quader MUST offer the format `ollama` with the classes `local`, `remote` and `virtual` (Q-OLL-1, Q-OLL-4). Its client is Ollama (`ollama
 pull`, `ollama push`, and every program that asks an Ollama server to pull).
@@ -267,7 +268,7 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (2026-12-12, package OL-2) on OL-P1's bound `/v2/` and OL-P2's key and signed request: the format declares
 `BoundRegistry` in [format.go](../../../internal/formats/ollama/format.go); integration
 `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` ([bound_test.go](../../../test/integration/ollamalocal/bound_test.go)), whose
-client ([client_test.go](../../../test/integration/ollamalocal/client_test.go)) signs as `auth.Sign` signs.
+client ([test/ollamaclient](../../../test/ollamaclient/client.go)) signs as `auth.Sign` signs.
 
 ```mermaid
 sequenceDiagram
@@ -541,29 +542,52 @@ Acceptance criteria:
 ### R-OLL-015 · Virtual repository: resolution and pushes
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-4).
+Status: **Built** (2026-12-12, package OL-4): [virtual.go](../../../internal/formats/ollama/virtual.go), the write routes of
+[format.go](../../../internal/formats/ollama/format.go) with the classes `local` and `virtual`, the deploy target in
+[push.go](../../../internal/formats/ollama/push.go) and [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go); the
+shadowing probe of a remote member (Q-OLL-51); unit `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`,
+`TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest`, the kit's checks over the virtual adapter; integration
+`TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` ([virtual_test.go](../../../test/integration/ollamavirtual/virtual_test.go)).
+
+```mermaid
+flowchart LR
+  C[Ollama] -->|"pull / push"| V["host bound to the virtual repository"]
+  V -->|"tag: local members, then remote members"| L[local member]
+  V --> R[remote member]
+  V -->|"digest: locals, remotes' caches, remotes' upstreams"| L
+  V -->|"blob sessions, manifests"| D["deploy target (a local member)"]
+  R --> U[registry.ollama.ai / hf.co]
+```
 
 - A manifest by tag is answered by the first member in the order that has it (R-REPO's resolution; a refusal of a gate ends the walk,
   R-MAL-018); a manifest by digest and a blob by the first member that holds them, so a model's blobs come from the member that served
   its manifest when no member before it holds them.
 - Pushes go to the deploy target (R-REPO-021): blob sessions, mounts and manifests, as R-OCI-028 has them. Without a deploy target a
-  write is refused by the decision point (`DENIED`).
+  write is refused by the decision point (`DENIED`); on the bound host the token service grants no `push`, so Ollama's push ends with
+  `401 UNAUTHORIZED` naming the scope it lacks. A manifest whose blobs the deploy target lacks links them from the member that holds
+  them before it is checked, so `ollama push` of a model it pulled through the virtual repository sends only the manifest: its `HEAD` of
+  each blob is answered by the member (R-OCI-028's link step). The first version of a name is the shadowing check's (R-REPO-048), whose
+  probe of a remote member asks for the name's `latest` (Q-OLL-51).
 - One host bound to a virtual repository that holds a local repository and the remotes gives a team one address for every model it
   pulls and pushes (Q-OLL-4).
 - The `Location` of a blob names the virtual repository's URL; its grant is bound to the caller's credential and decided at use on the
   virtual repository.
+- A remote member fetches what it lacks only where the request's endpoint fills caches: a host bound on a further endpoint needs
+  `cache_fill: true` ([endpoints.md](../endpoints.md) R-EP-019), otherwise the member serves what it holds.
 
 Acceptance criteria:
 
 - Integration (`ollamavirtual`, OL-4): a model in the local member and another through the remote member are pulled through the virtual
-  repository's bound host; a push through it lands in the deploy target; without one it is refused.
+  repository's bound host, the GGUF's `Location` on that host; a push through it lands in the deploy target; a writer's push of a name
+  the remote serves is refused and a manager's is taken with the remote's blobs linked; without a deploy target a push is refused.
 
 ### R-OLL-016 · The upstream catalogue, probes and what one download is
 Priority: **P2** · Covers: quader-only
 
 Status: **Built** (OL-3): [catalogue.go](../../../internal/formats/ollama/catalogue.go), [held.go](../../../internal/formats/ollama/held.go),
 [probe.go](../../../internal/formats/ollama/probe.go), `OllamaDownloadVersions` of the data port; unit `TestR_OLL_016_TheLookupOfAName`,
-`TestR_REPO_065_WhatAProbeOfOllamaIs`, kit checks 22 and 28. The probe through a virtual repository joins with OL-4.
+`TestR_REPO_065_WhatAProbeOfOllamaIs`, kit checks 22 and 28; the probe through a virtual repository (OL-4)
+`TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`.
 
 - **Catalogue** (R-CUR-007, Q-OLL-13): the lookup by exact name; no search (`NoSearch`: "registry.ollama.ai and Hugging Face's Ollama
   view answer no search; enter a model's name, such as library/llama3.2"); no levels (`NoLevels`: a name names its namespace and its
@@ -1020,6 +1044,23 @@ fetched, would find nothing: no upstream lists tags (H-3114).
 
 **Choice:** (a). **Applied in the spec:** R-OLL-016.
 
+### Q-OLL-51 · The shadowing check asks a remote for the name's `latest`
+
+Status: **Decided by the development agent** on 2026-12-12, building OL-4 — selected from the options below; it stands until the owner
+objects.
+
+Context: the shadowing check of R-REPO-048 probes a remote member for the name's package document, `<name>/_tags`. No upstream answers a
+tags list (H-3114), so the format named no upstream address for it, and the engine read that as "not served": a writer could shadow every
+model of a remote, live from the first virtual repository.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The package document is the manifest of `latest` (chosen) | One request; the tag Ollama pulls when none is named, as the lookup of Q-OLL-30 asks | A model without `latest` is not seen (H-3214) |
+| (b) The tag being pushed | The very tag | The check is asked for a name, not a tag; a new tag of a served model would pass |
+| (c) Every first version undetermined, so only a holder of `manage` pushes it | Nothing passes unseen | A team's first push of every model of its own needs `manage` |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-015; `UpstreamRequest` of [remote.go](../../../internal/formats/ollama/remote.go).
+
 ## What this does not cover
 
 ### H-3110 · A Quader at a private address needs a proxy for `ollama pull`
@@ -1072,3 +1113,11 @@ Component: the tensor path's `POST ?digest=` (R-OLL-008). Subject: a user pushin
 takes no declared length at its start (`UploadSessions`), so the refusal comes at the first `PATCH` whose `Content-Length` crosses the
 bound, 413 before that body is read (R-STOR-117). What makes it real: the parts below the bound are sent and staged before the refusal,
 up to the bound's size in transfer and in the object store until the session is aborted or expires.
+
+### H-3214 · The shadowing check does not see a remote's model without `latest`
+
+Component: the shadowing check's probe of a remote member (R-OLL-015, Q-OLL-51). Subject: a writer without `manage` who pushes the first
+version of a name through a local repository that a virtual repository holds beside a remote. Live. The probe asks the upstream for the
+name's `latest` and reads nothing the remote stores under another tag: a model the upstream serves only under tags such as `8b` passes
+as not served, and the local tag then answers first in the virtual repository's order. What makes it real: an upstream model without
+`latest`; the Hub's GGUF view and the library's models have one.

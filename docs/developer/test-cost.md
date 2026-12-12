@@ -1962,3 +1962,16 @@ other sessions' runs at a load average of 30 to 48 on 20 cores) [V] unless marke
 What every format does with a model is tested once, in process (`TestR_OCI_047_…`); the e2e case shows only what Model Runner does
 differently on the wire, and `kit`, `modctl` and `oras` are proven by their fixtures. With 25 formats the case stays in the set `oci`,
 and no other format's leg loads `dmr`.
+
+## 32. What the Ollama virtual class adds (OL-4, 2026-12-12)
+
+The class `virtual` of the Ollama format and its integration area. Measured once on the development machine (`darwin/arm64`, beside other
+sessions' runs, load average about 25) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit and kit, `internal/formats/ollama` | the probe through a virtual repository; the shadowing probe's upstream request; the kit's checks over the virtual adapter | the package 0.26 to 0.34 s, the two tests under 0.01 s each | recorded manifests of `test/ollamastub` | none measurable |
+| Unit, `internal/formats/formattest` | check 5 may be skipped by a virtual adapter that merges no path of its format | 0.01 s | none | none measurable |
+| Integration, `ollamavirtual` (shard d) | one test of five cases: a push through the virtual repository lands in the deploy target and is pulled back; the GGUF's `Location` on its host, read in parts; a model of the remote's upstream pulled; the shadowing check refuses a writer and admits a manager, the blobs linked from the remote; no deploy target refuses a push | the test 3.1 s, the package 4.1 s with its stack's start (120 s at load 72) | a model of 1 KiB, one of 256 B, the stub's model of 128 B and text layers of bytes | shard d gains about 4 s |
+
+The area is the format's own: with 25 formats it stays one area of about 4 s, and no other format's leg or set gains anything [I].

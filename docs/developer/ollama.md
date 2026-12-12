@@ -20,6 +20,7 @@ what an `ollama` client needs. The format imports no sibling: it stands on the p
 | [view.go](../../internal/formats/ollama/view.go) | The package view: a tag is an unranked version, newest push first (Q-OLL-17) |
 | [setup.go](../../internal/formats/ollama/setup.go), [guide/](../../internal/formats/ollama/guide) | The client's snippets and guide; their words on the setup screen come with OL-5 |
 | [remote.go](../../internal/formats/ollama/remote.go), [remote_handlers.go](../../internal/formats/ollama/remote_handlers.go) | The remote adapter: the upstream request, the type of a fetched manifest (Q-OLL-12), the fill and its rows; the remote's reads of a tag, a digest and a blob (R-OLL-012, R-OLL-013) |
+| [virtual.go](../../internal/formats/ollama/virtual.go) | The virtual class (R-OLL-015): the walk over the members, a digest's three tiers, `writeRequest` (the deploy target), the link step of a manifest's blobs from the members |
 | [remotekey.go](../../internal/formats/ollama/remotekey.go) | The challenge's reader and the signed token request, only for a realm on the upstream's own host (R-OLL-011, ADR-401) |
 | [catalogue.go](../../internal/formats/ollama/catalogue.go), [held.go](../../internal/formats/ollama/held.go), [probe.go](../../internal/formats/ollama/probe.go) | The upstream catalogue by name (Q-OLL-13, Q-OLL-30), the tags a remote holds, the probes and the version canon (R-OLL-016) |
 | [rows/](../../internal/formats/ollama/rows/rows.go) | The values that cross the data port (leaf); [rows/remote.go](../../internal/formats/ollama/rows/remote.go) the key's wire form, fingerprint and signature |
@@ -97,6 +98,31 @@ The grant names the Ollama key, so revoking the key ends every part's read. By p
 credential each time, and a Bastion keeps answers by path. Links of a bound-registry format on its bound host are the host's `/v2/`
 (`protocolBase` in [host.go](../../internal/formathost/host.go)), so a push's session URLs stay where the registry token is accepted.
 
+## Through a virtual repository
+
+The format walks the members itself, as OCI does: a manifest by tag asks each member's own handler in order; a manifest by digest and a
+blob ask the local members, then the remote members' caches, then the upstreams of those the caller may fill. `Quader-Resolved-From`
+names the member that answered. A write resolves the deploy target (`writeRequest`) and keeps the addressed request for the session and
+every link, so a session URL and a blob's `Location` stay on the virtual repository's host and its grant is decided there.
+
+```mermaid
+sequenceDiagram
+    participant C as Ollama
+    participant V as Virtual (bound host)
+    participant L as Deploy target
+    participant R as Remote member
+    C->>V: HEAD /v2/<name>/blobs/<d>
+    V->>R: cached? (after the local members)
+    R-->>C: 200
+    C->>V: PUT /v2/<name>/manifests/<tag>
+    V->>L: link each blob the target lacks from the member that holds it
+    V->>V: shadowing check of a first version (probe: the name's latest)
+    V->>L: commit the manifest and the tag
+    V-->>C: 201
+```
+
+A remote member fills only where the endpoint has `cache_fill: true` (R-EP-019); the bound host in `ollamavirtual` sets it.
+
 ## Removal
 
 `LockRemoval` locks the package before the items go. A removed tag removes its version and, when no other tag names it, the manifest
@@ -116,8 +142,10 @@ manifest of the name names. A blob that a kept manifest names is refused with 40
 | [test/integration/ollamaremote](../../test/integration/ollamaremote) | integration against the stack and `test/ollamastub` in process | GGUFs of 128 bytes, text layers of bytes |
 
 | `TestR_OLL_007_ABlobsGetNamesTheURLItsPartsRead` | unit, a fake grant issuer, a local and a remote host | a blob of 31 B |
-| `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` | integration `ollamalocal`, one replica, the client of [client_test.go](../../test/integration/ollamalocal/client_test.go) | models of 3 KiB and 512 B; one blob of 5 MiB and 8 KiB for the session bound (R-OLL-010) |
+| `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` | integration `ollamalocal`, one replica, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | models of 3 KiB and 512 B; one blob of 5 MiB and 8 KiB for the session bound (R-OLL-010) |
 | `TestR_MAL_045_AnOllamaModelIsGatedByItsBlobs` | integration `ollamalocal`, the clamd stand-in and the model check in process | a GGUF of 2 KiB, the EICAR stand-in as template |
+| `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`, `TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest` | unit ([probe_test.go](../../internal/formats/ollama/probe_test.go), [virtual_test.go](../../internal/formats/ollama/virtual_test.go)) | recorded manifests of `test/ollamastub` |
+| `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` | integration `ollamavirtual`, one replica, `test/ollamastub` in process, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | a model of 1 KiB, one of 256 B, the stub's model of 128 B |
 
 The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 9 s (shard A), measured on
 a loaded machine. The e2e set comes with OL-6.

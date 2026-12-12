@@ -94,10 +94,13 @@ func serveStoredAt(ctx context.Context, rq *formats.Request, w http.ResponseWrit
 
 // handleManifestGet is GET and HEAD of a manifest by tag or by digest (R-OLL-003): the stored bytes with their type, whatever Accept
 // says, so that the digest Ollama computes of the body is the stored one. A tag or a digest outside the grammar names no manifest. A
-// remote repository answers from its upstream (remote_handlers.go).
+// remote repository answers from its upstream (remote_handlers.go), a virtual one from its members (virtual.go).
 func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.Repo.Class == formats.Remote {
+	switch rq.Repo.Class {
+	case formats.Remote:
 		return f.remoteManifestGet(ctx, rq, w)
+	case formats.Virtual:
+		return f.virtualManifestGet(ctx, rq, w)
 	}
 	name, ref := rq.Params.Get(paramName), rq.Params.Get(paramReference)
 	var path, version string
@@ -161,8 +164,14 @@ func manifestRef(ref string) (tag string, byDigest bool, err error) {
 // handleManifestPut is PUT of a model or a list by tag or by digest (R-OLL-009, R-OCI-013 items 1 and 3 to 8). The body is read once
 // into the spool, read and checked against the repository outside any transaction; the hooks check the references again on rows held
 // until the commit ends. A push by tag commits the tag item as the lead and the manifest item as its companion, or links the tag to the
-// stored manifest; a push by digest has the manifest as the lead.
-func (f *Format) handleManifestPut(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+// stored manifest; a push by digest has the manifest as the lead. Through a virtual repository the push is decided and committed on its
+// deploy target (rq; addr is the request the client addressed, which the Location names), after the blobs the target lacks are linked in
+// from the members (R-OLL-015).
+func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeRequest(ctx, addr)
+	if err != nil {
+		return err
+	}
 	name, ref := rq.Params.Get(paramName), rq.Params.Get(paramReference)
 	tag, byDigest, err := manifestRef(ref)
 	if err != nil {
@@ -217,6 +226,11 @@ func (f *Format) handleManifestPut(ctx context.Context, rq *formats.Request, w h
 	if byDigest && ref != m.Digest {
 		return errDigestInvalid("The digest of the manifest is " + m.Digest + ", not the one in the request.")
 	}
+	if addr.Repo.Class == formats.Virtual {
+		if err := linkFromMembers(ctx, addr, rq, st, name, m); err != nil {
+			return err
+		}
+	}
 	children, err := readChildren(ctx, rq, name, m)
 	if err != nil {
 		return err
@@ -239,7 +253,7 @@ func (f *Format) handleManifestPut(ctx context.Context, rq *formats.Request, w h
 	}
 	h := w.Header()
 	h.Set("Docker-Content-Digest", m.Digest)
-	h.Set("Location", rq.Host.Links(rq).Path(apiRoot+"/"+name+"/manifests/"+m.Digest))
+	h.Set("Location", addr.Host.Links(addr).Path(apiRoot+"/"+name+"/manifests/"+m.Digest))
 	h.Set("Content-Length", "0")
 	w.WriteHeader(http.StatusCreated)
 	return nil

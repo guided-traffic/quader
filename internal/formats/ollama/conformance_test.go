@@ -41,8 +41,8 @@ func protocolOf(canonical string) string {
 }
 
 // conformance is the fixture of the kit (R-OLL-003): a push goes through the manifest route into the in-memory twin of the data port,
-// its blobs stored as an upload stores them; the remote class's fixtures are remote_conformance_test.go's; the checks of the virtual
-// class are skipped until it joins.
+// its blobs stored as an upload stores them; the remote class's fixtures are remote_conformance_test.go's; the virtual class merges
+// nothing (virtual.go), so check 5 has nothing to run over.
 func conformance() formattest.Fixture {
 	const name = "team/llama"
 	seed := func(tags ...string) func(h *formattest.Host) error {
@@ -125,9 +125,10 @@ func conformance() formattest.Fixture {
 		Delivery:  remoteDelivery(),
 		// A pull of 3b reads the tag's manifest (Delivery.Artifact, the probe), then its config and its layers: check 28 holds the plans
 		// to all of them.
-		Download: remoteDownload(),
+		Download:        remoteDownload(),
+		NoLocalDocument: "the virtual handlers walk the members themselves and never ask Resolver.Metadata, so the merged-metadata cache keeps no Ollama document (R-OLL-015)",
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: it joins with R-OLL-015",
+			formattest.CheckMerge: "the virtual class serves every path from one member and merges no document: Ollama has no tags list (R-OLL-015)",
 			formattest.CheckWiki:  "no wiki content: a model has no README Quader reads",
 		},
 	}

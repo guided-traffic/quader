@@ -16,7 +16,9 @@ import (
 // (POST ?digest= without a body), a monolithic POST ?digest= with the body, and mounts. Every session is one of the platform
 // (Host.Uploads(), R-STOR-011): the handlers hold the protocol and nothing of a session. Every call passes the folded name of the path as
 // the session's binding, and the host answers 404 BLOB_UPLOAD_UNKNOWN for a session of another principal, repository or name, a finished
-// or expired one, and a deploy that is gone.
+// or expired one, and a deploy that is gone. Through a virtual repository (R-OLL-015) every decision and commit acts on the deploy
+// target (writeRequest), while the sessions are called with the request the client addressed (addr), whose session records both, and
+// every Location names the addressed repository.
 
 // uploadGone is the answer for a session id that names no session of this request.
 func uploadGone() error {
@@ -123,15 +125,19 @@ func bodyless(rq *formats.Request) bool {
 
 // startSession opens a session of the name and answers 202. A session has no blob yet: deploy and the ownership are decided on the
 // name's document path.
-func (f *Format) startSession(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) error {
-	if err := mayDeploy(ctx, rq, name, TagsPath(name)); err != nil {
-		return err
-	}
-	sess, err := rq.Host.Uploads().Start(ctx, rq, rq.RepoRef(), name)
+func (f *Format) startSession(ctx context.Context, addr *formats.Request, w http.ResponseWriter, name string) error {
+	rq, err := writeRequest(ctx, addr)
 	if err != nil {
 		return err
 	}
-	setSession(w, rq, name, sess.ID, 0)
+	if err := mayDeploy(ctx, rq, name, TagsPath(name)); err != nil {
+		return err
+	}
+	sess, err := addr.Host.Uploads().Start(ctx, addr, rq.RepoRef(), name)
+	if err != nil {
+		return err
+	}
+	setSession(w, addr, name, sess.ID, 0)
 	w.Header().Set("Content-Length", "0")
 	w.WriteHeader(http.StatusAccepted)
 	return nil
@@ -139,9 +145,14 @@ func (f *Format) startSession(ctx context.Context, rq *formats.Request, w http.R
 
 // handleHeld is the tensor path's POST ?digest=<d> without a body (Q-OLL-7): 201 when the name already holds the blob and the caller may
 // read it, nothing read; a session (202) otherwise, so that the answer tells a caller who may not read the name nothing about it.
-// X-Content-Length is not offered a bound here: the bound of a session is R-OLL-010's.
-func (f *Format) handleHeld(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name, digest string) error {
+// X-Content-Length is not offered a bound here: the bound of a session is R-OLL-010's. Through a virtual repository a blob the deploy
+// target lacks is linked in from the member that holds it for the caller, as a mount from the virtual repository (R-OLL-015).
+func (f *Format) handleHeld(ctx context.Context, addr *formats.Request, w http.ResponseWriter, name, digest string) error {
 	if _, err := blobDigest(digest); err != nil {
+		return err
+	}
+	rq, err := writeRequest(ctx, addr)
+	if err != nil {
 		return err
 	}
 	path := BlobPath(name, digest)
@@ -154,16 +165,38 @@ func (f *Format) handleHeld(ctx context.Context, rq *formats.Request, w http.Res
 			return err
 		}
 		if found && !it.Folder {
-			return blobCreated(w, rq, name, digest)
+			return blobCreated(w, addr, name, digest)
 		}
 	}
-	return f.startSession(ctx, rq, w, name)
+	if addr != rq {
+		return f.linkBlob(ctx, addr, rq, w, name, path, digest)
+	}
+	return f.startSession(ctx, addr, w, name)
+}
+
+// linkBlob links the blob at path of the source repository into the request's target (201), or opens a session (202) when the source does
+// not hold it for the caller: one answer, which says nothing about the source. The host's Link decides, as the caller, that the caller may
+// read the source and that its item is a live file whose blob is served.
+func (f *Format) linkBlob(ctx context.Context, addr, rq *formats.Request, w http.ResponseWriter, name, path, digest string) error {
+	_, err := rq.Host.Ingest().Link(ctx, rq, formats.SourceRef{Repo: addr.Repo.Name, Path: path},
+		formats.Commit{Path: formats.Path{Path: BlobPath(name, digest)}, MediaType: blobContentType})
+	if err == nil {
+		return blobCreated(w, addr, name, digest)
+	}
+	if errs.KindOf(err) == errs.NotFound {
+		return f.startSession(ctx, addr, w, name)
+	}
+	return err
 }
 
 // handleMonolithic is POST ?digest=<d> with the whole blob as the body: one request through the upload pipeline (R-STOR-004), no
 // session. A difference between the digest and the computed one is 400 DIGEST_INVALID and nothing is stored.
-func (f *Format) handleMonolithic(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name, digest string) error {
+func (f *Format) handleMonolithic(ctx context.Context, addr *formats.Request, w http.ResponseWriter, name, digest string) error {
 	sum, err := blobDigest(digest)
+	if err != nil {
+		return err
+	}
+	rq, err := writeRequest(ctx, addr)
 	if err != nil {
 		return err
 	}
@@ -181,37 +214,34 @@ func (f *Format) handleMonolithic(ctx context.Context, rq *formats.Request, w ht
 	if _, err := rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{Path: formats.Path{Path: path}, MediaType: blobContentType}); err != nil {
 		return err
 	}
-	return blobCreated(w, rq, name, digest)
+	return blobCreated(w, addr, name, digest)
 }
 
 // handleMount is POST ?mount=<d>&from=<ns>/<model>. The blob is linked from the name `from` of the same repository through the host's
 // Link, which decides, as the caller, that the caller may read the source and that it is a live file whose blob is served (201). A
 // `from` that is no name (Ollama copies a layer's `from`, which can be a file path of the machine that created the model), a source that
-// does not hold the blob, or one the caller may not read opens a session (202): one answer, which says nothing about the source.
-func (f *Format) handleMount(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name, digest, from string) error {
+// does not hold the blob, or one the caller may not read opens a session (202): one answer, which says nothing about the source. Through a
+// virtual repository the source is the name in the virtual repository, resolved as a pull of it is, and the blob is linked into the
+// deploy target.
+func (f *Format) handleMount(ctx context.Context, addr *formats.Request, w http.ResponseWriter, name, digest, from string) error {
 	if !ValidDigest(digest) {
 		return errDigestInvalid(digestRule)
 	}
 	src, ok := FoldName(from)
 	if !ok {
-		return f.startSession(ctx, rq, w, name)
+		return f.startSession(ctx, addr, w, name)
 	}
 	if src == name {
-		return f.handleHeld(ctx, rq, w, name, digest)
+		return f.handleHeld(ctx, addr, w, name, digest)
 	}
-	path := BlobPath(name, digest)
-	if err := mayDeploy(ctx, rq, name, path); err != nil {
+	rq, err := writeRequest(ctx, addr)
+	if err != nil {
 		return err
 	}
-	_, err := rq.Host.Ingest().Link(ctx, rq, formats.SourceRef{Repo: rq.Repo.Name, Path: BlobPath(src, digest)},
-		formats.Commit{Path: formats.Path{Path: path}, MediaType: blobContentType})
-	if err == nil {
-		return blobCreated(w, rq, name, digest)
+	if err := mayDeploy(ctx, rq, name, BlobPath(name, digest)); err != nil {
+		return err
 	}
-	if errs.KindOf(err) == errs.NotFound {
-		return f.startSession(ctx, rq, w, name)
-	}
-	return err
+	return f.linkBlob(ctx, addr, rq, w, name, BlobPath(src, digest), digest)
 }
 
 // chunkStart reads the Content-Range of a chunk, "<start>-<end>" as Ollama writes it (no "bytes "). It returns the start, or -1 for a
@@ -258,6 +288,9 @@ func outOfOrder(err error, rq *formats.Request, name string, id uuid.UUID, recei
 // handleUploadPatch is PATCH <session>: a part at the start its Content-Range names, which must be the length received (416 otherwise).
 // X-Redirect-Uploads is ignored: Quader takes the bytes itself and never answers 307.
 func (f *Format) handleUploadPatch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if _, err := writeRequest(ctx, rq); err != nil {
+		return err
+	}
 	ref, err := sessionRefOf(rq)
 	if err != nil {
 		return err
@@ -279,7 +312,11 @@ func (f *Format) handleUploadPatch(ctx context.Context, rq *formats.Request, w h
 // handleUploadPut is PUT <session>?digest=<d>, without a body as Ollama sends it or with the last bytes: it finishes the session and
 // commits the blob as `<name>/_blobs/<digest>`. The query's etag, which Ollama adds, is ignored. A digest other than the computed one is
 // 400 DIGEST_INVALID, and nothing is stored.
-func (f *Format) handleUploadPut(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+func (f *Format) handleUploadPut(ctx context.Context, addr *formats.Request, w http.ResponseWriter) error {
+	rq, err := writeRequest(ctx, addr)
+	if err != nil {
+		return err
+	}
 	ref, err := sessionRefOf(rq)
 	if err != nil {
 		return err
@@ -305,11 +342,11 @@ func (f *Format) handleUploadPut(ctx context.Context, rq *formats.Request, w htt
 	if bodyless(rq) {
 		start = -1
 	}
-	done, err := rq.Host.Uploads().Finalize(ctx, rq, ref, start, sum, rq.Body, formats.Commit{
+	done, err := addr.Host.Uploads().Finalize(ctx, addr, ref, start, sum, rq.Body, formats.Commit{
 		Path: formats.Path{Path: path}, MediaType: blobContentType,
 	})
 	if err != nil {
-		return outOfOrder(err, rq, ref.Binding, ref.ID, done.Received)
+		return outOfOrder(err, addr, ref.Binding, ref.ID, done.Received)
 	}
-	return blobCreated(w, rq, ref.Binding, digest)
+	return blobCreated(w, addr, ref.Binding, digest)
 }

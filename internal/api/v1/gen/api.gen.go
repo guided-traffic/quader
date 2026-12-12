@@ -9851,6 +9851,7 @@ const (
 	VirtualFormatNameNpm       VirtualFormatName = "npm"
 	VirtualFormatNameNuget     VirtualFormatName = "nuget"
 	VirtualFormatNameOci       VirtualFormatName = "oci"
+	VirtualFormatNameOllama    VirtualFormatName = "ollama"
 	VirtualFormatNameTerraform VirtualFormatName = "terraform"
 )
 
@@ -9866,6 +9867,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameNuget:
 		return true
 	case VirtualFormatNameOci:
+		return true
+	case VirtualFormatNameOllama:
 		return true
 	case VirtualFormatNameTerraform:
 		return true

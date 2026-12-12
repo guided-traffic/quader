@@ -12,8 +12,8 @@
 //
 // A client reaches a repository through a host bound to it (Q-OLL-2, BoundRegistry): /v2/ there, with the token handshake Ollama signs
 // with its key (R-OLL-006) and a blob's Location that authorizes the parts Ollama reads without a credential (R-OLL-007). The path
-// /api/ollama/<project>/<key>/v2/ serves the same routes to tools and tests. This package holds the local class; the remote and the
-// virtual class join with their adapters.
+// /api/ollama/<project>/<key>/v2/ serves the same routes to tools and tests. The local class is this package's handlers, the remote class
+// remote.go's adapter and the virtual class virtual.go's walk over its members (R-OLL-015).
 package ollama
 
 import (
@@ -69,14 +69,14 @@ func upstreamPresets() []catalog.UpstreamPreset {
 	}
 }
 
-// Descriptor returns the catalog entry of R-OLL-001. The classes local and remote; the virtual class joins with its adapter.
+// Descriptor returns the catalog entry of R-OLL-001 with the classes local, remote and virtual.
 func (f *Format) Descriptor() formats.Descriptor {
 	metadataTTL, notFoundTTL, maxArtifact := 300, 300, DefaultMaxArtifactBytes
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			ID:               ID,
 			DisplayName:      "Ollama",
-			Classes:          []formats.Class{formats.Local, formats.Remote},
+			Classes:          []formats.Class{formats.Local, formats.Remote, formats.Virtual},
 			Layout:           Layout,
 			ProtocolBasePath: "/api/ollama/{project}/{key}/",
 			UpstreamPresets:  upstreamPresets(),
@@ -233,8 +233,9 @@ func matchUploadSession(escaped string) (formats.Params, bool) {
 }
 
 // buildRoutes is the endpoint map of R-OLL-003. There is no tags list, no catalog, no referrers and no DELETE: Ollama sends none, and
-// every other path answers 404 NAME_UNKNOWN from the dispatcher. A HEAD reaches the GET route of its path. The writes serve the local
-// class, so that a remote answers 405; the reads serve every class.
+// every other path answers 404 NAME_UNKNOWN from the dispatcher. A HEAD reaches the GET route of its path. The writes serve the classes
+// local and virtual, so that a remote answers 405 and a write addressed to a virtual repository reaches the handler with the virtual
+// repository as the addressed one, which resolves the deploy target itself (writeRequest, R-OLL-015); the reads serve every class.
 func (f *Format) buildRoutes() []formats.Route {
 	const (
 		read    = formats.ActionRead
@@ -250,7 +251,7 @@ func (f *Format) buildRoutes() []formats.Route {
 			Match: match, Handler: named(h), PackageParam: paramName,
 		}
 		if action != read {
-			r.Classes = []formats.Class{formats.Local}
+			r.Classes = []formats.Class{formats.Local, formats.Virtual}
 		}
 		return r
 	}

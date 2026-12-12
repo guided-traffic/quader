@@ -17602,7 +17602,7 @@ export interface components {
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}
          */
-        VirtualFormatName: "ansible" | "deb" | "npm" | "nuget" | "oci" | "terraform";
+        VirtualFormatName: "ansible" | "deb" | "npm" | "nuget" | "oci" | "ollama" | "terraform";
         /**
          * @description A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
          *     principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every

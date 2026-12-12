@@ -116,9 +116,14 @@ func registryURL(up *url.URL, name, rest string) *url.URL {
 }
 
 // UpstreamRequest maps a canonical path to the upstream request (R-OLL-011): the address is derived from the repository's URL, the name
-// and the tag or digest, never from a host a client named.
+// and the tag or digest, never from a host a client named. The package document "<name>/_tags", which only the shadowing check's probe
+// asks for (R-REPO-048), is the manifest of `latest`: no upstream lists a name's tags (H-3114), and `latest` is the tag Ollama pulls when
+// none is named (Q-OLL-51).
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	t, err := parseTarget(p)
+	if name, kind, tail, ok := splitLayout(p.Path); err != nil && ok && kind == dirTags && tail == "" {
+		t, err = target{name: name, kind: dirTags, tail: lookedUpTag}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
