@@ -429,10 +429,11 @@ Priority: **P1** · Covers: ART-044
   floor), that declares a call and a reason for it or neither, or that has no version canon; and, from the catalogue's package on, one
   whose remote adapter does not implement `formats.Catalogue` (Q-CUR-109). The contract version rises to 11 and every format moves in the
   same change (R-ARCH-010, Q-CUR-12).
-- **A format without package names** (`PatternSubject: path`) declares no catalogue and no version canon, and `Register` refuses one that
-  declares either: a lookup by exact name has nothing to look up. Its remote's tab **Upstream** holds the delivery mode and the path rules
-  alone. Contract version 23 (ADR-410, Q-REPO-545); not built (package GN-P1 of
-  [generic-plan.md](../projektplan/plans/generic-plan.md)).
+- **A format without package names** (`PackageNames` false, the generic format) declares no catalogue and no version canon, and
+  `Register` refuses one that declares either or whose remote adapter implements `formats.Catalogue`: a lookup by exact name has nothing
+  to look up. Its remote's tab **Upstream** holds the delivery mode and the path rules
+  alone. Contract version 23 (ADR-410, Q-REPO-545); built in `checkCatalogue` of [catalogue.go](../../internal/formats/catalogue.go)
+  (`TestR_CUR_007_ARemoteFormatWithoutPackageNamesDeclaresNoCatalogue`), and kit check 22 may be skipped for such a format.
 - **The capabilities** (`discover.CatalogueCaps`, read per repository because one format's upstreams differ: npm's public registry has a
   replication host, NuGet a search resource or none, OCI a registry with or without its operator's API):
 

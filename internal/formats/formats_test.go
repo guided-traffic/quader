@@ -208,6 +208,7 @@ func TestR_SIG_022_RegisterRefusesAFormatThatDoesNotDeclareItsSignatures(t *test
 func TestR_OPS_053_RegisterRefusesARemoteFormatThatDoesNotSayWhatADownloadIs(t *testing.T) {
 	d := valid("unit-remote")
 	d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+	d.PackageNames, d.Names = true, identity{}
 	t.Run("R-OPS-053 a remote format without the declaration", func(t *testing.T) {
 		mustPanic(t, fake{d: d, remote: stubRemote{}}, "declares no DownloadUnit")
 	})
@@ -235,6 +236,7 @@ func TestR_ARCH_010_RegisterChecksTheProbeChallengeFact(t *testing.T) {
 	d.ProbeChallengeReachable = true
 	t.Run("without the class", func(t *testing.T) { mustPanic(t, fake{d: d}, "ProbeChallengeReachable") })
 	d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+	d.PackageNames, d.Names = true, identity{}
 	d.DownloadUnit = DownloadUnitFile
 	t.Run("without a probe path", func(t *testing.T) {
 		mustPanic(t, fake{d: d, remote: stubRemote{}}, "ProbeChallengeReachable")
@@ -257,6 +259,7 @@ func TestR_REPO_062_RegisterRefusesAPresetURLThatIsNotNormalized(t *testing.T) {
 	withPresets := func(id string, presets ...catalog.UpstreamPreset) fake {
 		d := valid(id)
 		d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+		d.PackageNames, d.Names = true, identity{}
 		d.DownloadUnit = DownloadUnitFile
 		d.UpstreamPresets = presets
 		return fake{d: d, remote: stubRemote{}}
@@ -301,6 +304,7 @@ func TestR_ARCH_010_RegisterChecksTheClassMatrix(t *testing.T) {
 	t.Run("Remote listed and Remote() nil", func(t *testing.T) {
 		d := valid("probe-rem")
 		d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+		d.PackageNames, d.Names = true, identity{}
 		d.DownloadUnit = DownloadUnitFile
 		mustPanic(t, fake{d: d}, "Remote() returns nil")
 	})
@@ -315,6 +319,7 @@ func TestR_ARCH_010_RegisterChecksTheClassMatrix(t *testing.T) {
 	t.Run("both present registers", func(t *testing.T) {
 		d := valid("probe-both")
 		d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote, Virtual}, testCatalogue, anyCanon{}
+		d.PackageNames, d.Names = true, identity{}
 		d.DownloadUnit = DownloadUnitFile
 		Register(fake{d: d, remote: stubRemote{}, virt: stubVirtual{}})
 		e, ok := catalog.Default().Lookup("probe-both")
@@ -334,6 +339,46 @@ type (
 	bareRemote  struct{ RemoteAdapter }
 	stubVirtual struct{ VirtualAdapter }
 )
+
+// TestR_ARCH_005_AFilesFormatsRoutesAreItsRemoteAndVirtualReads: a format whose protocol is /files/ may declare routes, each a GET of
+// its classes remote and virtual alone, the requests the raw handler hands over (Q-ARCH-1172, ADR-410); Register refuses a route of
+// another method, one that serves the class local, and one that declares what the authentication stage reads only below /api/<id>/.
+func TestR_ARCH_005_AFilesFormatsRoutesAreItsRemoteAndVirtualReads(t *testing.T) {
+	files := func(id string, rt Route) fake {
+		d := valid(id)
+		d.Classes, d.ProtocolBasePath, d.DownloadUnit = []Class{Local, Remote, Virtual}, catalog.FilesBasePath, DownloadUnitFile
+		return fake{d: d, routes: []Route{rt}, remote: bareRemote{}, virt: stubVirtual{}}
+	}
+	get := func() Route {
+		r := route("f.get", http.MethodGet, "/{path...}", "a/b.bin")
+		r.Classes = []Class{Remote, Virtual}
+		return r
+	}
+	t.Run("a GET of the classes remote and virtual registers", func(t *testing.T) {
+		Register(files("probe-files", get()))
+		if e, ok := catalog.Default().Lookup("probe-files"); !ok || !e.ServedAtFiles() {
+			t.Fatalf("catalog entry = %+v, %v", e, ok)
+		}
+	})
+	put := get()
+	put.Method, put.Kind, put.Action = http.MethodPut, Upload, ActionDeploy
+	local, every, keyed, granted := get(), get(), get(), get()
+	local.Classes, every.Classes, keyed.APIKey, granted.DownloadGrant = []Class{Local, Remote}, nil, true, true
+	for name, c := range map[string]struct {
+		rt   Route
+		want string
+	}{
+		"a PUT":                      {put, "method PUT"},
+		"a route of the class local": {local, "class local"},
+		"a route of every class":     {every, "class local"},
+		"the API-key header":         {keyed, "below /api/<id>/"},
+		"a download grant":           {granted, "below /api/<id>/"},
+	} {
+		t.Run("Register panics on "+name, func(t *testing.T) {
+			mustPanic(t, files("probe-files-bad", c.rt), c.want)
+		})
+	}
+}
 
 // TestR_ARCH_010_RegisterChecksTheRoutes: the ambiguity check of kit check 1 runs
 // at registration, together with the rules that make a table servable.
@@ -375,7 +420,7 @@ func TestR_ARCH_010_RegisterChecksTheRoutes(t *testing.T) {
 	})
 	t.Run("routes under another base path", func(t *testing.T) {
 		f := withBase("probe-base", route("a.get", http.MethodGet, "/a", "a"))
-		f.d.ProtocolBasePath = "/files/{project}/{key}/"
+		f.d.ProtocolBasePath = "/api/other/{project}/{key}/"
 		mustPanic(t, f, "protocol base path")
 	})
 	t.Run("an upload route onto a computed path is refused, an admin route is accepted (R-ARCH-012)", func(t *testing.T) {
@@ -838,10 +883,12 @@ func (stoodAuthRemote) StoodMissing(Path, http.Header) bool { return true }
 func TestR_ARCH_008_RegisterReadsTheStoodChallengeAndRefusesItWithoutAHandshake(t *testing.T) {
 	d := valid("probe-stood")
 	d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+	d.PackageNames, d.Names = true, identity{}
 	d.DownloadUnit = DownloadUnitFile
 	mustPanic(t, fake{d: d, remote: stoodRemote{}}, "without an Authenticator")
 	d2 := valid("probe-stood2")
 	d2.Classes, d2.Catalogue, d2.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+	d2.PackageNames, d2.Names = true, identity{}
 	d2.DownloadUnit = DownloadUnitFile
 	Register(fake{d: d2, remote: stoodAuthRemote{}})
 	got := RemoteCapabilities("probe-stood2")
@@ -850,6 +897,7 @@ func TestR_ARCH_008_RegisterReadsTheStoodChallengeAndRefusesItWithoutAHandshake(
 	}
 	d3 := valid("probe-nostood")
 	d3.Classes, d3.Catalogue, d3.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+	d3.PackageNames, d3.Names = true, identity{}
 	d3.DownloadUnit = DownloadUnitFile
 	Register(fake{d: d3, remote: authRemote{}})
 	if c := RemoteCapabilities("probe-nostood"); c.Stood != nil {
@@ -862,10 +910,12 @@ func TestR_ARCH_008_RegisterReadsTheStoodChallengeAndRefusesItWithoutAHandshake(
 func TestR_ARCH_008_RegisterReadsTheHandshakeAndTheRevalidation(t *testing.T) {
 	d := valid("probe-auth")
 	d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+	d.PackageNames, d.Names = true, identity{}
 	d.DownloadUnit = DownloadUnitFile
 	Register(fake{d: d, remote: authRemote{}})
 	d2 := valid("probe-noauth")
 	d2.Classes, d2.Catalogue, d2.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+	d2.PackageNames, d2.Names = true, identity{}
 	d2.DownloadUnit = DownloadUnitFile
 	Register(fake{d: d2, remote: stubRemote{}})
 	got := RemoteCapabilities("probe-auth")

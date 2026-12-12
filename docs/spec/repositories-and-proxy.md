@@ -11982,7 +11982,8 @@ rule 5) [V]. **Applied in the spec:** R-REPO-021; [formats/generic.md](formats/g
 ### Q-REPO-545 · A remote of a format without package names delivers by path sections and has no catalogue
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (packages GN-P1, the contract, and GN-P4, the rules, of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+built for the rules (package GN-P4 of [generic-plan.md](../projektplan/plans/generic-plan.md)); the contract's part, no catalogue and no
+canon, is built (GN-P1, `checkCatalogue` of [catalogue.go](../../internal/formats/catalogue.go)).
 
 Context: a remote has no include and exclude patterns; its delivery rules say what it delivers (remote-curation.md R-CUR-002). The rules,
 the catalogue (R-CUR-007), the version canon (R-CUR-006), requests, examinations, bulks and syncs name packages and versions;

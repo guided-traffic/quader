@@ -65,6 +65,16 @@ type Options struct {
 	// Deploys serves a deploy into a repository whose format turns it into its own publish (formats/npm.md R-NPM-036); nil hands
 	// none over, and the files service refuses such a deploy as for every format with a protocol of its own (Q-ARCH-223).
 	Deploys FormatDeploys
+	// Reads serves a file's GET or HEAD of a remote or virtual repository whose format's protocol is /files/ itself with that
+	// format's route (architecture.md Q-ARCH-1172); nil hands none over, and /files/ answers from what such a repository stored.
+	Reads FormatReads
+}
+
+// FormatReads serves a file's GET or HEAD through /files/ of a remote or virtual repository whose format's protocol is /files/
+// (catalog.Facts.ServedAtFiles) with that format's route; it reports false, having written nothing, for any other request. marked is
+// the route the request was marked as for a Bastion. *dispatch.Dispatcher implements it.
+type FormatReads interface {
+	ServeFiles(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, cleaned repository.Cleaned, marked bastionmain.RouteMatch) bool
 }
 
 // FormatDeploys serves a PUT through /files/ into a repository whose format publishes the file itself (formats.RawDeployer); it reports
@@ -91,13 +101,14 @@ type Handler struct {
 	dlinks  *downloadlinks.Links
 	uses    LinkUses
 	deploys FormatDeploys
+	reads   FormatReads
 }
 
 // New creates the handler.
 func New(o Options) *Handler {
 	api := o.API
 	api.PageSizeDefault, api.PageSizeMax = 1000, 10_000
-	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys}
+	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys, reads: o.Reads}
 }
 
 // Register mounts the routes of the files family on the router: the four methods
@@ -187,17 +198,22 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 	// The marking stage of a Bastion request learns the route here, before the caller is decided or a body
 	// is read, and may refuse a write or answer a probe (R-BAS-013, R-BAS-014, Q-BAS-52).
 	obs := bastionmain.ObserverFrom(r.Context())
-	if obs != nil {
-		if match, ok := routeOf(r, key, p); ok {
-			handled, err := obs.Matched(w, r, match)
-			if err != nil {
-				httpserver.Problem(w, r, err)
-				return
-			}
-			if handled {
-				return
-			}
+	match, routed := routeOf(r, key, p)
+	if obs != nil && routed {
+		handled, err := obs.Matched(w, r, match)
+		if err != nil {
+			httpserver.Problem(w, r, err)
+			return
 		}
+		if handled {
+			return
+		}
+	}
+	// A file's read of a remote or virtual repository whose format's protocol is /files/ is that format's request from here on
+	// (Q-ARCH-1172): the dispatcher decides it and its route fills or resolves it, marked as above. The UI's content routes are not
+	// handed over.
+	if routed && !literal && h.reads != nil && h.reads.ServeFiles(w, r, key, rest, p, match) {
+		return
 	}
 	if h.svc == nil { // a replica without PostgreSQL or the object store
 		httpserver.Problem(w, r, errs.E(errs.Unavailable, errs.CodeUnavailable, "The files service is not available on this replica.", errs.WithRetryAfter(time.Second)))
@@ -210,10 +226,8 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 			httpserver.Problem(w, r, err)
 			return
 		}
-		if obs != nil {
-			if match, ok := routeOf(r, key, p); ok {
-				caller = decided(obs, r, caller, match)
-			}
+		if obs != nil && routed {
+			caller = decided(obs, r, caller, match)
 		}
 		if charge := limits.FromContext(r.Context()); charge != nil {
 			caller.Access = &refusedAccess{Access: caller.Access, charge: charge}
@@ -406,8 +420,9 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, caller files
 		})
 	}
 	// An object that cannot be opened is the error: 503 content_unavailable when it is missing, 500 when it failed verification,
-	// 503 object_store_unavailable during an outage (R-STOR-012, R-STOR-036). /files/ never contacts an upstream, so an item of a
-	// remote repository answers the same here; its own route fills it again (R-STOR-027).
+	// 503 object_store_unavailable during an outage (R-STOR-012, R-STOR-036). The files service never contacts an upstream, so an item
+	// of a remote repository answers the same here; its own route fills it again (R-STOR-027), which a format whose protocol is /files/
+	// is handed in serve.
 	return edge.ServeItem(bastionmain.CountingWriter(r, w), r, res.Item,
 		func(rng *items.Range) (io.ReadCloser, error) { return h.svc.Open(r.Context(), res.Item, rng) }, o)
 }

@@ -969,7 +969,7 @@ authorization declarations are looked up by the matched `http.Request.Pattern`
 | Pattern | Handler |
 |---|---|
 | `/api/v1/` | Management API ([api-and-ui.md](api-and-ui.md)) |
-| `/api/<id>/{projectKey}/{repoKey}/{rest...}` (and the bare `/api/<id>/{projectKey}/{repoKey}`), registered once per format ID whose `Routes()` is not empty and whose protocol is not `/files/` | Format dispatcher (R-ARCH-008; `internal/api/dispatch`). A format whose `protocolBasePath` is `/files/{project}/{key}/` (generic) registers no prefix: its routes serve its remote and virtual classes at `/files/`, handed over by the raw handler (Q-ARCH-1172; not built, package GN-P1 of [generic-plan.md](../projektplan/plans/generic-plan.md)). Every other path below `/api/<id>/`, one segment such as `/api/npm/web` included, answers the `404` problem in the format's shape |
+| `/api/<id>/{projectKey}/{repoKey}/{rest...}` (and the bare `/api/<id>/{projectKey}/{repoKey}`), registered once per format ID whose `Routes()` is not empty and whose protocol is not `/files/` | Format dispatcher (R-ARCH-008; `internal/api/dispatch`). A format whose `protocolBasePath` is `/files/{project}/{key}/` (generic) registers no prefix: its routes serve its remote and virtual classes at `/files/`, handed over by the raw handler (Q-ARCH-1172). Every other path below `/api/<id>/`, one segment such as `/api/npm/web` included, answers the `404` problem in the format's shape |
 | `/files/{projectKey}/{repoKey}/{path...}` | Raw file access ([storage.md](storage.md)); `/files/<projectKey>` alone answers the `404` problem |
 | `/auth/` | Browser login flow ([identity-and-authentication.md](identity-and-authentication.md)) |
 | `/ui/` | Embedded UI (R-ARCH-004) |
@@ -1221,6 +1221,10 @@ Acceptance criteria:
   `GET /api/npm/w%65b/npm-all/lodash` and `GET /files/web/npm%2Dall/x` answer `404` `repository_not_found` without a
   database query; `GET /api/npm/nope/npm-all/lodash`, for a project that does not exist, answers what
   `GET /api/npm/web/nope/lodash` answers.
+- For a fixture format whose protocol is `/files/`, a file's `GET` of its remote and a `HEAD` of its virtual repository through `/files/`
+  reach its route; a folder, the root, a write, its local repository and another format's remote stay the files service's; `GET
+  /api/<fixture>/…` answers `404` (`TestR_GENERIC_020_AFilesFormatsRemoteAndVirtualReadsReachItsRoute`); `Register` refuses such a format's
+  route of another method or of the class local (`TestR_ARCH_005_AFilesFormatsRoutesAreItsRemoteAndVirtualReads`).
 - `curl -T 5GiB.bin --limit-rate 5M` to a generic repository (P1) completes. A client that stops
   sending for 61 s has its connection closed.
 - `curl -v -T pkg.tgz -H 'Expect: 100-continue'` without credentials, against a repository that
@@ -1511,9 +1515,11 @@ package formats
 // a key may depend on what a format's port keeps in memory. Version 19 is the cache that keeps what the upstream deleted (ADR-324,
 // repositories-and-proxy.md R-REPO-029, Q-REPO-494): RemoteAdapter.TracksVersionRemoval goes. Version 20 is the partial merge's
 // (ADR-325), version 21 the checksum sidecars' (ADR-336). Version 22 is the declared length of an upload session (ADR-407, storage.md
-// R-STOR-117): UploadSessions.Start takes the length the client announced at the start. A format declares the literal it was written
-// against.
-const ContractVersion = 22
+// R-STOR-117): UploadSessions.Start takes the length the client announced at the start. Version 23 is the protocol /files/ (ADR-410,
+// Q-ARCH-1172, repositories-and-proxy.md Q-REPO-545): a format whose protocol is /files/ may declare routes, a file's GET of its remote
+// and virtual classes, and a remote format without package names declares no catalogue and no version canon. A format declares the
+// literal it was written against.
+const ContractVersion = 23
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -3538,7 +3544,8 @@ pages. Two more are specified on 2026-11-23
 `internal/formats/formattest/checks_catalogue.go`) and 23 (built, `CheckDelivery` in
 `internal/formats/formattest/checks_delivery.go`, [Q-CUR-42](remote-curation.md#q-cur-42--the-places-the-rules-decide-as-built-kit-check-23-oci-and-debian-in-the-kit)):
 
-22. The upstream catalogue (R-CUR-007), for a format with the class remote: each declared call answers the fixture's fake upstream in
+22. The upstream catalogue (R-CUR-007), for a format with the class remote and package names (one without declares none and skips the
+    check, Q-REPO-545): each declared call answers the fixture's fake upstream in
     process with a page of names the format's rule accepts, a cursor that continues and an end; an undeclared call answers
     `ErrNotOffered`; an answer above the catalogue's bounds fails; no call reaches a host outside the upstream, its `extraHosts` and the
     declared catalogue hosts. As built, a fixture names one case per upstream whose capabilities differ (a preset with its operator's
@@ -15215,8 +15222,9 @@ Context: Q-ARCH-530's reaper ends every other process of the scanner's container
 
 ### Q-ARCH-1172 · A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package GN-P1 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+**Built** (GN-P1): `Dispatcher.ServeFiles` of [files_read.go](../../internal/api/dispatch/files_read.go), the hand-over in `serve` of
+[handler.go](../../internal/api/rawfiles/handler.go), `catalog.Facts.ServedAtFiles`; the generic format's route is GN-1's.
 
 Context: the generic format's protocol is `/files/` (formats/generic.md R-GENERIC-001), which the files service serves for every
 repository from what is stored. A remote and a virtual repository of such a format need the remote engine (R-REPO-025) and the virtual

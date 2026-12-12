@@ -512,7 +512,7 @@ code at `fe41e9ebc` (2026-12-12).
 ### R-GENERIC-009 · A generic remote repository proxies the files of any HTTP source
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Not built** (packages GN-P1 and GN-1).
+Status: **Not built** (package GN-1; the platform's hand-over to the format's route, GN-P1, is built: R-GENERIC-020).
 
 A generic remote repository fetches a file from an HTTP(S) folder the first time a client asks for it, stores it as an item of the
 remote and serves it from then on. Its client is any HTTP client: curl, wget, PowerShell, a build tool.
@@ -568,7 +568,11 @@ Acceptance criteria:
 ### R-GENERIC-020 · A remote and a virtual generic repository are served at `/files/` by the format's route
 Priority: **P1** · Covers: PKG-GENERIC-006, PKG-GENERIC-008
 
-Status: **Not built** (package GN-P1 for the platform's handover, GN-1 and GN-2 for the format's route).
+Status: **Partly built**: the platform's hand-over is built (GN-P1): `Dispatcher.ServeFiles` of
+[files_read.go](../../../internal/api/dispatch/files_read.go), the hand-over in `serve` of
+[handler.go](../../../internal/api/rawfiles/handler.go), no prefix for a format whose protocol is `/files/`, and the fixture format
+`testformat.Files` ([files.go](../../../internal/formats/formattest/testformat/files.go)). The format's route `generic.get` is not built
+(GN-1 for the remote, GN-2 for the virtual).
 
 The generic format's protocol is `/files/` (R-GENERIC-001). A local generic repository stays the files service's
 ([Q-GENERIC-7](#q-generic-7--the-generic-format-implements-the-contract-without-routes)); a remote or virtual one needs the remote engine
@@ -601,7 +605,9 @@ flowchart LR
 Acceptance criteria:
 
 - Unit (`internal/api/dispatch`, GN-P1, a fixture format whose protocol is `/files/`): a `GET` of a file of its remote reaches the
-  format's route; a folder of the remote and every request on its local repository do not; `GET /api/<fixture>/…` answers `404`.
+  format's route; a folder of the remote and every request on its local repository do not; `GET /api/<fixture>/…` answers `404`
+  (`TestR_GENERIC_020_AFilesFormatsRemoteAndVirtualReadsReachItsRoute`). The raw handler offers a read after the clean path and the
+  Bastion's marking, never one of the UI's content routes (`TestR_GENERIC_020_TheRawHandlerOffersARequestAfterItsMarking`).
 - Kit (`formattest.Run` over generic): the route checks run over `generic.get` for the classes remote and virtual.
 
 ### R-GENERIC-021 · Remote: every fetched file is immutable, and a missing one is remembered

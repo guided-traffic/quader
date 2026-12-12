@@ -149,6 +149,7 @@ func (a *App) registerFiles(r *httpserver.Router) {
 	}
 	if disp := part[formatHostArea](a.parts).disp; disp != nil {
 		o.Deploys = disp // a deploy that the repository's format publishes itself (formats/npm.md R-NPM-036)
+		o.Reads = disp   // a file's read of a remote or virtual repository whose format's protocol is /files/ (Q-ARCH-1172)
 	}
 	h := rawfiles.New(o)
 	h.Register(r)

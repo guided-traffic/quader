@@ -6623,8 +6623,8 @@ names (Q-OPS-161, Q-UI-107). Until then this entry gave every listener area to `
 
 **Status:** Decided by the development agent on 2026-12-12 in specifying block B's F1
 ([Q-ARCH-1172](spec/architecture.md#q-arch-1172--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-classes-through-routes-the-raw-handler-hands-over))
-— it stands until the owner objects. Not built (package GN-P1 of [generic-plan.md](projektplan/plans/generic-plan.md)). It changes the
-frozen format contract and raises `ContractVersion` to 23.
+— it stands until the owner objects. Built (GN-P1); the generic format's route and remote are GN-1's. It changes the frozen format
+contract and raises `ContractVersion` to 23.
 
 **Context.** The generic format's protocol is `/files/`, served by the files service from what is stored; it had no routes (Q-GENERIC-7).
 Its remote and virtual classes need the remote engine and the virtual resolver, which serve a format's routes. The contract also made the
@@ -6635,7 +6635,7 @@ upstream catalogue's lookup by exact name and a version canon mandatory for ever
 - A format whose `protocolBasePath` is `/files/{project}/{key}/` may declare routes whose classes are `remote` and `virtual`. The
   dispatcher mounts no `/api/<id>/` prefix for it; `Dispatcher.ServeFiles` serves a route of it for a request the raw handler hands over:
   a file's `GET` or `HEAD` of a remote or virtual repository of the format, after the raw handler's clean path and Bastion marking.
-- A format without package names (`PatternSubject: path`) that has the class remote declares no catalogue and no version canon:
+- A format without package names (`PackageNames` false) that has the class remote declares no catalogue and no version canon:
   `checkCatalogue` refuses a catalogue or a canon for it, and its remote adapter implements no `formats.Catalogue`
   ([repositories-and-proxy.md](spec/repositories-and-proxy.md) Q-REPO-545).
 - `internal/formats/testdata/contract.txt` changes in the same change; a fixture format whose protocol is `/files/` holds the dispatcher's

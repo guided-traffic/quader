@@ -1,4 +1,4 @@
-contract version 22
+contract version 23
 formats.Action: alias authz.Action
 formats.AttestationItem: field Blob [32]byte
 formats.AttestationItem: field Path string
@@ -838,7 +838,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 22
+formats.ContractVersion: value = 23
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"
@@ -1037,6 +1037,7 @@ catalog.Facts: field Wiki bool
 catalog.Facts: method BoundPrefixes() []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)
 catalog.Facts: method PresetFor(string) (UpstreamPreset, bool)
+catalog.Facts: method ServedAtFiles() bool
 catalog.Facts: method Supports(Class) bool
 catalog.ID: type string
 catalog.Names: method Normalize(string) (string, bool)
@@ -1095,6 +1096,7 @@ catalog.ParsePackageChanged: func(string) (int64, [32]byte, bool)
 catalog.PerRequestHeaders: func() []string
 catalog.RepresentationHeaders: func() []string
 catalog.ReservedPresetIDs: func() []string
+catalog.FilesBasePath: value = qname.FilesProtocol
 catalog.FormatAreas: value = []string{MetadataChangedArea}
 catalog.KindArtifact: value RequestKind = "artifact"
 catalog.KindMetadata: value RequestKind = "metadata"

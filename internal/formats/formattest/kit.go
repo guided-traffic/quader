@@ -664,7 +664,7 @@ func (r *run) skipProblem(c Check, reason string) string {
 	switch {
 	case c.judgesRoutes() && routes > 0:
 		return fmt.Sprintf("%s is skipped (%s) and the format has %d routes", c, reason, routes)
-	case c.judgesRemote() && r.f.Remote() != nil:
+	case r.remoteJudged(c):
 		return fmt.Sprintf("%s is skipped (%s) and the format has a remote adapter", c, reason)
 	case c == CheckMerge && r.f.Virtual() != nil && r.mergedPath() != "":
 		return fmt.Sprintf("%s is skipped (%s) and the format's virtual adapter merges %q", c, reason, r.mergedPath())
@@ -686,6 +686,15 @@ func (r *run) skipProblem(c Check, reason string) string {
 		return fmt.Sprintf("%s is skipped (%s) and the format has a Download route", c, reason)
 	}
 	return r.declarationContradicts(c, reason)
+}
+
+// remoteJudged reports whether the check judges the format's remote adapter, so that the format cannot skip it: a format without
+// package names declares no catalogue (Q-REPO-545, ADR-410), so check 22 has nothing to hold its adapter to.
+func (r *run) remoteJudged(c Check) bool {
+	if c == CheckCatalogue && !r.d.PackageNames {
+		return false
+	}
+	return c.judgesRemote() && r.f.Remote() != nil
 }
 
 // declarationContradicts says why a skip contradicts what the format declares of itself: a route whose clients check a digest

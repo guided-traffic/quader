@@ -46,6 +46,7 @@ func TestR_CUR_007_RegisterRefusesARemoteFormatWithoutACatalogue(t *testing.T) {
 	remote := func(id string, c CatalogueDeclaration, canon catalog.VersionCanon) fake {
 		d := valid(id)
 		d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, c, canon
+		d.PackageNames, d.Names = true, identity{}
 		d.DownloadUnit = DownloadUnitFile
 		return fake{d: d, remote: stubRemote{}}
 	}
@@ -88,6 +89,33 @@ func TestR_CUR_007_RegisterRefusesARemoteFormatWithoutACatalogue(t *testing.T) {
 		Register(f)
 		if RemoteCapabilities("cat-full").Catalogue == nil {
 			t.Fatal("RemoteCaps.Catalogue is nil for an adapter that implements Catalogue")
+		}
+	})
+}
+
+// TestR_CUR_007_ARemoteFormatWithoutPackageNamesDeclaresNoCatalogue: a format with the class remote and no package names declares no
+// catalogue and no version canon, and its remote adapter implements no formats.Catalogue: Register refuses each, and takes the format
+// that declares none (Q-REPO-545, ADR-410).
+func TestR_CUR_007_ARemoteFormatWithoutPackageNamesDeclaresNoCatalogue(t *testing.T) {
+	nameless := func(id string, c CatalogueDeclaration, canon catalog.VersionCanon, ra RemoteAdapter) fake {
+		d := valid(id)
+		d.Classes, d.Catalogue, d.VersionCanon, d.DownloadUnit = []Class{Local, Remote}, c, canon, DownloadUnitFile
+		return fake{d: d, remote: ra}
+	}
+	for name, f := range map[string]fake{
+		"the floor of a catalogue":      nameless("path-cat", testCatalogue, nil, bareRemote{}),
+		"a reason alone":                nameless("path-reason", CatalogueDeclaration{NoSearch: "x"}, nil, bareRemote{}),
+		"a version canon":               nameless("path-canon", CatalogueDeclaration{}, anyCanon{}, bareRemote{}),
+		"an adapter with the catalogue": nameless("path-adapter", CatalogueDeclaration{}, nil, stubRemote{}),
+	} {
+		t.Run("R-CUR-007 Register panics on "+name, func(t *testing.T) {
+			mustPanic(t, f, "no package names")
+		})
+	}
+	t.Run("R-CUR-007 a format without package names that declares none registers", func(t *testing.T) {
+		Register(nameless("path-none", CatalogueDeclaration{}, nil, bareRemote{}))
+		if RemoteCapabilities("path-none").Catalogue != nil {
+			t.Fatal("RemoteCaps.Catalogue is set for an adapter without it")
 		}
 	})
 }

@@ -77,6 +77,11 @@ const (
 // RegistryRootBasePath is the protocol base path of the format that declares [Facts.RegistryRoot].
 const RegistryRootBasePath = "/v2/{project}/{key}/"
 
+// FilesBasePath is the protocol base path of a format whose protocol is /files/ itself (the generic format, R-GENERIC-001): its
+// routes, if it has any, serve its remote and virtual repositories at /files/ and no prefix /api/<id>/ exists (architecture.md
+// Q-ARCH-1172).
+const FilesBasePath = qname.FilesProtocol
+
 // Facts are the registration of R-REPO-003 that every layer may read;
 // GET /api/v1/formats serves them.
 type Facts struct {
@@ -89,7 +94,8 @@ type Facts struct {
 	// Layout is the name of the format's one built-in layout (R-REPO-006).
 	Layout string
 	// ProtocolBasePath is the client address template, {project} and {key} the project and repository keys:
-	// "/api/<id>/{project}/{key}/", or "/v2/{project}/{key}/" for the format that declares [Facts.RegistryRoot].
+	// "/api/<id>/{project}/{key}/", "/v2/{project}/{key}/" for the format that declares [Facts.RegistryRoot], or [FilesBasePath]
+	// for a format whose protocol is /files/ ([Facts.ServedAtFiles]).
 	ProtocolBasePath string
 	// RegistryRoot is true for the one format whose client address is the root of a host: its ProtocolBasePath is
 	// "/v2/{project}/{key}/" and the three repository-less routes below "/v2/" belong to the core (R-OCI-001, R-OCI-003,
@@ -282,6 +288,10 @@ const (
 	OwnershipEnforce = "enforce"
 	OwnershipOff     = "off"
 )
+
+// ServedAtFiles reports whether the format's protocol is /files/ itself ([FilesBasePath]): the raw handler hands a file's read of its
+// remote and virtual repositories to the format's routes, and the dispatcher mounts no prefix for it (architecture.md Q-ARCH-1172).
+func (f Facts) ServedAtFiles() bool { return f.ProtocolBasePath == FilesBasePath }
 
 // Supports reports whether the format accepts the class.
 func (f Facts) Supports(c Class) bool {

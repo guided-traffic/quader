@@ -32,6 +32,7 @@ func TestR_ARCH_008_RegisterReadsTheOptionalInterfacesOfARemoteAdapter(t *testin
 	remote := func(id string) Descriptor {
 		d := valid(id)
 		d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+		d.PackageNames, d.Names = true, identity{}
 		d.DownloadUnit = DownloadUnitFile
 		return d
 	}
@@ -85,6 +86,7 @@ func TestRegisterRecordsTheMirrorLister(t *testing.T) {
 	remote := func(id string) Descriptor {
 		d := valid(id)
 		d.Classes, d.Catalogue, d.VersionCanon = []Class{Local, Remote}, testCatalogue, anyCanon{}
+		d.PackageNames, d.Names = true, identity{}
 		d.DownloadUnit = DownloadUnitFile
 		return d
 	}
@@ -115,6 +117,7 @@ func (hintingRemote) ProbeHint(a ProbeAnswer) (ProbeHint, bool) {
 func TestR_REPO_024_RegisterPutsTheProbeHintInTheCatalog(t *testing.T) {
 	d := valid("probe-hint")
 	d.Classes, d.Catalogue, d.VersionCanon, d.DownloadUnit = []Class{Local, Remote}, testCatalogue, anyCanon{}, DownloadUnitFile
+	d.PackageNames, d.Names = true, identity{}
 	e := CatalogEntry(fake{d: d, remote: hintingRemote{}})
 	if e.Hint == nil {
 		t.Fatal("the entry has no hint")

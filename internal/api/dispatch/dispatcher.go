@@ -5,9 +5,11 @@
 // the clean path, the match, the index, the coarse authorization, the repository's
 // lifecycle and class - and hands the format a [formats.Request] and the Host.
 //
-// A format registers one prefix when it has routes; generic has none, its protocol
-// is /files/ (Q-GENERIC-7). Every error of the prefix is rendered by the format's
-// own [formats.Format.WriteError], including the refusals of the chain's stages
+// A format registers one prefix when it has routes, unless its protocol is /files/
+// itself: such a format's routes serve the reads of its remote and virtual
+// repositories at /files/, handed over by the raw handler ([Dispatcher.ServeFiles],
+// Q-ARCH-1172). Every error of the prefix is rendered by the format's own
+// [formats.Format.WriteError], including the refusals of the chain's stages
 // (Q-ARCH-214, errors.go).
 //
 // The registry root below /v2/ is served by [Dispatcher.RegistryHandler] (registry.go) through the same checks after its own match
@@ -95,6 +97,9 @@ type Dispatcher struct {
 	// registry root's (R-OCI-029) and every one that declares catalog.Facts.BoundRegistry (R-EP-022), as registered, without
 	// the challenge wrapper ([Dispatcher.RegistryBinding], registry_target.go).
 	registries map[string]formats.Format
+	// files maps the ID of each format whose protocol is /files/ and that has routes to that format: it has no prefix, and
+	// [Dispatcher.ServeFiles] serves its routes for the reads the raw handler hands over (Q-ARCH-1172).
+	files map[string]formats.Format
 }
 
 // New creates the dispatcher over the formats that have routes below /api/<id>/. The format that declares the registry root has
@@ -114,7 +119,7 @@ func New(o Options) (*Dispatcher, error) {
 	}
 	d := &Dispatcher{
 		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, hubbed: map[string]bool{},
-		bound: map[string]formats.Format{}, granted: map[string]bool{}, registries: map[string]formats.Format{},
+		bound: map[string]formats.Format{}, granted: map[string]bool{}, registries: map[string]formats.Format{}, files: map[string]formats.Format{},
 	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
@@ -128,6 +133,10 @@ func New(o Options) (*Dispatcher, error) {
 			d.grantedBelowV2 = d.grantedBelowV2 || slices.ContainsFunc(routes, func(r formats.Route) bool {
 				return r.DownloadGrant && formats.IsBoundRegistryRoute(&r)
 			})
+		}
+		if len(routes) > 0 && f.Descriptor().ServedAtFiles() {
+			d.files[string(f.Descriptor().ID)] = f
+			continue
 		}
 		if len(routes) == 0 || f.Descriptor().RegistryRoot {
 			continue
@@ -330,6 +339,9 @@ type routed struct {
 	// EndpointFacts.BoundRepo and, non-zero, EndpointFacts.Bound, so a format and the host's link builder read the address the way the
 	// match and the enforcement point did, and never from the raw binding.
 	boundRepo qname.Repo
+	// marked is the route the raw handler marked a request of /files/ as for a Bastion before it handed it over
+	// ([Dispatcher.ServeFiles]); nil for a request the dispatcher marks itself.
+	marked *bastionmain.RouteMatch
 }
 
 // serveRoute is the request path of R-ARCH-011 from the label of the matched route on: the Bastion's marking, the coarse
@@ -349,7 +361,11 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 	match := bastionmain.RouteMatch{
 		Format: id, Repo: key, Name: route.Name, Method: r.Method, Kind: route.Kind.String(), Action: route.Action,
 	}
-	if obs != nil {
+	if m.marked != nil {
+		// A read of /files/ is marked by the raw handler before it is handed over, so the Bastion's family table is the one of
+		// /files/ (Q-ARCH-1172); it is not marked again, and the decision below is told with that marking.
+		match = *m.marked
+	} else if obs != nil {
 		handled, err := obs.Matched(w, r, match)
 		if err != nil {
 			fail(err)

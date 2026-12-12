@@ -8,7 +8,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -33,7 +32,7 @@ const (
 // AnyFormatMembers reports whether a virtual repository of the format takes local and remote members of every format: a format
 // whose protocol is /files/ (generic). Each member is then decided by its own format, and the virtual repository has no pin rules
 // and no claim acts in it (Q-REPO-543, formats/generic.md Q-GENERIC-33).
-func AnyFormatMembers(info catalog.Facts) bool { return info.ProtocolBasePath == qname.FilesProtocol }
+func AnyFormatMembers(info catalog.Facts) bool { return info.ServedAtFiles() }
 
 // validateVirtual checks the virtual section of a document of class virtual and
 // puts its names into the folded form that is stored. A document without the

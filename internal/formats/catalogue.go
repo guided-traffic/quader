@@ -66,12 +66,23 @@ type CatalogueDeclaration struct {
 // checkCatalogue holds a format with the class remote to a declaration of its upstream catalogue and of its version canon (R-CUR-006,
 // R-CUR-007): the lookup, search and levels each declared or given a reason, never both, a canon, and a remote adapter that implements
 // [Catalogue] (Q-CUR-109: the check lands with the five formats' catalogues). Whether each declared call answers is the kit's check 22.
-// A format without the class declares neither.
+// A format without the class declares neither, and so does one without package names: a lookup by exact name has nothing to look up
+// (repositories-and-proxy.md Q-REPO-545, ADR-410).
 func checkCatalogue(f Format, d Descriptor) error {
 	c := d.Catalogue
-	if !d.Supports(Remote) {
-		if c.Lookup || c.Search || len(c.Levels) > 0 || c.NoSearch != "" || c.NoLevels != "" {
+	declared := c.Lookup || c.Search || len(c.Levels) > 0 || c.NoSearch != "" || c.NoLevels != ""
+	switch {
+	case !d.Supports(Remote):
+		if declared {
 			return fmt.Errorf("%q declares an upstream catalogue and has no class remote", d.ID)
+		}
+		return nil
+	case !d.PackageNames:
+		switch {
+		case declared || d.VersionCanon != nil:
+			return fmt.Errorf("%q has no package names and declares an upstream catalogue or a version canon: a lookup by exact name has nothing to look up (Q-REPO-545)", d.ID)
+		case f.Remote() != nil && CapabilitiesOf(f).Remote.Catalogue != nil:
+			return fmt.Errorf("%q has no package names and its remote adapter implements formats.Catalogue (Q-REPO-545)", d.ID)
 		}
 		return nil
 	}

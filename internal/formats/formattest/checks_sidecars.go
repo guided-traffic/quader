@@ -47,7 +47,7 @@ func (r *run) sidecars() {
 		return
 	}
 	r.sidecarCoordinates()
-	if r.d.ProtocolBasePath == rawFilesProtocol {
+	if r.d.ServedAtFiles() {
 		r.sidecarShared()
 		return
 	}
@@ -58,9 +58,6 @@ func (r *run) sidecars() {
 		r.sidecarCase(c)
 	}
 }
-
-// rawFilesProtocol is the protocol base path of a format whose protocol is /files/ itself (the generic format, R-GENERIC-002).
-const rawFilesProtocol = "/files/{project}/{key}/"
 
 // sidecarCoordinates holds a checksum file to its file's coordinate: Classify says Content of it, with the file's package and
 // version, for every content path the fixture names and the sample.

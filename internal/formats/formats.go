@@ -64,8 +64,11 @@ import (
 // member holds. Version 21 trades catalog.Facts.Caps for ChecksumSidecars (storage.md R-STOR-010, Q-STOR-643, ADR-336): the
 // repository caps are gone, and a format states whether its protocol answers checksum files beside a file. Version 22 is the declared
 // length of an upload session (storage.md R-STOR-117, ADR-407): UploadSessions.Start takes the length the client announced at the start.
+// Version 23 is the protocol /files/ (architecture.md Q-ARCH-1172, ADR-410): a format whose protocol is /files/ may declare routes, of
+// a file's GET for its classes remote and virtual alone, which the raw handler hands over; and a format without package names that has
+// the class remote declares no catalogue and no version canon, which Register refuses for it.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 22
+const ContractVersion = 23
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -859,11 +862,7 @@ func checkRoutes(f Format, d Descriptor) error {
 	if len(routes) == 0 {
 		return nil
 	}
-	want := "/api/" + string(d.ID) + "/{project}/{key}/"
-	if d.RegistryRoot {
-		want = catalog.RegistryRootBasePath
-	}
-	if d.ProtocolBasePath != want {
+	if want := routesBasePath(d); d.ProtocolBasePath != want {
 		return fmt.Errorf("%q has routes and protocol base path %q, not %q", d.ID, d.ProtocolBasePath, want)
 	}
 	names := map[string]bool{}
@@ -891,6 +890,9 @@ func checkRoutes(f Format, d Descriptor) error {
 			return err
 		}
 		if err := checkDownloadGrant(d, r); err != nil {
+			return err
+		}
+		if err := checkFilesRoute(d, r); err != nil {
 			return err
 		}
 		if r.Identity && (r.Action != ActionRead || r.Kind != Volatile) {
@@ -928,6 +930,37 @@ func checkRoutes(f Format, d Descriptor) error {
 				}
 			}
 		}
+	}
+	return nil
+}
+
+// routesBasePath is the protocol base path a format with routes has: /api/<id>/{project}/{key}/, the registry root's for the format
+// that declares it, and /files/ itself for a format served there.
+func routesBasePath(d Descriptor) string {
+	switch {
+	case d.RegistryRoot:
+		return catalog.RegistryRootBasePath
+	case d.ServedAtFiles():
+		return catalog.FilesBasePath
+	}
+	return "/api/" + string(d.ID) + "/{project}/{key}/"
+}
+
+// checkFilesRoute holds a route of a format whose protocol is /files/ (catalog.Facts.ServedAtFiles) to what the raw handler hands
+// over (architecture.md Q-ARCH-1172, ADR-410): a file's GET or HEAD of a remote or virtual repository. A route of another method or of
+// the class local would never be reached, since /files/ serves those itself; a credential or a grant the route declares would never be
+// read, since the authentication stage reads them from the dispatcher's match below /api/<id>/, which such a format has none of.
+func checkFilesRoute(d Descriptor, r *Route) error {
+	if !d.ServedAtFiles() {
+		return nil
+	}
+	switch {
+	case r.Method != http.MethodGet:
+		return fmt.Errorf("%q: route %q has the method %s; a format whose protocol is /files/ is handed only a file's GET and HEAD (Q-ARCH-1172)", d.ID, r.Name, r.Method)
+	case len(r.Classes) == 0 || slices.Contains(r.Classes, Local):
+		return fmt.Errorf("%q: route %q serves the class local; a format whose protocol is /files/ is handed only the reads of its remote and virtual repositories (Q-ARCH-1172)", d.ID, r.Name)
+	case r.APIKey || r.TokenScheme || r.HubTokenSpelling || r.DownloadGrant || r.Identity:
+		return fmt.Errorf("%q: route %q declares a credential, a grant or an identity, which the authentication stage reads only below /api/<id>/, a prefix a format whose protocol is /files/ has none of (Q-ARCH-1172)", d.ID, r.Name)
 	}
 	return nil
 }

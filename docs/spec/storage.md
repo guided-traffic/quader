@@ -1520,7 +1520,7 @@ of R-STOR-055.
   starts the interval again. A lost object therefore costs the store one request per blob and 30 s, not one per read.
   `/files/` never contacts an upstream: an item of a remote repository answers the `503` there. The exception is a remote of a format
   whose protocol is `/files/` (generic): its file's `GET` and `HEAD` are the format's route, which fills
-  ([architecture.md](architecture.md) Q-ARCH-1172; not built, package GN-P1 of
+  ([architecture.md](architecture.md) Q-ARCH-1172; the hand-over is built, the generic route is package GN-1 of
   [generic-plan.md](../projektplan/plans/generic-plan.md)). Through `/files/`, a virtual repository of another format finds its own items
   only ([H-3234](#h-3234--a-files-read-of-a-virtual-repository-of-another-format-finds-only-its-own-items)). `503` with `Retry-After` when the object store is unreachable (R-STOR-036).
 - A `GET` on a folder returns the directory index (R-STOR-017).

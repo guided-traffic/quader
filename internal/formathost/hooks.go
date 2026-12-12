@@ -289,7 +289,7 @@ func (s *FilesSeam) Classify(repo repository.Repository, p repository.Cleaned) f
 // replica does not know takes nothing either.
 func (s *FilesSeam) RawDeploy(repo repository.Repository) error {
 	f, ok := s.d.lookup(repo.Format)
-	if ok && f.Descriptor().ProtocolBasePath == qname.FilesProtocol {
+	if ok && f.Descriptor().ServedAtFiles() {
 		return nil
 	}
 	way, here := "the protocol of its format "+repo.Format, "/files/ does not deploy into it"
