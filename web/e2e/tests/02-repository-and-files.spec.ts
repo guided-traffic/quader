@@ -29,11 +29,11 @@ test('R-UI-010 R-UI-011 R-UI-012 R-UI-080 create, upload on the repository page,
     await expect(page.locator('main a.tile')).toHaveCount(1);
     await page.getByRole('searchbox', { name: 'Search by package type' }).press('Enter');
 
-    // One form named after the format; generic has only the class local, the others are shown unavailable.
+    // One form named after the format; generic has all three classes, and local is chosen.
     await expect(page.getByRole('heading', { name: 'New Generic repository', level: 1 })).toBeVisible();
     await expect(page.getByRole('radio', { name: /^Local/ })).toBeChecked();
-    await expect(page.getByRole('radio', { name: /^Remote/ })).toBeDisabled();
-    await expect(page.getByText('Generic does not implement the class Virtual.')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /^Remote/ })).toBeEnabled();
+    await expect(page.getByRole('radio', { name: /^Virtual/ })).toBeEnabled();
     // Inside a project the project is given, not chosen (Q-UI-129); the key starts with a free suggestion and shows no error.
     await expect(page.getByLabel('Project', { exact: true })).toHaveCount(0);
     await expect(page.locator('#f-key')).toHaveValue(/^generic-local/);
