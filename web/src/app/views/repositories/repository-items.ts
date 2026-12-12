@@ -7,6 +7,7 @@ import { splitRef } from '../../api/refs';
 import { PagedResource } from '../../shared/paged-resource';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
+import { KindMark } from '../packages/kind-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import { GradeLabel } from '../../shared/vulnerability/grade';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
@@ -40,7 +41,7 @@ export type ItemSort = PackageSort;
  */
 @Component({
   selector: 'quader-repository-items',
-  imports: [DecimalPipe, RouterLink, DataTable, DeprecationMark, GradeLabel, LatestCell, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu],
+  imports: [DecimalPipe, RouterLink, DataTable, DeprecationMark, KindMark, GradeLabel, LatestCell, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu],
   template: `
     <div class="toolbar">
       <div class="filter">
@@ -94,6 +95,8 @@ export type ItemSort = PackageSort;
                 <a class="item-name" [routerLink]="detailLink(p)" translate="no">{{ p.name }}</a>
                 <!-- The deprecation of its latest version (R-API-085, Q-UI-1300). -->
                 &ngsp;<quader-deprecation-mark [deprecation]="p.deprecation" />
+                <!-- A model is marked as one, so that the list tells it from an image (R-UI-287). -->
+                &ngsp;<quader-kind-mark [format]="p.format" [kind]="p.kind" />
                 @if (p.description; as d) {
                   <quader-row-description class="item-description" [text]="d" [of]="p.name" />
                 }

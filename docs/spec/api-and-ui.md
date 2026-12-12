@@ -14311,15 +14311,18 @@ Acceptance criteria:
 ### R-UI-287 · A model is shown as a model
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages OM-P3 and OM-3 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). The block of
-facts is the platform's (OM-P3), for every format that holds models: the OCI format's model artifacts ([formats/oci.md](formats/oci.md)
-R-OCI-047 to R-OCI-050) and the Ollama format ([formats/ollama.md](formats/ollama.md) R-OLL-018).
+Status: **Partly built** (OM-3 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)): the kind, the facts line, Details and
+the tab Files; the version's commands and Set up client are R-OCI-050's (OM-4). The block of facts is the platform's, for every format that
+holds models: the OCI format's model artifacts ([formats/oci.md](formats/oci.md) R-OCI-047 to R-OCI-050) and the Ollama format
+([formats/ollama.md](formats/ollama.md) R-OLL-018); it was built with OM-3, as package OM-P3 had not landed: `modelFactsOf` of
+[model-facts.ts](../../web/src/app/views/packages/model-facts.ts), the names of [model-layers.ts](../../web/src/app/views/packages/model-layers.ts),
+the list's mark of [kind-mark.ts](../../web/src/app/views/packages/kind-mark.ts).
 
 By "simple by default, details on demand" (R-UI-067) and "a hash is a detail" (R-UI-283), a model reads as a model wherever it stands:
 
 | Where | An image (today) | A model |
 |---|---|---|
-| A list's kind | Image | **Model** |
+| A list's kind | no mark | the badge **Model** after the name |
 | The version page's heading of the artifact | Image | Model |
 | The facts line beside the size | the platforms | four facts at most, each where the model names it: parameters, quantisation, format, architecture ("361.82 M · IQ2_XXS/Q4_K_M · GGUF · llama"), [Q-UI-2001](#q-ui-2001--a-models-plain-path-shows-four-facts) |
 | Details | the configuration, the layers, the history per platform | every other fact of the model (context size, precision, capabilities, name, family, version, vendor, created) and the layers |
@@ -14329,11 +14332,13 @@ By "simple by default, details on demand" (R-UI-067) and "a hash is a detail" (R
 
 - The facts are the format's (`metadata.modelFacts`: an ordered list of a label's key and a value, the first four on the plain path), so the
   block reads no packaging; a fact the model does not name is left out, never shown empty.
-- A model's facts are content of its config: who may not read the config reads the kind and the files, not the facts (Q-OCI-273).
+- A model's facts are content of its config: who may not read the config reads the kind and the files (by their roles where only the
+  config names the paths), not the facts, and Details says the facts are shown to whoever may pull the model (Q-OCI-273).
 
-Acceptance criteria: web unit (`model-facts.spec.ts`, milliseconds) the plain four in their order, a missing fact left out, Details' rest;
-renders `package-version-oci-model-docker`, `-modelpack`, `-kitops` and `package-oci-models` (a list of images and models), both schemes,
-wide and narrow, with the check `hash-primary`; one manual shot pair of a model's version page.
+Acceptance criteria: web unit (`model-facts.spec.ts`, milliseconds) the plain four in their order, a missing fact left out, Details' rest,
+the list's mark; renders `package-version-oci-model-docker`, `-modelpack`, `-kitops`, `-hidden` (a reader who may not read the config) and
+`package-oci-models` (a list of images and models), both schemes, wide and narrow, with the check `hash-primary`; one manual shot pair of a
+model's version page (`oci-model-version`).
 
 ## Deferred
 

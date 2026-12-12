@@ -108,6 +108,7 @@ export interface DocPages {
     | 'delete'
     | 'image-references'
     | 'kubernetes'
+    | 'models'
     | 'not-available'
     | 'push-and-pull'
     | 'settings'

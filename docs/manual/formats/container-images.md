@@ -95,6 +95,21 @@ The key appears in every image reference, so choose one that reads well there (`
 
 Every manifest and layer is stored only when its digest matches, else `502`.
 
+## Models
+
+An OCI repository stores models as it stores images: Docker Model Runner's models, ModelPack (`modctl`, `docker model package --format cncf`), KitOps ModelKits and ORAS artifacts. A model is no image: it gets no image scan and grades **N/A · Not an image**; its files are still checked for malware.
+
+![A Docker model's version page: its parameters, quantization, format and architecture beside the size, its files named by their roles](../shots/oci-model-version.light.png)
+
+| Where | What a model shows |
+|---|---|
+| Lists | the badge **Model** after its name |
+| The facts line of a version | parameters, quantization, format and architecture, as the model's config names them |
+| Details | every other fact: context size, precision, capabilities, name, family, version, vendor, created |
+| Files | each file by the path its layer names, else by its role (**Weights (GGUF)**, **License**); its digest behind the checksums button |
+
+The facts are read from the model's config: a person whose access excludes the blobs (`**/_blobs/**`) sees the kind and the files, not the facts. **Set up client** does not list the model clients yet.
+
 ## A Docker Engine mirror on a bound host
 
 A Docker Engine pulls Docker Hub images through `registry-mirrors`, at the root of a host. Bind a host of its own to one repository, a remote of Docker Hub or a virtual over one, on an endpoint ([Endpoints](../operate/endpoints.md)), give it a certificate the engines trust, and point them at it:

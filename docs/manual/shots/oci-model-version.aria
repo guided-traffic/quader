@@ -1,0 +1,91 @@
+- main:
+  - heading "models/smollm<n> <n>M-Q<n>_K_M" [level=<n>]
+  - text: OCI (Docker) Path
+  - link "The packages under models":
+    - /url: /ui/projects/web-frontend/packages/-/namespaces/oci/models
+    - text: models
+  - 'button "<n>M-Q<n>_K_M: Pull"'
+  - region "Facts of this version":
+    - paragraph:
+      - text: ·
+      - button "Grade N/A · Vulnerabilities not scanned (no image)"
+      - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities. · Malware scan"
+      - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+      - text: · Pushed <time> ·
+      - time: <time>
+      - text: · <n> <unit> · Parameters <n> M · Quantization IQ<n>_XXS/Q<n>_K_M · Format GGUF · Architecture llama · Last download never · <n> downloads
+  - tablist:
+    - tab "Files" [selected]
+    - tab "Signatures"
+    - tab "Details"
+    - tab "Vulnerabilities"
+  - tabpanel "Files":
+    - table "Files of this version":
+      - caption: Files of this version
+      - rowgroup:
+        - row "File Malware scan About the column Malware scan":
+          - columnheader "File"
+          - columnheader "Malware scan About the column Malware scan":
+            - text: Malware scan
+            - button "About the column Malware scan"
+      - rowgroup:
+        - 'row "Manifest <n> <unit> Checksums of Manifest Malware scan: No malware, under <time>''s signatures. Details"':
+          - rowheader "Manifest <n> <unit> Checksums of Manifest":
+            - link "Manifest":
+              - /url: /api/v<n>/projects/web-frontend/repositories/images/content/models/smollm<n>/_tags/<n>M-Q<n>_K_M
+            - text: <n> <unit>
+            - button "Checksums of Manifest"
+          - 'cell "Malware scan: No malware, under <time>''s signatures. Details"':
+            - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+    - heading "Content of the model" [level=<n>]
+    - table "Manifest, config and files of the model":
+      - caption: Manifest, config and files of the model
+      - rowgroup:
+        - row "File Size Malware scan About the column Malware scan":
+          - columnheader "File"
+          - columnheader "Size"
+          - columnheader "Malware scan About the column Malware scan":
+            - text: Malware scan
+            - button "About the column Malware scan"
+      - rowgroup:
+        - 'row "Config Checksums of Config <n> <unit> Malware scan: No malware, under <time>''s signatures. Details"':
+          - rowheader "Config Checksums of Config":
+            - text: Config
+            - button "Checksums of Config"
+          - cell "<n> <unit>"
+          - 'cell "Malware scan: No malware, under <time>''s signatures. Details"':
+            - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - 'row "Weights (GGUF) Checksums of Weights (GGUF) <n> <unit> Malware scan: No malware, under <time>''s signatures. Details"':
+          - rowheader "Weights (GGUF) Checksums of Weights (GGUF)":
+            - text: Weights (GGUF)
+            - button "Checksums of Weights (GGUF)"
+          - cell "<n> <unit>"
+          - 'cell "Malware scan: No malware, under <time>''s signatures. Details"':
+            - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - 'row "License Checksums of License <n> <unit> Malware scan: No malware, under <time>''s signatures. Details"':
+          - rowheader "License Checksums of License":
+            - text: License
+            - button "Checksums of License"
+          - cell "<n> <unit>"
+          - 'cell "Malware scan: No malware, under <time>''s signatures. Details"':
+            - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - 'row "Chat template Checksums of Chat template <n> <unit> Malware scan: No malware, under <time>''s signatures. Details"':
+          - rowheader "Chat template Checksums of Chat template":
+            - text: Chat template
+            - button "Checksums of Chat template"
+          - cell "<n> <unit>"
+          - 'cell "Malware scan: No malware, under <time>''s signatures. Details"':
+            - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+  - tabpanel "Signatures"
+  - tabpanel "Details"
+  - tabpanel "Vulnerabilities"
+  - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':
+    - /url: https://guided-traffic.com
+  - navigation "Legal information":
+    - list:
+      - listitem:
+        - link "Imprint":
+          - /url: /ui/legal/imprint
+      - listitem:
+        - link "Privacy notice":
+          - /url: /ui/legal/privacy

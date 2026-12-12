@@ -2110,18 +2110,19 @@ Acceptance criteria:
 ### R-OCI-049 · A model's files are named by their path or their role
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (OM-2): the path in `Descriptor.Path` of [manifest/manifest.go](../../../internal/formats/oci/manifest/manifest.go)
+Status: **Built** (OM-2, OM-3): the path in `Descriptor.Path` of [manifest/manifest.go](../../../internal/formats/oci/manifest/manifest.go)
 and `BlobDescriptor.Path` of [rows/facts.go](../../../internal/formats/oci/rows/facts.go), a KitOps layer's path in the config's `files`;
-the names of the tab Files are package OM-3.
+the names of the tab Files by `layerNames` of [model-layers.ts](../../../web/src/app/views/packages/model-layers.ts).
 
 - **By path.** The tab Files lists a model's layers by the path a layer names: `org.cncf.model.filepath`, `org.cnai.model.filepath`,
   `org.opencontainers.image.title`, else the Kitfile's path of the layer. The path is kept with the layer in `oci_manifests.blobs`
   (`path`, at most 512 bytes, cut and marked `pathCut`); the Kitfile's path is matched by the layer's digest the Kitfile stores and, as
   content of the config, read only by whoever may read the config (`metadata.configs[<digest>].model.files`) ([Q-OCI-302](#q-oci-302--a-models-file-is-named-by-the-path-its-layer-names-else-by-its-role)).
-- **By role** where no path is named: Docker's types as "Weights (GGUF)", "Weights (safetensors)", "Weights (DDUF)", "Licence",
+- **By role** where no path is named: Docker's types as "Weights (GGUF)", "Weights (safetensors)", "Weights (DDUF)", "License",
   "Multimodal projector", "Chat template", "Model file", "vLLM configuration", "Folder"; ModelPack's as "Weights", "Weight configuration",
   "Documentation", "Code", "Dataset"; KitOps' as "Model", "Model part", "Dataset", "Code", "Documentation", "MCP bundle"; a second layer of
-  one role is numbered ("Weights 2").
+  one role is numbered ("Weights 2"). A layer of another artifact that names a path (an ORAS file) is named by it too; one of neither
+  stays "Layer 3".
 - **A hash is a detail** ([api-and-ui.md](../api-and-ui.md#r-ui-283--a-hash-is-a-detail) R-UI-283): the config and the manifest are
   "Config" and "Manifest" as an image's; each row's digest opens from its checksums button.
 - A tar layer is one file; its entries are not listed (H-3141).

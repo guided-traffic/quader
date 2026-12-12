@@ -126,6 +126,15 @@
         <!-- An image's date is Pushed, or Fetched where only remotes hold it; every other format's Published (Q-UI-1314). -->
         <span>{{ arrived() }}&ngsp;<quader-time-ago [at]="d.publishedAt" /></span>
         <quader-version-size [bytes]="d.sizeBytes ?? null" [partial]="d.sizePartial" [spelled]="true" />
+        <!-- A model's plain facts beside its size (R-UI-287, Q-UI-2001): parameters, quantization, format and architecture as the model
+             names them, each with its label as its title; the rest stand in Details. -->
+        @if (modelFactList(); as mf) {
+          @for (f of mf.plain; track f.key) {
+            <span class="model-fact" [attr.data-testid]="'model-fact-' + f.key" [attr.title]="f.label"
+              ><span class="visually-hidden">{{ f.label }}&ngsp;</span><span translate="no">{{ f.value }}</span></span
+            >
+          }
+        }
         @if (downloads()) {
           <span
             ><ng-container i18n="@@pkg.fact.last-download">Last download</ng-container>&ngsp;@if (d.lastDownloadedAt; as at) {
@@ -544,7 +553,11 @@
                 @if (part.platform !== null) {
                   <h2 class="image-files-heading" translate="no">{{ part.platform }}</h2>
                 } @else {
-                  <h2 class="image-files-heading" i18n="@@pkg.file.image-content">Content of the image</h2>
+                  @if (isModel()) {
+                    <h2 class="image-files-heading" i18n="@@pkg.file.model-content">Content of the model</h2>
+                  } @else {
+                    <h2 class="image-files-heading" i18n="@@pkg.file.image-content">Content of the image</h2>
+                  }
                 }
                 <quader-data-table class="image-files" [caption]="imageFilesCaption(part.platform)" [columns]="imageFileColumns()" [empty]="false" group="image-files">
                   @if (part.platform !== null) {
@@ -573,9 +586,14 @@
                   }
                   @for (l of part.layers; track $index; let i = $index) {
                     <tr>
-                      <th scope="row"
-                        ><span class="part-name" i18n="@@pkg.file.layer">Layer {{ i + 1 }}</span
-                        ><quader-hash-details [hashes]="[digest(l.digest)]" [label]="checksumsOf(partName(part.platform, layerWord(i + 1)))"
+                      <!-- A layer is named by the path it names, else by its role (a model's file, R-OCI-049), else by its number. -->
+                      <th scope="row" [class.wrap-name]="part.layerNames[i]?.path"
+                        >@if (part.layerNames[i]; as ln) {@if (ln.path) {<span class="part-name part-path" translate="no">{{ ln.text }}</span
+                          >@if (ln.cut) {&ngsp;<span class="muted" i18n="@@pkg.config.cut">(cut)</span>}} @else {<span class="part-name">{{ ln.text }}</span>}} @else {<span
+                            class="part-name"
+                            i18n="@@pkg.file.layer"
+                            >Layer {{ i + 1 }}</span
+                          >}<quader-hash-details [hashes]="[digest(l.digest)]" [label]="checksumsOf(partName(part.platform, layerLabel(part, i)))"
                       /></th>
                       <td class="num nowrap">@if (l.size !== null) {<span [attr.title]="l.size + ' B'">{{ size(l.size) }}</span>} @else {<quader-no-value />}</td>
                       @if (partsMalwareShown()) {
@@ -794,7 +812,30 @@
                     }
                     <dt i18n="@@pkg.image.total-size">Size</dt>
                     <dd><quader-version-size [bytes]="img.size" [partial]="img.sizePartial" /></dd>
+                    <!-- Every fact of a model the facts line leaves (R-UI-287): context size, precision, capabilities, name, created. -->
+                    @if (modelFactList(); as mf) {
+                      @for (f of mf.details; track f.key) {
+                        <dt>{{ f.label }}</dt>
+                        <dd translate="no" [attr.data-testid]="'model-fact-' + f.key">
+                          @if (f.time) {
+                            <time [attr.datetime]="f.value">{{ f.value | time }}</time>
+                          } @else if (f.numeric) {
+                            {{ f.value | number }}
+                          } @else {
+                            {{ f.value }}
+                          }
+                        </dd>
+                      }
+                    }
                   </dl>
+                  <!-- A model's facts are content of its config: a reader who may not read it is told so (R-OCI-048, Q-OCI-273). -->
+                  @if (modelFactsWithheld(); as w) {
+                    @if (w.held; as held) {
+                      <p class="hint" data-testid="model-facts-held"><ng-container i18n="@@pkg.model.facts-held">The model's facts are not shown: a download of its config would not be served to you now.</ng-container>&ngsp;{{ held }}</p>
+                    } @else {
+                      <p class="hint" data-testid="model-facts-hidden" i18n="@@pkg.model.facts-hidden">The model's facts are shown to whoever may pull this model.</p>
+                    }
+                  }
                   @if (img.platforms.length > 0) {
                     <h2 i18n="@@pkg.image.platforms">Platforms</h2>
                     <quader-data-table [caption]="tableCaptionPlatforms" [columns]="platformColumns" [empty]="false">

@@ -102,6 +102,7 @@ import { MODEL_FORMAT } from './model-commit';
 import { commitName, refsOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha256Fact } from '../../shared/ui/hash-details';
 import { ModelFileRow, modelFiles } from './model-files';
+import { modelFactsOf } from './model-facts';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { hasSignatureBadge } from '../signatures/signature-words';
@@ -849,6 +850,18 @@ export class PackageVersionView {
     const a = imageFact(this.metadata(), 'authors');
     return a !== '' ? [a] : [];
   });
+  /** The tag holds a model (formats/oci.md R-OCI-047): its page shows its facts and names its files (R-UI-287). */
+  protected readonly isModel = computed(() => this.format() === 'oci' && this.metadata()['kind'] === 'model');
+  /**
+   * A model's facts (R-UI-287, Q-UI-2001): the plain path's four in the facts line, the rest in Details; null for no model and for a
+   * reader who may not read its config (R-OCI-048).
+   */
+  protected readonly modelFactList = computed(() => (this.isModel() ? modelFactsOf(this.metadata()) : null));
+  /** Why a model's facts are not shown: held by a refused download, or for whoever may pull it; null where they are or it is no model. */
+  protected readonly modelFactsWithheld = computed((): { held: string | null } | null => {
+    if (!this.isModel() || this.metadata()['configs'] !== undefined) return null;
+    return { held: heldReason(this.metadata()) };
+  });
   /** The word for what the tag holds, with its media type as the title (R-OCI-041). */
   protected readonly kind = computed(() => kindWord(typeof this.metadata()['kind'] === 'string' ? (this.metadata()['kind'] as string) : ''));
   /** The images of the version: the tag's own, or each platform of an index the repository holds, with its configuration and layers. */
@@ -875,9 +888,13 @@ export class PackageVersionView {
   protected readonly imageDetailsHeading = computed(() =>
     this.metadata()['kind'] === 'image' ? $localize`:@@pkg.image.details:Configuration, layers and history` : $localize`:@@pkg.layers.heading:Layers`,
   );
-  /** The heading of the manifest's facts: an image's, or another artifact's (a Helm chart, a signature). */
+  /** The heading of the manifest's facts: an image's, a model's, or another artifact's (a Helm chart, a signature). */
   protected readonly imageHeading = computed(() =>
-    this.metadata()['kind'] === 'image' || this.metadata()['kind'] === undefined ? $localize`:@@pkg.image.heading:Image` : $localize`:@@pkg.image.artifact-heading:Artifact`,
+    this.metadata()['kind'] === 'image' || this.metadata()['kind'] === undefined
+      ? $localize`:@@pkg.image.heading:Image`
+      : this.isModel()
+        ? $localize`:@@pkg.model.heading:Model`
+        : $localize`:@@pkg.image.artifact-heading:Artifact`,
   );
   // A hash is a detail (R-UI-283): a file's and an image part's hashes open from the checksums button at the end of its row.
   protected readonly checksumsOf = checksumsOf;
@@ -887,6 +904,10 @@ export class PackageVersionView {
   protected readonly configWord = $localize`:@@pkg.file.config-name:Config`;
   protected layerWord(n: number): string {
     return $localize`:@@pkg.file.layer-name:Layer ${n}:number:`;
+  }
+  /** A layer's name: its path or its role where it has one (a model's file, R-OCI-049), else "Layer n". */
+  protected layerLabel(part: ImagePart, i: number): string {
+    return part.layerNames[i]?.text ?? this.layerWord(i + 1);
   }
   /** A part's name for its checksums button: "Layer 2", or "Layer 2 of linux/arm64" where the image has more than one platform. */
   protected partName(platform: string | null, part: string): string {
@@ -1225,11 +1246,15 @@ export class PackageVersionView {
   ];
   protected readonly tableCaptionPlatforms = $localize`:@@pkg.image.platforms-caption:Platforms of this image index`;
   protected readonly imageFileColumns = computed<readonly TableColumn[]>(() => [
-    { id: 'part', label: $localize`:@@pkg.file.part:Part`, width: '6rem' },
+    // A model's files are named by their paths, which take the room a part's short name does not (R-OCI-049).
+    this.isModel()
+      ? { id: 'part', label: $localize`:@@pkg.file.model-file:File`, width: '12rem', prefer: true }
+      : { id: 'part', label: $localize`:@@pkg.file.part:Part`, width: '6rem' },
     { id: 'size', label: $localize`:@@pkg.image.size:Size`, numeric: true, width: '6rem' },
     ...(this.partsMalwareShown() ? [malwareColumn('file')] : []),
   ]);
   protected imageFilesCaption(platform: string | null): string {
+    if (platform === null && this.isModel()) return $localize`:@@pkg.file.oci-model-caption:Manifest, config and files of the model`;
     return platform === null
       ? $localize`:@@pkg.file.image-caption:Manifest, config and layers of the image`
       : $localize`:@@pkg.file.platform-caption:Manifest, config and layers of ${platform}:platform:`;

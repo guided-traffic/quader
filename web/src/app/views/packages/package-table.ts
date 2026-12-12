@@ -4,6 +4,7 @@ import { PagedResource } from '../../shared/paged-resource';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
+import { KindMark } from './kind-mark';
 import { RowDescription } from '../../shared/ui/row-description';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
@@ -26,7 +27,7 @@ import { versionCommandReads } from './version-command';
  */
 @Component({
   selector: 'quader-package-table',
-  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatWord, GradeLabel, LatestCell, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SecurityCell, SignatureBadge],
+  imports: [ClientCommandMenu, DataTable, DeprecationMark, FormatWord, KindMark, GradeLabel, LatestCell, MalwareMark, NoValue, PackageName, PackageTags, RowDescription, SecurityCell, SignatureBadge],
   template: `
     <quader-data-table
       class="package-list"
@@ -64,6 +65,7 @@ import { versionCommandReads } from './version-command';
                 [namespaceLinks]="namespaceLinks()"
               />
               <quader-deprecation-mark [deprecation]="row.deprecation" />
+              <quader-kind-mark [format]="row.format" [kind]="row.kind" />
               <quader-signature-badge [state]="row.signature" />
               <quader-format-word [format]="row.format" [label]="formatLabel()(row.format)" />
             </span>

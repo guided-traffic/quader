@@ -16,6 +16,7 @@ import {
   externalGroup,
   externalUser,
   factsImages,
+  factsModels,
   group,
   longDebKey,
   longNamePackage,
@@ -4035,6 +4036,22 @@ async function* imageConfigHidden(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
+/** A model's page for a reader who may not read its config (R-OCI-048, Q-OCI-273): no facts, the files by their roles. */
+async function* modelConfigHidden(page: Page): AsyncGenerator<string> {
+  await answerWith<'PackageVersion'>(page, `**/versions/${factsModels.kitops.tag}`, (b) => {
+    const md = { ...(b['metadata'] as Record<string, unknown>) };
+    delete md['configs'];
+    delete md['labeled'];
+    delete md['modelFacts'];
+    return { ...b, metadata: md };
+  });
+  await expect(page.locator('main [data-testid="model-facts-hidden"]')).toBeVisible();
+  yield '';
+  await page.goto(page.url().replace('tab=details', 'tab=files'));
+  await expect(page.locator('main quader-data-table.image-files')).toBeVisible();
+  yield 'files';
+}
+
 async function* vulnerabilitiesTab(page: Page): AsyncGenerator<string> {
   await expect(page.locator('quader-package-vulnerabilities quader-grade-card').first()).toBeVisible();
   yield '';
@@ -4698,6 +4715,21 @@ export const screens: readonly Screen[] = [
   // A Helm chart (R-OCI-042): it opens on its README; its values, its facts; a deprecated chart without a README.
   { id: 'package-version-oci-chart', path: ver(P, { format: 'oci', name: factsImages.chart }, '0.3.0'), kinds: all, de: true },
   { id: 'package-version-oci-chart-deprecated', path: `${ver(P, { format: 'oci', name: factsImages.oldChart }, '0.3.0')}?tab=details`, kinds: ['plain'], de: true },
+  // A model (R-OCI-047 to R-OCI-049, R-UI-287): four facts beside the size, the rest in Details, its files by path or by role; a Docker
+  // model named by roles, a ModelPack by paths, a KitOps ModelKit by its Kitfile's paths; every tab. A reader who may not read the
+  // config reads the kind and the files and is told why the facts are missing.
+  ...(['docker', 'modelpack', 'kitops'] as const).map(
+    (k): Screen => ({
+      id: `package-version-oci-model-${k}`,
+      path: ver(P, { format: 'oci', name: factsModels[k].name }, factsModels[k].tag),
+      kinds: ['plain'],
+      tables: 'quader-data-table.image-files',
+      de: true,
+    }),
+  ),
+  { id: 'package-version-oci-model-hidden', path: `${ver(P, { format: 'oci', name: factsModels.kitops.name }, factsModels.kitops.tag)}?tab=details`, kinds: ['plain'], walk: modelConfigHidden, de: true },
+  // The repository's list of images and models: a model is marked as one (R-UI-287).
+  { id: 'package-oci-models', path: `${P}/repositories/images`, kinds: ['plain'], tables: repositoryItems, de: true },
   // An image refused while it is not checked: the notice names the state of its scan and what happens next (Q-VULN-272).
   { id: 'package-version-oci-not-checked', path: `${ver(P, ociPackage, '1.4.0')}?tab=vulnerabilities`, kinds: ['plain'], walk: imageNotChecked, de: true },
   // An image the render database has no database for images to scan with, in a repository that does not block it: the card says it

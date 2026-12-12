@@ -272,6 +272,12 @@ tr.expansion td {
 
 
 // An image's part by its name, its digest behind the checksums button after it (R-UI-283).
-.part-name + quader-hash-details {
+.part-name + quader-hash-details,
+.part-name + .muted + quader-hash-details {
   margin-inline-start: var(--quader-space-1);
+}
+
+// A model's file by its path (R-OCI-049): a long path wraps anywhere and grows the row (R-UI-215).
+.part-path {
+  overflow-wrap: anywhere;
 }

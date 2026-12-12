@@ -83,6 +83,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'repository-images', screen: 'repository-oci', kind: 'plain', state: '', region: 'main' },
   { id: 'packages-install', screen: 'packages-row-menu', kind: 'plain', state: 'row-menu', region: 'body' },
   { id: 'package-version', screen: 'package-version-npm', kind: 'plain', state: '', region: 'main', maskNumbers: true },
+  // A model's version page (docs/manual/formats/container-images.md#models): its facts beside the size, its files by their roles.
+  { id: 'oci-model-version', screen: 'package-version-oci-model-docker', kind: 'plain', state: '', region: 'main', maskNumbers: true },
   // A public package's panel Badge (docs/manual/use/status-badges.md): the pictures and their Markdown on the profile's Bastion.
   { id: 'package-badge', screen: 'package-nuget-badge', kind: 'plain', state: 'badge', region: '.badge-panel' },
   // Sharing a file by link (docs/manual/formats/files.md): the dialog of a generic file's links after Create link, the new link at each

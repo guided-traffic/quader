@@ -105,6 +105,63 @@
           - 'button "2.4.1: Pull"'
       - row:
         - cell
+      - 'row "Show the versions of models/granite-code models/granite-code Model 8b-instruct <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 8b-instruct: Pull"':
+        - rowheader "Show the versions of models/granite-code models/granite-code Model":
+          - button "Show the versions of models/granite-code"
+          - link "models/granite-code":
+            - /url: /ui/projects/web-frontend/packages/oci/models/granite-code
+          - text: Model
+        - cell "8b-instruct <time>":
+          - text: 8b-instruct
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image)"
+          - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "8b-instruct: Pull"':
+          - 'button "8b-instruct: Pull"'
+      - row:
+        - cell
+      - 'row "Show the versions of models/sentiment-kit models/sentiment-kit Model 1.2.0 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 1.2.0: Pull"':
+        - rowheader "Show the versions of models/sentiment-kit models/sentiment-kit Model":
+          - button "Show the versions of models/sentiment-kit"
+          - link "models/sentiment-kit":
+            - /url: /ui/projects/web-frontend/packages/oci/models/sentiment-kit
+          - text: Model
+        - cell "1.2.0 <time>":
+          - text: 1.2.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image)"
+          - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "1.2.0: Pull"':
+          - 'button "1.2.0: Pull"'
+      - row:
+        - cell
+      - 'row "Show the versions of models/smollm2 models/smollm2 Model 360M-Q4_K_M <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 360M-Q4_K_M: Pull"':
+        - rowheader "Show the versions of models/smollm2 models/smollm2 Model":
+          - button "Show the versions of models/smollm2"
+          - link "models/smollm2":
+            - /url: /ui/projects/web-frontend/packages/oci/models/smollm2
+          - text: Model
+        - cell "360M-Q4_K_M <time>":
+          - text: 360M-Q4_K_M
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image)"
+          - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "360M-Q4_K_M: Pull"':
+          - 'button "360M-Q4_K_M: Pull"'
+      - row:
+        - cell
       - 'row "Show the versions of portal/api portal/api The portal/api image of the renders 1.4.0 <time> 1 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 1.4.0: Pull"':
         - rowheader "Show the versions of portal/api portal/api The portal/api image of the renders":
           - button "Show the versions of portal/api"
@@ -124,14 +181,14 @@
           - 'button "1.4.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Show more of the description of portal/gateway <time> <time> 10 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 <time>: Pull"':
+      - 'row "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Show more of the description of portal/gateway <time> 10 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 <time>: Pull"':
         - 'rowheader "Show the versions of portal/gateway portal/gateway The edge gateway of the customer portal: TLS, routing and rate limits in front of every service. Show more of the description of portal/gateway"':
           - button "Show the versions of portal/gateway"
           - link "portal/gateway":
             - /url: /ui/projects/web-frontend/packages/oci/portal/gateway
           - text: "The edge gateway of the customer portal: TLS, routing and rate limits in front of every service."
           - button "Show more of the description of portal/gateway": Show more
-        - cell "<time> <time>":
+        - cell "<time>":
           - text: <time>
           - time: <time>
         - cell "10"

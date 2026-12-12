@@ -2,6 +2,7 @@ import { ApiError } from '../../api/problem';
 import { describeProblem } from '../../core/http/problem-messages';
 import { MetadataLink } from './version-metadata';
 import { safeHttpUrl } from '../../features/packages/package-links';
+import { LayerName, configPaths, layerNames } from './model-layers';
 
 /*
  * What a version's page reads of an image's facts (formats/oci.md R-OCI-039 to R-OCI-041): the kind of artifact, the facts of its
@@ -16,6 +17,9 @@ export interface ImageBlob {
   readonly size: number | null;
   /** The layer is not distributed through a registry (urls, a non-distributable media type). */
   readonly foreign: boolean;
+  /** The file the layer's annotations name (a model's, an ORAS file's, formats/oci.md R-OCI-049); '' for none. */
+  readonly path: string;
+  readonly pathCut: boolean;
 }
 
 /** An environment entry or a label: the value ends where the reader's bound did when it is cut. */
@@ -74,6 +78,8 @@ export interface ImagePart {
   readonly manifestSize: number | null;
   readonly config: ImageBlob | null;
   readonly layers: readonly ImageBlob[];
+  /** Each layer's name by its path or its role (R-OCI-049); null where it has neither and is "Layer n". */
+  readonly layerNames: readonly (LayerName | null)[];
   /** Layers past the bound that the row does not keep. */
   readonly moreLayers: number;
   /** The configuration; null for an artifact whose config is no image's configuration. */
@@ -118,7 +124,16 @@ export function kindWord(kind: string): string {
 function blob(v: unknown): ImageBlob | null {
   const b = record(v);
   const digest = text(b['digest']);
-  return digest === '' ? null : { digest, mediaType: text(b['mediaType']), size: num(b['size']), foreign: b['foreign'] === true };
+  return digest === ''
+    ? null
+    : {
+        digest,
+        mediaType: text(b['mediaType']),
+        size: num(b['size']),
+        foreign: b['foreign'] === true,
+        path: text(b['path']),
+        pathCut: b['pathCut'] === true,
+      };
 }
 
 function vars(v: unknown): ImageVar[] {
@@ -245,8 +260,10 @@ export function imageParts(
     });
     const cfg = record(configs)[c.digest];
     let configuration: ImageConfigView | null = null;
-    // A Helm chart's configuration is its Chart.yaml, which the chart's own block shows (R-OCI-042): no image configuration here.
-    if (cfg !== undefined && record(cfg)['kind'] !== 'chart') configuration = configurationOf(cfg, layers);
+    // A Helm chart's configuration is its Chart.yaml, which the chart's own block shows (R-OCI-042), and a model's is its facts
+    // (R-OCI-048): no image configuration here.
+    const cfgKind = record(cfg)['kind'];
+    if (cfg !== undefined && cfgKind !== 'chart' && cfgKind !== 'model') configuration = configurationOf(cfg, layers);
     else if (configs === undefined && kind === 'image') {
       const held = heldReason(m);
       configuration = {
@@ -260,7 +277,16 @@ export function imageParts(
       };
     }
     return [
-      { digest: c.digest, platform: c.platform, manifestSize: c.size, config: blob(b['config']), layers, moreLayers: num(b['more']) ?? 0, configuration },
+      {
+        digest: c.digest,
+        platform: c.platform,
+        manifestSize: c.size,
+        config: blob(b['config']),
+        layers,
+        layerNames: layerNames(layers, configPaths(m, c.digest)),
+        moreLayers: num(b['more']) ?? 0,
+        configuration,
+      },
     ];
   });
 }

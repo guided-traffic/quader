@@ -1821,6 +1821,17 @@ async function pushImage(ctx: APIRequestContext, edge: string, pat: string, imag
  */
 export const factsImages = { index: 'facts/web-api', tags: ['2.4.1', '2.4', 'latest'], bare: 'facts/bare', chart: 'charts/web-api', oldChart: 'charts/web-api-legacy' } as const;
 
+/**
+ * The model artifacts beside the images (formats/oci.md R-OCI-047 to R-OCI-049, api-and-ui.md R-UI-287), each as its client writes it,
+ * with layers of a few bytes: a Docker model whose layers name no path (named by their roles), a ModelPack whose layers name their paths,
+ * and a KitOps ModelKit whose Kitfile names its layers' paths.
+ */
+export const factsModels = {
+  docker: { name: 'models/smollm2', tag: '360M-Q4_K_M' },
+  modelpack: { name: 'models/granite-code', tag: '8b-instruct' },
+  kitops: { name: 'models/sentiment-kit', tag: '1.2.0' },
+} as const;
+
 export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: string): Promise<void> {
   const digestOf = (b: Buffer): string => `sha256:${createHash('sha256').update(b).digest('hex')}`;
   const push = async (name: string): Promise<{ blob: (b: Buffer) => Promise<string>; manifest: (ref: string, body: Buffer, type: string) => Promise<void> }> => {
@@ -2044,6 +2055,114 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
     });
     await chart.manifest('0.3.0', manifest, ociManifest);
   }
+
+  // The models (R-OCI-047): a layer is a few bytes whatever it stands for; the configs are as each client writes them.
+  // One upload after the other, as every blob of the seed is pushed.
+  const inTurn = async <T, R>(items: readonly T[], f: (x: T) => Promise<R>): Promise<R[]> => {
+    const out: R[] = [];
+    for (const x of items) out.push(await f(x));
+    return out;
+  };
+  const gguf = (n: number): Buffer => Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(4, 3), Buffer.from(`weights ${n}\n`)]);
+  const docker = await push(factsModels.docker.name);
+  const dockerLayers = [
+    { mediaType: 'application/vnd.docker.ai.gguf.v3', body: gguf(1) },
+    { mediaType: 'application/vnd.docker.ai.license', body: Buffer.from('Apache License, Version 2.0\n') },
+    { mediaType: 'application/vnd.docker.ai.chat.template.jinja', body: Buffer.from('{% for m in messages %}{{ m.content }}{% endfor %}\n') },
+  ];
+  const dockerConfig = json({
+    config: { format: 'gguf', quantization: 'IQ2_XXS/Q4_K_M', parameters: '361.82 M', architecture: 'llama', size: '256.35 MiB', context_size: 8192 },
+    descriptor: { created: '2026-11-18T10:24:51Z' },
+    rootfs: { type: 'rootfs', diff_ids: dockerLayers.map((l) => digestOf(l.body)) },
+  });
+  await docker.manifest(
+    factsModels.docker.tag,
+    json({
+      schemaVersion: 2,
+      mediaType: ociManifest,
+      config: { mediaType: 'application/vnd.docker.ai.model.config.v0.1+json', digest: await docker.blob(dockerConfig), size: dockerConfig.length },
+      layers: await inTurn(dockerLayers, async (l) => ({ mediaType: l.mediaType, digest: await docker.blob(l.body), size: l.body.length })),
+    }),
+    ociManifest,
+  );
+
+  const modelPack = await push(factsModels.modelpack.name);
+  const packLayers = [
+    { mediaType: 'application/vnd.cncf.model.weight.v1.raw', path: 'model-00001-of-00002.safetensors', body: Buffer.from('weights 1 of 2\n') },
+    { mediaType: 'application/vnd.cncf.model.weight.v1.raw', path: 'model-00002-of-00002.safetensors', body: Buffer.from('weights 2 of 2\n') },
+    { mediaType: 'application/vnd.cncf.model.weight.config.v1.raw', path: 'config.json', body: Buffer.from('{"model_type":"granite"}\n') },
+    { mediaType: 'application/vnd.cncf.model.weight.config.v1.raw', path: 'tokenizer.json', body: Buffer.from('{"version":"1.0"}\n') },
+    { mediaType: 'application/vnd.cncf.model.doc.v1.raw', path: 'README.md', body: Buffer.from('# Granite code 8B instruct\n') },
+    { mediaType: 'application/vnd.cncf.model.doc.v1.raw', path: 'LICENSE', body: Buffer.from('Apache License, Version 2.0\n') },
+  ];
+  const packConfig = json({
+    descriptor: {
+      createdAt: '2026-11-02T08:00:00Z',
+      authors: ['Granite team'],
+      family: 'granite',
+      name: 'granite-code-8b-instruct',
+      docURL: 'https://docs.example-company.com/models/granite-code',
+      sourceURL: 'https://git.example-company.com/models/granite-code',
+      version: '3.1',
+      vendor: 'Example Company',
+      licenses: ['Apache-2.0'],
+      title: 'Granite code 8B instruct',
+      description: 'A code model of 8 billion parameters, tuned to follow instructions.',
+    },
+    modelfs: { type: 'layers', diffIds: packLayers.map((l) => digestOf(l.body)) },
+    config: {
+      architecture: 'transformer',
+      format: 'safetensors',
+      paramSize: '8b',
+      precision: 'bfloat16',
+      capabilities: { inputTypes: ['text'], outputTypes: ['text'], toolUsage: true, reasoning: false, languages: ['en', 'de', 'fr'] },
+    },
+  });
+  await modelPack.manifest(
+    factsModels.modelpack.tag,
+    json({
+      schemaVersion: 2,
+      mediaType: ociManifest,
+      artifactType: 'application/vnd.cncf.model.manifest.v1+json',
+      config: { mediaType: 'application/vnd.cncf.model.config.v1+json', digest: await modelPack.blob(packConfig), size: packConfig.length },
+      layers: await inTurn(packLayers, async (l) => ({
+        mediaType: l.mediaType,
+        digest: await modelPack.blob(l.body),
+        size: l.body.length,
+        annotations: { 'org.cncf.model.filepath': l.path },
+      })),
+    }),
+    ociManifest,
+  );
+
+  const kit = await push(factsModels.kitops.name);
+  const kitLayers = [
+    { mediaType: 'application/vnd.kitops.modelkit.model.v1.tar', path: 'model/sentiment.onnx', body: tarEntry('model/sentiment.onnx', Buffer.from('onnx\n')) },
+    { mediaType: 'application/vnd.kitops.modelkit.dataset.v1.tar', path: 'data/reviews-train.csv', body: tarEntry('data/reviews-train.csv', Buffer.from('text,label\n')) },
+    { mediaType: 'application/vnd.kitops.modelkit.code.v1.tar', path: 'src', body: tarEntry('src/train.py', Buffer.from('print(1)\n')) },
+    { mediaType: 'application/vnd.kitops.modelkit.docs.v1.tar', path: 'README.md', body: tarEntry('README.md', Buffer.from('# Sentiment\n')) },
+  ];
+  const kitDigests = await inTurn(kitLayers, (l) => kit.blob(l.body));
+  const element = (i: number, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ path: kitLayers[i]!.path, digest: kitDigests[i], diffId: kitDigests[i], ...extra });
+  const kitConfig = json({
+    manifestVersion: '1.0.0',
+    package: { name: 'sentiment-kit', version: '1.2.0', description: 'A sentiment classifier of product reviews, with its training data.', license: 'MIT', authors: ['Data team'] },
+    model: { name: 'sentiment', ...element(0, { framework: 'onnx', format: 'onnx', version: '1.2.0', license: 'MIT' }) },
+    datasets: [{ name: 'reviews', ...element(1, { description: 'Product reviews for training' }) }],
+    code: [element(2, { description: 'The training script' })],
+    docs: [element(3, { description: 'Read me' })],
+  });
+  await kit.manifest(
+    factsModels.kitops.tag,
+    json({
+      schemaVersion: 2,
+      mediaType: ociManifest,
+      artifactType: 'application/vnd.kitops.modelkit.manifest.v1+json',
+      config: { mediaType: 'application/vnd.kitops.modelkit.config.v1+json', digest: await kit.blob(kitConfig), size: kitConfig.length },
+      layers: kitLayers.map((l, i) => ({ mediaType: l.mediaType, digest: kitDigests[i], size: l.body.length })),
+    }),
+    ociManifest,
+  );
 }
 
 /**
