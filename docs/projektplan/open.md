@@ -52,8 +52,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      announced core metadata, so an installer finds it offline) and PY-7 (the setup and guide of pip, uv and Poetry, a version's
      files, the upload on the screen, the creation flows) and PY-9 (the e2e set: pip, uv, Poetry and Twine on the kind cluster, the leg `e2e (pypi)` and the nightly's
      `format-pypi`) landed on 2026-12-12; PY-16 (the setup's uv and Twine snippets as the clients behave, the spec's client facts as
-     the pinned clients sent them) landed on 2026-12-12; PY-15 (a remote version's README block only where its metadata is stored)
-     **in work** since 2026-12-12. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     the pinned clients sent them) and PY-15 (a remote version's README block only where a stored file holds it) landed on 2026-12-12. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
      ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
      specified on 2026-12-12 ([R-PYPI-026](../spec/formats/pypi.md) to R-PYPI-030, R-SIG-080 to R-SIG-084 of
      [signatures.md](../spec/signatures.md)) and planned as eight packages in [pypi-plan.md](plans/pypi-plan.md) (PY-P4 to PY-P7,
@@ -67,7 +66,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      F2 frees, HELM-P2 and HELM-1 first (they depend on nothing); HELM-1 (chart names, Helm's versions and constraints, `Chart.yaml`
      read as Helm reads it, the index's streaming writer) and HELM-P2 (the chart archive's reader shared with OCI, `Chart.yaml` and
      `requirements.yaml` read) landed on 2026-12-12; HELM-2 (the format with the class local, ChartMuseum's upload API, an archive
-     served) landed on 2026-12-12; HELM-3 (the local index, `.prov`, the delete and its cascade) **in work** since 2026-12-12.
+     served) landed on 2026-12-12; HELM-3 (the local index, `.prov`, the delete and its cascade) and HELM-P1 (the proxy reads the document that names an
+     artifact's address, which HELM-4's remote needs) **in work** since 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -193,9 +193,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The PyPI leg's and nightly set's minutes are borrowed** (9, from `format-ollama`; the step measured 79 to 83 s on the builder's kind
   cluster, `make dev-up` 4 min 36 s): the first green `e2e (pypi)` and `format-pypi` on `main` replace them in `nightlyMinutes` and
   test-cost.md §17 and §36 (the builder of PY-9, 2026-12-12).
-- **The versions table stands as blocks in German at 1024 px** when a version lives in two repositories and the column
-  Repositories shows (the render `package-pypi-versions`, de, the builder of PY-7, 2026-12-12; shared table code, not PyPI's): its
-  columns' widths in German, **in work** since 2026-12-12 with PY-15.
+- **Three German versions tables still stand as blocks at 1024 px when the column Repositories shows** (VT-1, 2026-12-12, with the
+  column forced on in one render pass; the seed shows it only for PyPI, whose table now holds at 695 of 697 px): `deprecation-nuget-versions`
+  (the mark "Ungültige Signatur"), `yank-npm-versions` (`0.5.0-next.20261118.1`) and `package-nuget-widest-row` (both languages). The
+  blocks are the table's designed fallback, not a broken layout. The next step would be option (c) of
+  [Q-UI-2057](../spec/api-and-ui.md#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side) (the repositories as a line under the version where there is no room), which changes the owner's
+  column of [Q-UI-450](../spec/api-and-ui.md#q-ui-450--a-row-of-the-versions-table-is-the-version-its-size-its-vulnerabilities-and-two-times) and therefore waits for his word.
 - **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
   2026-12-12; older layout, not GN-4's change): a field is as wide as its expected input (CLAUDE.md).
 - **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
