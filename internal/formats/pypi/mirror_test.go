@@ -152,9 +152,9 @@ func TestR_PYPI_016_TheListIsReadWithinItsBoundAndPagedByTheScope(t *testing.T) 
 }
 
 // TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles: the plan of a project is every wheel and sdist its page lists, a yanked one included,
-// newest version first by PEP 440 (a pre-release marked), each with the page's size; an egg, another project's file and a wheel's core
-// metadata are no item; a project the upstream does not have, or a name that is none, is an empty plan. One page of seven entries;
-// milliseconds.
+// newest version first by PEP 440 (a pre-release marked), each with the page's size, and after a wheel its core metadata where the page
+// announces it with a SHA-256, of unknown size; an sdist's announcement, one without a digest, an egg and another project's file are no
+// item; a project the upstream does not have, or a name that is none, is an empty plan. One page of seven entries; milliseconds.
 func TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles(t *testing.T) {
 	ctx := context.Background()
 	ra := remoteAdapter{}
@@ -164,9 +164,9 @@ func TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles(t *testing.T) {
 	}
 	u := newMirrorUpstream("")
 	u.pages["simple/six"] = `{"meta":{"api-version":"1.4"},"name":"six","files":[` + strings.Join([]string{
-		file("six-1.9.0.tar.gz", 1, ""),
+		file("six-1.9.0.tar.gz", 1, `,"core-metadata":{"sha256":"`+strings.Repeat("ef", 32)+`"}`),
 		file("six-1.9.0-py3-none-any.whl", 2, `,"core-metadata":{"sha256":"`+strings.Repeat("cd", 32)+`"}`),
-		file("six-1.10.0-py3-none-any.whl", 3, `,"yanked":"a broken build"`),
+		file("six-1.10.0-py3-none-any.whl", 3, `,"yanked":"a broken build","core-metadata":true`),
 		file("six-2.0rc1.tar.gz", 1, ""),
 		file("six-1.8-py2.7.egg", 1, ""),
 		file("other-1.0.tar.gz", 1, ""),
@@ -183,6 +183,7 @@ func TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles(t *testing.T) {
 		{Version: "1.10", Path: "packages/six/six-1.10.tar.gz", Size: 11},
 		{Version: "1.9", Path: "packages/six/six-1.9.0.tar.gz", Size: 1},
 		{Version: "1.9", Path: "packages/six/six-1.9.0-py3-none-any.whl", Size: 11},
+		{Version: "1.9", Path: "packages/six/six-1.9.0-py3-none-any.whl.metadata"},
 	}
 	if plan.Name != "six" || !slices.Equal(plan.Items, want) || len(plan.Skipped) != 0 {
 		t.Errorf("the plan is %s %+v, want six %+v", plan.Name, plan.Items, want)

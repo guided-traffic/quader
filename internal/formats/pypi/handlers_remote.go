@@ -135,8 +135,8 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 	return nil
 }
 
-// versionFiles are the files of a probed file's version that its project's page lists, as VersionProbe names them: the version is the
-// unit of a download (R-OPS-049). The page is the one the HEAD was just checked against; where it cannot be read, the file alone.
+// versionFiles are the files of a probed file's version that its project's page lists, with each wheel's announced core metadata, as
+// VersionProbe names them: the version is the unit of a download (R-OPS-049). The page is the one the HEAD was just checked against; where it cannot be read, the file alone.
 func versionFiles(ctx context.Context, rq *formats.Request, d dist.File, p formats.Path) []formats.Path {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, pagePath(d.Project), "")
 	if err != nil || doc.Status.Negative {
@@ -153,8 +153,13 @@ func versionFiles(ctx context.Context, rq *formats.Request, d dist.File, p forma
 	canon := d.Version.Canonical()
 	out := []formats.Path{p}
 	for _, f := range pg.Files {
-		if fp := FilePath(d.Project, f.Filename); fp != p.Path && canonicalOf(d.Project, f.Filename) == canon {
-			out = append(out, formats.Path{Path: fp})
+		if canonicalOf(d.Project, f.Filename) != canon {
+			continue
+		}
+		for _, fp := range entryPaths(d.Project, f) {
+			if fp.Path != p.Path {
+				out = append(out, fp)
+			}
 		}
 	}
 	return out

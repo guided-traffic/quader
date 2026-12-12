@@ -17,17 +17,18 @@ import (
 
 // The kit's fixtures of the remote class (R-PYPI-013 to R-PYPI-015): check 4 over a project page in pypi.org's two forms, whose files
 // live on files.pythonhosted.org; check 22 over the lookup of a project's page; checks 23, 24 and 28 over six with the versions 1.16
-// (Kept) and 1.17 (Refused), a wheel and an sdist each, of a few hundred bytes.
+// (Kept) and 1.17 (Refused), a wheel with its announced core metadata and an sdist each, of a few hundred bytes.
 
 const (
 	upstreamIndex = "https://pypi.org/simple/"
 	upstreamFiles = "https://files.pythonhosted.org/packages/"
 )
 
-// upstreamFile is one file of an upstream's page.
+// upstreamFile is one file of an upstream's page; metadata is a wheel's core metadata the page announces, nil for none.
 type upstreamFile struct {
-	name string
-	body []byte
+	name     string
+	body     []byte
+	metadata []byte
 }
 
 // upstreamURL is a file's address on the files host, under a path of its digest as pypi.org gives it.
@@ -56,9 +57,14 @@ func upstreamJSONPage(project string, files ...upstreamFile) []byte {
 	}{Meta: map[string]string{"api-version": "1.4"}, Name: project, Files: []file{}, Versions: []string{}}
 	for _, f := range files {
 		sum := sha256.Sum256(f.body)
+		var core any = false
+		if f.metadata != nil {
+			ms := sha256.Sum256(f.metadata)
+			core = map[string]string{"sha256": hex.EncodeToString(ms[:])}
+		}
 		doc.Files = append(doc.Files, file{
 			Filename: f.name, URL: upstreamURL(f), Hashes: map[string]string{"sha256": hex.EncodeToString(sum[:])}, Size: len(f.body),
-			UploadTime: "2026-10-01T10:00:00.000000Z", CoreMetadata: false,
+			UploadTime: "2026-10-01T10:00:00.000000Z", CoreMetadata: core,
 		})
 		if v := canonicalOf(project, f.name); v != "" && !contains(doc.Versions, v) {
 			doc.Versions = append(doc.Versions, v)
@@ -105,12 +111,12 @@ func pageLinks(doc []byte) []string {
 	return out
 }
 
-// remoteSixFiles are six's files of the remote fixtures: a wheel and an sdist of each version.
+// remoteSixFiles are six's files of the remote fixtures: a wheel with its core metadata and an sdist of each version.
 func remoteSixFiles(versions ...string) []upstreamFile {
 	var out []upstreamFile
 	for _, v := range versions {
 		out = append(out,
-			upstreamFile{name: "six-" + v + "-py3-none-any.whl", body: wheelOf("six", v, "remote "+v)},
+			upstreamFile{name: "six-" + v + "-py3-none-any.whl", body: wheelOf("six", v, "remote "+v), metadata: []byte(meta("six", v))},
 			upstreamFile{name: "six-" + v + ".tar.gz", body: sdistOf("six", v, "remote "+v)},
 		)
 	}
@@ -132,12 +138,15 @@ func remoteFixture() *formattest.RemoteFixture {
 	}
 }
 
-// remoteUpstream is a fake upstream over six's page and files of the versions.
+// remoteUpstream is a fake upstream over six's page, files and core metadata of the versions.
 func remoteUpstream(versions ...string) *formattest.MemRemote {
 	files := remoteSixFiles(versions...)
 	m := &formattest.MemRemote{Docs: map[string][]byte{dirSimple + "/six": upstreamJSONPage("six", files...)}, Artifacts: map[string][]byte{}}
 	for _, f := range files {
 		m.Artifacts[FilePath("six", f.name)] = f.body
+		if f.metadata != nil {
+			m.Artifacts[MetadataPath("six", f.name)] = f.metadata
+		}
 	}
 	return m
 }

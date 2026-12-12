@@ -98,8 +98,9 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	return info, nil
 }
 
-// VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): the files of one version the project's page lists, as
-// a client's HEAD of each would name them (Q-PYPI-15). A version the page does not list is not there.
+// VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): the files of one version the project's page lists, each
+// wheel's announced core metadata beside it (entryPaths), as a client's HEAD of one of the files names them (Q-PYPI-15). A version the
+// page does not list is not there.
 func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, version string) (formats.Probe, bool, error) {
 	canon, ok := versionCanon{}.Canonical(version)
 	if !ok {
@@ -112,7 +113,7 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	var files []formats.Path
 	for _, f := range pg.Files {
 		if canonicalOf(project, f.Filename) == canon {
-			files = append(files, formats.Path{Path: FilePath(project, f.Filename)})
+			files = append(files, entryPaths(project, f)...)
 		}
 	}
 	if len(files) == 0 {

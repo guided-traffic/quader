@@ -155,7 +155,7 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		purgeAndRefetch(t, e, "py-remote", "six", whl16.Name)
 	})
 
-	t.Run("R-PYPI-016 a mirror's pass stores the files of the projects its scope admits", func(t *testing.T) {
+	t.Run("R-PYPI-016 a mirror's pass stores the files and core metadata of the projects its scope admits, served without the upstream", func(t *testing.T) {
 		mirrorPass(t, e, mirrored)
 	})
 }

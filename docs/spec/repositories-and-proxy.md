@@ -4842,7 +4842,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Hugging Face | `GET` and `HEAD` of the model info, of the default branch or of a revision; `HEAD` of a file | the files of the resolved commit that `huggingface.downloadFiles` names; of a `HEAD` of a file the file ([formats/huggingface.md](formats/huggingface.md) R-HF-012, Q-HF-12) | the tree and paths-info, which a client reads to choose among the files |
 | Ollama | `GET` and `HEAD` of the manifest of a tag | the manifest's config and layers; of a list every child and its config and layers ([formats/ollama.md](formats/ollama.md) R-OLL-016) | A pull by digest fetches its own content |
 | generic | `HEAD` of a file ([formats/generic.md](formats/generic.md) Q-GENERIC-26) | the file | A `GET` fetches the file itself |
-| PyPI | `HEAD` of a distribution file | every wheel and sdist of the file's version its project's page lists ([formats/pypi.md](formats/pypi.md) R-PYPI-014, Q-PYPI-15) | pip and uv read the project page and the `.metadata` of candidate versions and fetch the file they chose themselves: neither is a probe |
+| PyPI | `HEAD` of a distribution file | every wheel and sdist of the file's version its project's page lists, and each wheel's `.metadata` the page announces ([formats/pypi.md](formats/pypi.md) R-PYPI-014, R-PYPI-016, Q-PYPI-15) | pip and uv read the project page and the `.metadata` of candidate versions and fetch the file they chose themselves: neither is a probe |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):

@@ -327,6 +327,17 @@ func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p form
 	return formats.ProbeFiles(p), nil
 }
 
+// entryPaths are the paths a page's entry adds to its version (R-PYPI-016): the file, and beside a wheel the core metadata the page
+// announces with a SHA-256 (PEP 658, PEP 714), which BeforeArtifact holds its fill to. An sdist has none. A download ahead, a probe and
+// a mirror pass name a version by these paths, so an installer that reads the announcement finds the `.metadata` stored.
+func entryPaths(project string, f index.File) []formats.Path {
+	out := []formats.Path{{Path: FilePath(project, f.Filename)}}
+	if d, err := dist.ParseFor(f.Filename, project); err == nil && d.Kind == dist.Wheel && f.CoreMetadata != "" {
+		out = append(out, formats.Path{Path: MetadataPath(project, f.Filename)})
+	}
+	return out
+}
+
 // canonicalOf is the canonical form of a file's version (R-PYPI-004), "" for a file name that is none of the project's.
 func canonicalOf(project, filename string) string {
 	d, err := dist.ParseFor(filename, project)

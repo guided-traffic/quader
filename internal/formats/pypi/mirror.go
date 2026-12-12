@@ -28,7 +28,8 @@ import (
 //
 //	listing ─▶ GET <url> (Accept: v1+json first, at most 128 MiB) ─▶ the names the scope admits, sorted, Limit a page, after the cursor
 //	names   ─▶ the include patterns without a wildcard
-//	plan    ─▶ simple/<project>/ (u.Document) ─▶ every wheel and sdist of the page, newest version first by PEP 440
+//	plan    ─▶ simple/<project>/ (u.Document) ─▶ every wheel and sdist of the page and each wheel's announced <file>.metadata,
+//	                                              newest version first by PEP 440
 
 var _ discover.Lister = remoteAdapter{}
 
@@ -190,9 +191,9 @@ func mirrorExactNames(rq discover.PageRequest) (discover.Page, error) {
 }
 
 // MirrorPlan reads the project's page through the remote engine (the stored page, revalidated as for a client, R-REPO-051) and plans
-// every wheel and sdist it lists, a yanked one included (Q-PYPI-56), newest version first by PEP 440's order and each version's files in
-// the page's order; the engine keeps the versions its bounds keep. A wheel's core metadata is no item: a version is its files, as the
-// download ahead stores it (R-REPO-065). A project the upstream does not have is an empty plan.
+// every wheel and sdist it lists, a yanked one included (Q-PYPI-56), and each wheel's announced core metadata after it (entryPaths, of
+// unknown size), newest version first by PEP 440's order and each version's files in the page's order; the engine keeps the versions its
+// bounds keep. A version is what the download ahead stores of it (R-REPO-065). A project the upstream does not have is an empty plan.
 func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name string) (discover.Plan, error) {
 	project, pg, found, err := catalogPage(ctx, u, name)
 	if err != nil || !found {
@@ -213,12 +214,13 @@ func planOf(project string, pg index.Page) discover.Plan {
 		if err != nil {
 			continue
 		}
-		all = append(all, planned{
-			item: discover.Item{
-				Version: d.Version.Canonical(), Path: FilePath(project, f.Filename), Size: f.Size, Prerelease: d.Version.IsPrerelease(),
-			},
-			order: d.Version,
-		})
+		for i, p := range entryPaths(project, f) {
+			it := discover.Item{Version: d.Version.Canonical(), Path: p.Path, Prerelease: d.Version.IsPrerelease()}
+			if i == 0 {
+				it.Size = f.Size // the page gives the file's size, not its core metadata's
+			}
+			all = append(all, planned{item: it, order: d.Version})
+		}
 	}
 	slices.SortStableFunc(all, func(a, b planned) int { return pep440.Compare(b.order, a.order) })
 	plan := discover.Plan{Name: project, Items: make([]discover.Item, len(all))}

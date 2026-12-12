@@ -557,7 +557,8 @@ Status: **Partly built** (PY-4): the preset and its well-known repository (`remo
 [format.go](../../../internal/formats/pypi/format.go)), the probe (`handleRemoteFile` of
 [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)), the catalogue and `VersionProbe`
 ([catalogue.go](../../../internal/formats/pypi/catalogue.go)), the download unit; unit `TestR_REPO_065_WhatAProbeOfPyPIIs`, the kit's
-checks 22 and 28, the tables of `internal/formats/all`. A probe names every file of its version the page lists, as `VersionProbe` does:
+checks 22 and 28, the tables of `internal/formats/all`. A probe names every file of its version the page lists and each wheel's announced
+`.metadata` (R-PYPI-016), as `VersionProbe` does:
 the version is the download (the kit's check 28). Through a virtual repository (PY-5) a probe names the files of the version the merged
 page takes from the probed file's member, the member the host decides the probe on (`virtualVersionFiles` of
 [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); unit
@@ -608,8 +609,9 @@ Acceptance criteria:
 ### R-PYPI-016 · Remote: a mirror of named projects or of the upstream's list
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (PY-8): `MirrorMethods`, `MirrorNames` and `MirrorPlan` of [mirror.go](../../../internal/formats/pypi/mirror.go),
-the list's parse `ParseList` of [list.go](../../../internal/formats/pypi/index/list.go); unit
+Status: **Built** (PY-8, PY-14): `MirrorMethods`, `MirrorNames` and `MirrorPlan` of [mirror.go](../../../internal/formats/pypi/mirror.go),
+the list's parse `ParseList` of [list.go](../../../internal/formats/pypi/index/list.go), a version's paths `entryPaths` of
+[remote.go](../../../internal/formats/pypi/remote.go); unit
 `TestR_PYPI_016_TheListIsReadWithinItsBoundAndPagedByTheScope`, `TestR_PYPI_016_ThePlanOfAProjectIsItsPagesFiles`; the kit's check 28
 (a pass and a download ahead store the same files of a version); integration `pypiremote` (`TestR_PYPI_013_…`, its subtest
 `R-PYPI-016 …`).
@@ -623,6 +625,7 @@ flowchart LR
   L --> A["names the scope admits,<br/>normalized, sorted,<br/>10,000 a page"]
   M -- names --> E["the include patterns<br/>without a wildcard"]
   A & E & N0 --> PL["plan: simple/&lt;project&gt;/ through the remote<br/>→ every wheel and sdist, newest version first"]
+  PL --> MD["after a wheel: its &lt;file&gt;.metadata<br/>where the page announces a SHA-256"]
 ```
 
 - **Methods** (R-REPO-051, Q-PYPI-17): `listing` and `names`; no `feed`, as pypi.org's change log is its deprecated XML-RPC API.
@@ -632,8 +635,11 @@ flowchart LR
   engine adds those names to every full pass. An index that answers its list with `404` ends a listing pass `discovery_unavailable`.
 - **The plan** of a project is every wheel and sdist its page lists, read through the remote as a client's page is (R-REPO-051), newest
   version first by PEP 440, a pre-release marked, each with the page's size; the engine applies the version bounds. A yanked file is
-  planned as any other (Q-PYPI-56). A wheel's `.metadata` is no item: a version is its files, as the download ahead stores it
-  (R-REPO-065), and a client's first read of it fills it from the upstream.
+  planned as any other (Q-PYPI-56).
+- **A wheel's core metadata** follows the wheel in the plan where the page announces it with a SHA-256 (PEP 658, PEP 714), of unknown
+  size; an sdist has none. The download ahead (`VersionProbe`) and a probe name the same, so both store a version alike (the kit's check
+  28), and an installer that reads the page's announcement finds the `.metadata` while the upstream is unreachable. Its fill is held to
+  the announced digest, as a client's is (`BeforeArtifact`, R-PYPI-013).
 - **The bound** (R-REPO-052, Q-REPO-323): a mirror of the preset's URL needs include patterns with a literal part or `maxBytes`. Bounded by
   `maxBytes` alone, its scope admits pypi.org's whole list, several hundred thousand projects [I]: a pass reads the list once per 10,000
   of them and asks each one's page until the bytes reach the bound and the pass ends `bound_reached`.
@@ -641,10 +647,10 @@ flowchart LR
 Acceptance criteria:
 
 - Unit (`pypi`): the list in both forms paged by the scope, a scope of exact names without a request, a list refused for its API version or
-  its form, `404` as the method unavailable; the plan of a page of seven entries.
+  its form, `404` as the method unavailable; the plan of a page of seven entries, a wheel's announced `.metadata` in it and an sdist's not.
 - Integration (`pypiremote`): a pass with `include: ["mir*"]` reads the stub's list once, the page of `mirrored` once and stores its two
-  files with one request each; it asks no other project's page and no `.metadata`, and a read of a stored file afterwards asks the stub
-  nothing.
+  files and the wheel's `.metadata` with one request each; it asks no other project's page, and a read of a stored file afterwards asks
+  the stub nothing. With the stub stopped, the `.metadata` is served with the digest the page announces.
 
 ## The virtual class
 

@@ -163,7 +163,8 @@ func (f *Format) virtualFile(ctx context.Context, rq *formats.Request, w http.Re
 }
 
 // virtualVersionFiles are the paths of a probe through a virtual repository: the probed file first, then the other files of its version
-// the merged page takes from the member the probed file comes from, which is the member the host decides the probe on. A merged page
+// the merged page takes from the member the probed file comes from, which is the member the host decides the probe on, each wheel's
+// announced core metadata beside it (entryPaths). A merged page
 // that cannot be read, or that does not list the file, leaves the probed file alone.
 func (f *Format) virtualVersionFiles(ctx context.Context, rq *formats.Request, d dist.File, p formats.Path) []formats.Path {
 	out := []formats.Path{p}
@@ -182,8 +183,13 @@ func (f *Format) virtualVersionFiles(ctx context.Context, rq *formats.Request, d
 	}
 	canon, member := d.Version.Canonical(), merged.Files[i].Member
 	for _, vf := range merged.Files {
-		if fp := FilePath(d.Project, vf.Filename); fp != p.Path && vf.Member == member && canonicalOf(d.Project, vf.Filename) == canon {
-			out = append(out, formats.Path{Path: fp})
+		if vf.Member != member || canonicalOf(d.Project, vf.Filename) != canon {
+			continue
+		}
+		for _, fp := range entryPaths(d.Project, vf.File) {
+			if fp.Path != p.Path {
+				out = append(out, fp)
+			}
 		}
 	}
 	return out
