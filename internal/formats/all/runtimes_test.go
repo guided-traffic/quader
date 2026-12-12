@@ -30,9 +30,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"huggingface": nil,
 		// a model's config names a family and a format, never a runtime's version
 		"ollama": nil,
-		"pypi":   {runtimeeol.ProductPython}, // Requires-Python of the version's first file
-		// kubeVersion is stored with each version; its extractor and the product kubernetes join later (formats/helm.md R-HELM-022)
-		"helm": nil,
+		"pypi":   {runtimeeol.ProductPython},     // Requires-Python of the version's first file
+		"helm":   {runtimeeol.ProductKubernetes}, // kubeVersion of the version's Chart.yaml (formats/helm.md R-HELM-022)
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

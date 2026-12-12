@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
 	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -15,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
+	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
@@ -151,6 +153,15 @@ func pypiBlobs(s *blob.Store) pypidata.BlobReader {
 	return npmBlobReader{s}
 }
 
+// helmBlobs is the blob reader of the Helm data port: a stored chart archive a version's page reads its README and values from, whole
+// and verified against the digest (formats/helm.md R-HELM-021).
+func helmBlobs(s *blob.Store) helmdata.BlobReader {
+	if s == nil {
+		return nil
+	}
+	return npmBlobReader{s}
+}
+
 type npmBlobReader struct{ s *blob.Store }
 
 // debBlobs is the blob reader of the Debian data port: the control archive of a stored package file (R-DEB-037) and its data archive
@@ -174,6 +185,7 @@ func runtimeSources() map[string]runtimes.Source {
 	return map[string]runtimes.Source{
 		string(npmformat.ID): npmdata.RuntimeSource, string(nugetformat.ID): nugetdata.RuntimeSource,
 		string(ansibleformat.ID): ansibledata.RuntimeSource, string(pypiformat.ID): pypidata.RuntimeSource,
+		string(helmformat.ID): helmdata.RuntimeSource,
 	}
 }
 
@@ -181,6 +193,6 @@ func dependencySources() map[string]dependents.Source {
 	return map[string]dependents.Source{
 		string(npmformat.ID): npmdata.DependencySource, string(nugetformat.ID): nugetdata.DependencySource,
 		string(debformat.ID): debdata.DependencySource, string(ansibleformat.ID): ansibledata.DependencySource,
-		string(pypiformat.ID): pypidata.DependencySource,
+		string(pypiformat.ID): pypidata.DependencySource, string(helmformat.ID): helmdata.DependencySource,
 	}
 }

@@ -12,6 +12,8 @@ import (
 // internal/formatdata/helm and bound by the composition root. The hooks write through it in the item's transaction; the upload and the
 // package view read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
+	// Facts are what the screens, the extractors and the deprecation read and write (view.go).
+	Facts
 	// Version reads the row of a chart version (its canonical form) in any state; found is false for a version the repository never
 	// took.
 	Version(ctx context.Context, tx formats.Tx, repoID int64, name, version string) (v rows.Version, found bool, err error)

@@ -43,9 +43,6 @@ type Entry struct {
 	Digest string
 	// Created is the time of the upload, written in UTC.
 	Created time.Time
-	// Deprecated is the platform's deprecation of the version (R-HELM-012); the index says `deprecated: true` when it or the chart's own
-	// `deprecated` is set.
-	Deprecated bool
 }
 
 // Chart is one chart's entries, for Write and Sort.

@@ -30,6 +30,8 @@ type twin struct {
 	revision  int64
 	changed   time.Time
 	published []rows.Published
+	// facts are the rows of the facts of the port (view.go), kept by facts_mem_test.go.
+	facts twinFacts
 }
 
 var _ Store = (*twin)(nil)

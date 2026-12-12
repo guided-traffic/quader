@@ -76,8 +76,10 @@ Status: **Partly built** (HELM-2: [format.go](../../../internal/formats/helm/for
 `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion's error shape and `DataPort`; `ItemsRestorer`, `RawDeployer` and
 `ScreenPublisher`; `helm` among `FormatName` and `LocalFormatName` of the API; unit `TestR_API_079_…`'s row and the kit
 `TestR_HELM_001_Conformance`; HELM-3: the signature declaration and its detector ([signatures.go](../../../internal/formats/helm/signatures.go)),
-the Bastion's facts ([bastion.go](../../../internal/formats/helm/bastion.go)), the kit's checks 12, 18, 19, 21 and 25 over them; the rest
-HELM-4 to HELM-8: the classes remote and virtual with their rows, `clients`, `Deprecator`, `VersionLiner` and `DependencyRanges`).
+the Bastion's facts ([bastion.go](../../../internal/formats/helm/bastion.go)), the kit's checks 12, 18, 19, 21 and 25 over them; HELM-7:
+`Deprecator` ([deprecation.go](../../../internal/formats/helm/deprecation.go)), `VersionLiner` ([cleanup.go](../../../internal/formats/helm/cleanup.go))
+and `DependencyRanges` ([dependencies.go](../../../internal/formats/helm/dependencies.go)), the kit's check 11 over five versions and six
+ranges; the rest HELM-4 to HELM-8: the classes remote and virtual with their rows, `clients`).
 
 The format `helm` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `pypi`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -206,8 +208,8 @@ Status: **Partly built** (HELM-1, HELM-P2: the read of `Chart.yaml` and `require
 [chart/](../../../internal/formats/helm/chart/chart.go), the archive's reader `Read` of
 [chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go); unit `TestR_HELM_005_*` of both; HELM-2: the refusal of an
 upload and what is kept, the facts of `Chart.yaml` with its dependencies and annotations as JSON in the version's attributes and in
-`helm_versions.chart` ([upload.go](../../../internal/formats/helm/upload.go)), unit `TestR_HELM_009_*`; the image list read out of its
-annotation HELM-7).
+`helm_versions.chart` ([upload.go](../../../internal/formats/helm/upload.go)), unit `TestR_HELM_009_*`; HELM-7: the image list read out of its
+annotation, [chart/images.go](../../../internal/formats/helm/chart/images.go), unit `TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
 
 - **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is read
   through the reader of chart archives the format `oci` shares (`internal/formats/chartarchive` [V]): at most 10,000 entries, 256 MiB
@@ -227,8 +229,9 @@ annotation HELM-7).
   of its `Chart.yaml`, the version as written; another name answers `400` with the name it should have. An upload without a file name
   takes the archive's.
 - **Kept**: the item at `charts/<name>/<archive>` (Q-HELM-2), the properties `helm.name`, `helm.version`, `helm.appVersion`, and in the
-  version's attributes the facts the index and the view read (R-HELM-007, R-HELM-021): those of `Chart.yaml`, the image list of the
-  annotation `artifacthub.io/images` (R-HELM-022), the dependencies (of `requirements.yaml` where the chart has one).
+  version's attributes the facts the index and the view read (R-HELM-007, R-HELM-021): those of `Chart.yaml` with its annotations, out of which the
+  view reads the image list of `artifacthub.io/images` when it describes the version (R-HELM-022, Q-HELM-23), the dependencies (of
+  `requirements.yaml` where the chart has one).
 
 Acceptance criteria:
 
@@ -304,7 +307,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-008
 
 Status: **Built** (HELM-3: `entryOf` of [handlers_local.go](../../../internal/formats/helm/handlers_local.go) from the stored facts;
-`deprecated` is the chart's own until the platform's deprecation, R-HELM-012's HELM-7 part, sets it too).
+`deprecated` is the flag of the stored facts, which the chart's `Chart.yaml` or the platform's deprecation sets, R-HELM-012 and Q-HELM-32).
 
 - An entry holds the fields of the archive's `Chart.yaml` that Helm's index knows (`apiVersion`, `name`, `version` as written,
   `appVersion`, `description`, `type`, `kubeVersion`, `home`, `icon`, `condition`, `tags`, `sources`, `keywords`, `maintainers`,
@@ -404,9 +407,11 @@ Acceptance criteria:
 ### R-HELM-012 · Deleting and deprecating a version
 Priority: **P1** · Covers: PKG-HELM-005
 
-Status: **Partly built** (HELM-3: `DELETE api/charts/<name>/<version>` with the `.prov` in one transaction and the cascade of a
+Status: **Built** (HELM-3: `DELETE api/charts/<name>/<version>` with the `.prov` in one transaction and the cascade of a
 permanent removal in `OnItemsRemoved`; unit `TestR_HELM_012_*`, integration `TestR_HELM_006_TheIndexOfALocalRepository` and
-`TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook HELM-2's; the rest HELM-7: deprecation).
+`TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified`; the restore hook HELM-2's; HELM-7: the deprecation,
+[deprecation.go](../../../internal/formats/helm/deprecation.go) and the queries of [helm_view.sql](../../../internal/meta/postgres/queries/helm_view.sql),
+unit `TestR_HELM_012_AVersionIsDeprecatedByItsChartOrThroughThePlatform`, integration `TestR_HELM_022_AVersionsFactsReachThePlatform`).
 
 - `DELETE <repo>api/charts/<name>/<version>` (ChartMuseum's) and the platform's delete of the version or its folder remove the archive and
   its `.prov` together (`ItemsEvent.Cascade`); a delete of the `.prov` alone removes only it. The caller needs `delete` (R-AUTHZ-006). The
@@ -414,7 +419,11 @@ permanent removal in `OnItemsRemoved`; unit `TestR_HELM_012_*`, integration `Tes
 - The trash's restore brings the archive and its `.prov` back with their rows (`ItemsRestorer`).
 - **Deprecation** (R-API-085, `Deprecator`, subject a version): sets or clears a version's deprecation, which the index writes as
   `deprecated: true` and every list shows with the mark every format's deprecated version carries. A `Chart.yaml` that says `deprecated:
-  true` cannot be cleared: it is in the archive.
+  true` cannot be cleared: it is in the archive (`422 validation_failed`).
+  - The request names the `version`; a message, reasons or an alternate package are refused with `422 validation_failed`: Helm's index
+    carries the flag alone, as an OCI chart's `Chart.yaml` does ([api-and-ui.md](../api-and-ui.md) R-API-085).
+  - The flag is `deprecated: true` in the facts the index writes (`helm_versions.chart`, Q-HELM-32), set or cleared in one transaction with
+    the index's revision and the audit event `package.metadata_changed`; a repeat changes nothing and records nothing.
 
 Acceptance criteria:
 
@@ -631,7 +640,8 @@ Acceptance criteria:
 ### R-HELM-021 · The screens of a Helm repository
 Priority: **P1** · Covers: PKG-HELM-016
 
-Status: **Not built** (package HELM-8).
+Status: **Not built** (package HELM-8); the version's data the page reads is built (HELM-7: [view.go](../../../internal/formats/helm/view.go),
+unit `TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart`).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -645,6 +655,11 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   first where there is one, **Values**; and **Images**, the images the chart's annotation names as text (R-HELM-022), **Provenance**
   (the signature's state, R-HELM-023), **Download** of the archive. The digest stands in the version's details with a copy action, never
   as a column or a title (R-UI-283). A deprecated version carries the mark and the banner.
+- **The version's data** (Q-HELM-31): `metadata` holds `kind: "helm-chart"`, `chart` (the facts of `Chart.yaml` in the field names of an
+  OCI chart's `chart`, R-OCI-042, the annotations a list of `name` and `value`), `digest` (`sha256:<hex>` of the archive), `homepage`,
+  `repositoryUrl` (the first source), `images` (`list` of `name` and `image`, `omitted`, `invalid`) and `chartFiles` (`hasValues`, `values`,
+  `valuesCut`, `readmeCut`, `unreadable`), the last read out of the stored archive with the README for a details read only. The licence is
+  the annotation `artifacthub.io/license`.
 - Package lists, the search and the suggestions find charts by name, description and keywords (R-API-062).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
 
@@ -658,7 +673,20 @@ Acceptance criteria:
 ### R-HELM-022 · Advisories, the Kubernetes runtime, dependencies, images, cleanup and malware
 Priority: **P1** · Covers: PKG-HELM-025
 
-Status: **Partly built** (HELM-3: the malware row of R-MAL-016; the rest HELM-7).
+Status: **Built** (HELM-3: the malware row of R-MAL-016; HELM-7: the extractors of [facts.go](../../../internal/formatdata/helm/facts.go),
+the rows written at the upload ([hooks.go](../../../internal/formats/helm/hooks.go)), the runtime's rows of `runtimes_test.go` and
+`runtimes.go`, the sources of the task `describe` ([wire_remote_describe.go](../../../internal/app/wire_remote_describe.go)),
+`DependencyRanges`, `VersionLiner` and the images).
+
+```mermaid
+flowchart LR
+  U[upload] --> H[hooks: InsertVersion]
+  H --> F[PutVersionFacts]
+  F --> R[package_runtimes: kubernetes kubeVersion]
+  F --> D[package_dependencies: name, range]
+  V[version's page] --> C[Chart.yaml facts: chart, images]
+  V --> A[stored archive: README, values]
+```
 
 - **Advisories**: none. OSV names no ecosystem of Helm charts [I], and a chart's vulnerabilities are its images'. A version's grade is N/A,
   with the runtime beside it, as an OCI chart's (R-OCI-042).
@@ -670,19 +698,25 @@ Status: **Partly built** (HELM-3: the malware row of R-MAL-016; the rest HELM-7)
   [runtimes.go](../../../internal/packages/runtimes/runtimes.go) [V] gains it.
 - **Dependencies** (R-API-086): the `dependencies` of `Chart.yaml` (of `requirements.yaml` where the chart has one) by name with their range;
   `DependencyRanges` answers by Helm's constraint check (Masterminds) for one candidate, `RangeUnknown` for a range the library does not
-  read. A dependency's `repository` is shown as written; one at `oci://` or `file://` links to nothing.
+  read. A dependency's `repository` is shown as written; one at `oci://` or `file://` links to nothing and is no row: it names no chart of
+  a chart repository, so "Used by" of a Helm chart of its name would be wrong. The rows are written by the upload's hook in its
+  transaction and by the task `describe` for a version without them.
 - **Images** (Q-HELM-23): the annotation `artifacthub.io/images` (a YAML list of `name` and `image`, at most 64 entries of 512 bytes),
-  shown as text on the version's page. Quader renders no template, so images a chart names only in its templates are not found, and no
+  shown as text on the version's page. It is read out of the stored annotations when the version is described: entries beyond 64, without
+  `image`, above 512 bytes or no mapping are counted in `omitted`, a text that is no YAML list sets `invalid`. Quader renders no template, so images a chart names only in its templates are not found, and no
   image is linked to an OCI repository's findings (H-3301).
-- **Cleanup rules** read the order of R-HELM-004; `VersionLiner` gives major, minor, patch and the line `<major>.<minor>`. No version is
-  protected by the format.
+- **Cleanup rules** read the order of R-HELM-004; `VersionLiner` gives major, minor and patch, and the one line `""` of a format whose
+  versions form one line (`v1.2` is 1, 2, 0; a pre-release is in its release's numbers). No version is protected by the format.
 - **Malware**: every archive and `.prov` is scanned and gated as every stored file (R-MAL-013); ClamAV reads tar.gz. When the gate holds
   an archive back the answer is `403` in the error shape (R-MAL-016's row, HELM-3).
 
 Acceptance criteria:
 
 - Unit (`formatdata/helm`): the extractor reads `kubeVersion` (`>=1.29.0-0`, `^1.30`, none, a malformed one declares nothing) and the
-  dependencies of v1 and v2 charts. Unit (`helm`): the ranges and lines of the kit (check 11); the image annotation's bounds.
+  dependencies of v1 and v2 charts (`TestR_HELM_022_TheExtractorReads*`). Unit (`helm`): the ranges and lines of the kit (check 11 of
+  `TestR_HELM_001_Conformance`); the image annotation's bounds (`TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
+- Integration (`helmlocal`, `TestR_HELM_022_AVersionsFactsReachThePlatform`): the store's SQL the twin stands in for, the runtime's and the
+  dependencies' rows, the version's page, the search and the deprecation; two archives of 900 and 300 bytes, about 3 s.
 
 ### R-HELM-023 · Provenance, receipt attestations and the Bastion
 Priority: **P1** · Covers: quader-only
@@ -723,7 +757,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, versions, the archive reader, the index writer, the hint, the snippets, the extractor; the kit's checks | strings and archives of a few hundred bytes built in the test | about 4 |
-| Integration `helmlocal` | R-HELM-002, R-HELM-006 to R-HELM-012, R-HELM-023 | archives of 300 to 600 bytes built in the test; the `.prov` fixture | about 7 |
+| Integration `helmlocal` | R-HELM-002, R-HELM-006 to R-HELM-012, the store's SQL of R-HELM-022, R-HELM-023 | archives of 300 to 600 bytes built in the test; the `.prov` fixture | about 7 |
 | Integration `helmremote` | R-HELM-013 to R-HELM-016 | the counting stub `test/helmstub` (an index, two host names), archives of 300 bytes | about 7 |
 | Integration `helmvirtual` | R-HELM-017, R-HELM-018 | the same | about 4 |
 | e2e `e2e (helm)` | three cases, one per client's difference (R-HELM-019) | `helm` of the runner, the plugin pinned in `tools/versions.env`; two charts of a few hundred bytes built in the test; the stub as upstream | the step about 40 s; the leg about 8 runner-minutes |
@@ -1053,7 +1087,9 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | (b) As (a), each image linked to the OCI repository that holds it, with its grade | The question a person asks | Needs a map from a registry host to the remotes that proxy it, and grades per caller: a package of its own |
 | (c) Templates rendered with the default values | Finds the images | Runs a chart's templates on the server, outside F3's scope |
 
-**Choice:** (a). **Applied in the spec:** R-HELM-005, R-HELM-021, R-HELM-022.
+**Choice:** (a). **Applied in the spec:** R-HELM-005, R-HELM-021, R-HELM-022. HELM-7 reads the list out of the annotations the upload
+keeps when the version is described, not at the upload: the bounds are the same, and a reading changed later holds for every stored
+version.
 
 ### Q-HELM-24 · The setup snippets read the token from standard input
 
@@ -1125,6 +1161,30 @@ R-HELM-006 keyed the rendering by the caller's compiled read. The read scope say
 
 **Choice:** (a). **Applied in the spec:** R-HELM-006.
 
+### Q-HELM-31 · A version's data has the shape of an OCI chart's, with its chart as a member of its own
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `kind: "helm-chart"`, `chart` in the field names of R-OCI-042's chart facts, `images`, `chartFiles` as the OCI chart's (chosen) | The page's blocks are the OCI chart's (Q-UI-2030), one set of names | The web's reader of an OCI chart takes `configs[digest].chart`: HELM-8 reads `chart` as well |
+| (b) The OCI shape verbatim, `configs` keyed by the digest | No change in the web | A Helm version has no config blob: a key that stands for nothing |
+| (c) A shape of its own | None | A second set of blocks for the same chart, against Q-UI-2030 |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-021.
+
+### Q-HELM-32 · The platform's deprecation is the flag `deprecated` of the facts the index writes
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `deprecated: true` set in or removed from `helm_versions.chart` (chosen) | The index writes it with every other fact, no join and no migration; the bit Helm and an OCI chart have | Whether `Chart.yaml` said it is read from the version's attributes, which stay as the archive says |
+| (b) A column or table of its own with a message, as npm's | Keeps the two sources apart | A migration and a join for the index, and a message no Helm client reads |
+| (c) No deprecation through the platform | No code | R-HELM-012 and R-API-085 name it |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-012, R-API-085's row.
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1136,7 +1196,7 @@ and its archive host, which TLS verification (R-REPO-039) already blocks.
 
 ### H-3301 · The images of a chart are read from its annotation only and linked to no finding
 
-Component: the view (R-HELM-022). Subject: a chart's container images. Dormant until HELM-7 lands. A chart without
+Component: the view (R-HELM-022). Subject: a chart's container images. Live since HELM-7. A chart without
 `artifacthub.io/images` shows no images; a chart's images are not graded with it, and the version's grade is N/A. What makes it real: a
 team that judges a chart by its images' findings. A package that maps an image reference to the OCI repository holding it closes it.
 

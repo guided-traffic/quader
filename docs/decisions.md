@@ -14207,10 +14207,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-28 questions on [spec/formats/helm.md](spec/formats/helm.md).
+30 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 28 questions</summary>
+<summary>Q-HELM: 30 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14242,6 +14242,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-26](spec/formats/helm.md#q-helm-26--chartyaml-is-read-as-helm-reads-yaml) | `Chart.yaml` is read as Helm reads YAML | Decided by the development agent on 2026-12-12 | (a) Helm's reading reproduced over the YAML module's node tree: YAML 1.1's scalars, a number's text as Helm makes it, keys without regard to case, aliases and merge keys within a budget of 100,000 nodes | — |
 | [Q-HELM-29](spec/formats/helm.md#q-helm-29--a-removal-needs-no-removallocker) | A removal needs no `RemovalLocker` | Decided by the development agent on 2026-12-12 | (a) No `RemovalLocker`; the order of the hooks' locks and the read after the lock | — |
 | [Q-HELM-30](spec/formats/helm.md#q-helm-30--the-indexs-etag-is-its-keys-for-a-full-reader-and-the-keys-with-the-bodys-for-any-other) | The index's ETag is its key's for a full reader, and the key's with the body's for any other | Decided by the development agent on 2026-12-12 | (a) A full reader gets the cached rendition and an ETag of its key alone, so a `304` costs the revision's query; any other caller renders on every request with the ETag of the key and the body's digest | — |
+| [Q-HELM-31](spec/formats/helm.md#q-helm-31--a-versions-data-has-the-shape-of-an-oci-charts-with-its-chart-as-a-member-of-its-own) | A version's data has the shape of an OCI chart's, with its chart as a member of its own | Decided by the development agent on 2026-12-12 | (a) `kind: "helm-chart"`, `chart` in the field names of R-OCI-042's chart facts, `images`, `chartFiles` as the OCI chart's | — |
+| [Q-HELM-32](spec/formats/helm.md#q-helm-32--the-platforms-deprecation-is-the-flag-deprecated-of-the-facts-the-index-writes) | The platform's deprecation is the flag `deprecated` of the facts the index writes | Decided by the development agent on 2026-12-12 | (a) `deprecated: true` set in or removed from `helm_versions.chart` | — |
 
 </details>
 

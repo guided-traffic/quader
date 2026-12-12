@@ -79,7 +79,8 @@ func (w *Writer) entry(e *Entry) {
 	w.buf = appendTime(w.buf, e.Created)
 	w.buf = append(w.buf, '\n')
 	w.dependencies(e)
-	if e.Deprecated || e.Metadata.Deprecated {
+	// The chart's own deprecation and the platform's are one flag of the stored facts (R-HELM-012, Q-HELM-32).
+	if e.Deprecated {
 		w.field("deprecated")
 		w.buf = append(w.buf, " true\n"...)
 	}

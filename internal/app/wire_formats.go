@@ -378,9 +378,10 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: pypi data port: %w", err)
 	}
-	// An upload is recorded as package.published in its transaction (formats/helm.md R-HELM-009).
+	// An upload is recorded as package.published in its transaction (formats/helm.md R-HELM-009); a version's page reads its README and
+	// values from the stored archive (R-HELM-021).
 	helm, err := helmdata.New(helmdata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: helmBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {

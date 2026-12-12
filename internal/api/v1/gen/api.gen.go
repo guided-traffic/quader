@@ -20790,18 +20790,18 @@ type PackageDeprecationAlternateInput struct {
 }
 
 // PackageDeprecationInput A deprecation to set (R-API-085). The format refuses with `422` what its protocol cannot carry: `version` for Ansible Galaxy,
-// `reasons` and `alternatePackage` for npm and Ansible Galaxy.
+// `reasons` and `alternatePackage` for npm, Ansible Galaxy and Helm, `message` for Helm.
 type PackageDeprecationInput struct {
 	// AlternatePackage NuGet only, the package to use instead.
 	AlternatePackage *PackageDeprecationAlternateInput `json:"alternatePackage,omitempty"`
 
-	// Message Plain text; required for npm, optional for NuGet and Ansible Galaxy.
+	// Message Plain text; required for npm, optional for NuGet and Ansible Galaxy, refused for Helm.
 	Message *string `json:"message,omitempty"`
 
 	// Reasons NuGet only, at least one of `Legacy`, `CriticalBugs`, `Other`, each once.
 	Reasons *[]string `json:"reasons,omitempty"`
 
-	// Version The version, required for npm and NuGet.
+	// Version The version, required for npm, NuGet and Helm.
 	Version *string `json:"version,omitempty"`
 }
 
@@ -30133,7 +30133,7 @@ type ListPackagesParams struct {
 	// DependsOn A package name of the one `format` asked (R-API-086): only the packages with a visible version that depends on it, or on a
 	// name it provides (Debian's `Provides`), in any kind (a development dependency too). The name is read by the format's name
 	// rule (NuGet's ID without case). It needs exactly one `format` whose versions name dependencies (`npm`, `nuget`, `deb`,
-	// `ansible`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
+	// `ansible`, `pypi`, `helm`); otherwise `400 malformed_request`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
 	DependsOn *string `form:"dependsOn,omitempty" json:"dependsOn,omitempty"`
 
 	// Name Package names of the one `format` asked (R-API-029), each read by the format's name rule (NuGet's ID without case): only

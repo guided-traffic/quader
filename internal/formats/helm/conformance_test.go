@@ -126,9 +126,23 @@ func conformance() formattest.Fixture {
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "nginx",
-			Prereleases:    []string{"1.0.0-rc.1", "1.1.0-alpha"},
-			NoVersionLine:  "the version line of the cleanup rules is R-HELM-004's VersionLiner, not built yet",
-			NoDependencies: "a chart's dependencies are not read for the screens yet (R-HELM-021)",
+			Prereleases: []string{"1.0.0-rc.1", "1.1.0-alpha"},
+			// One line, the three numbers of SemVer; a pre-release in its release's numbers (R-HELM-022).
+			Lines: map[string]formattest.Line{
+				"0.9.0": {Major: "0", Minor: "9", Patch: "0"}, "1.0.0-rc.1": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0.0": {Major: "1", Minor: "0", Patch: "0"}, "1.1.0-alpha": {Major: "1", Minor: "1", Patch: "0"},
+				"1.1.0": {Major: "1", Minor: "1", Patch: "0"},
+			},
+			// A dependency's version as helm dependency update reads it: a pre-release only where the constraint names one; no version
+			// and a text the library does not read are no constraint (R-HELM-022).
+			Ranges: []formattest.RangeCase{
+				{Range: "^1.0.0", Version: "1.1.0", Want: formats.RangeHolds},
+				{Range: ">=1.1.0-0", Version: "1.1.0-alpha", Want: formats.RangeHolds},
+				{Range: "^1.0.0", Version: "1.1.0-alpha", Want: formats.RangeOutside},
+				{Range: "~0.9", Version: "1.0.0", Want: formats.RangeOutside},
+				{Range: "latest", Version: "1.0.0", Want: formats.RangeUnknown},
+				{Range: "", Version: "1.0.0", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := push("nginx", v)(h); err != nil {

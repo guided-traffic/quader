@@ -40,6 +40,8 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Blobs opens a stored archive, whose README and values a version's page reads (facts.go); nil reads none.
+	Blobs BlobReader
 }
 
 // Store implements the data port of the format.

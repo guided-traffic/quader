@@ -61,6 +61,14 @@ func (v Version) Canonical() string {
 	return v.v.String()
 }
 
+// Numbers are the version's major, minor and patch numbers as the library reads them (`v1.2` is 1, 2, 0); zeros for the zero Version.
+func (v Version) Numbers() (major, minor, patch uint64) {
+	if v.v == nil {
+		return 0, 0, 0
+	}
+	return v.v.Major(), v.v.Minor(), v.v.Patch()
+}
+
 // Prerelease reports whether the version has a pre-release part, which a constraint without one does not admit.
 func (v Version) Prerelease() bool { return v.v != nil && v.v.Prerelease() != "" }
 

@@ -61,7 +61,7 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 	if err != nil {
 		return err
 	}
-	claim, first, err := f.newVersion(ctx, c, p, pkg, live)
+	claim, first, err := f.newVersion(ctx, tx, c, p, pkg, live)
 	if err != nil {
 		return err
 	}
@@ -86,9 +86,9 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 }
 
 // newVersion creates the version with the archive as its lead (R-HELM-010: one archive per version), named as its Chart.yaml writes it
-// (DisplayVersion), with the chart's facts as its attributes (R-HELM-005); for the chart's first version the claim and the namespace auto
-// claim run (R-REPO-023).
-func (f *Format) newVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
+// (DisplayVersion), with the chart's facts as its attributes (R-HELM-005) and the rows of the runtime and the dependencies they declare
+// (R-HELM-022); for the chart's first version the claim and the namespace auto claim run (R-REPO-023).
+func (f *Format) newVersion(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
 	in := p.in
 	for _, v := range live {
 		if v.Version == in.version() {
@@ -114,10 +114,18 @@ func (f *Format) newVersion(ctx context.Context, c formats.CommitEvent, p *uploa
 		}
 		claim = res.String()
 	}
-	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+	id, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: in.version(), DisplayVersion: in.display(), LeadItem: &c.Item, Attributes: in.facts, CreatedBy: c.Actor,
 	})
-	return claim, first, err
+	if err != nil {
+		return "", false, err
+	}
+	// The runtime and the dependencies the version declares, from the same facts the task describe reads again (R-HELM-022).
+	st, err := portOf(c.Data)
+	if err != nil {
+		return "", false, err
+	}
+	return claim, first, st.PutVersionFacts(ctx, tx, int64(id), in.facts)
 }
 
 // removedArchive is a chart archive among the items of a removal or a restore.
