@@ -38720,7 +38720,7 @@ components:
     VirtualFormatName:
       type: string
       description: The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
-      enum: [ansible, deb, generic, npm, nuget, oci, ollama, terraform]
+      enum: [ansible, deb, generic, npm, nuget, oci, ollama, pypi, terraform]
     # <<< WP2.1 formats
     VisibilityLevel:
       type: string

@@ -69,8 +69,8 @@ references above on 2026-12-12; [I] inferred, proven by the test the requirement
 Priority: **P1** · Covers: PKG-PYPI-001
 
 Status: **Partly built** (PY-2, PY-3, PY-4, PY-5, PY-6, PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
-the classes `local`, `remote` and `virtual` (`virtualFacts`, with `priorityMembers`, PY-5) and the rows `name`, `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`,
-`packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
+the classes `local`, `remote` and `virtual` (`virtualFacts`, with `priorityMembers` and `pypi` among `VirtualFormatName` of the API,
+PY-5) and the rows `name`, `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
 `VersionCanon`, `VersionFetch`, `DownloadUnit`, `Probes`, `Catalogue`, the Bastion's facts, `DataPort` and `NotifyAreas` of the table
 below (`remoteFacts`); it implements `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Yanker` (PY-3), `VulnerabilityAdapter`,
 `VersionLiner` and `DependencyRanges` (R-PYPI-023), and on its remote adapter `Catalogue`, `VersionProber`, `FillInspector` and
