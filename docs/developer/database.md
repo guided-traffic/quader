@@ -908,6 +908,13 @@ statement is one row as before. Every insert's `ON CONFLICT` and every join on t
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql) and
 [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) names the column.
 
+## The trust step's held epoch (00253)
+
+[00253_signature_held_epoch](../../internal/meta/postgres/migrations/00253_signature_held_epoch.sql) is an expand step of R-SIG-028:
+`signature_settings.held_epoch` (bigint, default 0), the anchor epoch under which the trust step last handed the held provenances
+(`SignatureHeld` in [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql)) to the follower of the verdicts.
+`SignatureSetHeldEpoch` writes it as the last statement of that transaction, only while `anchor_epoch` is still the same.
+
 ## A remote npm version's repository (00252)
 
 [00252_npm_remote_repository](../../internal/meta/postgres/migrations/00252_npm_remote_repository.sql) is an expand step of R-SIG-084:

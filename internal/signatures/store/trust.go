@@ -49,6 +49,36 @@ func (s *Store) HoldEpoch(ctx context.Context, tx meta.Tx) (int64, error) {
 	return qs.SignatureHoldEpoch(ctx)
 }
 
+// HeldEpoch answers the anchor epoch under which the trust step last followed the held provenances (R-SIG-028, R-SIG-084).
+func (s *Store) HeldEpoch(ctx context.Context) (int64, error) {
+	var epoch int64
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
+		epoch, err = qs.SignatureHeldEpoch(ctx)
+		return err
+	})
+	return epoch, err
+}
+
+// Held answers, in tx, the held provenances in id order: invalid by publisher_mismatch alone after the public root verified the bundle,
+// which npm's attestations endpoint serves while no block matches the signer and sigstore-public is on (R-SIG-084).
+func (s *Store) Held(ctx context.Context, tx meta.Tx) ([]int64, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return nil, err
+	}
+	return qs.SignatureHeld(ctx)
+}
+
+// SetHeldEpoch records in tx that the trust step followed the held provenances under epoch; false when the anchor epoch moved since.
+func (s *Store) SetHeldEpoch(ctx context.Context, tx meta.Tx, epoch int64) (bool, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return false, err
+	}
+	n, err := qs.SignatureSetHeldEpoch(ctx, epoch)
+	return n == 1, err
+}
+
 // TrustMaterial reads the material of the scopes in one transaction. The shipped anchor npmjs takes its keys from the stored
 // registry.npmjs.org/keys.json when the task stored one newer than the release's snapshot (R-SIG-017).
 func (s *Store) TrustMaterial(ctx context.Context) (TrustMaterial, error) {

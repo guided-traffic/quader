@@ -103,6 +103,9 @@ type Store interface {
 	AddKeyIDs(ctx context.Context, tx meta.Tx, id int64, keyIDs []string) error
 	DropOtherTrust(ctx context.Context, limit int) (int64, error)
 	TrustPending(ctx context.Context) (bool, error)
+	HeldEpoch(ctx context.Context) (int64, error)
+	Held(ctx context.Context, tx meta.Tx) ([]int64, error)
+	SetHeldEpoch(ctx context.Context, tx meta.Tx, epoch int64) (bool, error)
 
 	StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, error)
 	TrustRootFailed(ctx context.Context, code, detail string) error
@@ -148,7 +151,9 @@ type Options struct {
 	SignalAll func()
 	// Follow, when set, is called in every transaction that writes verdicts or trust rows, with the signatures it writes, before the
 	// writes; the function it returns runs after them, in the same transaction. What is rendered by those verdicts follows them there:
-	// npm's local documents name dist.attestations by them (signatures.md R-SIG-028, Q-SIG-103; npmsign.Provenance).
+	// npm's local documents name dist.attestations by them (signatures.md R-SIG-028, Q-SIG-103; npmsign.Provenance). The trust step
+	// also calls it once per anchor epoch with the held provenances, whose served state a block or the switch of sigstore-public
+	// changes without a write of theirs (followHeld).
 	Follow  func(ctx context.Context, tx meta.Tx, signatureIDs []int64) (func(context.Context) error, error)
 	Metrics *Metrics
 	Log     *slog.Logger

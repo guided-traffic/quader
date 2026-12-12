@@ -565,3 +565,22 @@ SELECT l.version::text, l.version::text, p.repo_id::bigint, l.document_sha256, '
 -- and a check that finds the same verdict records no new event.
 UPDATE signatures SET due = true, attempts = 0, not_before = now()
  WHERE state = 'invalid' AND reason IN ('log_entry_invalid', 'timestamp_invalid', 'signature_mismatch', 'publisher_mismatch') AND NOT due;
+
+-- name: SignatureHeldEpoch :one
+-- The anchor epoch under which the trust step last followed the held provenances (R-SIG-028, R-SIG-084).
+SELECT held_epoch FROM signature_settings WHERE id;
+
+-- name: SignatureHeld :many
+-- The held provenances, in id order: invalid by publisher_mismatch alone after the public root verified the bundle, the ones the
+-- attestations endpoint of a local npm repository serves while no block matches the signer and sigstore-public is on (R-SIG-084,
+-- SignaturePublicProvenance). A block or that switch changes what the endpoint serves without a write of their verdicts.
+SELECT s.id
+  FROM signatures s
+ WHERE s.state = 'invalid' AND s.reason = 'publisher_mismatch' AND s.role = 'provenance'
+   AND COALESCE((convert_from(s.evidence, 'UTF8')::jsonb ->> 'publicRoot')::boolean, false)
+ ORDER BY s.id;
+
+-- name: SignatureSetHeldEpoch :execrows
+-- Records that the trust step followed the held provenances under epoch; no row when the anchor epoch moved since the run read it. The
+-- last statement of the transaction that raised their packages' revisions.
+UPDATE signature_settings SET held_epoch = sqlc.arg(epoch)::bigint WHERE id AND anchor_epoch = sqlc.arg(epoch)::bigint;

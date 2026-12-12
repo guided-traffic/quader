@@ -216,8 +216,9 @@ func applyTrust(ctx context.Context, tx meta.Tx, st Store, sc *scopes, ids []int
 
 // RunTrust is the handler of signature-trust (R-SIG-012): it builds the scopes once, drops the trust rows of signatures in a state
 // without a trust step, then works the valid and no_key signatures whose installation row was computed under an older epoch or is
-// missing, in batches of 10,000 in id order, one transaction each. It reads no blob, no item and no upstream. After the slice, or when
-// the anchor epoch moved since it built its scopes (the batch is then rolled back, holdEpoch), it enqueues the rest.
+// missing, in batches of 10,000 in id order, one transaction each, and then follows the held provenances once per epoch (followHeld).
+// It reads no blob, no item and no upstream. After the slice, or when the anchor epoch moved since it built its scopes (the batch is then
+// rolled back, holdEpoch), it enqueues the rest.
 func (j *Job) RunTrust(ctx context.Context, run Run) error {
 	deadline := j.deadline()
 	sc, err := j.scopes(ctx)
@@ -277,6 +278,14 @@ func (j *Job) RunTrust(ctx context.Context, run Run) error {
 			break
 		}
 	}
+	if !more {
+		switch err := j.followHeld(ctx, sc.epoch); {
+		case errors.Is(err, errEpochMoved):
+			more = true
+		case err != nil:
+			return fmt.Errorf("the held provenances: %w", err)
+		}
+	}
 	j.gauges(ctx)
 	result := map[string]any{"judged": judged, "dropped": dropped, "epoch": sc.epoch}
 	if more && j.o.EnqueueTrust != nil {
@@ -286,6 +295,40 @@ func (j *Job) RunTrust(ctx context.Context, run Run) error {
 		result["continued"] = true
 	}
 	return run.SetResult(result)
+}
+
+// followHeld raises, once per anchor epoch, what is rendered by the held provenances (R-SIG-028, R-SIG-084): such a provenance is invalid
+// and has no trust row, and npm's attestations endpoint serves it while no block matches its signer and sigstore-public is on, read when
+// it answers. A block, its removal or the switch therefore changes what the endpoint serves without a write the follower sees, so the
+// trust step that the change woke calls Options.Follow with every held provenance, in one transaction whose last statement records the
+// epoch (errEpochMoved when it moved: the run that the move woke does it again). A run at the epoch recorded reads one row.
+func (j *Job) followHeld(ctx context.Context, epoch int64) error {
+	if j.o.Follow == nil {
+		return nil
+	}
+	done, err := j.o.Store.HeldEpoch(ctx)
+	if err != nil || done == epoch {
+		return err
+	}
+	return j.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		ids, err := j.o.Store.Held(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			if err := j.followed(ctx, tx, ids, func() error { return nil }); err != nil {
+				return err
+			}
+		}
+		set, err := j.o.Store.SetHeldEpoch(ctx, tx, epoch)
+		if err != nil {
+			return err
+		}
+		if !set {
+			return errEpochMoved
+		}
+		return nil
+	})
 }
 
 // The code of the event signature.trust_root.failed.

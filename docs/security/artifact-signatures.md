@@ -595,16 +595,7 @@ Component: npm's attestations endpoint of a local repository (R-SIG-028, R-SIG-0
 Subject: consumers of a local npm repository that run `npm audit signatures`. Live: such a version reads **Invalid signature** in Quader,
 alarms and is refused by a gate, but the endpoint keeps offering the bundle, and the document names it (since PY-20), while the public root
 verifies it (the job's `publicRoot` record), because npm's client checks the bundle and its subject and not the repository [I], and so counts it as a verified attestation.
+A block of its signer ends both: the endpoint at its next answer, the document with the revision the trust step the block wakes raises
+(H-3345 closed on 2026-12-13).
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
-
-### H-3345 · A block of a held provenance's signer leaves its dist.attestations named
-
-Component: the naming of `dist.attestations` in a local npm document (R-SIG-028,
-[Q-SIG-103](../spec/signatures.md#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1), revised). Subject: consumers
-of a local npm repository that run `npm audit signatures`. Live since PY-20, dormant until an administrator blocks such a signer. The
-document follows a provenance's verdict through the revision the signature job raises when it writes it; a provenance held to another
-repository ([H-3313](#h-3313--a-local-npm-version-whose-provenance-names-another-repository-is-still-offered-to-npm)) is invalid and has
-no trust row, so a block of its signer, which the endpoint reads when it answers, makes the job write nothing: the endpoint answers 404 while
-the document still names it, so npm's client asks for attestations the endpoint does not have [I] until the package's next revision. What makes it real: a block of
-a signer whose provenance is already held, in a repository whose package does not change after it.

@@ -214,7 +214,9 @@ publish is decided by the identity mappings.
   identity is current (none otherwise), and a virtual repository the union by keyid; the attestations endpoint a remote's upstream document
   and a local version's provenance only when it verified against the public Sigstore ([signatures.md](../spec/signatures.md) R-SIG-028,
   R-SIG-050); a local document names `dist.attestations` for exactly those versions, and the signature job raises the package's revision
-  with every verdict it writes of one, so no cached rendition names what the endpoint no longer serves (one exception: H-3345). A key in a virtual repository's union vouches for nothing but the packages it signed: npm checks each signature against the
+  with every verdict it writes of one, and once per change of anchors or blocks with every provenance held to another repository, whose
+  block the endpoint reads when it answers, so no cached rendition names what the endpoint no longer serves (H-3345 closed on
+  2026-12-13). A key in a virtual repository's union vouches for nothing but the packages it signed: npm checks each signature against the
   key its keyid names, so a remote's upstream key cannot make a local package verify, nor Quader's key an upstream's (H-32).
 
 ## What an upstream registry can make an npm remote store and serve
@@ -333,8 +335,6 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 - [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
-- [H-3345](artifact-signatures.md#h-3345--a-block-of-a-held-provenances-signer-leaves-its-distattestations-named): a block of a held
-  provenance's signer leaves its `dist.attestations` named until the package's next revision.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.
 - [H-301](data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory): a replica holds up to four audit bodies in memory.
 - [H-302](data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial): pnpm and Yarn do not show that an audit was partial.

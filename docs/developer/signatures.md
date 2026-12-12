@@ -213,7 +213,10 @@ wrote (`Store.RemoteRepositories`, `npm_remote_versions.repository`); both norma
 public root in use verifies the bundle (`publicRootVerifies` of [trust.go](../../internal/signatures/job/trust.go)); `PublicProvenance`
 ([verdicts.go](../../internal/signatures/store/verdicts.go)) lists such a bundle while `sigstore-public` is on and no block matches its
 signer (`signatures.BlockMatches`), so what npm's clients get does not change. A refreshed root makes these verdicts due again
-(`SignatureRecheckInvalid`).
+(`SignatureRecheckInvalid`). A block, its removal and the switch change what the endpoint serves of such a bundle without a write of its
+verdict, so `RunTrust` ends, once per anchor epoch, with `followHeld`: `Options.Follow` over every held provenance (`SignatureHeld`) in
+one transaction whose last statement records the epoch (`SignatureSetHeldEpoch`, no row when the epoch moved, which continues the run);
+a run at the recorded epoch reads one row (R-SIG-028).
 
 ### An upload's attestations (R-SIG-081 to R-SIG-083)
 

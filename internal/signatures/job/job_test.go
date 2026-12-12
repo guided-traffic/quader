@@ -73,6 +73,9 @@ type fakeStore struct {
 	// material is what TrustMaterial answers; batches counts the reads of TrustBatch.
 	material store.TrustMaterial
 	batches  int
+	// held is what Held answers, heldEpoch what HeldEpoch answers and SetHeldEpoch records.
+	held      []int64
+	heldEpoch int64
 }
 
 func newFake() *fakeStore {
@@ -203,6 +206,19 @@ func (f *fakeStore) TrustMaterial(context.Context) (store.TrustMaterial, error) 
 }
 
 func (f *fakeStore) DropOtherTrust(context.Context, int) (int64, error) { return 0, nil }
+
+func (f *fakeStore) HeldEpoch(context.Context) (int64, error) { return f.heldEpoch, nil }
+
+func (f *fakeStore) Held(context.Context, meta.Tx) ([]int64, error) { return slices.Clone(f.held), nil }
+
+// SetHeldEpoch records epoch while the anchor epoch a write holds is still it, as SignatureSetHeldEpoch does.
+func (f *fakeStore) SetHeldEpoch(_ context.Context, _ meta.Tx, epoch int64) (bool, error) {
+	if f.epoch != epoch {
+		return false, nil
+	}
+	f.heldEpoch = epoch
+	return true, nil
+}
 
 // TrustBatch answers the signatures of sigs after afterID, in id order.
 func (f *fakeStore) TrustBatch(_ context.Context, _ meta.Tx, afterID, _ int64, _ int) ([]trust.Signature, error) {
@@ -845,4 +861,43 @@ func TestR_SIG_028_WhatFollowsAVerdictRunsAroundEveryWriteOfOne(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestR_SIG_028_TheTrustStepFollowsTheHeldProvenancesOncePerEpoch: a held provenance (invalid by publisher_mismatch alone, R-SIG-084) has
+// no trust row, and npm's attestations endpoint matches the blocks and reads the switch of sigstore-public when it answers; the trust
+// step that a block, its removal or the switch woke calls Options.Follow with every held provenance once per anchor epoch, so their
+// packages' revisions move with what the endpoint serves (H-3345 closed). A run at the epoch recorded follows nothing; a move of the epoch
+// during the step records nothing and continues. Milliseconds, no database.
+func TestR_SIG_028_TheTrustStepFollowsTheHeldProvenancesOncePerEpoch(t *testing.T) {
+	f := newFake()
+	f.held = []int64{6, 7}
+	var calls []string
+	enqueued := 0
+	j := newJob(t, f, Options{
+		EnqueueTrust: func(context.Context, meta.Tx) error { enqueued++; return nil },
+		Follow: func(_ context.Context, _ meta.Tx, ids []int64) (func(context.Context) error, error) {
+			calls = append(calls, fmt.Sprintf("before %v", ids))
+			return func(context.Context) error { calls = append(calls, "after"); return nil }, nil
+		},
+	})
+	run := func(t *testing.T, epoch, now int64, want []string, wantHeld int64, wantEnqueued int) {
+		t.Helper()
+		calls, enqueued = nil, 0
+		f.material.Epoch, f.epoch = epoch, now
+		if err := j.RunTrust(context.Background(), &nopRun{}); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(calls, want) || f.heldEpoch != wantHeld || enqueued != wantEnqueued {
+			t.Fatalf("calls %q, held epoch %d, enqueued %d; want %q, %d, %d", calls, f.heldEpoch, enqueued, want, wantHeld, wantEnqueued)
+		}
+	}
+	followed := []string{"before [6 7]", "after"}
+	t.Run("a block raised the epoch", func(t *testing.T) { run(t, 3, 3, followed, 3, 0) })
+	t.Run("a run of the same epoch", func(t *testing.T) { run(t, 3, 3, nil, 3, 0) })
+	t.Run("the block lifted", func(t *testing.T) { run(t, 4, 4, followed, 4, 0) })
+	t.Run("the epoch moved during the step", func(t *testing.T) { run(t, 5, 6, followed, 4, 1) })
+	t.Run("without a follower the step is skipped", func(t *testing.T) {
+		j.o.Follow = nil
+		run(t, 6, 6, nil, 4, 0)
+	})
 }

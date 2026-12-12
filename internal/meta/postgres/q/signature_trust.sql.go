@@ -905,6 +905,49 @@ func (q *Queries) SignatureFindings(ctx context.Context, arg SignatureFindingsPa
 	return items, nil
 }
 
+const signatureHeld = `-- name: SignatureHeld :many
+SELECT s.id
+  FROM signatures s
+ WHERE s.state = 'invalid' AND s.reason = 'publisher_mismatch' AND s.role = 'provenance'
+   AND COALESCE((convert_from(s.evidence, 'UTF8')::jsonb ->> 'publicRoot')::boolean, false)
+ ORDER BY s.id
+`
+
+// The held provenances, in id order: invalid by publisher_mismatch alone after the public root verified the bundle, the ones the
+// attestations endpoint of a local npm repository serves while no block matches the signer and sigstore-public is on (R-SIG-084,
+// SignaturePublicProvenance). A block or that switch changes what the endpoint serves without a write of their verdicts.
+func (q *Queries) SignatureHeld(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signatureHeld)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const signatureHeldEpoch = `-- name: SignatureHeldEpoch :one
+SELECT held_epoch FROM signature_settings WHERE id
+`
+
+// The anchor epoch under which the trust step last followed the held provenances (R-SIG-028, R-SIG-084).
+func (q *Queries) SignatureHeldEpoch(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, signatureHeldEpoch)
+	var held_epoch int64
+	err := row.Scan(&held_epoch)
+	return held_epoch, err
+}
+
 const signatureHoldEpoch = `-- name: SignatureHoldEpoch :one
 SELECT anchor_epoch FROM signature_settings WHERE id FOR SHARE
 `
@@ -1288,6 +1331,20 @@ type SignatureSetDiscoveryParams struct {
 func (q *Queries) SignatureSetDiscovery(ctx context.Context, arg SignatureSetDiscoveryParams) error {
 	_, err := q.db.Exec(ctx, signatureSetDiscovery, arg.After, arg.Restart)
 	return err
+}
+
+const signatureSetHeldEpoch = `-- name: SignatureSetHeldEpoch :execrows
+UPDATE signature_settings SET held_epoch = $1::bigint WHERE id AND anchor_epoch = $1::bigint
+`
+
+// Records that the trust step followed the held provenances under epoch; no row when the anchor epoch moved since the run read it. The
+// last statement of the transaction that raised their packages' revisions.
+func (q *Queries) SignatureSetHeldEpoch(ctx context.Context, epoch int64) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureSetHeldEpoch, epoch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const signatureSetIntegrity = `-- name: SignatureSetIntegrity :execrows

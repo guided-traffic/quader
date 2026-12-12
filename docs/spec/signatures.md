@@ -613,7 +613,8 @@ artifact is read again.
   times) and writes its rows; a `no_key` signature an added key verifies becomes `valid` or `invalid` here, and the identifiers of an
   anchor's key that verified it (an OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid) join its `key_ids` in the same
   write, so that the gate's subtraction (R-SIG-066) matches a later block of that key as one the check read. It reads no blob, no item and
-  no upstream.
+  no upstream. After the batches, once per epoch, it hands the provenances held to another repository (R-SIG-084), which have no trust
+  row, to what follows the verdicts (R-SIG-028), and records the epoch in `signature_settings.held_epoch`.
 - **No verdict of older anchors is kept.** A transaction of `signature-verify` that writes a check's verdict, and each batch of
   `signature-trust`, ends by holding the epoch (`SignatureHoldEpoch`, `FOR SHARE`, the last statement, so that it waits on nothing a write
   of anchors waits for) and is rolled back when the epoch moved since the run built its scopes; the row stays due and the run continues in
@@ -932,7 +933,7 @@ The owner's reading ([Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request) r4
 - **The switch** is `project_anchors` of the one row of `signature_settings` (`project_anchors boolean NOT NULL DEFAULT false`,
   `anchor_epoch`, `version`, `updated_at`, `updated_by`, and the job's own members: `discovery_after` and `discovery_pass_at` of discovery,
   `failed_retried_at` of the daily retry, `trust_root_error`, `trust_root_error_at` and `trust_root_reported_at` of the task
-  `signature-trust-root`), read and changed through `GET` and `PATCH /api/v1/signatures/settings`
+  `signature-trust-root`, `held_epoch` of the trust step, R-SIG-028), read and changed through `GET` and `PATCH /api/v1/signatures/settings`
   (`settings:read`; `security-settings:write` with a recent authentication, R-AUTHZ-037's rule), with `If-Match`. Its label: **Project
   owners may add trust anchors for their project**.
 - **On:** the Owner of a project maintains anchors of the scope `project` through `/api/v1/projects/{projectKey}/signatures/anchors`;
@@ -1358,7 +1359,16 @@ carry the tarball's SHA-512.
   [handlers_document.go](../../internal/formats/npm/handlers_document.go)); the signature job raises the package's revision in the
   transaction that writes such a verdict ([npmsign/provenance.go](../../internal/signing/npmsign/provenance.go)), so the rendition, the
   ETag and a virtual repository's merge, all keyed by the revision, follow it
-  ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1), revised). The publish guide
+  ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1), revised). What the documents follow:
+
+  | Change | What the endpoint reads | What raises the package's revision |
+  |---|---|---|
+  | A check's verdict, a check that could not run, a signature waiting for its subject | the verdict | the job's write of it |
+  | An anchor, a block or the switch of `sigstore-public`, for a valid provenance | its installation trust row; the switch at once | the trust step's batch that writes the row |
+  | The same change, for a provenance held to another repository (R-SIG-084), which has no trust row | the blocks and the switch, at once | the trust step that the change woke, once per anchor epoch (`followHeld`, `signature_settings.held_epoch`) |
+
+  What the endpoint reads at once (a block of a held provenance, the switch) the document follows when the trust step the change woke
+  has run, seconds later; a client in between meets a 404 its document announced, and its `npm audit signatures` fails. The publish guide
   ([publish.md](../../internal/formats/npm/guide/publish.md)) says what is kept, what is served and when `npm audit signatures` checks it.
 - **What it costs** (measured on 2026-12-12 with `TestR_NPM_010_ThousandVersions`, a package of 1,000 versions, 1.5 MiB, on a
   developer machine beside other builds; the median of five runs' medians, without the read of the verdicts and with it):
@@ -1384,8 +1394,12 @@ Acceptance criteria:
 - Integration (area `npm`, `TestR_SIG_028_…`, about 3 s, the npm stub serving keys and a version's attestations): through `npm-remote` the
   keys endpoint answers the stub's keys and the attestations endpoint the stub's, each stored once for two requests; through `npm-all`
   the keys are the union and a local member adds none. Built since: the stub serves left-pad's recorded documents with the registry
-  signatures of registry.npmjs.org's own key, and the job reads them valid by the keys the remote announces. Not built: a local bundle's
-  case under the public root.
+  signatures of registry.npmjs.org's own key, and the job reads them valid by the keys the remote announces; a local bundle under the
+  public root (`TestR_SIG_028_ALocalDocumentNamesTheProvenanceTheEndpointServes`, about 1 s after the stack): named and served in
+  `npm-local` and `npm-all`, held to another repository in `npm-claims` and named alike, and named in none of them once its signer is
+  blocked.
+- Unit (`internal/signatures/job`, milliseconds): the follower runs around every write of a verdict or trust rows, and the trust step
+  follows the held provenances once per anchor epoch (`TestR_SIG_028_…`).
 - End to end (the existing set `e2e (npm)`, one case, about 5 s, bytes): `npm audit signatures` passes for a package of the npm test upstream
   installed through `npm-remote`, with the test upstream's key served at `-/npm/v1/keys`. Built as R-SIG-050's case: left-pad of the
   test upstream, installed through a remote of its own and a virtual repository, verifies by the key its remote announces.
@@ -5776,7 +5790,7 @@ served it.
 | (a) As before: no `dist.attestations` | Nothing to build | npm never verifies a local provenance through Quader |
 | (b) Key the rendition by a verdict epoch the trust step raises | Exact | One more read per document request, the `304` included; a virtual repository's merge, validated by its members' revisions, does not follow |
 | (c) Key the rendition by the servable set itself, read per request | Exact, no writer | A statement per request that grows with the versions that hold a bundle; the virtual's merge does not follow either |
-| (d) The signature job raises the package's revision in the transaction that writes a verdict or trust rows of a local npm provenance; a rendering names what the store vouches for (chosen) | Nothing on the hot path: the rendition, the ETag and a virtual's merge on every replica are keyed by the revision already, as for Quader's own signatures (Q-SIG-160) | A revision and `time.modified` per written verdict, also one that changes nothing: a recompute after an anchor or block change raises every local npm package with a provenance once; a block of a held provenance's signer is read at the endpoint alone ([H-3345](../security/artifact-signatures.md#h-3345--a-block-of-a-held-provenances-signer-leaves-its-distattestations-named)) |
+| (d) The signature job raises the package's revision in the transaction that writes a verdict or trust rows of a local npm provenance; a rendering names what the store vouches for (chosen) | Nothing on the hot path: the rendition, the ETag and a virtual's merge on every replica are keyed by the revision already, as for Quader's own signatures (Q-SIG-160) | A revision and `time.modified` per written verdict, also one that changes nothing: a recompute after an anchor or block change raises every local npm package with a provenance once, and the trust step raises the packages of the held provenances, which have no trust row, once per anchor epoch (H-3345 closed on 2026-12-13) |
 
 ```mermaid
 sequenceDiagram
