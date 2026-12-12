@@ -1,4 +1,4 @@
-- heading "Upstream registries 15" [level=1]
+- heading "Upstream registries 17" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -275,6 +275,44 @@
       - cell "Details GitLab":
         - link "Details GitLab":
           - /url: /ui/admin/upstream/gitlab
+    - row "Ollama":
+      - rowheader "Ollama"
+    - row "Ollama upstream/ollama Switch on Ollama Visibility Internal Internal Size 0 B Details Ollama":
+      - rowheader "Ollama upstream/ollama":
+        - link "Ollama":
+          - /url: /ui/admin/upstream/ollama
+        - text: upstream/ollama
+      - cell "Switch on Ollama":
+        - switch "Switch on Ollama"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Ollama":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Ollama":
+        - link "Details Ollama":
+          - /url: /ui/admin/upstream/ollama
+    - row "Hugging Face GGUF upstream/huggingface-gguf Switch on Hugging Face GGUF Visibility Internal Internal Size 0 B Details Hugging Face GGUF":
+      - rowheader "Hugging Face GGUF upstream/huggingface-gguf":
+        - link "Hugging Face GGUF":
+          - /url: /ui/admin/upstream/huggingface-gguf
+        - text: upstream/huggingface-gguf
+      - cell "Switch on Hugging Face GGUF":
+        - switch "Switch on Hugging Face GGUF"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Hugging Face GGUF":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Hugging Face GGUF":
+        - link "Details Hugging Face GGUF":
+          - /url: /ui/admin/upstream/huggingface-gguf
     - row "Terraform":
       - rowheader "Terraform"
     - row "Terraform Registry upstream/terraform-registry Switch on Terraform Registry Visibility Internal Internal Size 0 B Details Terraform Registry":
@@ -358,13 +396,13 @@
       - columnheader "Visibility"
       - columnheader "Actions"
   - rowgroup:
-    - 'row "OCI (Docker) Image scanning database upstream/scanner-trivy Use In use by the image scanning Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database"':
+    - 'row "OCI (Docker) Image scanning database upstream/scanner-trivy Use Not in use Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database"':
       - rowheader "OCI (Docker) Image scanning database upstream/scanner-trivy":
         - img "OCI (Docker)"
         - link "Image scanning database":
           - /url: /ui/admin/upstream/scanner-trivy
         - text: upstream/scanner-trivy
-      - cell "Use In use by the image scanning"
+      - cell "Use Not in use"
       - 'cell "Clients Not offered: Quader alone reads it."'
       - cell "Visibility Private Private":
         - text: Visibility
@@ -373,6 +411,21 @@
       - cell "Details Image scanning database":
         - link "Details Image scanning database":
           - /url: /ui/admin/upstream/scanner-trivy
+    - 'row "Generic Image scanning database (Grype) upstream/scanner-grype Use In use by the image scanning Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database (Grype)"':
+      - rowheader "Generic Image scanning database (Grype) upstream/scanner-grype":
+        - img "Generic"
+        - link "Image scanning database (Grype)":
+          - /url: /ui/admin/upstream/scanner-grype
+        - text: upstream/scanner-grype
+      - cell "Use In use by the image scanning"
+      - 'cell "Clients Not offered: Quader alone reads it."'
+      - cell "Visibility Private Private":
+        - text: Visibility
+        - img "Private": lock
+        - text: Private
+      - cell "Details Image scanning database (Grype)":
+        - link "Details Image scanning database (Grype)":
+          - /url: /ui/admin/upstream/scanner-grype
     - row "ClamAV definitions ClamAV definitions upstream/clamav Use In use by the malware scan Clients ClamAV definition updates Serves the definitions to your ClamAV installations. Visibility Public Public Also distributed through the Bastion ui-dev (localhost:<port>) Details ClamAV definitions":
       - rowheader "ClamAV definitions ClamAV definitions upstream/clamav":
         - img "ClamAV definitions"
