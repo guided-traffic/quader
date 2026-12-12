@@ -175,8 +175,10 @@ type CommitEvent struct {
 	Payload any
 	// Actor is the principal id behind the commit, "" for none.
 	Actor string
-	// Replaced is true when the commit replaced other content at the path.
-	Replaced bool
+	// Replaced is true when the commit replaced other content at the path, and ReplacedSHA256 that content's SHA-256, read under the
+	// path's lock: the manifest a moved OCI tag named (formats/oci.md R-OCI-058). Nil when it replaced none.
+	Replaced       bool
+	ReplacedSHA256 []byte
 	// Packages writes the generic package rows in this transaction (C-2).
 	Packages PackageWriter
 	// Data is the format's bound data port (C-3); nil without Descriptor.DataPort.

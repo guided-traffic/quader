@@ -111,7 +111,7 @@ func (h *Hooks) OnCommit(ctx context.Context, tx meta.Tx, e items.CommitEvent) e
 	ev := formats.CommitEvent{
 		Origin: origin(e.Origin), Repo: refOf(e.Repo), Item: itemRef(e.Item), Path: formats.Path{Path: e.Item.Path},
 		Size: e.Digests.Size, Digests: digestsOf(e.Digests), UpstreamURL: e.UpstreamURL, Payload: e.Payload,
-		Actor: e.Actor, Replaced: e.Replaced, Data: h.d.Bindings.Get(f.Descriptor().ID),
+		Actor: e.Actor, Replaced: e.Replaced, ReplacedSHA256: e.ReplacedSHA256, Data: h.d.Bindings.Get(f.Descriptor().ID),
 	}
 	if e.Lead.ID != 0 {
 		ev.Lead = itemRef(e.Lead)

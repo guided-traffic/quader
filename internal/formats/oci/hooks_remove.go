@@ -302,6 +302,9 @@ func (f *Format) onLocalRemoved(ctx context.Context, tx formats.Tx, st Store, e 
 	changed := false
 	for _, t := range tags {
 		if v := g.tags[t].Version; v != 0 {
+			if err := recordRemovedTag(ctx, tx, st, e, name, t, g.tags[t]); err != nil {
+				return err
+			}
 			if err := e.Packages.TrashOrDeleteVersion(ctx, v, e.Reason != "trash"); err != nil {
 				return err
 			}
@@ -340,6 +343,18 @@ func (f *Format) onLocalRemoved(ctx context.Context, tx formats.Tx, st Store, e 
 		}
 	}
 	return nil
+}
+
+// recordRemovedTag records the manifest a removed tag named as an earlier image of the tag (R-OCI-058), for a delete and for the trash: the
+// tag's page lists it when the tag is pushed again. A manifest the same removal took first records nothing (its row is gone), and one it
+// takes later removes the record with its row.
+func recordRemovedTag(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name, tag string, it formats.RemovedItem) error {
+	if (e.Reason != "delete" && e.Reason != "trash") || len(it.SHA256) != 32 {
+		return nil
+	}
+	in := rows.TagReplaced{RepoID: e.Repo.ID, Name: name, Tag: tag, Actor: e.Actor}
+	copy(in.Digest[:], it.SHA256)
+	return st.RecordTagReplaced(ctx, tx, in)
 }
 
 // manifestRemoved handles the removal of the manifest item with digest d: the refusal, the row, the cascade and the event.

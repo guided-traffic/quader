@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -155,6 +156,11 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		for _, tv := range views {
 			out[formats.VersionID(tv.VersionID)] = formats.ViewData{Metadata: tagMetadata(tv)}
 		}
+		if want.Has(formats.ViewDetails | formats.ViewFacts) {
+			if err := earlierImages(ctx, st, ids, out); err != nil {
+				return nil, err
+			}
+		}
 	}
 	// The blobs and the configurations: for the version's page, and for the README of a Helm chart, read from its content layer.
 	full := want.Has(formats.ViewDetails|formats.ViewFacts) || want.Has(formats.ViewReadme)
@@ -295,6 +301,45 @@ func tagMetadata(tv rows.TagView) map[string]any {
 		md["attestations"] = attestations
 	}
 	return md
+}
+
+// maxEarlier bounds the earlier images of a tag its version page reads (R-OCI-058); earlierCount names them all.
+const maxEarlier = 100
+
+// earlierImages adds to the version page of each tag the manifests it named before and the repository still holds (R-OCI-058):
+// `earlier`, newest first, at most maxEarlier, each with replacedAt, replacedBy (absent for no principal), digest, size (absent while
+// not known), platforms and keptUntil (absent while a tag names it), and `earlierCount`. A tag never moved, and a remote's tag, gets
+// neither.
+func earlierImages(ctx context.Context, st Store, ids []int64, out map[formats.VersionID]formats.ViewData) error {
+	got, err := st.EarlierImages(ctx, ids, maxEarlier)
+	if err != nil {
+		return err
+	}
+	for id, e := range got {
+		d, ok := out[formats.VersionID(id)]
+		if !ok || len(e.Images) == 0 {
+			continue
+		}
+		list := make([]map[string]any, len(e.Images))
+		for i, im := range e.Images {
+			m := map[string]any{
+				"replacedAt": im.ReplacedAt.UTC().Format(time.RFC3339), "digest": "sha256:" + hex.EncodeToString(im.Digest[:]),
+				"platforms": append([]string{}, im.Platforms...),
+			}
+			if im.ReplacedBy != "" {
+				m["replacedBy"] = im.ReplacedBy
+			}
+			if size := imageSize(im.Size); !size.Unknown {
+				m["size"] = size.Bytes
+			}
+			if im.KeptUntil != nil {
+				m["keptUntil"] = im.KeptUntil.UTC().Format(time.RFC3339)
+			}
+			list[i] = m
+		}
+		d.Metadata["earlier"], d.Metadata["earlierCount"] = list, e.Total
+	}
+	return nil
 }
 
 const maxInt64 = int64(^uint64(0) >> 1)

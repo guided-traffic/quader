@@ -13,4 +13,6 @@ func init() {
 	tables.Register("oci_manifests", tables.Data, tables.Options{})
 	tables.Register("oci_references", tables.Data, tables.Options{})
 	tables.Register("oci_tombstones", tables.Data, tables.Options{})
+	// The earlier images of a tag (migration 00254, R-OCI-058): data, since a restore has nothing to rebuild a tag's past from.
+	tables.Register("oci_tag_history", tables.Data, tables.Options{})
 }

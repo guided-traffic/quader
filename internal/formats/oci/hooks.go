@@ -100,6 +100,9 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 		_, _, err = c.Packages.BumpRevision(ctx, pkg)
 		return err
 	}
+	if err := recordMoved(ctx, tx, c, p); err != nil {
+		return err
+	}
 	live, err := c.Packages.Versions(ctx, pkg)
 	if err != nil {
 		return err
@@ -146,6 +149,22 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 	}
 	_, _, err = c.Packages.BumpRevision(ctx, pkg)
 	return err
+}
+
+// recordMoved records the manifest a moved tag of a local repository named as an earlier image of the tag (R-OCI-058), with the
+// principal of the push: the item store hands the replaced content's digest, read under the path's lock, so a concurrent move of the
+// same tag records what this commit replaced and nothing else. The tag's version page lists it while the untagged retention keeps it.
+func recordMoved(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *pushed) error {
+	if !c.Replaced || c.Repo.Class != formats.Local || len(c.ReplacedSHA256) != len(p.m.Sum) {
+		return nil
+	}
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	in := rows.TagReplaced{RepoID: c.Repo.ID, Name: p.name, Tag: p.tag, Actor: c.Actor}
+	copy(in.Digest[:], c.ReplacedSHA256)
+	return st.RecordTagReplaced(ctx, tx, in)
 }
 
 func (f *Format) commitManifestItem(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *pushed) error {

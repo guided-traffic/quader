@@ -107,6 +107,7 @@ import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha256Fact
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
 import { wasmOf, wasmWord } from './wasm-facts';
+import { EarlierImagesBlock, earlierImagesOf } from './earlier-images';
 import { PypiFileKind, PypiFileRow, pypiFiles } from '../../features/packages/pypi-files';
 import { OllamaModelSections, ollamaModelOf, ollamaPart } from './ollama-model';
 import { gateReasonWord } from '../signatures/gate-words';
@@ -225,6 +226,7 @@ interface TabEntry {
   selector: 'quader-package-version-view',
   imports: [
     CleanupBadge,
+    EarlierImagesBlock,
     HashDetails,
     Help,
     Loading,
@@ -771,6 +773,13 @@ export class PackageVersionView {
   protected readonly chart = computed(() => (CHART_FORMATS.has(this.format()) ? chartOf(this.metadata()) : null));
   /** A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054); null for anything else. */
   protected readonly wasm = computed(() => (this.format() === 'oci' ? wasmOf(this.metadata()) : null));
+  /** The images an OCI tag named before a push moved it, below the image's content (R-OCI-058); null for a tag never moved. */
+  protected readonly earlier = computed(() => (this.format() === 'oci' ? earlierImagesOf(this.metadata()) : null));
+  /** The repository the version's commands pull through, which the pull of an earlier image names too. */
+  protected readonly commandRepository = computed(() => {
+    const c = this.command();
+    return c?.kind === 'menu' ? c.repository : null;
+  });
   /** Why a WebAssembly version's facts are held (R-OCI-040): a download of its config would not be served to this reader now. */
   protected readonly wasmHeld = computed(() =>
     this.format() === 'oci' && this.metadata()['kind'] === 'wasm' && !this.wasm() ? heldReason(this.metadata()) : null,

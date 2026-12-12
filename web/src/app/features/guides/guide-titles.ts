@@ -105,6 +105,7 @@ function guideTitles(): Readonly<Record<string, string>> {
     'oci.models.publish': $localize`:@@guide.title.oci.models.publish:Push a model`,
     'oci.wasm.publish': $localize`:@@guide.title.oci.wasm.publish:Push a component`,
     'oci.promote': $localize`:@@guide.title.oci.promote:Promote an image`,
+    'oci.set-back': $localize`:@@guide.title.oci.set-back:Set a tag back`,
     'oci.maintain': $localize`:@@guide.title.oci.maintain:Delete tags, images and layers`,
     'oci.endpoint': $localize`:@@guide.title.oci.endpoint:On this endpoint`,
     'oci.troubleshooting': $localize`:@@guide.title.oci.troubleshooting:Troubleshooting`,

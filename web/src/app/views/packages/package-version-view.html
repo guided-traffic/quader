@@ -691,6 +691,10 @@
                   }
                 </quader-data-table>
               }
+              <!-- The images the tag named before a push moved it, while the retention keeps them (R-OCI-058). -->
+              @if (earlier(); as e) {
+                <quader-earlier-images [images]="e.images" [count]="e.count" [name]="commandFacts()?.name ?? name()" [repository]="commandRepository()" />
+              }
               <!-- A part's mark (R-UI-255): its own verdict, from the version's file or the parts its files do not list (R-MAL-039). -->
               <ng-template #partMark let-digest>
                 @if (partMalware(digest); as pm) {

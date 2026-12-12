@@ -847,6 +847,10 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		rec := h.putLocked(c.Path.Path, c.MediaType, s.data, &mt.undo)
 		h.mu.Unlock()
 		replaced := old != nil && !old.removed
+		var prior []byte
+		if replaced {
+			prior = old.digests.SHA256
+		}
 		out = formats.Committed{Item: rec.ref, Created: !replaced, Overwritten: replaced}
 		h.noteHook("OnCommit")
 		// The commit's actor is the request's principal, as items.Store.Commit records it (R-ARCH-009).
@@ -856,7 +860,7 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		}
 		if err := h.f.OnCommit(ctx, tx, formats.CommitEvent{
 			Origin: formats.OriginUpload, Repo: h.ref, Item: rec.ref, Path: c.Path, Size: int64(len(s.data)), Digests: rec.digests,
-			Inspection: c.Inspection, Payload: c.Payload, Replaced: replaced, Actor: actor, Packages: w, Data: h.opts.Data,
+			Inspection: c.Inspection, Payload: c.Payload, Replaced: replaced, ReplacedSHA256: prior, Actor: actor, Packages: w, Data: h.opts.Data,
 		}); err != nil {
 			return err
 		}

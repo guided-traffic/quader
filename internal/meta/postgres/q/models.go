@@ -1569,6 +1569,15 @@ type OciRemoteTag struct {
 	Prerelease     pgtype.Bool
 }
 
+type OciTagHistory struct {
+	RepoID     int64
+	Name       string
+	Tag        string
+	Digest     []byte
+	ReplacedAt pgtype.Timestamptz
+	ReplacedBy pgtype.UUID
+}
+
 type OciTombstone struct {
 	RepoID     int64
 	Name       string

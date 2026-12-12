@@ -592,6 +592,7 @@ Five migrations of phase T-16 ([oci.md](oci.md)). [00054_upload_sessions](../../
 |---|---|---|---|
 | `upload_sessions`, `upload_session_parts`, `upload_session_tails` | `transient` | [tables_uploads.go](../../internal/meta/postgres/tables_uploads.go) | The multi-request upload sessions of R-STOR-011 with the repository written to (`repo_id`), the repository the client addressed (`addressed_repo_id`) and the format's `binding` (the OCI image name); the statements are [uploads.sql](../../internal/meta/postgres/queries/uploads.sql) (run by [internal/uploads](../../internal/uploads/) and the session step of the collection run, [gc_uploads.go](../../internal/blob/gc_uploads.go)); the lease of a claim and the age of a session are the database's `now()`, see [oci.md](oci.md#upload-sessions-r-stor-011); `origin` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql), an expand step) is `request` for a client's session and `fill` for a remote's staged fill, which no request matches and no caller's bounds count (R-STOR-118); `declared_size` ([00244](../../internal/meta/postgres/migrations/00244_upload_sessions_declared.sql), an expand step) is the length a start declared, NULL for none, past which the session takes no byte (R-STOR-117) |
 | `oci_manifests`, `oci_references` | `data` | [tables.go](../../internal/formatdata/oci/tables.go) | A row per manifest of an image name and the references of a manifest to manifests and blobs of the same name (R-OCI-007); no blob column, so they never hold a blob against garbage collection |
+| `oci_tag_history` | `data` | [tables.go](../../internal/formatdata/oci/tables.go) | The manifests a tag of a local repository named before a push moved it or a removal took it ([00254](#a-tags-earlier-images-00254), R-OCI-058) |
 
 [00056_key_grammar](../../internal/meta/postgres/migrations/00056_key_grammar.sql) is a **contract** step (`requires-app >= 0.1.0`, so the compatibility floor does not move: pre-alpha, no replica of an older release has to keep serving): it
 replaces the checks `repositories_key_check` and `project_key_check` (and drops `repositories_key_dots`, which the grammar says by itself)
@@ -922,6 +923,17 @@ statement is one row as before. Every insert's `ON CONFLICT` and every join on t
 document (`''` for one that is no URL so read), NULL for an entry without it. `NPMRemoteUpsertVersions` writes it with the other facts,
 so it follows the stored document; `NPMRemoteVersionRepositories` in [npm_remote.sql](../../internal/meta/postgres/queries/npm_remote.sql)
 reads it when a remote's attestations are recorded.
+
+## A tag's earlier images (00254)
+
+[00254_oci_tag_history](../../internal/meta/postgres/migrations/00254_oci_tag_history.sql) is an expand step of R-OCI-058:
+`oci_tag_history`, one row per `(repo_id, name, tag, digest)` with `replaced_at` and `replaced_by` (a principal's id, no foreign key, as
+`items.created_by`: a push never fails on it). The foreign key `(repo_id, name, digest)` to `oci_manifests` with `ON DELETE CASCADE` is
+the row's only bound: the untagged retention's sweep (R-OCI-018) removes the manifest and the row goes with it; no blob column, so a row
+holds nothing against garbage collection. `OCITagHistoryRecord` in [oci_tag_history.sql](../../internal/meta/postgres/queries/oci_tag_history.sql)
+is an `INSERT … SELECT` from `oci_manifests` in the commit's transaction (a manifest the same removal took records nothing) that renews a
+returning digest's row; `OCIEarlierImages` reads the newest rows of a version's tag whose manifest item is live, with what the page shows
+of each, by the index `oci_tag_history_newest`.
 
 ## The formats' wire behaviour of the signatures (00096)
 

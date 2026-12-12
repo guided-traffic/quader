@@ -60,7 +60,7 @@ names what is missing.
 | [tagorder/](../../internal/formats/oci/tagorder/tagorder.go) | The order of tags (Q-OCI-17, Q-OCI-64) |
 | [inspect.go](../../internal/formats/oci/inspect.go) | `Inspect`: a manifest at the path of a manifest or a tag item is read by the manifest parser within the limits (4 MiB, 32 levels, 100,000 values, 10,000 descriptors) |
 | [settings.go](../../internal/formats/oci/settings.go), [settings.schema.json](../../internal/formats/oci/settings.schema.json) | The `oci` member of the repository document: `oci.mirror.tags`, `excludeTags`, `platforms` (remote repositories only) |
-| [store.go](../../internal/formats/oci/store.go) | `Store`, the data port: manifest rows, references, referrers, tags, catalog and sweep candidates |
+| [store.go](../../internal/formats/oci/store.go) | `Store`, the data port: manifest rows, references, referrers, tags, catalog and sweep candidates, the earlier images of a tag |
 | [rows](../../internal/formats/oci/rows/rows.go) | The values that cross the port; a leaf (`internal/formats/<id>/rows` imports only `errs` and the standard library) |
 | [../formatdata/oci](../../internal/formatdata/oci/store.go) | The implementation of `Store` and the registration of the tables (`tables.go`); linked by the composition root ([wire_formats.go](../../internal/app/wire_formats.go)) and by `cmd/quader/registry.go` |
 | [oci.sql](../../internal/meta/postgres/queries/oci.sql), [oci_manifests.sql](../../internal/meta/postgres/queries/oci_manifests.sql) | The statements of the port as sqlc; `oci_manifests.sql` is the push path and the view reads ([store_manifests.go](../../internal/formatdata/oci/store_manifests.go)) |
@@ -68,7 +68,7 @@ names what is missing.
 | [handlers_delete.go](../../internal/formats/oci/handlers_delete.go), [hooks_remove.go](../../internal/formats/oci/hooks_remove.go) | `DELETE` of a tag, a manifest and a blob (authorization, existence, ownership, then the item store), and `OnItemsRemoved`: the refusals, the cascade and the deletion event of every road of removal |
 | [servecheck.go](../../internal/formats/oci/servecheck.go) | The serve-facts kinds `oci_local` (the manifest row and the withheld mark) and `oci_local_blob` (whether a blob is served, named only for an image name with a mark), read by the item lookup in one statement; `ServeCheck` refuses a withheld manifest and the blobs only withheld manifests name |
 | [setup.go](../../internal/formats/oci/setup.go), [guide.go](../../internal/formats/oci/guide.go), [guide/](../../internal/formats/oci/guide) | The clients `docker` and `podman`, their setup snippets (login, the Kubernetes image pull secret, pull, push, Buildx) and the guide (R-OCI-030); the client `helm`, its snippets and its sections of the guide (`helm-install.md`, `helm-publish.md`, its branch of `configure.md`, R-OCI-042); the four model clients `docker-model`, `modctl`, `kit` and `oras` (`modelTemplates`, the guide's part "Models", R-OCI-050); Buildx's two forms of a build cache's install (`cacheTemplates`, the part "Build caches", R-OCI-053); the client `wkg` (`wkgTemplates`, the part "WebAssembly", R-OCI-054); the part "Promote an image" (client-side copies, R-OCI-059) |
-| [../formatdata/oci](../../internal/formatdata/oci/store.go), further files | `store_lists.go`: tags, referrers, holds, catalog names, the reads of the removal hook and the deletion event; `store_removal.go`: `RemoveManifest` (with the manifest's row of `signature_fetches`, Q-SIG-106), `ReferencedBy` and `SharedBlob`; `store_signatures.go`: `TagTargets` and `EnqueueSignatureFetch`; `store_sweep.go`: the sweep's statements; `withheld.go`: the replica's set of image names with a mark (`NameWithheld`, `BlobServed`); `sweep.go`: the job `oci-sweep`; `untagged.go`, `sweep_untagged.go`: its manifest phase; `store_settings.go`: the installation's retention of untagged manifests; `store_leftovers.go`: what an examination alone fetched; `journal_replay.go`: the replay handler; `reinstate.go`: the administrator's command |
+| [../formatdata/oci](../../internal/formatdata/oci/store.go), further files | `store_lists.go`: tags, referrers, holds, catalog names, the reads of the removal hook and the deletion event; `store_removal.go`: `RemoveManifest` (with the manifest's row of `signature_fetches`, Q-SIG-106), `ReferencedBy` and `SharedBlob`; `store_signatures.go`: `TagTargets` and `EnqueueSignatureFetch`; `store_sweep.go`: the sweep's statements; `withheld.go`: the replica's set of image names with a mark (`NameWithheld`, `BlobServed`); `sweep.go`: the job `oci-sweep`; `untagged.go`, `sweep_untagged.go`: its manifest phase; `store_settings.go`: the installation's retention of untagged manifests; `store_leftovers.go`: what an examination alone fetched; `store_tag_history.go`: the earlier images of a tag (R-OCI-058); `journal_replay.go`: the replay handler; `reinstate.go`: the administrator's command |
 | [oci_lists.sql](../../internal/meta/postgres/queries/oci_lists.sql) | The statements of the lists, the cascade, the sweep and the replay (sqlc) |
 | [admin_oci.go](../../cmd/quader/admin_oci.go) | `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>` |
 | [exposure.go](../../internal/formats/oci/exposure.go), [../formatdata/oci/exposed.go](../../internal/formatdata/oci/exposed.go), [oci_exposure.sql](../../internal/meta/postgres/queries/oci_exposure.sql) | The exposure adapter and what an endpoint with rules exposes of a name; see [exposure rules](#exposure-rules-r-oci-057) |
@@ -984,6 +984,26 @@ with the virtual repository's rules (the variant names the addressed repository)
 referrer not stored yet is H-3371. Tests: `TestR_OCI_057_*` (unit), kit check 29, `TestProtocol/R-OCI-057_…` (integration,
 [exposure_test.go](../../test/integration/oci/exposure_test.go), the endpoint `customers` of `proto_env_test.go`).
 
+## A tag's earlier images (R-OCI-058)
+
+The item store hands the hooks the content a commit replaced (`CommitEvent.ReplacedSHA256`, read from the path's row under its lock in
+`linkFile` of [items/commit.go](../../internal/items/commit.go)), so the earlier digest is the one the commit overwrote, never one read
+before it. Two hooks record, in the commit's transaction, through `Store.RecordTagReplaced`
+([store_tag_history.go](../../internal/formatdata/oci/store_tag_history.go), table of migration 00254,
+[database.md](database.md#a-tags-earlier-images-00254)):
+
+| Event | Hook | Records |
+|---|---|---|
+| A push moves a tag of a local repository | `recordMoved` in `commitTagItem` ([hooks.go](../../internal/formats/oci/hooks.go)) | the replaced digest, with the pusher; an attachment tag and a push of the same digest record nothing |
+| A tag is deleted or moved to the trash | `recordRemovedTag` in `onLocalRemoved` ([hooks_remove.go](../../internal/formats/oci/hooks_remove.go)) | the digest the tag named; nothing when the same event removes that manifest |
+
+The version page reads them with `Store.EarlierImages` from `earlierImages` of [view.go](../../internal/formats/oci/view.go), only for
+`ViewDetails|ViewFacts`, as `metadata.earlier` (the 100 newest) and `metadata.earlierCount`; "kept until" is the retention's own rule
+(the later of the mark, else the replacement, and the last pull by digest, else the creation, plus the window), none while a tag or an
+index a tag names holds the digest. The block is [earlier-images.ts](../../web/src/app/views/packages/earlier-images.ts); the guide's part
+"Set a tag back" is [guide/set-back.md](../../internal/formats/oci/guide/set-back.md). The renders seed 150 rows by SQL
+([web/e2e/renders/earlier-images.ts](../../web/e2e/renders/earlier-images.ts)).
+
 ## What is built and what is not
 
 Built: the contract additions and their production host; the three migrations, the key grammar of every format and the configuration
@@ -991,7 +1011,7 @@ keys; the descriptor, the grammars, the storage layout, the error shape, the rou
 registry root (the mount of `/v2/`, the one match, the enforcement point, the version check, the catalog, the bound host); the registry
 tokens and the token service; the manifest parser, the pulls and the pushes, the package view and the tag order; the upload sessions,
 the blob uploads and the mount; the tags list, the referrers, the deletes with the cascade, the sweep `oci-sweep`, the replay that
-withholds and `quader admin oci reinstate`; the setup snippets and the guide of `docker` and `podman`; the remote class, the mirror and
+withholds and `quader admin oci reinstate`; the earlier images of a tag; the setup snippets and the guide of `docker` and `podman`; the remote class, the mirror and
 the virtual class; the protocol tests, the conformance suite (v1.1.1, all four categories through a local address, pull, push and
 discovery through a virtual one), the counting stub registry, and the end-to-end rows with real clients on several replicas
 (`docker`, `podman`, Buildx, Kubernetes with an image pull secret, the Docker Engine mirror on a bound host, the drain during a push;

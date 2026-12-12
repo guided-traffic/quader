@@ -54,6 +54,55 @@ type twin struct {
 	attestations map[[32]byte]bool
 	// namesUnread makes NameWithheld answer as a replica that has not read its set of image names with a mark yet.
 	namesUnread bool
+	// history holds the records of earlier images by tag and digest, renewed as the port renews them (R-OCI-058); earlier is what
+	// EarlierImages answers, by version id.
+	history map[historyKey]rows.TagReplaced
+	earlier map[int64]rows.EarlierImages
+}
+
+type historyKey struct {
+	name, tag string
+	digest    [32]byte
+}
+
+// RecordTagReplaced keeps one record per tag and digest, as the port's statement does, and only for a manifest the twin holds.
+func (t *twin) RecordTagReplaced(_ context.Context, tx formats.Tx, in rows.TagReplaced) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if _, ok := t.manifests[mkey{in.RepoID, in.Name, in.Digest}]; !ok {
+		return nil
+	}
+	if t.history == nil {
+		t.history = map[historyKey]rows.TagReplaced{}
+	}
+	k := historyKey{in.Name, in.Tag, in.Digest}
+	prev, had := t.history[k]
+	t.history[k] = in
+	if rb, ok := tx.(rollbacker); ok {
+		rb.OnRollback(func() {
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			if had {
+				t.history[k] = prev
+			} else {
+				delete(t.history, k)
+			}
+		})
+	}
+	return nil
+}
+
+func (t *twin) EarlierImages(_ context.Context, ids []int64, limit int) (map[int64]rows.EarlierImages, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[int64]rows.EarlierImages{}
+	for _, id := range ids {
+		if e, ok := t.earlier[id]; ok {
+			e.Images = e.Images[:min(len(e.Images), limit)]
+			out[id] = e
+		}
+	}
+	return out, nil
 }
 
 func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, in rows.Published) error {

@@ -6831,6 +6831,26 @@ read uses the same field instead of `MayOverwrite`.
 
 **Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-055, Q-OCI-328; [architecture.md](spec/architecture.md) R-ARCH-025.
 
+### ADR-456 · A commit event names the content it replaced
+
+**Status:** Decided by the development agent on 2026-12-13, building package OC-7
+([Q-OCI-333](spec/formats/oci.md#q-oci-333--a-tags-earlier-image-is-the-content-its-commit-replaced-read-under-the-paths-lock)). An
+addition to the frozen contract: `ContractVersion` stays 24.
+
+**Context.** A push that moves a tag records the manifest the tag named (R-OCI-058). The storage hook knew that the commit replaced
+content (`CommitEvent.Replaced`), not which; a read before the commit can see another push's content.
+
+**Decision.** `formats.CommitEvent.ReplacedSHA256` (and `items.CommitEvent.ReplacedSHA256`) is the SHA-256 of the content the commit
+replaced, read from the path's row under the row lock the item store already takes; nil when it replaced none.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. The in-memory hosts of `formattest` fill it the same way.
+A format that keeps a history of a path's content reads it here instead of a read of its own.
+
+**Alternatives considered.** The handler's read of the tag before the commit (a concurrent push records the wrong digest, a removal by
+another road has no handler); the tag's former version row (the same hook rewrites it).
+
+**Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-058, Q-OCI-333; [architecture.md](spec/architecture.md) R-ARCH-025.
+
 ## Repositories and pull-through proxy
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
@@ -14856,10 +14876,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-163 questions on [spec/formats/oci.md](spec/formats/oci.md).
+164 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 163 questions</summary>
+<summary>Q-OCI: 164 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15026,6 +15046,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-328](spec/formats/oci.md#q-oci-328--a-growing-moves-commit-replaces-only-the-content-it-was-decided-for) | A growing move's commit replaces only the content it was decided for | Decided by the development agent on 2026-12-12 in building package OC-2 | (a), recorded as [ADR-455](#adr-455--a-commit-names-the-one-content-it-may-replace). | [ADR-455](#adr-455--a-commit-names-the-one-content-it-may-replace) |
 | [Q-OCI-331](spec/formats/oci.md#q-oci-331--a-tag-that-is-no-version-is-matched-by-globs-alone) | A tag that is no version is matched by globs alone | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The catalog's versioning calls a string its view adapter does not rank a version without pre-release when the format's `VersionCanon` takes it; it lies in no range | — |
 | [Q-OCI-332](spec/formats/oci.md#q-oci-332--the-catalog-names-the-names-a-rule-admits) | The catalog names the names a rule admits | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The names a rule admits by `packages` | — |
+| [Q-OCI-333](spec/formats/oci.md#q-oci-333--a-tags-earlier-image-is-the-content-its-commit-replaced-read-under-the-paths-lock) | A tag's earlier image is the content its commit replaced, read under the path's lock | Decided by the development agent on 2026-12-13 in building package OC-7 | (a), recorded as [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced). | [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced) |
 
 </details>
 

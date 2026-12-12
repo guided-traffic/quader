@@ -141,6 +141,14 @@ type Store interface {
 	// remote serves keeps them when the upstream's list no longer names them (R-OCI-024, repositories-and-proxy.md Q-REPO-494).
 	HeldTags(ctx context.Context, repoID int64, name string) ([]string, error)
 
+	// RecordTagReplaced records, in the commit's transaction, that a tag of a local repository stopped naming a manifest: a push moved
+	// it or a removal took it (R-OCI-058). A manifest the name holds no row of records nothing; a tag that named the digest before
+	// renews its record.
+	RecordTagReplaced(ctx context.Context, tx formats.Tx, in rows.TagReplaced) error
+	// EarlierImages reads, for the tags with the given version ids, the manifests each named before and the repository still holds,
+	// newest first, at most limit each, with their number (R-OCI-058). A tag never moved and a remote's tag are absent.
+	EarlierImages(ctx context.Context, versionIDs []int64, limit int) (map[int64]rows.EarlierImages, error)
+
 	// EnqueueSignatureFetch queues the background fetch of a remote's signatures for a top-level manifest (signatures.md R-SIG-026):
 	// target is SignatureFetchTarget's, subject the manifest's digest. A target fetched before is fetched again only with refresh,
 	// after signatures.remote.refresh_after. tx nil runs a transaction of the port's own.

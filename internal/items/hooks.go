@@ -58,8 +58,10 @@ type CommitEvent struct {
 	Payload any
 	// Actor is the principal id behind the commit, "" for none.
 	Actor string
-	// Replaced is true when the commit replaced other content at the path.
-	Replaced bool
+	// Replaced is true when the commit replaced other content at the path, and ReplacedSHA256 that content's SHA-256, read under the
+	// path's lock (an OCI tag's earlier manifest, formats/oci.md R-OCI-058); nil when it replaced none.
+	Replaced       bool
+	ReplacedSHA256 []byte
 	// Generated is true for an item Quader derived from the lead (CommitSpec.Generated): its bytes are Quader's own writing, which the
 	// malware scanning does not scan (malware-scanning.md Q-MAL-22).
 	Generated bool

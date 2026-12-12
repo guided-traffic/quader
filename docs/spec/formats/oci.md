@@ -1709,7 +1709,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-DOCKER-026 Tag syntax | Built | R-OCI-002 |
 | PKG-DOCKER-027 Overwrite permission | Built through `overwrite` | R-OCI-006, R-OCI-013 |
 | PKG-DOCKER-028 Maximum unique tags | A cleanup rule's `keepNewest` bounds the tags of each image; there are no repository caps | [storage.md](../storage.md) R-STOR-038, Q-STOR-643 |
-| PKG-DOCKER-029 Retention of overwritten tags | The manifest an overwritten tag pointed at is kept for the untagged retention; no count of kept revisions; the tag's earlier images shown (not built) | R-OCI-018, R-OCI-058, [storage.md](../storage.md) Q-STOR-643, Q-OCI-318 |
+| PKG-DOCKER-029 Retention of overwritten tags | The manifest an overwritten tag pointed at is kept for the untagged retention; no count of kept revisions; the tag's earlier images shown on its version page | R-OCI-018, R-OCI-058, [storage.md](../storage.md) Q-STOR-643, Q-OCI-318 |
 | PKG-DOCKER-030 Shared download statistics | F4 | Deferred |
 | PKG-DOCKER-031 Deleting images and tags | Built | R-OCI-018, R-OCI-019 |
 | PKG-DOCKER-032 Promotion | Specified as the copy of a version (not built) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
@@ -2277,7 +2277,7 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 | `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind `wasm`, no facts (OC-3) | R-OCI-054 |
 | Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Not required to be stored, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
 | Endpoints with exposure rules | — | Served: tags by globs and a range over the tag order, digests by what an exposed tag reaches (Q-OCI-319) | R-OCI-057 |
-| A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; no screen names it | R-OCI-058 |
+| A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; the tag's version page lists it with its digest in the details, the guide names `oras tag` and `docker buildx imagetools create` | R-OCI-058 |
 | Promotion | — | Client-side only, through a mount (R-OCI-012); the guide's part "Promote an image" names the two copies (OC-3) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
 | Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042); the provenance not read; no image list; login, push and `install --verify` through a virtual repository in the set `oci` | R-OCI-060 |
 | Tag resolution by push time; labels as properties | — | Member order (Q-OCI-18); labels on the version page (R-OCI-040) | not offered: Q-OCI-316, Q-OCI-317 |
@@ -2509,24 +2509,54 @@ its layer and its referrer answer 200 and the referrer is listed, `2.0`'s referr
 ### R-OCI-058 · The earlier images of a tag
 Priority: **P1** · Covers: PKG-DOCKER-029
 
-Status: **Not built** (package OC-7). No count of kept revisions
+Status: **Built** (OC-7): `recordMoved` of [hooks.go](../../../internal/formats/oci/hooks.go) and `recordRemovedTag` of
+[hooks_remove.go](../../../internal/formats/oci/hooks_remove.go), on the item store's `CommitEvent.ReplacedSHA256` (the replaced content, read
+under the path's lock); the table of migration 00254 and [store_tag_history.go](../../../internal/formatdata/oci/store_tag_history.go);
+`earlierImages` of [view.go](../../../internal/formats/oci/view.go); the block of
+[earlier-images.ts](../../../web/src/app/views/packages/earlier-images.ts); the guide's part "Set a tag back"
+([guide/set-back.md](../../../internal/formats/oci/guide/set-back.md)). No count of kept revisions
 ([Q-OCI-318](#q-oci-318--no-count-of-kept-revisions-a-tags-earlier-images-are-shown-while-they-are-held), [storage.md](../storage.md) Q-STOR-643).
+
+```mermaid
+flowchart LR
+  P["PUT …/manifests/‹tag›<br/>or DELETE of the tag"] --> H["storage hook, in the commit's transaction"]
+  H -- "the tag named another digest" --> R["oci_tag_history<br/>(name, tag, digest, time, principal)"]
+  R -- "foreign key" --> M["oci_manifests"]
+  S["untagged retention's sweep"] -- "removes the manifest" --> M
+  R --> V["version page: Earlier images of this tag"]
+```
 
 - **Recorded.** A push that moves a tag of a local repository, and a removal of a tag, record the manifest it named as an earlier image of the
   tag: name, tag, digest, time, principal. A table `oci_tag_history` written by the storage hook in the commit's transaction, one row per tag
   and digest (a tag that returns to a digest renews its row), with a foreign key to `oci_manifests` that removes the row with its manifest: the
-  untagged retention (R-OCI-018, Q-OCI-281) bounds what is kept. No blob reference. A remote records none.
+  untagged retention (R-OCI-018, Q-OCI-281) bounds what is kept. No blob reference. A remote records none. A removal records for a delete
+  and a move to the trash; a tag removed with the manifest it names records nothing, since the row would go with the manifest.
 - **Shown** on the tag's version page, below its content: **Earlier images of this tag**, newest first, each row named by when it was replaced
-  and by whom, with its size, its platforms and "Kept until <date>" (or "Kept while another tag names it"); its digest, with a copy action, and
+  and by whom, with its size, its platforms and, in the column Kept, "until <date>" (or "while another tag names it"); its digest, with a copy action, and
   `docker pull <image prefix>/<name>@<digest>` stand in the row's details (R-UI-283). Ten rows, **Show all** grows the page in place
-  (R-UI-215); the block reads again with its page (R-UI-213) and shows the spinner while it loads (R-UI-217). A tag never moved shows no block.
+  (R-UI-215); the block comes with its page's data, so it reads again with its page (R-UI-213) and loads under the page's spinner (R-UI-217)
+  with no read of its own. A tag never moved shows no block.
+- **Kept until** is the later of the sweep's mark (else the replacement) and the manifest's last pull by digest (else its creation), plus the
+  retention of the repository (else the installation's); "while another tag names it" when a tag of the name, or an index a tag names,
+  holds the digest. A row whose manifest is in the trash is not listed.
 - **API**: the version's view data gain `metadata.earlier` (at most the 100 newest: `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`,
-  `keptUntil`) and `earlierCount`. No act of its own: a tag is set back by a push (`oras tag`, `docker buildx imagetools create`), which the
+  `keptUntil`; `replacedBy`, `size` and `keptUntil` absent when unknown or not counting) and `metadata.earlierCount`. `platforms` are an
+  index's entries, a single image's the `os/architecture` of its configuration; that pair is no member of the configuration Q-OCI-273 keeps
+  from a caller who may not read the config blob. No act of its own: a tag is set back by a push (`oras tag`, `docker buildx imagetools create`), which the
   guide's part "Set a tag back" names.
 
-Acceptance criteria: unit (the hook, a fake host): a moved tag writes one row, a tag that returns renews it. Integration (area `oci`, about
-2 s): `app:1` pushed twice lists the first digest with its pusher; the sweep with a fake clock removes the manifest after the retention and
-the row with it. Web unit and renders: both schemes, wide and narrow, with 0, 3 and 150 earlier images.
+Acceptance criteria:
+
+- Unit (`internal/formats/oci`, the in-memory host and the twin of the data port, milliseconds):
+  `TestR_OCI_058_AMovedTagRecordsTheImageItNamed`: a moved tag writes one row with its pusher, a push of the same digest none, a tag that
+  returns renews its row, an attachment tag none, a removed tag one. `TestR_OCI_058_AVersionPageListsTheTagsEarlierImages`: the view data's
+  fields, absent ones left out. `TestR_OCI_058_TheGuideNamesHowToSetATagBack`.
+- Integration (area `oci`, `TestR_OCI_058_ATagsEarlierImageStandsWithItUntilTheRetentionRemovesIt`, about 2 s, bytes): `app:1` pushed as
+  first, second, first, second lists the first digest once, with its pusher, its size, its platform and a "kept until" 90 days on; the sweep
+  with a clock 91 days on removes the manifest and the row with it, and the page lists none.
+- Web unit (`earlier-images.spec.ts`): rows named by time and principal, the digest only in the details, ten rows then Show all.
+- Renders `package-version-oci-earlier-none`, `package-version-oci-earlier` (three, one still tagged; the details) and
+  `package-version-oci-earlier-many` (150 seeded rows: ten, then the 100 newest), both schemes, wide and narrow, English and German.
 
 ### R-OCI-059 · An image copied to another repository takes its whole closure along
 Priority: **P1** · Covers: PKG-DOCKER-032, PKG-OCI-012
@@ -5893,6 +5923,23 @@ owner objects.
 | (b) Names with an exposed tag | Lists only what pulls | A tags read and a walk per name of every catalog page (500 names), in the core's catalog, which knows no tag |
 
 **Choice:** (a). **Applied in the spec:** R-OCI-057.
+
+### Q-OCI-333 · A tag's earlier image is the content its commit replaced, read under the path's lock
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-7 — selected from the options below; it stands until the
+owner objects. An addition to the frozen format contract (`formats.CommitEvent.ReplacedSHA256`, R-ARCH-025): `ContractVersion` stays 24.
+
+R-OCI-058 records the manifest a moved tag named. The storage hook learns that a commit replaced content (`CommitEvent.Replaced`), not
+which.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The item store hands the hook the replaced content's SHA-256, read from the path's row under the lock it holds (`CommitEvent.ReplacedSHA256`) (chosen) | Exact under concurrent pushes; no read of its own; a tag item's content is the manifest's digest | A field of the frozen contract |
+| (b) The handler reads the tag before the commit and passes it on | No contract change | A concurrent push between the read and the commit records the wrong digest; a removal through another road has no handler |
+| (c) The hook reads the tag's former version row | No contract change | The row is rewritten by the same hook; a removal deletes it |
+
+**Choice:** (a), recorded as [ADR-456](../../decisions.md#adr-456--a-commit-event-names-the-content-it-replaced). **Applied in the
+spec:** R-OCI-058.
 
 ## What this does not cover
 

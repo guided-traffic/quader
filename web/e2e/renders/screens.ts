@@ -5,6 +5,7 @@ import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
 import { locale } from './paths';
 import { ui } from '../texts';
+import { earlierImages, earlierImagesAll, earlierImagesBlock, earlierImagesNone } from './earlier-images';
 import { ociKinds, wasmFacts } from './oci-kinds';
 import {
   Kind,
@@ -5009,6 +5010,10 @@ export const screens: readonly Screen[] = [
   // A WebAssembly component (R-OCI-054): wkg's and ORAS's commands; Details with its world, platform, author, time and interfaces.
   { id: 'package-version-oci-wasm', path: ver(P, { format: 'oci', name: ociKinds.component.name }, ociKinds.component.tag), kinds: ['plain'], walk: versionHead, de: true },
   { id: 'package-version-oci-wasm-facts', path: `${ver(P, { format: 'oci', name: ociKinds.component.name }, ociKinds.component.tag)}?tab=details`, kinds: ['plain'], walk: wasmFacts, de: true },
+  // A tag's earlier images (R-OCI-058): none for a tag never moved; three, one still tagged; 150, ten shown, then the 100 newest.
+  { id: 'package-version-oci-earlier-none', path: ver(P, { format: 'oci', name: earlierImages.moved.name }, earlierImages.moved.still), kinds: ['plain'], walk: earlierImagesNone, de: true },
+  { id: 'package-version-oci-earlier', path: ver(P, { format: 'oci', name: earlierImages.moved.name }, earlierImages.moved.tag), kinds: ['plain'], walk: earlierImagesBlock, de: true },
+  { id: 'package-version-oci-earlier-many', path: ver(P, { format: 'oci', name: earlierImages.many.name }, earlierImages.many.tag), kinds: ['plain'], walk: earlierImagesAll, de: true },
   // The repository's list of images and models: a model is marked as one (R-UI-287).
   { id: 'package-oci-models', path: `${P}/repositories/images`, kinds: ['plain'], tables: repositoryItems, de: true },
   // An image refused while it is not checked: the notice names the state of its scan and what happens next (Q-VULN-272).

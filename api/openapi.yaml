@@ -40680,7 +40680,8 @@ components:
               layer with the `path` it names), and `configs`, `labeled` and a model's `modelFacts` (the configurations, a model's as
               `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
               facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
-              chart's `chartFiles`.
+              chart's `chartFiles`; a tag's `earlier` images (R-OCI-058: at most the 100 newest the tag named before, newest
+              first, each `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`, `keptUntil`) and their number `earlierCount`.
             - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
               the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
         repositories:

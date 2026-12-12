@@ -572,13 +572,17 @@ func (h *Host) Fill(ctx context.Context, p formats.Path, mediaType string, data 
 			out = formats.Committed{Item: old.ref, Identical: true}
 			return nil
 		}
+		var prior []byte
+		if replaced {
+			prior = old.digests.SHA256
+		}
 		rec := h.putLocked(p.Path, mediaType, data, &mt.undo)
 		h.mu.Unlock()
 		out = formats.Committed{Item: rec.ref, Created: !replaced, Overwritten: replaced}
 		h.noteHook("OnCommit")
 		return h.f.OnCommit(ctx, tx, formats.CommitEvent{
 			Origin: formats.OriginFill, Repo: h.ref, Item: rec.ref, Path: p, Size: int64(len(data)), Digests: rec.digests,
-			Inspection: ins, Replaced: replaced, Packages: w, Data: h.opts.Data,
+			Inspection: ins, Replaced: replaced, ReplacedSHA256: prior, Packages: w, Data: h.opts.Data,
 		})
 	})
 	return out, err
