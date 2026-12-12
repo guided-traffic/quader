@@ -49,6 +49,8 @@ const SCRUB_STATE: readonly [RegExp, string] = [/\bIntegrity (?:Checking|Verifie
  * masked; what the shot documents is the screen, not the seed's size.
  */
 const REPOSITORY_COUNT: readonly [RegExp, string] = [/\b(Repositories|read) \d+\b/g, '$1 <count>'];
+/** How many records an advisory source holds, which the seed of every format with advisories or runtimes adds to. */
+const SOURCE_RECORDS: readonly [RegExp, string] = [/\bRecords [\d,]+/g, 'Records <count>'];
 const PROJECT_REPOSITORY_BUTTONS: readonly [RegExp, string] = [
   /^( *)- button "Add selector [^"]+"\n(?:\1- button "Add selector [^"]+"\n)*/gm,
   '$1- button "Add selector <repository>"\n',
@@ -84,7 +86,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'signatures-version', screen: 'package-version-signatures', kind: 'plain', state: '', region: 'main quader-version-signatures' },
   // Its figures count every artifact of the instance and its scans, which grow with whatever the instance has stored before the run.
   { id: 'malware-settings', screen: 'admin-settings-malware', kind: 'admin', state: '', region: 'main quader-malware-settings', maskNumbers: true },
-  { id: 'advisory-sources', screen: 'admin-advisory-sources', kind: 'admin', state: '', region: 'main quader-vulnerability-sources' },
+  { id: 'advisory-sources', screen: 'admin-advisory-sources', kind: 'admin', state: '', region: 'main quader-vulnerability-sources', masks: [SOURCE_RECORDS] },
   // Get started and Use (docs/manual/get-started/, docs/manual/use/).
   { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },
   { id: 'shell-project', screen: 'repository-npm-local', kind: 'plain', state: '', region: 'body' },

@@ -24,7 +24,7 @@
         - button "About the column Unevaluable"
       - columnheader "Next run"
   - rowgroup:
-    - row "Runtime end of life endoflife.date Mode Mirror repository State Current Last sync <time> Failures 0 Records 37 Rejected 0 Unevaluable 0 Next run <time>":
+    - row "Runtime end of life endoflife.date Mode Mirror repository State Current Last sync <time> Failures 0 Records <count> Rejected 0 Unevaluable 0 Next run <time>":
       - rowheader "Runtime end of life endoflife.date"
       - cell "Mode Mirror repository"
       - cell "State Current"
@@ -32,13 +32,13 @@
         - text: Last sync
         - time: <time>
       - cell "Failures 0"
-      - cell "Records 37"
+      - cell "Records <count>"
       - cell "Rejected 0"
       - cell "Unevaluable 0"
       - cell "Next run <time>":
         - text: Next run
         - time: <time>
-    - row "Image database for the image scanning Mode upstream/scanner-grype v6/latest.json The image database comes from this repository alone. State Not imported yet Failures 0 Records 0 Rejected 0 Unevaluable 0":
+    - row "Image database for the image scanning Mode upstream/scanner-grype v6/latest.json The image database comes from this repository alone. State Not imported yet Failures 0 Records <count> Rejected 0 Unevaluable 0":
       - rowheader "Image database for the image scanning"
       - cell "Mode upstream/scanner-grype v6/latest.json The image database comes from this repository alone.":
         - text: Mode
@@ -47,18 +47,18 @@
         - text: v6/latest.json The image database comes from this repository alone.
       - cell "State Not imported yet"
       - cell "Failures 0"
-      - cell "Records 0"
+      - cell "Records <count>"
       - cell "Rejected 0"
       - cell "Unevaluable 0"
-    - row "CISA KEV Mode Off State Not imported yet Failures 0 Records 0 Rejected 0 Unevaluable 0":
+    - row "CISA KEV Mode Off State Not imported yet Failures 0 Records <count> Rejected 0 Unevaluable 0":
       - rowheader "CISA KEV"
       - cell "Mode Off"
       - cell "State Not imported yet"
       - cell "Failures 0"
-      - cell "Records 0"
+      - cell "Records <count>"
       - cell "Rejected 0"
       - cell "Unevaluable 0"
-    - row "OSV npm Mode Mirror repository State Current Last sync <time> Failures 0 Records 1,625 Rejected 0 Unevaluable 0 Next run <time>":
+    - row "OSV npm Mode Mirror repository State Current Last sync <time> Failures 0 Records <count> Rejected 0 Unevaluable 0 Next run <time>":
       - rowheader "OSV npm"
       - cell "Mode Mirror repository"
       - cell "State Current"
@@ -66,7 +66,7 @@
         - text: Last sync
         - time: <time>
       - cell "Failures 0"
-      - cell "Records 1,625"
+      - cell "Records <count>"
       - cell "Rejected 0"
       - cell "Unevaluable 0"
       - cell "Next run <time>":
