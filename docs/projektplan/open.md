@@ -33,13 +33,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      its members' folders merged), GN-P3 (a write through a virtual's `/files/` address is its deploy target's write), GN-1 (the
      remote class, the preset `github`, a name that moves), GN-P6 (private addresses only with an administrator's flag) and GN-P7
      (every format answers `405 no_deploy_target` for a virtual without a target), GN-P4 (a remote without package names is
-     narrowed by path sections, the upstream test tries one file) and GN-2 (the virtual class over members of every format). GN-P4b
-     (what GN-P4 left for after GN-1) **in work** since 2026-12-12; GN-3 (screens) follows it. The owner chose on 2026-12-12 that a generic remote
+     narrowed by path sections, the upstream test tries one file), GN-2 (the virtual class over members of every format) and GN-P4b
+     (a remote without package names refuses an examination's settings and a mirror's scope). GN-3 (screens, the last package)
+     **in work** since 2026-12-12. The owner chose on 2026-12-12 that a generic remote
      reaches private addresses only with an administrator's flag (Q-GENERIC-40), and that GitHub's release downloads are the
      format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42).
    - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); PY-1 (PEP 440
-     and PEP 503, the leaves) landed on 2026-12-12; PY-P1 (artifacts named by their document) and PY-2 (the format and the local
-     upload) **in work** since 2026-12-12, the others take the slots F1 frees.
+     and PEP 503, the leaves) and PY-P1 (a file named by its package's document is fetched after that document) landed on
+     2026-12-12; PY-2 (the format and the local upload) and PY-P2 (the yank's state and operation) **in work** since 2026-12-12, the others take the slots F1 frees.
      One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint

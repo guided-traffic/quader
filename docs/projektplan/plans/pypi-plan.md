@@ -1,10 +1,10 @@
 # PyPI F2 · the local, remote and virtual class
 
-> **State (2026-12-12):** in work since 2026-12-12: PY-P1, PY-2; PY-1 landed on 2026-12-12. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
+> **State (2026-12-12):** in work since 2026-12-12: PY-2, PY-P2; PY-1 and PY-P1 landed on 2026-12-12. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
 > R-PYPI-025, Q-PYPI-1 to Q-PYPI-21, H-3250 to H-3253) and the platform work F2 needs on the owning pages: Q-REPO-552 and R-REPO-043, the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)); Q-ARCH-1178
 > ([architecture.md](../../spec/architecture.md)); Q-UI-2016, Q-UI-2017 and R-API-085 ([api-and-ui.md](../../spec/api-and-ui.md));
-> ADR-416 ([decisions.md](../../decisions.md)). Twelve packages, one landed, two in work. One question for the owner is open. A package that lands is
+> ADR-416 ([decisions.md](../../decisions.md)). Twelve packages, two landed, two in work. One question for the owner is open. A package that lands is
 > deleted here in the same commit.
 
 Written by the development agent on 2026-12-12 against `main` at `b476004d3`. Marks: **[V]** read in this repository's code or a test's
@@ -66,8 +66,7 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| PY-P1 | Artifacts named by their document: `DocumentNamedArtifacts`, the engine's document-first fill, the contract's rise, the fixture format's case, R-ARCH-008's row | R-REPO-043, Q-REPO-552, Q-ARCH-1178, ADR-416 | `internal/formats/remote.go`, `internal/formats/formats.go` (`CapabilitiesOf`), `internal/formats/testdata/contract.txt`, `internal/proxy/fetch.go`, `internal/proxy/engine.go`, `internal/formathost/remote.go`, `internal/formats/formattest/testformat/`, `docs/spec/architecture.md` | unit (`internal/proxy`, a fake adapter): no map row → the document, then the file; still none → `404` and no derived request; +0.3 s | 1 | — |
-| PY-P2 | The yank's state and operation: `Yanker`, `ViewData.Yanked`, `PUT` and `DELETE …/yank`, the audit change, the contract's rise, R-ARCH-008's row | R-API-085, Q-UI-2016, Q-ARCH-1178 | `internal/formats/yank.go` (new), `internal/formats/view.go`, `internal/formats/formats.go`, `internal/formats/testdata/contract.txt`, `internal/packages/view/`, `internal/api/v1/yank_api.go` (new), `api/openapi.yaml`, the fixture format | unit (`internal/api/v1`, `internal/packages/view`, the fixture format): set, change, clear, refusals, the summary read; +0.5 s | 1 | PY-P1 (the same `formats.go` and `contract.txt`) |
+| PY-P2 | The yank's state and operation: `Yanker`, `ViewData.Yanked`, `PUT` and `DELETE …/yank`, the audit change, R-ARCH-008's row (an optional interface is an addition: `ContractVersion` stays 23, R-ARCH-025) | R-API-085, Q-UI-2016, Q-ARCH-1178 | `internal/formats/yank.go` (new), `internal/formats/view.go`, `internal/formats/formats.go`, `internal/formats/testdata/contract.txt`, `internal/packages/view/`, `internal/api/v1/yank_api.go` (new), `api/openapi.yaml`, the fixture format | unit (`internal/api/v1`, `internal/packages/view`, the fixture format): set, change, clear, refusals, the summary read; +0.5 s | 1 | — |
 | PY-P3 | The yank's screens: the mark, the banner, the dialog and the act | R-API-085, Q-UI-2016 | `web/src/app/shared/ui/deprecation-mark.ts` (the third mark), `web/src/app/features/packages/yank-dialog.ts` (new), `package-version.ts`, the generated client | web unit (`yank-dialog.spec.ts`, the mark's spec), under 1 s; renders `yank-*` both schemes, three widths | 1 | PY-P2 |
 | PY-2 | The format and the local upload: descriptor, routes, side tables and their port, the archive reader, the upload with its digests and checks, once per file name and the tombstone, the companion `.metadata`, `RawDeployer`, `ScreenPublisher`; R-ARCH-005's and R-API-079's rows; the area `pypilocal`'s upload cases | R-PYPI-001, R-PYPI-002, R-PYPI-005, R-PYPI-008, R-PYPI-009, R-PYPI-010, R-PYPI-011 | `internal/formats/pypi/` (`format.go`, `routes.go`, `upload.go`, `dist/metadata.go`, `hooks.go`, `store.go`), `internal/formatdata/pypi/`, `internal/meta/postgres/migrations/00246_pypi.sql` (the next free number when it lands), `internal/backup/fixup/pypi.go`, `internal/formats/all/all.go`, `api/openapi.yaml` (the format's enums), `test/integration/pypilocal/` | unit: the reader over crafted archives of a few hundred bytes, the form's checks, about 1 s; kit 0.1 s; integration `pypilocal` upload cases, wheels and sdists of 300 to 600 bytes built in the test, about 4 s | 2.5 | PY-1 |
 | PY-3 | The index and the reads: the model, HTML and JSON by `Accept`, the redirects, the project list and pages of a local repository, the files and `.metadata`, the delete's cascade and the restore, `Yanker`, the Bastion facts, the signature declaration with `Attests`; R-SIG-002's, R-SIG-044's and R-MAL-016's rows | R-PYPI-002, R-PYPI-006, R-PYPI-007, R-PYPI-008, R-PYPI-012, R-PYPI-024 | `internal/formats/pypi/` (`index/`, `handlers_local.go`, `yank.go`, `signatures.go`, `bastion.go`), `test/integration/pypilocal/`, `docs/spec/signatures.md`, `docs/spec/malware-scanning.md` | unit (`pypi/index`): the negotiation table, golden pages of a few hundred bytes, about 0.5 s; integration `pypilocal` reads, delete, restore, yank, about 4 s | 2 | PY-2, PY-P2 |
@@ -83,7 +82,7 @@ F2: 18.5 builder-days [I]. At most four builders, and no two at once in the same
 | Builder | Days 1 to 5 | Then |
 |---|---|---|
 | 1 | PY-1 (landed on 2026-12-12), PY-2 (to day 3.5), PY-3 (to day 5.5) | PY-5 (days 8 to 9.5, after PY-4) |
-| 2 | PY-P1 (day 1), PY-P2 (day 2), PY-P3 (day 3), PY-7 from day 5 (after PY-6) | PY-7 to day 7 |
+| 2 | PY-P1 (landed on 2026-12-12), PY-P2 (day 2), PY-P3 (day 3), PY-7 from day 5 (after PY-6) | PY-7 to day 7 |
 | 3 | PY-6 (days 3.5 to 5, after PY-2) | PY-8 (days 8 to 9, after PY-4) |
 | 4 | — | PY-4 (days 5.5 to 8), PY-9 (days 9.5 to 11) |
 
