@@ -22,6 +22,8 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		"terraform": formats.FetchLeadFile,
 		// Any file of the commit: each is what a client asked for of the version; the model info, the tree and the refs are none (R-HF-002).
 		"huggingface": formats.FetchAnyFile,
+		// The tag's manifest by the tag; its blobs and a manifest by digest are none (formats/ollama.md R-OLL-003).
+		"ollama": formats.FetchDocument,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -64,6 +66,7 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"terraform": {"HEAD terraform.mirror.archive"},
 		// The model info of a branch or of a revision names one commit; a HEAD of a file names that file (R-HF-012).
 		"huggingface": {"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get"},
+		"ollama":      nil, // no class remote yet: the remote's probes join with it (formats/ollama.md R-OLL-011)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -146,6 +149,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		// No class remote yet (R-TF-001).
 		"terraform":   formats.DownloadUnitFile,    // one platform's zip (R-TF-016)
 		"huggingface": formats.DownloadUnitVersion, // the files of one commit one caller fetches (R-HF-002)
+		// No class remote yet: the remote declares DownloadUnitImage with it (formats/ollama.md R-OLL-016).
+		"ollama": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -177,6 +182,8 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// No client's check was read: huggingface_hub compares the size of a download with the HEAD's, llama.cpp checks nothing
 		// (formats/huggingface.md, the platform facts), so no route may hand a download to a signed link.
 		"huggingface": nil,
+		// Ollama checks the digest of every blob, but a signed link would leave the host its grant names (formats/ollama.md Q-OLL-5).
+		"ollama": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

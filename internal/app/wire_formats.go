@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
+	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -35,6 +36,7 @@ import (
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
+	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -231,6 +233,9 @@ var _ terraformformat.Store = (*terraformdata.Store)(nil)
 // The same for the Hugging Face data port.
 var _ hfformat.Store = (*hfdata.Store)(nil)
 
+// The same for the Ollama data port.
+var _ ollamaformat.Store = (*ollamadata.Store)(nil)
+
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
@@ -338,9 +343,17 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: huggingface data port: %w", err)
 	}
+	// A push of a tag is recorded as package.published in its transaction (formats/ollama.md R-OLL-009).
+	ollama, err := ollamadata.New(ollamadata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
+	if err != nil {
+		return nil, fmt.Errorf("formats: ollama data port: %w", err)
+	}
 	return map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
-		terraformformat.ID: terraform, hfformat.ID: hf,
+		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama,
 	}, nil
 }
 

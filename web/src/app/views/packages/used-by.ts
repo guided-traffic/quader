@@ -40,6 +40,7 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   clamav: null,
   terraform: null,
   huggingface: null,
+  ollama: null,
 };
 
 /**

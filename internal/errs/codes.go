@@ -1008,6 +1008,31 @@ const (
 	CodeTerraformUpstreamUnverified = "terraform_upstream_unverified"
 )
 
+// Codes of the Ollama format (formats/ollama.md R-OLL-002 to R-OLL-009). The registry's error shape names the codes of the
+// distribution specification; these are Quader's own beside them, which the problem catalog lists.
+const (
+	// CodeOllamaNameUnknown: NAME_UNKNOWN (NotFound), a path or a name outside the grammar (R-OLL-002, R-OLL-003).
+	CodeOllamaNameUnknown = "ollama_name_unknown"
+	// CodeOllamaManifestUnknown: MANIFEST_UNKNOWN (NotFound).
+	CodeOllamaManifestUnknown = "ollama_manifest_unknown"
+	// CodeOllamaBlobUnknown: BLOB_UNKNOWN (NotFound).
+	CodeOllamaBlobUnknown = "ollama_blob_unknown"
+	// CodeOllamaBlobUploadUnknown: BLOB_UPLOAD_UNKNOWN (NotFound).
+	CodeOllamaBlobUploadUnknown = "ollama_blob_upload_unknown"
+	// CodeOllamaBlobUploadInvalid: BLOB_UPLOAD_INVALID (RangeNotSatisfiable, or Invalid for a malformed Content-Range).
+	CodeOllamaBlobUploadInvalid = "ollama_blob_upload_invalid"
+	// CodeOllamaDigestInvalid: DIGEST_INVALID (Invalid).
+	CodeOllamaDigestInvalid = "ollama_digest_invalid"
+	// CodeOllamaManifestInvalid: MANIFEST_INVALID (Invalid).
+	CodeOllamaManifestInvalid = "ollama_manifest_invalid"
+	// CodeOllamaManifestBlobUnknown: MANIFEST_BLOB_UNKNOWN (Invalid).
+	CodeOllamaManifestBlobUnknown = "ollama_manifest_blob_unknown"
+	// CodeOllamaSizeInvalid: SIZE_INVALID (TooLarge).
+	CodeOllamaSizeInvalid = "ollama_size_invalid"
+	// CodeOllamaReferenced: DENIED (Conflict), a removal of a blob or a model that a manifest of the name still names (R-OLL-005).
+	CodeOllamaReferenced = "ollama_referenced"
+)
+
 // CodeInfo documents one code for the problem catalog.
 type CodeInfo struct {
 	Code   string
@@ -1487,6 +1512,16 @@ var registry = []CodeInfo{
 	{CodeTerraformKeyInUse, Conflict, "Terraform signing key known", "The key is known to a Terraform repository in some state; a key is imported once, so a retired key never comes back."},
 	{CodeTerraformKeyUnsupported, Unprocessable, "Unsupported Terraform signing key", "The key is not an unprotected or passphrase-protected RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys: the keys Terraform from 1.5 and OpenTofu verify."},
 	{CodeTerraformUpstreamUnverified, UpstreamFailed, "Terraform upstream release not verified", "A remote repository could not verify a provider version of its upstream: the signature over SHA256SUMS does not verify with the keys the upstream returned, SHA256SUMS does not name the zip with the SHA-256 the download answer gives, or the download answer names another file. The detail names the check. Nothing was stored."},
+	{CodeOllamaNameUnknown, NotFound, "Ollama model unknown", "The path names no model of an Ollama repository: the name is outside Ollama's grammar (a namespace of letters, digits, _ and -, a model of those and ., each at most 80 characters), the path is none of the registry's routes, or the repository does not exist or is not visible to the caller."},
+	{CodeOllamaManifestUnknown, NotFound, "Ollama manifest unknown", "No manifest of this model is stored under the tag or the digest, or the tag is outside Ollama's grammar."},
+	{CodeOllamaBlobUnknown, NotFound, "Ollama blob unknown", "No blob with this digest is stored under this model, or the digest is not sha256: followed by 64 lower-case hexadecimal digits."},
+	{CodeOllamaBlobUploadUnknown, NotFound, "Ollama blob upload unknown", "The upload session does not exist, has expired, is finished, or belongs to another principal, repository or model."},
+	{CodeOllamaBlobUploadInvalid, RangeNotSatisfiable, "Ollama blob upload out of order", "The part does not start at the number of bytes the session has received, or its Content-Range is not <start>-<end> covering the body."},
+	{CodeOllamaDigestInvalid, Invalid, "Ollama digest invalid", "The digest is not sha256: followed by 64 lower-case hexadecimal digits, or the received bytes do not hash to the digest the request names. Nothing was stored."},
+	{CodeOllamaManifestInvalid, Invalid, "Ollama manifest invalid", "The manifest is not one Quader accepts: not strict JSON of a model or a model list, a type other than the two, a descriptor without a digest, a size or a media type, more than 1,024 layers or children, or a tag outside Ollama's grammar."},
+	{CodeOllamaManifestBlobUnknown, Invalid, "Ollama manifest names an unknown blob", "The manifest names a config, a layer or a child that the repository does not hold under this model at the size the manifest declares, or a child that is no model whose blobs are stored. The detail names the first."},
+	{CodeOllamaSizeInvalid, TooLarge, "Ollama content too large", "The manifest is larger than 4 MiB, or the blob or the repository's quota exceeds a size limit."},
+	{CodeOllamaReferenced, Conflict, "Ollama blob or model referenced", "The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first."},
 }
 
 // Codes returns a copy of the registry in declaration order.

@@ -62,7 +62,8 @@ export interface ContentShape {
  * Why the versions of a format are not checked for vulnerabilities (Q-UI-1244), the reason of each format that is not: an Ansible
  * collection has no public advisory source that lists it by version (Q-ANS-15, H-841); a file has no package identity an advisory could
  * name; a Terraform module has no advisory source that names it (formats/terraform.md Q-TF-17); nor has a Hugging Face model
- * (formats/huggingface.md, no vulnerability matching in L1). A Debian package is matched against
+ * (formats/huggingface.md, no vulnerability matching in L1), nor an Ollama model, which never goes to the image scanner (formats/ollama.md
+ * R-OLL-017). A Debian package is matched against
  * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149).
  */
 export function notScannedText(format: string | null | undefined): string {
@@ -76,6 +77,8 @@ export function notScannedText(format: string | null | undefined): string {
       return $localize`:@@repo.content.no-scanning.terraform:Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.`;
     case 'huggingface':
       return $localize`:@@repo.content.no-scanning.huggingface:Models are not checked for vulnerabilities: no public advisory source lists models by commit.`;
+    case 'ollama':
+      return $localize`:@@repo.content.no-scanning.ollama:Models are not checked for vulnerabilities: no public advisory source lists models by tag.`;
     case 'deb':
     case 'npm':
     case 'nuget':

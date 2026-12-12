@@ -13,7 +13,7 @@ import type { Screen } from './screens';
  */
 
 /** The formats the render set knows, by their IDs: every format internal/formats/all registers (a workflow test holds the list). */
-export const FORMATS = ['ansible', 'clamav', 'deb', 'generic', 'huggingface', 'npm', 'nuget', 'oci', 'terraform'] as const;
+export const FORMATS = ['ansible', 'clamav', 'deb', 'generic', 'huggingface', 'npm', 'nuget', 'oci', 'ollama', 'terraform'] as const;
 export type Format = (typeof FORMATS)[number];
 
 /** The most pairs of screen and kind of user a format's budget may name: its push cost is this constant, whatever its screens are. */
@@ -32,6 +32,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   npm: ['new-npm-local', 'setup-npm-local', 'repository-settings-npm-local', 'package-npm-versions', 'package-version-npm-details'],
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
+  // The screens of a model come with formats/ollama.md R-OLL-018 and R-OLL-019.
+  ollama: [],
   terraform: [
     'new-terraform-local',
     'setup-terraform-local',

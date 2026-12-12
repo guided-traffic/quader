@@ -44,6 +44,8 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   terraform: { versioned: true, lines: true, prereleases: true },
   // A version is a commit: no release line and no pre-release (formats/huggingface.md R-HF-002).
   huggingface: { versioned: true, lines: false, prereleases: false },
+  // A version is a tag, which names a size and a quantization, not a release (formats/ollama.md Q-OLL-17).
+  ollama: { versioned: true, lines: false, prereleases: false },
 };
 
 export function capsOf(format: string): ConditionCaps {

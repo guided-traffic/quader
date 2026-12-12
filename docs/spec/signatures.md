@@ -152,6 +152,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | ClamAV definitions | none in the store: a container's RSA signature in its header and its detached `<db>-<version>.cvd.sign` are ClamAV's file format; the import checks the header's signature before it stores a container, and the version shows it as its verification ([formats/clamav.md](formats/clamav.md) R-CLAMAV-003, [malware-scanning.md](malware-scanning.md) R-MAL-033) | — | none | the container and its `.cvd.sign` through the definitions' endpoint; `freshclam` and `clamd` check them | [Q-SIG-96](#q-sig-96--the-clamav-definitions-declare-no-signature-their-containers-signature-is-the-imports) |
 | Terraform | the publisher's OpenPGP signature of a provider version's `SHA256SUMS`, uploaded with the version and kept below `publisher/` of its folder; none for a module, whose protocol carries no signature and of which Terraform and OpenTofu record no hash. The `SHA256SUMS` a client gets is Quader's, signed with the repository's key, which Quader does not check ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)); a remote's upstream signature (role `registry`) joins with R-TF-016 | the uploaded `SHA256SUMS`, which names the SHA-256 of every zip | `publisher` | not served by the protocol; the API shows it with the version | [formats/terraform.md](formats/terraform.md) R-TF-006, R-TF-008 |
 | Hugging Face | none: the Hub publishes no signature of a model, and neither `huggingface_hub` nor llama.cpp checks one; a file is held to the digest its commit's listing names (formats/huggingface.md R-HF-007), which is no signature | — | none | — | [formats/huggingface.md](formats/huggingface.md) R-HF-001 |
+| Ollama | none: Ollama has no signature of a model and checks none; a manifest names its config and layers by their SHA-256, which Ollama checks of every blob it pulls, and which is no signature | — | none | — | [formats/ollama.md](formats/ollama.md) R-OLL-001 |
 
 - A scheme Quader does not read (Docker Content Trust, whose signatures live on a separate server; Red Hat's simple signing on a lookaside
   server; minisign; an `.sbom` of a format Quader does not parse) is detected where it lives in Quader and shown as **Scheme not
@@ -1921,6 +1922,7 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 | `clamav` (a system format) | none | none | — |
 | Terraform | the `SHA256SUMS` of a local repository's provider versions, signed with the repository's OpenPGP key at the publish ([formats/terraform.md](formats/terraform.md) R-TF-008); Terraform and OpenTofu check it at every install; none for a module | every module archive and every provider zip | the API and a download |
 | Hugging Face | none | none: a remote of models holds the Hub's files as the Hub's commits address them ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | — |
+| Ollama | none | none: Quader attests no model ([formats/ollama.md](formats/ollama.md) R-OLL-001) | — |
 
 - **System repositories** of `upstream` (`scanner-trivy`, `clamav`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070,
   R-REPO-075) get no attestation: they hold what the product fetches for its own tools, `clamd` checks the publisher's signature of each
@@ -3080,6 +3082,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | `clamav` (a system format) | — | — | — | every item |
 | Terraform | a module archive; a provider zip (the publisher's `SHA256SUMS` of its version below `publisher/`); the publisher's `SHA256SUMS` itself ([Q-SIG-440](#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not)) | — | the publisher's `SHA256SUMS.sig` | the manifest; Quader's `SHA256SUMS` and signature are generated and never asked |
 | Hugging Face | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
+| Ollama | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
 
 - **OCI recognises an attachment by its content, never by a tag's name**
   ([Q-SIG-82](#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)): a tag

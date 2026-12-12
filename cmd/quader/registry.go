@@ -13,5 +13,6 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formatdata/deb"
 	_ "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	_ "github.com/guided-traffic/quader/internal/formatdata/oci"
+	_ "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	_ "github.com/guided-traffic/quader/internal/jobs"
 )

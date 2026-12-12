@@ -17,7 +17,7 @@ import (
 func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 	want := map[formats.ID]int{
 		"npm": 507, "nuget": 507, "ansible": 507, "deb": 507, "generic": 507, "clamav": 507, "terraform": 507, "huggingface": 507,
-		"oci": http.StatusRequestEntityTooLarge,
+		"oci": http.StatusRequestEntityTooLarge, "ollama": http.StatusRequestEntityTooLarge,
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

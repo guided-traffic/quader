@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>109 codes</summary>
+<summary>112 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -86,6 +86,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `oci_name_invalid` | **Invalid OCI image name.** The image name is not in the component grammar of the OCI distribution specification, or the whole name (project key, repository key and image name) is longer than 255 bytes. Upper-case letters are refused, never folded. |
 | `oci_tag_invalid` | **Invalid OCI tag.** A tag matches \[a-zA-Z0-9\_\]\[a-zA-Z0-9.\_-\]{0,127}. |
 | `oci_unsupported` | **OCI operation not offered.** The repository does not offer the operation: a write to a remote repository or to a virtual repository without a deployment target, or a parameter Quader does not support. |
+| `ollama_digest_invalid` | **Ollama digest invalid.** The digest is not sha256: followed by 64 lower-case hexadecimal digits, or the received bytes do not hash to the digest the request names. Nothing was stored. |
+| `ollama_manifest_blob_unknown` | **Ollama manifest names an unknown blob.** The manifest names a config, a layer or a child that the repository does not hold under this model at the size the manifest declares, or a child that is no model whose blobs are stored. The detail names the first. |
+| `ollama_manifest_invalid` | **Ollama manifest invalid.** The manifest is not one Quader accepts: not strict JSON of a model or a model list, a type other than the two, a descriptor without a digest, a size or a media type, more than 1,024 layers or children, or a tag outside Ollama's grammar. |
 | `outbound_path_restricted` | **Outbound path restricted.** A project Owner's remote repository takes the installation's outbound path: outboundProxy.mode direct and a sourceNetwork are an administrator's, and stay only while the url and the extra hosts do. |
 | `pin_claim_not_immutable` | **Pin claim not immutable.** pin\_claims may name only the immutable ID claims of the issuer kind; a path or name claim changes on rename and transfer. |
 | `pin_required` | **Pin required.** A mapping of a public CI issuer needs an equals or in leaf on an immutable ID claim (project\_id, namespace\_id) at the top level of its all. |
@@ -192,7 +195,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 404 Not Found
 
 <details>
-<summary>13 codes</summary>
+<summary>17 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -207,6 +210,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `oci_blob_upload_unknown` | **OCI blob upload unknown.** The upload session does not exist, has expired, is finished, or belongs to another principal, repository or image name. |
 | `oci_manifest_unknown` | **OCI manifest unknown.** No manifest or tag of this name and reference is stored in the repository. |
 | `oci_name_unknown` | **OCI repository or image name unknown.** The repository does not exist, is not an OCI repository, or the caller may not see it; the answer is the same for all three. |
+| `ollama_blob_unknown` | **Ollama blob unknown.** No blob with this digest is stored under this model, or the digest is not sha256: followed by 64 lower-case hexadecimal digits. |
+| `ollama_blob_upload_unknown` | **Ollama blob upload unknown.** The upload session does not exist, has expired, is finished, or belongs to another principal, repository or model. |
+| `ollama_manifest_unknown` | **Ollama manifest unknown.** No manifest of this model is stored under the tag or the digest, or the tag is outside Ollama's grammar. |
+| `ollama_name_unknown` | **Ollama model unknown.** The path names no model of an Ollama repository: the name is outside Ollama's grammar (a namespace of letters, digits, \_ and -, a model of those and ., each at most 80 characters), the path is none of the registry's routes, or the repository does not exist or is not visible to the caller. |
 | `repository_disabled` | **Repository disabled.** The repository is disabled and takes no part in resolution, download or deploy; the management API still works. |
 | `repository_not_found` | **Repository not found.** No repository has the requested key. |
 
@@ -228,7 +235,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>101 codes</summary>
+<summary>102 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -296,6 +303,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `nuget_version_exists` | **NuGet version exists.** The version is stored in the repository with other bytes. A version is immutable: push the changed package under a new version. |
 | `nuget_version_reserved` | **NuGet version reserved.** A restore of a backup reserved the number of this version for the package that was published after the backup's snapshot. Only that package, byte for byte, is accepted; any other build needs a new version. |
 | `offline` | **Repository offline.** The remote repository is offline (its own mode or the global switch): the upstream catalogue sends no request to its upstream. A document the repository has stored is still shown. |
+| `ollama_referenced` | **Ollama blob or model referenced.** The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first. |
 | `path_conflict` | **Path conflict.** A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists. |
 | `priority_taken` | **Priority taken.** Another mapping of the same tier has this priority; priorities are unique per tier. |
 | `project_not_empty` | **Project not empty.** The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first. |
@@ -351,12 +359,13 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 413 Request Entity Too Large
 
 <details>
-<summary>3 codes</summary>
+<summary>4 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `npm_too_large` | **npm request too large.** A limit of the publish is exceeded (the body, the tarball, the unpacked size, the entry count, the package.json or the compression ratio), or one of an audit body (npm.audit.maxBodySize as sent, ten times that decompressed, the number of names). |
 | `oci_size_invalid` | **OCI content too large.** The manifest, the blob or the repository's quota exceeds a size limit. |
+| `ollama_size_invalid` | **Ollama content too large.** The manifest is larger than 4 MiB, or the blob or the repository's quota exceeds a size limit. |
 | `payload_too_large` | **Payload too large.** The request body exceeds the permitted size. |
 
 </details>
@@ -375,11 +384,12 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 416 Requested Range Not Satisfiable
 
 <details>
-<summary>2 codes</summary>
+<summary>3 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `oci_blob_upload_invalid` | **OCI blob upload out of order.** The chunk does not start at the number of bytes the session has received, or another request holds the session; the Range header names the bytes received. |
+| `ollama_blob_upload_invalid` | **Ollama blob upload out of order.** The part does not start at the number of bytes the session has received, or its Content-Range is not \<start\>-\<end\> covering the body. |
 | `range_not_satisfiable` | **Range not satisfiable.** The Range header asks for bytes beyond the end of the file; Content-Range: bytes \*/\<size\> says how long it is. |
 
 </details>

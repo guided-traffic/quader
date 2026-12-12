@@ -128,6 +128,7 @@ names the versions of one package a rule never removes beyond the core's protect
 | Generic | none (no view, no versions) | none | each file its own unit |
 | ClamAV | none (a system repository takes no rules) | none | – |
 | Hugging Face | none: a version is a commit ([view.go](../../internal/formats/huggingface/view.go)) | none yet: the commits a stored branch or tag names are not protected | the commit's files, any of them the lead |
+| Ollama | none: a tag names a size and a quantisation, not a release ([view.go](../../internal/formats/ollama/view.go), Q-OLL-17) | none needed: a list's children are blobs, never versions | the tag item; its manifest and blobs go by the references (R-OLL-005) |
 
 The files of a version are the items linked to it (`items.version_id`); removing all of them in one `RemoveIn` keeps each format's
 documents consistent, which `TestR_<FMT>_…_TheRemovalOf…WithoutARequest…` in the format's integration area shows (npm, NuGet, Debian,

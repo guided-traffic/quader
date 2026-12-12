@@ -1544,6 +1544,26 @@ type OciTombstone struct {
 	DeletedBy  pgtype.UUID
 }
 
+type OllamaManifest struct {
+	RepoID      int64
+	Name        string
+	Digest      []byte
+	MediaType   string
+	Size        int64
+	ContentSize int64
+	CreatedAt   pgtype.Timestamptz
+}
+
+type OllamaReference struct {
+	RepoID   int64
+	Name     string
+	Manifest []byte
+	Target   []byte
+	Kind     string
+	Runner   pgtype.Text
+	Format   pgtype.Text
+}
+
 type Package struct {
 	ID           int64
 	RepoID       int64

@@ -444,6 +444,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   generic: false,
   clamav: false,
   terraform: true,
+  // A model's name is folded to lower case, as registry.ollama.ai answers every spelling (formats/ollama.md R-OLL-002).
+  ollama: true,
 };
 
 /**

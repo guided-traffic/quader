@@ -23,7 +23,8 @@ export interface ClientChoice {
  * one source format, so they are one client (R-DEB-029). Ansible Galaxy offers ansible-galaxy (R-ANS-025). A generic repository
  * offers curl, wget and PowerShell's Invoke-WebRequest, the clients a file is downloaded and uploaded with (R-GENERIC-017). Terraform
  * offers Terraform and OpenTofu (formats/terraform.md R-TF-001). Hugging Face offers hf with the Python library huggingface_hub it is
- * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013).
+ * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013). Ollama offers its own CLI, which pulls
+ * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -58,6 +59,7 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'hf', label: 'hf and huggingface_hub', tab: 'hf' },
     { id: 'llama.cpp', label: 'llama.cpp', tab: 'llama.cpp' },
   ],
+  ollama: [{ id: 'ollama', label: 'Ollama', tab: 'Ollama' }],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -198,6 +200,10 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'ansible-galaxy.install.role':
     case 'hf.install':
     case 'llama.cpp.install':
+    case 'ollama.install':
+      return text(null);
+    // Ollama has no registry setting: the snippet's comment names the host a model's name starts with (formats/ollama.md R-OLL-001).
+    case 'ollama.configure.host':
       return text(null);
     // The endpoint and the token in the environment (formats/huggingface.md R-HF-013): huggingface_hub and llama.cpp read them at every run.
     case 'hf.configure.env':

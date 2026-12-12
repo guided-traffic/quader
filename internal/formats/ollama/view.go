@@ -1,0 +1,55 @@
+package ollama
+
+import (
+	"context"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/versionkey"
+)
+
+// View is the format's part of the package screens: a version is a tag. The facts a model's config names, its size and its family, join
+// with the screens' package (R-OLL-018).
+func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
+
+type viewAdapter struct{}
+
+var _ formats.ViewAdapter = viewAdapter{}
+
+// Compare orders tags by their bytes. No tag of a model is a ranked version (Q-OLL-17): `latest`, `3b`, `70b-instruct-q4_K_M`, `Q4_K_M`
+// name a size and a quantization rather than a release, so the lists order the tags by the time of their push, newest first (Q-API-431).
+func (viewAdapter) Compare(a, b string) int { return strings.Compare(a, b) }
+
+// SortKey is the key of a string the format does not rank, for every tag (Q-OLL-17).
+func (viewAdapter) SortKey(tag string) []byte { return versionkey.Of(nil, false, tag) }
+
+// Prerelease is false: a tag that is no ranked version is no pre-release.
+func (viewAdapter) Prerelease(string) bool { return false }
+
+// Stored lists the tags a local repository serves of a name, newest push first.
+func (viewAdapter) Stored(ctx context.Context, ports formats.DataPorts, q formats.StoredQuery) (formats.Stored, error) {
+	if q.Repo.Class != formats.Local || q.Limit <= 0 {
+		return formats.Stored{}, nil
+	}
+	st, err := hostPort(ports)
+	if err != nil {
+		return formats.Stored{}, err
+	}
+	tags, err := st.StoredTags(ctx, q.Repo.ID, q.Package, q.Limit)
+	return formats.Stored{Versions: tags}, err
+}
+
+// Withheld names none: a removed tag leaves the repository with its version row.
+func (viewAdapter) Withheld(context.Context, formats.DataPorts, []string) ([]formats.VersionID, error) {
+	return nil, nil
+}
+
+// Find has nothing to search beyond the name: a model has no description and no keywords.
+func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
+	return nil, nil
+}
+
+// Describe has nothing beyond the generic rows yet: the facts of a model's config are R-OLL-018's.
+func (viewAdapter) Describe(context.Context, formats.DataPorts, []formats.ViewVersion, formats.ViewFields, func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+	return map[formats.VersionID]formats.ViewData{}, nil
+}

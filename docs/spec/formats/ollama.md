@@ -1,7 +1,9 @@
 # Ollama model registries
 
-Status: L2 specified, not built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row
-L2; the build plan is [ollama-plan.md](../../projektplan/plans/ollama-plan.md)). Each requirement names the package that builds it.
+Status: L2 in work (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features), row L2; the
+build plan is [ollama-plan.md](../../projektplan/plans/ollama-plan.md)). Package OL-1 built the format's frame with the class `local` on
+2026-12-12, tested at the unit and kit tier; the bound host, the remote and the virtual class, the screens and the client's tests follow.
+Each requirement names the package that builds it.
 
 This page specifies how Quader serves Ollama: the format `ollama` with the classes `local`, `remote` and `virtual`; how an Ollama
 client reaches a repository through a host bound to it; the token handshake that Ollama signs with its ed25519 key; how a blob is
@@ -73,7 +75,10 @@ Ollama's documentation at the commit above; [I] inferred; [NV] not verified.
 ### R-OLL-001 · The format `ollama`, its classes and where a client reaches a repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-1; the bound `/v2/` in OL-2).
+Status: **Built in part** (OL-1): [internal/formats/ollama](../../../internal/formats/ollama) registered by `internal/formats/all`
+with the class `local`, `ollama` among `FormatName` and `LocalFormatName` of the API, `NoSignatures`, no runtimes, no dependencies and
+no version line; the classes `remote` and `virtual` with the presets, the default artifact limit and the download unit join with OL-3
+and OL-4 (Q-OLL-18); `BoundRegistry` and the bound `/v2/` with OL-P1 and OL-2.
 
 Quader MUST offer the format `ollama` with the classes `local`, `remote` and `virtual` (Q-OLL-1, Q-OLL-4). Its client is Ollama (`ollama
 pull`, `ollama push`, and every program that asks an Ollama server to pull).
@@ -112,7 +117,9 @@ Acceptance criteria:
 ### R-OLL-002 · Names, tags and digests
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-1).
+Status: **Built** (OL-1): [names.go](../../../internal/formats/ollama/names.go); unit
+`TestR_OLL_002_NamesTagsAndDigestsFollowOllamasGrammar`, `TestR_OLL_002_TwoSpellingsOfANameAreOneModel` and the kit's path cases. The
+first spelling's property `ollama.name` joins with the screens that show it (OL-5).
 
 - **Grammar.** A name is `<namespace>/<model>`; a namespace 1 to 80 characters of `[A-Za-z0-9_-]`, model and tag 1 to 80 of
   `[A-Za-z0-9_.-]`, each starting with a letter, a digit or `_`, as Ollama's `isValidPart` reads them. A digest is `sha256:<64 hex>`. A
@@ -133,7 +140,9 @@ Acceptance criteria:
 ### R-OLL-003 · The routes a repository answers, and its error shape
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-1).
+Status: **Built** (OL-1) by path: [format.go](../../../internal/formats/ollama/format.go),
+[errors.go](../../../internal/formats/ollama/errors.go); kit `TestR_OLL_003_Conformance`, fuzz `FuzzR_ARCH_028_Match`. The blob's
+`Location` of R-OLL-007 joins with OL-2.
 
 Below `<root>` (relative paths, `<ref>` a tag or a digest):
 
@@ -150,8 +159,10 @@ Below `<root>` (relative paths, `<ref>` a tag or a digest):
   [V-live]. Every other path below `<root>` answers 404 `NAME_UNKNOWN`. `/v2/`, `/v2/_catalog` and `/v2/_token` on a bound host stay the
   core's (R-OCI-003, [R-EP-022](../endpoints.md#r-ep-022--the-v2-of-a-host-bound-to-a-repository-of-a-format-that-declares-it)).
 - **Error shape.** The registry's: `{"errors":[{"code":…,"message":…,"detail":null}]}` with the codes and statuses of R-OCI-008
-  (`NAME_UNKNOWN`, `MANIFEST_UNKNOWN`, `BLOB_UNKNOWN`, `MANIFEST_INVALID`, `MANIFEST_BLOB_UNKNOWN`, `DIGEST_INVALID`, `SIZE_INVALID`,
-  `UNAUTHORIZED`, `DENIED`, `UNSUPPORTED`, `TOOMANYREQUESTS`, `UNAVAILABLE`). Ollama prints a refusal's body as it came, so the
+  (`NAME_UNKNOWN`, `MANIFEST_UNKNOWN`, `BLOB_UNKNOWN`, `BLOB_UPLOAD_UNKNOWN`, `BLOB_UPLOAD_INVALID`, `MANIFEST_INVALID`,
+  `MANIFEST_BLOB_UNKNOWN`, `DIGEST_INVALID`, `SIZE_INVALID`, `UNAUTHORIZED`, `DENIED`, `UNSUPPORTED`, `TOOMANYREQUESTS`, `UNAVAILABLE`).
+  A push whose tag is outside the grammar answers 400 `MANIFEST_INVALID`, one whose digest is 400 `DIGEST_INVALID`; a read of either is
+  the 404 of R-OLL-002. A quota refusal is 413 `SIZE_INVALID`, as a registry answers it. Ollama prints a refusal's body as it came, so the
   `message` is a sentence a person reads: the malware gate's text, the reason of a 413, the key that is not registered (R-OLL-006).
 - A manifest answer carries `Content-Type` (the stored media type), `Content-Length` and `Docker-Content-Digest`; a blob answer
   `Content-Type: application/octet-stream`, `Content-Length`, `Accept-Ranges: bytes`, `Docker-Content-Digest` and, on `GET`, the
@@ -164,7 +175,9 @@ Acceptance criteria:
 ### R-OLL-004 · Manifests and model lists
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-1).
+Status: **Built** (OL-1): [manifest.go](../../../internal/formats/ollama/manifest.go) and
+[inspect.go](../../../internal/formats/ollama/inspect.go) (kit check 6); unit `TestR_OLL_004_TheReaderReadsTheRegistriesManifests`,
+`TestR_OLL_004_AListNamesItsChildrenWithoutSizes`, `TestR_OLL_004_TheReaderRefusesWhatIsNotAManifest`, fuzz `FuzzR_OLL_004_Parse`.
 
 - **Types.** Accepted are `application/vnd.docker.distribution.manifest.v2+json` (a model) and
   `application/vnd.ollama.manifest.list.v2+json` (a list). Any other type answers 400 `MANIFEST_INVALID`. The document's `mediaType`,
@@ -187,15 +200,19 @@ Acceptance criteria:
 ### R-OLL-005 · Storage layout, packages and the format's tables
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-1).
+Status: **Built** (OL-1): [paths.go](../../../internal/formats/ollama/paths.go), [hooks.go](../../../internal/formats/ollama/hooks.go),
+[hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go), [internal/formatdata/ollama](../../../internal/formatdata/ollama),
+migration [00240_ollama.sql](../../../internal/meta/postgres/migrations/00240_ollama.sql); unit
+`TestR_OLL_005_RemovingTheLastTagRemovesTheModelAndKeepsASharedBlob`, `TestR_OLL_005_RemovingAListTakesItsChildrenAndTheirBlobs`.
 
 | Item path | Content | Path kind |
 |---|---|---|
 | `<name>/_manifests/sha256:<hex>` | a model or a list, the bytes as pushed or fetched; `media_type` its type | `Content` |
 | `<name>/_tags/<tag>` | the bytes of the manifest the tag names (the same blob) | `Metadata` |
 | `<name>/_blobs/sha256:<hex>` | a config, a layer, or a list's child | `Content` |
+| `<name>/_tags` | the folder of the tags: the package's document (`PackageDocumentPath`; its protocol path is `<name>/manifests/latest`) | `Metadata` |
 
-- `_` starts no part of a name, so the layout never meets a name. A package is a name, a version a tag whose lead item is its tag
+- A name has exactly two segments, so the layout's folder is always the third and never meets a name, though a part may start with `_`. A package is a name, a version a tag whose lead item is its tag
   item (R-STOR-039). A blob is stored once, whatever names, repositories and formats hold it (R-STOR-005): the GGUF that a
   Hugging Face remote, an Ollama remote and an OCI repository fetched is one object.
 - **Tables** (data port `internal/formatdata/ollama`, migration of OL-1):
@@ -231,7 +248,10 @@ CREATE INDEX ollama_references_target ON ollama_references (repo_id, name, targe
   for a push and a fill, `OnItemsRemoved` with `ItemsEvent.Cascade` for a removal (the tags of a removed manifest, a list's children and
   blobs that no other manifest of the name references). They hold no blob reference; the items do. A list's child is recorded as
   `child` when the list is committed and its own references when the child is (Q-OLL-8).
-- `ollama_tombstones` of R-OLL-020 belongs to the same migration.
+- A removal follows the references (Q-OLL-19): a removed tag removes its version, and the manifest when no other tag names it; a
+  removed manifest takes its tags, and its row stays while a kept list names it as a child whose blob is stored; a removed blob that a
+  kept manifest of the name still names is refused with 409 `DENIED`. An item in the trash keeps its rows.
+- `ollama_tombstones` of R-OLL-020 comes with OL-7's migration.
 
 Acceptance criteria:
 
@@ -306,7 +326,10 @@ Acceptance criteria:
 ### R-OLL-008 · Pushing blobs: the GGUF path, the tensor path and mounts
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-1; the bound host's case in OL-2).
+Status: **Built** (OL-1) by path: [push.go](../../../internal/formats/ollama/push.go); unit
+`TestR_OLL_008_TheGGUFPathUploadsInPartsAndFinishesWithoutABody`, `TestR_OLL_008_TheTensorPathAsksForEachBlobByItsDigest`,
+`TestR_OLL_008_AMountLinksABlobOfAnotherNameOrOpensASession`, `TestR_OLL_008_AWrongDigestStoresNothing`. `X-Content-Length` is read with
+the session's bound (R-OLL-010, OM-P1); the bound host's case comes with OL-2.
 
 Every blob upload is an upload session of the platform (R-STOR-011, `Host.Uploads()`), so it holds one part in the spool, whatever the
 blob's size (R-OLL-010).
@@ -333,7 +356,9 @@ Acceptance criteria:
 ### R-OLL-009 · Pushing manifests, tags and model lists
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-1).
+Status: **Built** (OL-1): [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go),
+[hooks.go](../../../internal/formats/ollama/hooks.go); unit `TestR_OLL_009_AModelWhoseLayerIsMissingIsRefused`,
+`TestR_OLL_009_AListNeedsEachChildAndItsLayers`, `TestR_OLL_009_APushedTagRecordsItsPublishAndAMovedTagNeedsOverwrite`.
 
 `PUT <name>/manifests/<ref>` with `Content-Type` the manifest's type follows R-OCI-013 items 1 and 3 to 8 with the types of R-OLL-004:
 the coarse `deploy` check before the body, every config and layer stored under the name (`MANIFEST_BLOB_UNKNOWN` otherwise) with the
@@ -343,7 +368,9 @@ one transaction for the manifest item, the tag item, the rows and the version.
 - **A list.** Each child must be stored under the name as a blob, and must read as a model whose config and layers are stored under the
   name (`MANIFEST_BLOB_UNKNOWN` naming the child otherwise); the list's commit records each child as `child` and the child's own references
   (Q-OLL-8). A child is never a version: the list's tag is.
-- A pushed tag writes `artifact.deployed`, a moved tag the event with `overwritten`, as R-OCI-034 has it for an image.
+- A new tag writes `package.published` with the tag as the version, the name's first with the auto claim's outcome and the
+  shadowing check, as R-OCI-034 has it for an image; a moved tag is a write with `overwrite` (R-AUTHZ-029). A manifest pushed by its
+  digest gives the name no version (R-OLL-002) and writes no `package.published`.
 
 Acceptance criteria:
 
@@ -866,6 +893,49 @@ Status: **Decided by the development agent** on 2026-12-11 — selected from the
 | (c) The `ollama/ollama` image | Nothing to build | GPU libraries of gigabytes in a leg that runs no model |
 
 **Choice:** (a); the builder measures (b) and takes it if its cache miss is cheaper. **Applied in the spec:** R-OLL-021.
+
+### Q-OLL-17 · A tag is no ranked version: a model's tags are listed by their push
+
+Status: **Decided by the development agent** on 2026-12-12, building OL-1 — selected from the options below; it stands until the owner
+objects.
+
+Context: a tag names a size and a quantisation (`3b`, `70b-instruct-q4_K_M`, `latest`), not a release; the package view orders versions by
+the format's `Compare` and `SortKey`, and the lists by the newest first.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every tag an unranked string: `Compare` by bytes, the sort key of an unranked version, no pre-release; the lists newest push first (chosen) | No order is invented; the screens show what was pushed last first, as the OCI format's tags | No "newest version" in the sense of a release |
+| (b) Read a version out of a tag (`3.2`, `8b`) | Some tags would sort by size | Most tags are no version; a size is no release; the order would differ by model |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-002; [view.go](../../../internal/formats/ollama/view.go).
+
+### Q-OLL-18 · The classes join with the packages that build them
+
+Status: **Decided by the development agent** on 2026-12-12, building OL-1 — selected from the options below; it stands until the owner
+objects.
+
+Context: the plan gives OL-1 the presets, `DefaultMaxArtifactBytes` and `DownloadUnitImage`; the catalog accepts each of them only for a
+format that declares the class `remote` (presets and the artifact limit are a remote's, R-REPO-062), and the remote is OL-3's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) OL-1 declares `local`; OL-3 adds `remote` with its presets, its limit and its download unit, OL-4 `virtual` (chosen) | The API never offers a class whose requests fail; each fact lands with the code that uses it | The plan's OL-1 row is narrower |
+| (b) All three classes in OL-1 | The plan's row | A remote or virtual repository could be created and would answer every request with a refusal until OL-3 and OL-4 |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-001.
+
+### Q-OLL-19 · A blob that a kept manifest names is not removed
+
+Status: **Decided by the development agent** on 2026-12-12, building OL-1 — selected from the options below; it stands until the owner
+objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The removal of such a blob is refused with 409 `DENIED`, naming the manifest; a manifest's removal cascades to the blobs and children no other manifest of the name names (chosen) | A stored model never loses a layer, so every tag pulls whole; the person removes the tag or the list first | A blob is removed in two steps when a model still names it |
+| (b) The blob is removed and every manifest that names it with it | One step | Removing one layer takes every tag of every model that shares it, which nobody asked for |
+| (c) The blob is removed and the manifests stay | The request as asked | Tags that answer and pulls that fail with `BLOB_UNKNOWN` |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-005.
 
 ## What this does not cover
 

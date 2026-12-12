@@ -11,6 +11,7 @@ const OWN_ACCENT: Readonly<Record<FormatName, boolean>> = {
   clamav: false,
   terraform: false,
   huggingface: false,
+  ollama: false,
 };
 
 /**

@@ -1,0 +1,339 @@
+package ollama
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// removedName groups what an event removed below one name.
+type removedName struct {
+	// tags are the removed tag items by tag: the version row the tag held and the manifest it named.
+	tags map[string]formats.RemovedItem
+	// manifests are the digests of the removed manifest items.
+	manifests map[[32]byte]bool
+	// blobs are the digests of the removed blob items.
+	blobs map[[32]byte]bool
+}
+
+func (g *removedName) empty() bool {
+	return len(g.tags) == 0 && len(g.manifests) == 0 && len(g.blobs) == 0
+}
+
+// groupRemoved sorts the removed items of an event by name. An item outside the layout is not the format's.
+func groupRemoved(items []formats.RemovedItem) map[string]*removedName {
+	out := map[string]*removedName{}
+	for _, it := range items {
+		name, kind, tail, ok := splitLayout(it.Item.Path)
+		if !ok {
+			continue
+		}
+		g := out[name]
+		if g == nil {
+			g = &removedName{tags: map[string]formats.RemovedItem{}, manifests: map[[32]byte]bool{}, blobs: map[[32]byte]bool{}}
+			out[name] = g
+		}
+		switch kind {
+		case dirTags:
+			if tail != "" {
+				g.tags[tail] = it
+			}
+		case dirManifests:
+			if d, ok := ParseDigest(tail); ok {
+				g.manifests[d] = true
+			}
+		case dirBlobs:
+			if d, ok := ParseDigest(tail); ok {
+				g.blobs[d] = true
+			}
+		}
+	}
+	for name, g := range out {
+		if g.empty() {
+			delete(out, name)
+		}
+	}
+	return out
+}
+
+// LockRemoval takes the package rows of the names the files at paths belong to, in name order, before the item store deletes the rows
+// of the files: a manifest push takes the package row first and then the rows of the blobs it names (FOR SHARE), so a removal that
+// deleted rows first and locked the package in the hook could wait for a push that waits for it.
+func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
+	if repo.Class != formats.Local {
+		return nil
+	}
+	seen := map[string]bool{}
+	var names []string
+	for _, p := range paths {
+		if name, kind, _, ok := splitLayout(p); ok && kind != dirBlobs && !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if _, _, err := w.EnsureLocked(ctx, repo, name, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// OnItemsRemoved runs in the transaction that removed items of a repository: a raw delete through /files/ or the items API, a retention
+// run, a cleanup and the cascade of the hook itself (R-OLL-005). Ollama sends no DELETE.
+//
+//   - A removed tag item takes its version row with it, and the manifest it named when no other tag names it.
+//   - A removed manifest item takes its tags and its row, and the blobs and the children that no other manifest of the name names. A
+//     manifest that a kept list names as its child keeps its row, which holds the child's blobs.
+//   - A removed blob item is refused while a manifest of the name names it; a child's blob takes the child's row and the blobs no other
+//     manifest names.
+//
+// The hook cascades through [formats.ItemsEvent.Cascade], which runs it again for what it removes. A manifest or a blob that another
+// removal of the same delete takes as well is no reference that refuses. An event with the reason "trash" keeps the rows and cascades
+// nothing, and the refusals apply to it.
+func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	if e.Repo.Class != formats.Local {
+		return nil
+	}
+	groups := groupRemoved(e.Items)
+	if len(groups) == 0 {
+		return nil
+	}
+	st, err := portOf(e.Data)
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(groups))
+	for n := range groups {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if err := onRemoved(ctx, tx, st, e, name, groups[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func onRemoved(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name string, g *removedName) error {
+	// The lock every writer of the name takes first, so that a push and a removal of what it names are ordered. A removal of blobs alone
+	// takes none and creates no package: the blob rows arbitrate (a push holds them FOR SHARE).
+	var pkg formats.PackageRef
+	if len(g.tags) > 0 || len(g.manifests) > 0 {
+		var err error
+		if pkg, _, err = e.Packages.EnsureLocked(ctx, e.Repo, name, name); err != nil {
+			return err
+		}
+	}
+	cascade := &cascader{ctx: ctx, tx: tx, st: st, e: e, name: name, g: g}
+	changed := false
+	tags := make([]string, 0, len(g.tags))
+	for t := range g.tags {
+		tags = append(tags, t)
+	}
+	sort.Strings(tags)
+	for _, t := range tags {
+		it := g.tags[t]
+		if it.Version != 0 {
+			if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, e.Reason != "trash"); err != nil {
+				return err
+			}
+			changed = true
+		}
+		if err := cascade.tagRemoved(it.SHA256); err != nil {
+			return err
+		}
+	}
+	for _, d := range sortedDigests(g.blobs) {
+		if err := cascade.blobRemoved(d); err != nil {
+			return err
+		}
+	}
+	for _, d := range sortedDigests(g.manifests) {
+		if err := cascade.manifestRemoved(d); err != nil {
+			return err
+		}
+		changed = true
+	}
+	if err := cascade.run(); err != nil {
+		return err
+	}
+	if changed {
+		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// cascader decides the removals one event of one name causes and runs them at the end, once.
+type cascader struct {
+	ctx   context.Context
+	tx    formats.Tx
+	st    Store
+	e     formats.ItemsEvent
+	name  string
+	g     *removedName
+	paths []string
+}
+
+func (c *cascader) add(p string) { c.paths = append(c.paths, p) }
+
+func (c *cascader) run() error {
+	if len(c.paths) == 0 {
+		return nil
+	}
+	if c.e.Cascade == nil {
+		return errs.E(errs.Internal, errs.CodeInternal, "This host cannot cascade the removal of a model.")
+	}
+	sort.Strings(c.paths)
+	return c.e.Cascade(c.ctx, slices.Compact(c.paths)...)
+}
+
+// tagRemoved removes the manifest a removed tag named when no other tag of the name names it (R-OLL-005: removing a model's last tag
+// removes the model).
+func (c *cascader) tagRemoved(sha []byte) error {
+	if c.e.Reason == "trash" || len(sha) != 32 {
+		return nil
+	}
+	var d [32]byte
+	copy(d[:], sha)
+	if c.g.manifests[d] {
+		return nil
+	}
+	tags, err := c.st.TagsPointingAt(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
+	if err != nil || len(tags) > 0 {
+		return err
+	}
+	have, err := c.st.ExistingItems(c.ctx, c.tx, c.e.Repo.ID, []string{ManifestPath(c.name, DigestText(d))})
+	if err != nil {
+		return err
+	}
+	if len(have) > 0 {
+		c.add(ManifestPath(c.name, DigestText(d)))
+	}
+	return nil
+}
+
+// holders are the manifests of the name that name the target and that this removal keeps. A manifest the same delete takes in another
+// event or batch (ItemsEvent.InScope) is removed now, in this transaction, so that the transaction leaves no reference to what goes.
+func (c *cascader) holders(target [32]byte) ([][32]byte, error) {
+	refs, err := c.st.ReferencedBy(c.ctx, c.tx, c.e.Repo.ID, c.name, target)
+	if err != nil {
+		return nil, err
+	}
+	var held [][32]byte
+	for _, r := range refs {
+		if c.g.manifests[r] || r == target {
+			continue
+		}
+		if c.e.InScope != nil {
+			in, err := c.e.InScope(c.ctx, ManifestPath(c.name, DigestText(r)))
+			if err != nil {
+				return nil, err
+			}
+			if in {
+				c.add(ManifestPath(c.name, DigestText(r)))
+				continue
+			}
+		}
+		held = append(held, r)
+	}
+	return held, nil
+}
+
+// blobRemoved refuses the removal of a blob a kept manifest names. A blob that is a child of a list has a row of its own: it goes with the
+// blob unless the model's manifest item is stored as well, and takes the blobs no other manifest names.
+func (c *cascader) blobRemoved(d [32]byte) error {
+	held, err := c.holders(d)
+	if err != nil {
+		return err
+	}
+	if len(held) > 0 {
+		return errs.E(errs.Conflict, errs.CodeOllamaReferenced,
+			"The blob "+DigestText(d)+" is named by the manifest "+DigestText(held[0])+" of "+c.name+" and cannot be deleted.")
+	}
+	if c.e.Reason == "trash" {
+		return nil
+	}
+	has, err := c.st.HasManifest(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
+	if err != nil || !has {
+		return err
+	}
+	if c.g.manifests[d] {
+		return nil // the manifest item goes in this event and takes the row
+	}
+	stored, err := c.st.ExistingItems(c.ctx, c.tx, c.e.Repo.ID, []string{ManifestPath(c.name, DigestText(d))})
+	if err != nil || len(stored) > 0 {
+		return err
+	}
+	return c.dropRow(d)
+}
+
+// manifestRemoved takes the tags of a removed manifest and, unless a kept list names it as a child whose blob is stored, its row and what
+// only it names.
+func (c *cascader) manifestRemoved(d [32]byte) error {
+	if c.e.Reason == "trash" {
+		return nil // the rows stay while the item is in the trash, and so do the tags and the blobs
+	}
+	tags, err := c.st.TagsPointingAt(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
+	if err != nil {
+		return err
+	}
+	for _, t := range tags {
+		c.add(TagPath(c.name, t))
+	}
+	held, err := c.holders(d)
+	if err != nil {
+		return err
+	}
+	if len(held) > 0 && !c.g.blobs[d] {
+		blob, err := c.st.ExistingItems(c.ctx, c.tx, c.e.Repo.ID, []string{BlobPath(c.name, DigestText(d))})
+		if err != nil {
+			return err
+		}
+		if len(blob) > 0 {
+			return nil
+		}
+	}
+	return c.dropRow(d)
+}
+
+// dropRow removes a manifest's row and cascades to the blobs and the children it named that no kept manifest of the name names.
+func (c *cascader) dropRow(d [32]byte) error {
+	refs, err := c.st.References(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
+	if err != nil {
+		return err
+	}
+	if err := c.st.RemoveManifest(c.ctx, c.tx, c.e.Repo.ID, c.name, d); err != nil {
+		return err
+	}
+	for _, r := range refs {
+		if c.g.blobs[r.Target] {
+			continue
+		}
+		held, err := c.holders(r.Target)
+		if err != nil {
+			return err
+		}
+		if len(held) == 0 {
+			c.add(BlobPath(c.name, DigestText(r.Target)))
+		}
+	}
+	return nil
+}
+
+func sortedDigests(m map[[32]byte]bool) [][32]byte {
+	out := make([][32]byte, 0, len(m))
+	for d := range m {
+		out = append(out, d)
+	}
+	slices.SortFunc(out, func(a, b [32]byte) int { return strings.Compare(string(a[:]), string(b[:])) })
+	return out
+}

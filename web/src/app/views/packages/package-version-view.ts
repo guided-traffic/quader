@@ -159,6 +159,7 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   clamav: false,
   terraform: false,
   huggingface: false,
+  ollama: false,
 };
 /** How many dependencies of a version the read asks about; a name past the bound stays text. */
 const MAX_DEPENDENCY_LOOKUPS = 60;
@@ -591,6 +592,7 @@ export class PackageVersionView {
       case 'clamav':
       case 'terraform':
       case 'huggingface':
+      case 'ollama':
         return [];
       default:
         unnamedFormat(f);
@@ -639,6 +641,7 @@ export class PackageVersionView {
       case 'generic':
       case 'clamav':
       case 'huggingface':
+      case 'ollama':
         return [];
       default:
         unnamedFormat(f);

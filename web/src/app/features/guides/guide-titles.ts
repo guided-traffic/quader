@@ -113,6 +113,12 @@ function guideTitles(): Readonly<Record<string, string>> {
     'huggingface.authenticate': $localize`:@@guide.title.huggingface.authenticate:Sign the clients in`,
     'huggingface.install': $localize`:@@guide.title.huggingface.install:Download a model`,
     'huggingface.troubleshooting': $localize`:@@guide.title.huggingface.troubleshooting:Troubleshooting`,
+    // ollama
+    'ollama.what': $localize`:@@guide.title.ollama.what:What this repository is`,
+    'ollama.configure': $localize`:@@guide.title.ollama.configure:Name the registry's host in a model's name`,
+    'ollama.authenticate': $localize`:@@guide.title.ollama.authenticate:Sign in with Ollama`,
+    'ollama.install': $localize`:@@guide.title.ollama.install:Pull a model`,
+    'ollama.troubleshooting': $localize`:@@guide.title.ollama.troubleshooting:Troubleshooting`,
   };
 }
 

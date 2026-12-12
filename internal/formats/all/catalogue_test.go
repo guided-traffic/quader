@@ -28,6 +28,7 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"terraform": {built: true},
 		// A lookup by model ID and the Hub's search; a model ID names its organization at once (R-HF-002).
 		"huggingface": {search: "search", built: true},
+		"ollama":      nil, // no class remote yet: the lookup joins with it (formats/ollama.md R-OLL-016)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

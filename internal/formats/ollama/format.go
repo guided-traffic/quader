@@ -1,0 +1,245 @@
+// Package ollama is the format of Ollama's model registries (formats/ollama.md R-OLL-001 to R-OLL-021): the registry API below
+// /v2/ that `ollama pull` and `ollama push` speak, its names of a namespace and a model compared without case, the manifests of a model
+// and of a model list with Ollama's own layer types, and the uploads of its two push paths. It is a format of its own on the platform's
+// registry services (Q-OLL-1, ADR-380): the upload sessions, the item store, the authorization and the dispatcher are the core's, and the
+// reader of its manifests is its own (manifest.go), so that it imports no code of the OCI format.
+//
+//	ollama push ─▶ POST <name>/blobs/uploads/[?digest=|?mount=]  ─▶ a session (202), a held blob or a mount (201)
+//	               PATCH <session> (Content-Range: a-b) …         ─▶ the parts, in the order of the session
+//	               PUT <session>?digest=                          ─▶ the blob <name>/_blobs/<digest>
+//	               PUT <name>/manifests/<tag>                     ─▶ the manifest, the tag, the version and the rows
+//	ollama pull ─▶ GET <name>/manifests/<tag>, HEAD/GET <name>/blobs/<digest>
+//
+// A client reaches a repository through a host bound to it (Q-OLL-2); the path /api/ollama/<project>/<key>/v2/ serves the same routes
+// to tools and tests. This package holds the local class; the remote and the virtual class join with their adapters.
+package ollama
+
+import (
+	"context"
+	"net/http"
+	"reflect"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// ID is the format name.
+const ID formats.ID = "ollama"
+
+// Layout is the name of the format's one layout (R-OLL-005).
+const Layout = "ollama"
+
+// ClientOllama is the format's one client: the Ollama server, which `ollama pull`, `ollama push` and every program that asks it to
+// pull drive.
+const ClientOllama = "ollama"
+
+// Format implements formats.Format for Ollama.
+type Format struct {
+	formats.Base
+	routes []formats.Route
+}
+
+var _ formats.Format = (*Format)(nil)
+
+// New creates the format.
+func New() *Format {
+	f := &Format{}
+	f.routes = f.buildRoutes()
+	return f
+}
+
+// Descriptor returns the catalog entry of R-OLL-001. The class local alone for now: the remote class brings the presets, the artifact
+// limit of a new remote and the download unit, which the catalog refuses on a format without it; the virtual class its adapter.
+func (f *Format) Descriptor() formats.Descriptor {
+	return formats.Descriptor{
+		Facts: catalog.Facts{
+			ID:               ID,
+			DisplayName:      "Ollama",
+			Classes:          []formats.Class{formats.Local},
+			Layout:           Layout,
+			ProtocolBasePath: "/api/ollama/{project}/{key}/",
+			PatternSubject:   formats.SubjectName,
+			PackageNames:     true,
+			// A name is "<namespace>/<model>": the namespace has a page of its own (R-UI-220), as `library` or an organization does.
+			Namespaces:    &catalog.NamespaceRule{Kind: catalog.NamespaceNamespace, Separator: "/"},
+			PinsAndClaims: true,
+			// Names and tags are stored folded and digests are lower-case hex: every canonical path is lower case (R-OLL-002).
+			LowerCasePaths: true,
+			// Writes pass the ownership check with the name as the package (R-OLL-009).
+			OwnershipDefault: catalog.OwnershipEnforce,
+			// Ollama prints the registry's error list as it came (R-OLL-003); a Bastion answers in the same shape.
+			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeDistribution, ReplayHeaders: []string{"Docker-Content-Digest"}},
+		},
+		ContractVersion: formats.ContractVersion,
+		Names:           names{},
+		Clients:         []formats.Client{{ID: ClientOllama, DisplayName: "Ollama"}},
+		PropertyPrefix:  "ollama.",
+		// A pull fetches a tag's manifest by its tag (R-API-079); its blobs are no fetch of the version.
+		VersionFetch:     formats.FetchDocument,
+		MaxDocumentBytes: MaxManifestBytes,
+		// A manifest is read within 4 MiB, 32 levels of nesting and 100,000 JSON values (R-OLL-004).
+		Limits:   untrusted.Limits{JSONDepth: maxDepth, JSONMembers: maxValues},
+		DataPort: reflect.TypeFor[Store](),
+	}
+}
+
+// Routes returns the endpoint map of R-OLL-003.
+func (f *Format) Routes() []formats.Route { return f.routes }
+
+// Match resolves a method and the escaped repository-relative path to one route.
+func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Params, error) {
+	return formats.MatchRoutes(f.routes, method, escapedPath)
+}
+
+// Signatures declares that the format has none (R-SIG-002): Ollama checks no signature of a model, and a manifest names its blobs by
+// digest.
+func (f *Format) Signatures() formats.SignatureAdapter {
+	return formats.NoSignatures(
+		"Ollama has no signature of a model and checks none; a manifest names its config and layers by their SHA-256.",
+		"A model is the pusher's or the upstream's content as its manifest names it; Quader attests none of it.",
+	)
+}
+
+// The route parameters.
+const (
+	paramName      = "name"
+	paramReference = "reference"
+	paramDigest    = "digest"
+	paramSession   = "session"
+)
+
+// The words of the protocol path after a name (R-OLL-003).
+const (
+	wordManifests = "manifests"
+	wordBlobs     = "blobs"
+	wordUploads   = "uploads"
+)
+
+// The names of the routes: "ollama.<resource>.<operation>".
+const (
+	routeManifestGetTag = "ollama.manifest.get.tag"
+	routeManifestGetDgs = "ollama.manifest.get.digest"
+	routeManifestPut    = "ollama.manifest.put"
+	routeBlobGet        = "ollama.blob.get"
+	routeUploadStart    = "ollama.upload.start"
+	routeUploadPatch    = "ollama.upload.patch"
+	routeUploadPut      = "ollama.upload.put"
+)
+
+// apiRoot is the segment every route lies below: the registry API's root is fixed at /v2/ (R-OLL-001), by path below the protocol base
+// path and on a bound host from the host's root.
+const apiRoot = "v2"
+
+// segments splits an escaped repository-relative path, as received, below v2/: a name is exactly two segments, so a path is
+// "v2/<ns>/<model>/<word>" and one or two more, and segs starts at the namespace. Nothing is decoded: a '%' is no character of a
+// name, a tag, a digest or a session, so a path that holds one matches no route. A trailing slash is reported apart (the upload start is "<name>/blobs/uploads/").
+func segments(escaped string) (segs []string, trailing bool) {
+	p, ok := strings.CutPrefix(strings.TrimPrefix(escaped, "/"), apiRoot+"/")
+	if !ok {
+		return nil, false
+	}
+	p, trailing = strings.CutSuffix(p, "/")
+	if p == "" {
+		return nil, false
+	}
+	segs = strings.Split(p, "/")
+	for _, s := range segs {
+		if s == "" || strings.Contains(s, "%") {
+			return nil, false
+		}
+	}
+	return segs, trailing
+}
+
+// matchLast matches "<ns>/<model>/<word>/<last>" and names the last segment param.
+func matchLast(word, param string) func(string) (formats.Params, bool) {
+	return func(escaped string) (formats.Params, bool) {
+		segs, trailing := segments(escaped)
+		if len(segs) != 4 || trailing || segs[2] != word {
+			return nil, false
+		}
+		return formats.Params{paramName: segs[0] + "/" + segs[1], param: segs[3]}, true
+	}
+}
+
+// matchManifestBy splits the pull of a manifest by its reference: a tag holds no ':', a digest always does, so the split is by syntax.
+// The two have different path kinds: a tag is metadata, a manifest by digest immutable content (R-OLL-005).
+func matchManifestBy(digest bool) func(string) (formats.Params, bool) {
+	return func(escaped string) (formats.Params, bool) {
+		p, ok := matchLast(wordManifests, paramReference)(escaped)
+		if !ok || strings.Contains(p[paramReference], ":") != digest {
+			return nil, false
+		}
+		return p, true
+	}
+}
+
+// matchUploadStart matches "<ns>/<model>/blobs/uploads/", with the trailing slash Ollama sends.
+func matchUploadStart(escaped string) (formats.Params, bool) {
+	segs, trailing := segments(escaped)
+	if len(segs) != 4 || !trailing || segs[2] != wordBlobs || segs[3] != wordUploads {
+		return nil, false
+	}
+	return formats.Params{paramName: segs[0] + "/" + segs[1]}, true
+}
+
+// matchUploadSession matches "<ns>/<model>/blobs/uploads/<session>".
+func matchUploadSession(escaped string) (formats.Params, bool) {
+	segs, trailing := segments(escaped)
+	if len(segs) != 5 || trailing || segs[2] != wordBlobs || segs[3] != wordUploads {
+		return nil, false
+	}
+	return formats.Params{paramName: segs[0] + "/" + segs[1], paramSession: segs[4]}, true
+}
+
+// buildRoutes is the endpoint map of R-OLL-003. There is no tags list, no catalog, no referrers and no DELETE: Ollama sends none, and
+// every other path answers 404 NAME_UNKNOWN from the dispatcher. A HEAD reaches the GET route of its path.
+func (f *Format) buildRoutes() []formats.Route {
+	const (
+		read    = formats.ActionRead
+		deploy  = formats.ActionDeploy
+		dgst    = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+		session = "0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11"
+	)
+	route := func(name, method, tmpl string, kind formats.RouteKind, action formats.Action,
+		match func(string) (formats.Params, bool), examples []string, h formats.HandlerFunc,
+	) formats.Route {
+		return formats.Route{
+			Name: name, Method: method, Template: tmpl, Examples: examples, Action: action, Kind: kind,
+			Match: match, Handler: named(h), PackageParam: paramName,
+		}
+	}
+	return []formats.Route{
+		route(routeManifestGetTag, http.MethodGet, "/v2/{namespace}/{model}/manifests/{tag}", formats.Metadata, read,
+			matchManifestBy(false), []string{"v2/library/llama3.2/manifests/3b", "v2/team/model/manifests/latest"}, f.handleManifestGet),
+		route(routeManifestGetDgs, http.MethodGet, "/v2/{namespace}/{model}/manifests/{digest}", formats.Download, read,
+			matchManifestBy(true), []string{"v2/library/llama3.2/manifests/" + dgst}, f.handleManifestGet),
+		route(routeManifestPut, http.MethodPut, "/v2/{namespace}/{model}/manifests/{reference}", formats.Upload, deploy,
+			matchLast(wordManifests, paramReference), []string{"v2/team/model/manifests/1b", "v2/team/model/manifests/" + dgst}, f.handleManifestPut),
+		route(routeBlobGet, http.MethodGet, "/v2/{namespace}/{model}/blobs/{digest}", formats.Download, read,
+			matchLast(wordBlobs, paramDigest), []string{"v2/library/llama3.2/blobs/" + dgst}, f.handleBlobGet),
+		route(routeUploadStart, http.MethodPost, "/v2/{namespace}/{model}/blobs/uploads/", formats.Upload, deploy,
+			matchUploadStart, []string{"v2/team/model/blobs/uploads/"}, f.handleUploadStart),
+		route(routeUploadPatch, http.MethodPatch, "/v2/{namespace}/{model}/blobs/uploads/{session}", formats.Upload, deploy,
+			matchUploadSession, []string{"v2/team/model/blobs/uploads/" + session}, f.handleUploadPatch),
+		route(routeUploadPut, http.MethodPut, "/v2/{namespace}/{model}/blobs/uploads/{session}", formats.Upload, deploy,
+			matchUploadSession, []string{"v2/team/model/blobs/uploads/" + session}, f.handleUploadPut),
+	}
+}
+
+// named folds the name of the path before the handler runs (R-OLL-002, Q-OLL-3): the handlers decide and store on the name in lower
+// case, and keep the spelling of the request as the parameter "spelling" (a remote asks its upstream as the client wrote it). A name
+// outside the grammar names no model: 404 NAME_UNKNOWN.
+func named(h formats.HandlerFunc) formats.HandlerFunc {
+	return func(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+		spelled := rq.Params.Get(paramName)
+		name, ok := FoldName(spelled)
+		if !ok {
+			return errNameUnknown()
+		}
+		rq.Params[paramName], rq.Params["spelling"] = name, spelled
+		return h(ctx, rq, w)
+	}
+}

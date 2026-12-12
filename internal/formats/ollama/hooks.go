@@ -1,0 +1,202 @@
+package ollama
+
+import (
+	"context"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
+)
+
+// OnCommit runs in the transaction that wrote an item (R-OLL-005, R-OLL-009).
+//
+// The tag item of a push by tag is its lead: it creates the package row of the name, claims the name, creates the version of the tag (or
+// leaves the version of a tag that moved where it is) and raises the revision. The manifest item, the companion of that push or the lead
+// of a push by digest, records the manifest and what it names, and for a list each child's row with the child's own references
+// (Q-OLL-8). Everything the push wrote commits together, so a tag item and a version row that disagree cannot be seen.
+//
+// A blob is a plain item: an upload or a mount writes no row here, and an item under _blobs whose content is not the digest its name
+// says is refused. A manifest or a tag that reaches the repository any other way is refused: the only door is the registry protocol.
+func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	switch p := c.Payload.(type) {
+	case *tagCommit:
+		return f.commitTagItem(ctx, tx, c, p.pushed)
+	case *manifestCommit:
+		return f.commitManifestItem(ctx, tx, c, p.pushed)
+	}
+	if _, kind, tail, ok := splitLayout(c.Path.Path); ok && kind == dirBlobs {
+		d := c.Digests.SHA256
+		if len(d) != 32 || !ValidDigest(tail) || digestOf(d) != tail {
+			return errs.E(errs.Conflict, errs.CodeConflict, "The content of a blob is not the content its digest names.")
+		}
+		return nil
+	}
+	return errs.E(errs.Conflict, errs.CodeConflict, "A repository of the format ollama takes models and tags only through the registry protocol below v2/.")
+}
+
+// retryShadow is the answer to a push that turned out to be the first of its name after the shadowing check was skipped: the last
+// version of the name went away between the check and the commit (R-REPO-048).
+func retryShadow(name string) error {
+	return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+		name+" lost its last version while this push ran; try again.", errs.WithRetryAfter(time.Second))
+}
+
+func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *pushed) error {
+	// The package row lock first: the version, the claim and the reference check read only after it, so a push racing a removal of the
+	// same tag sees the version or its absence, never neither.
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, p.name, p.name)
+	if err != nil {
+		return err
+	}
+	if p.linked {
+		// The tag is linked to a manifest that was stored when the push began: it must still be, on a row held until this transaction
+		// ends, or the tag would name a manifest that is gone (the push then commits the manifest with the tag).
+		st, err := portOf(c.Data)
+		if err != nil {
+			return err
+		}
+		have, err := st.ExistingItems(ctx, tx, c.Repo.ID, []string{ManifestPath(p.name, p.m.Digest)})
+		if err != nil {
+			return err
+		}
+		if len(have) == 0 {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The manifest the tag is linked to is not stored any more.")
+		}
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	first := len(live) == 0
+	if first && p.shadowSkipped {
+		return retryShadow(p.name)
+	}
+	var existing *formats.VersionRow
+	for i := range live {
+		if live[i].Version == p.tag {
+			existing = &live[i]
+		}
+	}
+	if existing != nil && !c.Replaced && existing.LeadItem != c.Item.ID {
+		// A version whose tag item is gone is replaced by the one of this push.
+		if err := c.Packages.TrashOrDeleteVersion(ctx, existing.ID, true); err != nil {
+			return err
+		}
+		existing = nil
+	}
+	// A tag that moved is a change by an owner or a writer and never a claim; a new tag publishes a version.
+	target := formats.Target{Package: p.name, Version: p.tag, Path: TagPath(p.name, p.tag), Actions: []formats.Action{formats.ActionDeploy}}
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: existing == nil, FirstVersion: first}); err != nil {
+		return err
+	}
+	if existing == nil {
+		var claim string
+		if first {
+			res, err := c.Packages.AutoClaim(ctx, p.name)
+			if err != nil {
+				return err
+			}
+			claim = res.String()
+		}
+		if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+			Version: p.tag, DisplayVersion: p.tag, LeadItem: &c.Item, CreatedBy: c.Actor,
+		}); err != nil {
+			return err
+		}
+		if err := recordPublished(ctx, tx, c, p, p.tag, claim, first); err != nil {
+			return err
+		}
+	}
+	_, _, err = c.Packages.BumpRevision(ctx, pkg)
+	return err
+}
+
+func (f *Format) commitManifestItem(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *pushed) error {
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, p.name, p.name)
+	if err != nil {
+		return err
+	}
+	if c.Lead.ID == 0 {
+		// A push by digest: this item is the lead, so the name is claimed here. A manifest by digest is no version: only a tag is.
+		live, err := c.Packages.Versions(ctx, pkg)
+		if err != nil {
+			return err
+		}
+		first := len(live) == 0
+		if first && p.shadowSkipped {
+			return retryShadow(p.name)
+		}
+		if err := c.Packages.Claim(ctx, formats.Target{Package: p.name, Path: ManifestPath(p.name, p.m.Digest), Actions: []formats.Action{formats.ActionDeploy}},
+			formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+			return err
+		}
+		if first {
+			if _, err := c.Packages.AutoClaim(ctx, p.name); err != nil {
+				return err
+			}
+		}
+	}
+	// The references again, on rows held against a removal: a blob or a child cannot go between the check and the row.
+	if err := checkReferences(ctx, st, tx, c.Repo.ID, p.name, p.m, p.children); err != nil {
+		return err
+	}
+	// A child's row first: the list's references name it, and its own references hold its blobs (Q-OLL-8).
+	for _, child := range p.children {
+		if err := st.PutManifest(ctx, tx, manifestInput(c.Repo.ID, p.name, child)); err != nil {
+			return err
+		}
+	}
+	if err := st.PutManifest(ctx, tx, manifestInput(c.Repo.ID, p.name, p.m)); err != nil {
+		return err
+	}
+	_, _, err = c.Packages.BumpRevision(ctx, pkg)
+	return err
+}
+
+// manifestInput is the row of a parsed manifest and what it names: a model's config and layers as blob, a list's children as child with
+// the runner and the format the list names.
+func manifestInput(repoID int64, name string, m *Manifest) rows.ManifestInput {
+	in := rows.ManifestInput{Manifest: rows.Manifest{
+		RepoID: repoID, Name: name, Digest: m.Sum, MediaType: m.MediaType, Size: m.Size, ContentSize: m.ContentSize(),
+	}}
+	if m.IsList() {
+		seen := map[[32]byte]bool{}
+		for _, c := range m.Children {
+			if seen[c.Sum] {
+				continue
+			}
+			seen[c.Sum] = true
+			in.References = append(in.References, rows.Reference{Target: c.Sum, Kind: rows.KindChild, Runner: c.Runner, Format: c.Format})
+		}
+		return in
+	}
+	for _, d := range m.Blobs() {
+		in.References = append(in.References, rows.Reference{Target: d.Sum, Kind: rows.KindBlob})
+	}
+	return in
+}
+
+// recordPublished records package.published of a version the push gave the name (a new tag), with the outcome of the name's auto claim
+// and, for its first version, of the shadowing check (R-REPO-048), as every format's publish carries them.
+func recordPublished(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *pushed, version, claim string, first bool) error {
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	in := rows.Published{
+		RepoKey: c.Repo.Name.String(), Name: p.name, Version: version, Path: c.Path.Path, Size: c.Size, Actor: c.Actor, Claim: claim,
+	}
+	copy(in.SHA256[:], c.Digests.SHA256)
+	if first {
+		in.ShadowUndetermined = p.shadow.Undetermined
+		for _, x := range p.shadow.Shadowed {
+			in.Shadowed = append(in.Shadowed, rows.ShadowPair{Virtual: x.Virtual, Remote: x.Remote})
+		}
+	}
+	return st.RecordPublished(ctx, tx, in)
+}

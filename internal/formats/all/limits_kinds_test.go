@@ -135,6 +135,16 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"terraform.mirror.version":    formats.Metadata,
 			"terraform.mirror.archive":    formats.Download,
 		},
+		// A manifest by tag is the document a tag names; by digest it is immutable content, as a blob is (formats/ollama.md R-OLL-003).
+		"ollama": {
+			"ollama.manifest.get.tag":    formats.Metadata,
+			"ollama.manifest.get.digest": formats.Download,
+			"ollama.manifest.put":        formats.Upload,
+			"ollama.blob.get":            formats.Download,
+			"ollama.upload.start":        formats.Upload,
+			"ollama.upload.patch":        formats.Upload,
+			"ollama.upload.put":          formats.Upload,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

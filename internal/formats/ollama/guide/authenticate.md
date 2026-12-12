@@ -1,0 +1,1 @@
+Ollama signs its requests with its own key, which it keeps in `~/.ollama/id_ed25519`. Register the public key, `~/.ollama/id_ed25519.pub`, in your user settings, and Quader treats the signed requests as yours. A repository open to anonymous readers needs no key to pull.

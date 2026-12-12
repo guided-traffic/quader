@@ -14636,10 +14636,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-16 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+19 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 16 questions</summary>
+<summary>Q-OLL: 19 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14659,6 +14659,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-14](spec/formats/ollama.md#q-oll-14--a-models-facts-are-read-from-its-config-and-text-layers-when-shown) | A model's facts are read from its config and text layers when shown | Decided by the development agent on 2026-12-11 | (a) Read from the blob store when the page is shown, bounded | — |
 | [Q-OLL-15](spec/formats/ollama.md#q-oll-15--the-e2e-set-ollama-pull-ollama-cp-and-ollama-push-through-a-proxy-no-ollama-run) | The e2e set: `ollama pull`, `ollama cp` and `ollama push`, through a proxy, no `ollama run` | Decided by the development agent on 2026-12-11 | (a) Pull through a remote, `cp` and push to a local repository, pull of it through a virtual repository; the server with `HTTPS_PROXY` to a CONNECT proxy of the test upstream | — |
 | [Q-OLL-16](spec/formats/ollama.md#q-oll-16--the-client-image-carries-the-releases-ollama-binary-alone) | The client image carries the release's `ollama` binary alone | Decided by the development agent on 2026-12-11 | (a); the builder measures (b) and takes it if its cache miss is cheaper. | — |
+| [Q-OLL-17](spec/formats/ollama.md#q-oll-17--a-tag-is-no-ranked-version-a-models-tags-are-listed-by-their-push) | A tag is no ranked version: a model's tags are listed by their push | Decided by the development agent on 2026-12-12, building OL-1 | (a) Every tag an unranked string: `Compare` by bytes, the sort key of an unranked version, no pre-release; the lists newest push first | — |
+| [Q-OLL-18](spec/formats/ollama.md#q-oll-18--the-classes-join-with-the-packages-that-build-them) | The classes join with the packages that build them | Decided by the development agent on 2026-12-12, building OL-1 | (a) OL-1 declares `local`; OL-3 adds `remote` with its presets, its limit and its download unit, OL-4 `virtual` | — |
+| [Q-OLL-19](spec/formats/ollama.md#q-oll-19--a-blob-that-a-kept-manifest-names-is-not-removed) | A blob that a kept manifest names is not removed | Decided by the development agent on 2026-12-12, building OL-1 | (a) The removal of such a blob is refused with 409 `DENIED`, naming the manifest; a manifest's removal cascades to the blobs and children no other manifest of the name names | — |
 
 </details>
 

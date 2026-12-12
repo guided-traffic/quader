@@ -28,6 +28,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"terraform": nil,
 		// a model's files declare no runtime a vulnerability record names: config.json names a library, not a version of it
 		"huggingface": nil,
+		// a model's config names a family and a format, never a runtime's version
+		"ollama": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

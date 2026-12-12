@@ -1,0 +1,58 @@
+// Package rows holds the values that cross the Ollama format's data port (formats/ollama.md R-OLL-005): the format
+// (internal/formats/ollama) and its data port (internal/formatdata/ollama) both import it, and it imports nothing of either. It is a leaf.
+package rows
+
+// The kinds of a reference (the column ollama_references.kind).
+const (
+	// KindBlob is a config or a layer of a model.
+	KindBlob = "blob"
+	// KindChild is a child of a model list, a model the client fetches as a blob of the name (Q-OLL-8).
+	KindChild = "child"
+)
+
+// Manifest is a row of ollama_manifests.
+type Manifest struct {
+	RepoID int64
+	Name   string
+	// Digest is the manifest item's SHA-256.
+	Digest    [32]byte
+	MediaType string
+	Size      int64
+	// ContentSize is the sum of a model's config and layers, 0 for a list.
+	ContentSize int64
+}
+
+// Reference is a row of ollama_references: what a manifest names.
+type Reference struct {
+	Target [32]byte
+	Kind   string
+	// Runner and Format are a child's, as the list names them; empty for a blob.
+	Runner, Format string
+}
+
+// ManifestInput is a manifest's row with the references it names.
+type ManifestInput struct {
+	Manifest
+	References []Reference
+}
+
+// Published is the event package.published of a push that gave a name a version (R-OLL-009, R-OCI-034's rule): the tag, the tag's
+// item, the auto claim's outcome and the shadowing check's for the name's first version.
+type Published struct {
+	RepoKey string
+	Name    string
+	Version string
+	Path    string
+	SHA256  [32]byte
+	Size    int64
+	Actor   string
+	// Claim is the outcome of the name's auto claim, "" when the version is not the first.
+	Claim string
+	// ShadowUndetermined says that the shadowing check of the first version could not determine its answer; Shadowed are the pairs of a
+	// virtual repository and its remote member whose name the version shadows (R-REPO-048).
+	ShadowUndetermined bool
+	Shadowed           []ShadowPair
+}
+
+// ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
+type ShadowPair struct{ Virtual, Remote string }

@@ -1,0 +1,273 @@
+// Package ollama is the data port of the ollama format (Q-ARCH-193, formats/ollama.md R-OLL-005, R-OLL-009): the statements on
+// ollama_manifests and ollama_references (internal/meta/postgres/queries/ollama.sql, migration 00240) behind the Store interface that
+// internal/formats/ollama declares, and the event package.published of a push. The format runs no SQL; this package holds it, and the
+// composition root binds one value per replica. The values that cross it are those of internal/formats/ollama/rows, a leaf.
+package ollama
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/ollama/rows"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// The tables of migration 00240 are data (R-BAK-004): a restore brings back the rows of the stored manifests with their items, so that a
+// removal after it knows what each manifest names.
+func init() {
+	for _, t := range []string{"ollama_manifests", "ollama_references"} {
+		tables.Register(t, tables.Data, tables.Options{})
+	}
+}
+
+// Options configure [New].
+type Options struct {
+	// DB reads outside a transaction.
+	DB meta.Runner
+	// Recorder records package.published in the transaction of a push; nil records none.
+	Recorder audit.Recorder
+	// Source describes the request of an event; Actor its principal.
+	Source func(ctx context.Context) audit.Source
+	Actor  func(ctx context.Context) audit.Actor
+}
+
+// Store implements the data port of the format.
+type Store struct{ o Options }
+
+// New creates the store.
+func New(o Options) (*Store, error) {
+	if o.DB == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "ollama: the data port needs a database")
+	}
+	return &Store{o: o}, nil
+}
+
+var errForeignTx = errors.New("ollama: the transaction is not one of internal/meta/postgres")
+
+func txQueries(tx meta.Tx) (*q.Queries, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return nil, errForeignTx
+	}
+	return q.New(ptx), nil
+}
+
+// read runs fn in tx when there is one and in a short transaction of its own otherwise.
+func (s *Store) read(ctx context.Context, tx meta.Tx, fn func(qs *q.Queries) error) error {
+	run := func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return fn(qs)
+	}
+	if tx != nil {
+		return run(tx)
+	}
+	return s.o.DB.InTx(ctx, run)
+}
+
+// ExistingItems implements the port: in a transaction the rows are held FOR SHARE until it ends.
+func (s *Store) ExistingItems(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string]int64, error) {
+	out := map[string]int64{}
+	if len(paths) == 0 {
+		return out, nil
+	}
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		if tx != nil {
+			rs, err := qs.OllamaLockExistingItems(ctx, q.OllamaLockExistingItemsParams{RepoID: repoID, Paths: paths})
+			for _, r := range rs {
+				out[r.Path] = r.Size.Int64
+			}
+			return err
+		}
+		rs, err := qs.OllamaExistingItems(ctx, q.OllamaExistingItemsParams{RepoID: repoID, Paths: paths})
+		for _, r := range rs {
+			out[r.Path] = r.Size.Int64
+		}
+		return err
+	})
+	return out, err
+}
+
+// reference is one element of the JSON array OllamaPutReferences reads.
+type reference struct {
+	Target string `json:"target"`
+	Kind   string `json:"kind"`
+	Runner string `json:"runner,omitempty"`
+	Format string `json:"format,omitempty"`
+}
+
+// PutManifest implements the port: the manifest's row and its references; a row that exists stays as it is.
+func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInput) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	if err := qs.OllamaPutManifest(ctx, q.OllamaPutManifestParams{
+		RepoID: in.RepoID, Name: in.Name, Digest: in.Digest[:], MediaType: in.MediaType, Size: in.Size, ContentSize: in.ContentSize,
+	}); err != nil {
+		return err
+	}
+	if len(in.References) == 0 {
+		return nil
+	}
+	refs := make([]reference, len(in.References))
+	for i, r := range in.References {
+		refs[i] = reference{Target: hex.EncodeToString(r.Target[:]), Kind: r.Kind, Runner: r.Runner, Format: r.Format}
+	}
+	raw, err := json.Marshal(refs)
+	if err != nil {
+		return err
+	}
+	return qs.OllamaPutReferences(ctx, q.OllamaPutReferencesParams{RepoID: in.RepoID, Name: in.Name, Manifest: in.Digest[:], Refs: raw})
+}
+
+// HasManifest implements the port.
+func (s *Store) HasManifest(ctx context.Context, tx meta.Tx, repoID int64, name string, digest [32]byte) (found bool, err error) {
+	err = s.read(ctx, tx, func(qs *q.Queries) error {
+		found, err = qs.OllamaHasManifest(ctx, q.OllamaHasManifestParams{RepoID: repoID, Name: name, Digest: digest[:]})
+		return err
+	})
+	return found, err
+}
+
+// References implements the port.
+func (s *Store) References(ctx context.Context, tx meta.Tx, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error) {
+	var out []rows.Reference
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.OllamaReferences(ctx, q.OllamaReferencesParams{RepoID: repoID, Name: name, Manifest: manifest[:]})
+		for _, r := range rs {
+			ref := rows.Reference{Kind: r.Kind, Runner: r.Runner, Format: r.Format}
+			copy(ref.Target[:], r.Target)
+			out = append(out, ref)
+		}
+		return err
+	})
+	return out, err
+}
+
+// ReferencedBy implements the port.
+func (s *Store) ReferencedBy(ctx context.Context, tx meta.Tx, repoID int64, name string, target [32]byte) ([][32]byte, error) {
+	var out [][32]byte
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.OllamaReferencedBy(ctx, q.OllamaReferencedByParams{RepoID: repoID, Name: name, Target: target[:]})
+		out = digests(rs)
+		return err
+	})
+	return out, err
+}
+
+// TagsPointingAt implements the port: the tags of the name whose item holds the manifest.
+func (s *Store) TagsPointingAt(ctx context.Context, tx meta.Tx, repoID int64, name string, digest [32]byte) ([]string, error) {
+	parent := name + "/_tags"
+	var out []string
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		paths, err := qs.OllamaTagsPointingAt(ctx, q.OllamaTagsPointingAtParams{RepoID: repoID, Parent: parent, Digest: digest[:]})
+		for _, p := range paths {
+			if len(p) > len(parent)+1 {
+				out = append(out, p[len(parent)+1:])
+			}
+		}
+		return err
+	})
+	return out, err
+}
+
+// RemoveManifest implements the port: the row and, by the foreign key, its references.
+func (s *Store) RemoveManifest(ctx context.Context, tx meta.Tx, repoID int64, name string, digest [32]byte) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	return qs.OllamaRemoveManifest(ctx, q.OllamaRemoveManifestParams{RepoID: repoID, Name: name, Digest: digest[:]})
+}
+
+// StoredTags implements the port.
+func (s *Store) StoredTags(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
+	var out []string
+	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.OllamaStoredTags(ctx, q.OllamaStoredTagsParams{RepoID: repoID, Name: name, MaxRows: int32(min(limit, 1<<20))}) //nolint:gosec // bounded by the min
+		return err
+	})
+	return out, err
+}
+
+// RecordPublished writes package.published of a tag a name was given, with the guards of a first version (audit.PublishGuards: the auto
+// claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote member's
+// name on the strength of manage (R-REPO-048), in the transaction of the push.
+func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
+	if s.o.Recorder == nil {
+		return nil
+	}
+	details := map[string]any{
+		"package": in.Name, "version": in.Version,
+		"files": []map[string]any{{"path": in.Path, "sha256": hex.EncodeToString(in.SHA256[:]), "size": in.Size}},
+		// The model is the unit its files' events name, so that the audit log shows the push as one row (R-OPS-056).
+		"format": "ollama", "unit": in.Name,
+	}
+	audit.PublishGuards(details, in.Claim, in.ShadowUndetermined)
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return err
+	}
+	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackagePublished, in.RepoKey, in.Name, in.Actor, raw)); err != nil {
+		return err
+	}
+	if len(in.Shadowed) == 0 {
+		return nil
+	}
+	exposure := make([]map[string]string, len(in.Shadowed))
+	for i, p := range in.Shadowed {
+		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
+	}
+	raw, err = json.Marshal(map[string]any{"package": in.Name, "exposure": exposure})
+	if err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in.RepoKey, in.Name, in.Actor, raw))
+}
+
+func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details []byte) audit.Event {
+	ev := audit.Event{
+		Type: typ, Outcome: audit.Success,
+		Subject:    audit.Subject{Kind: "package", Name: repoKey + "/" + name},
+		Repository: repoKey, Path: name, Details: details,
+	}
+	if s.o.Source != nil {
+		ev.Source = s.o.Source(ctx)
+	}
+	ev.Actor = s.actorOf(ctx, actorID)
+	return ev
+}
+
+// actorOf describes the actor of an event by the principal's id: the actor of the request when it is that principal, else a user with
+// that id.
+func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
+	if s.o.Actor != nil {
+		if a := s.o.Actor(ctx); a.Kind != "" && a.ID == id {
+			return a
+		}
+	}
+	if id == "" {
+		return audit.Actor{Kind: "system", Name: "ollama"}
+	}
+	return audit.Actor{Kind: "user", ID: id}
+}
+
+func digests(rs [][]byte) [][32]byte {
+	out := make([][32]byte, 0, len(rs))
+	for _, r := range rs {
+		var d [32]byte
+		copy(d[:], r)
+		out = append(out, d)
+	}
+	return out
+}

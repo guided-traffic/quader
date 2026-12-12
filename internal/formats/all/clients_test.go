@@ -23,6 +23,7 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"clamav":      {"freshclam"},
 		"terraform":   {"terraform", "tofu"},
 		"huggingface": {"hf", "llama.cpp"},
+		"ollama":      {"ollama"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {
