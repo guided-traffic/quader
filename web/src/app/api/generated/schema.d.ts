@@ -18865,6 +18865,11 @@ export interface components {
             path: string;
             /** Format: int64 */
             sizeBytes: number;
+            /**
+             * Format: date-time
+             * @description When the file was stored, by an upload or a remote's fill; a PyPI version's **Files** shows it as the upload time (Q-UI-2017).
+             */
+            storedAt: string;
             sha256: string;
             /** @description Absolute, built on the public base URL. */
             downloadUrl: string;
@@ -18993,10 +18998,11 @@ export interface components {
         PackageReadme: {
             /**
              * @description The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,
-             *     R-ANS-056) sanitized as it is; `html` is always sanitized HTML.
+             *     R-ANS-056) sanitized as it is, `text/plain` a text in a markup Quader does not render (a PyPI description of reStructuredText
+             *     or plain text, R-PYPI-021) shown as it is, escaped in a `pre` element; `html` is always sanitized HTML.
              * @enum {string}
              */
-            contentType: "text/markdown" | "text/html";
+            contentType: "text/markdown" | "text/html" | "text/plain";
             html: string;
             /** @description The source or the rendered HTML exceeded a limit of R-UI-008. */
             truncated: boolean;
@@ -19860,10 +19866,12 @@ export interface components {
              *     ends in `/api/`. `nuget_service_index_expected`: no NuGet v3 service index answered; it usually ends in `/v3/index.json`.
              *     `nuget_service_index_incomplete`: a service index answered that lacks a resource Quader needs, which `message` names.
              *     `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
+             *     `pypi_simple_index_expected`: no simple index's project list answered (a site's page, or JSON without `projects`); an index
+             *     URL usually ends in `/simple/`.
              */
             hint: {
                 /** @enum {string} */
-                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected";
+                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected" | "pypi_simple_index_expected";
                 message: string;
             } | null;
             error: {
@@ -39896,7 +39904,8 @@ export interface operations {
                      *           "sizeBytes": 48213,
                      *           "sha256": "5be0c1d2e8f3a4b5c6d7e8f90123456789abcdef0123456789abcdef01234567",
                      *           "downloadUrl": "https://quader.example.com/api/npm/web/npm-local/@team-a/ui/-/ui-1.4.0.tgz",
-                     *           "contentUrl": "/api/v1/repositories/npm-local/content/@team-a/ui/-/ui-1.4.0.tgz"
+                     *           "contentUrl": "/api/v1/repositories/npm-local/content/@team-a/ui/-/ui-1.4.0.tgz",
+                     *           "storedAt": "2026-10-20T09:12:44.512Z"
                      *         }
                      *       ]
                      *     }

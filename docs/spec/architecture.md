@@ -2648,6 +2648,7 @@ type (
 		Readme      string
 		ReadmeFile  string
 		ReadmeHTML  bool // Readme is an upstream's HTML, which the host sanitizes and does not render (an Ansible role's README, R-ANS-039, ADR-285)
+		ReadmeText  bool // Readme is text in a markup Quader does not render, shown escaped as written (a PyPI description of reStructuredText, formats/pypi.md R-PYPI-021)
 	}
 	ViewFields uint8
 )

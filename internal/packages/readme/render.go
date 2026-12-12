@@ -258,6 +258,13 @@ func (r *Renderer) RenderHTML(src string) Result {
 	})
 }
 
+// RenderText shows a source in a markup Quader does not render (a PyPI description of reStructuredText or plain text, formats/pypi.md
+// R-PYPI-021) as it is: escaped, in a pre element, never read as Markdown. A source above the limit is cut, with Truncated set.
+func (r *Renderer) RenderText(src string) Result {
+	cut := len(src) > r.maxSource || len(src) > MaxHTMLBytes/6-16
+	return Result{HTML: plain(cutRunes(src, r.maxSource)), Truncated: cut}
+}
+
 // Links resolves the target of a link that is neither an absolute http, https or
 // mailto address: a fragment or a relative reference. It returns the target the
 // link keeps, or false to remove it like any other relative link.

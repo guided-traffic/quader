@@ -390,3 +390,22 @@ func TestR_API_054_LinkedRenderingResolvesRelativeLinks(t *testing.T) {
 		t.Errorf("Render kept a relative link: %q", plain)
 	}
 }
+
+// TestR_PYPI_021_TextIsShownAsWritten: a source in a markup Quader does not render (a PyPI description of reStructuredText) is shown
+// escaped in a pre element: no Markdown is read, no tag of it survives, and a source above the limit is cut and marked. Microseconds.
+func TestR_PYPI_021_TextIsShownAsWritten(t *testing.T) {
+	r := renderer(t)
+	src := "Acme\n====\n\n* item <b onclick=x>bold</b> **not bold**\n"
+	got := r.RenderText(src)
+	want := "<pre>Acme\n====\n\n* item &lt;b onclick=x&gt;bold&lt;/b&gt; **not bold**\n</pre>"
+	if got.HTML != want || got.Truncated {
+		t.Errorf("RenderText = %+v, want %q", got, want)
+	}
+	small, err := New(Options{MaxSourceBytes: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cut := small.RenderText("0123456789abc"); cut.HTML != "<pre>01234567</pre>" || !cut.Truncated {
+		t.Errorf("a long source: %+v", cut)
+	}
+}

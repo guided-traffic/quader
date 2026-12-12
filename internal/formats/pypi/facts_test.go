@@ -163,7 +163,7 @@ func TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata(t *testing.T)
 		t.Fatal(err)
 	}
 	d := page[v.ID]
-	if !slices.Equal(d.Licenses, []string{"MIT OR Apache-2.0"}) || !d.HasReadme || d.Readme != "# Acme Tools\n\nRun `acme`." {
+	if !slices.Equal(d.Licenses, []string{"MIT OR Apache-2.0"}) || !d.HasReadme || d.Readme != "# Acme Tools\n\nRun `acme`." || d.ReadmeText {
 		t.Fatalf("the page: %+v", d)
 	}
 	want := map[string]any{
@@ -177,5 +177,18 @@ func TestR_PYPI_021_AVersionIsDescribedByItsFirstFilesCoreMetadata(t *testing.T)
 	}
 	if !reflect.DeepEqual(d.Metadata, want) {
 		t.Fatalf("the metadata:\n%#v\nwant\n%#v", d.Metadata, want)
+	}
+}
+
+// TestR_PYPI_021_AReadmeOfAnotherMarkupIsShownAsText: a description of Markdown is rendered, one of reStructuredText, of plain text or of
+// no named type (text/x-rst, the core metadata's default) is shown as written (ViewData.ReadmeText). Strings, microseconds.
+func TestR_PYPI_021_AReadmeOfAnotherMarkupIsShownAsText(t *testing.T) {
+	for ct, want := range map[string]bool{
+		"text/markdown": true, "text/markdown; charset=UTF-8; variant=GFM": true, "Text/Markdown ": true,
+		"text/x-rst": false, "text/plain": false, "text/plain; charset=UTF-8": false, "": false,
+	} {
+		if got := markdown(ct); got != want {
+			t.Errorf("markdown(%q) = %v, want %v", ct, got, want)
+		}
 	}
 }

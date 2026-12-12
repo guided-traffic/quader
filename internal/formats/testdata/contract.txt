@@ -744,6 +744,7 @@ formats.ViewData: field Metadata map[string]any
 formats.ViewData: field Readme string
 formats.ViewData: field ReadmeFile string
 formats.ViewData: field ReadmeHTML bool
+formats.ViewData: field ReadmeText bool
 formats.ViewData: field Unlisted bool
 formats.ViewData: field WikiMetadata []string
 formats.ViewData: field Yanked *Yank

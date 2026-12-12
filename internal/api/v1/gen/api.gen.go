@@ -5369,6 +5369,7 @@ func (e PackageOwnersState) Valid() bool {
 const (
 	PackageReadmeContentTypeTexthtml     PackageReadmeContentType = "text/html"
 	PackageReadmeContentTypeTextmarkdown PackageReadmeContentType = "text/markdown"
+	PackageReadmeContentTypeTextplain    PackageReadmeContentType = "text/plain"
 )
 
 // Valid indicates whether the value is a known member of the PackageReadmeContentType enum.
@@ -5377,6 +5378,8 @@ func (e PackageReadmeContentType) Valid() bool {
 	case PackageReadmeContentTypeTexthtml:
 		return true
 	case PackageReadmeContentTypeTextmarkdown:
+		return true
+	case PackageReadmeContentTypeTextplain:
 		return true
 	default:
 		return false
@@ -9341,6 +9344,7 @@ const (
 	NugetServiceIndexExpected   UpstreamTestResultHintCode = "nuget_service_index_expected"
 	NugetServiceIndexIncomplete UpstreamTestResultHintCode = "nuget_service_index_incomplete"
 	OciRegistryExpected         UpstreamTestResultHintCode = "oci_registry_expected"
+	PypiSimpleIndexExpected     UpstreamTestResultHintCode = "pypi_simple_index_expected"
 )
 
 // Valid indicates whether the value is a known member of the UpstreamTestResultHintCode enum.
@@ -9355,6 +9359,8 @@ func (e UpstreamTestResultHintCode) Valid() bool {
 	case NugetServiceIndexIncomplete:
 		return true
 	case OciRegistryExpected:
+		return true
+	case PypiSimpleIndexExpected:
 		return true
 	default:
 		return false
@@ -21127,6 +21133,9 @@ type PackageFile struct {
 	// refuses it there (Q-SIG-203).
 	Signatures *SignatureStatus `json:"signatures,omitempty"`
 	SizeBytes  int64            `json:"sizeBytes"`
+
+	// StoredAt When the file was stored, by an upload or a remote's fill; a PyPI version's **Files** shows it as the upload time (Q-UI-2017).
+	StoredAt time.Time `json:"storedAt"`
 }
 
 // PackageFileEntry defines model for PackageFileEntry.
@@ -21229,7 +21238,8 @@ type PackageOwnersState string
 // PackageReadme defines model for PackageReadme.
 type PackageReadme struct {
 	// ContentType The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,
-	// R-ANS-056) sanitized as it is; `html` is always sanitized HTML.
+	// R-ANS-056) sanitized as it is, `text/plain` a text in a markup Quader does not render (a PyPI description of reStructuredText
+	// or plain text, R-PYPI-021) shown as it is, escaped in a `pre` element; `html` is always sanitized HTML.
 	ContentType PackageReadmeContentType `json:"contentType"`
 
 	// ExternalImagesBlocked The number of external images replaced by links.
@@ -21241,7 +21251,8 @@ type PackageReadme struct {
 }
 
 // PackageReadmeContentType The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,
-// R-ANS-056) sanitized as it is; `html` is always sanitized HTML.
+// R-ANS-056) sanitized as it is, `text/plain` a text in a markup Quader does not render (a PyPI description of reStructuredText
+// or plain text, R-PYPI-021) shown as it is, escaped in a `pre` element; `html` is always sanitized HTML.
 type PackageReadmeContentType string
 
 // PackageReservation defines model for PackageReservation.
@@ -27427,6 +27438,8 @@ type UpstreamTestResult struct {
 	// ends in `/api/`. `nuget_service_index_expected`: no NuGet v3 service index answered; it usually ends in `/v3/index.json`.
 	// `nuget_service_index_incomplete`: a service index answered that lacks a resource Quader needs, which `message` names.
 	// `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
+	// `pypi_simple_index_expected`: no simple index's project list answered (a site's page, or JSON without `projects`); an index
+	// URL usually ends in `/simple/`.
 	Hint *struct {
 		Code    UpstreamTestResultHintCode `json:"code"`
 		Message string                     `json:"message"`

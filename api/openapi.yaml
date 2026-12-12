@@ -16215,6 +16215,7 @@ paths:
                     sha256: 5be0c1d2e8f3a4b5c6d7e8f90123456789abcdef0123456789abcdef01234567
                     downloadUrl: https://quader.example.com/api/npm/web/npm-local/@team-a/ui/-/ui-1.4.0.tgz
                     contentUrl: /api/v1/repositories/npm-local/content/@team-a/ui/-/ui-1.4.0.tgz
+                    storedAt: "2026-10-20T09:12:44.512Z"
         "304":
           $ref: "#/components/responses/NotModified"
         "400":
@@ -40541,7 +40542,7 @@ components:
             false while the badges are unavailable.
     PackageFile:
       type: object
-      required: [path, sizeBytes, sha256, downloadUrl, contentUrl]
+      required: [path, sizeBytes, sha256, downloadUrl, contentUrl, storedAt]
       properties:
         path:
           type: string
@@ -40549,6 +40550,10 @@ components:
         sizeBytes:
           type: integer
           format: int64
+        storedAt:
+          type: string
+          format: date-time
+          description: When the file was stored, by an upload or a remote's fill; a PyPI version's **Files** shows it as the upload time (Q-UI-2017).
         sha256:
           type: string
           pattern: "^[0-9a-f]{64}$"
@@ -40714,10 +40719,11 @@ components:
       properties:
         contentType:
           type: string
-          enum: [text/markdown, text/html]
+          enum: [text/markdown, text/html, text/plain]
           description: |
             The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,
-            R-ANS-056) sanitized as it is; `html` is always sanitized HTML.
+            R-ANS-056) sanitized as it is, `text/plain` a text in a markup Quader does not render (a PyPI description of reStructuredText
+            or plain text, R-PYPI-021) shown as it is, escaped in a `pre` element; `html` is always sanitized HTML.
         html:
           type: string
         truncated:
@@ -42102,6 +42108,8 @@ components:
             ends in `/api/`. `nuget_service_index_expected`: no NuGet v3 service index answered; it usually ends in `/v3/index.json`.
             `nuget_service_index_incomplete`: a service index answered that lacks a resource Quader needs, which `message` names.
             `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
+            `pypi_simple_index_expected`: no simple index's project list answered (a site's page, or JSON without `projects`); an index
+            URL usually ends in `/simple/`.
           required: [code, message]
           properties:
             code:
@@ -42112,6 +42120,7 @@ components:
                 - nuget_service_index_incomplete
                 - npm_registry_expected
                 - oci_registry_expected
+                - pypi_simple_index_expected
             message:
               type: string
         error:

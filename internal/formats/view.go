@@ -242,6 +242,9 @@ type ViewData struct {
 	// host sanitizes as it is instead of rendering it as Markdown (an Ansible role's
 	// readme_html, R-ANS-039, R-ANS-056).
 	ReadmeHTML bool
+	// ReadmeText says that Readme is text in a markup Quader does not render (a PyPI description of reStructuredText or plain text,
+	// formats/pypi.md R-PYPI-021): the host shows it as it is, escaped, never as Markdown.
+	ReadmeText bool
 }
 
 // ViewFind is a search the adapter answers (ViewAdapter.Find): one of Text and

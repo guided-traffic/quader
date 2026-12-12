@@ -833,7 +833,7 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 		out.Files = append(out.Files, gen.PackageFile{
 			Path: f.Path, SizeBytes: f.SizeBytes, Sha256: f.SHA256, DownloadUrl: downloadURL(base, d.Format, f.Repo, f.Path),
 			// f.Path is the path of the file item in f.Repo, the repository that holds it (PackageViewFiles).
-			ContentUrl: edge.ContentPath(f.Repo, f.Path), Lead: &f.Lead,
+			ContentUrl: edge.ContentPath(f.Repo, f.Path), Lead: &f.Lead, StoredAt: f.StoredAt,
 		})
 	}
 	return out
@@ -937,11 +937,18 @@ func (s *Server) GetPackageVersionReadme(w http.ResponseWriter, r *http.Request,
 }
 
 // renderReadme renders a README answer, its JSON with the closing newline; nil if it cannot be marshalled. An upstream's HTML (an
-// Ansible role's README, R-ANS-039) is sanitized as it is; every other source is Markdown.
+// Ansible role's README, R-ANS-039) is sanitized as it is; a text in a markup Quader does not render (a PyPI description of
+// reStructuredText or plain text, formats/pypi.md R-PYPI-021) is shown as it is; every other source is Markdown.
 func renderReadme(rdr *readme.Renderer, rd view.Readme) []byte {
-	res, contentType := rdr.Render(rd.Source), gen.PackageReadmeContentTypeTextmarkdown
-	if rd.HTML {
+	var res readme.Result
+	var contentType gen.PackageReadmeContentType
+	switch {
+	case rd.HTML:
 		res, contentType = rdr.RenderHTML(rd.Source), gen.PackageReadmeContentTypeTexthtml
+	case rd.Text:
+		res, contentType = rdr.RenderText(rd.Source), gen.PackageReadmeContentTypeTextplain
+	default:
+		res, contentType = rdr.Render(rd.Source), gen.PackageReadmeContentTypeTextmarkdown
 	}
 	b, err := json.Marshal(gen.PackageReadme{
 		ContentType: contentType, Html: res.HTML, Truncated: res.Truncated,

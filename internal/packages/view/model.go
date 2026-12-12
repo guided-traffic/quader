@@ -140,6 +140,8 @@ type Data struct {
 	ReadmeFile      string
 	// ReadmeHTML: Readme is an upstream's HTML, sanitized and not rendered (R-ANS-039).
 	ReadmeHTML bool
+	// ReadmeText: Readme is text shown as it is, never rendered as Markdown (formats.ViewData.ReadmeText).
+	ReadmeText bool
 }
 
 // Deprecation is a version's or a package's deprecation (R-API-085, formats.Deprecation): Package says that the whole package is
@@ -299,6 +301,8 @@ type File struct {
 	Repo qname.Repo
 	// Lead marks the version's lead item, whose properties are the version's (storage.md R-STOR-020, Q-STOR-621).
 	Lead bool
+	// StoredAt is when the file was stored: an upload's time, or a remote's fill (api-and-ui.md Q-UI-2017).
+	StoredAt time.Time
 }
 
 // VersionDetail is a version with everything the details page shows.
@@ -343,4 +347,6 @@ type Readme struct {
 	FileName string
 	// HTML says that Source is an upstream's HTML: the answer sanitizes it and renders no Markdown (R-ANS-039).
 	HTML bool
+	// Text says that Source is shown as it is, escaped: a PyPI description of reStructuredText or plain text (formats/pypi.md R-PYPI-021).
+	Text bool
 }

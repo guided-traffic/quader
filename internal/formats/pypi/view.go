@@ -3,6 +3,7 @@ package pypi
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -110,12 +111,21 @@ func describeVersion(ctx context.Context, st Store, id formats.VersionID, raw []
 		if d.Readme, err = readmeOf(ctx, st, id); err != nil {
 			return d, false, err
 		}
+		// Markdown is rendered; reStructuredText and plain text are shown as written, never read as Markdown (R-PYPI-021).
+		d.ReadmeText = !markdown(a.Readme)
 	}
 	return d, true, nil
 }
 
 // parses reads a version's attributes into a; attributes that do not parse describe nothing, so their error is the answer false.
 func parses(raw []byte, a *versionAttributes) bool { return json.Unmarshal(raw, a) == nil }
+
+// markdown reports whether a Description-Content-Type names Markdown (`text/markdown`, with or without parameters such as
+// `charset=UTF-8; variant=GFM`), in any case.
+func markdown(contentType string) bool {
+	mt, _, _ := strings.Cut(contentType, ";")
+	return strings.EqualFold(strings.TrimSpace(mt), "text/markdown")
+}
 
 // maxReadme bounds a README a version's page shows, as an npm or a NuGet README is bounded (64 KiB); the rest is cut.
 const maxReadme = 64 << 10
