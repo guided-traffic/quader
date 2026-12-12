@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -101,6 +102,17 @@ func messages(r formattest.Report, c formattest.Check) string {
 	return strings.Join(r.Result(c).Failures, "\n")
 }
 
+// checkMessages returns the failures of check c over f and fx, with c run alone: a check runs on its own, so what it finds does not
+// depend on the kit's other checks, and a case that reads one check does not pay for the others (check 6 alone takes a second under
+// the race detector).
+func checkMessages(f formats.Format, fx formattest.Fixture, c formattest.Check) string {
+	return messages(formattest.EvaluateChecks(f, fx, c), c)
+}
+
+// sharedFixture is testformat.Fixture built once for this package's tests, which copy it and replace the fields they change, never
+// write through them: its crafted inputs cost a second to build under the race detector.
+var sharedFixture = sync.OnceValue(testformat.Fixture)
+
 func TestR_ARCH_010_KitSkips(t *testing.T) {
 	allSkipped := map[formattest.Check]string{
 		formattest.CheckAmbiguity: "no routes: the protocol is /files/", formattest.CheckRewrite: "no remote class",
@@ -183,7 +195,7 @@ func TestR_ARCH_010_KitSkips(t *testing.T) {
 		}
 	})
 	t.Run("R-ARCH-010 a fixture that lacks its cases fails every check that needs them", func(t *testing.T) {
-		rep := formattest.Evaluate(testformat.New(), formattest.Fixture{Host: testformat.Fixture().Host})
+		rep := formattest.Evaluate(testformat.New(), formattest.Fixture{Host: sharedFixture().Host})
 		for c, want := range map[formattest.Check]string{
 			formattest.CheckRewrite: "no Remote documents", formattest.CheckMerge: "no Merge cases", formattest.CheckInspect: "no crafted Inspect case",
 			formattest.CheckHeaders: "has no content case", formattest.CheckRevision: "has no change case", formattest.CheckNames: "no sample package names",
@@ -201,7 +213,7 @@ func TestR_ARCH_010_KitSkips(t *testing.T) {
 }
 
 func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
-	fx := testformat.Fixture()
+	fx := sharedFixture()
 	t.Run("R-ARCH-010 check 2: a Match that panics on hostile input names the input", func(t *testing.T) {
 		o := override{Format: testformat.New(), match: func(m, p string) (*formats.Route, formats.Params, error) {
 			if strings.Contains(p, "\x00") {
@@ -209,7 +221,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			}
 			return testformat.New().Match(m, p)
 		}}
-		got := messages(formattest.Evaluate(o, fx), formattest.CheckTraversal)
+		got := checkMessages(o, fx, formattest.CheckTraversal)
 		if !strings.Contains(got, "panicked") || !strings.Contains(got, "boom") {
 			t.Fatalf("got %q", got)
 		}
@@ -217,14 +229,14 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 	t.Run("R-NUGET-001 check 3: the canonical path of an example is the one Classify is asked about", func(t *testing.T) {
 		identity := fx
 		identity.Canonical = func(ex string) (string, bool) { return ex, true }
-		if got := messages(formattest.Evaluate(testformat.New(), identity), formattest.CheckClassify); got != "" {
+		if got := checkMessages(testformat.New(), identity, formattest.CheckClassify); got != "" {
 			t.Fatalf("the identity mapping is refused: %q", got)
 		}
 		// A route that addresses no canonical path is held to its kind by checks 7 and 9; a
 		// download serves a stored item, so only the downloads are refused.
 		skipped := fx
 		skipped.Canonical = func(string) (string, bool) { return "", false }
-		got := messages(formattest.Evaluate(testformat.New(), skipped), formattest.CheckClassify)
+		got := checkMessages(testformat.New(), skipped, formattest.CheckClassify)
 		if got == "" {
 			t.Fatal("a download whose example addresses no canonical path passes")
 		}
@@ -235,19 +247,19 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 		}
 		wrong := fx
 		wrong.Canonical = func(string) (string, bool) { return "", true }
-		if got := messages(formattest.Evaluate(testformat.New(), wrong), formattest.CheckClassify); !strings.Contains(got, "not content") {
+		if got := checkMessages(testformat.New(), wrong, formattest.CheckClassify); !strings.Contains(got, "not content") {
 			t.Fatalf("a canonical path of another kind passes: %q", got)
 		}
 	})
 	t.Run("R-NUGET-001 check 10: the protocol path of a package document is the one Match is asked about", func(t *testing.T) {
 		identity := fx
 		identity.Protocol = func(c string) string { return c }
-		if got := messages(formattest.Evaluate(testformat.New(), identity), formattest.CheckNames); got != "" {
+		if got := checkMessages(testformat.New(), identity, formattest.CheckNames); got != "" {
 			t.Fatalf("the identity mapping is refused: %q", got)
 		}
 		wrong := fx
 		wrong.Protocol = func(string) string { return "no/route/here" }
-		if got := messages(formattest.Evaluate(testformat.New(), wrong), formattest.CheckNames); !strings.Contains(got, "does not match a route") {
+		if got := checkMessages(testformat.New(), wrong, formattest.CheckNames); !strings.Contains(got, "does not match a route") {
 			t.Fatalf("a protocol path that matches no route passes: %q", got)
 		}
 	})
@@ -266,7 +278,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			"a client of the format ": append(append([]formats.SetupTemplate(nil), base...), tpl("", "tf", "x")),
 		}
 		for want, ts := range cases {
-			got := messages(formattest.Evaluate(override{Format: testformat.New(), templates: ts}, fx), formattest.CheckSetup)
+			got := checkMessages(override{Format: testformat.New(), templates: ts}, fx, formattest.CheckSetup)
 			if got == "" {
 				t.Errorf("%s: nothing failed", want)
 			}
@@ -282,12 +294,12 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			{ID: "tf.publish", Client: "tf", Section: "publish", Lang: "shell", Template: "tf publish\n"},
 		}
 		o := override{Format: testformat.New(), templates: ts}
-		if got := messages(formattest.Evaluate(o, fx), formattest.CheckSetup); !strings.Contains(got, "spells a credential") {
+		if got := checkMessages(o, fx, formattest.CheckSetup); !strings.Contains(got, "spells a credential") {
 			t.Fatalf("not refused: %q", got)
 		}
 		fx2 := fx
 		fx2.OptionNames = []string{"legacy_auth_mode"}
-		if got := messages(formattest.Evaluate(o, fx2), formattest.CheckSetup); got != "" {
+		if got := checkMessages(o, fx2, formattest.CheckSetup); got != "" {
 			t.Fatalf("refused despite the whitelist: %q", got)
 		}
 	})
@@ -302,7 +314,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 		o := override{Format: testformat.New(), templates: ts}
 		fx2 := fx
 		fx2.OptionNames = nil
-		if got := messages(formattest.Evaluate(o, fx2), formattest.CheckSetup); got != "" {
+		if got := checkMessages(o, fx2, formattest.CheckSetup); got != "" {
 			t.Fatalf("refused: %q", got)
 		}
 	})
@@ -322,7 +334,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			},
 		}
 		for want, ts := range cases {
-			got := messages(formattest.Evaluate(override{Format: testformat.New(), templates: ts}, fx), formattest.CheckSetup)
+			got := checkMessages(override{Format: testformat.New(), templates: ts}, fx, formattest.CheckSetup)
 			if !strings.Contains(got, want) {
 				t.Errorf("%q does not say %q", got, want)
 			}
@@ -343,7 +355,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			},
 		}
 		for want, ts := range cases {
-			got := messages(formattest.Evaluate(override{Format: testformat.New(), templates: ts}, fx), formattest.CheckSetup)
+			got := checkMessages(override{Format: testformat.New(), templates: ts}, fx, formattest.CheckSetup)
 			if !strings.Contains(got, want) {
 				t.Errorf("%q does not say %q", got, want)
 			}
@@ -353,7 +365,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			{ID: "tf.install", Client: "tf", Section: "install", Lang: "shell", Template: install.Template, PackageExample: "app:1.0"},
 			{ID: "tf.publish", Client: "tf", Section: "publish", Lang: "shell", Template: "tf publish ./app.tgz\n", Examples: []string{"./app.tgz"}},
 		}
-		if got := messages(formattest.Evaluate(override{Format: testformat.New(), templates: ok}, fx), formattest.CheckSetup); got != "" {
+		if got := checkMessages(override{Format: testformat.New(), templates: ok}, fx, formattest.CheckSetup); got != "" {
 			t.Fatalf("refused: %q", got)
 		}
 	})
@@ -385,7 +397,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			}(),
 		}
 		for want, guide := range cases {
-			got := messages(formattest.Evaluate(override{Format: testformat.New(), guide: guide}, fx), formattest.CheckSetup)
+			got := checkMessages(override{Format: testformat.New(), guide: guide}, fx, formattest.CheckSetup)
 			if !strings.Contains(got, want) {
 				t.Errorf("%q does not say %q", got, want)
 			}
@@ -398,13 +410,13 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 				configureOnly = append(configureOnly, tpl)
 			}
 		}
-		got := messages(formattest.Evaluate(override{Format: testformat.New(), templates: configureOnly}, fx), formattest.CheckSetup)
+		got := checkMessages(override{Format: testformat.New(), templates: configureOnly}, fx, formattest.CheckSetup)
 		if want := `has a guide and no install snippets`; !strings.Contains(got, want) {
 			t.Errorf("%q does not say %q", got, want)
 		}
 	})
 	t.Run("R-ARCH-010 R-UI-049 check 8: a format with a guide and no clients fails, and its skip is refused", func(t *testing.T) {
-		if got := messages(formattest.Evaluate(guided{}, formattest.Fixture{}), formattest.CheckSetup); !strings.Contains(got, "a guide and no clients") {
+		if got := checkMessages(guided{}, formattest.Fixture{}, formattest.CheckSetup); !strings.Contains(got, "a guide and no clients") {
 			t.Fatalf("not refused: %q", got)
 		}
 		rep := formattest.Evaluate(guided{}, formattest.Fixture{Skip: map[formattest.Check]string{formattest.CheckSetup: "no clients"}})
@@ -429,7 +441,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 		}
 		for want, fn := range cases {
 			o := override{Format: testformat.New(), remote: rewriter{good, fn}}
-			if got := messages(formattest.Evaluate(o, fx), formattest.CheckRewrite); !strings.Contains(got, want) {
+			if got := checkMessages(o, fx, formattest.CheckRewrite); !strings.Contains(got, want) {
 				t.Errorf("%q does not say %q", got, want)
 			}
 		}
@@ -439,7 +451,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 		r := *fx.Remote
 		r.DownloadLinks = func([]byte) []string { return nil }
 		fx2.Remote = &r
-		if got := messages(formattest.Evaluate(testformat.New(), fx2), formattest.CheckRewrite); !strings.Contains(got, "proves nothing") {
+		if got := checkMessages(testformat.New(), fx2, formattest.CheckRewrite); !strings.Contains(got, "proves nothing") {
 			t.Fatalf("got %q", got)
 		}
 	})
@@ -448,7 +460,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 		fx2.Content = append([]formattest.ContentCase(nil), fx.Content...)
 		fx2.Content[0] = formattest.ContentCase{Name: "missing document", Path: "left-pad", Status: 200}
 		fx2.Content[1].Seed = func(*formattest.Host) error { return context.Canceled }
-		got := messages(formattest.Evaluate(testformat.New(), fx2), formattest.CheckHeaders)
+		got := checkMessages(testformat.New(), fx2, formattest.CheckHeaders)
 		if !strings.Contains(got, "status 404, want 200") || !strings.Contains(got, "the seed fails") {
 			t.Fatalf("got %q", got)
 		}
@@ -456,7 +468,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 	t.Run("R-ARCH-010 check 7: a route that matches no case path is reported with the format's error", func(t *testing.T) {
 		fx2 := fx
 		fx2.Content = append([]formattest.ContentCase{{Name: "no route", Path: "a/b/c/d"}}, fx.Content...)
-		if got := messages(formattest.Evaluate(testformat.New(), fx2), formattest.CheckHeaders); !strings.Contains(got, `content case "no route"`) {
+		if got := checkMessages(testformat.New(), fx2, formattest.CheckHeaders); !strings.Contains(got, `content case "no route"`) {
 			t.Fatalf("got %q", got)
 		}
 	})
@@ -467,7 +479,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			{Name: "no package", Do: func(context.Context, *formattest.Host) error { return nil }},
 		}
 		fx2.NoRevision = map[string]string{"tf.nope": "reason", "tf.tag.put": ""}
-		got := messages(formattest.Evaluate(testformat.New(), fx2), formattest.CheckRevision)
+		got := checkMessages(testformat.New(), fx2, formattest.CheckRevision)
 		for _, want := range []string{`change "fails" fails`, "needs a Package and a Do", "which the format does not have", "without a reason"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%q does not say %q", got, want)
@@ -483,18 +495,18 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			}
 		}
 		fx2.Changes = kept
-		if got := messages(formattest.Evaluate(testformat.New(), fx2), formattest.CheckRevision); !strings.Contains(got, `route "tf.tag.put" (admin) has no change case`) {
+		if got := checkMessages(testformat.New(), fx2, formattest.CheckRevision); !strings.Contains(got, `route "tf.tag.put" (admin) has no change case`) {
 			t.Fatalf("got %q", got)
 		}
 		fx2.NoRevision = map[string]string{"tf.tag.put": "the tag is a row of the format's own table"}
-		if got := messages(formattest.Evaluate(testformat.New(), fx2), formattest.CheckRevision); got != "" {
+		if got := checkMessages(testformat.New(), fx2, formattest.CheckRevision); got != "" {
 			t.Fatalf("got %q", got)
 		}
 	})
 	t.Run("R-ARCH-010 check 10: a name the format rejects and a spelling that normalizes differently fail", func(t *testing.T) {
 		fx2 := fx
 		fx2.Names = []formattest.NameCase{{Spellings: []string{"Not A Name"}}, {Spellings: []string{"left-pad", "right-pad"}}, {}}
-		got := messages(formattest.Evaluate(testformat.New(), fx2), formattest.CheckNames)
+		got := checkMessages(testformat.New(), fx2, formattest.CheckNames)
 		for _, want := range []string{"is no package name", "normalize to", "has no spellings"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%q does not say %q", got, want)
@@ -504,7 +516,7 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 	t.Run("R-ARCH-010 check 3: a path case that is wrong, and a path that is no path, fail", func(t *testing.T) {
 		fx2 := fx
 		fx2.Paths = []formattest.PathCase{{Path: "left-pad", Want: formats.PathInfo{Kind: formats.Content}}, {Path: "../x"}}
-		got := messages(formattest.Evaluate(testformat.New(), fx2), formattest.CheckClassify)
+		got := checkMessages(testformat.New(), fx2, formattest.CheckClassify)
 		if !strings.Contains(got, `Classify("left-pad")`) || !strings.Contains(got, "is no clean path") {
 			t.Fatalf("got %q", got)
 		}
@@ -512,14 +524,14 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 }
 
 func TestR_ARCH_028_Check6Bounds(t *testing.T) {
-	fx := testformat.Fixture()
+	fx := sharedFixture()
 	fx.Inspect = fx.Inspect[:1]
 	t.Run("R-ARCH-028 an Inspect that does not return within five seconds fails, and the kit cancels it", func(t *testing.T) {
 		o := override{Format: testformat.New(), inspect: func(ctx context.Context, _ formats.InspectInput) (*formats.Inspection, error) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		}}
-		got := messages(formattest.Evaluate(o, fx), formattest.CheckInspect)
+		got := checkMessages(o, fx, formattest.CheckInspect)
 		// The bound is five seconds, stretched in a build under the race detector (formattest.TimeBound).
 		secs := int(formattest.TimeBound() / time.Second)
 		if !strings.Contains(got, fmt.Sprintf("took %ds", secs)) && !strings.Contains(got, fmt.Sprintf("took %d.", secs)) {
@@ -528,7 +540,7 @@ func TestR_ARCH_028_Check6Bounds(t *testing.T) {
 	})
 	t.Run("R-ARCH-028 an Inspect that panics is a failure of the check, not of the run", func(t *testing.T) {
 		o := override{Format: testformat.New(), inspect: func(context.Context, formats.InspectInput) (*formats.Inspection, error) { panic("boom") }}
-		if got := messages(formattest.Evaluate(o, fx), formattest.CheckInspect); !strings.Contains(got, "panicked: boom") {
+		if got := checkMessages(o, fx, formattest.CheckInspect); !strings.Contains(got, "panicked: boom") {
 			t.Fatalf("got %q", got)
 		}
 	})
@@ -583,7 +595,7 @@ func TestR_ARCH_010_CleanMethodCoverage(t *testing.T) {
 // route serves, so a route whose content cases all expect a refusal is listed in NoContent with the
 // reason, and an entry the fixture contradicts fails.
 func TestR_ARCH_010_AContentRouteThatOnlyRefusesIsListed(t *testing.T) {
-	fx := testformat.Fixture()
+	fx := sharedFixture()
 	var cases []formattest.ContentCase
 	for _, c := range fx.Content {
 		if c.Path != "left-pad" && c.Path != "@scope%2Fname" {
@@ -595,7 +607,7 @@ func TestR_ARCH_010_AContentRouteThatOnlyRefusesIsListed(t *testing.T) {
 	check7 := func(noContent map[string]string) string {
 		f := fx
 		f.NoContent = noContent
-		return messages(formattest.Evaluate(testformat.New(), f), formattest.CheckHeaders)
+		return checkMessages(testformat.New(), f, formattest.CheckHeaders)
 	}
 	for name, c := range map[string]struct {
 		noContent map[string]string
@@ -622,7 +634,7 @@ func TestR_ARCH_010_AContentRouteThatOnlyRefusesIsListed(t *testing.T) {
 // TestR_ARCH_010_EveryStorageHookIsDrivenByAChange: check 9 asks a change case of every storage hook
 // the format has, the restore hook of formats.ItemsRestorer included, or a reasoned NoRevision entry.
 func TestR_ARCH_010_EveryStorageHookIsDrivenByAChange(t *testing.T) {
-	fx := testformat.Fixture()
+	fx := sharedFixture()
 	var changes []formattest.ChangeCase
 	for _, c := range fx.Changes {
 		if !strings.Contains(c.Name, "OnItemsRestored") {
@@ -630,7 +642,7 @@ func TestR_ARCH_010_EveryStorageHookIsDrivenByAChange(t *testing.T) {
 		}
 	}
 	fx.Changes = changes
-	check9 := func() string { return messages(formattest.Evaluate(testformat.New(), fx), formattest.CheckRevision) }
+	check9 := func() string { return checkMessages(testformat.New(), fx, formattest.CheckRevision) }
 	if got := check9(); !strings.Contains(got, "storage hook OnItemsRestored ran in no change case") {
 		t.Fatalf("got %q", got)
 	}
@@ -655,20 +667,20 @@ func (f fillInspecting) InspectFill(ctx context.Context, _ formats.RemoteContext
 // TestR_ARCH_010_TheFillHookMeetsTheBoundsOfCheck6: a remote adapter that inspects fills runs the
 // crafted inputs of check 6 through its hook; what it answers is its own, and a panic fails the check.
 func TestR_ARCH_010_TheFillHookMeetsTheBoundsOfCheck6(t *testing.T) {
-	fx := testformat.Fixture()
+	fx := sharedFixture()
 	fx.Inspect = fx.Inspect[:1]
 	withFill := func(fill func(context.Context) (*formats.Inspection, error)) override {
 		return override{Format: testformat.New(), remote: fillInspecting{RemoteAdapter: testformat.New().Remote(), fill: fill}}
 	}
 	t.Run("R-ARCH-028 a fill hook that answers in time passes, whatever it answers", func(t *testing.T) {
 		o := withFill(func(context.Context) (*formats.Inspection, error) { return nil, nil })
-		if got := messages(formattest.Evaluate(o, fx), formattest.CheckInspect); got != "" {
+		if got := checkMessages(o, fx, formattest.CheckInspect); got != "" {
 			t.Fatalf("got %q", got)
 		}
 	})
 	t.Run("R-ARCH-028 a fill hook that panics fails check 6", func(t *testing.T) {
 		o := withFill(func(context.Context) (*formats.Inspection, error) { panic("boom") })
-		if got := messages(formattest.Evaluate(o, fx), formattest.CheckInspect); !strings.Contains(got, "InspectFill panicked: boom") {
+		if got := checkMessages(o, fx, formattest.CheckInspect); !strings.Contains(got, "InspectFill panicked: boom") {
 			t.Fatalf("got %q", got)
 		}
 	})

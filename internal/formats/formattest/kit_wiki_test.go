@@ -19,7 +19,7 @@ func (o routeOverride) Routes() []formats.Route { return o.routes }
 
 // wikiFixture is the conforming fixture with the README text of the format of WithWiki as its wiki sample.
 func wikiFixture() formattest.Fixture {
-	fx := testformat.Fixture()
+	fx := sharedFixture()
 	fx.WikiSamples = []string{testformat.ReadmeSample}
 	return fx
 }
@@ -39,7 +39,7 @@ func withRoute(base formats.Format, name string, mod func(*formats.Route)) forma
 // wiki byte in any answer (R-AUTHZ-034).
 func TestR_ARCH_010_Check15HoldsAFormatWithWikiContentToTheWikiRules(t *testing.T) {
 	check := func(f formats.Format, fx formattest.Fixture) string {
-		return messages(formattest.Evaluate(f, fx), formattest.CheckWiki)
+		return checkMessages(f, fx, formattest.CheckWiki)
 	}
 	t.Run("R-ARCH-010 a format with wiki content that asks Host.WikiReadable before it puts the README in passes", func(t *testing.T) {
 		if got := check(testformat.With(testformat.WithWiki), wikiFixture()); got != "" {
@@ -53,7 +53,7 @@ func TestR_ARCH_010_Check15HoldsAFormatWithWikiContentToTheWikiRules(t *testing.
 		}
 	})
 	t.Run("R-ARCH-010 a format with wiki content and no wiki sample fails", func(t *testing.T) {
-		fx := testformat.Fixture()
+		fx := sharedFixture()
 		f := withWikiFacts()
 		if got := check(f, fx); !strings.Contains(got, "no WikiSamples") {
 			t.Fatalf("got %q", got)
@@ -68,7 +68,7 @@ func TestR_ARCH_010_Check15HoldsAFormatWithWikiContentToTheWikiRules(t *testing.
 	})
 	t.Run("R-ARCH-010 a format that has no wiki content declares no Wiki route", func(t *testing.T) {
 		f := withRoute(testformat.New(), "tf.doc.get", func(r *formats.Route) { r.Wiki = true })
-		if got := check(f, testformat.Fixture()); !strings.Contains(got, "has no wiki content") {
+		if got := check(f, sharedFixture()); !strings.Contains(got, "has no wiki content") {
 			t.Fatalf("got %q", got)
 		}
 	})

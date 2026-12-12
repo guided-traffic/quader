@@ -34,7 +34,7 @@ func (d discovering) ParseDiscovery(_ context.Context, _ formats.RemoteContext, 
 // parser that read anything, or panicked, passed.
 func TestR_ARCH_025_TheDiscoveryParserMeetsTheBoundsOfCheck6(t *testing.T) {
 	valid := []byte(`{"resources":[{"@id":"https://h.test/c/","@type":"Content"}]}`)
-	fx := testformat.Fixture()
+	fx := sharedFixture()
 	fx.Inspect = fx.Inspect[:1]
 	fx.Discovery = []formattest.DiscoveryCase{
 		{Name: "valid", Doc: valid, Valid: true},
@@ -54,7 +54,7 @@ func TestR_ARCH_025_TheDiscoveryParserMeetsTheBoundsOfCheck6(t *testing.T) {
 		t.Fatalf("the test format does not classify %q as metadata", metadataPath)
 	}
 	t.Run("R-ARCH-028 a parser that reads its own documents and refuses the rest passes", func(t *testing.T) {
-		if got := messages(formattest.Evaluate(withDiscovery(metadataPath, strict), fx), formattest.CheckInspect); got != "" {
+		if got := checkMessages(withDiscovery(metadataPath, strict), fx, formattest.CheckInspect); got != "" {
 			t.Fatalf("got %q", got)
 		}
 	})
@@ -91,7 +91,7 @@ func TestR_ARCH_025_TheDiscoveryParserMeetsTheBoundsOfCheck6(t *testing.T) {
 			if tc.fx != nil {
 				f = tc.fx(fx)
 			}
-			if got := messages(formattest.Evaluate(withDiscovery(tc.path, tc.parse), f), formattest.CheckInspect); !strings.Contains(got, tc.want) {
+			if got := checkMessages(withDiscovery(tc.path, tc.parse), f, formattest.CheckInspect); !strings.Contains(got, tc.want) {
 				t.Fatalf("got %q, want it to contain %q", got, tc.want)
 			}
 		})
@@ -99,7 +99,7 @@ func TestR_ARCH_025_TheDiscoveryParserMeetsTheBoundsOfCheck6(t *testing.T) {
 	t.Run("R-ARCH-010 check 6 cannot be skipped for a format without uploads that follows a discovery document", func(t *testing.T) {
 		f := formattest.Fixture{Skip: map[formattest.Check]string{formattest.CheckInspect: "no uploads"}}
 		b := bareRemote{remote: discovering{RemoteAdapter: testformat.New().Remote(), path: metadataPath, parse: strict}}
-		got := messages(formattest.Evaluate(b, f), formattest.CheckInspect)
+		got := checkMessages(b, f, formattest.CheckInspect)
 		if !strings.Contains(got, "reads what an upstream sends") {
 			t.Fatalf("got %q", got)
 		}

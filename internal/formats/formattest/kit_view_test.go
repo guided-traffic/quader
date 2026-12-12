@@ -145,7 +145,7 @@ func (v viewFormat) Descriptor() formats.Descriptor {
 
 // viewFixture is the fixture of the test format with a view fixture and without the skip.
 func viewFixture(a *memView, versions ...string) formattest.Fixture {
-	fx := testformat.Fixture()
+	fx := sharedFixture()
 	fx.Skip = nil
 	fx.View = &formattest.ViewFixture{
 		Versions: versions, Package: "view-sample", Prereleases: []string{"1"}, NoVersionLine: "the test format has no version line",
@@ -210,7 +210,7 @@ func TestR_ARCH_010_Check11ViewAdapter(t *testing.T) {
 		a := &memView{}
 		fx := viewFixture(a, versions...)
 		fx.Skip = map[formattest.Check]string{formattest.CheckView: "later"}
-		rep := formattest.Evaluate(viewFormat{Format: testformat.New(), a: a}, fx)
+		rep := formattest.EvaluateChecks(viewFormat{Format: testformat.New(), a: a}, fx, formattest.CheckView)
 		if got := messages(rep, formattest.CheckView); !strings.Contains(got, "has a view adapter") {
 			t.Fatalf("got %q", got)
 		}
@@ -220,7 +220,7 @@ func TestR_ARCH_010_Check11ViewAdapter(t *testing.T) {
 			a := &memView{flags: map[string]bool{"pre-none": true}}
 			fx := viewFixture(a, versions...)
 			fx.View.Prereleases, fx.View.NoPrereleases = prereleases, reason
-			return messages(formattest.Evaluate(viewFormat{Format: testformat.New(), a: a}, fx), formattest.CheckView)
+			return checkMessages(viewFormat{Format: testformat.New(), a: a}, fx, formattest.CheckView)
 		}
 		if got := check(nil, ""); !strings.Contains(got, "names neither") {
 			t.Fatalf("neither: %q", got)
@@ -238,21 +238,21 @@ func TestR_ARCH_010_Check11ViewAdapter(t *testing.T) {
 	t.Run("R-ARCH-010 check 11 needs a sample and a seed", func(t *testing.T) {
 		a := &memView{}
 		f := viewFormat{Format: testformat.New(), a: a}
-		fx := testformat.Fixture()
+		fx := sharedFixture()
 		fx.Skip = nil
-		if got := messages(formattest.Evaluate(f, fx), formattest.CheckView); !strings.Contains(got, "no View sample") {
+		if got := checkMessages(f, fx, formattest.CheckView); !strings.Contains(got, "no View sample") {
 			t.Fatalf("no fixture: %q", got)
 		}
 		fx.View = &formattest.ViewFixture{Versions: []string{"1", "1", "2"}, Package: "view-sample"}
-		got := messages(formattest.Evaluate(f, fx), formattest.CheckView)
+		got := checkMessages(f, fx, formattest.CheckView)
 		if !strings.Contains(got, "given twice") || !strings.Contains(got, "no Seed") {
 			t.Fatalf("duplicate and no seed: %q", got)
 		}
 	})
 	t.Run("R-ARCH-010 a format without a view adapter and without a skip fails check 11", func(t *testing.T) {
-		fx := testformat.Fixture()
+		fx := sharedFixture()
 		fx.Skip = nil
-		if got := messages(formattest.Evaluate(testformat.New(), fx), formattest.CheckView); !strings.Contains(got, "no view adapter") {
+		if got := checkMessages(testformat.New(), fx, formattest.CheckView); !strings.Contains(got, "no view adapter") {
 			t.Fatalf("got %q", got)
 		}
 	})
@@ -293,7 +293,7 @@ func TestR_ARCH_010_Check11VersionLine(t *testing.T) {
 		}
 		fx := viewFixture(a, versions...)
 		fx.View.Lines, fx.View.NoVersionLine = lines, ""
-		return messages(formattest.Evaluate(f, fx), formattest.CheckView)
+		return checkMessages(f, fx, formattest.CheckView)
 	}
 	t.Run("R-ARCH-010 a conforming version line passes check 11", func(t *testing.T) {
 		if got := run(); got != "" {
@@ -315,12 +315,12 @@ func TestR_ARCH_010_Check11VersionLine(t *testing.T) {
 		a := &memView{}
 		fx := viewFixture(a, versions...)
 		fx.View.NoVersionLine = ""
-		if got := messages(formattest.Evaluate(viewFormat{Format: testformat.New(), a: a}, fx), formattest.CheckView); !strings.Contains(got, "names why") {
+		if got := checkMessages(viewFormat{Format: testformat.New(), a: a}, fx, formattest.CheckView); !strings.Contains(got, "names why") {
 			t.Fatalf("no line, no reason: %q", got)
 		}
 		f := linedFormat{viewFormat: viewFormat{Format: testformat.New(), a: a}}
 		fx = viewFixture(a, versions...)
-		if got := messages(formattest.Evaluate(f, fx), formattest.CheckView); !strings.Contains(got, "names the Lines") {
+		if got := checkMessages(f, fx, formattest.CheckView); !strings.Contains(got, "names the Lines") {
 			t.Fatalf("a line and a reason: %q", got)
 		}
 	})
@@ -361,7 +361,7 @@ func TestR_API_086_Check11DependencyRanges(t *testing.T) {
 		f := rangedFormat{viewFormat: viewFormat{Format: testformat.New(), a: a}, unknownAsOutside: unknownAsOutside}
 		fx := viewFixture(a, versions...)
 		fx.View.Ranges, fx.View.NoDependencies = cs, ""
-		return messages(formattest.Evaluate(f, fx), formattest.CheckView)
+		return checkMessages(f, fx, formattest.CheckView)
 	}
 	t.Run("R-API-086 conforming ranges pass check 11", func(t *testing.T) {
 		if got := run(cases, false); got != "" {
@@ -388,12 +388,12 @@ func TestR_API_086_Check11DependencyRanges(t *testing.T) {
 		a := &memView{}
 		fx := viewFixture(a, versions...)
 		fx.View.NoDependencies = ""
-		if got := messages(formattest.Evaluate(viewFormat{Format: testformat.New(), a: a}, fx), formattest.CheckView); !strings.Contains(got, "NoDependencies") {
+		if got := checkMessages(viewFormat{Format: testformat.New(), a: a}, fx, formattest.CheckView); !strings.Contains(got, "NoDependencies") {
 			t.Fatalf("no ranges, no reason: %q", got)
 		}
 		f := rangedFormat{viewFormat: viewFormat{Format: testformat.New(), a: a}}
 		fx = viewFixture(a, versions...)
-		if got := messages(formattest.Evaluate(f, fx), formattest.CheckView); !strings.Contains(got, "names its Ranges") {
+		if got := checkMessages(f, fx, formattest.CheckView); !strings.Contains(got, "names its Ranges") {
 			t.Fatalf("ranges and a reason: %q", got)
 		}
 	})
@@ -457,7 +457,7 @@ func TestR_ARCH_010_Check11ViewSizer(t *testing.T) {
 				return nil
 			})
 		}
-		return formattest.Evaluate(s, fx)
+		return formattest.EvaluateChecks(s, fx, formattest.CheckView)
 	}
 	t.Run("R-ARCH-010 a conforming ViewSizer passes check 11", func(t *testing.T) {
 		if got := messages(run(), formattest.CheckView); got != "" {
