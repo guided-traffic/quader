@@ -40,6 +40,23 @@ type Options struct {
 	// Blobs reads a stored file whole, verified against its digest: the core metadata a version's page reads its README from
 	// (facts.go); nil reads none.
 	Blobs BlobReader
+	// Signatures queues the background fetch of a remote file's provenance (formats/pypi.md R-PYPI-029); nil queues none.
+	Signatures SignatureFetchQueue
+}
+
+// SignatureFetchQueue is the queue of the background fetch of a remote's signatures; *fetch.Queue of internal/signatures/fetch
+// implements it.
+type SignatureFetchQueue interface {
+	EnqueueAgain(ctx context.Context, tx meta.Tx, repoID int64, format, target string, subject [32]byte) error
+}
+
+// EnqueueSignatureFetchAgain implements the port: the fetch of a remote file's provenance, queued in the fill's transaction through the
+// queue the composition root wired (signatures.md R-SIG-026).
+func (s *Store) EnqueueSignatureFetchAgain(ctx context.Context, tx meta.Tx, repoID int64, target string, subject [32]byte) error {
+	if s.o.Signatures == nil {
+		return nil
+	}
+	return s.o.Signatures.EnqueueAgain(ctx, tx, repoID, "pypi", target, subject)
 }
 
 // Store implements the data port of the format.

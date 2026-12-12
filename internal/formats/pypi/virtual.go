@@ -170,7 +170,7 @@ func memberFiles(ctx context.Context, st Store, project string, d formats.Member
 		}
 		return pg.Files, nil
 	}
-	pg, _, err := upstreamPage(d.Doc, project)
+	pg, _, err := upstreamPage(d.Doc, project, nil)
 	if err != nil {
 		return nil, err
 	}

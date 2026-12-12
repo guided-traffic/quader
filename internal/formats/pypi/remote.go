@@ -3,6 +3,7 @@ package pypi
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"io"
 	"mime"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pypi/index"
 	"github.com/guided-traffic/quader/internal/formats/pypi/names"
 	"github.com/guided-traffic/quader/internal/formats/pypi/pep440"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
@@ -31,10 +33,14 @@ import (
 //	                    PrepareFill: parse, URL map packages/six/<file>[.metadata] → its address
 //	                    the handler: parse, held files, rules and grants, Quader's page in the asked form
 //	GET packages/six/<file> ──▶ BeforeArtifact: the page's SHA-256 ──▶ the URL map's address, the bytes checked
-//	                    OnCommit: the version row, the file's row (hooks.go)
+//	                    OnCommit: the version row, the file's row, the fetch of its provenance queued (hooks_remote.go)
+//	GET packages/six/<file>.provenance ──▶ a document of the page's period at the address the page's entry names (R-PYPI-029)
 
 // pageAccept is what a remote asks an upstream for (Q-PYPI-11): JSON preferred, HTML accepted, one stored page per project.
 const pageAccept = index.MediaJSON + ", " + index.MediaHTML + ";q=0.2, text/html;q=0.01"
+
+// maxProvenanceBytes bounds an upstream's provenance (R-PYPI-029): the bound of an upload's attestations field (R-PYPI-026).
+const maxProvenanceBytes = 256 << 10
 
 // MaxDocumentBytes bounds an upstream page held in memory: the page of a project of many releases and platform wheels is a few MB
 // (boto3's, the largest the plan read, is about 20 MB of JSON [I]).
@@ -80,19 +86,24 @@ func remoteFile(p string) (d dist.File, metadata, ok bool) {
 
 // UpstreamRequest maps a stored path to its upstream request: a project's page is `<url><project>/` (Q-PYPI-10), asked with JSON
 // preferred. A file's address is the URL map's row its page recorded (NamingDocument): the address built here, below the index URL, is
-// never asked, as the engine answers a file without a row with 404 after it read the page (Q-REPO-552).
+// never asked, as the engine answers a file without a row with 404 after it read the page (Q-REPO-552). A provenance's is the row its
+// page's entry recorded too, asked for the integrity API's type; its handler and its fetch ask only for one the stored page names
+// (R-PYPI-029).
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "pypi: the remote has no upstream URL")
 	}
 	var u *url.URL
 	var err error
-	page := false
+	accept := ""
 	if project, ok := pageOf(p.Path); ok {
 		u, err = upstreamurl.Dir(rc.Upstream, project)
-		page = true
+		accept = pageAccept
 	} else if _, _, ok := remoteFile(p.Path); ok {
 		u, err = upstreamurl.Path(rc.Upstream, p.Path)
+	} else if _, ok := provenanceOf(p.Path); ok {
+		u, err = upstreamurl.Path(rc.Upstream, p.Path)
+		accept = mediaProvenance
 	} else {
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream of a PyPI remote is asked for project pages and their files only.")
 	}
@@ -103,8 +114,8 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
-	if page {
-		req.Header.Set("Accept", pageAccept)
+	if accept != "" {
+		req.Header.Set("Accept", accept)
 	}
 	return req, nil
 }
@@ -138,11 +149,14 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 }
 
 // ExpectsType declares the simple API's types for a page, among them text/html, which the default block list holds
-// (repositories-and-proxy.md R-REPO-042); a file's types are no web page.
+// (repositories-and-proxy.md R-REPO-042), and the integrity API's for a provenance; a file's types are no web page.
 func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	t := strings.ToLower(mediaType)
 	if _, page := pageOf(p.Path); page {
 		return isPageType(t)
+	}
+	if _, ok := provenanceOf(p.Path); ok {
+		return t == mediaProvenance || t == "application/json"
 	}
 	switch t {
 	case "application/octet-stream", "binary/octet-stream", "application/zip", "application/x-zip-compressed", "application/gzip",
@@ -157,11 +171,15 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 // an API version above 1, is 502 upstream_error and the stored page stays. Each file of the project the page lists is recorded in the
 // URL map at its canonical path with its address resolved against the page's, and a wheel's core metadata at `<file>.metadata` beside it
 // (PEP 658) where the page announces one; a link whose name is no wheel or sdist of the project is left out (an egg, an .exe, another
-// project's name), as pip skips it.
+// project's name), as pip skips it. A file's provenance is recorded at `<file>.provenance` where the entry names one (R-PYPI-029). A
+// fetched provenance is held to its bound and its form before it is stored (prepareProvenance).
 func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+	if _, ok := provenanceOf(p.Path); ok {
+		return formats.Prepared{}, prepareProvenance(p.Path, body, size)
+	}
 	project, ok := pageOf(p.Path)
 	if !ok {
-		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "pypi: a remote fills project pages only")
+		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "pypi: a remote fills project pages and provenances only")
 	}
 	if size > MaxDocumentBytes {
 		return formats.Prepared{}, notAPage(project, "it is larger than 64 MiB")
@@ -199,8 +217,48 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 		if e.CoreMetadata != "" {
 			maps = append(maps, formats.URLMapping{Path: formats.Path{Path: MetadataPath(project, e.Filename)}, Upstream: u.String() + suffixMetadata})
 		}
+		if pu, ok := provenanceURL(base, e.Provenance); ok {
+			maps = append(maps, formats.URLMapping{Path: formats.Path{Path: ProvenancePath(project, e.Filename)}, Upstream: pu})
+		}
 	}
 	return formats.Prepared{Mappings: maps}, nil
+}
+
+// provenanceURL resolves the provenance an entry names against the page's address; ok is false for none and for one that is no absolute
+// URL then.
+func provenanceURL(base *url.URL, raw string) (string, bool) {
+	if raw == "" {
+		return "", false
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", false
+	}
+	if base != nil {
+		u = base.ResolveReference(u)
+	}
+	return u.String(), u.IsAbs()
+}
+
+// prepareProvenance holds a fetched provenance to the bound of an upload's attestations and to PEP 740's form, an object of version 1
+// with attestation_bundles, before it is stored (R-PYPI-029): anything else is 502 upstream_error and the stored copy stays.
+func prepareProvenance(path string, body io.ReaderAt, size int64) error {
+	file := pathBase(strings.TrimSuffix(path, suffixProvenance))
+	if size > maxProvenanceBytes {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's provenance of "+file+" is larger than 256 KiB.")
+	}
+	doc := make([]byte, size)
+	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
+		return err
+	}
+	var obj struct {
+		Version int               `json:"version"`
+		Bundles []json.RawMessage `json:"attestation_bundles"`
+	}
+	if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{}, &obj); err != nil || obj.Version != 1 || obj.Bundles == nil {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's provenance of "+file+" is no provenance object of PEP 740.")
+	}
+	return nil
 }
 
 // notAPage is the 502 of an upstream's answer that is no project page.
@@ -219,13 +277,14 @@ func (remoteAdapter) OnFill(_ context.Context, _ formats.Tx, ev formats.FillEven
 }
 
 // Rewrite renders a stored upstream page as Quader's in the form it came in (R-PYPI-006, Q-PYPI-6): the project's files with their
-// relative addresses below the serving repository, every upstream address gone.
-func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, _ formats.LinkBuilder) ([]byte, error) {
+// relative addresses below the serving repository, a provenance at the serving repository's absolute address (R-PYPI-028), every upstream
+// address gone. A provenance passes as it is stored.
+func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, links formats.LinkBuilder) ([]byte, error) {
 	project, ok := pageOf(p.Path)
 	if !ok {
 		return doc, nil
 	}
-	pg, form, err := upstreamPage(doc, project)
+	pg, form, err := upstreamPage(doc, project, links)
 	if err != nil {
 		return nil, err
 	}
@@ -235,8 +294,10 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p forma
 // upstreamPage reads a stored upstream page into the model of Quader's page (R-PYPI-006, R-PYPI-007): the project's files, each at its
 // relative address, with the facts the upstream gave it (hash, size, upload time, Requires-Python, yank, core metadata), in the
 // upstream's order; the versions are those of the files, as the client spelled them in the file names. A link whose name is no wheel or
-// sdist of the project is left out.
-func upstreamPage(doc []byte, project string) (index.Page, index.Form, error) {
+// sdist of the project is left out. A file whose entry names a provenance names it at links' absolute address of `<file>.provenance`
+// (R-PYPI-028, R-PYPI-029); without links (a read that renders no page, a virtual's merge until it serves its members' provenances) it
+// names none.
+func upstreamPage(doc []byte, project string, links formats.LinkBuilder) (index.Page, index.Form, error) {
 	up, form, err := index.Parse(doc)
 	if err != nil {
 		return index.Page{}, 0, notAPage(project, err.Error())
@@ -250,6 +311,11 @@ func upstreamPage(doc []byte, project string) (index.Page, index.Form, error) {
 		}
 		seen[f.Filename] = true
 		f.URL = index.FileURL(project, f.Filename)
+		if f.Provenance != "" && links != nil {
+			f.Provenance = links.Path(ProvenancePath(project, f.Filename))
+		} else {
+			f.Provenance = ""
+		}
 		pg.Files = append(pg.Files, f)
 		if v := d.Version.String(); !slices.Contains(pg.Versions, v) {
 			pg.Versions = append(pg.Versions, v)
@@ -284,7 +350,7 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	if err != nil {
 		return formats.Digests{}, err
 	}
-	pg, _, err := upstreamPage(b, d.Project)
+	pg, _, err := upstreamPage(b, d.Project, nil)
 	if err != nil {
 		return formats.Digests{}, err
 	}

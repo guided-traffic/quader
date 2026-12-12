@@ -1,0 +1,145 @@
+//go:build integration
+
+package pypiremote
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/pypistub"
+)
+
+// The fixtures of a remote's provenance: sampleproject 4.0.0's wheel and its provenance as pypi.org served them (4,661 and 9,060 bytes),
+// whose attestation the public Sigstore root the release ships verifies at its log time. No request leaves the process.
+const (
+	pep740Dir   = "../../../internal/signatures/scheme/sigstore/testdata/pep740/"
+	sampleWheel = "sampleproject-4.0.0-py3-none-any.whl"
+	sampleSdist = "sampleproject-4.0.0.tar.gz"
+)
+
+// TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt: the remote's page names the wheel's provenance at Quader's absolute
+// address, not the upstream's, and the sdist's as null. A client's download of the wheel queues the fetch of its provenance: the job
+// asks the integrity API once without a client asking, the provenance is stored and the worker reads its attestation valid under the
+// shipped public root; a client's GET of the provenance is then answered from the store. The sdist, whose entry names none, asks
+// nothing and its provenance is 404. A second remote whose upstream holds the same attestation under another repository's publisher
+// statement reads it invalid by publisher_mismatch.
+//
+// Integration, area pypiremote: the two committed fixtures (about 14 KB) and an sdist of about 300 bytes through the stub, one replica
+// of the role all; about 2 s with the worker's checks.
+func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testing.T) {
+	whl, err := os.ReadFile(pep740Dir + sampleWheel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prov, err := os.ReadFile(pep740Dir + sampleWheel + ".provenance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t)
+	sd := sdist(t, "sampleproject", "4.0.0")
+	e.stub.SetProject("sampleproject", pypistub.File{Name: sampleWheel, Body: whl, Provenance: prov}, pypistub.File{Name: sampleSdist, Body: sd})
+	e.repo("py-prov", false)
+	e.repo("py-other", false)
+	e.start()
+	verdicts := func(repo string) string {
+		return e.st.Text(`SELECT coalesce(string_agg(s.state || ':' || coalesce(s.reason, ''), ',' ORDER BY s.id), '')
+		                    FROM signatures s JOIN signature_attachments a ON a.signature_id = s.id JOIN repositories r ON r.id = a.repo_id
+		                   WHERE r.key = $1 AND s.subject_sha256 = $2`, repo, digest(whl))
+	}
+
+	t.Run("the page names the provenance at Quader's address", func(t *testing.T) {
+		a := e.get("py-prov", "simple/sampleproject/", "Accept", pypistub.MediaJSON)
+		var doc struct {
+			Files []struct {
+				Filename   string  `json:"filename"`
+				Provenance *string `json:"provenance"`
+			} `json:"files"`
+		}
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &doc) != nil || len(doc.Files) != 2 {
+			t.Fatalf("the page: %d %.300s", a.Status, a.Body)
+		}
+		want := "http://" + testenv.DefaultHost + "/api/pypi/" + project + "/py-prov/packages/sampleproject/" + sampleWheel + ".provenance"
+		for _, f := range doc.Files {
+			switch {
+			case f.Filename == sampleWheel && (f.Provenance == nil || *f.Provenance != want):
+				t.Errorf("the wheel's provenance %v, want %s", f.Provenance, want)
+			case f.Filename == sampleSdist && f.Provenance != nil:
+				t.Errorf("the sdist names a provenance %s", *f.Provenance)
+			}
+		}
+		if bytes.Contains(a.Body, []byte("/integrity/")) {
+			t.Errorf("the upstream's address is left:\n%s", a.Body)
+		}
+	})
+
+	t.Run("the download of the wheel fetches its provenance, which the worker reads valid", func(t *testing.T) {
+		if a := e.get("py-prov", "packages/sampleproject/"+sampleWheel); a.Status != http.StatusOK {
+			t.Fatalf("the wheel: %d %.300s", a.Status, a.Body)
+		}
+		var got string
+		testenv.WaitFor(t, "the provenance's attestation checked", 20*time.Second, func() bool {
+			got = verdicts("py-prov")
+			return got != "" && !strings.Contains(got, "pending")
+		})
+		if got != "valid:" {
+			t.Fatalf("the verdicts %q, want one valid", got)
+		}
+		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 1 {
+			t.Errorf("%d requests of the integrity API, want 1", n)
+		}
+		a := e.get("py-prov", "packages/sampleproject/"+sampleWheel+".provenance")
+		if a.Status != http.StatusOK || !bytes.Equal(a.Body, prov) || a.Header.Get("Content-Type") != pypistub.MediaProvenance {
+			t.Fatalf("the client's GET of the provenance: %d %s", a.Status, a.Header.Get("Content-Type"))
+		}
+		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 1 {
+			t.Errorf("the client's GET asked the upstream: %d requests of the integrity API, want 1", n)
+		}
+	})
+
+	t.Run("a file whose entry names none asks nothing", func(t *testing.T) {
+		if a := e.get("py-prov", "packages/sampleproject/"+sampleSdist); a.Status != http.StatusOK {
+			t.Fatalf("the sdist: %d %.300s", a.Status, a.Body)
+		}
+		testenv.WaitFor(t, "the sdist's fetch run", 20*time.Second, func() bool {
+			return e.st.Number(`SELECT count(*) FROM signature_fetches f JOIN repositories r ON r.id = f.repo_id
+			                     WHERE r.key = 'py-prov' AND f.target LIKE '%.tar.gz.provenance' AND f.fetched_at IS NOT NULL`) == 1
+		})
+		if a := e.get("py-prov", "packages/sampleproject/"+sampleSdist+".provenance"); a.Status != http.StatusNotFound {
+			t.Errorf("the sdist's provenance: %d, want 404", a.Status)
+		}
+		if n := e.requests(pypistub.KindProvenance, "/provenance"); n != 1 {
+			t.Errorf("%d requests of the integrity API, want the wheel's 1", n)
+		}
+	})
+
+	t.Run("another repository's publisher statement is publisher_mismatch", func(t *testing.T) {
+		other := bytes.Replace(prov, []byte(`"pypa/sampleproject"`), []byte(`"pypa/other"`), 1)
+		if bytes.Equal(other, prov) {
+			t.Fatal("the fixture's publisher names no repository pypa/sampleproject")
+		}
+		e.stub.SetProject("sampleproject", pypistub.File{Name: sampleWheel, Body: whl, Provenance: other}, pypistub.File{Name: sampleSdist, Body: sd})
+		if a := e.get("py-other", "packages/sampleproject/"+sampleWheel); a.Status != http.StatusOK {
+			t.Fatalf("the wheel: %d %.300s", a.Status, a.Body)
+		}
+		var got string
+		testenv.WaitFor(t, "the provenance's attestation checked", 20*time.Second, func() bool {
+			got = verdicts("py-other")
+			return got != "" && !strings.Contains(got, "pending")
+		})
+		if got != "invalid:publisher_mismatch" {
+			t.Errorf("the verdicts %q, want one invalid by publisher_mismatch", got)
+		}
+	})
+}
+
+func digest(b []byte) []byte {
+	sum := sha256.Sum256(b)
+	return sum[:]
+}

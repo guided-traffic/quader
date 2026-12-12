@@ -37,6 +37,10 @@ type Store interface {
 	// SetYank yanks, changes the reason of or unyanks a version in tx and records package.metadata_changed with the change yank or
 	// unyank; changed is false, and nothing is recorded, when the version holds that yank already.
 	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
+	// EnqueueSignatureFetchAgain queues in tx the background fetch of a remote file's provenance (R-PYPI-029, signatures.md R-SIG-026):
+	// the target is the provenance's path, the subject the file's digest; an earlier fetch of the target is forgotten, since the file
+	// was stored anew. A replica without the fetch queue queues nothing.
+	EnqueueSignatureFetchAgain(ctx context.Context, tx formats.Tx, repoID int64, target string, subject [32]byte) error
 
 	// The facts of a version (R-PYPI-021, R-PYPI-023).
 

@@ -16,7 +16,8 @@ import (
 // (Q-PYPI-14) and its page keeps when the upstream no longer lists the file (Q-REPO-494). The facts come from the core metadata the fill
 // read (remote_fill.go): the version's attributes and its rows of the runtime and the dependencies, as an upload's (facts.go,
 // R-PYPI-021, R-PYPI-023); a file it read none of has only the name and the version its file name tells. A wheel's core metadata is no
-// fetch of its version (R-PYPI-008) and changes no row. A remote claims nothing: a remote's project is no publish.
+// fetch of its version (R-PYPI-008) and changes no row. A remote claims nothing: a remote's project is no publish. The fill of a
+// distribution file queues the background fetch of its provenance (R-PYPI-029).
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	d, ok := fileOf(c.Path.Path)
 	if !ok {
@@ -24,6 +25,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	st, err := portOf(c.Data)
 	if err != nil {
+		return err
+	}
+	// The file's provenance is fetched in the background (R-PYPI-029, signatures.md R-SIG-026): the job reads the stored page and asks
+	// only for a provenance its entry names, so a file without one costs no upstream request. A file stored anew after an eviction is
+	// fetched again, and a gate waits for that run, not an earlier one.
+	var subject [32]byte
+	copy(subject[:], c.Digests.SHA256)
+	if err := st.EnqueueSignatureFetchAgain(ctx, tx, c.Repo.ID, c.Path.Path+suffixProvenance, subject); err != nil {
 		return err
 	}
 	meta := inspectedMetadata(c)

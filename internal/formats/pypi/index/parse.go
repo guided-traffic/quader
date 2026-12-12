@@ -22,8 +22,8 @@ var ErrNotAPage = errors.New("not a project page of a simple index")
 // Parse reads a project page of an upstream index in the form it came in (R-PYPI-013, Q-PYPI-11): PEP 691's JSON when the body starts
 // with "{", PEP 503's HTML otherwise. Each file keeps its URL as the upstream wrote it, without its fragment, for the caller to resolve
 // against the page's address; its name is the JSON's filename, or the last segment of the HTML link's path, as pip reads it. Only a
-// SHA-256 is kept of the hashes and of the core metadata's (a page with another hash alone leaves the file unverified, H-3250). The
-// page's name is the JSON's, "" for HTML, which names none. A major API version above 1 is refused; a higher minor version is read.
+// SHA-256 is kept of the hashes and of the core metadata's (a page with another hash alone leaves the file unverified, H-3250). A file's
+// provenance (PEP 740) is kept as the upstream wrote it, for the caller to resolve (R-PYPI-029). The page's name is the JSON's, "" for HTML, which names none. A major API version above 1 is refused; a higher minor version is read.
 func Parse(body []byte) (Page, Form, error) {
 	if b := bytes.TrimLeft(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")), " \t\r\n"); len(b) > 0 && b[0] == '{' {
 		p, err := parseJSON(b)
@@ -65,6 +65,7 @@ type upstreamJSONFile struct {
 	DistInfo       json.RawMessage   `json:"dist-info-metadata"`
 	Size           int64             `json:"size"`
 	UploadTime     string            `json:"upload-time"`
+	Provenance     *string           `json:"provenance"`
 }
 
 func parseJSON(body []byte) (Page, error) {
@@ -94,6 +95,9 @@ func parseJSON(body []byte) (Page, error) {
 		f.CoreMetadata = jsonCoreMetadata(jf.CoreMetadata)
 		if f.CoreMetadata == "" {
 			f.CoreMetadata = jsonCoreMetadata(jf.DistInfo)
+		}
+		if jf.Provenance != nil {
+			f.Provenance = strings.TrimSpace(*jf.Provenance)
 		}
 		p.Files = append(p.Files, f)
 	}
@@ -189,6 +193,7 @@ func htmlFile(attrs map[string]string) (File, bool) {
 	if algo, sum, ok := strings.Cut(meta, "="); ok && algo == "sha256" {
 		f.CoreMetadata = hexDigest(sum)
 	}
+	f.Provenance = strings.TrimSpace(attrs["data-provenance"])
 	return f, true
 }
 

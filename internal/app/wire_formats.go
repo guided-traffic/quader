@@ -249,7 +249,7 @@ var _ helmformat.Store = (*helmdata.Store)(nil)
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
-	// The background fetch of a remote's signatures (signatures.md R-SIG-026), queued by the OCI and the npm data ports.
+	// The background fetch of a remote's signatures (signatures.md R-SIG-026), queued by the OCI, the npm and the PyPI data ports.
 	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter)
 	npmOpts := npm.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: npmBlobs(blobs),
@@ -371,10 +371,15 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	bindOllamaCreateHook(ollama)
 	// An upload is recorded as package.published in its transaction (formats/pypi.md R-PYPI-009); a version's page reads its README from
 	// the stored core metadata (R-PYPI-021).
-	pypi, err := pypidata.New(pypidata.Options{
+	pypiOpts := pypidata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: pypiBlobs(blobs),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
-	})
+	}
+	// A remote file's fill queues the fetch of its provenance (R-PYPI-029).
+	if fetches != nil {
+		pypiOpts.Signatures = fetches
+	}
+	pypi, err := pypidata.New(pypiOpts)
 	if err != nil {
 		return nil, fmt.Errorf("formats: pypi data port: %w", err)
 	}

@@ -8,6 +8,8 @@
 //
 //	GET https://pypi.localhost/simple/<project>/        ─▶ JSON (Accept names it) or HTML, an ETag, max-age=600; 304 on If-None-Match
 //	GET https://files.pypi.localhost/packages/…/<file>   ─▶ the file's bytes, or the core metadata at <file>.metadata
+//	GET https://pypi.localhost/integrity/<project>/<version>/<file>/provenance ─▶ the file's PEP 740 provenance, as pypi.org's integrity
+//	                                                      API serves it (an ETag, max-age=600; 304 on If-None-Match), 404 for none
 //	GET https://<any host>/-/stub/counts                ─▶ the counters, with the control token (control.go); never counted
 package pypistub
 
@@ -50,11 +52,15 @@ const (
 
 // Kinds of the counted requests.
 const (
-	KindPage     = "page"
-	KindList     = "list"
-	KindFile     = "file"
-	KindMetadata = "metadata"
+	KindPage       = "page"
+	KindList       = "list"
+	KindFile       = "file"
+	KindMetadata   = "metadata"
+	KindProvenance = "provenance"
 )
+
+// MediaProvenance is the type of the integrity API's provenance (PEP 740).
+const MediaProvenance = "application/vnd.pypi.integrity.v1+json"
 
 // File is one file of a project's page.
 type File struct {
@@ -69,6 +75,9 @@ type File struct {
 	Host string
 	// Tampered serves bytes that differ from Body in their last byte, while the page announces Body's digest.
 	Tampered bool
+	// Provenance is the file's PEP 740 provenance, named on the page and served by the index host's integrity API; nil names none
+	// (null in JSON, no attribute in HTML).
+	Provenance []byte
 }
 
 // Config names the hosts of a stub that runs as a process of its own (cmd/pypistub, the e2e set pypi). Its zero value is the stub of the
@@ -204,6 +213,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w, done := s.counts.Record(w, r, KindPage)
 		defer done()
 		s.page(w, r, strings.TrimSuffix(strings.TrimPrefix(p, "/simple/"), "/"))
+	case host == s.indexHost && strings.HasPrefix(p, "/integrity/"):
+		w, done := s.counts.Record(w, r, KindProvenance)
+		defer done()
+		s.provenance(w, r, p)
 	case strings.HasPrefix(p, "/packages/"):
 		kind := KindFile
 		if strings.HasSuffix(p, ".metadata") {
@@ -250,9 +263,9 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, project string) {
 	var body []byte
 	ctype := MediaHTML
 	if asJSON {
-		body, ctype = jsonPage(project, files, s.filesHost, port), MediaJSON
+		body, ctype = jsonPage(project, files, s.filesHost, s.indexHost, port), MediaJSON
 	} else {
-		body = htmlPage(project, files, s.filesHost, port)
+		body = htmlPage(project, files, s.filesHost, s.indexHost, port)
 	}
 	sum := sha256.Sum256(body)
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
@@ -280,7 +293,26 @@ func address(f File, filesHost, port string) string {
 	return "https://" + host + FilePath(f)
 }
 
-func jsonPage(project string, files []File, filesHost, port string) []byte {
+// ProvenancePath is the path the integrity API serves a file's provenance at, as pypi.org's: /integrity/<project>/<version>/<file>/provenance,
+// the version read from the file name.
+func ProvenancePath(project string, f File) string {
+	version := ""
+	if parts := strings.Split(f.Name, "-"); len(parts) > 1 {
+		version = strings.TrimSuffix(strings.TrimSuffix(parts[1], ".tar.gz"), ".zip")
+	}
+	return "/integrity/" + project + "/" + version + "/" + f.Name + "/provenance"
+}
+
+// provenanceAddress is a file's provenance's absolute address on the index host; port 443 is not written.
+func provenanceAddress(project string, f File, indexHost, port string) string {
+	host := indexHost
+	if port != "443" {
+		host = net.JoinHostPort(host, port)
+	}
+	return "https://" + host + ProvenancePath(project, f)
+}
+
+func jsonPage(project string, files []File, filesHost, indexHost, port string) []byte {
 	type entry struct {
 		Filename     string            `json:"filename"`
 		URL          string            `json:"url"`
@@ -289,6 +321,7 @@ func jsonPage(project string, files []File, filesHost, port string) []byte {
 		UploadTime   string            `json:"upload-time"`
 		Yanked       any               `json:"yanked"`
 		CoreMetadata any               `json:"core-metadata"`
+		Provenance   *string           `json:"provenance"`
 	}
 	doc := map[string]any{"meta": map[string]string{"api-version": "1.4"}, "name": project}
 	entries := []entry{}
@@ -308,6 +341,10 @@ func jsonPage(project string, files []File, filesHost, port string) []byte {
 			ms := sha256.Sum256(f.CoreMetadata)
 			e.CoreMetadata = map[string]string{"sha256": hex.EncodeToString(ms[:])}
 		}
+		if f.Provenance != nil {
+			u := provenanceAddress(project, f, indexHost, port)
+			e.Provenance = &u
+		}
 		entries = append(entries, e)
 	}
 	doc["files"] = entries
@@ -318,7 +355,7 @@ func jsonPage(project string, files []File, filesHost, port string) []byte {
 	return b
 }
 
-func htmlPage(project string, files []File, filesHost, port string) []byte {
+func htmlPage(project string, files []File, filesHost, indexHost, port string) []byte {
 	var b strings.Builder
 	b.WriteString("<!DOCTYPE html>\n<html><head><meta name=\"pypi:repository-version\" content=\"1.4\"><title>Links for " + html.EscapeString(project) + "</title></head><body>\n")
 	for _, f := range files {
@@ -331,10 +368,44 @@ func htmlPage(project string, files []File, filesHost, port string) []byte {
 		if f.Yanked {
 			attrs += ` data-yanked="` + html.EscapeString(f.YankReason) + `"`
 		}
+		if f.Provenance != nil {
+			attrs += ` data-provenance="` + html.EscapeString(provenanceAddress(project, f, indexHost, port)) + `"`
+		}
 		fmt.Fprintf(&b, "<a href=\"%s#sha256=%s\"%s>%s</a><br />\n", address(f, filesHost, port), hex.EncodeToString(sum[:]), attrs, html.EscapeString(f.Name))
 	}
 	b.WriteString("</body></html>\n")
 	return []byte(b.String())
+}
+
+// provenance serves a file's provenance at the integrity API's path, with an ETag and max-age=600 as pypi.org's; 404 for a file without.
+func (s *Server) provenance(w http.ResponseWriter, r *http.Request, p string) {
+	s.mu.Lock()
+	var body []byte
+	for project, files := range s.projects {
+		for _, f := range files {
+			if f.Provenance != nil && ProvenancePath(project, f) == p {
+				body = f.Provenance
+			}
+		}
+	}
+	s.mu.Unlock()
+	if body == nil {
+		http.NotFound(w, r)
+		return
+	}
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "max-age=600, public")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", MediaProvenance)
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
 }
 
 func (s *Server) file(w http.ResponseWriter, r *http.Request, host, p string) {

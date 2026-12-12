@@ -134,7 +134,7 @@ func catalogPage(ctx context.Context, u discover.Upstream, name string) (string,
 	if err != nil || !found {
 		return "", index.Page{}, false, err
 	}
-	pg, _, err := upstreamPage(doc, project)
+	pg, _, err := upstreamPage(doc, project, nil)
 	if err != nil {
 		return "", index.Page{}, false, nil //nolint:nilerr // an upstream's answer that is no page names no versions
 	}

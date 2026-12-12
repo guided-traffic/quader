@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -39,7 +41,7 @@ func remotePage(ctx context.Context, rq *formats.Request, st Store, project stri
 	if err != nil {
 		return index.Page{}, "", err
 	}
-	pg, _, err := upstreamPage(b, project)
+	pg, _, err := upstreamPage(b, project, rq.Host.Links(rq))
 	if err != nil {
 		return index.Page{}, "", err
 	}
@@ -135,6 +137,89 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 	return nil
 }
 
+// handleRemoteProvenance answers GET and HEAD of a remote's `<file>.provenance` (R-PYPI-029): decided as a read of the file, held back
+// with its version by the delivery rules, and asked of the upstream only when the project's page names a provenance for the file, at the
+// address the page's entry names (the URL map's row its fill recorded). The provenance is a document of the page's period, revalidated
+// when a client asks after it, since an index may add attestations later; it is served as stored, whatever the worker reads of it.
+func (f *Format) handleRemoteProvenance(ctx context.Context, rq *formats.Request, w http.ResponseWriter, d dist.File, path string) error {
+	canon := d.Version.Canonical()
+	target := formats.Target{Package: d.Project, Version: canon, Path: path, Actions: []formats.Action{formats.ActionRead}}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
+	}
+	if err := formats.Undelivered(rq, d.Project, canon, rules.KindArtifact); err != nil {
+		return err
+	}
+	file := pathBase(strings.TrimSuffix(path, suffixProvenance))
+	named, err := pageNamesProvenance(ctx, rq, d.Project, file)
+	if err != nil {
+		return err
+	}
+	if !named {
+		return notFound(file + suffixProvenance)
+	}
+	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: path}, "")
+	if err != nil {
+		return err
+	}
+	if doc.Status.Negative || doc.Bytes == nil {
+		return notFound(file + suffixProvenance)
+	}
+	body, err := doc.Bytes(ctx)
+	if err != nil {
+		return err
+	}
+	etag := index.ETag(body)
+	h := w.Header()
+	if doc.Status.Header != "" {
+		h.Set("Cache-Status", doc.Status.Header)
+	}
+	h.Set("ETag", etag)
+	h.Set("Cache-Control", pageCacheControl)
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return nil
+	}
+	h.Set("Content-Type", mediaProvenance)
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	if rq.Method != http.MethodHead {
+		_, err = w.Write(body)
+	}
+	return err
+}
+
+// pageNamesProvenance reads the project's page through the engine (fresh, revalidated or fetched) and reports whether its entry of the
+// file names a provenance: a file without one asks the upstream nothing more.
+func pageNamesProvenance(ctx context.Context, rq *formats.Request, project, file string) (bool, error) {
+	doc, err := rq.Host.Remote().Metadata(ctx, rq, pagePath(project), "")
+	if err != nil {
+		return false, err
+	}
+	if doc.Status.Negative || doc.Bytes == nil {
+		return false, nil
+	}
+	b, err := doc.Bytes(ctx)
+	if err != nil {
+		return false, err
+	}
+	return namesProvenance(b, file), nil
+}
+
+// namesProvenance reports whether a stored upstream page names a provenance for the file.
+func namesProvenance(page []byte, file string) bool {
+	pg, _, err := index.Parse(page)
+	if err != nil {
+		return false
+	}
+	for _, e := range pg.Files {
+		if e.Filename == file {
+			return e.Provenance != ""
+		}
+	}
+	return false
+}
+
 // versionFiles are the files of a probed file's version that its project's page lists, with each wheel's announced core metadata, as
 // VersionProbe names them: the version is the unit of a download (R-OPS-049). The page is the one the HEAD was just checked against; where it cannot be read, the file alone.
 func versionFiles(ctx context.Context, rq *formats.Request, d dist.File, p formats.Path) []formats.Path {
@@ -146,7 +231,7 @@ func versionFiles(ctx context.Context, rq *formats.Request, d dist.File, p forma
 	if err != nil {
 		return []formats.Path{p}
 	}
-	pg, _, err := upstreamPage(b, d.Project)
+	pg, _, err := upstreamPage(b, d.Project, nil)
 	if err != nil {
 		return []formats.Path{p}
 	}

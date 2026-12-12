@@ -41,8 +41,8 @@ type File struct {
 	YankReason string
 	// CoreMetadata is the digest of a wheel's core metadata in hexadecimal (PEP 658, PEP 714), "" when there is none.
 	CoreMetadata string
-	// Provenance is the absolute URL of the file's provenance (PEP 740, R-PYPI-028), "" when it has none. A virtual member's page
-	// document leaves it out: that document names no address (Q-PYPI-6).
+	// Provenance is the absolute URL of the file's provenance (PEP 740, R-PYPI-028), "" when it has none; Parse keeps it as the upstream
+	// wrote it. A virtual member's page document leaves it out: that document names no address (Q-PYPI-6).
 	Provenance string `json:",omitempty"`
 }
 

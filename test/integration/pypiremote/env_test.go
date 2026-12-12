@@ -4,10 +4,11 @@
 // test/pypistub (formats/pypi.md R-PYPI-013, R-PYPI-015, R-PYPI-012): a project page fetched once per freshness period with JSON asked
 // first, a file fetched once from the address only its page names and checked against the page's SHA-256, a file asked before its page,
 // an index that answers HTML only, a remembered unknown project, the delivery rules on a version, an account that never reaches the files
-// host, and a yank refused on a remote. The parse of both forms, the URL map, the catalogue, the probe and the rewrite are the unit tests'
-// and the kit's (internal/formats/pypi). The stub runs in the test process on TLS as pypi.localhost and files.pypi.localhost; the replica
-// reaches both through app.Options.DialOverride, and the egress rules admit the loopback address the stub listens on, as an operator
-// would. Files of about 300 bytes.
+// host, a yank refused on a remote, and a file's provenance fetched in the background and checked (R-PYPI-029). The parse of both
+// forms, the URL map, the catalogue, the probe and the rewrite are the unit tests' and the kit's (internal/formats/pypi). The stub runs
+// in the test process on TLS as pypi.localhost and files.pypi.localhost; the replica reaches both through app.Options.DialOverride, and
+// the egress rules admit the loopback address the stub listens on, as an operator would. Files of about 300 bytes; sampleproject's
+// wheel and provenance of 14 KB.
 //
 // What these tests do not prove, and who does: that pip, uv and Poetry install through a remote, which is PY-7's e2e set pypi.
 package pypiremote

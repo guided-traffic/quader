@@ -32,10 +32,25 @@ type twin struct {
 	published []rows.Published
 	yanks     map[int64]string
 	yankLog   []rows.YankChange
+	fetches   []fetchQueued
 	clock     time.Time
 }
 
 var _ Store = (*twin)(nil)
+
+// EnqueueSignatureFetchAgain records the targets of the provenance fetches a remote's fill queued.
+func (t *twin) EnqueueSignatureFetchAgain(_ context.Context, _ formats.Tx, _ int64, target string, subject [32]byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.fetches = append(t.fetches, fetchQueued{target: target, subject: subject})
+	return nil
+}
+
+// fetchQueued is one fetch a fill queued.
+type fetchQueued struct {
+	target  string
+	subject [32]byte
+}
 
 func newTwin() *twin {
 	return &twin{files: map[[2]string]rows.File{}, yanks: map[int64]string{}, clock: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)}
