@@ -1036,6 +1036,7 @@ this table before it lands:
 | Hugging Face | `DownloadUnitVersion` | the files of one commit that one caller fetches at once (formats/huggingface.md R-HF-002); the model info, refs and listing it reads are metadata | the row's run | — (no mirror mode) |
 | Ollama | `DownloadUnitImage` | the model one caller pulls by its name and tag: the manifest, a list's children, the configs and layers; named by the tag whose manifest names its first blob (formats/ollama.md R-OLL-016) | the row's run: the tag's manifest, children, configs and layers | — (no mirror mode) |
 | generic | `DownloadUnitFile` | one file a client fetches (formats/generic.md R-GENERIC-023, Q-GENERIC-26) | the row's run (the file a probe named) | — |
+| PyPI | `DownloadUnitVersion` | the files of one version one caller fetches at once: a wheel and its `.metadata`, which classify as the version's (formats/pypi.md R-PYPI-014); the project page is metadata | the row's run (every wheel and sdist of the version) | — (mirror mode with PY-8) |
 | the vulnerability database | (OCI) | — | — | the database task's run (origin `scanner_database`), one unit named as its image and tag |
 
 **The key of a unit.** At its begin the engine gives every file the key of its unit (`proxy.DownloadStart.Unit`), and the tracker of the
