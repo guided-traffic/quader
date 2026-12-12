@@ -1,0 +1,67 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/charts":
+  - /url: /ui/projects/platform/repositories/charts
+- text: Helm Local
+- textbox "Client address": https://localhost:<port>/api/helm/platform/charts/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "Helm" [selected]
+  - option "Helm push plugin (helm cm-push)"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: Adds this repository to Helm under the name
+    - code: quader
+    - text: .
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ printf '%s' \"${QUADER_TOKEN}\" | helm repo add quader https://localhost:<port>/api/helm/platform/charts/ --username quader --password-stdin"
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ helm repo update quader $ helm install my-release quader/mychart
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph:
+    - text: Writes the chart's archive, named by the name and version of its
+    - code: Chart.yaml
+    - text: .
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ helm package ./mychart
+  - paragraph: Uploads the archive, with the token from standard input.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ curl --fail-with-body --config - --data-binary @mychart-0.1.0.tgz https://localhost:<port>/api/helm/platform/charts/api/charts <<EOF user = \"quader:${QUADER_TOKEN}\" EOF"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a local repository is" [level=3]:
+    - button "What a local repository is"
+  - heading "Add the repository" [level=3]:
+    - button "Add the repository"
+  - heading "Where the client keeps the token" [level=3]:
+    - button "Where the client keeps the token"
+  - heading "Install charts" [level=3]:
+    - button "Install charts"
+  - heading "Publish a chart" [level=3]:
+    - button "Publish a chart"
+  - heading "Deprecate and delete" [level=3]:
+    - button "Deprecate and delete"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

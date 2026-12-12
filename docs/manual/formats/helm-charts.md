@@ -1,0 +1,41 @@
+# Helm charts
+
+Install charts with Helm, publish them with Helm and its push plugin, with curl or on the page, and cache public chart repositories.
+
+| Class | What it serves | How a client reaches it |
+|---|---|---|
+| Local | the chart archives you upload, listed in one `index.yaml` | `helm repo add` takes the repository URL; publish to `<repository URL>api/charts` |
+| Remote | the charts of a chart repository such as Prometheus Community, fetched when a client first asks | `helm repo add` takes the repository URL |
+| Virtual | its members' charts in one `index.yaml`; an upload goes to its deploy target | as a local one |
+
+A chart is a package, its SemVer version a version; a version is its archive, and its provenance file where one was uploaded. Charts at an `oci://` address, and `helm push`, belong to an OCI repository: **New Helm repository** links to **New OCI repository** under its title.
+
+## Configure the client
+
+**Set up client** has a tab for **Helm** and for the **Helm push plugin (helm cm-push)**. The token never stands on a command line: `helm repo add --password-stdin` reads it from standard input, and curl reads it from its configuration on standard input. The guide below the snippets says where Helm keeps it. The push plugin uploads no provenance file: a signed chart goes up with curl, as the guide shows.
+
+![Set up client of a local Helm repository: the client Helm and helm repo add with the token on standard input](../shots/setup-helm.light.png)
+
+```sh
+# example: the repository web/charts
+printf '%s' "$QUADER_TOKEN" | helm repo add quader https://quader.example.com/api/helm/web/charts/ --username quader --password-stdin
+helm repo update quader
+helm install my-release quader/gateway --version 1.4.0
+```
+
+A remote offers **Prometheus Community**, **Jetstack (cert-manager)**, **Argo** and **Grafana** with one click. Its **Test connection** says when the address holds no `index.yaml`: a chart repository's URL is the folder of its index.
+
+## Upload from the page
+
+**Upload chart** on a local or virtual repository's page takes the `.tgz` that `helm package` writes, and its `.prov` if you signed it. Quader reads the name and the version from the chart's `Chart.yaml` and runs every check of an upload; a chart version is published once.
+
+## A version's page
+
+| Tab | What it shows |
+|---|---|
+| **README** | the chart's README, read from its archive |
+| **Details** | the chart's facts (app version, type, Kubernetes version, keywords), its maintainers, its dependencies with their ranges, repositories, aliases and conditions, the images its annotation names, and its provenance file |
+| **Values** | the chart's `values.yaml` as written |
+| **Files** | the archive and its provenance file; the SHA-256 behind the fingerprint button |
+
+A deprecated version carries **Deprecated**: Helm still installs it and prints nothing. **Deprecate version** in the version's menu sets it; Helm's index carries the mark alone, without a message. A chart is not checked for vulnerabilities: its vulnerabilities are those of its images.

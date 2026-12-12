@@ -41,6 +41,7 @@ sections:
       - { id: hugging-face, kind: format }
       - { id: ollama, kind: format }
       - { id: pypi, kind: format }
+      - { id: helm-charts, kind: format }
       - { id: files, kind: format }
       - { id: files-remote-and-virtual, kind: task }
 
