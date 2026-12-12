@@ -3760,9 +3760,18 @@
         <target>Ubuntu-Ports</target>
       </segment>
     </unit>
-    <unit id="wellknown.repository.npmjs">
+    <unit id="wellknown.repository.github">
       <notes>
         <note category="location">src/app/core/upstream-project.ts:162</note>
+      </notes>
+      <segment>
+        <source>GitHub releases</source>
+        <target>GitHub-Releases</target>
+      </segment>
+    </unit>
+    <unit id="wellknown.repository.npmjs">
+      <notes>
+        <note category="location">src/app/core/upstream-project.ts:164</note>
       </notes>
       <segment>
         <source>npm public registry</source>
@@ -3771,7 +3780,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-trivy">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:164</note>
+        <note category="location">src/app/core/upstream-project.ts:166</note>
       </notes>
       <segment>
         <source>Image scanning database</source>
@@ -3780,7 +3789,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-grype">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:166</note>
+        <note category="location">src/app/core/upstream-project.ts:168</note>
       </notes>
       <segment>
         <source>Image scanning database (Grype)</source>
@@ -3789,7 +3798,7 @@
     </unit>
     <unit id="wellknown.repository.clamav">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:168</note>
+        <note category="location">src/app/core/upstream-project.ts:170</note>
       </notes>
       <segment>
         <source>ClamAV definitions</source>
@@ -24428,9 +24437,18 @@
         <target>Was ein lokales generisches Repository ist</target>
       </segment>
     </unit>
-    <unit id="guide.title.generic.configure">
+    <unit id="guide.title.generic.remote.what">
       <notes>
         <note category="location">src/app/features/guides/guide-titles.ts:43</note>
+      </notes>
+      <segment>
+        <source>What a generic remote repository is</source>
+        <target>Was ein generisches Remote-Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.generic.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:44</note>
       </notes>
       <segment>
         <source>Point curl at the repository</source>
@@ -24439,7 +24457,7 @@
     </unit>
     <unit id="guide.title.generic.wget.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:44</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:45</note>
       </notes>
       <segment>
         <source>Point wget at the repository</source>
@@ -24448,7 +24466,7 @@
     </unit>
     <unit id="guide.title.generic.powershell.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:45</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:46</note>
       </notes>
       <segment>
         <source>Point PowerShell at the repository</source>
@@ -24457,7 +24475,7 @@
     </unit>
     <unit id="guide.title.generic.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:46</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:47</note>
       </notes>
       <segment>
         <source>Sign curl in</source>
@@ -24466,7 +24484,7 @@
     </unit>
     <unit id="guide.title.generic.wget.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:47</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:48</note>
       </notes>
       <segment>
         <source>Sign wget in</source>
@@ -24475,7 +24493,7 @@
     </unit>
     <unit id="guide.title.generic.powershell.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:48</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:49</note>
       </notes>
       <segment>
         <source>Sign PowerShell in</source>
@@ -24484,7 +24502,7 @@
     </unit>
     <unit id="guide.title.generic.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:49</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:50</note>
       </notes>
       <segment>
         <source>Download files</source>
@@ -24493,7 +24511,7 @@
     </unit>
     <unit id="guide.title.generic.wget.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:50</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:51</note>
       </notes>
       <segment>
         <source>Download files</source>
@@ -24502,7 +24520,7 @@
     </unit>
     <unit id="guide.title.generic.powershell.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:51</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:52</note>
       </notes>
       <segment>
         <source>Download files</source>
@@ -24511,7 +24529,7 @@
     </unit>
     <unit id="guide.title.generic.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:52</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:53</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -24520,7 +24538,7 @@
     </unit>
     <unit id="guide.title.generic.wget.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:53</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:54</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -24529,7 +24547,7 @@
     </unit>
     <unit id="guide.title.generic.powershell.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:54</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:55</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -24538,7 +24556,7 @@
     </unit>
     <unit id="guide.title.generic.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:55</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:56</note>
       </notes>
       <segment>
         <source>Replace and delete files</source>
@@ -24547,7 +24565,7 @@
     </unit>
     <unit id="guide.title.generic.wget.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:56</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:57</note>
       </notes>
       <segment>
         <source>Replace and delete files</source>
@@ -24556,7 +24574,7 @@
     </unit>
     <unit id="guide.title.generic.powershell.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:57</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:58</note>
       </notes>
       <segment>
         <source>Replace and delete files</source>
@@ -24565,7 +24583,7 @@
     </unit>
     <unit id="guide.title.generic.endpoint">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:58</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:59</note>
       </notes>
       <segment>
         <source>On this endpoint</source>
@@ -24574,7 +24592,7 @@
     </unit>
     <unit id="guide.title.generic.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:59</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:60</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -24583,7 +24601,7 @@
     </unit>
     <unit id="guide.title.npm.local.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:61</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:62</note>
       </notes>
       <segment>
         <source>What a local repository is</source>
@@ -24592,7 +24610,7 @@
     </unit>
     <unit id="guide.title.npm.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:62</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:63</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -24601,7 +24619,7 @@
     </unit>
     <unit id="guide.title.npm.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:63</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:64</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -24610,7 +24628,7 @@
     </unit>
     <unit id="guide.title.npm.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:64</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:65</note>
       </notes>
       <segment>
         <source>Point the client at the repository</source>
@@ -24619,7 +24637,7 @@
     </unit>
     <unit id="guide.title.npm.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:65</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:66</note>
       </notes>
       <segment>
         <source>Sign the client in</source>
@@ -24628,7 +24646,7 @@
     </unit>
     <unit id="guide.title.npm.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:66</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:67</note>
       </notes>
       <segment>
         <source>Install packages</source>
@@ -24637,7 +24655,7 @@
     </unit>
     <unit id="guide.title.npm.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:67</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:68</note>
       </notes>
       <segment>
         <source>Publish a package</source>
@@ -24646,7 +24664,7 @@
     </unit>
     <unit id="guide.title.npm.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:68</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:69</note>
       </notes>
       <segment>
         <source>Dist-tags and unpublish</source>
@@ -24655,7 +24673,7 @@
     </unit>
     <unit id="guide.title.npm.audit">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:69</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:70</note>
       </notes>
       <segment>
         <source>Security audit</source>
@@ -24664,7 +24682,7 @@
     </unit>
     <unit id="guide.title.npm.lockfiles">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:70</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:71</note>
       </notes>
       <segment>
         <source>Lockfiles</source>
@@ -24673,7 +24691,7 @@
     </unit>
     <unit id="guide.title.npm.endpoint">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:71</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:72</note>
       </notes>
       <segment>
         <source>On this endpoint</source>
@@ -24682,7 +24700,7 @@
     </unit>
     <unit id="guide.title.npm.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:72</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:73</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -24691,7 +24709,7 @@
     </unit>
     <unit id="guide.title.nuget.local.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:74</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:75</note>
       </notes>
       <segment>
         <source>What a local repository is</source>
@@ -24700,7 +24718,7 @@
     </unit>
     <unit id="guide.title.nuget.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:75</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:76</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -24709,7 +24727,7 @@
     </unit>
     <unit id="guide.title.nuget.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:76</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:77</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -24718,7 +24736,7 @@
     </unit>
     <unit id="guide.title.nuget.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:77</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:78</note>
       </notes>
       <segment>
         <source>Point the client at the repository</source>
@@ -24727,7 +24745,7 @@
     </unit>
     <unit id="guide.title.nuget.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:78</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:79</note>
       </notes>
       <segment>
         <source>Sign the client in</source>
@@ -24736,7 +24754,7 @@
     </unit>
     <unit id="guide.title.nuget.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:79</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:80</note>
       </notes>
       <segment>
         <source>Restore and install packages</source>
@@ -24745,7 +24763,7 @@
     </unit>
     <unit id="guide.title.nuget.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:80</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:81</note>
       </notes>
       <segment>
         <source>Push a package</source>
@@ -24754,7 +24772,7 @@
     </unit>
     <unit id="guide.title.nuget.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:81</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:82</note>
       </notes>
       <segment>
         <source>Unlist, relist and delete</source>
@@ -24763,7 +24781,7 @@
     </unit>
     <unit id="guide.title.nuget.lockfiles">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:82</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:83</note>
       </notes>
       <segment>
         <source>Lock files</source>
@@ -24772,7 +24790,7 @@
     </unit>
     <unit id="guide.title.nuget.endpoint">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:83</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:84</note>
       </notes>
       <segment>
         <source>On this endpoint</source>
@@ -24781,7 +24799,7 @@
     </unit>
     <unit id="guide.title.nuget.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:84</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:85</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -24790,7 +24808,7 @@
     </unit>
     <unit id="guide.title.oci.local.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:86</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:87</note>
       </notes>
       <segment>
         <source>What a local repository is</source>
@@ -24799,7 +24817,7 @@
     </unit>
     <unit id="guide.title.oci.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:87</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:88</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -24808,7 +24826,7 @@
     </unit>
     <unit id="guide.title.oci.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:88</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:89</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -24817,7 +24835,7 @@
     </unit>
     <unit id="guide.title.oci.models">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:89</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:90</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -24826,7 +24844,7 @@
     </unit>
     <unit id="guide.title.oci.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:90</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:91</note>
       </notes>
       <segment>
         <source>Sign the client in</source>
@@ -24835,7 +24853,7 @@
     </unit>
     <unit id="guide.title.oci.models.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:91</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:92</note>
       </notes>
       <segment>
         <source>Sign the client in</source>
@@ -24844,7 +24862,7 @@
     </unit>
     <unit id="guide.title.oci.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:92</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:93</note>
       </notes>
       <segment>
         <source>Which credential the client sends</source>
@@ -24853,7 +24871,7 @@
     </unit>
     <unit id="guide.title.oci.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:93</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:94</note>
       </notes>
       <segment>
         <source>Pull an image</source>
@@ -24862,7 +24880,7 @@
     </unit>
     <unit id="guide.title.oci.helm.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:94</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:95</note>
       </notes>
       <segment>
         <source>Pull a chart</source>
@@ -24871,7 +24889,7 @@
     </unit>
     <unit id="guide.title.oci.models.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:95</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:96</note>
       </notes>
       <segment>
         <source>Pull a model</source>
@@ -24880,7 +24898,7 @@
     </unit>
     <unit id="guide.title.oci.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:96</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:97</note>
       </notes>
       <segment>
         <source>Push an image</source>
@@ -24889,7 +24907,7 @@
     </unit>
     <unit id="guide.title.oci.helm.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:97</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:98</note>
       </notes>
       <segment>
         <source>Push a chart</source>
@@ -24898,7 +24916,7 @@
     </unit>
     <unit id="guide.title.oci.models.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:98</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:99</note>
       </notes>
       <segment>
         <source>Push a model</source>
@@ -24907,7 +24925,7 @@
     </unit>
     <unit id="guide.title.oci.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:99</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:100</note>
       </notes>
       <segment>
         <source>Delete tags, images and layers</source>
@@ -24916,7 +24934,7 @@
     </unit>
     <unit id="guide.title.oci.endpoint">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:100</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:101</note>
       </notes>
       <segment>
         <source>On this endpoint</source>
@@ -24925,7 +24943,7 @@
     </unit>
     <unit id="guide.title.oci.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:101</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:102</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -24934,7 +24952,7 @@
     </unit>
     <unit id="guide.title.terraform.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:103</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:104</note>
       </notes>
       <segment>
         <source>What this repository is</source>
@@ -24943,7 +24961,7 @@
     </unit>
     <unit id="guide.title.terraform.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:104</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:105</note>
       </notes>
       <segment>
         <source>Name the registry&apos;s host in an address</source>
@@ -24952,7 +24970,7 @@
     </unit>
     <unit id="guide.title.terraform.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:105</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:106</note>
       </notes>
       <segment>
         <source>Give Terraform a token</source>
@@ -24961,7 +24979,7 @@
     </unit>
     <unit id="guide.title.terraform.authenticate-tofu">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:106</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:107</note>
       </notes>
       <segment>
         <source>Give OpenTofu a token</source>
@@ -24970,7 +24988,7 @@
     </unit>
     <unit id="guide.title.terraform.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:107</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:108</note>
       </notes>
       <segment>
         <source>Install a module or a provider</source>
@@ -24979,7 +24997,7 @@
     </unit>
     <unit id="guide.title.terraform.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:108</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:109</note>
       </notes>
       <segment>
         <source>Publish a module or a provider</source>
@@ -24988,7 +25006,7 @@
     </unit>
     <unit id="guide.title.terraform.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:109</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:110</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -24997,7 +25015,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:110</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:111</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -25006,7 +25024,7 @@
     </unit>
     <unit id="guide.title.terraform.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:111</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:112</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -25015,7 +25033,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:112</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:113</note>
       </notes>
       <segment>
         <source>Point the clients at the mirror</source>
@@ -25024,7 +25042,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:113</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:114</note>
       </notes>
       <segment>
         <source>Give the client a token</source>
@@ -25033,7 +25051,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:114</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:115</note>
       </notes>
       <segment>
         <source>Install a provider</source>
@@ -25042,7 +25060,7 @@
     </unit>
     <unit id="guide.title.terraform.remote.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:115</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:116</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -25051,7 +25069,7 @@
     </unit>
     <unit id="guide.title.huggingface.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:117</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:118</note>
       </notes>
       <segment>
         <source>What this repository is</source>
@@ -25060,7 +25078,7 @@
     </unit>
     <unit id="guide.title.huggingface.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:118</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:119</note>
       </notes>
       <segment>
         <source>Point the clients at Quader</source>
@@ -25069,7 +25087,7 @@
     </unit>
     <unit id="guide.title.huggingface.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:119</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:120</note>
       </notes>
       <segment>
         <source>Sign the clients in</source>
@@ -25078,7 +25096,7 @@
     </unit>
     <unit id="guide.title.huggingface.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:120</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:121</note>
       </notes>
       <segment>
         <source>Download a model</source>
@@ -25087,7 +25105,7 @@
     </unit>
     <unit id="guide.title.huggingface.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:121</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:122</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -25096,7 +25114,7 @@
     </unit>
     <unit id="guide.title.ollama.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:123</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:124</note>
       </notes>
       <segment>
         <source>What this repository is</source>
@@ -25105,7 +25123,7 @@
     </unit>
     <unit id="guide.title.ollama.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:124</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:125</note>
       </notes>
       <segment>
         <source>Name the registry&apos;s host in a model&apos;s name</source>
@@ -25114,7 +25132,7 @@
     </unit>
     <unit id="guide.title.ollama.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:125</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:126</note>
       </notes>
       <segment>
         <source>Register the Ollama server&apos;s key</source>
@@ -25123,7 +25141,7 @@
     </unit>
     <unit id="guide.title.ollama.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:126</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:127</note>
       </notes>
       <segment>
         <source>Pull a model</source>
@@ -25132,7 +25150,7 @@
     </unit>
     <unit id="guide.title.ollama.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:127</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:128</note>
       </notes>
       <segment>
         <source>Push a model</source>
@@ -25141,7 +25159,7 @@
     </unit>
     <unit id="guide.title.ollama.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:128</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:129</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -51755,7 +51773,7 @@
     </unit>
     <unit id="upstream.docs.readme-switch">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:168</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:170</note>
       </notes>
       <segment>
         <source>README of version <ph id="0" equiv="version" disp="this.readmeVersion() ?? &apos;&apos;"/>, switch the version</source>
@@ -51764,7 +51782,7 @@
     </unit>
     <unit id="upstream.docs.dependencies-of">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:175</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:177</note>
       </notes>
       <segment>
         <source>Dependencies of <ph id="0" equiv="version" disp="v"/></source>
@@ -51773,7 +51791,7 @@
     </unit>
     <unit id="pkg.meta.dependencies">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:175</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:177</note>
         <note category="location">src/app/views/packages/package-version-view.html:714,715</note>
       </notes>
       <segment>
@@ -51783,7 +51801,7 @@
     </unit>
     <unit id="pkg.model-card">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:181</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:183</note>
         <note category="location">src/app/views/packages/package-detail-view.html:240</note>
       </notes>
       <segment>
@@ -51793,7 +51811,7 @@
     </unit>
     <unit id="upstream.docs.readme">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:181</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:183</note>
       </notes>
       <segment>
         <source>README</source>
@@ -51802,7 +51820,7 @@
     </unit>
     <unit id="upstream.docs.unreachable">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:185</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:187</note>
       </notes>
       <segment>
         <source>The upstream keeps this README on <ph id="0" equiv="host" disp="host"/>, a host this repository does not reach; Quader did not ask there.</source>
@@ -51811,7 +51829,7 @@
     </unit>
     <unit id="upstream.docs.limited">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:196</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:198</note>
       </notes>
       <segment>
         <source>The upstream rate-limits this repository until <ph id="0" equiv="time" disp="clockAfter(seconds)"/>; the README is read after that.</source>
@@ -52721,7 +52739,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:300</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:301</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are not analysed for vulnerabilities.</source>
@@ -52730,7 +52748,7 @@
     </unit>
     <unit id="upstream.token.huggingface">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:347</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:350</note>
       </notes>
       <segment>
         <source>Hub access token (optional)</source>
@@ -52739,7 +52757,7 @@
     </unit>
     <unit id="upstream.token.huggingface.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:348</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:351</note>
       </notes>
       <segment>
         <source>For private and gated models. Everyone who may read this repository reads what this Hugging Face account may: a gated model the account was granted, a private model it can see.</source>
@@ -52748,7 +52766,7 @@
     </unit>
     <unit id="upstream.state.offline-until">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:367</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:370</note>
       </notes>
       <segment>
         <source>The upstream is assumed offline until <ph id="0" equiv="time" disp="clockAfter(wait)"/>; Quader retries then.</source>
@@ -52757,7 +52775,7 @@
     </unit>
     <unit id="upstream.state.offline-retry">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:368</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:371</note>
       </notes>
       <segment>
         <source>The upstream is busy with a client&apos;s fetch or assumed offline; try again in a moment.</source>
@@ -52766,7 +52784,7 @@
     </unit>
     <unit id="upstream.state.offline-mode">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:370</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:373</note>
       </notes>
       <segment>
         <source>This repository is in offline mode: it asks its upstream nothing.</source>
@@ -52775,7 +52793,7 @@
     </unit>
     <unit id="upstream.state.budget-wait">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:373</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:376</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in <ph id="0" equiv="seconds" disp="wait"/> s.</source>
@@ -52784,7 +52802,7 @@
     </unit>
     <unit id="upstream.state.budget">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:374</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:377</note>
       </notes>
       <segment>
         <source>The upstream catalogue&apos;s budget is used up; try again in a minute.</source>
@@ -52793,7 +52811,7 @@
     </unit>
     <unit id="upstream.state.too-large-package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:377</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:380</note>
       </notes>
       <segment>
         <source>This package&apos;s document is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -52802,7 +52820,7 @@
     </unit>
     <unit id="upstream.state.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:378</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:381</note>
       </notes>
       <segment>
         <source>The upstream&apos;s answer is larger than the catalogue reads; Quader does not read it for browsing.</source>
@@ -52811,7 +52829,7 @@
     </unit>
     <unit id="upstream.state.not-offered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:380</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:383</note>
       </notes>
       <segment>
         <source>The upstream of this repository does not answer this.</source>

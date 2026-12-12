@@ -1,0 +1,79 @@
+package generic
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/sidecar"
+)
+
+// RouteGet is the format's one route (R-GENERIC-020, Q-GENERIC-20): a file's GET and HEAD of a remote repository, which the raw handler
+// of /files/ hands over (architecture.md Q-ARCH-1172). A local repository stays the files service's and has no route.
+const RouteGet = "generic.get"
+
+// Routes is the one route of the remote class. A folder, a write and every request on a local repository stay the files service's.
+func (f Format) Routes() []formats.Route {
+	return []formats.Route{{
+		Name: RouteGet, Method: http.MethodGet, Template: "/{path...}", Examples: []string{"tool.bin", "v1.2/tool.tar.gz", "a%20b/c.bin"},
+		Action: formats.ActionRead, Kind: formats.Download, Classes: []formats.Class{formats.Remote}, Handler: f.get,
+	}}
+}
+
+// Match finds the route of a file's path.
+func (f Format) Match(method, escapedPath string) (*formats.Route, formats.Params, error) {
+	return formats.MatchRoutes(f.Routes(), method, escapedPath)
+}
+
+// get serves a file of a remote repository (R-GENERIC-009): the stored file, else one fetch from the upstream under the remote engine
+// (R-REPO-025), or a checksum file beside a file (R-GENERIC-025). A HEAD is the probe of the file it names (R-GENERIC-023).
+func (Format) get(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	p := rq.Path.Path
+	if err := authorizeRead(ctx, rq, p); err != nil {
+		return err
+	}
+	if file, alg, ok := sidecar.Split(p); ok {
+		return checksumFile(ctx, rq, w, p, file, alg)
+	}
+	return serveFile(ctx, rq, w, p)
+}
+
+// authorizeRead decides the read of a path of the repository.
+func authorizeRead(ctx context.Context, rq *formats.Request, p string) error {
+	return rq.Host.Authorize(ctx, rq, formats.Target{Path: p, Actions: []formats.Action{formats.ActionRead}})
+}
+
+// serveFile serves the file p names: its own stored file, or the file a name stored for it leads to, or the upstream's answer, which is
+// stored under p unless it came through a redirect within the upstream's origin; then the name is asked and its target served
+// (names.go). A HEAD of a path the remote knows nothing of asks the name first, so that its probe names the file a download would store.
+func serveFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, p string) error {
+	head := rq.Method == http.MethodHead
+	t, err := resolve(ctx, rq, p, head)
+	if err != nil {
+		return err
+	}
+	for range maxNameHops {
+		err = rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: t}, formats.Digests{}, w)
+		if !isMoved(err) {
+			if err == nil && head {
+				// A HEAD names one file and fetches none of it (R-REPO-065, Q-GENERIC-26): its path, and no version.
+				rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: t, Files: []formats.Path{{Path: t}}})
+			}
+			return err
+		}
+		n, err := askName(ctx, rq, t)
+		switch {
+		case err != nil:
+			return err
+		case n.Path == t:
+			return movedAnswer() // the upstream answered the file with a move and the name without one: asked again next time
+		}
+		if err := authorizeRead(ctx, rq, n.Path); err != nil {
+			return err
+		}
+		if t, err = resolve(ctx, rq, n.Path, false); err != nil {
+			return err
+		}
+	}
+	return tooManyNames()
+}

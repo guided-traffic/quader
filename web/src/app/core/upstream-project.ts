@@ -158,6 +158,8 @@ function wellKnownWords(key: string): string | null {
       return $localize`:@@wellknown.repository.ubuntu-security:Ubuntu security updates`;
     case 'ubuntu-ports':
       return $localize`:@@wellknown.repository.ubuntu-ports:Ubuntu ports`;
+    case 'github':
+      return $localize`:@@wellknown.repository.github:GitHub releases`;
     case 'npmjs':
       return $localize`:@@wellknown.repository.npmjs:npm public registry`;
     case 'scanner-trivy':

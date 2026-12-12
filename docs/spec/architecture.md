@@ -1967,6 +1967,13 @@ type Revalidator interface {
 	Unchanged(p Path, stored RemoteDocument, resp *http.Response) bool
 }
 
+// RedirectNamer: the document of a variant is the name a redirect gives a path (Q-ARCH-1176; the generic remote's name that moves,
+// formats/generic.md Q-GENERIC-42). The engine sends its request following redirects within the upstream's origin alone and takes a
+// redirect that leaves the origin as the answer; AcceptResponse reads the chain from resp.Request and writes the document.
+type RedirectNamer interface {
+	NamesByRedirect(p Path, variant string) bool
+}
+
 // NameServer: an optional interface of a RemoteAdapter whose upstream has no document per package (an APT archive): the shadowing
 // check of repositories-and-proxy.md R-REPO-048 asks it instead of probing a package document (ADR-172, Q-REPO-270, Q-DEB-37). It reads
 // the rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check
@@ -2001,6 +2008,7 @@ type RemoteCaps struct {
 	Refusal    RefusalReader        // the reading of an upstream's 401 or 403 (R-REPO-078 rule 3); nil leaves them 502
 	Exchange   CredentialExchanger  // the exchange of the stored credential at a single-sign-on realm; nil for none
 	Revalidate Revalidator   // the format's own revalidation request; nil for the engine's conditional GET
+	Redirects  RedirectNamer // the documents that are the name a redirect within the upstream's origin gives a path; nil for none
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
@@ -2957,7 +2965,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 42: 22 on the format and 20 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 43: 22 on the format and 21 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3003,6 +3011,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `RefusalReader` | `Refusal` | an upstream's 401 or 403 read as missing or as the format's own refusal | R-REPO-078, [ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal) |
 | `CredentialExchanger` | `Exchange` | the stored credential exchanged at a single-sign-on realm for a short-lived token | R-ANS-019, [ADR-191](../decisions.md#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) |
 | `Revalidator` | `Revalidate` | an expired document revalidated by a request of the format's own (a `HEAD`) | R-OCI-022, ADR-161 |
+| `RedirectNamer` | `Redirects` | a document that is the name a redirect within the upstream's origin gives a path | R-GENERIC-021, [Q-ARCH-1176](#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) |
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
 | `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
 | `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
@@ -15224,7 +15233,7 @@ Context: Q-ARCH-530's reaper ends every other process of the scanner's container
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 **Built** (GN-P1): `Dispatcher.ServeFiles` of [files_read.go](../../internal/api/dispatch/files_read.go), the hand-over in `serve` of
-[handler.go](../../internal/api/rawfiles/handler.go), `catalog.Facts.ServedAtFiles`; the generic format's route is GN-1's.
+[handler.go](../../internal/api/rawfiles/handler.go), `catalog.Facts.ServedAtFiles`; the generic format's route of the class remote is built (GN-1).
 
 Context: the generic format's protocol is `/files/` (formats/generic.md R-GENERIC-001), which the files service serves for every
 repository from what is stored. A remote and a virtual repository of such a format need the remote engine (R-REPO-025) and the virtual
@@ -15243,6 +15252,32 @@ format's remote through `/files/` stays the view of what it stored ([storage.md]
 `files.get` for a Bastion before it hands it over, so the Bastion's family table does not change. The contract change is
 [ADR-410](../decisions.md#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over).
 **Applied in the spec:** R-ARCH-005's table; [formats/generic.md](formats/generic.md) R-GENERIC-020, Q-GENERIC-20.
+
+### Q-ARCH-1176 · A format may keep a redirect within the upstream's origin as a document
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+**Built** (GN-1): `formats.RedirectNamer`, `RemoteCaps.Redirects`, `proxy.RedirectNamer`, `outbound.WithRedirectsWithinOrigin`.
+
+Context: the owner's [Q-GENERIC-42](formats/generic.md#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves) keeps
+a redirect within a generic remote's upstream origin as the name of a file, asked again after `cache.metadataTtlSeconds`. The engine
+follows every redirect (at most 5, R-REPO-039) and hands the format the last answer: the asset host's, whose signed address may refuse a
+`HEAD`. A format cannot mark its request, since the engine sends a clone under its own context.
+
+```mermaid
+flowchart LR
+  E[engine: the name's HEAD] -->|302| O[a path of the upstream's origin]
+  O -->|302 to another origin| S((stops: the 302 is the answer))
+  S --> A[AcceptResponse reads the chain and writes the name]
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An optional interface names the variant; the engine follows redirects within the origin alone for it and takes a foreign redirect as the answer (chosen) | `RedirectNamer`, a mark of `outbound`'s redirect rule | One exchange per question, none to the asset host; the stored-document path (freshness, stale, negative entries) unchanged | The contract grows by one optional interface |
+| (b) The format asks with a `GET` that follows every redirect and stops reading | No contract change | A second transfer of the file's first bytes from the asset host per question |
+| (c) The engine stores the file under the target path itself | The format writes no document | The engine learns what a path's name is, for one format |
+
+**Choice:** (a). An addition to the frozen contract, so `ContractVersion` stays 23 (R-ARCH-025). **Applied in the spec:** R-ARCH-008's
+block and table; [formats/generic.md](formats/generic.md) R-GENERIC-021.
 
 ### Q-ARCH-1178 · The format contract gains a yank and artifacts named by their document
 

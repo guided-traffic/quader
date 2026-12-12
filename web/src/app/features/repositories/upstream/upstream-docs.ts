@@ -75,6 +75,7 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
         return group !== '' ? group : $localize`:@@pkg.meta.all-frameworks:All frameworks`;
       case 'ansible':
       case 'deb':
+      case 'generic':
       case 'oci':
       case 'terraform':
       case 'huggingface':
@@ -98,6 +99,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   nuget: 'per-version',
   ansible: 'per-version',
   deb: 'none',
+  generic: 'none',
   oci: 'none',
   terraform: 'none',
   huggingface: 'latest',

@@ -1981,8 +1981,8 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today seventeen: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
-    `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `galaxy` (Ansible Galaxy), `terraform-registry`,
+    (Q-REPO-379); today eighteen: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
@@ -2939,7 +2939,7 @@ the new presets, and any of it in CI, which is not assumed to reach these hosts.
 
 Acceptance criteria:
 
-- `GET /api/v1/formats` lists `oci` with the four presets above, `docker-hub` the default, and `generic` with none.
+- `GET /api/v1/formats` lists `oci` with the four presets above, `docker-hub` the default, and `generic` with `github`, the default.
 - A remote OCI repository created with `url: "https://registry.gitlab.com/"` and no `extraHosts` reads back
   `extraHosts: [{pattern: "gitlab.com", sendCredentials: true}]`; with `https://registry.example.com/` it reads back `[]`.
 - A mirror of `https://quay.io/` without include patterns and without `maxBytes` answers 422 `mirror_unbounded`.
@@ -4819,7 +4819,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | Debian | `HEAD` of a package file in the pool or of a flat repository; through a virtual repository also by the member path of its index | the package file ([Q-DEB-122](formats/debian.md#q-deb-122--a-head-of-a-package-file-is-the-one-probe-of-apt)) | APT reads the indexes of whole components and fetches the files itself; a HEAD of a package file is the only request that names one |
 | Hugging Face | `GET` and `HEAD` of the model info, of the default branch or of a revision; `HEAD` of a file | the files of the resolved commit that `huggingface.downloadFiles` names; of a `HEAD` of a file the file ([formats/huggingface.md](formats/huggingface.md) R-HF-012, Q-HF-12) | the tree and paths-info, which a client reads to choose among the files |
 | Ollama | `GET` and `HEAD` of the manifest of a tag | the manifest's config and layers; of a list every child and its config and layers ([formats/ollama.md](formats/ollama.md) R-OLL-016) | A pull by digest fetches its own content |
-| generic | `HEAD` of a file ([formats/generic.md](formats/generic.md) Q-GENERIC-26; not built, GN-1) | the file | A `GET` fetches the file itself |
+| generic | `HEAD` of a file ([formats/generic.md](formats/generic.md) Q-GENERIC-26) | the file | A `GET` fetches the file itself |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):

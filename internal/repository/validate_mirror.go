@@ -109,6 +109,12 @@ func (r *remoteResolver) syncs(s *RemoteSettings, in remoteInput) {
 	s.Syncs = SyncSettings{
 		IntervalSeconds: intOr(y.IntervalSeconds, def.IntervalSeconds), Paused: boolOr(y.Paused, def.Paused), MaxBytes: y.MaxBytes,
 	}
+	// A sync keeps a package's versions (R-CUR-027): a format without package names has none to keep (Q-REPO-545). The defaults stay
+	// accepted, so a document read back is written back unchanged.
+	if !r.info.PackageNames && (s.Syncs.IntervalSeconds != def.IntervalSeconds || s.Syncs.Paused != def.Paused || s.Syncs.MaxBytes != nil) {
+		r.notApplicable("/remote/syncs", "the "+string(r.info.ID)+" format has no package names, so a sync has no package to keep")
+		return
+	}
 	r.rng("/remote/syncs/intervalSeconds", s.Syncs.IntervalSeconds, minSyncInterval, maxSyncInterval)
 	if b := s.Syncs.MaxBytes; b != nil && (*b < minMirrorMaxBytes || *b > maxMirrorMaxBytes) {
 		r.v.add("/remote/syncs/maxBytes", codeOutOfRange, "must be at least 1 MiB (1048576), at most 2^62, or null for no bound of their own")

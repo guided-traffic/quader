@@ -316,7 +316,7 @@ func Configuration(handover bool) iface.Configuration {
 // digest as a replay header (formats/ollama.md R-OLL-003) and the bound prefix /v2/ its BoundRegistry derives (R-EP-022); Debian
 // with the defaults. The error shapes and the read routes that take a body are the formats' declarations (R-BAS-095): npm's npm
 // with its three audit routes, Hugging Face's npm with its two paths-info routes, NuGet's text, OCI's and Ollama's distribution,
-// OCI's with the token service's POST, Ansible Galaxy's galaxy, problem for the rest. Generic has no routes and no entry.
+// OCI's with the token service's POST, Ansible Galaxy's galaxy, problem for the rest. Generic, which /files/ serves, has no entry.
 func Formats() iface.HandshakeFormats {
 	plain := func(id string) iface.HandshakeFormat {
 		return iface.HandshakeFormat{

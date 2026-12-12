@@ -371,6 +371,16 @@ type Revalidator interface {
 	Unchanged(p Path, stored RemoteDocument, resp *http.Response) bool
 }
 
+// RedirectNamer is an optional interface of a [RemoteAdapter]: the document at p and variant is the name the upstream gives a path by a
+// redirect within its origin (formats/generic.md R-GENERIC-021, Q-GENERIC-42), such as GitHub's releases/latest/download/<file>, which
+// redirects to the file of one release. The engine sends its request following redirects within the upstream's origin alone: a redirect
+// to another origin is not followed, and its 3xx reaches AcceptResponse as the answer, which the format turns into the document; the
+// request of that answer (resp.Request) is the last hop within the origin. The document ages and is refreshed as any (R-REPO-027).
+// Register reads it off the adapter into RemoteCaps.Redirects.
+type RedirectNamer interface {
+	NamesByRedirect(p Path, variant string) bool
+}
+
 // NameServer is the optional interface of a [RemoteAdapter] whose upstream has no document per package: the shadowing check of
 // repositories-and-proxy.md R-REPO-048 asks it instead of probing a package document (ADR-172, Q-REPO-270, Q-DEB-37). It reads the
 // rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check decides.
@@ -422,6 +432,9 @@ type RemoteCaps struct {
 	Exchange CredentialExchanger
 	// Revalidate is the adapter's own revalidation request; nil for the engine's conditional GET (R-OCI-022).
 	Revalidate Revalidator
+	// Redirects names the documents that are the name a redirect of the upstream gives a path (Q-GENERIC-42); nil for an adapter that
+	// has none.
+	Redirects RedirectNamer
 	// Names answers the shadowing check of a format without a package document from the rows of the remote's indexes (Q-DEB-37);
 	// nil for a format whose upstream has a document per package.
 	Names NameServer

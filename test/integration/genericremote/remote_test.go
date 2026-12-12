@@ -1,0 +1,214 @@
+//go:build integration
+
+package genericremote
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+// Integration, area genericremote: two files of 64 bytes and a PUT.
+func TestR_GENERIC_009_AFileIsFetchedOnceAndServedFromTheStore(t *testing.T) {
+	e := newEnv(t)
+	e.repo("gr", nil, nil)
+	e.start()
+	tool, spaced := bytesOf("tool ", 64), bytesOf("spaced ", 64)
+	e.stub.file("v1.2/tool.tar.gz", "application/gzip", tool)
+	e.stub.file("a%20b/c.bin", "application/octet-stream", spaced)
+
+	served(t, "the first GET", e.get("gr", "v1.2/tool.tar.gz?x=1"), tool)
+	served(t, "the second GET", e.get("gr", "v1.2/tool.tar.gz"), tool)
+	if n := e.stub.requests(http.MethodGet, "v1.2/tool.tar.gz"); n != 1 {
+		t.Errorf("the stub was asked %d times, want once", n)
+	}
+	for _, en := range e.stub.counts.Snapshot().Entries {
+		if en.Query != "" {
+			t.Errorf("the stub saw the query %q of %s", en.Query, en.Path)
+		}
+	}
+	served(t, "a path with an escaped segment", e.get("gr", "a%20b/c.bin"), spaced)
+	if n := e.stub.requests(http.MethodGet, "a%20b/c.bin"); n != 1 {
+		t.Errorf("the stub was asked for /releases/a%%20b/c.bin %d times, want once", n)
+	}
+	if a := e.do(http.MethodPut, "gr", "v1.2/new.bin", []byte("x")); a.Status != http.StatusMethodNotAllowed {
+		t.Errorf("a PUT answered %d, want 405", a.Status)
+	}
+}
+
+// Integration, area genericremote: files of 64 bytes and an error page of a few bytes, over two remotes.
+func TestR_GENERIC_021_AStoredFileIsImmutableAndAMissingOneIsRemembered(t *testing.T) {
+	e := newEnv(t)
+	e.repo("gr", nil, nil)
+	e.repo("gr-html", nil, map[string]any{
+		"integrity": map[string]any{"checksumPolicy": "verify-if-available", "blockUnexpectedContentTypes": true, "allowedContentTypes": []any{"text/html"}},
+	})
+	e.start()
+	first, second := bytesOf("first ", 64), bytesOf("second ", 64)
+
+	e.stub.file("t.bin", "application/octet-stream", first)
+	served(t, "the first GET", e.get("gr", "t.bin"), first)
+	e.stub.file("t.bin", "application/octet-stream", second)
+	served(t, "a GET after the upstream changed the file", e.get("gr", "t.bin"), first)
+	if n := e.stub.requests(http.MethodGet, "t.bin"); n != 1 {
+		t.Errorf("the stub was asked %d times, want once", n)
+	}
+	if a := e.do(http.MethodDelete, "gr", "t.bin", nil); a.Status != http.StatusNoContent {
+		t.Fatalf("the DELETE of the cached file: %d %s", a.Status, a.Body)
+	}
+	served(t, "a GET after the DELETE", e.get("gr", "t.bin"), second)
+	if n := e.stub.requests(http.MethodGet, "t.bin"); n != 2 {
+		t.Errorf("the stub was asked %d times, want twice", n)
+	}
+
+	for range 2 {
+		if a := e.get("gr", "missing.bin"); a.Status != http.StatusNotFound {
+			t.Errorf("a missing file answered %d, want 404", a.Status)
+		}
+	}
+	if n := e.stub.requests(http.MethodGet, "missing.bin"); n != 1 {
+		t.Errorf("the stub was asked for the missing file %d times, want once", n)
+	}
+
+	e.stub.file("page.bin", "text/html", []byte("<html>an error page</html>"))
+	if a := e.get("gr", "page.bin"); a.Status != http.StatusBadGateway || a.Code(t) != "upstream_content_type_blocked" {
+		t.Errorf("an HTML answer: %d %s, want 502 upstream_content_type_blocked", a.Status, a.Body)
+	}
+	if n := e.stored("gr", "page.bin"); n != 0 {
+		t.Errorf("the HTML answer was stored (%d)", n)
+	}
+	a := e.get("gr-html", "page.bin")
+	if a.Status != http.StatusOK || !strings.HasPrefix(a.Header.Get("Content-Disposition"), "attachment") {
+		t.Errorf("an allowed HTML answer: %d, Content-Disposition %q", a.Status, a.Header.Get("Content-Disposition"))
+	}
+
+	e.stub.file("t.tar", "application/x-tar", first)
+	if a := e.get("gr", "t.tar"); a.Status != http.StatusOK || a.Header.Get("Content-Type") != "application/x-tar" {
+		t.Errorf("a tar answer: %d %q, want application/x-tar", a.Status, a.Header.Get("Content-Type"))
+	}
+}
+
+// Integration, area genericremote: two files of 64 bytes behind redirects, over a remote with the period and one without.
+func TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves(t *testing.T) {
+	e := newEnv(t)
+	e.repo("gr", nil, nil)
+	e.repo("gr-now", map[string]any{"metadataTtlSeconds": 0}, nil)
+	e.start()
+	a, b := bytesOf("release A ", 64), bytesOf("release B ", 64)
+	moveTo := func(tag string, body []byte) {
+		e.stub.set(filesHost, "/releases/latest/x", answer{status: http.StatusFound, location: e.stub.url(filesHost, "/releases/"+tag+"/x")})
+		e.stub.set(filesHost, "/releases/"+tag+"/x", answer{status: http.StatusFound, location: e.stub.url(assetsHost, "/assets/"+tag)})
+		e.stub.set(assetsHost, "/assets/"+tag, answer{status: http.StatusOK, ctype: "application/octet-stream", body: body})
+	}
+	moveTo("v1", a)
+
+	served(t, "the first GET of the name", e.get("gr", "latest/x"), a)
+	if n := e.stored("gr", "v1/x"); n != 1 {
+		t.Errorf("the target v1/x is stored %d times, want once", n)
+	}
+	if n := e.stored("gr", "latest/x"); n != 0 {
+		t.Errorf("the name latest/x is stored as a file")
+	}
+	before := e.stub.counts.Snapshot().Total()
+	served(t, "the second GET of the name", e.get("gr", "latest/x"), a)
+	served(t, "a GET of the target", e.get("gr", "v1/x"), a)
+	if n := e.stub.counts.Snapshot().Total() - before; n != 0 {
+		t.Errorf("the GETs within the period asked the upstream %d times, want never", n)
+	}
+
+	served(t, "the first GET of the name without a period", e.get("gr-now", "latest/x"), a)
+	moveTo("v2", b)
+	served(t, "the GET after the name moved", e.get("gr-now", "latest/x"), b)
+	before = e.stub.counts.Snapshot().Total()
+	served(t, "the earlier target", e.get("gr-now", "v1/x"), a)
+	if n := e.stub.counts.Snapshot().Total() - before; n != 0 {
+		t.Errorf("the earlier target asked the upstream %d times, want never", n)
+	}
+	// The question of a name stops at the redirect that leaves the origin (Q-ARCH-1176): an asset host's signed address is never asked
+	// with a HEAD.
+	if n := e.stub.counts.Snapshot().Sum(func(en stubkit.Entry) bool {
+		return en.Method == http.MethodHead && stubkit.HostName(en.Host) == assetsHost
+	}); n != 0 {
+		t.Errorf("the asset host received %d HEADs, want none", n)
+	}
+}
+
+// Integration, area genericremote: 20 clients of one file of 4 KiB that the stub holds 300 ms.
+func TestR_GENERIC_022_ManyClientsOfOneMissingFileCostOneFetch(t *testing.T) {
+	e := newEnv(t)
+	e.repo("gr", nil, nil)
+	e.start()
+	body := bytesOf("many ", 4096)
+	e.stub.set(filesHost, "/releases/big.bin", answer{status: http.StatusOK, ctype: "application/octet-stream", body: body, hold: 300 * time.Millisecond})
+	var wg sync.WaitGroup
+	answers := make([]testenv.Answer, 20)
+	for i := range answers {
+		wg.Go(func() { answers[i] = e.get("gr", "big.bin") })
+	}
+	wg.Wait()
+	for i, a := range answers {
+		served(t, "client "+strconv.Itoa(i), a, body)
+	}
+	if n := e.stub.requests(http.MethodGet, "big.bin"); n != 1 {
+		t.Errorf("the stub was asked %d times, want once", n)
+	}
+}
+
+// Integration, area genericremote: one file of 4 KiB, downloaded by the background job.
+func TestR_GENERIC_023_AHeadOfAFileDownloadsItInTheBackground(t *testing.T) {
+	e := newEnv(t)
+	e.repo("gr", nil, nil)
+	e.start()
+	e.stub.file("probe.bin", "application/octet-stream", bytesOf("probe ", 4096))
+	a := e.do(http.MethodHead, "gr", "probe.bin", nil)
+	if a.Status != http.StatusOK || a.Header.Get("Content-Length") != "4096" {
+		t.Fatalf("the HEAD: %d, Content-Length %q, want 200 and 4096", a.Status, a.Header.Get("Content-Length"))
+	}
+	testenv.WaitFor(t, "the background download of the file", 30*time.Second, func() bool { return e.stored("gr", "probe.bin") == 1 })
+	rows := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe' AND name = 'probe.bin' AND version = ''`)
+	}
+	if n := rows(); n != 1 {
+		t.Errorf("the HEAD queued %d rows of origin probe for probe.bin, want 1", n)
+	}
+	if a := e.do(http.MethodHead, "gr", "probe.bin", nil); a.Status != http.StatusOK {
+		t.Fatalf("the second HEAD: %d", a.Status)
+	}
+	if n := rows(); n != 1 {
+		t.Errorf("the second HEAD queued another row (%d)", n)
+	}
+	if n := e.stub.requests(http.MethodGet, "probe.bin"); n != 1 {
+		t.Errorf("the stub served the file %d times, want once", n)
+	}
+}
+
+// Integration, area genericremote: two files of 64 bytes and the upstream's checksum file of one.
+func TestR_GENERIC_025_AChecksumFileIsTheUpstreamsElseQuaders(t *testing.T) {
+	e := newEnv(t)
+	e.repo("gr", nil, nil)
+	e.start()
+	tb, ub := bytesOf("t ", 64), bytesOf("u ", 64)
+	tsum := sha256.Sum256(tb)
+	theirs := []byte(hex.EncodeToString(tsum[:]) + "  t.bin\n")
+	e.stub.file("t.bin", "application/octet-stream", tb)
+	e.stub.file("t.bin.sha256", "text/plain", theirs)
+	e.stub.file("u.bin", "application/octet-stream", ub)
+
+	served(t, "the upstream's checksum file", e.get("gr", "t.bin.sha256"), theirs)
+	if a := e.get("gr", "u.bin.sha256"); a.Status != http.StatusNotFound {
+		t.Errorf("the checksum file of a file not stored answered %d, want 404", a.Status)
+	}
+	served(t, "u.bin", e.get("gr", "u.bin"), ub)
+	usum := sha256.Sum256(ub)
+	if a := e.get("gr", "u.bin.sha256"); a.Status != http.StatusOK || !strings.HasPrefix(string(a.Body), hex.EncodeToString(usum[:])) {
+		t.Errorf("Quader's checksum of the stored u.bin: %d %q", a.Status, a.Body)
+	}
+}

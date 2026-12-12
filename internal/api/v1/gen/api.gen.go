@@ -6230,6 +6230,7 @@ func (e RemoteDownloadSyncOutcome) Valid() bool {
 const (
 	RemoteFormatNameAnsible     RemoteFormatName = "ansible"
 	RemoteFormatNameDeb         RemoteFormatName = "deb"
+	RemoteFormatNameGeneric     RemoteFormatName = "generic"
 	RemoteFormatNameHuggingface RemoteFormatName = "huggingface"
 	RemoteFormatNameNpm         RemoteFormatName = "npm"
 	RemoteFormatNameNuget       RemoteFormatName = "nuget"
@@ -6244,6 +6245,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameAnsible:
 		return true
 	case RemoteFormatNameDeb:
+		return true
+	case RemoteFormatNameGeneric:
 		return true
 	case RemoteFormatNameHuggingface:
 		return true

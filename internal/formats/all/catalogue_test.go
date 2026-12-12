@@ -22,7 +22,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"oci":     {search: "search", levels: "namespace", built: true},
 		"deb":     {search: "search", levels: "suite > component > architecture", built: true},
 		"ansible": {search: "search", levels: "namespace", built: true},
-		"generic": nil, // no class remote (R-GENERIC-001)
+		// No package names, so no catalogue and no canon (Q-REPO-545, ADR-410); the row of a format without the class remote holds the same.
+		"generic": nil,
 		"clamav":  nil, // no class remote (R-CLAMAV-001)
 		// A lookup by address; the registry protocols have no search and no levels (R-TF-016).
 		"terraform": {built: true},
@@ -42,8 +43,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		}
 		c := d.Catalogue
 		if rule == nil {
-			if d.Supports(formats.Remote) || c.Lookup || d.VersionCanon != nil {
-				t.Errorf("%s is listed without the class remote and declares a catalogue or a canon", d.ID)
+			if (d.Supports(formats.Remote) && d.PackageNames) || c.Lookup || d.VersionCanon != nil {
+				t.Errorf("%s is listed without a catalogue and has the class remote with package names, or declares a catalogue or a canon", d.ID)
 			}
 			continue
 		}

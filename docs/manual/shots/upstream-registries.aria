@@ -1,4 +1,4 @@
-- heading "Upstream registries 17" [level=1]
+- heading "Upstream registries 18" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -137,6 +137,26 @@
       - cell "Details Ubuntu ports":
         - link "Details Ubuntu ports":
           - /url: /ui/admin/upstream/ubuntu-ports
+    - row "Generic":
+      - rowheader "Generic"
+    - row "GitHub releases upstream/github Switch on GitHub releases Visibility Internal Internal Size 0 B Details GitHub releases":
+      - rowheader "GitHub releases upstream/github":
+        - link "GitHub releases":
+          - /url: /ui/admin/upstream/github
+        - text: upstream/github
+      - cell "Switch on GitHub releases":
+        - switch "Switch on GitHub releases"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of GitHub releases":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details GitHub releases":
+        - link "Details GitHub releases":
+          - /url: /ui/admin/upstream/github
     - row "Hugging Face":
       - rowheader "Hugging Face"
     - row "Hugging Face upstream/huggingface Switch on Hugging Face Visibility Internal Internal Size 0 B Details Hugging Face":

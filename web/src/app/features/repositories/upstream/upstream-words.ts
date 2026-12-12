@@ -289,6 +289,7 @@ export function notCoveredText(format: string): string {
     case 'oci':
       return $localize`:@@upstream.verdict.not-covered.oci:An image is analysed for vulnerabilities once its platforms are stored.`;
     case 'deb':
+    case 'generic':
     case 'npm':
     case 'nuget':
     case 'terraform':
@@ -307,6 +308,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   oci: 'library/*',
   ansible: 'community.*',
   deb: 'lib*',
+  generic: 'nightly/**',
   terraform: 'registry.terraform.io/hashicorp/*',
   huggingface: 'Qwen/*',
   ollama: 'library/*',
@@ -333,6 +335,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   oci: false,
   ansible: false,
   deb: false,
+  generic: false,
   terraform: false,
   huggingface: true,
   ollama: false,

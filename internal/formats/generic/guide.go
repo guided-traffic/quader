@@ -12,7 +12,7 @@ import (
 var guideFiles embed.FS
 
 // Guide is the generic format's guide (R-GENERIC-016, R-GENERIC-017, api-and-ui.md
-// R-UI-049): what a generic local repository is, and how curl, wget and PowerShell
+// R-UI-049): what a generic local and a generic remote repository are, and how curl, wget and PowerShell
 // sign in, download and check files, resume downloads, list folders, upload,
 // replace and delete files through /files/ (curl also with a digest, conditionally
 // and only once), what an endpoint with exposure rules changes, and what each answer
@@ -20,10 +20,11 @@ var guideFiles embed.FS
 // own; the others are every client's. Every statement describes quader as built;
 // the tests in guide_test.go pin the facts the text names to the code.
 func (Format) Guide() []formats.GuideSection {
-	local := []formats.Class{formats.Local}
+	local, remote := []formats.Class{formats.Local}, []formats.Class{formats.Remote}
 	curl, wget, ps := []string{ClientCurl}, []string{ClientWget}, []string{ClientPowerShell}
 	return []formats.GuideSection{
 		{ID: "generic.local.what", Topic: formats.GuideWhat, Title: "What a generic local repository is", Classes: local, Markdown: guideText("what-local")},
+		{ID: "generic.remote.what", Topic: formats.GuideWhat, Title: "What a generic remote repository is", Classes: remote, Markdown: guideText("what-remote")},
 		{ID: "generic.configure", Topic: formats.GuideConfigure, Title: "Point curl at the repository", Clients: curl, Markdown: guideText("configure")},
 		{ID: "generic.wget.configure", Topic: formats.GuideConfigure, Title: "Point wget at the repository", Clients: wget, Markdown: guideText("wget-configure")},
 		{ID: "generic.powershell.configure", Topic: formats.GuideConfigure, Title: "Point PowerShell at the repository", Clients: ps, Markdown: guideText("powershell-configure")},

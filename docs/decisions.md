@@ -11982,10 +11982,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-328 questions on [spec/architecture.md](spec/architecture.md).
+329 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 328 questions</summary>
+<summary>Q-ARCH: 329 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12316,6 +12316,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1165](spec/architecture.md#q-arch-1165--the-kinds-grype-and-grype-db-of-the-role-scanner) | The kinds `grype` and `grype-db` of the role `scanner` | Decided by the development agent | (a) Two kinds of their own beside `trivy` and `trivy-db`, refused when they are not the tool's | — |
 | [Q-ARCH-1166](spec/architecture.md#q-arch-1166--the-scanners-reaper-spares-grypes-detectors) | The scanner's reaper spares Grype's detectors | Decided by the development agent | (a) The reaper spares the process groups of the detectors the scanner started | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
 | [Q-ARCH-1172](spec/architecture.md#q-arch-1172--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-classes-through-routes-the-raw-handler-hands-over) | A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over | Decided by the development agent on 2026-12-12 | (a) The raw handler hands a file's `GET` and `HEAD` of a remote or virtual repository of such a format to the dispatcher, which serves the format's route | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
+| [Q-ARCH-1176](spec/architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) | A format may keep a redirect within the upstream's origin as a document | Decided by the development agent on 2026-12-12 | (a) An optional interface names the variant; the engine follows redirects within the origin alone for it and takes a foreign redirect as the answer | — |
 | [Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) | The format contract gains a yank and artifacts named by their document | Decided by the development agent on 2026-12-12 | (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each a rise of `ContractVersion` (24 and 25, in the order the packages land) | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 
 </details>

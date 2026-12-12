@@ -17601,7 +17601,7 @@ export interface components {
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
          */
-        RemoteFormatName: "ansible" | "deb" | "huggingface" | "npm" | "nuget" | "oci" | "ollama" | "terraform";
+        RemoteFormatName: "ansible" | "deb" | "generic" | "huggingface" | "npm" | "nuget" | "oci" | "ollama" | "terraform";
         /**
          * @description The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
          * @enum {string}

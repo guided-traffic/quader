@@ -60,8 +60,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"ansible": {"GET ansible.version.get", "HEAD ansible.version.get", "HEAD ansible.artifact.get", "HEAD ansible.role.archive"},
 		"deb":     {"HEAD deb.pool.get", "HEAD deb.flat.file", "HEAD deb.members.get"},
 		"oci":     {"GET oci.manifest.get.tag", "HEAD oci.manifest.get.tag", "HEAD oci.manifest.get.digest", "HEAD oci.blob.get"},
-		"generic": nil, // no class remote (R-GENERIC-001)
-		"clamav":  nil, // no class remote (R-CLAMAV-001)
+		"generic": {"HEAD generic.get"}, // a HEAD of a file names that file (R-GENERIC-023)
+		"clamav":  nil,                  // no class remote (R-CLAMAV-001)
 		// A HEAD of a mirrored provider's zip; the version document names every platform and is no probe (R-TF-016).
 		"terraform": {"HEAD terraform.mirror.archive"},
 		// The model info of a branch or of a revision names one commit; a HEAD of a file names that file (R-HF-012).
@@ -145,7 +145,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"ansible": formats.DownloadUnitVersion, // a collection version's archive; a role's archive
 		"deb":     formats.DownloadUnitVersion, // a binary package's file; a source package's .dsc with its tarballs
 		"oci":     formats.DownloadUnitImage,   // the image with its manifests, configs, layers and attestations
-		"generic": formats.DownloadUnitUndeclared,
+		"generic": formats.DownloadUnitFile,    // one file (R-GENERIC-023)
 		"clamav":  formats.DownloadUnitUndeclared,
 		// No class remote yet (R-TF-001).
 		"terraform":   formats.DownloadUnitFile,    // one platform's zip (R-TF-016)
@@ -216,13 +216,13 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 }
 
 func TestCatalog(t *testing.T) {
-	t.Run("R-GENERIC-001 R-REPO-003 the generic format is in the catalog and lists only the local class", func(t *testing.T) {
+	t.Run("R-GENERIC-001 R-REPO-003 the generic format is in the catalog and lists the local and the remote class", func(t *testing.T) {
 		f, ok := formats.Lookup("generic")
 		if !ok {
 			t.Fatal("generic is not registered by formats/all")
 		}
 		d := f.Descriptor()
-		if d.ID != "generic" || !d.Supports(formats.Local) || d.Supports(formats.Remote) || d.Supports(formats.Virtual) {
+		if d.ID != "generic" || !d.Supports(formats.Local) || !d.Supports(formats.Remote) || d.Supports(formats.Virtual) {
 			t.Fatalf("descriptor = %+v", d)
 		}
 	})

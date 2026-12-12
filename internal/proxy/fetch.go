@@ -453,6 +453,9 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 			call.SlotWait = outbound.NewSlotWait(w)
 		}
 		rctx = outbound.WithCall(rctx, call)
+		if f.namesByRedirect() {
+			rctx = outbound.WithRedirectsWithinOrigin(rctx)
+		}
 		start := time.Now()
 		resp, err = f.cl.HTTP().Do(req.Clone(rctx))
 		if err == nil {
@@ -563,6 +566,8 @@ func (f *fetcher) respond(ctx context.Context, resp *http.Response, idle *atomic
 	switch {
 	case s == http.StatusNotModified && f.conditional:
 		return f.notModified(ctx, resp)
+	case s >= 300 && s < 400 && f.namesByRedirect():
+		return f.metadata(ctx, resp, idle) // the redirect that leaves the upstream's origin is the name's answer (Q-GENERIC-42)
 	case s >= 200 && s < 300:
 		if f.rq.Kind == Artifact {
 			return f.artifact(ctx, resp, idle)
@@ -588,6 +593,12 @@ func (f *fetcher) respond(ctx context.Context, resp *http.Response, idle *atomic
 		sniffed = sniff
 	}
 	return f.failed(ctx, classifyStatusSniffed(f.rq.Remote, resp, sniffed))
+}
+
+// namesByRedirect says that the fetch asks the upstream for the name it gives the path by a redirect within its origin ([RedirectNamer]).
+func (f *fetcher) namesByRedirect() bool {
+	rn, ok := f.rq.Adapter.(RedirectNamer)
+	return ok && f.rq.Kind == Metadata && rn.NamesByRedirect(f.rq.Path, f.rq.Variant)
 }
 
 // success records a 2xx or a 304 for the circuit: a client's request does, a background request never does, whatever the

@@ -64,7 +64,7 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 			}
 			return iface.HandshakeFormat{}, false
 		}()
-		if listed != (len(f.Routes()) > 0) {
+		if listed != (len(f.Routes()) > 0 && !f.Descriptor().ServedAtFiles()) {
 			t.Errorf("%s: listed %v with %d routes", id, listed, len(f.Routes()))
 			continue
 		}
@@ -81,7 +81,7 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 		}
 	}
 	if seen["generic"] {
-		t.Error("generic has no routes and no entry")
+		t.Error("generic, which /files/ serves, has an entry")
 	}
 	ociEntry := table.Lookup("oci")
 	if !ociEntry.RegistryRoot || len(ociEntry.ReplayHeaders) != 4 || len(ociEntry.BoundPrefixes) != 1 || ociEntry.BoundPrefixes[0] != "/v2/" || ociEntry.RateLimitedStatus != 429 {

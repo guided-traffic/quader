@@ -11,8 +11,8 @@ import (
 // the protocol requests of every format. Download is a download (admitted before its status line, paced, a parallel lease);
 // Metadata, Computed and Volatile are documents (their bytes count); Upload, Delete and Admin are writes (requests,
 // package_write). A route added to a format, or a format added to Quader, fails here until its kinds are listed, the way R-API-079
-// holds the fetch of a version. The generic format has no routes: its protocol is /files/, whose file is a download of the raw-file
-// handler.
+// holds the fetch of a version. The generic format's local file is a download of the raw-file handler, its remote's file one of its
+// route (R-GENERIC-020).
 func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T) {
 	want := map[formats.ID]map[string]formats.RouteKind{
 		"ansible": {
@@ -41,7 +41,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"deb.signing_key.get": formats.Computed,
 			"deb.upload.put":      formats.Upload,
 		},
-		"generic": {},
+		"generic": {"generic.get": formats.Download},
 		"npm": {
 			"npm.audit.bulk":        formats.Volatile,
 			"npm.audit.legacy":      formats.Volatile,

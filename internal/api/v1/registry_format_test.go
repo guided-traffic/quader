@@ -92,7 +92,8 @@ func TestR_REPO_062_TheFormatListServesThePresets(t *testing.T) {
 	if got := byName["oci"].UpstreamPresets; !reflect.DeepEqual(got, want) {
 		t.Errorf("oci presets = %+v", got)
 	}
-	if got, ok := byName["generic"]; !ok || len(got.UpstreamPresets) != 0 {
+	wantGeneric := []listedPreset{{ID: "github", DisplayName: "GitHub releases", URL: "https://github.com/", Default: true, ExtraHosts: []gen.UpstreamPresetHost{}}}
+	if got, ok := byName["generic"]; !ok || !reflect.DeepEqual(got.UpstreamPresets, wantGeneric) {
 		t.Errorf("generic = %+v, %v", got, ok)
 	}
 }

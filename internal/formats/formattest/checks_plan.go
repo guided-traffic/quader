@@ -28,7 +28,8 @@ import (
 // download of the version (its file and the fixture's Download requests) asks the upstream for no file; the download ahead and the mirror pass store the same; a version the
 // upstream does not have is no plan; and the probe hand-off: every declared probe of the class remote, sent for the version, hands the
 // host one probe of the package whose content is the plan's (the plan's whole content for a probe of the version, a part of it for a
-// probe of one file), and a GET of the version's file and of the package's documents hands over none.
+// probe of one file), and a GET of the version's file and of the package's documents hands over none. A format without package names
+// may skip it (remoteJudged): it has no version to plan, and its probe, a HEAD of one file, names that file alone (R-GENERIC-023).
 const CheckVersionPlan Check = 28
 
 // absentVersion is a version no fixture's upstream has.

@@ -430,6 +430,7 @@ formats.ReadScope: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.ReadScope: method MayRead(qname.Repo, string, string) bool
 formats.ReadScope: method Shape(qname.Repo) ReadShape
 formats.ReadShape: type uint8
+formats.RedirectNamer: method NamesByRedirect(Path, string) bool
 formats.ReferrerFile: field Body []byte
 formats.ReferrerFile: field MediaType string
 formats.ReferrerFile: field Path string
@@ -465,6 +466,7 @@ formats.RemoteCaps: field Hint ProbeHinter
 formats.RemoteCaps: field Index IndexReader
 formats.RemoteCaps: field Mirror MirrorLister
 formats.RemoteCaps: field Names NameServer
+formats.RemoteCaps: field Redirects RedirectNamer
 formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
 formats.RemoteCaps: field Shared SharedContent

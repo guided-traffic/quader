@@ -872,6 +872,14 @@ func (a *adapter) ReadRefusal(path string, status int, header http.Header) (bool
 	return r.Missing, r.Err
 }
 
+var _ proxy.RedirectNamer = (*adapter)(nil)
+
+// NamesByRedirect implements [proxy.RedirectNamer] over the format's [formats.RedirectNamer]; a format without one names nothing by a
+// redirect, and every redirect is followed (R-REPO-039).
+func (a *adapter) NamesByRedirect(path, variant string) bool {
+	return a.caps.Redirects != nil && a.caps.Redirects.NamesByRedirect(formats.Path{Path: path}, variant)
+}
+
 var _ proxy.Revalidator = (*adapter)(nil)
 
 // RevalidationRequest implements [proxy.Revalidator] over the format's [formats.Revalidator]; a format without one answers ok

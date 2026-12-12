@@ -1,20 +1,17 @@
-// Package generic is the generic format (R-GENERIC-001 to R-GENERIC-008):
-// repositories that store files of any kind at free-form paths. It has no
-// metadata documents, no package names and no client protocol beyond PUT, GET
-// and DELETE on /files/. Only the local class is implemented (Q-ROAD-1); the
-// remote and virtual classes arrive with R-GENERIC-009 and R-GENERIC-010.
+// Package generic is the generic format (R-GENERIC-001 to R-GENERIC-009, R-GENERIC-021 to R-GENERIC-025): repositories that store
+// files of any kind at free-form paths. It has no package names and no client protocol beyond PUT, GET and DELETE on /files/. The
+// classes are local and remote; the virtual class arrives with R-GENERIC-010.
 //
-// The format implements the contract without routes: its protocol is /files/,
-// which the generic layer (internal/files, internal/api/rawfiles) serves for
-// every repository, so the format dispatcher registers no /api/generic/ prefix
-// (Q-GENERIC-7). What the contract still asks of it is the classification of a
-// path, which gives a /files/ request its coordinate (R-EP-014), its exposure
-// facts, and the setup snippets and the guide of its clients, curl, wget and
-// PowerShell (R-GENERIC-016, R-GENERIC-017).
+// A local repository has no route: /files/ is its protocol, which the generic layer (internal/files, internal/api/rawfiles) serves for
+// every repository (Q-GENERIC-7). A remote repository needs the remote engine, which serves a format's routes, so the format declares one
+// route, a file's GET of the class remote, which the raw handler of /files/ hands over (R-GENERIC-020, Q-GENERIC-20): no /api/generic/
+// prefix exists. What the contract asks besides is the classification of a path, which gives a /files/ request its coordinate (R-EP-014),
+// its exposure facts, and the setup snippets and the guide of its clients, curl, wget and PowerShell (R-GENERIC-016, R-GENERIC-017).
 package generic
 
 import (
 	"errors"
+	"net/http"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -26,6 +23,10 @@ const ID formats.ID = "generic"
 // Layout is the name of the flat layout (R-GENERIC-003).
 const Layout = "generic"
 
+// PresetGitHub is the id of the format's one upstream preset (R-GENERIC-026, Q-GENERIC-41), the key of its well-known repository in the
+// project upstream.
+const PresetGitHub = "github"
+
 // Format implements formats.Format for the generic format.
 type Format struct{ formats.Base }
 
@@ -33,16 +34,26 @@ var _ formats.Format = Format{}
 
 // Descriptor returns the catalog entry of R-GENERIC-001.
 func (Format) Descriptor() formats.Descriptor {
-	notFound := 1800
+	metadata, notFound := 3600, 1800
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			// curl prints a refusal's body as it is: problem details, the core's shape of /files/ (R-BAS-095).
-			Bastion:                   catalog.BastionFacts{ErrorShape: catalog.ShapeProblem},
-			ID:                        ID,
-			DisplayName:               "Generic",
-			Classes:                   []formats.Class{formats.Local},
-			Layout:                    Layout,
-			ProtocolBasePath:          "/files/{project}/{key}/",
+			Bastion:          catalog.BastionFacts{ErrorShape: catalog.ShapeProblem},
+			ID:               ID,
+			DisplayName:      "Generic",
+			Classes:          []formats.Class{formats.Local, formats.Remote},
+			Layout:           Layout,
+			ProtocolBasePath: catalog.FilesBasePath,
+			// GitHub's release downloads, the most common source of tool binaries, as the one-click upstream (Q-GENERIC-41). No extra
+			// host: an asset's download redirects to release-assets.githubusercontent.com, which is followed without the credential
+			// (R-REPO-039).
+			UpstreamPresets: []catalog.UpstreamPreset{
+				{ID: PresetGitHub, DisplayName: "GitHub releases", URL: "https://github.com/", Default: true},
+			},
+			// The format has no metadata documents: its metadata period is how long a remote keeps the name a redirect within its
+			// upstream's origin gave a path (Q-GENERIC-42); a missing file is remembered for half an hour (R-GENERIC-021). No artifact
+			// limit of its own: the system's applies (Q-GENERIC-25).
+			DefaultMetadataTTLSeconds: &metadata,
 			DefaultNotFoundTTLSeconds: &notFound,
 			PatternSubject:            formats.SubjectPath,
 			// curl, wget and PowerShell fetch a file by its address and read no listing, so a repository may be unlisted (R-GENERIC-018).
@@ -57,16 +68,11 @@ func (Format) Descriptor() formats.Descriptor {
 			{ID: ClientPowerShell, DisplayName: "PowerShell (Invoke-WebRequest)"},
 		},
 		ContractVersion: formats.ContractVersion,
+		// A HEAD names one file without fetching it (R-REPO-065, Q-GENERIC-26); a GET fetches.
+		Probes: []formats.ProbeRoute{{Route: RouteGet, Method: http.MethodHead, What: "a HEAD of a file"}},
+		// Every file a client fetches is one download: the format has no versions to group them by (R-OPS-049).
+		DownloadUnit: formats.DownloadUnitFile,
 	}
-}
-
-// Routes is empty: /files/ is the protocol of the format, served by the generic
-// layer for every repository (Q-GENERIC-7).
-func (Format) Routes() []formats.Route { return nil }
-
-// Match finds no route.
-func (Format) Match(method, escapedPath string) (*formats.Route, formats.Params, error) {
-	return formats.MatchRoutes(nil, method, escapedPath)
 }
 
 // Classify describes a /files/ path (R-GENERIC-003). Every stored file is

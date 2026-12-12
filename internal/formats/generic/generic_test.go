@@ -13,11 +13,12 @@ func TestDescriptor(t *testing.T) {
 		if d.ID != "generic" || d.Layout != "generic" || d.ProtocolBasePath != "/files/{project}/{key}/" || d.PatternSubject != formats.SubjectPath {
 			t.Fatalf("descriptor = %+v", d)
 		}
-		if len(d.Classes) != 1 || d.Classes[0] != formats.Local {
-			t.Fatalf("classes = %v: only the local class is implemented", d.Classes)
+		if len(d.Classes) != 2 || d.Classes[0] != formats.Local || d.Classes[1] != formats.Remote {
+			t.Fatalf("classes = %v: the local and the remote class are implemented", d.Classes)
 		}
-		if len(d.UpstreamPresets) != 0 || d.DefaultMetadataTTLSeconds != nil || d.DefaultNotFoundTTLSeconds == nil || *d.DefaultNotFoundTTLSeconds != 1800 {
-			t.Fatalf("defaults = %+v", d)
+		if d.DefaultMetadataTTLSeconds == nil || *d.DefaultMetadataTTLSeconds != 3600 || d.DefaultNotFoundTTLSeconds == nil ||
+			*d.DefaultNotFoundTTLSeconds != 1800 || d.DefaultMaxArtifactBytes != nil {
+			t.Fatalf("defaults = %+v: a name for an hour, a missing file for half an hour, the system's artifact limit (Q-GENERIC-25, Q-GENERIC-42)", d)
 		}
 		if d.PackageNames || d.PriorityMembers || d.PinsAndClaims || !d.ChecksumSidecars {
 			t.Fatal("the generic format has no package names, priority members, pins or claims, and answers checksum files (R-STOR-010)")
@@ -39,22 +40,46 @@ func TestDescriptor(t *testing.T) {
 	})
 }
 
-// TestR_GENERIC_001_TheContractWithoutRoutes: the format implements the contract with
-// no route, so the dispatcher registers no prefix for it and a Match finds
-// nothing; its protocol is /files/ (Q-GENERIC-7).
-func TestR_GENERIC_001_TheContractWithoutRoutes(t *testing.T) {
-	f := Format{}
-	if len(f.Routes()) != 0 {
-		t.Fatal("generic has routes")
+// TestR_GENERIC_026_TheGitHubPreset: GitHub's release downloads are the format's one preset and its default, with no extra host: an
+// asset's download redirects to another host, which is followed without the credential (Q-GENERIC-41, R-REPO-062).
+func TestR_GENERIC_026_TheGitHubPreset(t *testing.T) {
+	ps := Format{}.Descriptor().UpstreamPresets
+	if len(ps) != 1 || ps[0].ID != PresetGitHub || ps[0].URL != "https://github.com/" || !ps[0].Default || len(ps[0].ExtraHosts) != 0 ||
+		ps[0].DisplayName != "GitHub releases" {
+		t.Fatalf("presets = %+v", ps)
 	}
-	if _, _, err := f.Match(http.MethodGet, "a/b.bin"); err == nil {
-		t.Fatal("Match found a route")
+}
+
+// TestR_GENERIC_020_OneRouteOfTheClassRemote: the format's one route is a file's GET of the class remote, which the raw handler of
+// /files/ hands over; a local repository has none (Q-GENERIC-7, Q-GENERIC-20). A HEAD reaches it and is the format's probe, and one
+// download is one file (Q-GENERIC-26). The format has no package names, so no catalogue and no version canon (Q-REPO-545).
+func TestR_GENERIC_020_OneRouteOfTheClassRemote(t *testing.T) {
+	f := Format{}
+	rs := f.Routes()
+	if len(rs) != 1 || rs[0].Name != RouteGet || rs[0].Kind != formats.Download || rs[0].Action != formats.ActionRead ||
+		!rs[0].ServesClass(formats.Remote) || rs[0].ServesClass(formats.Local) {
+		t.Fatalf("routes = %+v", rs)
+	}
+	for _, m := range []string{http.MethodGet, http.MethodHead} {
+		if r, _, err := f.Match(m, "a%20b/c.bin"); err != nil || r.Name != RouteGet {
+			t.Fatalf("Match(%s) = %v, %v", m, r, err)
+		}
+	}
+	if _, _, err := f.Match(http.MethodPut, "a/b.bin"); err == nil {
+		t.Fatal("Match found a route for a write")
+	}
+	d := f.Descriptor()
+	if len(d.Probes) != 1 || d.Probes[0].Route != RouteGet || d.Probes[0].Method != http.MethodHead || d.DownloadUnit != formats.DownloadUnitFile {
+		t.Fatalf("probes = %+v, unit = %v", d.Probes, d.DownloadUnit)
+	}
+	if d.Catalogue.Lookup || d.Catalogue.Search || d.VersionCanon != nil || formats.CapabilitiesOf(f).Remote.Catalogue != nil {
+		t.Fatal("a format without package names declares no catalogue (Q-REPO-545)")
 	}
 	if _, ok := f.PackageDocumentPath("x"); ok {
 		t.Fatal("generic has no package names")
 	}
-	if f.Remote() != nil || f.Virtual() != nil {
-		t.Fatal("only the local class is implemented")
+	if f.Remote() == nil || f.Virtual() != nil {
+		t.Fatal("the remote class is implemented, the virtual class is not yet")
 	}
 }
 

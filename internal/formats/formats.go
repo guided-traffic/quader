@@ -500,6 +500,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Refusal, _ = ra.(RefusalReader)
 		c.Remote.Exchange, _ = ra.(CredentialExchanger)
 		c.Remote.Revalidate, _ = ra.(Revalidator)
+		c.Remote.Redirects, _ = ra.(RedirectNamer)
 		c.Remote.Names, _ = ra.(NameServer)
 		c.Remote.Signatures, _ = ra.(SignatureFetcher)
 		c.Remote.Catalogue, _ = ra.(Catalogue)

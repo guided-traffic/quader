@@ -142,7 +142,7 @@ func (r *run) packageShapes() {
 // remoteShapes is check 21 over the remote class (H-1390): every document of the Remote fixture is served on a Host of the remote class
 // whose upstream holds every document of the fixture at its canonical path (a MemRemote) and compared as a content case is. The document
 // comes from the upstream and not from the repository's rows, so OtherPackage is not stored beside it. A fixture none of whose documents
-// is served whole fails: the check would compare nothing of the class.
+// is served whole fails, for a format with package names: the check would compare nothing of the class.
 func (r *run) remoteShapes() {
 	fx := r.fx.Remote
 	if fx == nil || r.f.Remote() == nil {
@@ -165,7 +165,9 @@ func (r *run) remoteShapes() {
 			served++
 		}
 	}
-	if len(fx.Docs) > 0 && served == 0 {
+	// A format without package names has no reader of a package to compare, as packageShapes holds; its one document may be no answer
+	// of its own (a generic remote's name of a moving path leads to a file, R-GENERIC-021).
+	if r.d.PackageNames && len(fx.Docs) > 0 && served == 0 {
 		r.failf("%s: no document of the Remote fixture was served whole by a remote repository whose upstream holds it, so the check compared "+
 			"nothing of the remote class: give the documents the protocol path a client requests them at (RemoteDoc.Request)", CheckPackageShape)
 	}

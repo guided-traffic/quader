@@ -40,6 +40,7 @@ function guideTitles(): Readonly<Record<string, string>> {
     'deb.troubleshooting': $localize`:@@guide.title.deb.troubleshooting:Troubleshooting`,
     // generic
     'generic.local.what': $localize`:@@guide.title.generic.local.what:What a generic local repository is`,
+    'generic.remote.what': $localize`:@@guide.title.generic.remote.what:What a generic remote repository is`,
     'generic.configure': $localize`:@@guide.title.generic.configure:Point curl at the repository`,
     'generic.wget.configure': $localize`:@@guide.title.generic.wget.configure:Point wget at the repository`,
     'generic.powershell.configure': $localize`:@@guide.title.generic.powershell.configure:Point PowerShell at the repository`,
