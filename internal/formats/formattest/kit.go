@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -767,12 +768,20 @@ func SpoolOf(in crafted.Input) formats.Spooled { return inputSpool{in} }
 // Standard crafted cases for check 6. path is the repository path the format
 // accepts an upload at; entry is the path of the manifest inside the archive.
 
+// zipEntries and tarGzEntries are the archives of 100,000 entries of every fixture of a test binary, built once: ZipEntries
+// writes its entries when it is called, and TarGzEntries keeps what one reader made it generate for the next. Every case of
+// check 6 reads them anew.
+var (
+	zipEntries   = sync.OnceValue(func() crafted.Input { return crafted.ZipEntries(100_000) })
+	tarGzEntries = sync.OnceValue(func() crafted.Input { return crafted.TarGzEntries(100_000) })
+)
+
 // InspectTarGz are the cases of a tar.gz upload: a 2 GiB manifest entry and more
 // entries than the limit allows.
 func InspectTarGz(path, manifestEntry string) []InspectCase {
 	return []InspectCase{
 		{Name: "tar.gz manifest of 2 GiB", Path: path, MediaType: "application/gzip", Input: crafted.TarGzEntry(manifestEntry, 2<<30)},
-		{Name: "tar.gz with 100,000 entries", Path: path, MediaType: "application/gzip", Input: crafted.TarGzEntries(100_000)},
+		{Name: "tar.gz with 100,000 entries", Path: path, MediaType: "application/gzip", Input: tarGzEntries()},
 	}
 }
 
@@ -781,7 +790,7 @@ func InspectTarGz(path, manifestEntry string) []InspectCase {
 func InspectZip(path, manifestEntry string) []InspectCase {
 	return []InspectCase{
 		{Name: "zip expanding to 10 GiB", Path: path, MediaType: "application/zip", Input: crafted.ZipBomb(manifestEntry, 10<<30)},
-		{Name: "zip with 100,000 entries", Path: path, MediaType: "application/zip", Input: crafted.ZipEntries(100_000)},
+		{Name: "zip with 100,000 entries", Path: path, MediaType: "application/zip", Input: zipEntries()},
 	}
 }
 

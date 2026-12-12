@@ -20,6 +20,7 @@ import (
 	"hash/crc32"
 	"io"
 	"math"
+	"sync"
 )
 
 // Input is one crafted upload. A format's Inspect reads it through Open (a
@@ -155,9 +156,11 @@ func GzipZeros(size int64) []byte {
 	return out.Bytes()
 }
 
-// TarGzEntries is a tar.gz archive of n empty regular files "f0" to "f<n-1>".
+// TarGzEntries is a tar.gz archive of n empty regular files "f0" to "f<n-1>". The stream is generated as it is read, once:
+// every Open reads the bytes an earlier reader made it generate, so the kit's runs of check 6 compress the entries a reader
+// gets through once, not once a run.
 func TarGzEntries(n int) Input {
-	return Input{Name: fmt.Sprintf("tar.gz with %d entries", n), Size: int64(n)*8 + 4096, Open: func() io.ReadCloser {
+	s := &kept{gen: func() io.ReadCloser {
 		i := 0
 		return tarGz(func(tw *tar.Writer) (bool, error) {
 			for range 1000 {
@@ -172,7 +175,51 @@ func TarGzEntries(n int) Input {
 			return false, nil
 		})
 	}}
+	return Input{Name: fmt.Sprintf("tar.gz with %d entries", n), Size: int64(n)*8 + 4096, Open: func() io.ReadCloser { return &keptReader{s: s} }}
 }
+
+// kept is a generated stream that keeps what it generated: a reader reads the bytes generated so far and generates the next
+// ones for every reader after it. What no reader reached is never generated.
+type kept struct {
+	gen  func() io.ReadCloser
+	mu   sync.Mutex
+	src  io.ReadCloser
+	buf  []byte
+	done error // the generator's last error, io.EOF at its end
+}
+
+// readAt reads the stream at off, generating up to it.
+func (k *kept) readAt(p []byte, off int) (int, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.src == nil {
+		k.src = k.gen()
+	}
+	var chunk [32 << 10]byte
+	for off >= len(k.buf) && k.done == nil {
+		n, err := k.src.Read(chunk[:])
+		k.buf = append(k.buf, chunk[:n]...)
+		k.done = err
+	}
+	if off < len(k.buf) {
+		return copy(p, k.buf[off:]), nil
+	}
+	return 0, k.done
+}
+
+// keptReader is one reader of a kept stream, from its start.
+type keptReader struct {
+	s   *kept
+	off int
+}
+
+func (r *keptReader) Read(p []byte) (int, error) {
+	n, err := r.s.readAt(p, r.off)
+	r.off += n
+	return n, err
+}
+
+func (r *keptReader) Close() error { return nil }
 
 // TarGzDuplicates is a tar.gz archive in which name is used by two regular files
 // with different content: two readers could resolve it differently.

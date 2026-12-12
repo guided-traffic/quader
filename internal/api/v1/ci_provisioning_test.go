@@ -91,10 +91,7 @@ func gateCode(t *testing.T, err error) string {
 // a choice narrowed to projects passes only on its projects' operations (Q-AUTHZ-445). The declared set is the bundle's
 // operations without the guard, and getVersion and getJob.
 func TestR_CI_040_TheGateAdmitsAProvisioningTokenOnDeclaredOperationsOnly(t *testing.T) {
-	doc, err := LoadDocument(EmbeddedYAML())
-	if err != nil {
-		t.Fatal(err)
-	}
+	doc := testDocument(t)
 	all := provisioningPrincipal(claims.Provisioning{All: true}, true)
 	noAdmin := provisioningPrincipal(claims.Provisioning{All: true}, false)
 	plain := all
@@ -153,10 +150,7 @@ func TestR_CI_040_TheGateAdmitsAProvisioningTokenOnDeclaredOperationsOnly(t *tes
 // list, none whose permission is outside the bundle (a role binding, a token, content:bypass, the audit) and no write of
 // the provisioning choices declares x-quader-ci: provisioning; every operation of the list exists.
 func TestR_CI_040_NoGuardedOperationDeclaresProvisioning(t *testing.T) {
-	doc, err := LoadDocument(EmbeddedYAML())
-	if err != nil {
-		t.Fatal(err)
-	}
+	doc := testDocument(t)
 	seen := map[string]bool{}
 	for pattern, op := range doc.Operations() {
 		seen[op.ID] = true
@@ -226,9 +220,7 @@ func TestR_API_014_EveryCreateTakesAnIdempotencyKey(t *testing.T) {
 	var tree struct {
 		Paths map[string]map[string]yaml.Node `yaml:"paths"`
 	}
-	if err := yaml.Unmarshal(EmbeddedYAML(), &tree); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &tree)
 	seen := map[string]bool{}
 	for path, item := range tree.Paths {
 		node, ok := item["post"]

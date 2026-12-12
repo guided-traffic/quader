@@ -3,8 +3,6 @@ package v1
 import (
 	"testing"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/vuln/report"
 )
@@ -13,9 +11,7 @@ import (
 func documentedMaxItems(t *testing.T, path ...string) int {
 	t.Helper()
 	var node any
-	if err := yaml.Unmarshal(EmbeddedYAML(), &node); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &node)
 	for _, key := range append([]string{"components", "schemas"}, path...) {
 		m, ok := node.(map[string]any)
 		if !ok {

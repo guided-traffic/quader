@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"golang.org/x/tools/go/packages"
 )
@@ -57,10 +58,14 @@ func LoadTyped(dir string) ([]*packages.Package, error) {
 	cfg := &packages.Config{
 		Dir:  dir,
 		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedModule | packages.NeedDeps,
+		Fset: loadFset,
 		ParseFile: func(fset *token.FileSet, filename string, src []byte) (*ast.File, error) {
 			if !underAnyDir(filename, deps) {
 				// The loader's own mode for the packages a check reads.
 				return parser.ParseFile(fset, filename, src, parser.AllErrors|parser.ParseComments)
+			}
+			if f, ok := depFiles.Load(filename); ok {
+				return f.(*ast.File), nil
 			}
 			f, err := parser.ParseFile(fset, filename, src, parser.SkipObjectResolution)
 			if f != nil {
@@ -69,6 +74,9 @@ func LoadTyped(dir string) ([]*packages.Package, error) {
 						fd.Body = nil
 					}
 				}
+			}
+			if err == nil {
+				depFiles.Store(filename, f)
 			}
 			return f, err
 		},
@@ -88,6 +96,14 @@ func LoadTyped(dir string) ([]*packages.Package, error) {
 	}
 	return pkgs, nil
 }
+
+// loadFset and depFiles are what the loads of LoadTyped share in one process: the module's tree and each fixture module import
+// much of the same standard library, and a file of a dependency parses to the same declarations each time. Every load files its
+// sources in the one file set, so the positions of a kept file hold in each load that reads it; nothing changes a kept file.
+var (
+	loadFset = token.NewFileSet()
+	depFiles sync.Map // file name to *ast.File, without the bodies of its functions
+)
 
 // dependencySources are the trees the dependencies of the module in dir are read from: GOROOT and GOMODCACHE. A file anywhere
 // else keeps its function bodies, so a file of the module is never read without them.

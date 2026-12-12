@@ -4,8 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
-
 	_ "github.com/guided-traffic/quader/internal/formats/all" // registers the formats the enums are compared with
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
@@ -23,9 +21,7 @@ func TestR_ARCH_010_PerClassFormatEnums(t *testing.T) {
 			} `yaml:"schemas"`
 		} `yaml:"components"`
 	}
-	if err := yaml.Unmarshal(EmbeddedYAML(), &doc); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &doc)
 	want := map[string][]string{"FormatName": {}, "LocalFormatName": {}, "RemoteFormatName": {}, "VirtualFormatName": {}}
 	for _, e := range catalog.Default().List() {
 		want["FormatName"] = append(want["FormatName"], string(e.ID))

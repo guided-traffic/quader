@@ -77,7 +77,7 @@ type setup struct {
 // sharedDocument is the embedded document, parsed once per test binary: a parse took about 0.85 s in the unit job (race
 // detector and coverage), and the server and the tests only read the parsed document. A test that changes the table of
 // operations, or loads a changed document, calls LoadDocument itself.
-var sharedDocument = sync.OnceValues(func() (*Document, error) { return LoadDocument(EmbeddedYAML()) })
+var sharedDocument = sync.OnceValues(LoadEmbedded)
 
 // testDocument returns the shared parse of the embedded document.
 func testDocument(t testing.TB) *Document {
@@ -87,6 +87,26 @@ func testDocument(t testing.TB) *Document {
 		t.Fatal(err)
 	}
 	return doc
+}
+
+// sharedTree is the embedded document parsed to its YAML tree once per test binary: a parse took about a second in the unit job,
+// a decode of the tree a fraction of that. The tests decode it and never change it; a test of a changed document parses its own.
+var sharedTree = sync.OnceValues(func() (*yaml.Node, error) {
+	var root yaml.Node
+	err := yaml.Unmarshal(specYAML, &root)
+	return &root, err
+})
+
+// decodeEmbedded decodes the embedded document into v, as yaml.Unmarshal(EmbeddedYAML(), v) does, from the shared tree.
+func decodeEmbedded(t testing.TB, v any) {
+	t.Helper()
+	root, err := sharedTree()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := root.Decode(v); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // sharedSpec is the embedded document as the response validator reads it, parsed and validated once per test binary: a
@@ -361,9 +381,7 @@ func TestDocument(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &served); err != nil {
 			t.Fatal(err)
 		}
-		if err := yaml.Unmarshal(EmbeddedYAML(), &embedded); err != nil {
-			t.Fatal(err)
-		}
+		decodeEmbedded(t, &embedded)
 		// servers[0].url is the one instance-specific value: the public base URL.
 		servers := served.(map[string]any)["servers"].([]any)[0].(map[string]any)
 		if servers["url"] != "https://quader.example.com" {
@@ -392,10 +410,7 @@ func TestDocument(t *testing.T) {
 	})
 
 	t.Run("R-API-002 both documents carry any base URL as servers[0].url", func(t *testing.T) {
-		d, err := LoadEmbedded()
-		if err != nil {
-			t.Fatal(err)
-		}
+		d := testDocument(t)
 		const base = `https://other.example:8443/q?a="b"&c#d`
 		var y, j struct {
 			Servers []struct{ URL string } `json:"servers" yaml:"servers"`
@@ -432,7 +447,7 @@ func TestDocument(t *testing.T) {
 
 	t.Run("R-API-002 every operation has an operationId, a permission declaration and a problem response", func(t *testing.T) {
 		var tree map[string]any
-		_ = yaml.Unmarshal(EmbeddedYAML(), &tree)
+		decodeEmbedded(t, &tree)
 		for path, item := range tree["paths"].(map[string]any) {
 			for method, opv := range item.(map[string]any) {
 				op, ok := opv.(map[string]any)

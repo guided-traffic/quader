@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	"go.yaml.in/yaml/v3"
 
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -77,9 +76,7 @@ func TestR_API_015_TheProgressUnitsAreTheOnesTheJobsDeclare(t *testing.T) {
 			} `yaml:"schemas"`
 		} `yaml:"components"`
 	}
-	if err := yaml.Unmarshal(EmbeddedYAML(), &doc); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &doc)
 	var declared []string
 	for _, u := range jobs.Units() {
 		declared = append(declared, string(u))

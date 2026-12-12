@@ -109,9 +109,7 @@ func settingsSchemaEqualsOpenAPI(t *testing.T, format, schema string) {
 			Schemas map[string]yaml.Node `yaml:"schemas"`
 		} `yaml:"components"`
 	}
-	if err := yaml.Unmarshal(EmbeddedYAML(), &api); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &api)
 	entry, ok := catalog.Default().Lookup(format)
 	if !ok || len(entry.SettingsSchema) == 0 {
 		t.Fatalf("the %s format registers no settings schema", format)

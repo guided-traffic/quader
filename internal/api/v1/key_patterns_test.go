@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -55,9 +53,7 @@ func keyProbes() []string {
 // qname accepts it. Without the bounds a generated client would accept a key of one character or of 200 (Q-OCI-3).
 func TestTheKeyPatternsOfTheDocumentAreTheGrammarsOfTheCode(t *testing.T) {
 	var doc any
-	if err := yaml.Unmarshal(EmbeddedYAML(), &doc); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &doc)
 	re := map[string]*regexp.Regexp{repoKeyPattern: regexp.MustCompile(repoKeyPattern), projectKeyPattern: regexp.MustCompile(projectKeyPattern)}
 	valid := map[string]func(string) bool{repoKeyPattern: qname.ValidKey, projectKeyPattern: qname.ValidProjectKey}
 	bounds := map[string][2]int{repoKeyPattern: {2, 64}, projectKeyPattern: {2, 32}}

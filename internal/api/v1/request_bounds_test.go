@@ -16,10 +16,7 @@ import (
 // without maxLength, enum, const, an anchored pattern of bounded length or a format of bounded length: the body reader enforces
 // the bound of each, so a member without one would be bounded only by the size of the body.
 func TestR_API_017_every_request_string_is_bounded(t *testing.T) {
-	doc, err := LoadEmbedded()
-	if err != nil {
-		t.Fatal(err)
-	}
+	doc := testDocument(t)
 	var lines []string
 	for ptr, reach := range doc.unbounded {
 		lines = append(lines, ptr+"  (reached from "+reach+")")

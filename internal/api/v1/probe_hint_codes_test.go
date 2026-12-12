@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 )
 
 // TestEveryFormatsProbeHintCodeIsInTheAPIEnum: the codes a format's ProbeHinter answers (the constants Hint* of its probe_hint.go) are
@@ -63,9 +61,7 @@ func TestEveryFormatsProbeHintCodeIsInTheAPIEnum(t *testing.T) {
 			} `yaml:"schemas"`
 		} `yaml:"components"`
 	}
-	if err := yaml.Unmarshal(EmbeddedYAML(), &doc); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &doc)
 	enum := slices.Sorted(slices.Values(doc.Components.Schemas.UpstreamTestResult.Properties.Hint.Properties.Code.Enum))
 	slices.Sort(codes)
 	if !slices.Equal(codes, enum) {

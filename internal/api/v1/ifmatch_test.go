@@ -79,9 +79,7 @@ func TestR_API_012_OneMechanismForAMissingIfMatch(t *testing.T) {
 	var tree struct {
 		Paths map[string]map[string]yaml.Node `yaml:"paths"`
 	}
-	if err := yaml.Unmarshal(EmbeddedYAML(), &tree); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &tree)
 	seen := map[string]bool{}
 	for path, item := range tree.Paths {
 		for method, node := range item {

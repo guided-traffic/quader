@@ -15,16 +15,11 @@ var wikiSchemas = map[string]bool{"PackageReadme": true, "PackageVersionDocs": t
 // x-quader-part: wiki, and the marked ones are read into Operation.Part; the extension is refused on anything but a public GET.
 func TestR_API_058_WikiOperationsAreMarked(t *testing.T) {
 	raw := EmbeddedYAML()
-	doc, err := LoadDocument(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
+	doc := testDocument(t)
 	var root struct {
 		Paths map[string]map[string]yaml.Node `yaml:"paths"`
 	}
-	if err := yaml.Unmarshal(raw, &root); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &root)
 	t.Run("R-API-058 an operation that returns a wiki schema is marked and read into Operation.Part", func(t *testing.T) {
 		seen := 0
 		for pattern, methods := range root.Paths {

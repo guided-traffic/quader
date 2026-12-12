@@ -64,9 +64,7 @@ func documentOperations(t *testing.T) ([]tableOperation, []string) {
 		Tags  []struct{ Name string } `yaml:"tags"`
 		Paths yaml.Node               `yaml:"paths"`
 	}
-	if err := yaml.Unmarshal(specYAML, &doc); err != nil {
-		t.Fatal(err)
-	}
+	decodeEmbedded(t, &doc)
 	var tags []string
 	for _, tag := range doc.Tags {
 		tags = append(tags, tag.Name)
