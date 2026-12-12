@@ -235,8 +235,10 @@ func TestMeasureStorageSummary(t *testing.T) {
 	timed("draft: StorageSummaryConnections grouped by row", text(draftConnections))
 	timed("draft: StorageSummaryCopies joined per copy", text(draftCopies))
 	timed("after: StorageSummaryConnections", func() error {
-		_, err := qs.StorageSummaryConnections(ctx, q.StorageSummaryConnectionsParams{Ids: ids, PeriodSeconds: periods,
-			DefaultPeriodSeconds: 2592000, GraceSeconds: scrub.OverdueGrace.Seconds()})
+		_, err := qs.StorageSummaryConnections(ctx, q.StorageSummaryConnectionsParams{
+			Ids: ids, PeriodSeconds: periods,
+			DefaultPeriodSeconds: 2592000, GraceSeconds: scrub.OverdueGrace.Seconds(),
+		})
 		return err
 	})
 	timed("after: StorageSummaryCopies (the pass per blob)", func() error { _, err := qs.StorageSummaryCopies(ctx, ids); return err })
@@ -266,8 +268,10 @@ func TestMeasureStorageSummary(t *testing.T) {
 	// the snapshot with 10,000 repositories, and the overview's reads
 	s := summary.Summary{ComputedAt: time.Now().UTC(), Connections: []summary.Connection{{ID: "default"}, {ID: "secondary"}, {ID: "archive"}}}
 	for i := range 10000 {
-		s.Repositories = append(s.Repositories, summary.Repository{Project: fmt.Sprintf("project-%04d", i/10), Key: fmt.Sprintf("npm-local-%d", i),
-			Class: "local", Format: "npm", Files: 123456, Folders: 9876, Bytes: 81233920123, Packages: 812, Versions: 9120, ShareOfLogicalBytes: 0.0001})
+		s.Repositories = append(s.Repositories, summary.Repository{
+			Project: fmt.Sprintf("project-%04d", i/10), Key: fmt.Sprintf("npm-local-%d", i),
+			Class: "local", Format: "npm", Files: 123456, Folders: 9876, Bytes: 81233920123, Packages: 812, Versions: 9120, ShareOfLogicalBytes: 0.0001,
+		})
 	}
 	body, err := json.Marshal(s)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -81,7 +82,7 @@ func arReadPanics(deb []byte) (panicked bool) {
 		if _, err := r.Next(); err != nil {
 			return false
 		}
-		if _, err := r.Read(make([]byte, 16)); err != nil && err != io.EOF {
+		if _, err := r.Read(make([]byte, 16)); err != nil && !errors.Is(err, io.EOF) {
 			return false
 		}
 	}

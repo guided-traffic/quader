@@ -31,10 +31,14 @@ type advisory struct {
 
 // advisories name two of the four packages of the test's image below their fixed version, so the detection reports two findings.
 var advisories = []advisory{
-	{id: "CVE-2020-28928", pkg: "musl", fixed: "1.1.24-r10", severity: "medium",
-		description: "In musl libc through 1.2.1, wcsnrtombs mishandles particular combinations of destination buffer size and source character limit."},
-	{id: "CVE-2021-28831", pkg: "busybox", fixed: "1.31.1-r20", severity: "high",
-		description: "decompress_gunzip.c in BusyBox through 1.32.1 mishandles the error bit on the huft_build result pointer."},
+	{
+		id: "CVE-2020-28928", pkg: "musl", fixed: "1.1.24-r10", severity: "medium",
+		description: "In musl libc through 1.2.1, wcsnrtombs mishandles particular combinations of destination buffer size and source character limit.",
+	},
+	{
+		id: "CVE-2021-28831", pkg: "busybox", fixed: "1.31.1-r20", severity: "high",
+		description: "decompress_gunzip.c in BusyBox through 1.32.1 mishandles the error bit on the huft_build result pointer.",
+	},
 }
 
 func main() {
@@ -93,7 +97,7 @@ func write(out string) error {
 	if err := build.CreateArchive(work, "", nil); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(out, 0o755); err != nil {
+	if err := os.MkdirAll(out, 0o750); err != nil {
 		return err
 	}
 	archives, err := filepath.Glob(filepath.Join(work, "*.tar.zst"))

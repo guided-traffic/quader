@@ -112,6 +112,13 @@ versions, else it fails with `make web-ci`).
 | `audit-actions.fixture.ts`, `snippet-ids.fixture.ts` of `web/src/app/features/` | the Go tests their headers name | those tests |
 | `docs/coverage/`, the indexes of `decisions.md` and `security/README.md` | `go run ./internal/tools/coverage` | `coverage -check` ([coverage.md](coverage.md)) |
 
+### What make lint reads
+
+`make lint` reads what `make fmt` writes, so a `make fmt` after a passed `make lint` changes nothing: golangci-lint's `run` reads
+the root module's packages with the default build tags, so `make lint` also runs it over the module of the Grype analyser
+(`cmd/quader-grype`, shipped in the image) and checks with `fmt --diff` every Go file `fmt` formats, other build tags included
+(`hack/`'s measurements). The two runs add about 18 s on the development machine; the CI job downloads that module's `go.sum` too.
+
 ### goimports
 
 `make lint` checks the imports with the `goimports` command (`GOIMPORTS_BIN`) and not with golangci-lint's formatter, and `make fmt`

@@ -406,12 +406,18 @@ LINT_WAIT = if pgrep -f '^([^ ]*/)?\.bin/golangci-lint-[^ ]* run( |$$)' >/dev/nu
   echo "make: another golangci-lint runs on this machine; this one waits for the lock while that run holds it"; fi
 
 .PHONY: lint
+# golangci-lint's run reads the packages of the root module with the default build tags; its fmt, which make fmt runs, writes every Go
+# file under the path, the module of the Grype analyser (cmd/quader-grype, in the shipped image) and the files of other build tags
+# (hack/'s measurements) too. So make lint runs the linters over that module as well and checks with fmt --diff what make fmt would
+# write: the two read the same files, and a make fmt changes nothing after a make lint passed.
 lint: $(LINT_BIN) $(GOIMPORTS_BIN) ## goimports, golangci-lint (pinned, rebuilt when the pin or the Go toolchain changes; gosec among its linters; LINT_TIMEOUT, waits for another run; a new worktree's cache starts from LINT_SEED) and go vet
 	@out="$$($(GOIMPORTS_RUN) -l)" || { echo "goimports failed"; exit 1; }; \
 	  if [ -n "$$out" ]; then echo "goimports -local $(GOIMPORTS_LOCAL) would change these files (make fmt rewrites them):"; echo "$$out"; exit 1; fi
 	@$(LINT_SEED_STEP)
 	@$(LINT_WAIT)
 	$(LINT_ENV) $(LINT_BIN) run $(LINT_FLAGS) ./...
+	cd cmd/quader-grype && $(LINT_ENV) $(abspath $(LINT_BIN)) run $(LINT_FLAGS) --config $(abspath .golangci.yml) ./...
+	$(LINT_BIN) fmt --diff ./...
 	go vet $(PKGS)
 
 # The swap takes a lock directory, so two checkouts that refresh at once leave one seed and not one inside the other.
