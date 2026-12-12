@@ -30,10 +30,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages);
      GN-P2 (a virtual repository of the files protocol takes members of every format, each decided by its own) landed on
      2026-12-12; GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) landed on 2026-12-12;
-     GN-P5 (a virtual's folder lists its members' folders merged) and GN-P3 (a write through a virtual's `/files/` address is
-     its deploy target's write) landed on 2026-12-12; GN-1 (the remote class), GN-P4 (path rules), GN-P6 (private addresses only
-     with an administrator's flag) and GN-P7 (every format answers `405 no_deploy_target` for a virtual without a target) **in
-     work** since 2026-12-12; GN-2 follows GN-1.
+     GN-P5 (a virtual's folder lists its members' folders merged), GN-P3 (a write through a virtual's `/files/` address is its
+     deploy target's write) and GN-1 (the remote class, the preset `github`, a name that moves) landed on 2026-12-12; GN-P4 (path
+     rules), GN-P6 (private addresses only with an administrator's flag), GN-P7 (every format answers `405 no_deploy_target` for a
+     virtual without a target) and GN-2 (the virtual class) **in work** since 2026-12-12; GN-3 (screens) follows GN-2.
    - **F2 · PyPI:** the spec page and the plan **in work** since 2026-12-12 (a planner). The owner chose on 2026-12-12 that a generic
      remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6), and that GitHub's release downloads
      are the format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42, in GN-1).
