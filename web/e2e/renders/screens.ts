@@ -1,5 +1,6 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
 import { Problem, Schema, Schemas, amend, answer, problem, read } from './answer';
+import { holdCalls } from './routes';
 import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
 import { locale } from './paths';
@@ -3041,25 +3042,20 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
 
 /**
  * A registry's switch while its answer is open (R-UI-217, the owner of 2026-12-03): the spinner stands in the word's box after the
- * delay of every load, and nothing in its row or its column moves (the layout check switch-apart). The request is held, then answered
- * with the registry as it was, so the server changes nothing. The switch is found by its place: the first one that is off.
+ * delay of every load, and nothing in its row or its column moves (the layout check switch-apart). The request is held as a load the
+ * pictures do not wait for (`holdCalls`), then answered with the registry as it was, so the server changes nothing. The switch is found
+ * by its place: the first one that is off.
  */
 async function* upstreamSwitchBusy(page: Page): AsyncGenerator<string> {
-  let release: (() => void) | null = null;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/api/v1/upstream-repositories/*/state', async (route) => {
-    if (route.request().method() !== 'PUT') return route.fallback();
-    const item = await page.request.get(route.request().url().replace(/\/state$/, ''));
-    await held;
-    await route.fulfill({ response: item });
-  });
+  const release = await holdCalls(page, '**/api/v1/upstream-repositories/*/state', 'PUT', async (route) =>
+    route.fulfill({ response: await page.request.get(route.request().url().replace(/\/state$/, '')) }),
+  );
   const off = page.locator('main td.state-cell [role="switch"][aria-checked="false"]').first();
   await off.click();
   await expect(page.locator('main td.state-cell quader-switch .word.busy quader-spinner')).toBeVisible();
   yield 'busy';
-  release!();
+  await release();
   await expect(page.locator('main td.state-cell quader-switch .word.busy')).toHaveCount(0);
-  await page.unroute('**/api/v1/upstream-repositories/*/state');
 }
 
 /**
@@ -3130,9 +3126,10 @@ async function* registryCacheWalk(page: Page): AsyncGenerator<string> {
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(row.locator('quader-job-progress progress')).toBeVisible();
   yield 'deleting';
+  // The job's read stays answered while the screen is open, as in job-units.ts: quader-job-progress polls the running job, and a poll
+  // after an unroute reached the server, which knows no such job and answered 404 (CI run 49022972770). The run ends every route.
   await page.unroute(item);
   await page.unroute(cache);
-  await page.unroute(job);
 }
 
 /** The section without a registry of the installation: the list answered empty (R-UI-195). */

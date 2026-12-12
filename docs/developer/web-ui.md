@@ -1759,7 +1759,8 @@ its load and never the empty sentence of the question before; a read after a wri
 
 **Held by** `busy-rule.mjs` of `make web-lint` (below) and pictured by the render walk `loading-states`
 ([loading.ts](../../web/e2e/renders/loading.ts)): it holds calls open with `holdCalls` of [routes.ts](../../web/e2e/renders/routes.ts),
-which `settle` of the run does not wait for (`isHeld`), and takes the list's load, the busy **Search**, an opened row's line, the preview
+which `settle` of the run does not wait for (`isHeld`; a call held by a promise of the walk's own is waited for, 15 s each time), and
+whose release sends them on to the server or answers them itself where the server must not change (`upstreamSwitchBusy`), and takes the list's load, the busy **Search**, an opened row's line, the preview
 dialog's line and the repository page's first load, at 1,440 and 390 px, light and dark, in English and German. The states
 `download-preview-loading` and `limits-rule-profiles-loading` of `make ui-states` hold a fake's answer (`holdCalls` of
 [testing/screen.ts](../../web/src/app/testing/screen.ts)); `quiet()` of [testing/states.ts](../../web/src/app/testing/states.ts) does not

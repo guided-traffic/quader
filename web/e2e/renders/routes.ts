@@ -85,10 +85,16 @@ export function isHeld(request: Request): boolean {
 
 /**
  * Holds every call of `url` (of `method`, GET by default) open until the returned function releases them: the screen as it loads, with
- * its spinner and its sentence. A released call goes on to the walk's earlier routes or the server (`route.fallback()`), and the handler
- * is removed. The run's `settle` leaves held calls out of the calls it waits for, so the picture is taken while they are open.
+ * its spinner and its sentence. A released call goes on to the walk's earlier routes or the server (`route.fallback()`), or is answered
+ * by `answer` where the server must not see it (a switch whose act would change the server), and the handler is removed. The run's
+ * `settle` leaves held calls out of the calls it waits for, so the picture is taken while they are open.
  */
-export async function holdCalls(page: Page, url: Url, method = 'GET'): Promise<() => Promise<void>> {
+export async function holdCalls(
+  page: Page,
+  url: Url,
+  method = 'GET',
+  answer: (route: Route) => Promise<unknown> = (route) => route.fallback(),
+): Promise<() => Promise<void>> {
   const waiting: Route[] = [];
   const handler = (route: Route): unknown => {
     if (route.request().method() !== method) return route.fallback();
@@ -98,7 +104,7 @@ export async function holdCalls(page: Page, url: Url, method = 'GET'): Promise<(
   };
   await page.route(url, handler);
   return async () => {
-    for (const r of waiting.splice(0)) await r.fallback().catch(() => undefined);
+    for (const r of waiting.splice(0)) await answer(r).catch(() => undefined);
     await page.unroute(url, handler);
   };
 }
