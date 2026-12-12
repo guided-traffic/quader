@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/helm/provenance"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -43,14 +43,14 @@ func (signatureAdapter) Detect(_ context.Context, ev formats.SignatureEvent) ([]
 	if ev.Item.ID == 0 {
 		return nil, nil
 	}
-	if _, ok := provOf(ev.Path.Path); !ok || ev.Content.Size() > provenance.MaxBytes {
+	if _, ok := provOf(ev.Path.Path); !ok || ev.Content.Size() > chartarchive.MaxProvenanceBytes {
 		return nil, nil
 	}
-	data, err := ev.Content.Bytes(provenance.MaxBytes)
+	data, err := ev.Content.Bytes(chartarchive.MaxProvenanceBytes)
 	if err != nil {
 		return nil, err
 	}
-	pf, err := provenance.Parse(data)
+	pf, err := chartarchive.ParseProvenance(data)
 	if err != nil {
 		return nil, nil //nolint:nilerr // a file the upload took parses; anything else is no signature of the format
 	}
@@ -59,8 +59,8 @@ func (signatureAdapter) Detect(_ context.Context, ev formats.SignatureEvent) ([]
 		return nil, err
 	}
 	self := formats.SignatureLocator{Blob: sum32(ev.Digests.SHA256), MediaType: ev.MediaType}
-	out := make([]formats.SignatureCandidate, 0, min(n, provenance.MaxSignatures))
-	for i := range min(n, provenance.MaxSignatures) {
+	out := make([]formats.SignatureCandidate, 0, min(n, chartarchive.MaxProvenanceSignatures))
+	for i := range min(n, chartarchive.MaxProvenanceSignatures) {
 		out = append(out, formats.SignatureCandidate{
 			Object: self, Part: i, Subject: pf.Digest, Role: formats.SignatureRolePublisher, SchemeHint: formats.SignatureSchemeOpenPGP,
 			Source: formats.SignatureSourceSibling, Location: ev.Path.Path,

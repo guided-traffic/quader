@@ -1,6 +1,9 @@
-package chart
+package chartarchive
 
 import (
+	"strings"
+	"unicode"
+
 	"go.yaml.in/yaml/v3"
 )
 
@@ -84,7 +87,21 @@ func imageOf(n *yaml.Node) (Image, bool) {
 		if v.Kind != yaml.ScalarNode || len(v.Value) > MaxImageBytes {
 			return Image{}, false
 		}
-		*dst = sanitize(v.Value)
+		*dst = Sanitize(v.Value)
 	}
 	return img, img.Image != ""
+}
+
+// Sanitize makes white space a space and removes what does not print, as Helm's `sanitizeString`: Helm's validation applies it to the
+// text of Chart.yaml, and the image list read out of its annotation keeps that text.
+func Sanitize(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if unicode.IsPrint(r) {
+			return r
+		}
+		return -1
+	}, s)
 }

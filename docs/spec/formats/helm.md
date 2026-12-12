@@ -221,7 +221,8 @@ Status: **Partly built** (HELM-1, HELM-P2: the read of `Chart.yaml` and `require
 [chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go); unit `TestR_HELM_005_*` of both; HELM-2: the refusal of an
 upload and what is kept, the facts of `Chart.yaml` with its dependencies and annotations as JSON in the version's attributes and in
 `helm_versions.chart` ([upload.go](../../../internal/formats/helm/upload.go)), unit `TestR_HELM_009_*`; HELM-7: the image list read out of its
-annotation, [chart/images.go](../../../internal/formats/helm/chart/images.go), unit `TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
+annotation, `ImagesOf` of [images.go](../../../internal/formats/chartarchive/images.go) in the same leaf (Q-ARCH-1210), unit
+`TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
 
 - **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is read
   through the reader of chart archives the format `oci` shares (`internal/formats/chartarchive` [V]): at most 10,000 entries, 256 MiB
@@ -840,14 +841,15 @@ Acceptance criteria:
 
 - Unit (`formatdata/helm`): the extractor reads `kubeVersion` (`>=1.29.0-0`, `^1.30`, none, a malformed one declares nothing) and the
   dependencies of v1 and v2 charts (`TestR_HELM_022_TheExtractorReads*`). Unit (`helm`): the ranges and lines of the kit (check 11 of
-  `TestR_HELM_001_Conformance`); the image annotation's bounds (`TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
+  `TestR_HELM_001_Conformance`). Unit (`chartarchive`): the image annotation's bounds (`TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
 - Integration (`helmlocal`, `TestR_HELM_022_AVersionsFactsReachThePlatform`): the store's SQL the twin stands in for, the runtime's and the
   dependencies' rows, the version's page, the search and the deprecation; two archives of 900 and 300 bytes, about 3 s.
 
 ### R-HELM-023 · Provenance, receipt attestations and the Bastion
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (HELM-3: [provenance/](../../../internal/formats/helm/provenance/provenance.go),
+Status: **Built** (HELM-3: `ParseProvenance` of [provenance.go](../../../internal/formats/chartarchive/provenance.go) in the leaf the format
+`oci` shares (Q-ARCH-1210),
 [signatures.go](../../../internal/formats/helm/signatures.go), [bastion.go](../../../internal/formats/helm/bastion.go); unit
 `TestR_HELM_023_*`, the kit, integration `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified` with the fixture of
 [testdata/](../../../test/integration/helmlocal/testdata/gen.go): an archive of 211 bytes and its `.prov` of 556 bytes). A provenance file

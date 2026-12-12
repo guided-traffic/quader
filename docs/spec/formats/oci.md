@@ -2531,7 +2531,9 @@ are listed; the object store counts no request; a dry run without `deploy` on th
 ### R-OCI-060 · A Helm chart's images and provenance, and Helm's case
 Priority: **P1** · Covers: PKG-OCI-018
 
-Status: **Not built** (packages OC-P1, OC-4 and OC-5).
+Status: **Partly built** (OC-P1): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
+([chartarchive](../../../internal/formats/chartarchive/chartarchive.go), Q-ARCH-1210). Not built: the images and the provenance of an OCI
+chart (package OC-4) and Helm's case (package OC-5).
 
 What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`, `pkg/registry/client.go`]:
 

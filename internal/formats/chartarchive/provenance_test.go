@@ -1,4 +1,4 @@
-package provenance
+package chartarchive
 
 import (
 	"bytes"
@@ -32,13 +32,13 @@ func sign(t *testing.T, text string) []byte {
 
 // TestR_HELM_023_TheProvenanceFileReadsAsHelmReadsIt: the chart's name and version from the metadata, the archive's digest from files;
 // a text without `...`, without the archive's line, with a digest that is no SHA-256, an unsigned text and a file over the bound are
-// refused as ErrInvalid. Milliseconds; one Ed25519 key.
+// refused as ErrInvalidProvenance. Milliseconds; one Ed25519 key.
 func TestR_HELM_023_TheProvenanceFileReadsAsHelmReadsIt(t *testing.T) {
 	meta := "apiVersion: v2\nname: app\nversion: v0.1.0\ndescription: x\n"
 	ok := sign(t, meta+"...\nfiles:\n  app-v0.1.0.tgz: sha256:"+digest+"\n")
-	f, err := Parse(ok)
+	f, err := ParseProvenance(ok)
 	if err != nil || f.Name != "app" || f.Version != "v0.1.0" || f.Archive != "app-v0.1.0.tgz" || f.Digest[0] != 0x9f || f.Digest[31] != 0x08 {
-		t.Fatalf("Parse = %+v, %v", f, err)
+		t.Fatalf("ParseProvenance = %+v, %v", f, err)
 	}
 	for name, msg := range map[string][]byte{
 		"no separator":        sign(t, meta+"files:\n  app-v0.1.0.tgz: sha256:"+digest+"\n"),
@@ -48,10 +48,10 @@ func TestR_HELM_023_TheProvenanceFileReadsAsHelmReadsIt(t *testing.T) {
 		"no name":             sign(t, "version: 1.0.0\n...\nfiles:\n  -1.0.0.tgz: sha256:"+digest+"\n"),
 		"no signature":        []byte(meta + "...\nfiles:\n  app-v0.1.0.tgz: sha256:" + digest + "\n"),
 		"text after the sign": append(bytes.Clone(ok), "trailing\n"...),
-		"over the bound":      bytes.Repeat([]byte("a"), MaxBytes+1),
+		"over the bound":      bytes.Repeat([]byte("a"), MaxProvenanceBytes+1),
 	} {
-		if _, err := Parse(msg); !errors.Is(err, ErrInvalid) {
-			t.Errorf("%s: Parse = %v, want ErrInvalid", name, err)
+		if _, err := ParseProvenance(msg); !errors.Is(err, ErrInvalidProvenance) {
+			t.Errorf("%s: ParseProvenance = %v, want ErrInvalidProvenance", name, err)
 		}
 	}
 }

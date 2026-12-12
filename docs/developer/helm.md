@@ -10,12 +10,13 @@ and serves Quader's index rendered from them (HELM-4, [below](#the-remote)). A v
 index and sends uploads to its deploy target (HELM-6, [below](#the-virtual)). The screens come later. Four leaves
 read a chart's name, its version and its `Chart.yaml` and
 write an index one way for the format, its data port and the remote's parse (HELM-1); they import nothing of the format host. The files
-come out of an archive through `internal/formats/chartarchive`, the reader the format `oci` shares (HELM-P2).
+of an archive, the image list and the provenance file are read by `internal/formats/chartarchive`, the leaf the format `oci` shares
+(Q-ARCH-1195, Q-ARCH-1210).
 
 ```mermaid
 flowchart LR
   P["POST api/charts<br/>(form fields chart and prov, or raw body)<br/>PUT /files/…/charts/&lt;name&gt;/&lt;archive&gt;"] --> U["upload.go: spool,<br/>chartarchive.Read"]
-  U --> L["chart.Load, CheckFileName,<br/>version.Parse; provenance.Parse<br/>and the archive's digest"]
+  U --> L["chart.Load, CheckFileName,<br/>version.Parse; chartarchive.ParseProvenance<br/>and the archive's digest"]
   L --> D["publish: deploy, ownership,<br/>the version once, case, shadowing"]
   D --> C["Commit: the archive,<br/>the .prov its companion"]
   C --> H["hooks.go OnCommit: package lock,<br/>revision row, checks again,<br/>version, properties, helm_versions,<br/>runtimes, dependencies, event"]
@@ -155,14 +156,14 @@ same blocks for both, with **Images** and **Provenance** for Helm.
 | [guide.go](../../internal/formats/helm/guide.go), [guide/](../../internal/formats/helm/guide/) | The guide's sections per class and client (R-UI-049); troubleshooting names Quader's error codes |
 | [upload_prov.go](../../internal/formats/helm/upload_prov.go) | A provenance file: `POST api/prov`, the `PUT` of a `.prov`, the check against the archive, `commitProv` (R-HELM-023) |
 | [signatures.go](../../internal/formats/helm/signatures.go) | The declaration, `Detect` of a `.prov` (subject the archive, content the cleartext), `Gate`, `AttestationSubjects` (R-SIG-002, R-SIG-044, R-SIG-063) |
-| [provenance/provenance.go](../../internal/formats/helm/provenance/provenance.go) | The leaf that reads a provenance file as Helm does: the cleartext, the chart's name and version, the archive's digest under `files` |
+| [chartarchive/provenance.go](../../internal/formats/chartarchive/provenance.go) | `ParseProvenance`, in the leaf the format `oci` shares: a provenance file as Helm reads it, the cleartext, the chart's name and version, the archive's digest under `files` |
 | [hooks.go](../../internal/formats/helm/hooks.go) | `OnCommit`, `OnItemsRemoved` (with the `.prov`'s cascade), `OnItemsRestored`: the version, its row and the repository's revision in the transaction of the item |
 | [errors.go](../../internal/formats/helm/errors.go) | ChartMuseum's `{"error": …}` with the Basic challenge (Q-HELM-22) |
 | [store.go](../../internal/formats/helm/store.go), [rows/rows.go](../../internal/formats/helm/rows/rows.go) | The data port and its row types |
 | [view.go](../../internal/formats/helm/view.go) | The version order and sort key; `Find`; `Describe` in the OCI chart's shape (Q-HELM-31): `chart`, `images`, `digest`, and `chartFiles` and the README out of the stored archive for a details read; the deprecation of `Chart.yaml` or the platform |
 | [deprecation.go](../../internal/formats/helm/deprecation.go) | `Deprecator` (R-HELM-012): one version, the flag alone, a `Chart.yaml`'s never cleared; the flag in `helm_versions.chart` with the revision in one transaction (Q-HELM-32) |
 | [dependencies.go](../../internal/formats/helm/dependencies.go), [cleanup.go](../../internal/formats/helm/cleanup.go) | `DependencyRanges` by Helm's constraint check, `RangeUnknown` for what it does not read (`""`, `latest`); `VersionLiner`: three numbers, one line |
-| [chart/images.go](../../internal/formats/helm/chart/images.go) | `ImagesOf`: the list of `artifacthub.io/images` within 64 entries of 512 bytes, the rest counted, a text that is no list `Invalid` |
+| [chartarchive/images.go](../../internal/formats/chartarchive/images.go) | `ImagesOf`, in the same leaf: the list of `artifacthub.io/images` within 64 entries of 512 bytes, the rest counted, a text that is no list `Invalid`; `Sanitize`, Helm's text rule, which `chart` applies too |
 | [formatdata/helm/facts.go](../../internal/formatdata/helm/facts.go) | The extractors `Runtimes` (`kubeVersion`) and `Dependencies` (no row for `oci://`, `file://`), `PutVersionFacts` at the upload, the task `describe`'s sources, the view's reads and the deprecation's update ([queries/helm_view.sql](../../internal/meta/postgres/queries/helm_view.sql)) |
 | [formatdata/helm/store.go](../../internal/formatdata/helm/store.go) | The port over `helm_versions` and `helm_index_revisions` ([00249_helm.sql](../../internal/meta/postgres/migrations/00249_helm.sql), [queries/helm.sql](../../internal/meta/postgres/queries/helm.sql)); `package.published` |
 | [names/names.go](../../internal/formats/helm/names/names.go) | The name rule of `helm create` (R-HELM-003): `Check`; `Fold` and `Confused` for the case confusion a store refuses (Q-HELM-3) |
@@ -206,9 +207,9 @@ All three cascade with their repository and are purged with a retired one (`upst
 |---|---|---|
 | `TestR_HELM_001_Conformance`, `FuzzR_ARCH_028_Match` | kit over the in-memory twin of the port ([mem_test.go](../../internal/formats/helm/mem_test.go)); archives of about 260 bytes built in the test, `.prov` files signed with an Ed25519 key made once; check 11 over five versions and six ranges | 0.09 |
 | `TestR_HELM_006_*`, `TestR_HELM_009_*` to `TestR_HELM_012_*`, `TestR_HELM_023_AProvenanceFile` of `helm` | unit, the same archives and `.prov` files | under 0.01 each |
-| `TestR_HELM_023_*` of `provenance` | unit, signed texts of a few lines, one key per case | under 0.01 |
+| `TestR_HELM_023_*` of `chartarchive` | unit, signed texts of a few lines, one key per case | under 0.01 |
 | `TestR_HELM_012_AVersionIsDeprecated…`, `TestR_HELM_021_*` of `helm` | unit over the twin's facts ([facts_mem_test.go](../../internal/formats/helm/facts_mem_test.go)); archives of about 900 bytes | under 0.01 each |
-| `TestR_HELM_022_*` of `chart` and `formatdata/helm` | unit, annotation and `Chart.yaml` texts of a few lines | under 0.01 each |
+| `TestR_HELM_022_*` of `chartarchive` and `formatdata/helm` | unit, annotation and `Chart.yaml` texts of a few lines | under 0.01 each |
 | `TestR_HELM_003_*` | unit, strings | under 0.01 |
 | `TestR_HELM_004_*` | unit, strings | under 0.01 |
 | `TestR_HELM_005_*` | unit, `Chart.yaml` texts of a few lines; one of 128 KiB; an alias bomb of 300 bytes | 0.01 (0.09 with the race detector) |

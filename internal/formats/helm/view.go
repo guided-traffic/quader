@@ -226,16 +226,16 @@ func describeVersion(m chart.Metadata, r rows.ViewVersion, want formats.ViewFiel
 	if len(m.Sources) > 0 && m.Sources[0] != "" {
 		md["repositoryUrl"] = m.Sources[0]
 	}
-	if imgs := chart.ImagesOf(m.Annotations); len(imgs.List) > 0 || imgs.Omitted > 0 || imgs.Invalid {
+	if imgs := chartarchive.ImagesOf(m.Annotations); len(imgs.List) > 0 || imgs.Omitted > 0 || imgs.Invalid {
 		md[memberImages] = map[string]any{"list": nonNil(imgs.List), "omitted": imgs.Omitted, "invalid": imgs.Invalid}
 	}
 	d.Metadata = md
 	return d
 }
 
-func nonNil(l []chart.Image) []chart.Image {
+func nonNil(l []chartarchive.Image) []chartarchive.Image {
 	if l == nil {
-		return []chart.Image{}
+		return []chartarchive.Image{}
 	}
 	return l
 }

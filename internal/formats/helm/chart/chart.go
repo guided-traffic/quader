@@ -16,8 +16,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strings"
-	"unicode"
 
 	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/names"
@@ -209,39 +207,27 @@ func (m *Metadata) validate() error {
 	return nil
 }
 
-// sanitize is Helm's `sanitizeString` over the fields Helm's validation applies it to.
+// sanitize is Helm's `sanitizeString` (chartarchive.Sanitize) over the fields Helm's validation applies it to.
 func (m *Metadata) sanitize() {
+	clean := chartarchive.Sanitize
 	for _, s := range []*string{&m.Name, &m.Description, &m.Home, &m.Icon, &m.Condition, &m.Tags, &m.AppVersion, &m.KubeVersion} {
-		*s = sanitize(*s)
+		*s = clean(*s)
 	}
 	sanitizeAll(m.Sources)
 	sanitizeAll(m.Keywords)
 	for i := range m.Maintainers {
 		x := &m.Maintainers[i]
-		x.Name, x.Email, x.URL = sanitize(x.Name), sanitize(x.Email), sanitize(x.URL)
+		x.Name, x.Email, x.URL = clean(x.Name), clean(x.Email), clean(x.URL)
 	}
 	for i := range m.Dependencies {
 		d := &m.Dependencies[i]
-		d.Name, d.Version, d.Repository, d.Condition = sanitize(d.Name), sanitize(d.Version), sanitize(d.Repository), sanitize(d.Condition)
+		d.Name, d.Version, d.Repository, d.Condition = clean(d.Name), clean(d.Version), clean(d.Repository), clean(d.Condition)
 		sanitizeAll(d.Tags)
 	}
 }
 
 func sanitizeAll(ss []string) {
 	for i := range ss {
-		ss[i] = sanitize(ss[i])
+		ss[i] = chartarchive.Sanitize(ss[i])
 	}
-}
-
-// sanitize makes white space a space and removes what does not print, as Helm's `sanitizeString`.
-func sanitize(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsSpace(r) {
-			return ' '
-		}
-		if unicode.IsPrint(r) {
-			return r
-		}
-		return -1
-	}, s)
 }

@@ -178,8 +178,9 @@ func layerTable() []layerRule {
 		// library. A leaf so that the format (edge) and its data port's job oci-describe read a stored manifest and its configuration one
 		// way (R-OCI-040, Q-OCI-271).
 		{"internal/formats/oci/manifest", layerLeaf},
-		// The reader of a Helm chart archive imports only internal/formats/untrusted and the standard library. A leaf that names no
-		// format, so that the OCI and Helm formats read a chart's files with one walk (architecture.md Q-ARCH-1195).
+		// The readers of a Helm chart import only internal/formats/untrusted, internal/openpgp, the YAML module and the standard library.
+		// A leaf that names no format, so that the OCI and Helm formats read a chart's files, image list and provenance one way
+		// (architecture.md Q-ARCH-1195, Q-ARCH-1210).
 		{"internal/formats/chartarchive", layerLeaf},
 		// The Terraform version grammar and its sort key import only internal/formats/versionkey and the standard library. A leaf so
 		// that the format (edge) and its data port's job terraform-reindex order a module's versions one way (formats/terraform.md

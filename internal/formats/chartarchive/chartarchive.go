@@ -1,6 +1,11 @@
-// Package chartarchive reads the files at the root of a Helm chart archive, the gzip-compressed tar `helm package` writes, for the two
-// formats that hold charts (architecture.md Q-ARCH-1195): the README and values.yaml a chart's page shows (formats/oci.md R-OCI-042),
-// and the Chart.yaml and requirements.yaml the Helm format validates and indexes (formats/helm.md R-HELM-005).
+// Package chartarchive holds what the two formats that hold Helm charts read of a chart (architecture.md Q-ARCH-1195, Q-ARCH-1210),
+// in three readers:
+//
+//	Read (chartarchive.go)           the files at the root of the archive `helm package` writes: the README and values.yaml a
+//	                                 chart's page shows (formats/oci.md R-OCI-042), the Chart.yaml and requirements.yaml the Helm
+//	                                 format validates (formats/helm.md R-HELM-005)
+//	ImagesOf (images.go)             the image list of the annotation artifacthub.io/images (R-HELM-022)
+//	ParseProvenance (provenance.go)  the chart's provenance file, the `.prov` (R-HELM-023)
 //
 //	archive ─▶ untrusted.TarReader (R-ARCH-028) ─▶ the files at the chart's root
 //	                                                 ├─ README, values.yaml: each cut at 64 KiB and marked
@@ -8,7 +13,8 @@
 //
 // Nothing is unpacked to disk and a link entry is never followed (it is skipped; one that points out of the archive refuses the whole
 // read). A caller asks for the members it needs; one that asks for Chart.yaml or requirements.yaml gets the walk Helm's loader agrees
-// with (strict below). It is a leaf that knows no format: it reads no rows, names no route and writes nothing.
+// with (strict below). It is a leaf that knows no format: it reads no rows, names no route and writes nothing. It imports the standard
+// library, internal/formats/untrusted, the OpenPGP leaf and the YAML module.
 package chartarchive
 
 import (

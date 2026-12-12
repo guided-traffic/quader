@@ -12,8 +12,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/chart"
-	"github.com/guided-traffic/quader/internal/formats/helm/provenance"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 )
 
@@ -29,7 +29,7 @@ type provCommit struct {
 
 // spoolProv spools a provenance file within its bound (R-HELM-023).
 func spoolProv(ctx context.Context, rq *formats.Request, r io.Reader, length int64) (formats.Spooled, error) {
-	sp, err := rq.Host.Ingest().Spool(ctx, rq, r, formats.IngestOptions{MediaType: mediaProvenance, MaxSize: provenance.MaxBytes, Length: length})
+	sp, err := rq.Host.Ingest().Spool(ctx, rq, r, formats.IngestOptions{MediaType: mediaProvenance, MaxSize: chartarchive.MaxProvenanceBytes, Length: length})
 	if err != nil {
 		return nil, ioError(err)
 	}
@@ -37,26 +37,26 @@ func spoolProv(ctx context.Context, rq *formats.Request, r io.Reader, length int
 }
 
 // readProvenance reads a spooled provenance file as Helm reads it (R-HELM-023).
-func readProvenance(sp formats.Spooled) (provenance.File, error) {
+func readProvenance(sp formats.Spooled) (chartarchive.Provenance, error) {
 	r, err := sp.Open()
 	if err != nil {
-		return provenance.File{}, err
+		return chartarchive.Provenance{}, err
 	}
 	defer r.Close()
-	data, err := io.ReadAll(io.LimitReader(r, provenance.MaxBytes+1))
+	data, err := io.ReadAll(io.LimitReader(r, chartarchive.MaxProvenanceBytes+1))
 	if err != nil {
-		return provenance.File{}, err
+		return chartarchive.Provenance{}, err
 	}
-	pf, err := provenance.Parse(data)
-	if errors.Is(err, provenance.ErrInvalid) {
-		return provenance.File{}, invalidProvenance("The provenance file is refused: " + err.Error() + ".")
+	pf, err := chartarchive.ParseProvenance(data)
+	if errors.Is(err, chartarchive.ErrInvalidProvenance) {
+		return chartarchive.Provenance{}, invalidProvenance("The provenance file is refused: " + err.Error() + ".")
 	}
 	return pf, err
 }
 
 // checkProvenance holds a provenance file to the archive it belongs with (R-HELM-023, Q-HELM-12): it signs the archive's file name and
 // names the archive's SHA-256, as `helm verify` checks it.
-func checkProvenance(pf provenance.File, name, display string, sum [32]byte) error {
+func checkProvenance(pf chartarchive.Provenance, name, display string, sum [32]byte) error {
 	if want := chart.ArchiveName(name, display); pf.Archive != want {
 		return invalidProvenance("The provenance file signs " + pf.Archive + ", not " + want + ".")
 	}
@@ -105,7 +105,7 @@ func (f *Format) handleProvUpload(ctx context.Context, rq *formats.Request, w ht
 
 // publishProv stores a provenance file beside the archive of a held version: the caller's write of the chart, the version live with the
 // archive the file signs, the file once, then the commit, which OnCommit links to the version.
-func (f *Format) publishProv(ctx context.Context, rq *formats.Request, sp formats.Spooled, pf provenance.File, target formats.Target) error {
+func (f *Format) publishProv(ctx context.Context, rq *formats.Request, sp formats.Spooled, pf chartarchive.Provenance, target formats.Target) error {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err

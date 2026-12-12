@@ -762,7 +762,7 @@ quader/
 │   │   ├── all/                 # imports and registers every format
 │   │   ├── catalog/             # the format catalog: facts, name rule, exposure (leaf layer, Q-ARCH-188)
 │   │   ├── untrusted/           # resource limits and bounded readers for untrusted content (R-ARCH-028; leaf layer, Q-VULN-23)
-│   │   ├── chartarchive/        # the files at a Helm chart archive's root, for the formats oci and helm (leaf layer, Q-ARCH-1195)
+│   │   ├── chartarchive/        # what the formats oci and helm read of a Helm chart: the files at its archive's root, its image list, its provenance (leaf layer, Q-ARCH-1195, Q-ARCH-1210)
 │   │   ├── formattest/          # conformance kit, in-memory Host (Q-ARCH-216)
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
@@ -15434,8 +15434,10 @@ c or d passes 43.5 minutes green.
 
 ### Q-ARCH-1210 · A chart's image list and provenance readers join the chart leaf both formats import
 
-Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Not built
-(package OC-P1 of [oci-plan.md](../projektplan/plans/oci-plan.md)).
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+**Built** (OC-P1): `ImagesOf` of [images.go](../../internal/formats/chartarchive/images.go) and `ParseProvenance` of
+[provenance.go](../../internal/formats/chartarchive/provenance.go), with their unit tests and Helm's text rule `Sanitize`, which the format
+`helm`'s `Chart.yaml` model applies too; the leaf now imports the OpenPGP leaf and the YAML module.
 
 Context: the format `oci` shows a chart's images and provenance as the format `helm` does ([formats/oci.md](formats/oci.md) R-OCI-060,
 [api-and-ui.md](api-and-ui.md) Q-UI-2030). The readers are Helm's: `ImagesOf` of `internal/formats/helm/chart/images.go` and `Parse` of
