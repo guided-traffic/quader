@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/internal/signatures/upload"
+	"github.com/guided-traffic/quader/internal/signing/npmsign"
 )
 
 // AreaSignatures is the store and the jobs of signatures on artifacts (signatures.md): every role builds the store, because every role
@@ -123,6 +124,12 @@ func (a *App) wireSignatures(ctx context.Context, in infra) (signaturesArea, err
 		Signal:            signatureVerdictSignal(in.signals), SignalAll: signatureVerdictSignalAll(in.signals),
 		Metrics: m, Log: a.log.With("component", "signatures-job"),
 	}
+	// A verdict of a local npm provenance raises its package's revision: the document names dist.attestations by it (R-SIG-028).
+	var follow npmsign.Provenance
+	if in.signals != nil { // a nil *cluster.Signals in the interface would not be nil
+		follow.Signals = in.signals
+	}
+	o.Follow = follow.Follow
 	if in.out != nil {
 		o.Client = in.out.Client(outbound.PurposeSignatureTrustRoot)
 	}

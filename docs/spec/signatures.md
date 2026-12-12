@@ -1353,10 +1353,24 @@ carry the tarball's SHA-512.
 - **Built** ([handlers_signatures.go](../../internal/formats/npm/handlers_signatures.go)): the two routes (`npm.keys.get`,
   `npm.attestations.get`, `Metadata`, every class) with the answers above; the remote stores both documents through the engine and the
   fill of a package document queues the fetch of the keys once a day; the rewrite of `dist.attestations.url`
-  ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). A local version's document carries no `dist.attestations`, also since stage 2
-  ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1)); the publish guide
-  ([publish.md](../../internal/formats/npm/guide/publish.md)) says so: what is kept, what is served and when, and that `npm audit signatures`
-  therefore checks no provenance of a local package.
+  ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). Since 2026-12-12 a local version's document names `dist.attestations`
+  (`url` and `provenance.predicateType`) while the endpoint serves its bundle, rendered from the verdicts the store holds (`provenanceOf`,
+  [handlers_document.go](../../internal/formats/npm/handlers_document.go)); the signature job raises the package's revision in the
+  transaction that writes such a verdict ([npmsign/provenance.go](../../internal/signing/npmsign/provenance.go)), so the rendition, the
+  ETag and a virtual repository's merge, all keyed by the revision, follow it
+  ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1), revised). The publish guide
+  ([publish.md](../../internal/formats/npm/guide/publish.md)) says what is kept, what is served and when `npm audit signatures` checks it.
+- **What it costs** (measured on 2026-12-12 with `TestR_NPM_010_ThousandVersions`, a package of 1,000 versions, 1.5 MiB, on a
+  developer machine beside other builds; the median of five runs' medians, without the read of the verdicts and with it):
+
+  | Request | Without | With |
+  |---|---|---|
+  | From the cache (warm) | 5.6 ms | 6.4 ms |
+  | `304` | 4.3 ms | 4.8 ms |
+  | A miss (rendered) | 58.7 ms | 69.0 ms |
+
+  A hit and a `304` run the same code in both: the verdicts are read only behind a miss, so their difference is the machine's. A miss
+  reads the verdicts of the 1,000 versions' bundle paths in one statement, about 10 ms within a spread of 45 to 108 ms.
 - **Held to the package's repository** (R-SIG-084, built): a provenance whose certificate names another source repository than the
   version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
 - **Through a virtual repository with a remote member, a local package reads as missing a registry signature** to `npm audit signatures`
@@ -5752,6 +5766,32 @@ says a local version with a servable bundle carries `dist.attestations`; a local
 | (b) Render `dist.attestations` with the verdict and key the rendition by a verdict epoch | | Complete | A statement per document request on the hot path, and an epoch the trust step must raise |
 
 **Choice:** (a); revisit with stage 2's signing of local packages. **Applied in the spec:** R-SIG-028.
+
+**Revised on 2026-12-12** (package PY-20): stage 2 is built, and npm fetches a version's attestations only when its document names
+`dist.attestations` (R-SIG-028), so under (a) `npm audit signatures` never checked a local package's provenance, although the endpoint
+served it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As before: no `dist.attestations` | Nothing to build | npm never verifies a local provenance through Quader |
+| (b) Key the rendition by a verdict epoch the trust step raises | Exact | One more read per document request, the `304` included; a virtual repository's merge, validated by its members' revisions, does not follow |
+| (c) Key the rendition by the servable set itself, read per request | Exact, no writer | A statement per request that grows with the versions that hold a bundle; the virtual's merge does not follow either |
+| (d) The signature job raises the package's revision in the transaction that writes a verdict or trust rows of a local npm provenance; a rendering names what the store vouches for (chosen) | Nothing on the hot path: the rendition, the ETag and a virtual's merge on every replica are keyed by the revision already, as for Quader's own signatures (Q-SIG-160) | A revision and `time.modified` per written verdict, also one that changes nothing: a recompute after an anchor or block change raises every local npm package with a provenance once; a block of a held provenance's signer is read at the endpoint alone ([H-3345](../security/artifact-signatures.md#h-3345--a-block-of-a-held-provenances-signer-leaves-its-distattestations-named)) |
+
+```mermaid
+sequenceDiagram
+  participant J as signature job (one transaction)
+  participant P as packages
+  participant D as document request
+  J->>P: lock the packages of the provenance (id order)
+  J->>J: write the verdict and the trust rows
+  J->>P: raise rev_seq and time.modified
+  D->>P: rev_seq (one indexed read, unchanged)
+  D->>D: a new revision misses the rendition: render, naming what the store vouches for
+```
+
+**Choice:** (d). Hot path measured before and after: see R-SIG-028. **Applied in the spec:** R-SIG-028;
+[formats/npm.md](formats/npm.md) R-NPM-012, R-NPM-022.
 
 ### Q-SIG-104 · The image scanning leaves out what is a signature in its repository
 

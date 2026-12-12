@@ -101,3 +101,20 @@ SELECT DISTINCT i.id
   JOIN package_versions pv ON pv.id = i.version_id AND pv.lead_item_id = i.id
  WHERE s.identity_id = ANY(sqlc.arg(identity_ids)::bigint[]) AND pv.package_id = ANY(sqlc.arg(package_ids)::bigint[])
  ORDER BY i.id;
+
+-- name: SigningNPMProvenancePackages :many
+-- The packages of local npm repositories with a version whose provenance bundle is among the signatures named, locked FOR UPDATE in id
+-- order before the signature job writes their verdicts, as a publish locks its package before it records signatures: a local document
+-- names dist.attestations by those verdicts (signatures.md R-SIG-028, Q-SIG-103), so the job raises each package's revision in the same
+-- transaction.
+SELECT p.id, p.repo_id, p.name
+  FROM packages p
+ WHERE p.id IN (SELECT pv.package_id
+                  FROM signature_attachments a
+                  JOIN signatures s ON s.id = a.signature_id AND s.role = 'provenance'
+                  JOIN items i ON i.id = a.item_id
+                  JOIN package_versions pv ON pv.id = i.version_id
+                  JOIN repositories r ON r.id = a.repo_id AND r.format = 'npm' AND r.class = 'local'
+                 WHERE a.signature_id = ANY(sqlc.arg(signature_ids)::bigint[]) AND a.source = 'sibling')
+ ORDER BY p.id
+   FOR UPDATE OF p;

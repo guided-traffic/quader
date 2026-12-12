@@ -890,7 +890,8 @@ enough to install. Quader cannot override them; it MUST make them work:
   ([current date/time](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)):
   two writes of one package serialize on that lock, so their times follow their commit order even
   when the later one started first. Every write that increments `packages.rev_seq` (publish,
-  unpublish, dist-tag change, deprecation, reindex, a restore's replay) sets `modified_at` to
+  unpublish, dist-tag change, deprecation, reindex, a restore's replay, Quader's signing and a
+  verdict of a version's provenance, [signatures.md](../signatures.md) R-SIG-050, R-SIG-028) sets `modified_at` to
   `greatest(modified_at + 1 ms, clock_timestamp())`, so `time.modified` never moves backwards.
   Versions published through different replicas are therefore ordered by one clock, which
   release-age policies and the `newest-published` strategies of R-NPM-031 compare, and a
@@ -1315,8 +1316,8 @@ the published packages:
   (mapping, CI issuer, global ceiling, remaining ID-token lifetime).
 - Quader MUST NOT set `_npmUser.trustedPublisher` on such publishes: pnpm's trust policy treats that field together with
   provenance as the strongest trust level, and the field would be Quader's claim about the publisher, which stage 1 of
-  [signatures.md](../signatures.md) does not make (Q-SIG-12); the provenance itself is served at the attestations endpoint from stage 1 on, which a
-  local document does not name yet (R-SIG-028, Q-SIG-103).
+  [signatures.md](../signatures.md) does not make (Q-SIG-12); the provenance itself is served at the attestations endpoint, and named in
+  `dist.attestations` of the local document, once the public Sigstore verified it (R-SIG-028, Q-SIG-103 revised).
 - Clients without a native exchange (npm 10, pnpm 10 on top of npm 10, Yarn 1) publish from GitLab
   CI through the generic exchange as a pipeline step (R-NPM-041).
 
@@ -2945,7 +2946,7 @@ item store, which unpublishes it as a person's delete does (R-NPM-017: the tombs
 | PKG-NPM-014 | P2 | `npm token` and `npm profile` endpoints; 404 until then (R-NPM-043); tokens are managed through Quader's API and UI. |
 | PKG-NPM-022 | P2 | `npm owner` maintainer changes; the partial `PUT` is rejected (R-NPM-017); ownership is R-AUTHZ-018/019. |
 | PKG-NPM-023 | Later | Staged publishing (`npm publish --stage`); the `POST` answers 501. |
-| PKG-NPM-024 | P2 | Provenance bundles: stored on publish (R-NPM-006); serving them below the registry URL at `-/npm/v1/attestations/<name>@<version>`, with `dist.attestations.url` rewritten to it, is built by [signatures.md](../signatures.md) R-SIG-028 (Q-NPM-1, H-32); a local version's bundle is served when the trust step vouches for it (Q-SIG-103). |
+| PKG-NPM-024 | P2 | Provenance bundles: stored on publish (R-NPM-006); serving them below the registry URL at `-/npm/v1/attestations/<name>@<version>`, with `dist.attestations.url` rewritten to it, is built by [signatures.md](../signatures.md) R-SIG-028 (Q-NPM-1, H-32); a local version's bundle is served, and named in its document, when the trust step vouches for it (Q-SIG-103). |
 | PKG-NPM-035 | P2 | Strict layout setting; Quader stores only canonical paths, so it is permanently on (R-NPM-006). |
 | PKG-NPM-036 | P2 | Strict-layout conversion; nothing to convert. Relevant only to an import from another system. |
 | PKG-NPM-041 | P2 | FHIR package registry as upstream, with its rule against mixing it with ordinary npm members. |

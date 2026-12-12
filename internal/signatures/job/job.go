@@ -146,9 +146,13 @@ type Options struct {
 	// committed: the signal area signature_verdict that wakes a download waiting at a repository's gate (stage 3, R-SIG-067).
 	Signal    func(subject [32]byte)
 	SignalAll func()
-	Metrics   *Metrics
-	Log       *slog.Logger
-	Now       func() time.Time
+	// Follow, when set, is called in every transaction that writes verdicts or trust rows, with the signatures it writes, before the
+	// writes; the function it returns runs after them, in the same transaction. What is rendered by those verdicts follows them there:
+	// npm's local documents name dist.attestations by them (signatures.md R-SIG-028, Q-SIG-103; npmsign.Provenance).
+	Follow  func(ctx context.Context, tx meta.Tx, signatureIDs []int64) (func(context.Context) error, error)
+	Metrics *Metrics
+	Log     *slog.Logger
+	Now     func() time.Time
 }
 
 // Job is the jobs of signatures on artifacts.
@@ -316,6 +320,21 @@ func (j *Job) expireRefusals(ctx context.Context) error {
 	})
 }
 
+// followed runs write, the verdicts or trust rows of the signatures named, in tx between the two halves of Options.Follow.
+func (j *Job) followed(ctx context.Context, tx meta.Tx, signatureIDs []int64, write func() error) error {
+	if j.o.Follow == nil {
+		return write()
+	}
+	after, err := j.o.Follow(ctx, tx, signatureIDs)
+	if err != nil {
+		return fmt.Errorf("what follows the verdicts: %w", err)
+	}
+	if err := write(); err != nil {
+		return err
+	}
+	return after(ctx)
+}
+
 // signal tells a waiting download of a gate that a verdict of its subject committed.
 func (j *Job) signal(subject [32]byte) {
 	if j.o.Signal != nil {
@@ -436,7 +455,9 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 	if waitsForSubject(c) {
 		// Not due until the subject's commit makes it due (R-SIG-011, SubjectArrived).
 		return j.o.DB.InTx(ctx, func(tx meta.Tx) error {
-			return j.o.Store.Defer(ctx, tx, id, 0, time.Time{}, false, signatures.StatePending, signatures.ReasonSubjectMissing)
+			return j.followed(ctx, tx, []int64{id}, func() error {
+				return j.o.Store.Defer(ctx, tx, id, 0, time.Time{}, false, signatures.StatePending, signatures.ReasonSubjectMissing)
+			})
 		})
 	}
 	in, err := w.input(ctx, c)
@@ -454,7 +475,7 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 	}
 	j.o.Metrics.check(c.Object.Scheme, string(out.Result.State), j.o.Now().Sub(started))
 	if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		if err := w.write(ctx, tx, c, in.ReceivedAt, out); err != nil {
+		if err := j.followed(ctx, tx, []int64{id}, func() error { return w.write(ctx, tx, c, in.ReceivedAt, out) }); err != nil {
 			return err
 		}
 		return holdEpoch(ctx, tx, j.o.Store, w.sc.epoch)
@@ -500,10 +521,12 @@ func (w *work) transient(ctx context.Context, c store.Check, cause error) error 
 	j.o.Log.WarnContext(ctx, "a signature check could not run", "signature", c.Signature.ID, "scheme", c.Object.Scheme,
 		"attempt", attempts, "error", cause)
 	if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		if attempts >= j.o.MaxAttempts {
-			return j.o.Store.Defer(ctx, tx, c.Signature.ID, 1, time.Time{}, false, signatures.StateFailed, "")
-		}
-		return j.o.Store.Defer(ctx, tx, c.Signature.ID, 1, j.o.Now().Add(Backoff(attempts)), true, signatures.StatePending, "")
+		return j.followed(ctx, tx, []int64{c.Signature.ID}, func() error {
+			if attempts >= j.o.MaxAttempts {
+				return j.o.Store.Defer(ctx, tx, c.Signature.ID, 1, time.Time{}, false, signatures.StateFailed, "")
+			}
+			return j.o.Store.Defer(ctx, tx, c.Signature.ID, 1, j.o.Now().Add(Backoff(attempts)), true, signatures.StatePending, "")
+		})
 	}); err != nil {
 		return err
 	}

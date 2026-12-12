@@ -23,7 +23,7 @@ import (
 // RenderVersion is npmRenderVersion (R-NPM-013): a constant of the format that a
 // release increments whenever it changes the bytes rendered from the same inputs, so
 // replicas of two releases never share a validator during a rolling upgrade.
-const RenderVersion = 3
+const RenderVersion = 4
 
 // Variant is the form of a rendering.
 type Variant string
@@ -59,6 +59,11 @@ type Options struct {
 	// OmitReadme leaves readme and readmeFilename out of the full document: the README is wiki content, and the caller may not
 	// read the wiki of the repository (R-AUTHZ-034, Q-NPM-87).
 	OmitReadme bool
+	// Provenance is, per version, the predicate type of the provenance the attestations endpoint serves (signatures.md R-SIG-028,
+	// Q-SIG-103): the version's dist names it as npmjs.org does, at the endpoint below Registry, the registry URL of the serving
+	// repository ending in a slash. A version not in it names none.
+	Provenance map[string]string
+	Registry   string
 }
 
 // The top-level fields of the full document that come from the version latest points
@@ -211,6 +216,11 @@ func prepare(p *rows.LocalPackage, o Options) ([]rendered, error) {
 		if len(v.Signatures) > 0 && json.Valid(v.Signatures) {
 			dist["signatures"] = v.Signatures
 		}
+		// The attestations the endpoint serves (R-SIG-028); a client's own never reach the stored manifest (R-NPM-007).
+		delete(dist, "attestations")
+		if pt, ok := o.Provenance[v.Version]; ok {
+			dist["attestations"] = attestations(o, v.Version, pt)
+		}
 		d, err := json.Marshal(dist)
 		if err != nil {
 			return nil, err
@@ -238,6 +248,23 @@ func prepare(p *rows.LocalPackage, o Options) ([]rendered, error) {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return less(&out[i], &out[j]) })
 	return out, nil
+}
+
+// distAttestations is dist.attestations as npmjs.org writes it.
+type distAttestations struct {
+	URL        string `json:"url"`
+	Provenance struct {
+		PredicateType string `json:"predicateType"`
+	} `json:"provenance"`
+}
+
+// attestations is the dist.attestations of a version whose provenance the endpoint serves.
+func attestations(o Options, version, predicateType string) json.RawMessage {
+	var a distAttestations
+	a.URL = o.Registry + "-/npm/v1/attestations/" + o.Name + "@" + version
+	a.Provenance.PredicateType = predicateType
+	raw, _ := json.Marshal(a) // strings cannot fail
+	return raw
 }
 
 // less orders versions by SemVer precedence; a text that is no version sorts after

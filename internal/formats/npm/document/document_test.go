@@ -222,6 +222,51 @@ func TestR_NPM_014_VersionDocumentIsTheEntryOfTheFullDocument(t *testing.T) {
 	}
 }
 
+// TestR_SIG_028_ADocumentNamesTheProvenanceTheEndpointServes: a version in Options.Provenance names dist.attestations as npmjs.org
+// does, its url the attestations endpoint below the serving registry URL, in the full, the abbreviated and the version document; every
+// other version names none, also one whose stored manifest carries a client's own (Q-SIG-103 revised). Milliseconds.
+func TestR_SIG_028_ADocumentNamesTheProvenanceTheEndpointServes(t *testing.T) {
+	const slsa = "https://slsa.dev/provenance/v1"
+	p := samplePackage()
+	p.Versions[0].Manifest = manifestOf("@acme/ui", "1.10.0", map[string]any{"dist": map[string]any{
+		"integrity": "sha512-AAAA", "attestations": map[string]any{"url": "https://elsewhere.example/", "provenance": map[string]string{"predicateType": slsa}},
+	}})
+	o := options()
+	o.Provenance, o.Registry = map[string]string{"1.2.0": slsa}, "https://quader.example.com/api/npm/npm-local/"
+	want := `{"provenance":{"predicateType":"https://slsa.dev/provenance/v1"},"url":"https://quader.example.com/api/npm/npm-local/-/npm/v1/attestations/@acme/ui@1.2.0"}`
+	named := func(versions map[string]any, v string) string {
+		att, ok := versions[v].(map[string]any)["dist"].(map[string]any)["attestations"]
+		if !ok {
+			return ""
+		}
+		b, _ := json.Marshal(att)
+		return string(b)
+	}
+	for _, render := range []func(*rows.LocalPackage, Options) ([]byte, error){FullDocument, AbbreviatedDocument} {
+		b, err := render(p, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		vs := decode(t, b)["versions"].(map[string]any)
+		if got := named(vs, "1.2.0"); got != want {
+			t.Errorf("1.2.0 names %s, want %s", got, want)
+		}
+		for _, v := range []string{"1.10.0", "2.0.0-rc.1"} {
+			if got := named(vs, v); got != "" {
+				t.Errorf("%s names %s, want none", v, got)
+			}
+		}
+	}
+	one := &rows.LocalPackage{PackageID: p.PackageID, RevSeq: p.RevSeq, Versions: []rows.LocalVersion{p.Versions[2]}}
+	b, err := VersionDocument(one, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := named(map[string]any{"1.2.0": decode(t, b)}, "1.2.0"); got != want {
+		t.Errorf("the version document names %s, want %s", got, want)
+	}
+}
+
 // TestR_NPM_011_Negotiate.
 func TestR_NPM_011_Negotiate(t *testing.T) {
 	for _, c := range []struct {

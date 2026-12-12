@@ -241,6 +241,50 @@ func (q *Queries) SigningNPMPackagesOf(ctx context.Context, arg SigningNPMPackag
 	return items, nil
 }
 
+const signingNPMProvenancePackages = `-- name: SigningNPMProvenancePackages :many
+SELECT p.id, p.repo_id, p.name
+  FROM packages p
+ WHERE p.id IN (SELECT pv.package_id
+                  FROM signature_attachments a
+                  JOIN signatures s ON s.id = a.signature_id AND s.role = 'provenance'
+                  JOIN items i ON i.id = a.item_id
+                  JOIN package_versions pv ON pv.id = i.version_id
+                  JOIN repositories r ON r.id = a.repo_id AND r.format = 'npm' AND r.class = 'local'
+                 WHERE a.signature_id = ANY($1::bigint[]) AND a.source = 'sibling')
+ ORDER BY p.id
+   FOR UPDATE OF p
+`
+
+type SigningNPMProvenancePackagesRow struct {
+	ID     int64
+	RepoID int64
+	Name   string
+}
+
+// The packages of local npm repositories with a version whose provenance bundle is among the signatures named, locked FOR UPDATE in id
+// order before the signature job writes their verdicts, as a publish locks its package before it records signatures: a local document
+// names dist.attestations by those verdicts (signatures.md R-SIG-028, Q-SIG-103), so the job raises each package's revision in the same
+// transaction.
+func (q *Queries) SigningNPMProvenancePackages(ctx context.Context, signatureIds []int64) ([]SigningNPMProvenancePackagesRow, error) {
+	rows, err := q.db.Query(ctx, signingNPMProvenancePackages, signatureIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SigningNPMProvenancePackagesRow{}
+	for rows.Next() {
+		var i SigningNPMProvenancePackagesRow
+		if err := rows.Scan(&i.ID, &i.RepoID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signingNPMTouch = `-- name: SigningNPMTouch :exec
 UPDATE npm_packages SET modified_at = greatest(modified_at + interval '1 millisecond', $1::text::timestamptz)
  WHERE package_id = $2::bigint

@@ -232,6 +232,10 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 		key.RevSeq, etag = formats.RevSeq(p.RevSeq), inputs(p.RevSeq).ETag()
 		opts := f.optionsOf(rq, rep, n, links, &p)
 		opts.OmitReadme = !wiki
+		if opts.Provenance, err = provenanceOf(ctx, rq.Host, repo, n, &p); err != nil {
+			return err
+		}
+		opts.Registry = links.Repository()
 		body, err := rd.render(&p, opts)
 		if err != nil {
 			return errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
@@ -299,10 +303,33 @@ func (f *Format) optionsOf(rq *formats.Request, rep *replica, n name.Name, links
 	}
 }
 
+// provenanceOf is, per version of p, the predicate type of the provenance the attestations endpoint of the repository serves
+// (signatures.md R-SIG-028, Q-SIG-103): the verdicts the store holds when the revision is rendered. The rendition stays keyed by the
+// revision, because a verdict the signature job writes of a local provenance raises its package's revision in the same transaction
+// (internal/signing/npmsign, Provenance).
+func provenanceOf(ctx context.Context, h formats.Host, repo formats.RepoRef, n name.Name, p *rows.LocalPackage) (map[string]string, error) {
+	paths := make([]string, len(p.Versions))
+	for i, v := range p.Versions {
+		paths[i] = SigstorePath(n, v.Version)
+	}
+	vouched, err := h.Signatures().PublicProvenance(ctx, repo, paths)
+	if err != nil || len(vouched) == 0 {
+		return nil, err
+	}
+	out := make(map[string]string, len(vouched))
+	for i, v := range p.Versions {
+		if pt, ok := vouched[paths[i]]; ok {
+			out[v.Version] = pt
+		}
+	}
+	return out, nil
+}
+
 // serveForWrite is GET {name}?write=true (R-NPM-009): the full document with its
 // _rev, whatever Accept says, read from PostgreSQL inside the request and never
 // cached or validated. npm deprecate and npm unpublish read it, change it and send it
-// back with the _rev they got.
+// back with the _rev they got. It names no dist.attestations: no client verifies from it,
+// and what it sends back is not the registry's to vouch for (R-NPM-007).
 func (f *Format) serveForWrite(ctx context.Context, rq *formats.Request, w http.ResponseWriter, n name.Name) error {
 	rep := f.replicaOf(rq.Host)
 	st, _, err := f.authorizeRead(ctx, rq, n, "")

@@ -162,7 +162,16 @@ func (n *Signer) signVersion(ctx context.Context, tx meta.Tx, id signing.Identit
 // raise raises a package's revision and time.modified like a dist-tag change (R-NPM-009, R-NPM-012), with the signal that evicts
 // merged metadata early (R-REPO-020): every replica's rendition and every virtual repository's merge follows.
 func (n *Signer) raise(ctx context.Context, tx meta.Tx, qs *q.Queries, pkg packages.Ref) error {
-	pw, err := packages.NewWriter(tx, "", packages.WithRaised(n.raised))
+	return raise(ctx, tx, qs, n.o.Signals, pkg)
+}
+
+func raise(ctx context.Context, tx meta.Tx, qs *q.Queries, signals Signaler, pkg packages.Ref) error {
+	pw, err := packages.NewWriter(tx, "", packages.WithRaised(func(_ context.Context, tx meta.Tx, pkg packages.Ref) error {
+		if signals != nil {
+			signals.Notify(tx, catalog.MetadataChangedArea, catalog.PackageChanged(pkg.RepoID, pkg.Name))
+		}
+		return nil
+	}))
 	if err != nil {
 		return err
 	}
@@ -171,13 +180,6 @@ func (n *Signer) raise(ctx context.Context, tx meta.Tx, qs *q.Queries, pkg packa
 		return err
 	}
 	return qs.SigningNPMTouch(ctx, q.SigningNPMTouchParams{PackageID: pkg.ID, At: at.UTC().Format(time.RFC3339Nano)})
-}
-
-func (n *Signer) raised(_ context.Context, tx meta.Tx, pkg packages.Ref) error {
-	if n.o.Signals != nil {
-		n.o.Signals.Notify(tx, catalog.MetadataChangedArea, catalog.PackageChanged(pkg.RepoID, pkg.Name))
-	}
-	return nil
 }
 
 // Discover is discovery's step of the kind npm (R-SIG-049): the tarballs of the versions of local npm repositories a document holds,

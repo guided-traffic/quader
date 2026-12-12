@@ -85,9 +85,16 @@ func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, 
 		return nil, revs[member.ID], false, nil
 	}
 	rep := a.f.replicaOf(rq.Host)
+	// The member's provenance the endpoint serves (R-SIG-028): its dist.attestations.url is rewritten onto the serving repository with
+	// the tarball addresses, and a verdict that changes it raises the member's revision, which the merged document is validated by.
+	provenance, err := provenanceOf(ctx, rq.Host, member, n, &pkg)
+	if err != nil {
+		return nil, 0, false, err
+	}
 	doc, err := document.FullDocument(&pkg, document.Options{
 		Name: n.String(), Basename: n.Package(), TarballPrefix: neutralPrefix,
 		Rev: Rev(member.ID, formats.PackageID(pkg.PackageID), formats.RevSeq(pkg.RevSeq)), AbbreviatedTime: rep.cfg.AbbreviatedTime,
+		Provenance: provenance, Registry: neutralPrefix,
 	})
 	if err != nil {
 		return nil, 0, false, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))

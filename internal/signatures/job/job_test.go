@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -783,4 +784,65 @@ func TestR_SIG_084_TheJobRecordsThatThePublicRootVerifiedAHeldBundle(t *testing.
 			t.Fatalf("%s %s, recorded %v", r.State, r.Reason, recorded(r))
 		}
 	})
+}
+
+// TestR_SIG_028_WhatFollowsAVerdictRunsAroundEveryWriteOfOne: Options.Follow is called with the signatures a transaction writes, before
+// it writes their verdicts or trust rows, and the function it returns after them, in the same transaction: a check's verdict, a check
+// that could not run, a signature that waits for its subject and a batch of the trust step. npm's local documents name dist.attestations
+// by those verdicts and are keyed by the revision the follower raises (Q-SIG-103 revised). Milliseconds, no database.
+func TestR_SIG_028_WhatFollowsAVerdictRunsAroundEveryWriteOfOne(t *testing.T) {
+	setup := func() (*fakeStore, *Job, *[]string) {
+		f := newFake()
+		var calls []string
+		written := func() int { return len(f.results) + len(f.defers) + len(f.trustRows) }
+		j := newJob(t, f, Options{MaxAttempts: 5, Follow: func(_ context.Context, _ meta.Tx, ids []int64) (func(context.Context) error, error) {
+			calls = append(calls, fmt.Sprintf("before %v: %d written", ids, written()))
+			return func(context.Context) error {
+				calls = append(calls, fmt.Sprintf("after: %d written", written()))
+				return nil
+			}, nil
+		}})
+		return f, j, &calls
+	}
+	one := func(t *testing.T, j *Job, c store.Check, out scheme.Output, err error) {
+		t.Helper()
+		j.check = func(context.Context, scheme.Input, time.Duration) (scheme.Output, error) { return out, err }
+		if err := (&work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}).one(context.Background(), c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		check func(t *testing.T, f *fakeStore, j *Job)
+		want  []string
+	}{
+		{"a check's verdict and its trust rows", func(t *testing.T, f *fakeStore, j *Job) {
+			f.sigs[9] = trust.Signature{ID: 9, State: signatures.StateValid, ReceivedAt: t0}
+			one(t, j, due(9, 1, t0), scheme.Output{Result: signatures.Result{State: signatures.StateValid, Role: signatures.RoleProvenance}}, nil)
+		}, []string{"before [9]: 0 written", "after: 2 written"}},
+		{"a check that could not run", func(t *testing.T, _ *fakeStore, j *Job) {
+			one(t, j, due(4, 1, t0), scheme.Output{}, errors.New("the blob store did not answer"))
+		}, []string{"before [4]: 0 written", "after: 1 written"}},
+		{"a signature that waits for its subject", func(t *testing.T, _ *fakeStore, j *Job) {
+			c := due(5, 1, t0)
+			c.SubjectStored = false
+			one(t, j, c, scheme.Output{}, nil)
+		}, []string{"before [5]: 0 written", "after: 1 written"}},
+		{"a batch of the trust step", func(t *testing.T, f *fakeStore, j *Job) {
+			for _, id := range []int64{3, 8} {
+				f.sigs[id] = trust.Signature{ID: id, State: signatures.StateValid, ReceivedAt: t0}
+			}
+			if err := j.RunTrust(context.Background(), &nopRun{}); err != nil {
+				t.Fatal(err)
+			}
+		}, []string{"before [3 8]: 0 written", "after: 2 written"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, j, calls := setup()
+			tc.check(t, f, j)
+			if !slices.Equal(*calls, tc.want) {
+				t.Fatalf("calls %q, want %q", *calls, tc.want)
+			}
+		})
+	}
 }

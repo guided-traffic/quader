@@ -253,7 +253,11 @@ func (j *Job) RunTrust(ctx context.Context, run Run) error {
 				return err
 			}
 			n, after = len(sigs), sigs[len(sigs)-1].ID
-			if err := applyTrust(ctx, tx, j.o.Store, sc, nil, sigs); err != nil {
+			ids := make([]int64, len(sigs))
+			for i, s := range sigs {
+				ids[i] = s.ID
+			}
+			if err := j.followed(ctx, tx, ids, func() error { return applyTrust(ctx, tx, j.o.Store, sc, nil, sigs) }); err != nil {
 				return err
 			}
 			return holdEpoch(ctx, tx, j.o.Store, sc.epoch)

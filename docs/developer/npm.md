@@ -325,7 +325,9 @@ tested once in [test/integration/proxy](../../test/integration/proxy/).
 |---|---|
 | The routes `npm.keys.get` (`-/npm/v1/keys`) and `npm.attestations.get` (`-/npm/v1/attestations/<name>@<version>`), `Metadata` of every class; no longer deferred endpoints | [routes.go](../../internal/formats/npm/routes.go), [handlers_signatures.go](../../internal/formats/npm/handlers_signatures.go) |
 | Keys: a remote's upstream document through the engine (404 is no keys); a local repository Quader's keys from the data port (`RegistryKeys`, none while no signing identity is current, R-SIG-050); a virtual one the union by `keyid` in member order of its remote members' and, once for its first enabled local member, Quader's | `handleKeys`, `remoteKeys`, `localKeys`, `virtualKeys`, `unionKeys` |
-| Quader's registry signatures of a local version: `dist.signatures` of the full, the abbreviated and the version document, from `rows.LocalVersion.Signatures` (the JSON array the document's statement read, R-SIG-050, Q-SIG-159); `document.RenderVersion` 3 | [document/document.go](../../internal/formats/npm/document/document.go) `prepare` |
+| Quader's registry signatures of a local version: `dist.signatures` of the full, the abbreviated and the version document, from `rows.LocalVersion.Signatures` (the JSON array the document's statement read, R-SIG-050, Q-SIG-159) | [document/document.go](../../internal/formats/npm/document/document.go) `prepare` |
+| A local version's `dist.attestations` (`url`, `provenance.predicateType`) while the attestations endpoint serves its bundle: `provenanceOf` asks `PublicProvenance` for every version's `.sigstore` path when a revision is rendered (also a virtual's merge input, with the neutral address `Entry` rewrites); `document.RenderVersion` 4 | [handlers_document.go](../../internal/formats/npm/handlers_document.go) `provenanceOf`, `document.Options.Provenance` |
+| The revision follows the verdict: the signature job calls `Options.Follow` in every transaction that writes verdicts or trust rows; npm's follower locks the local packages of the provenance among them before the writes and raises each after (Q-SIG-103 revised) | [npmsign/provenance.go](../../internal/signing/npmsign/provenance.go), `SigningNPMProvenancePackages`, [signatures/job](../../internal/signatures/job/job.go) `followed` |
 | The work of a publish: `rows.PublishInput.ItemID` names the tarball's item, and the data port's `Publish` hands it to `RegistrySigning.Published` in the commit's transaction (R-SIG-049) | [hooks.go](../../internal/formats/npm/hooks.go) `commitVersion`, [formatdata/npm/store.go](../../internal/formatdata/npm/store.go) |
 | Attestations: a remote's upstream document through the engine (the canonical path is the endpoint's, Q-SIG-51), a local version's bundle when `Host.Signatures().PublicProvenance` vouches for it (also one held to another repository, R-SIG-084), a virtual repository's first member in resolution order | `handleAttestations`, `localAttestations`, [virtual.go](../../internal/formats/npm/virtual.go) `LocalDocument` |
 | The remote adapter stores both documents, checked and recorded in no row | [remote.go](../../internal/formats/npm/remote.go) `UpstreamRequest`, `PrepareFill`, `OnFill`, `Rewrite` |
@@ -333,13 +335,15 @@ tested once in [test/integration/proxy](../../test/integration/proxy/).
 | A provenance held to its version's `repository` (R-SIG-084): the fill's check normalizes each entry's member into `npm_remote_versions.repository`; `Publishers` reads it when the attestations are recorded | [remote/check.go](../../internal/formats/npm/remote/check.go) `readVersions`, [signatures.go](../../internal/formats/npm/signatures.go) `Publishers` |
 | The background fetch: a fill of a package document queues `keys` (a refresh, once a day); a remote tarball's fill queues `<name>@<version>`, whose job asks for the attestations only when the stored entry names them | [remote.go](../../internal/formats/npm/remote.go) `OnFill`, [hooks.go](../../internal/formats/npm/hooks.go) `commitFill`, `FetchSignatures` |
 
-A local document names no `dist.attestations` (Q-SIG-103; Quader's receipt attestation is never served there, Q-SIG-60). The signing itself,
+Quader's receipt attestation is never named in a document (Q-SIG-60). The signing itself,
 the revision raise when the served identities change and discovery are the job `signing`'s ([signatures.md](signatures.md#package-2-of-stage-2-built)).
 Tests: unit [handlers_signatures_test.go](../../internal/formats/npm/handlers_signatures_test.go) and
 [signing_test.go](../../internal/formats/npm/signing_test.go) (the keys of a local and a virtual repository, `dist.signatures` in every
 document), the kit's content cases of both routes; integration `npm` [signatures_test.go](../../test/integration/npm/signatures_test.go) with
-the stub's keys and attestations ([test/npmstub/signatures.go](../../test/npmstub/signatures.go)) and `signing`
-[npm_test.go](../../test/integration/signing/npm_test.go); end to end [npm_signing_test.go](../../test/e2e/npm_signing_test.go).
+the stub's keys and attestations ([test/npmstub/signatures.go](../../test/npmstub/signatures.go)),
+[provenance_document_test.go](../../test/integration/npm/provenance_document_test.go) (a local provenance named and no longer named with
+its verdict, through the local and a virtual repository) and `signing` [npm_test.go](../../test/integration/signing/npm_test.go); end to end
+[npm_signing_test.go](../../test/e2e/npm_signing_test.go).
 
 ## Security audit
 
