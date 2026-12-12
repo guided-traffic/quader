@@ -70,8 +70,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      signature kinds' German words) landed on 2026-12-12. PY-20 landed on 2026-12-12: a local npm document names `dist.attestations`
      for every version whose provenance the endpoint serves, and a verdict raises the package's revision in its transaction, so
      `npm audit signatures` checks a local package's provenance (Q-SIG-103 revisited); one term "publish attestation" for PyPI's kind.
-     PY-21 (H-3345: a block of a held provenance's signer raises its package's revision too; one `npm audit signatures` case in
-     npm's e2e set) **in work** since 2026-12-13.
+     PY-21 landed on 2026-12-13: the trust step follows the held provenances once per anchor epoch (`signature_settings.held_epoch`), so
+     a block or unblock of their signer moves the document too (H-3345 closed); `npm audit signatures` verifies a local package's
+     provenance in npm's e2e set (a real package, abbrev@3.0.1, since npm checks only against the public Sigstore root). Left, written
+     in R-SIG-028: the seconds between a block and the trust step's run, in which the document still names what the endpoint refuses.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
@@ -107,6 +109,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      of two platforms with a referrer, 0.2 s and under 40 MB for the first request); the catalog lists the names a rule admits
      (Q-OCI-332), `latest` passes as a version that is no pre-release (Q-OCI-331). OC-7 (a tag's earlier images, R-OCI-058) and OC-4 (an
      OCI chart's Images and Provenance, R-OCI-060) **in work** since 2026-12-13; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+   - **F6 · Go modules:** its planner **in work** since 2026-12-13: the spec page `formats/go.md` from the catalog, the module proxy
+     protocol, the three classes, the e2e leg's explicit path list (FULL.md F6), and `go-plan.md`.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -248,13 +252,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
-- **The Helm leg's and nightly set's minutes are derived** (8 for the leg, from `format-pypi`'s leg less its client images; 9 in
-  lane 2 of the nightly; the step measured 33 to 38 s and a whole leg 4 min 9 s on the builder's kind cluster, 2026-12-12): the first
-  green `e2e (helm)` and `format-helm` replace them in test-cost.md §17 and §38; the set ran on kind before HELM-9's rebase, not after
-  it, so that first run is also its check on the landed tree. `helmvirtual`'s "about 4 s" of the spec still wants a quiet measurement.
-- **The PyPI leg's and nightly set's minutes are borrowed** (9, from `format-ollama`; the step measured 79 to 83 s on the builder's kind
-  cluster, `make dev-up` 4 min 36 s): the first green `e2e (pypi)` and `format-pypi` on `main` replace them in `nightlyMinutes` and
-  test-cost.md §17 and §36 (the builder of PY-9, 2026-12-12).
+- **The nightly's `format-helm` and `format-pypi` minutes are derived** (9 each in `nightlyMinutes`): the push legs are measured on
+  `main` since 2026-12-12 (`e2e (helm)` 6.4 and 8.5 min, `e2e (pypi)` 7.2 min, test-cost.md §36 and §38, both green on the landed
+  trees); the first nightly replaces the two in `nightlyMinutes` and §17. `helmvirtual`'s "about 4 s" of the spec still wants a quiet
+  measurement (4.4 s in a landing gate at load 30, 2026-12-13).
 - **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
   2026-12-12; older layout, not GN-4's change): a field is as wide as its expected input (CLAUDE.md).
 - **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
