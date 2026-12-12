@@ -71,7 +71,8 @@ type ChildrenQuery struct {
 // Children implements R-STOR-017: the untrashed children of a folder in byte
 // order of their paths, with a cursor, `read` decided per entry on the coordinate
 // the format gives it (R-EP-014) and unreadable entries omitted (R-AUTHZ-016).
-// The folder itself needs `read`, and a missing or hidden folder is the same 404.
+// The folder itself needs `read`, and a missing or hidden folder is the same 404. A virtual repository whose format's protocol is
+// /files/ lists its members' folders merged (mergedChildren).
 func (s *Service) Children(ctx context.Context, c Caller, repoKey qname.Repo, cq ChildrenQuery) (items.ChildrenPage, error) {
 	t := s.locate(ctx, repoKey, cq.Path, true)
 	if _, err := c.decide(ctx, repoKey, cq.Path, t.class, authz.KindMetadata, authz.Read); err != nil {
@@ -80,6 +81,9 @@ func (s *Service) Children(ctx context.Context, c Caller, repoKey qname.Repo, cq
 	repo, err := t.resolved(cq.Strict)
 	if err != nil {
 		return items.ChildrenPage{}, err
+	}
+	if s.mergesMembers(repo) {
+		return s.mergedChildren(ctx, c, repo, cq)
 	}
 	ref := items.RepoOf(repo)
 	if cq.Path != "" {

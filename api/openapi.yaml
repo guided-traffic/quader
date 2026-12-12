@@ -14267,7 +14267,10 @@ paths:
         entry carries no size or digests. The default page size is 1,000 and the maximum 10,000 (not
         the general limits of the other lists). The cursor is the path of the last row the page
         scanned, so a page can be shorter than `limit` while more entries follow: continue while
-        `nextCursor` is not null.
+        `nextCursor` is not null. A virtual repository whose format's protocol is `/files/` lists the
+        union of the same folder of each member the caller may read, a path once from the member that
+        would serve it, named by `resolvedFrom` (Q-STOR-719); any other virtual repository lists the
+        items it holds itself.
       x-quader-permission:
         action: read
         repository: path.repoKey
@@ -39460,6 +39463,12 @@ components:
           type: string
         sha1:
           type: string
+        resolvedFrom:
+          type: string
+          description: |
+            In the merged folder of a virtual repository whose format's protocol is `/files/` (R-STOR-017, Q-STOR-719): the member the
+            entry comes from, the one a read of the path through the virtual repository is served by, named as `Quader-Resolved-From`
+            names it (a key of the project, a member of the project `upstream` as `upstream/<key>`). Absent in every other listing.
         malware:
           $ref: "#/components/schemas/MalwareStatus"
           description: The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off.

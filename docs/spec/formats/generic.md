@@ -896,7 +896,9 @@ Acceptance criteria:
 ### R-GENERIC-029 · Virtual: a folder lists its members' folders merged
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Not built** (package GN-P5, the platform's listing of storage.md R-STOR-017).
+Status: **Partly built**: the platform's merged listing (GN-P5): `mergedChildren` of
+[children_merged.go](../../../internal/files/children_merged.go), `resolvedFrom` of an entry in the JSON, the HTML index and the items
+listing. Not built: a generic virtual repository to list (GN-2) and its files view (GN-3).
 
 A folder of a generic virtual repository (`GET …/files/<p>/<virtual>/<folder>/`, the JSON and the HTML index, the files view) lists
 the union of the same folder of each member the caller may read ([Q-GENERIC-31](#q-generic-31--a-folder-of-the-virtual-lists-its-members-folders-merged),
@@ -905,7 +907,7 @@ storage.md Q-STOR-719):
 - A name stands once, from the member that would serve it: local members before remote members' stored files, each tier in member
   order; each entry carries `resolvedFrom`. A folder in two members is one folder.
 - Only stored files: no upstream is listed. Checksum files are not listed (R-STOR-010). A member's unlisted setting holds
-  (R-GENERIC-018): an unlisted member's entries are left out.
+  (R-GENERIC-018): a caller who reads an unlisted member only by its level lists none of its entries.
 - Pages are in the byte order of the path, as R-STOR-017's listing is; the cursor is the last path, and each page asks every readable
   member for the paths after it. `recursive=true` merges the members' subtrees alike.
 

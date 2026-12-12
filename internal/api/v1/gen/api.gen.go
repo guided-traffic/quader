@@ -14474,10 +14474,15 @@ type Child struct {
 	ModifiedAt *time.Time     `json:"modifiedAt,omitempty"`
 
 	// Path Relative to the listed folder.
-	Path   string  `json:"path"`
-	Sha1   *string `json:"sha1,omitempty"`
-	Sha256 *string `json:"sha256,omitempty"`
-	Size   *int    `json:"size,omitempty"`
+	Path string `json:"path"`
+
+	// ResolvedFrom In the merged folder of a virtual repository whose format's protocol is `/files/` (R-STOR-017, Q-STOR-719): the member the
+	// entry comes from, the one a read of the path through the virtual repository is served by, named as `Quader-Resolved-From`
+	// names it (a key of the project, a member of the project `upstream` as `upstream/<key>`). Absent in every other listing.
+	ResolvedFrom *string `json:"resolvedFrom,omitempty"`
+	Sha1         *string `json:"sha1,omitempty"`
+	Sha256       *string `json:"sha256,omitempty"`
+	Size         *int    `json:"size,omitempty"`
 }
 
 // ChildKind defines model for Child.Kind.

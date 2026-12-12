@@ -47,6 +47,7 @@ quotas are P1.
 | [files/download.go](../../internal/files/download.go) | `Stat` (PostgreSQL only), `Open`, `Served` |
 | [files/sidecars.go](../../internal/files/sidecars.go), [sidecar](../../internal/sidecar/sidecar.go), [items/sidecars.go](../../internal/items/sidecars.go), [rawfiles/sidecar.go](../../internal/api/rawfiles/sidecar.go) | the checksum files beside a file (R-STOR-010): `sidecarRead` (a read `Stat` resolves where no item lives), `deploySidecar` and `applySidecars` (the pending declarations checked in a file's commit); the leaf `sidecar` (`Split`, `Body`, `Parse`, `Mismatch`, `MaxPending`); the store's `DeclareSidecar`, `ApplyPendingSidecars`, `SweepPendingSidecars` (the task `sidecar-sweep`, [wire_sidecars.go](../../internal/app/wire_sidecars.go)); the answers `serveSidecar` and `writeSidecar` |
 | [files/children.go](../../internal/files/children.go) | `ItemInfo`, `Stats`, `Children` (the per-entry decision is the store's `Visibility` callback) |
+| [files/children_merged.go](../../internal/files/children_merged.go) | the merged folder of a virtual repository whose format's protocol is `/files/` (`mergedChildren`, `listedMembers`, `mergePages`, `openMergedCursor`; Q-STOR-719) |
 | [files/delete.go](../../internal/files/delete.go) | `Delete`: the decisions, then `items.Store.Delete` with the subtree check as its callback and, in its `Extra`, the recorded write and the format's `CheckRemoval` |
 | [items/](../../internal/items/) | the store; see [items.md](items.md) |
 | [api/edge/content.go](../../internal/api/edge/content.go) | `ServeItem`: ETag, `Last-Modified`, the conditional rules, `Range`, `Content-Length`, the content headers, the aborted body |
@@ -236,6 +237,25 @@ back into a path with `ItemPathByID`, refusing a forged or foreign seal, an id o
 `400 invalid_cursor` (Q-STOR-62). `items.Stats` counts a download after its body was copied (200, or 206 from byte 0; not HEAD, 304 or
 `?stats=false`) and flushes with one upsert in item id order every `storage.stats.flush_interval`; `repository.Activity` writes
 `last_activity_at` once a minute and at shutdown (R-REPO-012). Both are flushed by `filesComponent.Flush` (R-ARCH-024 step 6).
+
+**The merged folder.** A virtual repository holds no items. When its format's protocol is `/files/` (`repository.AnyFormatMembers`),
+`Children` lists its members' folders merged (`mergedChildren`, [Q-STOR-719](../spec/storage.md#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged));
+`Stat` answers such a folder as one and leaves its 404 to the listing. A virtual repository of another format lists its own items.
+
+```mermaid
+flowchart LR
+  Q["children of a/ in 'all',<br/>after the cursor"] --> L["listedMembers: take part, local before remote,<br/>patterns, read on the folder, holds it"]
+  L --> P1["files-local: a page after the cursor"]
+  L --> P2["files-remote: a page after the cursor"]
+  P1 & P2 --> M["mergePages: a path once, from the first member;<br/>up to the lowest frontier, then the limit"]
+  M --> R["entries with resolvedFrom;<br/>cursor = the last path"]
+```
+
+Each member's page is decided on the virtual repository's grants and patterns and on the member's (`memberPage`). A member that has
+more has a frontier, its last entry: entries past the lowest frontier wait for the next page, so none is skipped. A frontier at the scan
+limit is a row the caller may not read: the cursor is then `memberPosition`, the member's ID and the position the store sealed
+(`items.ChildrenPage.Reached` is that row's path, `After` the path a page continued after, neither ever sent); `openMergedCursor` reads
+that member's page first and continues the others after its `After`.
 
 ## The pages of the UI
 

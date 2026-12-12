@@ -61,6 +61,11 @@ func (s *Service) Stat(ctx context.Context, c Caller, repoKey qname.Repo, p repo
 	if p.Path == "" {
 		return Resolved{Repo: repo, Item: items.Root(repoKey, repo.CreatedAt, repo.UpdatedAt), IsFolder: true}, nil
 	}
+	if p.Folder && s.mergesMembers(repo) {
+		// The virtual repository holds no folder of its own: its listing asks the members, and is the 404 when none that the caller
+		// may read holds the folder (R-STOR-017, Q-STOR-719).
+		return Resolved{Repo: repo, Item: items.Item{Repository: repoKey, Path: p.Path, Kind: items.KindFolder}, IsFolder: true}, nil
+	}
 	ref := items.RepoOf(repo)
 	ref.Vuln = s.enforce.PolicyOf(repo) // the block of the version is read by the lookup itself (R-VULN-015)
 	if s.formats != nil {

@@ -22,7 +22,8 @@ import (
 // name is HTML-escaped, and every link is `./` followed by the percent-encoded
 // name, so a name such as `javascript:x` stays a relative path. The listing holds
 // the entries the caller may read, in pages of storage.listing limits: the
-// `limit` and `cursor` query parameters of the management API.
+// `limit` and `cursor` query parameters of the management API. A virtual repository whose format's protocol is /files/ lists its
+// members' folders merged, each entry naming its member (resolvedFrom).
 func (h *Handler) index(w http.ResponseWriter, r *http.Request, caller files.Caller, key qname.Repo, p repository.Cleaned) {
 	lq, err := edge.ParseList(r, edge.ListSpec{}, h.api)
 	if err != nil {
@@ -107,7 +108,11 @@ func renderHTML(key, path string, entries []items.Child, next string, r *http.Re
 			name += "/"
 			href += "/"
 		}
-		b.WriteString("<li><a href=\"" + html.EscapeString(href) + "\">" + html.EscapeString(name) + "</a></li>\n")
+		b.WriteString("<li><a href=\"" + html.EscapeString(href) + "\">" + html.EscapeString(name) + "</a>")
+		if it.ResolvedFrom != "" { // the member of a virtual repository the entry comes from (R-STOR-017)
+			b.WriteString(" <small>" + html.EscapeString(it.ResolvedFrom) + "</small>")
+		}
+		b.WriteString("</li>\n")
 	}
 	b.WriteString("</ul>\n")
 	if next != "" {

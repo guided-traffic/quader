@@ -2441,10 +2441,11 @@ Priority: **P1** · Covers: ART-028, ART-042
   handler cannot weaken it either.
 - A virtual repository of a format whose protocol is `/files/` (generic) lists the merged view of its members
   ([Q-STOR-719](#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged);
-  not built, package GN-P5 of [generic-plan.md](../projektplan/plans/generic-plan.md)): the union of the same folder of each member the
+  built: `mergedChildren` of [children_merged.go](../../internal/files/children_merged.go)): the union of the same folder of each member the
   caller may read, a name once from the member that would serve it (local members' items, then remote members' stored items, each in
-  member order), each entry with `resolvedFrom`; pages in the byte order of the path, the cursor the last path. A virtual repository of another format lists
-  the items it holds itself, which only a job-built index makes (R-ARCH-012 item 2).
+  member order), each entry with `resolvedFrom`; pages in the byte order of the path, the cursor the last path, or the member's sealed
+  position where a member's page ended at the scan limit on a row the caller may not read (Q-STOR-62). A virtual repository of another
+  format lists the items it holds itself, which only a job-built index makes (R-ARCH-012 item 2).
 
 Permission: `read` on the folder; entries the caller cannot read are omitted.
 
@@ -13155,8 +13156,8 @@ for good; four callers at their share fill a replica
 
 ### Q-STOR-719 · A folder of a virtual repository of a format whose protocol is `/files/` lists its members' folders merged
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package GN-P5 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(package GN-P5).
 
 Context: R-STOR-017 promised "the merged view defined in repositories-and-proxy.md", which that page never defined; `Children` of
 [children.go](../../internal/files/children.go) lists the addressed repository's own items [V], so a virtual repository's folder is empty
@@ -13169,7 +13170,11 @@ unless a job built an index into it.
 | (c) No listing; the members are links | Nothing to build | — | A generic virtual address shows nothing of what it serves |
 
 **Choice:** (a). The cursor is the last path; each page asks every readable member for the paths after it, at most the page's size each,
-and merges; `recursive=true` merges the subtrees alike. **Applied in the spec:** R-STOR-017; [formats/generic.md](formats/generic.md) R-GENERIC-029, Q-GENERIC-31.
+and merges up to the lowest frontier of a member that has more (its last entry), so no entry of that member is skipped; `recursive=true`
+merges the subtrees alike. A member's page that ended at the scan limit on a row the caller may not read (Q-STOR-62) is a frontier the
+cursor must not name: the page ends there and the cursor is that member's sealed position, which the next page opens through the member
+and continues every member after. **Applied in the spec:** R-STOR-017; [formats/generic.md](formats/generic.md) R-GENERIC-029,
+Q-GENERIC-31. Code: `mergedChildren`, `mergePages` and `openMergedCursor` of [children_merged.go](../../internal/files/children_merged.go).
 
 ## What this does not cover
 

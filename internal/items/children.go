@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -47,6 +48,10 @@ type Child struct {
 	ID int64 `json:"-"`
 	// Generated says that Quader wrote the file (a Debian repository's index), which carries no malware state (R-MAL-001, R-MAL-039).
 	Generated bool `json:"-"`
+	// ResolvedFrom names the member of a virtual repository the entry comes from, as Quader-Resolved-From names it, in the merged
+	// listing of a virtual repository (files.Children, R-STOR-017); Member is that member's name.
+	ResolvedFrom string     `json:"resolvedFrom,omitempty"`
+	Member       qname.Repo `json:"-"`
 }
 
 // ChildrenPage is one page of a listing.
@@ -57,6 +62,11 @@ type ChildrenPage struct {
 	// its last visible entry, the position of the last row it scanned in the
 	// form of [hiddenPosition], which does not name that row.
 	Next string
+	// After is the path the page continued after: the cursor, a hidden position turned back into the path of its row. Reached is,
+	// for a page whose Next is a hidden position, the path of the last row the page read. Neither is sent to a client, since either
+	// may name a row the caller may not read: the merged listing of a virtual repository continues every member from them.
+	After   string
+	Reached string
 }
 
 // Visibility says which of the rows a page scanned the caller may see: one bool
@@ -142,8 +152,9 @@ func (s *Store) Children(ctx context.Context, repo RepoRef, cq ChildrenQuery, vi
 		page.Items = page.Items[:cq.Limit]
 		page.Next = page.Items[len(page.Items)-1].Abs
 	case cursor != "" && scanned >= scanLimit:
-		page.Next = sealPosition(s.cursors, repo.ID, prefix, lastID)
+		page.Next, page.Reached = sealPosition(s.cursors, repo.ID, prefix, lastID), cursor
 	}
+	page.After = after
 	if page.Items == nil {
 		page.Items = []Child{}
 	}

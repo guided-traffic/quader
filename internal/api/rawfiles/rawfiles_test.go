@@ -38,6 +38,14 @@ func TestDirectoryIndex(t *testing.T) {
 			t.Error("a link has a scheme")
 		}
 	})
+	t.Run("R-STOR-017 an entry of a virtual repository's merged folder names its member, escaped", func(t *testing.T) {
+		merged := []items.Child{{Path: "x.bin", Kind: items.KindFile, ResolvedFrom: "upstream/<b>"}, {Path: "y.bin", Kind: items.KindFile}}
+		got := renderHTML("r", "", merged, "", r)
+		if !strings.Contains(got, `<a href="./x.bin">x.bin</a> <small>upstream/&lt;b&gt;</small></li>`) ||
+			!strings.Contains(got, `<a href="./y.bin">y.bin</a></li>`) {
+			t.Errorf("%s", got)
+		}
+	})
 	t.Run("R-STOR-017 the next page is linked with the cursor", func(t *testing.T) {
 		if got := renderHTML("r", "", nil, "abc", r); !strings.Contains(got, `rel="next" href="?cursor=abc"`) {
 			t.Errorf("%s", got)
