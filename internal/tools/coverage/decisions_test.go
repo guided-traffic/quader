@@ -143,6 +143,8 @@ func TestDecisionsCheck(t *testing.T) {
 func TestDecisionsIndexOfTheRealDocs(t *testing.T) {
 	root := repoRoot(t)
 	t.Run("E0.8 -check fails with the block's name and the page's name when the committed indexes lack their rows", func(t *testing.T) {
+		// The copy differs from the real documentation in a row of each generated index, which the generator reads from the file
+		// itself: the command reads the copy's pages as the shared reading of the real ones.
 		repo := t.TempDir()
 		copyTree(t, filepath.Join(root, "docs"), filepath.Join(repo, "docs"))
 		path := filepath.Join(repo, "docs", "decisions.md")
@@ -170,7 +172,7 @@ func TestDecisionsIndexOfTheRealDocs(t *testing.T) {
 			t.Fatal(err)
 		}
 		var stdout, stderr bytes.Buffer
-		if code := run([]string{"-repo", repo, "-check"}, strings.NewReader(""), &stdout, &stderr); code != exitStale {
+		if code := runOnRealDocs(t, []string{"-repo", repo, "-check"}, strings.NewReader(""), &stdout, &stderr); code != exitStale {
 			t.Fatalf("exit %d, want %d:\n%s", code, exitStale, stderr.String())
 		}
 		if !strings.Contains(stderr.String(), "docs/decisions.md: Q-ARCH-1 (docs/spec/architecture.md:") {
@@ -179,10 +181,10 @@ func TestDecisionsIndexOfTheRealDocs(t *testing.T) {
 		if !strings.Contains(stderr.String(), "docs/security/README.md: docs/security/audit.md has no row in the index of gaps") {
 			t.Errorf("stderr does not name audit.md:\n%s", stderr.String())
 		}
-		if code := run([]string{"-repo", repo}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
+		if code := runOnRealDocs(t, []string{"-repo", repo}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
 			t.Fatalf("regenerate: exit %d:\n%s", code, stderr.String())
 		}
-		if code := run([]string{"-repo", repo, "-check"}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
+		if code := runOnRealDocs(t, []string{"-repo", repo, "-check"}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
 			t.Fatalf("-check after the run: exit %d:\n%s", code, stderr.String())
 		}
 	})

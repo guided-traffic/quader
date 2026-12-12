@@ -53,6 +53,8 @@ type options struct {
 	// LinksAt is the commit the record is made for: the pages' links to a file the branch coverage does not hold point at that
 	// file on GitHub at this commit (Q-ARCH-1040).
 	LinksAt string
+	// read reads the documentation below a docs directory: load for the command.
+	read func(docs string) (*corpus, error)
 }
 
 func main() {
@@ -60,10 +62,17 @@ func main() {
 }
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return runReading(load, args, stdin, stdout, stderr)
+}
+
+// runReading is run with the reader of the documentation. The command reads it with load; a test that runs the command on
+// copies of the real documentation hands it the one reading it shares, since a reading of the 38 MB costs seconds under the
+// unit job's race detector (docs/developer/build-and-test.md#the-unit-runs-time).
+func runReading(read func(docs string) (*corpus, error), args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("coverage", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var tests, carried stringList
-	opts := options{}
+	opts := options{read: read}
 	fs.StringVar(&opts.Repo, "repo", "", "repository root (default: nearest parent directory holding go.mod)")
 	fs.BoolVar(&opts.Check, "check", false, "write nothing; exit 2 when a generated file differs from what would be generated")
 	fs.BoolVar(&opts.Links, "links", false, "check the relative links and anchors of every Markdown file instead of generating")
@@ -160,7 +169,7 @@ func fail(stderr io.Writer, errs []string) int {
 
 func runGenerate(opts options, stdin io.Reader, stdout, stderr io.Writer) int {
 	docs := filepath.Join(opts.Repo, "docs")
-	c, err := load(docs)
+	c, err := opts.read(docs)
 	if err != nil {
 		fmt.Fprintln(stderr, "coverage:", err)
 		return exitData

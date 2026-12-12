@@ -102,6 +102,21 @@ func TestR_ARCH_010_CraftedGenerators(t *testing.T) {
 			t.Fatalf("the archive of 10 GiB holds %d bytes", in.Size)
 		}
 	})
+	t.Run("R-ARCH-010 the gzip of zeros is a valid gzip member that holds the declared zeros", func(t *testing.T) {
+		for _, size := range []int64{0, 1, bombBlock - 1, bombBlock, 2*bombBlock + 5} {
+			zr, err := gzip.NewReader(bytes.NewReader(GzipZeros(size)))
+			if err != nil {
+				t.Fatalf("size %d: %v", size, err)
+			}
+			b, err := io.ReadAll(zr) // verifies the CRC and the length at the end
+			if err != nil || int64(len(b)) != size || bytes.Count(b, []byte{0}) != len(b) {
+				t.Fatalf("size %d: %d bytes, %v", size, len(b), err)
+			}
+		}
+		if n := len(GzipZeros(300 << 20)); n > 1<<20 {
+			t.Fatalf("the gzip of 300 MiB holds %d bytes", n)
+		}
+	})
 	t.Run("R-ARCH-010 the entry generators count their entries", func(t *testing.T) {
 		rc := TarGzEntries(2500).Open()
 		zr, _ := gzip.NewReader(rc)

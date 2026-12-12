@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -22,6 +23,34 @@ func repoRoot(t *testing.T) string {
 }
 
 func fixtureDocs(name string) string { return filepath.Join("testdata", name, "docs") }
+
+// realDocs is the real documentation read once per test binary, for every test that reads it or a copy of it: a reading of its
+// 38 MB costs about two CPU seconds under the unit job's race detector, and fifteen readings were a third of this package's time
+// (docs/developer/build-and-test.md#the-unit-runs-time). It is read-only: the generator changes no corpus it is handed.
+var realDocs = sync.OnceValues(func() (*corpus, error) {
+	root, err := findRepo()
+	if err != nil {
+		return nil, err
+	}
+	return load(filepath.Join(root, "docs"))
+})
+
+func mustRealDocs(t *testing.T) *corpus {
+	t.Helper()
+	c, err := realDocs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// runOnRealDocs runs the command as run does, with the shared reading of the real documentation in place of a reading of the
+// repository's own: for a repository whose docs are the real ones or a copy of them.
+func runOnRealDocs(t *testing.T, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	t.Helper()
+	c := mustRealDocs(t)
+	return runReading(func(string) (*corpus, error) { return c, nil }, args, stdin, stdout, stderr)
+}
 
 func mustLoad(t *testing.T, docs string) *corpus {
 	t.Helper()
@@ -46,7 +75,7 @@ func fixtureModel(t *testing.T, name string, implemented ...string) *model {
 }
 
 func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
-	c := mustLoad(t, filepath.Join(repoRoot(t), "docs"))
+	c := mustRealDocs(t)
 	if len(c.Errors) > 0 {
 		t.Fatalf("the real docs violate the rules:\n%s", strings.Join(c.Errors, "\n"))
 	}
@@ -313,7 +342,7 @@ func TestCommittedOutputIsCurrent(t *testing.T) {
 	root := repoRoot(t)
 	t.Run("E0.8 regeneration changes no committed file", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		if code := run([]string{"-repo", root, "-check"}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
+		if code := runOnRealDocs(t, []string{"-repo", root, "-check"}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
 			t.Fatalf("exit %d, stderr:\n%s", code, stderr.String())
 		}
 	})
@@ -673,7 +702,7 @@ func TestCommandWithTestReports(t *testing.T) {
 		const commit = "0123456789abcdef0123456789abcdef01234567"
 		spec := repoURL + "blob/" + commit + "/docs/spec/architecture.md"
 		var stdout, stderr bytes.Buffer
-		if code := run([]string{"-repo", repo, "-tests", report, "-links-at", commit}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
+		if code := runOnRealDocs(t, []string{"-repo", repo, "-tests", report, "-links-at", commit}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
 			t.Fatalf("exit %d:\n%s", code, stderr.String())
 		}
 		if got := recorded(t, repo); got != "R-ARCH-002" {
@@ -703,7 +732,7 @@ func TestCommandWithTestReports(t *testing.T) {
 		repo := setup(t)
 		report := write(t, t.TempDir(), `{"Action":"pass","Package":"p","Test":"TestA/R-ARCH-999_typo"}`+"\n")
 		var stdout, stderr bytes.Buffer
-		if code := run([]string{"-repo", repo, "-tests", report}, strings.NewReader(""), &stdout, &stderr); code != exitData {
+		if code := runOnRealDocs(t, []string{"-repo", repo, "-tests", report}, strings.NewReader(""), &stdout, &stderr); code != exitData {
 			t.Fatalf("exit %d:\n%s", code, stderr.String())
 		}
 		if !strings.Contains(stderr.String(), "R-ARCH-999") {
@@ -713,7 +742,7 @@ func TestCommandWithTestReports(t *testing.T) {
 	t.Run("positional report arguments and standard input count as reports", func(t *testing.T) {
 		repo := setup(t)
 		var stdout, stderr bytes.Buffer
-		if code := run([]string{"-repo", repo, "-tests", "-"}, strings.NewReader(stream), &stdout, &stderr); code != exitOK {
+		if code := runOnRealDocs(t, []string{"-repo", repo, "-tests", "-"}, strings.NewReader(stream), &stdout, &stderr); code != exitOK {
 			t.Fatalf("exit %d:\n%s", code, stderr.String())
 		}
 		data, _ := os.ReadFile(filepath.Join(repo, "docs", "coverage", "implemented.txt"))
@@ -735,7 +764,7 @@ func TestCommandWithTestReports(t *testing.T) {
 			`{"Action":"pass","Package":"p","Test":"TestA/R-ARCH-006_passes"}`+"\n")
 		earlier := write(t, t.TempDir(), `{"Action":"fail","Package":"p","Test":"TestB/R-ARCH-004_fails"}`+"\n")
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"-repo", repo, "-tests", run1, "-carried", earlier, "-previous", previous}, strings.NewReader(""), &stdout, &stderr)
+		code := runOnRealDocs(t, []string{"-repo", repo, "-tests", run1, "-carried", earlier, "-previous", previous}, strings.NewReader(""), &stdout, &stderr)
 		if code != exitOK {
 			t.Fatalf("exit %d:\n%s", code, stderr.String())
 		}
@@ -761,7 +790,7 @@ func TestCommandWithTestReports(t *testing.T) {
 			`{"Action":"run","Package":"p","Test":"TestA/R-ARCH-002_passes"}`+"\n"+
 			`{"Action":"pass","Package":"p","Test":"TestA/R-ARCH-002_passes"}`+"\n")
 		var stdout, stderr bytes.Buffer
-		if code := run([]string{"-repo", repo, "-tests", cut}, strings.NewReader(""), &stdout, &stderr); code != exitData {
+		if code := runOnRealDocs(t, []string{"-repo", repo, "-tests", cut}, strings.NewReader(""), &stdout, &stderr); code != exitData {
 			t.Fatalf("exit %d, want %d:\n%s", code, exitData, stderr.String())
 		}
 		if !strings.Contains(stderr.String(), "the report is cut: p started and did not end") {
@@ -772,7 +801,9 @@ func TestCommandWithTestReports(t *testing.T) {
 		}
 	})
 	t.Run("the flags of the record need -tests, and -check does not combine with it", func(t *testing.T) {
-		repo := setup(t)
+		// The flags are refused before the documentation is read: a repository without any shows it, since a refusal that came
+		// later would end with exitData.
+		repo := t.TempDir()
 		for _, args := range [][]string{
 			{"-carried", "x.json"},
 			{"-previous", "x.txt"},
@@ -801,7 +832,7 @@ func TestCommandWithTestReports(t *testing.T) {
 			}
 			for _, args := range [][]string{{}, {"-check"}} {
 				var stderr bytes.Buffer
-				if code := run(append([]string{"-repo", repo}, args...), strings.NewReader(""), io.Discard, &stderr); code != exitData {
+				if code := runOnRealDocs(t, append([]string{"-repo", repo}, args...), strings.NewReader(""), io.Discard, &stderr); code != exitData {
 					t.Errorf("%s %v: exit %d, want %d:\n%s", rel, args, code, exitData, stderr.String())
 				}
 				if !strings.Contains(stderr.String(), rel+" is in the tree") {
@@ -813,7 +844,7 @@ func TestCommandWithTestReports(t *testing.T) {
 	t.Run("without a record the pages show what the specification covers and point to the branch", func(t *testing.T) {
 		repo := setup(t)
 		var stdout, stderr bytes.Buffer
-		if code := run([]string{"-repo", repo}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
+		if code := runOnRealDocs(t, []string{"-repo", repo}, strings.NewReader(""), &stdout, &stderr); code != exitOK {
 			t.Fatalf("exit %d:\n%s", code, stderr.String())
 		}
 		checklist, _ := os.ReadFile(filepath.Join(repo, "docs", "coverage", "checklist.md"))

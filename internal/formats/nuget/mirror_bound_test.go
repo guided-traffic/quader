@@ -2,7 +2,6 @@ package nuget
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	"fmt"
 	"runtime"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -111,22 +111,11 @@ func TestR_REPO_051_ThePlanReadsTheRegistrationWithinOneBudget(t *testing.T) {
 	}
 }
 
-func gzipOfZeros(n int) []byte {
-	var out bytes.Buffer
-	zw := gzip.NewWriter(&out)
-	chunk := make([]byte, 1<<20)
-	for written := 0; written < n; written += len(chunk) {
-		_, _ = zw.Write(chunk)
-	}
-	_ = zw.Close()
-	return out.Bytes()
-}
-
 // A discovery body is inflated within the bound of the engine's discovery documents (32 MiB, proxy.DiscoveryDocumentMaxBytes),
 // whatever the Accept-Encoding of the request was: a gzip bomb stops there, and every request says so to Get.
 func TestR_REPO_051_ADiscoveryBodyIsInflatedWithinTheDiscoveryBound(t *testing.T) {
 	f := newFakeUpstream(true, true)
-	f.pages[fakeCatLog] = gzipOfZeros(300 << 20)
+	f.pages[fakeCatLog] = crafted.GzipZeros(300 << 20)
 	var err error
 	used := allocated(func() {
 		_, err = lister(t).MirrorNames(context.Background(), f, discover.PageRequest{Method: discover.MethodFeed, Scope: admit("acme.")})

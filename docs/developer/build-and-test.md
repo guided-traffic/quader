@@ -324,17 +324,18 @@ packages at a time on the CI runner (`GOMAXPROCS: 8`). Go ends a test binary aft
 Makefile sets `UNIT_TIMEOUT` to 20 minutes. The job is bound by the runner's eight CPUs: when the slowest packages started
 first (Test and Release 48979027687) they slowed each other and the job took as long as before. What a test costs the job is
 its CPU time, user and system, its subprocesses included: a test that waits costs little, and a test made parallel saves
-nothing unless it does less work. The slowest packages in that mode on a workstation (2026-12-12, `GOMAXPROCS=8`, a warm build
-cache; the whole run 343 s and 2,111 CPU seconds), in seconds:
+nothing unless it does less work. The slowest packages in that mode on a workstation after the changes below (2026-12-12,
+`GOMAXPROCS=8`, a warm build cache, other builders' load; the whole run 256 to 336 s and 1,195 to 1,266 CPU seconds, against 449 to
+537 s and 2,368 to 2,444 before the last row's change), in CPU seconds:
 
-| Package | Seconds |
+| Package | CPU s |
 |---|---|
-| `internal/api/v1` | 118 |
-| `internal/formats/formattest/testformat` | 76 |
-| `internal/app` | 72 |
-| `cmd/quader` | 70 |
-| `internal/tools/coverage` | 66 |
-| `internal/archtest` | 66 |
+| `internal/archtest` | 110 |
+| `internal/api/v1` | 106 |
+| `internal/tools/ciworkflows` (half of it system time: the git and shell it starts) | 96 |
+| `internal/formats/formattest/testformat` | 80 |
+| `internal/authz` | 47 |
+| `internal/tools/coverage` | 39 |
 
 The heaviest tests were made cheap without changing what they assert; a new test does it the same way. CPU seconds of the
 test (or package) in that mode, before and after, three alternating runs each:
@@ -348,6 +349,10 @@ test (or package) in that mode, before and after, three alternating runs each:
 | A crafted archive of gigabytes the test reads whole is held compressed in memory (`crafted.TarGzBomb`); an archive two cases read is built once | [Ansible's archive_test.go](../../internal/formats/ansible/collection/archive_test.go), [npm's tarball_test.go](../../internal/formats/npm/tarball/tarball_test.go) | 40 → 4, 23 → 17 |
 | A timing loop whose bound the race run does not hold takes 100 samples there, 2,000 without the race detector | `TestR_EP_013_CeilingPerformance` of [exposure_test.go](../../internal/authz/exposure_test.go) | 35 → 3 |
 | A helper renders nothing its caller does not read | `IDs` of the [OSV stub](../../test/osvstub/stub.go) | 18 → 5 |
+| The tests that run the coverage generator on the real documentation, or on a copy of it, share one reading of its 38 MB | `realDocs`, `runOnRealDocs` of [coverage_test.go](../../internal/tools/coverage/coverage_test.go) | 67 → 38 (package) |
+| A scan of the source tree runs its expression only on the files or lines that hold its literal | [locks_scan_test.go](../../internal/cluster/locks_scan_test.go), [areas_scan_test.go](../../internal/cluster/areas_scan_test.go), [outbound_test.go](../../internal/outbound/outbound_test.go) (`TestNoOtherClients`) | 29 → 2, 21 → 1 |
+| A gzip bomb is one compressed block repeated (`crafted.GzipZeros`), not 300 MiB compressed | [mirror_bound_test.go](../../internal/formats/nuget/mirror_bound_test.go) | 20 → 1 |
+| A test binary writes the coverage blocks of the packages it links, not every block of the module (`go test -exec` [exec.sh](../../test/coverage/exec.sh)); the merged profile holds the same blocks, and which of them ran differs between two runs no more than between two runs of either kind | `make test` | 2,407 → 1,220 (the whole run) |
 
 Why `internal/api/v1` cost ten minutes in the unit job of Test and Release 44926599027 (2026-11-21, 585 s, from its
 `go test -json` report): its 236 tests ran one after the other, and 47 of them, each 2 s or more, took 517 of the 582 s.
@@ -390,7 +395,7 @@ the end, but the heavy ones ran at once and slowed each other; the tests' window
 The order was put back. What shortens the job is less work in its tests (the list of the slowest tests is in the
 [test-unit artifact](releasing.md#coverage) of a run).
 
-### Architecture test### Architecture test
+### Architecture test
 
 [internal/archtest](../../internal/archtest) turns the structural rules of the specification into tests.
 Each rule is a function over the package graph or the source tree, and each has a test that feeds it a

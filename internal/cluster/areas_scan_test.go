@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -31,7 +32,8 @@ func TestAreasAreDeclaredCentrally(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if registerAreaCall.Match(src) {
+			// The expression, which tries every byte under the race detector, reads only a file that holds the call's name.
+			if bytes.Contains(src, []byte("RegisterArea(")) && registerAreaCall.Match(src) {
 				bad = append(bad, filepath.ToSlash(rel))
 			}
 			return nil

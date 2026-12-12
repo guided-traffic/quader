@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -148,6 +149,11 @@ func TestAdvisoryLockCategories(t *testing.T) {
 				}
 				rel, _ := filepath.Rel(root, path)
 				if strings.HasSuffix(name, ".go") && strings.Contains(string(b), "Code generated") {
+					return nil
+				}
+				// A call holds "_advi" in some case, letters that fold to no other: the expression, which tries every byte under
+				// the race detector, reads only the few files that do.
+				if !bytes.Contains(bytes.ToLower(b), []byte("_advi")) {
 					return nil
 				}
 				for _, v := range checkAdvisoryCalls(rel, string(b)) {

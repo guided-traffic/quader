@@ -685,8 +685,16 @@ func TestNoOtherClients(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if m := banned.Find(b); m != nil {
-				t.Errorf("%s uses %q", rel, m)
+			// Every banned form holds "http." and stands on one line: the expression, which tries every byte under the race
+			// detector, reads only the lines that hold it, in order, so the first match is the file's first.
+			for line := range bytes.Lines(b) {
+				if !bytes.Contains(line, []byte("http.")) {
+					continue
+				}
+				if m := banned.Find(line); m != nil {
+					t.Errorf("%s uses %q", rel, m)
+					break
+				}
 			}
 			return nil
 		})

@@ -98,8 +98,9 @@ E2E_IMAGE_BUILD_LABEL := quader.build=e2e-image
 INSTANCE ?= $(or $(QUADER_TEST_INSTANCE),1)
 INTEGRATION_ENV := $(abspath $(dir $(abspath $(shell git rev-parse --git-common-dir 2>/dev/null || echo .git))))/.dev/integration$(if $(filter-out 1,$(INSTANCE)),-$(INSTANCE))/env
 COVERAGE_DIR := .out/coverage
-# With -coverpkg=./... go test writes every block once per test binary; covermerge leaves one line per block (the unit profile:
-# 4.6 GB to 16 MB in 5 s, docs/developer/releasing.md#coverage). It runs where the profile is made, also after a failed run.
+# With -coverpkg=./... go test writes every block once per test binary (the unit tier: once per binary that links its package,
+# test/coverage/exec.sh); covermerge leaves one line per block (the unit profile: 0.6 GB to 18 MB in 1 s,
+# docs/developer/releasing.md#coverage). It runs where the profile is made, also after a failed run.
 COVERMERGE  := go run ./internal/tools/covermerge
 
 # Cyclomatic complexity: no function of the module's own code above CYCLO_THRESHOLD. Tests and
@@ -580,6 +581,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 # The unit tests run under the race detector and write two things for the run's reports:
 # .out/test-unit.json (go test -json, the requirement IDs of the test names) and the coverage
 # profile of the unit tier, one line per block (merged with the integration profiles by `make coverage-report`).
+# Each test binary writes the blocks of the packages it links, not every block of the module (test/coverage/exec.sh).
 # The unit tier runs without the host's AWS configuration, as on the CI runner: a region or a credential from
 # ~/.aws or the shell made TestBackupCommands pass locally and fail in Test and Release run 42387599073.
 UNIT_ENV := env -u AWS_REGION -u AWS_DEFAULT_REGION -u AWS_PROFILE -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY \
@@ -597,7 +599,7 @@ UNIT_TIMEOUT ?= 20m
 test: ## Unit tests with the race detector, without the host's AWS configuration; .out/test-unit.json for the coverage generator, .out/coverage/unit.out for the report
 	@mkdir -p .out $(COVERAGE_DIR)
 	@set -o pipefail; $(UNIT_ENV) go test -race -count=1 -timeout $(UNIT_TIMEOUT) -covermode=atomic -coverpkg=./... \
-	  -coverprofile=$(COVERAGE_DIR)/unit.out -json $(PKGS) | tee .out/test-unit.json | $(TESTLOG); status=$$?; \
+	  -exec $(CURDIR)/test/coverage/exec.sh -coverprofile=$(COVERAGE_DIR)/unit.out -json $(PKGS) | tee .out/test-unit.json | $(TESTLOG); status=$$?; \
 	  if [ -s $(COVERAGE_DIR)/unit.out ]; then $(COVERMERGE) -o $(COVERAGE_DIR)/unit.out $(COVERAGE_DIR)/unit.out || exit 1; fi; \
 	  exit $$status
 	@# The time bounds of the conformance kit (R-ARCH-028: a crafted input is rejected within 5 s) hold for the code as it

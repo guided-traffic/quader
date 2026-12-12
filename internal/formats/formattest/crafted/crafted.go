@@ -139,6 +139,22 @@ func TarGzBomb(name string, size int64) Input {
 	}
 }
 
+// GzipZeros is a gzip member of size zeros held in memory, built as TarGzBomb builds its stream: the compressed block of
+// bombBlock zeros repeated, about a kilobyte per mebibyte, with the CRC and length of what it expands to. Nothing of the size is
+// compressed, which under the race detector cost seconds for every 100 MiB.
+func GzipZeros(size int64) []byte {
+	var out bytes.Buffer
+	out.Write([]byte{0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff})
+	out.Write(bytes.Repeat(deflateZeros(bombBlock), int(size/bombBlock)))
+	if rest := size % bombBlock; rest > 0 {
+		out.Write(deflateZeros(int(rest)))
+	}
+	out.Write([]byte{0x01, 0x00, 0x00, 0xff, 0xff})
+	out.Write(binary.LittleEndian.AppendUint32(nil, crcZeros(size)))
+	out.Write(binary.LittleEndian.AppendUint32(nil, uint32(size))) //nolint:gosec // ISIZE is the length modulo 2^32 (RFC 1952)
+	return out.Bytes()
+}
+
 // TarGzEntries is a tar.gz archive of n empty regular files "f0" to "f<n-1>".
 func TarGzEntries(n int) Input {
 	return Input{Name: fmt.Sprintf("tar.gz with %d entries", n), Size: int64(n)*8 + 4096, Open: func() io.ReadCloser {

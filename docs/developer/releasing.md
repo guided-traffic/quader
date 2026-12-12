@@ -622,11 +622,19 @@ flowchart LR
 
 The unit tier and each integration shard write a profile to `.out/coverage` with
 `-covermode=atomic -coverpkg=./...`, so each counts for every package it reaches. With `-coverpkg` every test binary writes every
-block it reaches and `go test` concatenates them, so the target merges its profile where it is made with
-[covermerge](../../internal/tools/covermerge/main.go): one line per block, the largest count. Measured on 2026-12-09: the unit
-profile of 4.6 GB (186,872 blocks, each about 295 times) becomes 16 MB in 5 s; unmerged, its artifact of 403 MB took 70 s to
-upload and the coverage job's download of all profiles ran over the job's 15 minutes (run 48298165128). Merged, the job is about two
-minutes: its setup of about 70 s, then seconds of download and report (derived, not yet seen in a run).
+block of the module and `go test` concatenates them; the unit tier runs its binaries through
+[exec.sh](../../test/coverage/exec.sh), so that each writes the blocks of the packages it links, and the target merges its profile
+where it is made with [covermerge](../../internal/tools/covermerge/main.go): one line per block, the largest count.
+
+| Unit profile, measured | Before the merge | Merged | Merge |
+|---|---|---|---|
+| 2026-12-09, every block per binary | 4.6 GB (186,872 blocks, each about 295 times) | 16 MB | 5 s |
+| 2026-12-12, every block per binary | 5.9 GB (213,420 blocks) | 18 MB | 6 s |
+| 2026-12-12, through exec.sh | 0.6 GB | 18 MB, the same blocks | 1 s |
+
+Unmerged, the artifact of 403 MB took 70 s to upload and the coverage job's download of all profiles ran over the job's 15 minutes
+(run 48298165128); merged, the job is about two minutes: its setup of about 70 s, then seconds of download and report (derived,
+not yet seen in a run).
 [`test/coverage/report.sh`](../../test/coverage/report.sh) merges the profiles of a run with the same tool, so a block counts once,
 covered when any profile covered it. It writes `coverage.txt` (`go tool cover -func`), `summary.md`
 for the job summary, and `coverage.json` (the README badge; green from 80 %, brightgreen from 90 %, yellow
