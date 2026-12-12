@@ -14,6 +14,11 @@ export interface DeliveryModeData {
   readonly repository: string;
   /** The mode the change leads to. */
   readonly to: DeliveryMode;
+  /**
+   * A remote of a format without package names (Q-REPO-545): its rules decide paths, it stores no package to allow first, and the
+   * dialog says what the mode does to files alone.
+   */
+  readonly paths?: boolean;
 }
 
 /** The answer of the dialog: the change is to be saved, with the stored packages allowed first or not. */
@@ -42,7 +47,13 @@ export const SHOWN_NAMES = 6;
       <h2 quaderDialogTitle i18n="@@delivery.change.all-title">Deliver everything except what is blocked?</h2>
     }
     <div class="dialog-body" data-testid="delivery-mode-dialog">
-      @if (failure(); as f) {
+      @if (data.paths) {
+        @if (data.to === 'onlyAllowed') {
+          <p i18n="@@delivery.change.only-files">From then on a file is fetched and delivered only where a rule allows its path. A stored file no rule allows is refused.</p>
+        } @else {
+          <p i18n="@@delivery.change.all-files">From then on every file whose path no rule blocks is fetched and delivered.</p>
+        }
+      } @else if (failure(); as f) {
         <quader-error-notice [error]="f" (retry)="failure.retry()" />
       } @else if (!summary()) {
         <quader-loading i18n="@@delivery.change.reading">Reading what the repository stores.</quader-loading>
@@ -93,6 +104,7 @@ export class DeliveryModeDialog {
 
   /** The summary and whether the caller may write rules (`manage`, or the role admin), read together. */
   protected readonly read = resource({
+    params: () => (this.data.paths ? undefined : this.data.repository),
     loader: async () => {
       const [summary, rights] = await Promise.all([
         this.rules.summary(this.data.repository),
@@ -119,7 +131,9 @@ export class DeliveryModeDialog {
   protected readonly allow = signal(true);
 
   /** The change may be confirmed once the summary is read; towards allExceptBlocked also when it could not be read. */
-  protected readonly ready = computed(() => !!this.summary() || (this.data.to === 'allExceptBlocked' && !!this.failure()));
+  protected readonly ready = computed(
+    () => !!this.data.paths || !!this.summary() || (this.data.to === 'allExceptBlocked' && !!this.failure()),
+  );
 
   protected readonly unruledText = computed(() => {
     const s = this.summary();

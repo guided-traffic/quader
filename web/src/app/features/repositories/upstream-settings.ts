@@ -28,7 +28,9 @@ import {
   shownHosts,
   upstreamDefaultsOf,
   upstreamTestBody,
+  withoutPackageNames,
 } from './upstream-model';
+import { SessionStore } from '../../core/session-store';
 import { controlIdOf, numberOrText } from './settings-schema';
 import { UpstreamTestResultView } from './upstream-test-result';
 import { Loading } from '../../shared/ui/loading';
@@ -49,10 +51,18 @@ const MEMBER_POINTERS = [
   '/remote/limits/maxArtifactBytes',
   '/remote/availability/mode',
   '/remote/downloadOnProbe',
+  '/remote/privateAddresses',
 ];
 
 /** The pointers whose controls sit in the region Upstream details: an error at one of them opens it (R-UI-083). */
-const DETAIL_POINTERS = ['/remote/extraHosts', '/remote/cache', '/remote/limits', '/remote/availability', '/remote/downloadOnProbe'];
+const DETAIL_POINTERS = [
+  '/remote/extraHosts',
+  '/remote/cache',
+  '/remote/limits',
+  '/remote/availability',
+  '/remote/downloadOnProbe',
+  '/remote/privateAddresses',
+];
 
 /**
  * The control a field error of the upstream settings belongs to (`/remote/url`, `/remote/password/value`),
@@ -89,6 +99,7 @@ export function upstreamPointerLabel(pointer: string): string | null {
   if (pointer.startsWith('/remote/downloadOnProbe')) {
     return $localize`:@@upstream.download-on-probe:Start the download when a version is asked for`;
   }
+  if (pointer.startsWith('/remote/privateAddresses')) return $localize`:@@upstream.private-addresses:Reach private addresses`;
   return $localize`:@@upstream.heading:Upstream`;
 }
 
@@ -118,7 +129,11 @@ export function upstreamAuthLabel(mode: string): string {
   template: `
     <section class="upstream" [id]="sectionId" tabindex="-1" aria-labelledby="upstream-heading">
       <h2 id="upstream-heading" i18n="@@upstream.heading">Upstream</h2>
-      <p class="hint" i18n="@@upstream.intro.registry">The registry this repository fetches from.</p>
+      @if (byPath()) {
+        <p class="hint" i18n="@@upstream.intro.files">The server this repository fetches files from.</p>
+      } @else {
+        <p class="hint" i18n="@@upstream.intro.registry">The registry this repository fetches from.</p>
+      }
 
       <div class="upstream-grid">
         @if (presets().length > 0) {
@@ -350,6 +365,38 @@ export function upstreamAuthLabel(mode: string): string {
                 </button>
               </div>
             }
+            <!-- A file server that refuses its folder (Q-UI-2009): the test asks a file below the URL in its place (Q-REPO-546). Enter
+                 runs the test, never the page's save. -->
+            @if (tryFile()) {
+              <div class="try-file" data-testid="upstream-try-file">
+                @if (folderRefused()) {
+                  <p i18n="@@upstream.test.try-file-hint">Many file servers refuse the address of a folder. Name a file below it to test that file instead.</p>
+                }
+                <label class="field-label" for="f-remote-test-path" i18n="@@upstream.test.file">File below the address</label>
+                <div class="field-action-row">
+                  <input
+                    id="f-remote-test-path"
+                    class="text-input field-w-name"
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    translate="no"
+                    placeholder="v1.2/tool.tar.gz"
+                    [value]="filePath()"
+                    (input)="filePath.set($any($event.target).value)"
+                    (keydown.enter)="$event.preventDefault(); testFile()"
+                  />
+                  <button
+                    class="btn btn-default"
+                    type="button"
+                    [disabled]="testing() || filePath().trim() === ''"
+                    [quaderBusy]="testing()"
+                    (click)="testFile()"
+                    i18n="@@upstream.test.try-file"
+                  >Try a file</button>
+                </div>
+              </div>
+            }
           </quader-upstream-test-result>
         }
       </div>
@@ -429,9 +476,15 @@ export function upstreamAuthLabel(mode: string): string {
               (focus)="periodFocused.set(true)"
               (blur)="periodFocused.set(false); leavePeriod('metadataTtl')"
             />
-            <p id="d-remote-metadata-ttl" class="hint" i18n="@@upstream.metadata-ttl.hint-value">
-              How long fetched metadata is served without asking the upstream again.
-            </p>
+            @if (byPath()) {
+              <p id="d-remote-metadata-ttl" class="hint" i18n="@@upstream.metadata-ttl.hint-files">
+                How long a name the upstream redirects to another of its paths is kept before it is asked again.
+              </p>
+            } @else {
+              <p id="d-remote-metadata-ttl" class="hint" i18n="@@upstream.metadata-ttl.hint-value">
+                How long fetched metadata is served without asking the upstream again.
+              </p>
+            }
             @for (e of problems('/remote/cache/metadataTtlSeconds'); track $index) {
               <p class="field-error">{{ message(e) }}</p>
             }
@@ -547,16 +600,59 @@ export function upstreamAuthLabel(mode: string): string {
                 aria-describedby="d-remote-downloadOnProbe"
                 (change)="set({ downloadOnProbe: $any($event.target).checked })"
               />
-              <span i18n="@@upstream.download-on-probe">Start the download when a version is asked for</span>
+              @if (byPath()) {
+                <span i18n="@@upstream.download-on-probe.files">Start the download when a file is asked for without its content</span>
+              } @else {
+                <span i18n="@@upstream.download-on-probe">Start the download when a version is asked for</span>
+              }
             </label>
-            <p id="d-remote-downloadOnProbe" class="hint" i18n="@@upstream.download-on-probe.hint">
-              A client that asks for one version without downloading it, such as for an image's manifest, starts its download in the
-              background while it is within its limits; the download does not count against the client's limits.
-            </p>
+            @if (byPath()) {
+              <p id="d-remote-downloadOnProbe" class="hint" i18n="@@upstream.download-on-probe.hint-files">
+                A client that asks for a file with HEAD, without downloading it, starts its download in the background while it is within
+                its limits; the download does not count against the client's limits.
+              </p>
+            } @else {
+              <p id="d-remote-downloadOnProbe" class="hint" i18n="@@upstream.download-on-probe.hint">
+                A client that asks for one version without downloading it, such as for an image's manifest, starts its download in the
+                background while it is within its limits; the download does not count against the client's limits.
+              </p>
+            }
             @for (e of problems('/remote/downloadOnProbe'); track $index) {
               <p class="field-error">{{ message(e) }}</p>
             }
           </div>
+
+          <!-- A remote of a format without package names reads any path below its URL, so it reaches the private ranges only where an
+               administrator allows it (R-GENERIC-033, Q-UI-2013); read-only, with who may set it, for anyone else. -->
+          @if (upstream().privateAddresses !== null) {
+            <div class="field">
+              <label class="check-row" for="f-remote-privateAddresses">
+                <input
+                  id="f-remote-privateAddresses"
+                  type="checkbox"
+                  [checked]="upstream().privateAddresses"
+                  [disabled]="privateRestricted()"
+                  [attr.aria-invalid]="invalid('/remote/privateAddresses')"
+                  aria-describedby="d-remote-privateAddresses"
+                  (change)="set({ privateAddresses: $any($event.target).checked })"
+                />
+                <span i18n="@@upstream.private-addresses">Reach private addresses</span>
+              </label>
+              <p id="d-remote-privateAddresses" class="hint">
+                <ng-container i18n="@@upstream.private-addresses.hint"
+                  >Allows the upstream and its further hosts to be in a private network, such as 10.0.0.0/8 or 192.168.0.0/16.</ng-container
+                >
+                @if (privateRestricted()) {
+                  &ngsp;<ng-container i18n="@@upstream.private-addresses.restricted"
+                    >Only an administrator who may change the settings of every repository sets it.</ng-container
+                  >
+                }
+              </p>
+              @for (e of problems('/remote/privateAddresses'); track $index) {
+                <p class="field-error">{{ message(e) }}</p>
+              }
+            </div>
+          }
 
           @if (edit()) {
             <div class="field">
@@ -667,6 +763,19 @@ export function upstreamAuthLabel(mode: string): string {
       margin: 0;
       overflow-wrap: anywhere;
     }
+    .try-file {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
+      margin-block-end: var(--quader-space-2);
+    }
+    .try-file p {
+      margin: 0;
+    }
+    /* The field stands alone in its row, without a hint under it: the button is level with the field itself. */
+    .try-file .field-action-row > .btn {
+      margin-block-end: 0;
+    }
     .allow .btn {
       max-inline-size: 100%;
       white-space: normal;
@@ -682,6 +791,7 @@ export function upstreamAuthLabel(mode: string): string {
 export class UpstreamSettings {
   private readonly api = inject(RepositoriesApi);
   private readonly locale = inject(LOCALE_ID);
+  private readonly session = inject(SessionStore);
 
   /** The form of the repository; the section edits `upstream`. */
   readonly form = model.required<RepositoryForm>();
@@ -837,6 +947,25 @@ export class UpstreamSettings {
     if (this.upstream()[member] === '') this.set({ [member]: null });
   }
 
+  /** A format without package names (Q-REPO-545): its words speak of files, and its test may name one (Q-UI-2009). */
+  protected readonly byPath = computed(() => withoutPackageNames(this.format()));
+  /**
+   * Who may not set `remote.privateAddresses` reads it (R-GENERIC-033): only a holder of `repositories:write-config` sets it; an Owner
+   * keeps a stored value while the URL and the further hosts stay.
+   */
+  protected readonly privateRestricted = computed(() => !this.session.has('repositories:write-config'));
+  /** The file **Try a file** tests; kept while the section's fields change, so the next test can try it again. */
+  protected readonly filePath = signal('');
+  /** The last test named a file. */
+  private readonly fileTested = signal(false);
+  /** The folder's test was refused as a file server refuses a folder: `403` or `404` of the upstream (Q-UI-2009). */
+  protected readonly folderRefused = computed(() => {
+    const r = this.result()?.value;
+    return !this.fileTested() && r?.verdict === 'upstream_error' && (r.httpStatus === 403 || r.httpStatus === 404);
+  });
+  /** **Try a file** under the result: after a folder's refusal, and after a test of a file, so another can be tried. */
+  protected readonly tryFile = computed(() => this.byPath() && (this.folderRefused() || (this.fileTested() && this.result() !== null)));
+
   /** The token field of a format whose upstream takes a token alone (R-HF-014); null for the choice of Authentication. */
   protected readonly token = computed(() => upstreamTokenWords(this.format().name));
 
@@ -893,13 +1022,21 @@ export class UpstreamSettings {
     this.form.update((f) => ({ ...f, upstream: { ...f.upstream, ...change } }));
   }
 
-  protected async test(): Promise<void> {
+  /** Runs the test on the file named below the URL (Q-UI-2009, Q-REPO-546). */
+  protected async testFile(): Promise<void> {
+    const path = this.filePath().trim();
+    if (path === '') return;
+    await this.test(path);
+  }
+
+  protected async test(path: string | null = null): Promise<void> {
     if (this.testing()) return;
     this.testing.set(true);
     this.result.set(null);
     this.failure.set(null);
     try {
-      const value = await this.api.testUpstream(this.project(), upstreamTestBody(this.upstream(), this.format(), this.own()));
+      const value = await this.api.testUpstream(this.project(), upstreamTestBody(this.upstream(), this.format(), this.own(), path));
+      this.fileTested.set(path !== null);
       this.result.set({ value, at: new Date() });
     } catch (e) {
       this.failure.set(asApiError(e));

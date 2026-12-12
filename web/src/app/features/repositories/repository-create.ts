@@ -19,6 +19,7 @@ import { ServerAddress } from '../../core/server-address';
 import { SessionStore } from '../../core/session-store';
 import { UPSTREAM_PROJECT } from '../../core/upstream-project';
 import { WellKnownMembers } from './well-known-members';
+import { isFilesAddress } from '../../api/refs';
 import { SelectOption } from '../../shared/access/fields';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -278,6 +279,13 @@ export class RepositoryCreate implements HasUnsavedChanges {
   // ---- Members of a virtual repository (R-UI-081, Q-UI-347) ----
 
   protected readonly members = signal<readonly string[]>([]);
+  /**
+   * The virtual repository takes members of every format: its format's protocol is the files path (the generic format, Q-REPO-543), so the
+   * picker offers every format's repositories, each marked by its format (Q-UI-2010).
+   */
+  protected readonly everyFormat = computed(() => isFilesAddress(this.descriptor()?.protocolBasePath ?? ''));
+  /** The catalog for the picker's marks where the virtual repository takes every format; null for one of a single format. */
+  protected readonly pickerFormats = computed(() => (this.everyFormat() ? (valueOf(this.formats) ?? null) : null));
   protected readonly deployTarget = signal<string | null>(null);
   private readonly targetChosen = signal(false);
   private readonly candidates = resource({
@@ -288,7 +296,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
     (valueOf(this.candidates) ?? []).filter(
       (s) =>
         s.project === this.chosenProject() &&
-        s.format === this.descriptor()?.name &&
+        (this.everyFormat() || s.format === this.descriptor()?.name) &&
         s.class !== 'virtual' &&
         s.lifecycle !== 'deleting',
     ),
@@ -299,10 +307,15 @@ export class RepositoryCreate implements HasUnsavedChanges {
   private readonly wellKnownRead = resource({
     params: () => {
       const readable = valueOf(this.candidates);
-      return readable && this.cls() === 'virtual' ? { format: this.descriptor(), readable } : undefined;
+      return readable && this.cls() === 'virtual'
+        ? { format: this.descriptor(), every: this.pickerFormats(), readable }
+        : undefined;
     },
     // Whoever creates a virtual repository writes its member list.
-    loader: ({ params }) => this.wellKnownMembers.of(params.format, params.readable, true),
+    loader: ({ params }) =>
+      params.every
+        ? this.wellKnownMembers.ofEvery(params.every, params.readable, true)
+        : this.wellKnownMembers.of(params.format, params.readable, true),
   });
   protected readonly wellKnown = computed(() => valueOf(this.wellKnownRead) ?? null);
 
@@ -542,9 +555,12 @@ export class RepositoryCreate implements HasUnsavedChanges {
     this.artifactsChoice.set(level);
   }
 
-  /** The first local member becomes the deployment target until the user chooses one (Q-UI-347). */
+  /**
+   * The first local member becomes the deployment target until the user chooses one (Q-UI-347); a virtual repository of every format
+   * starts read-only, since its first local member may be of a format that takes no file as such (R-GENERIC-031).
+   */
   protected presetTarget(): void {
-    if (this.targetChosen()) return;
+    if (this.targetChosen() || this.everyFormat()) return;
     this.deployTarget.set(this.members().find((k) => this.poolClasses().get(k) === 'local') ?? null);
   }
 

@@ -46,6 +46,8 @@ export type RegistryPresetChoice = Schema<'RegistryPresetChoice'>;
 export interface UpstreamTestBody {
   readonly format: string;
   readonly remote: Readonly<Record<string, unknown>>;
+  /** A file below the URL that the probe asks in place of the URL; only a format without package names takes it (Q-REPO-546). */
+  readonly path?: string;
 }
 
 /** A resource together with the `ETag` it was read with (R-API-012). */

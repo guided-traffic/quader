@@ -61,6 +61,11 @@ export interface UpstreamForm {
    * installation's. A text that is no number stays text for the server to reject.
    */
   readonly maxArtifactBytes: number | string | null;
+  /**
+   * `remote.privateAddresses` (formats/generic.md R-GENERIC-033): whether a remote of a format without package names may connect to
+   * the private ranges, `false` by default; null for every other format, which has no such member.
+   */
+  readonly privateAddresses: boolean | null;
 }
 
 export const EMPTY_UPSTREAM: UpstreamForm = {
@@ -78,7 +83,18 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
   offline: false,
   downloadOnProbe: true,
   maxArtifactBytes: null,
+  privateAddresses: null,
 };
+
+/**
+ * A format without package names (repositories-and-proxy.md Q-REPO-545; the generic format): its patterns match a file's path, so its
+ * remote's delivery rules are path sections, its upstream test may name a file, it examines no request and reaches the private ranges
+ * only with an administrator's flag. The catalog says it by `patternSubject: path` on a format with the class remote, which no format
+ * with package names declares; the API's descriptor carries no packageNames yet (api-and-ui.md Q-UI-2015).
+ */
+export function withoutPackageNames(format: Pick<FormatDescriptor, 'patternSubject' | 'classes'> | null | undefined): boolean {
+  return !!format && format.patternSubject === 'path' && format.classes.includes('remote');
+}
 
 /** What a format proposes for its remote repositories (`FormatDescriptor`): the values a form leaves unwritten. */
 export interface UpstreamDefaults {
@@ -191,7 +207,8 @@ function hostsJson(hosts: readonly UpstreamHost[]): JsonObject[] {
 /** The upstream a new remote repository of the format starts with: its default preset's URL, nothing else. */
 export function initialUpstream(format: FormatDescriptor | null | undefined): UpstreamForm {
   const url = defaultPreset(format)?.url;
-  return url ? { ...EMPTY_UPSTREAM, url } : EMPTY_UPSTREAM;
+  const privateAddresses = withoutPackageNames(format) ? false : null;
+  return { ...EMPTY_UPSTREAM, ...(url ? { url } : {}), privateAddresses };
 }
 
 /** `https://Host:443/path` and `https://host/path` name the same upstream: compare as the server stores it. */
@@ -276,6 +293,8 @@ export function upstreamOf(
   const limit = form.maxArtifactBytes === '' ? null : form.maxArtifactBytes;
   if (write === 'structural') out['limits'] = { maxArtifactBytes: limit ?? defaults.maxArtifactBytes };
   else if (limit !== null && limit !== defaults.maxArtifactBytes) out['limits'] = { maxArtifactBytes: limit };
+  // Off by default for a format that has the member (R-GENERIC-033): a create writes it only when on, the settings page always.
+  if (form.privateAddresses !== null && (form.privateAddresses || write === 'structural')) out['privateAddresses'] = form.privateAddresses;
   return out;
 }
 
@@ -288,7 +307,8 @@ export function upstreamTestBody(
   form: UpstreamForm,
   format: FormatDescriptor,
   own: readonly RegistryPresetChoice[] = [],
-): { format: string; remote: JsonObject } {
+  path: string | null = null,
+): { format: string; remote: JsonObject; path?: string } {
   const defaults = upstreamDefaultsOf(format, null, own);
   const remote = upstreamOf(form, defaults, 'structural');
   const url = effectiveUrl(form, defaults);
@@ -301,5 +321,7 @@ export function upstreamTestBody(
     const member = remote[name] as JsonObject | undefined;
     if (member && Object.keys(member).length === 0) delete remote[name];
   }
-  return { format: format.name, remote };
+  // A file below the URL that the probe asks in place of the URL, for a format without package names (R-REPO-024, Q-REPO-546).
+  const file = path?.trim().replace(/^\/+|(?<!\/)\/+$/g, '') ?? '';
+  return file !== '' ? { format: format.name, remote, path: file } : { format: format.name, remote };
 }

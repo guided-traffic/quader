@@ -21,5 +21,5 @@ With `--header "If-None-Match: *"` an upload to a path that exists answers `412`
 ### Limits
 
 A file holds at most 10 GiB, unless an administrator set another limit for the installation, or a lower one for the repository; a larger upload answers `413` `payload_too_large`.
-{{else}}You cannot upload to `{{.Repository}}`: you do not hold the deploy permission on it. Ask whoever manages the repository for the permission, or upload to another repository.
+{{else if ne .Class "virtual"}}You cannot upload to `{{.Repository}}`: you do not hold the deploy permission on it. Ask whoever manages the repository for the permission, or upload to another repository.
 {{end}}{{end}}

@@ -123,6 +123,8 @@ export class RemoteUpstream {
   readonly shape = input.required<ContentShape>();
   /** The action a client's fill needs here (`remote.cacheFillAction`); a reader's view does not name it, then `read`. */
   readonly fillAction = input<'read' | 'deploy'>('read');
+  /** A remote of a format without package names (Q-REPO-545): the tab holds the mode and the path rules alone (Q-UI-2012). */
+  readonly byPath = input(false);
   /** The capabilities after every answer, for the tab's label in the strip (`Upstream 3`). */
   readonly capsChange = output<UpstreamCatalogue>();
 
@@ -617,7 +619,7 @@ export class RemoteUpstream {
   /** **Rules (n)**: the rule list, read only for `repositories:read-config` (R-CUR-005). */
   protected async openRules(): Promise<void> {
     const ref = this.dialog.open<DeliveryRulesDialog, DeliveryRulesData, boolean>(DeliveryRulesDialog, {
-      data: { repository: this.repository(), canChange: this.actions.manager(), example: sectionExample(this.format()) },
+      data: { repository: this.repository(), canChange: this.actions.manager(), example: sectionExample(this.format()), paths: this.byPath() },
       width: '52rem',
       maxWidth: '52rem',
     });

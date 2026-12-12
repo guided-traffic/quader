@@ -74,6 +74,9 @@ function notFound(): ApiError {
 export const NPM_PRESETS: readonly UpstreamPreset[] = [
   { id: 'npmjs', displayName: 'npm public registry', url: 'https://registry.npmjs.org/', extraHosts: [], default: true },
 ];
+export const GENERIC_PRESETS: readonly UpstreamPreset[] = [
+  { id: 'github', displayName: 'GitHub releases', url: 'https://github.com/', extraHosts: [], default: true },
+];
 export const NUGET_PRESETS: readonly UpstreamPreset[] = [
   {
     id: 'nuget-org',
@@ -165,12 +168,12 @@ export const TERRAFORM_PRESETS: readonly UpstreamPreset[] = [
 export const GENERIC_FORMAT: FormatDescriptor = {
   name: 'generic',
   displayName: 'Generic',
-  classes: ['local'],
+  classes: ['local', 'remote', 'virtual'],
   clients: [{ id: 'curl', displayName: 'curl' }],
   layout: 'generic',
   protocolBasePath: '/files/{project}/{key}/',
-  upstreamPresets: [],
-  defaultMetadataTtlSeconds: null,
+  upstreamPresets: [...GENERIC_PRESETS],
+  defaultMetadataTtlSeconds: 3600,
   defaultNotFoundTtlSeconds: 1800,
   defaultMaxArtifactBytes: null,
   patternSubject: 'path',
@@ -315,6 +318,8 @@ export const PACKAGE_FORMAT: FormatDescriptor = {
   ],
   protocolBasePath: '/api/npm/{project}/{key}/',
   upstreamPresets: [...NPM_PRESETS],
+  // The period the form's tests set themselves: none in the field until a test's defaults bring one.
+  defaultMetadataTtlSeconds: null,
   patternSubject: 'name',
   pathPatterns: true,
   vulnerabilityScanning: true,
@@ -1010,6 +1015,8 @@ export interface FakeNode {
   readonly malware?: Item['malware'];
   /** The media type of a file; absent is `application/octet-stream`. */
   readonly mediaType?: string;
+  /** In a generic virtual repository's merged folder, the member the entry comes from (R-STOR-017, Q-STOR-719). */
+  readonly resolvedFrom?: string;
 }
 
 export class FakeFilesApi extends FilesApi {
@@ -1102,6 +1109,7 @@ export class FakeFilesApi extends FilesApi {
         size: n.size,
         modifiedAt: '2026-10-28T09:14:03Z',
         ...(n.kind === 'file' ? { sha256: 'a'.repeat(64) } : {}),
+        ...(n.resolvedFrom ? { resolvedFrom: n.resolvedFrom } : {}),
       }));
     const inner = paged(all);
     return async (cursor) => {

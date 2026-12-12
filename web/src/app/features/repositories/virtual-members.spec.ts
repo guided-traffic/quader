@@ -96,6 +96,35 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     await expectAccessible(root);
   });
 
+  it('R-GENERIC-031 a generic virtual repository offers the repositories of every format, each with its format, and a search narrows them', async () => {
+    const r = await renderScreen(VirtualMembers, {
+      inputs: {
+        repo: { key: 'generic-all', project: 'web', class: 'virtual', format: 'generic', layout: 'generic', virtual: { members: ['files'], deployTarget: null } } as unknown as Repository,
+        canWrite: true,
+        failure: null,
+      },
+      setup: (get) => {
+        const api = get(RepositoriesApi) as FakeRepositoriesApi;
+        api.formatsResult = [...api.formatsResult, PACKAGE_FORMAT];
+        api.repositories = [
+          repo('generic-all', 'virtual', { format: 'generic' }),
+          repo('files', 'local', { format: 'generic' }),
+          repo('files-remote', 'remote', { format: 'generic' }),
+          repo('npm-local', 'local'),
+          repo('npm-elsewhere', 'local', {}, 'other'),
+        ];
+      },
+    });
+    await settle(r.fixture);
+    expect(keys(r.root, 'vm-available')).toEqual(['files-remote', 'npm-local']);
+    expect(text(option(r.root, 'vm-available', 'npm-local'))).toContain('npm');
+    expect(text(option(r.root, 'vm-available', 'files-remote'))).toContain('Generic');
+    type(r.root.querySelector<HTMLInputElement>('[data-testid="vm-filter"]')!, 'npm');
+    await settle(r.fixture);
+    expect(keys(r.root, 'vm-available')).toEqual(['npm-local']);
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-022 Add appends the picked repositories, Move up, Move down and Move to top reorder, and the live region says where it went', async () => {
     const { fixture, root } = await render({ members: ['npm-local'] });
     await click(fixture, option(root, 'vm-available', 'npm-team'));

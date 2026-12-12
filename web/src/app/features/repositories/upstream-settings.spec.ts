@@ -147,6 +147,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         offline: true,
         downloadOnProbe: true,
         maxArtifactBytes: null,
+        privateAddresses: null,
       });
       const reference = { ...repo, remote: { ...repo.remote, password: { secretRef: { file: 'registry.npmjs.org/npm-token' } } } } as unknown as Repository;
       expect(formOf(reference).upstream.passwordStored).toBe('reference');
@@ -620,6 +621,32 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
 
       const page = await section(OCI_FORMAT, { edit: true });
       expect(page.root.querySelector('.upstream-details #f-remote-availability-mode')).not.toBeNull();
+    });
+
+    it('R-GENERIC-033 a generic remote has Reach private addresses in Upstream details, off; read-only with who sets it for anyone without write-config', async () => {
+      const open = (capabilities: readonly string[]) =>
+        renderScreen(UpstreamSettings, {
+          inputs: { form: { ...EMPTY_FORM, upstream: initialUpstream(GENERIC_FORMAT) }, format: GENERIC_FORMAT, project: 'web' },
+          capabilities,
+        });
+      const owner = await open([]);
+      const box = control(owner.root, 'f-remote-privateAddresses');
+      expect(owner.root.querySelector('.upstream-details #f-remote-privateAddresses')).not.toBeNull();
+      expect(box.checked).toBe(false);
+      expect(box.disabled).toBe(true);
+      expect(text(owner.root.querySelector('#d-remote-privateAddresses')!)).toContain('Only an administrator who may change the settings of every repository sets it.');
+      expect(created(owner, GENERIC_FORMAT)['privateAddresses']).toBeUndefined();
+
+      const admin = await open(['repositories:write-config']);
+      const on = control(admin.root, 'f-remote-privateAddresses');
+      expect(on.disabled).toBe(false);
+      expect(text(admin.root.querySelector('#d-remote-privateAddresses')!)).not.toContain('Only an administrator');
+      on.click();
+      await settle(admin.fixture);
+      expect(created(admin, GENERIC_FORMAT)['privateAddresses']).toBe(true);
+      // Another format has no such setting.
+      const npm = await section(NPM);
+      expect(npm.root.querySelector('#f-remote-privateAddresses')).toBeNull();
     });
 
     it('R-UI-082 R-REPO-065 Upstream details holds the background download, checked; unchecked it is written as off, a stored off reads back', async () => {

@@ -141,12 +141,20 @@
     @if (cls() === 'virtual') {
       <section class="group" aria-labelledby="g-members">
         <h2 id="g-members" i18n="@@repo.create.members">Members</h2>
-        <p class="hint" i18n="@@repo.create.members-hint-upstream">
-          The repositories this one serves from, asked in this order: the local and remote repositories of this project and format, and
-          the registries Quader offers to every project.
-        </p>
+        @if (everyFormat()) {
+          <p class="hint" i18n="@@repo.create.members-hint-every">
+            The repositories this one serves from, asked in this order: the local and remote repositories of this project, of every
+            format, and the registries Quader offers to every project.
+          </p>
+        } @else {
+          <p class="hint" i18n="@@repo.create.members-hint-upstream">
+            The repositories this one serves from, asked in this order: the local and remote repositories of this project and format, and
+            the registries Quader offers to every project.
+          </p>
+        }
         <quader-member-picker
           [pool]="pool()"
+          [formats]="pickerFormats()"
           [wellKnown]="wellKnown()"
           [(members)]="members"
           [emptyText]="membersEmpty"

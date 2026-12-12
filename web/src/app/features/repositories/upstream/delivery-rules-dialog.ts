@@ -18,8 +18,10 @@ export interface DeliveryRulesData {
   readonly repository: string;
   /** The caller may add and remove rules (R-CUR-005); otherwise the list is read only. */
   readonly canChange: boolean;
-  /** An example of a sub-section in the format's names: `@acme/*`, `library/*`, `lib*`. */
+  /** An example of a sub-section in the format's names: `@acme/*`, `library/*`, `lib*`; a path pattern where paths is set. */
   readonly example: string;
+  /** The format has no package names (Q-REPO-545): a rule's pattern is a path pattern (Q-UI-2012). */
+  readonly paths?: boolean;
 }
 
 /** The kind of a rule in words. */
@@ -56,8 +58,7 @@ export function effectText(effect: DeliveryEffect): string {
         <form class="add" (submit)="add($event)" novalidate>
           <quader-text-field
             width="name"
-            i18n-label="@@rules.add.pattern"
-            label="Sub-section"
+            [label]="patternLabel"
             name="pattern"
             [(value)]="pattern"
             [error]="addError('/pattern')"
@@ -196,7 +197,14 @@ export class DeliveryRulesDialog {
   protected readonly emptyText = $localize`:@@rules.empty:There is no rule yet.`;
   protected readonly emptyFiltered = $localize`:@@rules.empty-filtered:No rule matches.`;
   protected readonly effectLabel = $localize`:@@rules.add.effect:Effect`;
-  protected readonly patternHint = computed(() => $localize`:@@rules.add.pattern-hint:A name pattern, such as ${this.data.example}:example:.`);
+  protected readonly patternLabel = this.data.paths
+    ? $localize`:@@rules.add.pattern-paths:Path pattern`
+    : $localize`:@@rules.add.pattern:Sub-section`;
+  protected readonly patternHint = computed(() =>
+    this.data.paths
+      ? $localize`:@@rules.add.pattern-hint-paths:A path pattern, such as ${this.data.example}:example:: * stands for any text within one folder or file name, ** for any number of folders.`
+      : $localize`:@@rules.add.pattern-hint:A name pattern, such as ${this.data.example}:example:.`,
+  );
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'subject', label: $localize`:@@rules.col.subject:Subject`, width: '12rem', prefer: true },
     { id: 'kind', label: $localize`:@@rules.col.kind:Kind` },

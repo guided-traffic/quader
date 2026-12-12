@@ -146,6 +146,21 @@ describe('The settings section Delivery of a remote repository', () => {
     expect(save.mock.calls.at(-1)?.[0]).toEqual({ settings: { mode: 'allExceptBlocked', examineOnRequest: true, examinedRetentionDays: 30 }, allowStored: false });
   });
 
+  it('R-GENERIC-031 a remote without package names has the mode alone, said of paths, and its change reads no summary', async () => {
+    const r = await open({ stored: { mode: 'allExceptBlocked', examineOnRequest: false, examinedRetentionDays: 30 }, canChange: true, byPath: true });
+    expect(r.root.querySelector('#delivery-days')).toBeNull();
+    expect(text(r.root)).not.toContain('Fetch for examination when someone asks');
+    expect(text(r.root)).toContain('Every file is fetched and delivered unless a rule blocks its path.');
+    const save = vi.spyOn(r.fixture.componentInstance.save, 'emit');
+    await changeMode(r, 1);
+    const d = dialog();
+    expect(text(d)).toContain('a file is fetched and delivered only where a rule allows its path');
+    expect(r.rules.calls).not.toContain('summary');
+    button(d, 'Change the mode').click();
+    await settle(r.fixture);
+    expect(save.mock.calls.at(-1)?.[0]).toEqual({ settings: { mode: 'onlyAllowed', examinedRetentionDays: 30 }, allowStored: false });
+  });
+
   it('R-CUR-020 a day count outside 1 to 365 says so and does not save; a reader without the right reads the values', async () => {
     const { root, fixture } = await open({ stored: { mode: 'onlyAllowed', examineOnRequest: false, examinedRetentionDays: 10 }, canChange: true });
     const days = root.querySelector<HTMLInputElement>('#delivery-days')!;
@@ -191,5 +206,23 @@ describe('The settings section Delivery of a remote repository', () => {
     await waitUntil(r.fixture, () => repos.patches.length === 1, 'the mode to be saved');
     expect(patchesAtAllow).toEqual([0]);
     expect(repos.patches[0]!.patch).toEqual({ remote: { delivery: { mode: 'onlyAllowed', examineOnRequest: true, examinedRetentionDays: 30 } } });
+  });
+
+  it('R-GENERIC-031 the settings page of a generic remote has Delivery without the examination and no section of the syncs', async () => {
+    const repo = { key: 'files-remote', project: 'web', class: 'remote', format: 'generic', remote: { url: 'https://github.com/', mode: 'pullThrough', privateAddresses: false } } as unknown as Repository;
+    const r = await renderScreen(RepositoryDetail, {
+      inputs: { project: 'web', key: 'files-remote' },
+      setup: async (get) => {
+        const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+        fake.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT];
+        fake.repositories.push(repo);
+        await get(Router).navigateByUrl('/projects/web/repositories/files-remote/settings#delivery');
+      },
+    });
+    await settle(r.fixture);
+    const section = r.root.querySelector<HTMLElement>('quader-repository-delivery')!;
+    expect(section).not.toBeNull();
+    expect(section.querySelector('#delivery-days')).toBeNull();
+    expect(r.root.querySelector('quader-repository-syncs')).toBeNull();
   });
 });

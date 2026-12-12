@@ -51,6 +51,7 @@ function guideTitles(): Readonly<Record<string, string>> {
     'generic.install': $localize`:@@guide.title.generic.install:Download files`,
     'generic.wget.install': $localize`:@@guide.title.generic.wget.install:Download files`,
     'generic.powershell.install': $localize`:@@guide.title.generic.powershell.install:Download files`,
+    'generic.virtual.publish': $localize`:@@guide.title.generic.virtual.publish:Upload through the virtual repository`,
     'generic.publish': $localize`:@@guide.title.generic.publish:Upload files`,
     'generic.wget.publish': $localize`:@@guide.title.generic.wget.publish:Upload files`,
     'generic.powershell.publish': $localize`:@@guide.title.generic.powershell.publish:Upload files`,

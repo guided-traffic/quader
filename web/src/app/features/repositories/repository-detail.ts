@@ -71,7 +71,7 @@ import { RepositoryVisibilityBlock, VisibilityChange } from './repository-visibi
 import { DistributionMark, distributingBastions } from '../../shared/ui/distribution-mark';
 import { SETTINGS_SECTIONS, SettingsSection, rebaseForm, sectionMembers, sectionPatch, withSection } from './settings-sections';
 import { SettingSchema, errorTarget, settingNodes } from './settings-schema';
-import { upstreamDefaultsOf } from './upstream-model';
+import { upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
 import { ShadowingConfirm } from './shadowing-dialog';
@@ -1151,6 +1151,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
 
   /** The section on a remote repository but a system repository, whose rules are the product's (R-REPO-070). */
   protected readonly deliveryShown = computed(() => this.upstreamSection() && !this.systemRepository());
+  /** A remote of a format without package names: its delivery is decided on paths and keeps no sync (Q-REPO-545). */
+  protected readonly byPath = computed(() => withoutPackageNames(this.format()));
   protected readonly deliverySaving = signal(false);
   protected readonly deliveryFailure = signal<ApiError | null>(null);
 

@@ -36,6 +36,10 @@ export function deliveryOf(stored: Partial<DeliverySettings> | undefined | null)
  * **Upstream**, which a link opens. The address's fragment `#delivery` (the tab's **Change**) opens the section. A caller who may not
  * change the configuration reads the values. A change of the mode first opens the dialog of R-CUR-025, which says what follows and,
  * towards **Only what is allowed**, offers to allow the stored packages the mode decides.
+ *
+ * A remote of a format without package names (`byPath`, the generic format) decides a file by its path and examines no request
+ * (Q-REPO-545): the section holds the mode alone and saves it alone, since the server answers `422` to a change of either examination
+ * setting (formats/generic.md R-GENERIC-009).
  */
 @Component({
   selector: 'quader-repository-delivery',
@@ -67,6 +71,7 @@ export function deliveryOf(stored: Partial<DeliverySettings> | undefined | null)
         <p class="rules-link">
           <a [routerLink]="upstreamLink()" i18n="@@delivery.rules-link">The rules are set on the tab Upstream</a>
         </p>
+        @if (!byPath()) {
         <fieldset class="plain examination" [disabled]="!canChange() || saving()">
           <quader-checkbox [checked]="examine()" [disabled]="!canChange() || saving()" [help]="examineHelp" [about]="examineName" (checkedChange)="examine.set($event)">
             <ng-container i18n="@@delivery.examine">Fetch for examination when someone asks</ng-container>
@@ -92,9 +97,10 @@ export function deliveryOf(stored: Partial<DeliverySettings> | undefined | null)
             }
           </div>
         </fieldset>
+        }
         @if (canChange()) {
           <div class="actions">
-            <button class="btn btn-confirm" type="submit" [disabled]="!dirty() || saving() || !!daysError()" [quaderBusy]="saving()">
+            <button class="btn btn-confirm" type="submit" [disabled]="!dirty() || saving() || (!byPath() && !!daysError())" [quaderBusy]="saving()">
               <ng-container i18n="@@repo.settings.save">Save changes</ng-container>
               <span class="visually-hidden" i18n="@@delivery.save-for"> (delivery)</span>
             </button>
@@ -183,6 +189,8 @@ export class RepositoryDeliverySection {
   readonly canChange = input(false);
   readonly saving = input(false);
   readonly failure = input<ApiError | null>(null);
+  /** A remote of a format without package names: the mode alone, decided on a file's path (Q-REPO-545). */
+  readonly byPath = input(false);
   readonly save = output<DeliverySave>();
 
   protected readonly modes: readonly DeliveryMode[] = ['allExceptBlocked', 'onlyAllowed'];
@@ -204,6 +212,7 @@ export class RepositoryDeliverySection {
   });
   protected readonly dirty = computed(() => {
     const c = this.current();
+    if (this.byPath()) return this.mode() !== c.mode;
     return this.mode() !== c.mode || this.examine() !== c.examineOnRequest || this.daysValue() !== c.examinedRetentionDays;
   });
   protected readonly otherError = computed(() => this.failure());
@@ -225,6 +234,11 @@ export class RepositoryDeliverySection {
   }
 
   protected sentence(m: DeliveryMode): string {
+    if (this.byPath()) {
+      return m === 'onlyAllowed'
+        ? $localize`:@@delivery.mode.only-allowed.hint-files:Nothing is fetched or delivered unless a rule allows its path.`
+        : $localize`:@@delivery.mode.all-except-blocked.hint-files:Every file is fetched and delivered unless a rule blocks its path. This is the default.`;
+    }
     return m === 'onlyAllowed'
       ? $localize`:@@delivery.mode.only-allowed.hint:Nothing is delivered unless a rule allows it. Readers ask for what they need, and those who manage the repository decide.`
       : $localize`:@@delivery.mode.all-except-blocked.hint:Every package and version is delivered unless a rule blocks it. This is the default.`;
@@ -239,12 +253,15 @@ export class RepositoryDeliverySection {
 
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
-    if (!this.dirty() || this.saving() || this.daysError()) return;
-    const settings: DeliverySettings = { mode: this.mode(), examineOnRequest: this.examine(), examinedRetentionDays: this.daysValue() };
+    if (!this.dirty() || this.saving() || (!this.byPath() && this.daysError())) return;
+    // A format without package names keeps the stored retention, the one value the server takes for it (Q-REPO-545).
+    const settings: DeliverySettings = this.byPath()
+      ? { mode: this.mode(), examinedRetentionDays: this.current().examinedRetentionDays }
+      : { mode: this.mode(), examineOnRequest: this.examine(), examinedRetentionDays: this.daysValue() };
     let allowStored = false;
     if (settings.mode !== this.current().mode) {
       const ref = this.dialog.open<DeliveryModeDialog, DeliveryModeData, DeliveryModeChoice>(DeliveryModeDialog, {
-        data: { repository: `${this.project()}/${this.repositoryKey()}`, to: this.mode() },
+        data: { repository: `${this.project()}/${this.repositoryKey()}`, to: this.mode(), paths: this.byPath() },
         width: '36rem',
       });
       const choice = await firstValueFrom(ref.closed);

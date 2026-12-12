@@ -59,6 +59,11 @@ export interface RepoSeed {
   readonly visibility?: { readonly artifacts: 'private' | 'internal' | 'public'; readonly wiki: 'private' | 'internal' | 'public' };
   /** The member `unlisted` of a generic repository (R-GENERIC-018). Set on an existing repository too. */
   readonly unlisted?: boolean;
+  /**
+   * `remote.privateAddresses` of a generic remote (formats/generic.md R-GENERIC-033): on for a remote whose upstream is this
+   * installation, whose address is a loopback one.
+   */
+  readonly privateAddresses?: boolean;
 }
 
 export const projects = [
@@ -109,6 +114,18 @@ export const remoteImageDescription =
   "It runs on amd64 and arm64, from a developer's laptop to the nodes of every Kubernetes cluster, and needs no privileges beyond " +
   'reading /proc and /etc. Small, fast and quiet, the agent keeps the inventory of more than 4,000 hosts current.';
 
+/**
+ * The generic remote and virtual repository of the main project (formats/generic.md R-GENERIC-031): the remote caches the public
+ * downloads of the platform team through this installation's address, and the seed fetches three files of one folder through it; the
+ * virtual one puts a generic local, an npm local and the remote behind one address.
+ */
+export const genericClasses = {
+  remote: 'downloads-cache',
+  virtual: 'files',
+  folder: 'agent/1.9.0',
+  fetched: ['agent-linux-amd64.tar.gz', 'agent-linux-arm64.tar.gz', 'SHA256SUMS'],
+} as const;
+
 /** The public unlisted generic repository of the platform team and a file in it (R-GENERIC-018). */
 export const unlistedFiles = { repo: 'partner-drops', file: 'acme/2026-12/handover-7f3c9e2a/portal-export.zip' } as const;
 
@@ -147,6 +164,19 @@ export const repositories: readonly RepoSeed[] = [
   },
   // Empty: the empty states of a repository.
   { project: mainProject, key: 'scratch', format: 'generic', class: 'local' },
+  // A generic remote and a generic virtual repository (formats/generic.md R-GENERIC-031): the remote's upstream is the public downloads
+  // of the platform team on this installation, so that it fetches without the internet.
+  {
+    project: mainProject,
+    key: genericClasses.remote,
+    format: 'generic',
+    class: 'remote',
+    description: 'The release downloads of the platform team, cached.',
+    url: `${edge}/files/platform/downloads/`,
+    privateAddresses: true,
+    downloadOnProbe: false,
+  },
+  { project: mainProject, key: genericClasses.virtual, format: 'generic', class: 'virtual', members: ['assets', 'npm-internal', genericClasses.remote] },
   { project: otherProject, key: 'base-images', format: 'oci', class: 'local', description: 'Hardened base images.' },
   { project: otherProject, key: 'docker-hub-remote', format: 'oci', class: 'remote', description: 'Docker Hub, cached.' },
   // The last member is a public registry Quader offers, not switched on: the member editor shows it as a placeholder (R-UI-189).
@@ -518,6 +548,7 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
     if (r.class === 'remote' && r.url) body['remote'] = { url: r.url };
     if (r.class === 'remote' && r.allowSections) body['remote'] = { ...(body['remote'] as object), delivery: { mode: 'onlyAllowed' } };
     if (r.class === 'remote' && r.downloadOnProbe !== undefined) body['remote'] = { ...(body['remote'] as object), downloadOnProbe: r.downloadOnProbe };
+    if (r.class === 'remote' && r.privateAddresses !== undefined) body['remote'] = { ...(body['remote'] as object), privateAddresses: r.privateAddresses };
     if (publicRemotes.includes(r)) body['remote'] = { ...(body['remote'] as object | undefined), availability: { mode: 'offline' } };
     if (r.vulnerabilities) body['vulnerabilities'] = r.vulnerabilities;
     if (r.unlisted) body['unlisted'] = true;
@@ -844,6 +875,11 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
       }),
     );
     await expectStatus(res, [200, 201], `upload ${f.repo}/${f.path}`);
+  }
+  // Three files of one folder through the generic remote, which stores them (formats/generic.md R-GENERIC-031).
+  for (const file of genericClasses.fetched) {
+    const url = `/files/${mainProject}/${genericClasses.remote}/${genericClasses.folder}/${file}`;
+    await expectStatus(await patient(() => ctx.get(url, { headers: auth })), [200], `${file} through ${genericClasses.remote}`);
   }
   for (const f of genericFolders) {
     // An empty body with a trailing slash creates the folder; an existing one answers 200 (R-API-025).

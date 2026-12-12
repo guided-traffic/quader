@@ -1,7 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { Component, computed, input, model, output, signal } from '@angular/core';
-import { RepositorySummary } from '../../api/repositories-api';
+import { FormatDescriptor, RepositorySummary } from '../../api/repositories-api';
 import { upstreamKeyOf } from '../../core/upstream-project';
+import { FormatIconView } from '../../shared/format-icon';
 import { placeholderSentence, privateMemberSentence, stateBadge } from '../upstream/upstream-words';
 import { WellKnownCandidate, memberState } from './well-known-members';
 
@@ -22,15 +24,37 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
  * the project's repositories, **Upstream registries**, each by its display name and `upstream/<key>`, with its state where it is
  * not active; a retired one is not offered. A member that is not active keeps its place in the member list with its state's
  * badge and one sentence (Q-UI-833); an active private one says that the virtual repository's readers do not read through it.
+ *
+ * `formats` is the catalog where the virtual repository takes members of every format (a format whose protocol is the files path, the
+ * generic format, Q-UI-2010): every repository is marked by its format's icon and name beside its class, and one search field above
+ * the available repositories narrows them by key or format. Null for a virtual repository of one format, whose list is that format's.
  */
 @Component({
   selector: 'quader-member-picker',
-  imports: [Listbox, Option],
+  imports: [FormatIconView, Listbox, NgTemplateOutlet, Option],
   host: { '(keydown)': 'onMemberKey($event)' },
   template: `
     <div class="lists">
       <div class="list">
         <h3 [id]="ids.available" i18n="@@virtual.available">Available repositories</h3>
+        @if (formats()) {
+          <div class="filter">
+            <input
+              class="text-input"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              data-testid="vm-filter"
+              i18n-aria-label="@@virtual.filter"
+              aria-label="Filter repositories by key or format"
+              i18n-placeholder="@@virtual.filter-placeholder"
+              placeholder="Filter by key or format"
+              [value]="query()"
+              (input)="query.set($any($event.target).value)"
+            />
+            <span class="material-icons" aria-hidden="true">search</span>
+          </div>
+        }
         <div
           ngListbox
           class="listbox"
@@ -44,12 +68,18 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
           @for (s of available(); track s.key) {
             <div ngOption class="option" [value]="s.key" [label]="s.key">
               <span class="member-key" translate="no">{{ s.key }}</span>&ngsp;
-              <span class="class-tag">{{ classText(s.key) }}</span>
+              <ng-container *ngTemplateOutlet="tag; context: { $implicit: s.key }" />
             </div>
           }
         </div>
         @if (available().length === 0) {
-          <p class="hint" i18n="@@virtual.available-empty">No other local or remote repository of this project and format is left to add.</p>
+          @if (query().trim() !== '') {
+            <p class="hint" i18n="@@virtual.available-filtered">No repository matches the filter.</p>
+          } @else if (formats()) {
+            <p class="hint" i18n="@@virtual.available-empty-any">No other local or remote repository of this project is left to add.</p>
+          } @else {
+            <p class="hint" i18n="@@virtual.available-empty">No other local or remote repository of this project and format is left to add.</p>
+          }
         }
         @if (availableWellKnown().length > 0) {
           <h3 [id]="ids.wellKnown" class="group-heading" i18n="@@wellknown.picker.heading">Upstream registries</h3>
@@ -69,6 +99,9 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
                   <span translate="no">{{ c.displayName }}</span>
                   <span class="secondary" translate="no">{{ c.name }}</span>
                 </span>
+                @if (formats() && c.format; as f) {
+                  <span class="class-tag"><quader-format-icon [format]="f" /><span translate="no">{{ formatName(f) }}</span></span>
+                }
                 @if (c.state; as state) {
                   <span class="badge warn"><span class="material-icons" aria-hidden="true">warning</span>{{ badge(state) }}</span>
                 }
@@ -103,7 +136,7 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
             <div ngOption class="option" [value]="key" [label]="key" [attr.aria-invalid]="errorAt()(i) ? 'true' : null">
               <span class="position">{{ i + 1 }}.</span>&ngsp;
               <span class="member-key" translate="no">{{ key }}</span>&ngsp;
-              <span class="class-tag">{{ classText(key) }}</span>
+              <ng-container *ngTemplateOutlet="tag; context: { $implicit: key }" />
               <!-- A placeholder keeps its place: its state and why the virtual repository skips it (Q-UI-833). -->
               @if (stateOf(key); as state) {
                 <span class="member-note" data-testid="vm-placeholder">
@@ -129,6 +162,16 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
     </div>
 
     <p class="visually-hidden" role="status" aria-live="polite" data-testid="vm-live">{{ announcement() }}</p>
+
+    <!-- A repository's class, and where it takes every format, its format's icon and name before it (Q-UI-2010). -->
+    <ng-template #tag let-key>
+      <span class="class-tag">
+        @if (formats() && formatOf(key); as f) {
+          <quader-format-icon [format]="f" /><span translate="no">{{ formatName(f) }}</span><span aria-hidden="true">·</span>
+        }
+        {{ classText(key) }}
+      </span>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -184,8 +227,30 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
       color: var(--quader-text-muted);
     }
     .class-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--quader-space-1);
       color: var(--quader-text-muted);
       font: var(--quader-type-body-small);
+      white-space: nowrap;
+    }
+    .filter {
+      position: relative;
+      margin-block-end: var(--quader-space-2);
+
+      .text-input {
+        inline-size: 100%;
+        padding-inline-start: 2rem;
+      }
+      .material-icons {
+        position: absolute;
+        inset-block-start: 50%;
+        inset-inline-start: var(--quader-space-2);
+        transform: translateY(-50%);
+        color: var(--quader-text-muted);
+        font-size: 1.25rem;
+        pointer-events: none;
+      }
     }
     .buttons {
       display: flex;
@@ -244,6 +309,8 @@ export class MemberPicker {
   readonly errorAt = input<(index: number) => string | null>(() => null);
   /** What the member list says while it is empty. */
   readonly emptyText = input($localize`:@@virtual.selected-empty:The repository has no member. Every request for a package answers not found.`);
+  /** The catalog, where the virtual repository takes members of every format (Q-UI-2010); null for one of a single format. */
+  readonly formats = input<readonly FormatDescriptor[] | null>(null);
   /** What the screen adds to the announcement of a removal (the deployment target it clears), asked before the member goes. */
   readonly removalNote = input<(key: string) => string>(() => '');
   /** A member was removed; the screen clears what named it. */
@@ -272,18 +339,39 @@ export class MemberPicker {
 
   private readonly byKey = computed(() => new Map(this.pool().map((s) => [s.key, s] as const)));
 
+  /** The search field's text, which narrows the available repositories by key or format name (Q-UI-2010). */
+  protected readonly query = signal('');
+
   protected readonly available = computed<readonly RepositorySummary[]>(() => {
     const taken = new Set(this.members());
+    const q = this.query().trim().toLowerCase();
     return this.pool()
       .filter((s) => !taken.has(s.key))
+      .filter((s) => q === '' || s.key.toLowerCase().includes(q) || this.formatName(s.format).toLowerCase().includes(q))
       .sort((a, b) => a.key.localeCompare(b.key));
   });
 
   /** The well-known repositories that are not members yet and still offered, in catalog order (Q-UI-832). */
   protected readonly availableWellKnown = computed<readonly WellKnownCandidate[]>(() => {
     const taken = new Set(this.members());
-    return (this.wellKnown() ?? []).filter((c) => c.state !== 'retired' && !taken.has(c.name));
+    const q = this.query().trim().toLowerCase();
+    return (this.wellKnown() ?? []).filter(
+      (c) =>
+        c.state !== 'retired' &&
+        !taken.has(c.name) &&
+        (q === '' || [c.name, c.displayName, this.formatName(c.format ?? '')].some((t) => t.toLowerCase().includes(q))),
+    );
   });
+
+  /** The format of a repository the picker knows: a key of the pool, or a well-known repository. */
+  formatOf(key: string): string | null {
+    return this.byKey().get(key)?.format ?? (this.wellKnown() ?? []).find((c) => c.name === key)?.format ?? null;
+  }
+
+  /** A format's name as the catalog gives it (R-UI-272); its key where the catalog does not know it. */
+  protected formatName(format: string): string {
+    return (this.formats() ?? []).find((f) => f.name === format)?.displayName ?? format;
+  }
 
   protected readonly badge = stateBadge;
   protected readonly sentence = placeholderSentence;

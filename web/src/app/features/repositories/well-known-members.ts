@@ -16,6 +16,8 @@ export interface WellKnownCandidate {
   readonly displayName: string;
   readonly state: MemberState | null;
   readonly level: VisibilityLevel | null;
+  /** Its format, which a member picker of every format shows (Q-UI-2010). */
+  readonly format?: string;
 }
 
 /**
@@ -44,7 +46,7 @@ export class WellKnownMembers {
       try {
         return (await this.upstream.list())
           .filter((r) => r.kind === 'preset' && r.format === format.name)
-          .map((r) => ({ name: r.name, displayName: r.displayName, state: shown(r.state), level: r.visibility }));
+          .map((r) => ({ name: r.name, displayName: r.displayName, state: shown(r.state), level: r.visibility, format: format.name }));
       } catch {
         // The other reads below.
       }
@@ -56,6 +58,7 @@ export class WellKnownMembers {
           displayName: r.displayName,
           state: shown(r.state),
           level: r.visibility,
+          format: format.name,
         }));
       } catch {
         // The presets below are what is offered; the state stays unknown.
@@ -71,8 +74,34 @@ export class WellKnownMembers {
         displayName: p.displayName,
         state: s?.disabled ? 'off' : null,
         level: s?.visibility.artifacts ?? null,
+        format: format.name,
       };
     });
+  }
+
+  /**
+   * The well-known repositories of every format of the catalog with the class remote, in the catalog's order: the group of a member
+   * picker of a virtual repository that takes members of every format (formats/generic.md R-GENERIC-010, Q-UI-2010).
+   */
+  async ofEvery(
+    formats: readonly FormatDescriptor[],
+    readable: readonly RepositorySummary[],
+    writes: boolean,
+  ): Promise<readonly WellKnownCandidate[]> {
+    const offered = formats.filter((f) => !f.systemOnly && f.classes.includes('remote') && f.upstreamPresets.length > 0);
+    if (this.session.has('repositories:read-config')) {
+      // One read of the admin area's list serves every format.
+      try {
+        const names = new Set(offered.map((f) => f.name));
+        return (await this.upstream.list())
+          .filter((r) => r.kind === 'preset' && names.has(r.format))
+          .map((r) => ({ name: r.name, displayName: r.displayName, state: shown(r.state), level: r.visibility, format: r.format }));
+      } catch {
+        // Each format's reads below.
+      }
+    }
+    const lists = await Promise.all(offered.map((f) => this.of(f, readable, writes)));
+    return lists.flatMap((l) => l ?? []);
   }
 
   /** The formats of the catalog, for a screen that has only a repository's format name. */

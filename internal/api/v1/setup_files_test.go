@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // hostileNames are file names a person can upload to a generic repository and that a shell or PowerShell would read as more than
@@ -309,5 +310,61 @@ func TestR_GENERIC_017_AFilesPathIsHeldToThePathRules(t *testing.T) {
 	// A literal "%" is a character of the name, not an escape.
 	if got := fileSetup(t, "curl", "a%2Fb", "")["curl.install"].Content; !strings.Contains(got, `/files/it/files/a%252Fb"`) || !strings.Contains(got, "--output 'a%2Fb' ") {
 		t.Errorf("%q", got)
+	}
+}
+
+// TestR_GENERIC_031_TheClientSetupPerClass: curl's setup of a generic remote repository installs and has no publish snippet; a generic
+// virtual repository has one only with a deploy target the caller may deploy to, and names that target; a local repository has one.
+func TestR_GENERIC_031_TheClientSetupPerClass(t *testing.T) {
+	target := repository.Repository{Name: qr("files"), Class: repository.Local, Format: "generic"}
+	remote := repository.Repository{Name: qr("files-remote"), Class: repository.Remote, Format: "generic"}
+	npm := repository.Repository{Name: qr("npm-local"), Class: repository.Local, Format: "npm"}
+	setup := func(deploy bool, key string) gen.ClientSetup {
+		t.Helper()
+		h := setupServerWith(t, "https://quader.example.com", deploy, authed, func(s *PackageServices) {
+			repos := s.Reader.(packagesReader).repos
+			repos["files-remote"] = remote
+			repos["files-all"] = repository.Assemble(repository.Repository{Name: qr("files-all"), Class: repository.Virtual, Format: "generic"},
+				[]repository.Repository{target, npm, remote}, &target, 0)
+			repos["files-readonly"] = repository.Assemble(repository.Repository{Name: qr("files-readonly"), Class: repository.Virtual, Format: "generic"},
+				[]repository.Repository{target, remote}, nil, 0)
+		})
+		w := get(h, "/api/v1/projects/it/repositories/"+key+"/client-setup?client=curl&credentials=none")
+		var out gen.ClientSetup
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 200 {
+			t.Fatalf("%s: %d %s", key, w.Code, w.Body.String())
+		}
+		return out
+	}
+	sections := func(s gen.ClientSetup) map[string]bool {
+		out := map[string]bool{}
+		for _, sn := range s.Snippets {
+			out[string(sn.Tab)] = true
+		}
+		return out
+	}
+	for _, c := range []struct {
+		key     string
+		deploy  bool
+		publish bool
+		target  string
+	}{
+		{"files", true, true, "it/files"},
+		{"files-remote", true, false, ""},
+		{"files-all", true, true, "it/files"},
+		{"files-all", false, false, ""},
+		{"files-readonly", true, false, ""},
+	} {
+		out := setup(c.deploy, c.key)
+		got := sections(out)
+		if !got["install"] || !got["configure"] || got["publish"] != c.publish {
+			t.Errorf("%s, deploy %v: sections %v, want publish %v", c.key, c.deploy, got, c.publish)
+		}
+		if name := strOf(out.PublishTarget); name != c.target {
+			t.Errorf("%s, deploy %v: publish target %q, want %q", c.key, c.deploy, name, c.target)
+		}
+		if want := "https://quader.example.com/files/it/" + c.key + "/"; out.RegistryUrl != want {
+			t.Errorf("%s: registry %s", c.key, out.RegistryUrl)
+		}
 	}
 }

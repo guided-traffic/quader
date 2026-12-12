@@ -52,15 +52,30 @@ func renderGuide(t *testing.T, d formats.GuideData) map[string]string {
 	return out
 }
 
-// everyRendering is the guide for every reader, endpoint kind and publish target.
+// classes are the classes of the format, each with the repository its guide names.
+var classes = []struct {
+	class formats.Class
+	repo  string
+}{{formats.Local, "generic-local"}, {formats.Remote, "generic-remote"}, {formats.Virtual, "generic-all"}}
+
+// classData is guideData of a repository of the class.
+func classData(class formats.Class, repo string, anonymous, rules bool, target string) formats.GuideData {
+	d := guideData(anonymous, rules, target)
+	d.Class, d.Repository = class, repo
+	return d
+}
+
+// everyRendering is the guide for every class, reader, endpoint kind and publish target.
 func everyRendering(t *testing.T) map[string]string {
 	t.Helper()
 	all := map[string]string{}
-	for _, anonymous := range []bool{false, true} {
-		for _, rules := range []bool{false, true} {
-			for _, target := range []string{"", "generic-local"} {
-				for id, text := range renderGuide(t, guideData(anonymous, rules, target)) {
-					all[fmt.Sprintf("%s anonymous=%v rules=%v target=%q", id, anonymous, rules, target)] = text
+	for _, c := range classes {
+		for _, anonymous := range []bool{false, true} {
+			for _, rules := range []bool{false, true} {
+				for _, target := range []string{"", "generic-local"} {
+					for id, text := range renderGuide(t, classData(c.class, c.repo, anonymous, rules, target)) {
+						all[fmt.Sprintf("%s class=%s anonymous=%v rules=%v target=%q", id, c.class, anonymous, rules, target)] = text
+					}
 				}
 			}
 		}
@@ -174,29 +189,81 @@ var troubleshootingRow = regexp.MustCompile("(?m)^\\| (\\d{3}) \\| `([a-z_]+)` \
 
 // TestR_GENERIC_016_TheTroubleshootingCodesAreQuaders: every row of the
 // troubleshooting table names a code of the problem catalog, under the status quader
-// answers it with, and the table covers the statuses /files/ answers.
+// answers it with, and the table covers the statuses /files/ answers, for every class.
 func TestR_GENERIC_016_TheTroubleshootingCodesAreQuaders(t *testing.T) {
-	text := renderGuide(t, guideData(false, false, "generic-local"))["generic.troubleshooting"]
-	rows := troubleshootingRow.FindAllStringSubmatch(text, -1)
-	if len(rows) < 25 {
-		t.Fatalf("the table has %d rows:\n%s", len(rows), text)
-	}
-	statuses := map[int]bool{}
-	for _, row := range rows {
-		status, _ := strconv.Atoi(row[1])
-		statuses[status] = true
-		info, ok := errs.Lookup(row[2])
-		if !ok {
-			t.Errorf("%s: no such code in internal/errs", row[2])
-			continue
+	for _, c := range classes {
+		text := renderGuide(t, classData(c.class, c.repo, false, false, "generic-local"))["generic.troubleshooting"]
+		rows := troubleshootingRow.FindAllStringSubmatch(text, -1)
+		if len(rows) < 25 {
+			t.Fatalf("%s: the table has %d rows:\n%s", c.class, len(rows), text)
 		}
-		if got := errs.E(info.Kind, info.Code, "").Status(); got != status {
-			t.Errorf("%s is listed under %d and answers %d", row[2], status, got)
+		statuses := map[int]bool{}
+		for _, row := range rows {
+			status, _ := strconv.Atoi(row[1])
+			statuses[status] = true
+			info, ok := errs.Lookup(row[2])
+			if !ok {
+				t.Errorf("%s: %s: no such code in internal/errs", c.class, row[2])
+				continue
+			}
+			if got := errs.E(info.Kind, info.Code, "").Status(); got != status {
+				t.Errorf("%s: %s is listed under %d and answers %d", c.class, row[2], status, got)
+			}
+		}
+		for _, s := range []int{400, 401, 403, 404, 405, 409, 412, 413, 416, 429, 503} {
+			if !statuses[s] {
+				t.Errorf("%s: the table has no row for %d", c.class, s)
+			}
 		}
 	}
-	for _, s := range []int{400, 401, 403, 404, 405, 409, 412, 413, 416, 429, 503} {
-		if !statuses[s] {
-			t.Errorf("the table has no row for %d", s)
+}
+
+// TestR_GENERIC_031_TheGuidePerClass: a remote's troubleshooting names the codes of its upstream and no upload section, a virtual
+// repository's names the refusal of an upload without a deploy target and the target it uploads to, and a local repository's names
+// neither.
+func TestR_GENERIC_031_TheGuidePerClass(t *testing.T) {
+	codes := func(g map[string]string) string {
+		var out []string
+		for _, row := range troubleshootingRow.FindAllStringSubmatch(g["generic.troubleshooting"], -1) {
+			out = append(out, row[1]+" "+row[2])
+		}
+		return strings.Join(out, ",")
+	}
+	local := renderGuide(t, classData(formats.Local, "generic-local", false, false, "generic-local"))
+	remote := renderGuide(t, classData(formats.Remote, "generic-remote", false, false, ""))
+	virtual := renderGuide(t, classData(formats.Virtual, "generic-all", false, false, "generic-local"))
+	readOnly := renderGuide(t, classData(formats.Virtual, "generic-all", false, false, ""))
+	upstream := []string{"403 not_allowed_in_repository", "502 upstream_content_type_blocked", "502 upstream_item_too_large", "503 upstream_assumed_offline"}
+	for _, want := range upstream {
+		if !strings.Contains(codes(remote), want) || strings.Contains(codes(local), want) || strings.Contains(codes(virtual), want) {
+			t.Errorf("%s: remote %v, local %v, virtual %v", want, strings.Contains(codes(remote), want), strings.Contains(codes(local), want), strings.Contains(codes(virtual), want))
+		}
+	}
+	if !strings.Contains(codes(virtual), "405 no_deploy_target") || strings.Contains(codes(local), "no_deploy_target") || strings.Contains(codes(remote), "no_deploy_target") {
+		t.Errorf("405 no_deploy_target: virtual %q, local %q, remote %q", codes(virtual), codes(local), codes(remote))
+	}
+	for _, id := range []string{"generic.publish", "generic.wget.publish", "generic.powershell.publish", "generic.virtual.publish", "generic.maintain"} {
+		if _, ok := remote[id]; ok {
+			t.Errorf("a remote's guide has %s", id)
+		}
+	}
+	if got := virtual["generic.virtual.publish"]; !strings.Contains(got, "deploy target, `generic-local`") || !strings.Contains(virtual["generic.publish"], "--upload-file") {
+		t.Errorf("a virtual repository with a target: %q", got)
+	}
+	if got := readOnly["generic.virtual.publish"]; !strings.Contains(got, "You cannot upload through `generic-all`") || strings.TrimSpace(readOnly["generic.publish"]) != "" {
+		t.Errorf("a virtual repository without a target: %q, %q", got, readOnly["generic.publish"])
+	}
+	if _, ok := local["generic.virtual.publish"]; ok {
+		t.Error("a local repository's guide has the virtual repository's upload")
+	}
+	for _, want := range []string{"first time someone asks for it", "delete the stored file and the next download fetches it again"} {
+		if !strings.Contains(remote["generic.remote.what"], want) {
+			t.Errorf("the remote's section misses %q", want)
+		}
+	}
+	for _, want := range []string{"`Quader-Resolved-From`", "gives its stored files only"} {
+		if !strings.Contains(virtual["generic.virtual.what"], want) {
+			t.Errorf("the virtual repository's section misses %q", want)
 		}
 	}
 }

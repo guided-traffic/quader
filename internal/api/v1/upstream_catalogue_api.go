@@ -111,7 +111,7 @@ func (s *Server) GetUpstreamCatalogue(w http.ResponseWriter, r *http.Request, pr
 	c, err := s.catalogueSetup(r, projectKey, repoKey)
 	var caps discover.CatalogueCaps
 	if err == nil {
-		caps, err = s.o.UpstreamCatalogue.Engine.Caps(c.ctx, c.t)
+		caps, err = s.catalogueCaps(c)
 	}
 	var counts queue.Counts
 	if err == nil && s.o.UpstreamCatalogue.Queue != nil {
@@ -138,6 +138,19 @@ func (s *Server) GetUpstreamCatalogue(w http.ResponseWriter, r *http.Request, pr
 		"queue":       map[string]int64{"waiting": counts.Waiting, "running": counts.Running, "failed": counts.Failed, "done": counts.Done},
 		"maySetRules": c.manager,
 	})
+}
+
+// noCatalogueLevels is the reason a remote of a format without package names lists no levels (Q-REPO-545).
+const noCatalogueLevels = "The format has no package names: the remote fetches files by their paths and has no catalogue."
+
+// catalogueCaps are the capabilities of the repository's upstream catalogue (R-CUR-007). A remote of a format without package names
+// has no catalogue (repositories-and-proxy.md Q-REPO-545): it searches nothing and lists no levels, and its upstream is not asked, so
+// that the tab Upstream reads its delivery mode and its rules as every remote's does (api-and-ui.md Q-UI-2012, Q-UI-2014).
+func (s *Server) catalogueCaps(c catalogueCall) (discover.CatalogueCaps, error) {
+	if noPackageNames(c.repo.Format) {
+		return discover.CatalogueCaps{Search: discover.SearchNone, LevelsReason: noCatalogueLevels, Sizes: "unknown"}, nil
+	}
+	return s.o.UpstreamCatalogue.Engine.Caps(c.ctx, c.t)
 }
 
 // openRequests counts the repository's open request entries (R-CUR-015).

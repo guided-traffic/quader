@@ -44,6 +44,7 @@ import {
   ciProject,
   privateIssuer,
   genericNotes,
+  genericClasses,
   unlistedFiles,
   terraformModule,
   terraformProvider,
@@ -2644,6 +2645,72 @@ async function* upstreamHint(page: Page): AsyncGenerator<string> {
   await page.unroute('**/upstream-tests');
 }
 
+/**
+ * A new generic remote (formats/generic.md R-GENERIC-031, api-and-ui.md Q-UI-2009): GitHub releases pressed and its URL in the field;
+ * the test of the folder refused with 404, which offers **Try a file**; the test of a file below it accepted (both answered by the route,
+ * so GitHub is not contacted); then Upstream details open with **Reach private addresses**, read-only for an Owner. Nothing is created.
+ */
+async function* genericRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(upstream).toBeVisible();
+  yield 'presets';
+  const github = { peerSubject: 'CN=github.com', notAfter: '2027-02-05T00:00:00Z' };
+  const folder = testAnswer({ verdict: 'upstream_error', probeUrl: 'https://github.com/', credential: 'none', httpStatus: 404, authenticated: null, tls: github });
+  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, folder));
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-testid="upstream-try-file"]')).toBeVisible();
+  yield 'test-folder-refused';
+  await page.unroute('**/upstream-tests');
+  const file = 'cli/cli/releases/download/v2.63.0/gh_2.63.0_linux_amd64.tar.gz';
+  const accepted = testAnswer({ verdict: 'accepted', probeUrl: `https://github.com/${file}`, credential: 'none', httpStatus: 200, authenticated: true, tls: github });
+  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, accepted));
+  await page.locator('#f-remote-test-path').fill(file);
+  const asked = page.waitForRequest('**/upstream-tests');
+  await upstream.getByRole('button', { name: ui('upstream.test.try-file', locale) }).click();
+  await asked;
+  // The hint of the refused folder goes once a file was tested; the field stays for another file.
+  await expect(upstream.locator('[data-testid="upstream-try-file"] p')).toHaveCount(0);
+  yield 'test-file';
+  await page.unroute('**/upstream-tests');
+  const details = upstream.getByRole('button', { name: ui('upstream.details', locale) });
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#f-remote-privateAddresses')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'details';
+}
+
+/**
+ * A new generic virtual repository (formats/generic.md R-GENERIC-031, api-and-ui.md Q-UI-2010): the member picker offers the
+ * repositories of every format, each with its format's icon and name; then narrowed by its search to npm. Nothing is created.
+ */
+async function* genericVirtualForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="virtual"]').check();
+  const available = page.locator('[data-testid="vm-available"] [role="option"]');
+  await expect(available.first()).toBeVisible();
+  yield 'members';
+  await page.locator('[data-testid="vm-filter"]').fill('npm');
+  await expect(available.first()).toContainText('npm');
+  yield 'filtered';
+}
+
+/**
+ * The tab Upstream of a generic remote (api-and-ui.md Q-UI-2012): the mode and the path rules alone; then the rule list with its path
+ * pattern, for who may set rules.
+ */
+async function* genericUpstreamWalk(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="upstream-paths"]')).toBeVisible();
+  yield '';
+  const rules = page.locator('main [data-testid="upstream-rules"]');
+  if ((await rules.count()) === 0) return;
+  await rules.click();
+  await expect(page.locator('.quader-dialog input[name="pattern"]')).toBeVisible();
+  yield 'rules';
+}
+
 /** GitLab's token service as the test names it, with the status of its answer to the login. */
 function gitlabTokenService(httpStatus: number): Schema<'UpstreamTestResult'>['tokenService'] {
   return {
@@ -4421,6 +4488,18 @@ export const screens: readonly Screen[] = [
   { id: 'repository-npm-virtual', path: `${P}/repositories/npm`, kinds: all, de: true, tables: repositoryItems },
   { id: 'repository-long-key', path: `${P}/repositories/${longNpmKey}`, kinds: all },
   { id: 'repository-generic', path: `${P}/repositories/assets`, kinds: all },
+  // The generic remote and virtual repository (formats/generic.md R-GENERIC-031): the remote's stored folder of three files, its tab
+  // Upstream with the mode and the path rules alone (Q-UI-2012), its settings with Delivery without the examination; the virtual one's
+  // merged root and folder, each entry with the member it comes from (Q-UI-2011); the setup of each.
+  { id: 'repository-generic-remote-files', path: `${P}/repositories/${genericClasses.remote}/files/${genericClasses.folder}`, kinds: all, de: ['plain'] },
+  { id: 'repository-generic-remote-upstream', path: `${P}/repositories/${genericClasses.remote}/upstream`, kinds: all, walk: genericUpstreamWalk, de: ['power'] },
+  { id: 'repository-settings-generic-remote', path: `${P}/repositories/${genericClasses.remote}/settings`, kinds: owners, walk: allSections, de: ['admin'] },
+  { id: 'repository-generic-virtual', path: `${P}/repositories/${genericClasses.virtual}`, kinds: all, de: ['plain'] },
+  { id: 'repository-generic-virtual-folder', path: `${P}/repositories/${genericClasses.virtual}/files/${genericClasses.folder}`, kinds: ['plain'] },
+  { id: 'setup-generic-remote', path: `${P}/repositories/${genericClasses.remote}/setup`, kinds: ['plain'] },
+  { id: 'setup-generic-virtual', path: `${P}/repositories/${genericClasses.virtual}/setup`, kinds: ['power'] },
+  { id: 'new-generic-remote', path: `${P}/repositories/new/generic`, kinds: ['power'], walk: genericRemoteForm, de: true },
+  { id: 'new-generic-virtual', path: `${P}/repositories/new/generic`, kinds: ['power'], walk: genericVirtualForm, de: true },
   // The image of twelve images and 26 tags opened (Q-UI-1130): ten rows, the highest version first, its commit tag muted beside it, and
   // the link to all its tags; then the image of six with the signed 1.4.0 (its badge on the row), a main without a version and a tag of
   // 95 characters, in German too.

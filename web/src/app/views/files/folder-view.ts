@@ -87,6 +87,11 @@ export const FILES_PAGE = 200;
               <span class="material-icons entry-icon" aria-hidden="true">{{ icon(c) }}</span>
               <span class="entry-name" translate="no">{{ c.path }}</span>
             </a>
+            <!-- The member of a virtual repository's merged folder an entry comes from, a muted line under its name that leads to
+                 the member's folder (formats/generic.md R-GENERIC-029, api-and-ui.md Q-UI-2011). -->
+            @if (c.resolvedFrom; as member) {
+              <span class="from-member" data-testid="from-member" i18n="@@files.from-member">from <a [routerLink]="memberLink(member)" translate="no">{{ member }}</a></span>
+            }
           </th>
           <td class="num">
             @if (c.kind === 'file') {
@@ -260,6 +265,15 @@ export class FolderView {
 
   protected entryLink(c: Child): string[] {
     return filesCommands(this.repository(), this.fullPath(c).split('/'));
+  }
+
+  /**
+   * The member's folder an entry of a merged folder comes from: `resolvedFrom` names a member of the project `upstream` as
+   * `upstream/<key>` and any other by its key in the virtual repository's project.
+   */
+  protected memberLink(member: string): string[] {
+    const ref = member.includes('/') ? member : `${this.repository().split('/')[0]}/${member}`;
+    return filesCommands(ref, this.path().split('/'));
   }
 
   protected icon(c: Child): string {

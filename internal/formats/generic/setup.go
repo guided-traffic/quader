@@ -49,7 +49,9 @@ const psDownloadRenamed = `Invoke-WebRequest -Uri ` + address + ` -OutFile ` + P
 // argument, visible in the process list or in a shell trace. The header is the one line that holds the token's reference, so
 // credentials=none drops it and leaves a configuration that sends no credential; wget's function takes another shape then
 // (SetupData.Anonymous). Install has two snippets per client: the download of a file under its name, and the line that checks it
-// against its SHA-256. Deleting has no tab of its own (Q-API-160); the guide names it.
+// against its SHA-256. Deleting has no tab of its own (Q-API-160); the guide names it. The snippets serve every class (R-GENERIC-031):
+// the API leaves the publish snippets out where no upload is taken, for a remote repository and for a virtual one without a deploy
+// target the caller may deploy to, and a virtual repository's upload goes to that target.
 func (Format) SetupTemplates() []formats.SetupTemplate {
 	const curlFunction = CurlFunction + `() {
   curl --silent --show-error --config - "$@" <<EOF

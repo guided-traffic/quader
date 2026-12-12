@@ -5,5 +5,5 @@ Without `-ContentType`, Quader stores the type the name of the file says for Mar
 With `-Headers ($QuaderHeaders + @{ 'If-None-Match' = '*' })` an upload to a path that exists answers `412`: a release is uploaded once, and a second run of the job does not replace it.
 
 A file holds at most 10 GiB, unless an administrator set another limit; a larger upload answers `413` `payload_too_large`.
-{{else}}You cannot upload to `{{.Repository}}`: you do not hold the deploy permission on it. Ask whoever manages the repository for the permission, or upload to another repository.
+{{else if ne .Class "virtual"}}You cannot upload to `{{.Repository}}`: you do not hold the deploy permission on it. Ask whoever manages the repository for the permission, or upload to another repository.
 {{end}}{{end}}

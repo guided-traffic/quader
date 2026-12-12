@@ -115,6 +115,8 @@ export const docsShots: readonly DocsShot[] = [
   // which sits below the further hosts and the cache periods, so the picture is taller than the default.
   { id: 'setup-ollama', screen: 'setup-ollama-local', kind: 'power', state: 'bound', region: 'main quader-client-setup' },
   { id: 'new-huggingface', screen: 'new-huggingface-remote', kind: 'power', state: 'upstream-details', region: 'main quader-upstream-settings', height: 940 },
+  // A generic remote's upstream whose folder the test was refused with 404: the result offers to try a file (formats/generic.md R-GENERIC-031).
+  { id: 'new-generic-remote', screen: 'new-generic-remote', kind: 'power', state: 'test-folder-refused', region: 'main quader-upstream-settings' },
   // Its one more: the key rotation of a Terraform repository with a next key that has three versions left to sign. The seed generates
   // the primary key per run, so its fingerprint and key ID are masked.
   {

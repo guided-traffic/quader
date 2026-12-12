@@ -14,8 +14,16 @@
   </p>
 }
 
+@if (byPath()) {
+  <!-- A remote of a format without package names (Q-REPO-545): the mode and the path rules alone, no catalogue, no search, no requests
+       (api-and-ui.md Q-UI-2012). -->
+  @if (caps()) {
+    <p class="hint" data-testid="upstream-paths" i18n="@@upstream.paths">This repository fetches a file by its path the first time someone asks for it. Its rules allow or block paths, such as <span class="with-stop"><code translate="no">nightly/**</code>;</span> the mode decides every other path.</p>
+  }
+} @else {
 <!-- The requests, set apart and first for those who decide; an asker's own entries in the same place (R-CUR-015, R-CUR-018). -->
 <quader-delivery-requests-panel [project]="project()" [format]="format()" [openCount]="caps()?.openRequests ?? null" [revision]="capsStamp()" />
+}
 
 @if (capsState(); as sentence) {
   <p class="banner-warning" role="status" data-testid="upstream-state">
@@ -26,7 +34,9 @@
   <quader-error-notice [error]="f" (retry)="capsFailure.retry()" />
 }
 
-@if (caps(); as c) {
+@if (byPath() && caps()) {
+  <!-- Nothing below the mode and the rules: Q-UI-2012. -->
+} @else if (caps(); as c) {
   <!-- The search where the upstream answers one, or over the index Quader holds (Debian, with Names only); the lookup by exact name
        always, and alone where the upstream has no search, with the sentence that says why (R-CUR-007, R-CUR-018). -->
   <form class="search" role="search" (submit)="search($event)" novalidate>

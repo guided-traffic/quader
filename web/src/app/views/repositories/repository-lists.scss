@@ -113,6 +113,17 @@
   }
 }
 
+// The member an entry of a virtual repository's merged folder comes from (Q-UI-2011): a muted second line, set in from the icon so
+// that it stands under the name.
+.from-member {
+  display: block;
+  padding-inline-start: calc(1.125rem + var(--quader-space-2));
+  color: var(--quader-text-muted);
+  font-size: var(--quader-text-muted-size);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
 .num {
   text-align: end;
   font-variant-numeric: tabular-nums;

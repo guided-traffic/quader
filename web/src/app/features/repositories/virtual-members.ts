@@ -12,6 +12,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { MemberPicker } from './member-picker';
+import { isFilesAddress } from '../../api/refs';
 import { WellKnownMembers, memberState } from './well-known-members';
 import { Busy } from '../../shared/ui/busy';
 import { TimeAgo } from '../../shared/ui/time-ago';
@@ -139,13 +140,27 @@ export class VirtualMembers {
   protected readonly deployTarget = linkedSignal<string | null>(() => this.storedTarget());
 
   protected readonly candidates = resource({ loader: () => this.api.listAll() });
+  private readonly formatsRead = resource({ loader: () => this.api.formats() });
+  /**
+   * The virtual repository takes members of every format: its format's protocol is the files path (the generic format, Q-REPO-543); the
+   * picker then marks each repository by its format (Q-UI-2010). Null while the catalog loads, and for a virtual repository of one format.
+   */
+  protected readonly pickerFormats = computed(() => {
+    const all = valueOf(this.formatsRead);
+    const own = all?.find((f) => f.name === this.repo().format);
+    return all && own && isFilesAddress(own.protocolBasePath) ? all : null;
+  });
   private readonly wellKnownMembers = inject(WellKnownMembers);
   /** The format's well-known repositories, with what the caller learns of their states (Q-UI-840); null while they load. */
   private readonly wellKnownRead = resource({
     params: () =>
-      valueOf(this.candidates) ? { format: this.repo().format, readable: valueOf(this.candidates) ?? [], writes: this.canWrite() } : undefined,
+      valueOf(this.candidates) && valueOf(this.formatsRead)
+        ? { format: this.repo().format, every: this.pickerFormats(), readable: valueOf(this.candidates) ?? [], writes: this.canWrite() }
+        : undefined,
     loader: async ({ params }) =>
-      this.wellKnownMembers.of(await this.wellKnownMembers.format(params.format), params.readable, params.writes),
+      params.every
+        ? this.wellKnownMembers.ofEvery(params.every, params.readable, params.writes)
+        : this.wellKnownMembers.of(await this.wellKnownMembers.format(params.format), params.readable, params.writes),
   });
   protected readonly wellKnown = computed(() => valueOf(this.wellKnownRead) ?? null);
   private readonly ref = computed(() => `${this.repo().project ?? ''}/${this.repo().key}`);
@@ -159,7 +174,7 @@ export class VirtualMembers {
    * The failure of the candidates or of the well-known repositories (R-UI-216): shown where they stand, so a pool that could not be
    * read never reads as "no repository to add", and read again by itself (Q-UI-1196).
    */
-  protected readonly candidatesFailure = failureOf([this.candidates, this.wellKnownRead, this.debState]);
+  protected readonly candidatesFailure = failureOf([this.candidates, this.formatsRead, this.wellKnownRead, this.debState]);
 
   /** The members that take no part, by name (R-UI-189): the section's head names them. */
   protected readonly skipped = computed(() => this.members().filter((k) => memberState(k, this.wellKnown()) !== null));
@@ -172,13 +187,17 @@ export class VirtualMembers {
       : $localize`:@@wellknown.skipped.many:${names.length}:count:\u00a0members take no part: ${list}:names:.`;
   });
 
-  /** The repositories that may be members: same project and format, local or remote, not this one, not being deleted. */
+  /**
+   * The repositories that may be members: same project and format (every format where the format's protocol is the files path), local or
+   * remote, not this one, not being deleted.
+   */
   protected readonly pool = computed<readonly RepositorySummary[]>(() => {
     const r = this.repo();
+    const every = this.pickerFormats() !== null;
     return (valueOf(this.candidates) ?? []).filter(
       (s) =>
         s.project === (r.project ?? '') &&
-        s.format === r.format &&
+        (every || s.format === r.format) &&
         s.class !== 'virtual' &&
         s.key !== r.key &&
         s.lifecycle !== 'deleting',

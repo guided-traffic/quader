@@ -26,6 +26,7 @@
   <form (submit)="submit($event)" novalidate>
     <quader-member-picker
       [pool]="pool()"
+      [formats]="pickerFormats()"
       [wellKnown]="wellKnown()"
       [(members)]="members"
       [canWrite]="canWrite()"

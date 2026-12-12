@@ -12,6 +12,7 @@ import {
   OCI_FORMAT,
   PACKAGE_FORMAT,
   sampleRepositoryDefaults,
+  sampleUpstreamTestResult,
 } from '../../api/testing/fakes-catalog';
 import { button, expectAccessible, renderScreen, settle, steppedClock, storedText, text, type } from '../../testing/screen';
 import { DraftStore } from '../../shared/drafts';
@@ -351,6 +352,73 @@ describe('The creation form of a repository', () => {
     expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['npm public registry', 'true']]);
     await create(r);
     expect(created(r.fake, 'npm-remote').remote).toBeUndefined();
+  });
+
+  it('R-GENERIC-031 a generic remote offers GitHub releases in the field, and a create that changes nothing sends no remote member', async () => {
+    const r = await openForm('generic');
+    stayOnPage();
+    await chooseClass(r, 'remote');
+    expect(text($(r, 'h1'))).toBe('New Generic repository');
+    expect($(r, '#f-remote-url').value).toBe('https://github.com/');
+    const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
+    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['GitHub releases', 'true']]);
+    await create(r);
+    expect(created(r.fake, 'generic-remote').remote).toBeUndefined();
+  });
+
+  it('R-GENERIC-031 a folder the upstream refuses offers Try a file, which tests the named file with path', async () => {
+    const r = await openForm('generic', {
+      setup: (fake) =>
+        (fake.upstreamTestResult = sampleUpstreamTestResult({
+          verdict: 'upstream_error',
+          probeUrl: 'https://github.com/',
+          credential: 'none',
+          httpStatus: 404,
+          authenticated: null,
+        })),
+    });
+    await chooseClass(r, 'remote');
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    // The probe connects as the remote will: private addresses refused until a holder of write-config allows them (R-GENERIC-033).
+    expect(r.fake.upstreamTests).toEqual([{ format: 'generic', remote: { url: 'https://github.com/', extraHosts: [], privateAddresses: false } }]);
+    const tryFile = $(r, '[data-testid="upstream-try-file"]');
+    expect(text(tryFile)).toContain('Name a file below it');
+    type($(r, '#f-remote-test-path'), '/acme/tool/releases/download/v1.2/tool.tar.gz');
+    await settle(r.fixture);
+    button(r.root, 'Try a file').click();
+    await settle(r.fixture);
+    expect(r.fake.upstreamTests[1]).toEqual({
+      format: 'generic',
+      remote: { url: 'https://github.com/', extraHosts: [], privateAddresses: false },
+      path: 'acme/tool/releases/download/v1.2/tool.tar.gz',
+    });
+  });
+
+  it('R-GENERIC-031 the member picker of a generic virtual lists the repositories of every format with their format, and starts read-only', async () => {
+    const r = await openForm('generic', {
+      setup: (fake) =>
+        fake.repositories.push(
+          { key: 'npm-local', project: 'web', class: 'local', format: 'npm' },
+          { key: 'files', project: 'web', class: 'local', format: 'generic' },
+          { key: 'npm-other', project: 'data', class: 'local', format: 'npm' },
+        ),
+    });
+    stayOnPage();
+    await chooseClass(r, 'virtual');
+    const options = () => [...r.root.querySelectorAll<HTMLElement>('[data-testid="vm-available"] [role="option"]')];
+    expect(options().map((o) => text(o))).toEqual(expect.arrayContaining([expect.stringMatching(/^files\b.*Generic/), expect.stringMatching(/^npm-local\b.*npm/)]));
+    expect(options().some((o) => text(o).startsWith('npm-other'))).toBe(false);
+    type($(r, '[data-testid="vm-filter"]'), 'npm');
+    await settle(r.fixture);
+    expect(options().map((o) => text(o).split(' ')[0])).toEqual(['npm-local']);
+    options()[0]!.click();
+    await settle(r.fixture);
+    button(r.root, 'Add').click();
+    await settle(r.fixture);
+    await create(r);
+    expect(created(r.fake, 'generic-virtual').virtual?.members).toEqual(['npm-local']);
+    expect(created(r.fake, 'generic-virtual').virtual?.deployTarget ?? null).toBeNull();
   });
 
   it('R-UI-082 Test connection under the credentials posts the unsaved section and says the result in words; a change clears it', async () => {

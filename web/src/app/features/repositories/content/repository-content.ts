@@ -66,6 +66,7 @@ import { NuGetUploadData, NuGetUploadDialog } from './nuget-upload-dialog';
 import { DebUploadData, DebUploadDialog } from './deb-upload-dialog';
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
+import { withoutPackageNames } from '../upstream-model';
 
 const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
@@ -189,6 +190,8 @@ export class RepositoryContent {
   protected readonly classIcon = classIcon;
   protected readonly formatName = computed(() => this.descriptor()?.displayName ?? this.repository()?.format ?? '');
   protected readonly isGeneric = computed(() => this.repository()?.format === 'generic');
+  /** A remote of a format without package names: its tab Upstream holds the mode and the path rules alone (Q-UI-2012). */
+  protected readonly byPath = computed(() => withoutPackageNames(this.descriptor()));
   protected readonly scanned = computed(() => this.descriptor()?.vulnerabilityScanning ?? false);
   protected readonly shape = computed(() => contentShapeOf(this.repository()?.format ?? '', this.repository()?.class ?? ''));
   /** The class the header shows: System for a repository of a system-only format (Q-UI-1203), else its class. */

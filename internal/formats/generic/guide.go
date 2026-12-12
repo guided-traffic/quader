@@ -16,11 +16,14 @@ var guideFiles embed.FS
 // sign in, download and check files, resume downloads, list folders, upload,
 // replace and delete files through /files/ (curl also with a digest, conditionally
 // and only once), what an endpoint with exposure rules changes, and what each answer
-// of /files/ means. The sections of the topics a client does differently are its
-// own; the others are every client's. Every statement describes quader as built;
+// of /files/ means, per class (R-GENERIC-031): a remote takes no upload and answers the
+// codes of its upstream, a virtual repository's upload goes to its deploy target. The
+// sections of the topics a client does differently are its own; the others are every
+// client's. Every statement describes quader as built;
 // the tests in guide_test.go pin the facts the text names to the code.
 func (Format) Guide() []formats.GuideSection {
 	local, remote, virtual := []formats.Class{formats.Local}, []formats.Class{formats.Remote}, []formats.Class{formats.Virtual}
+	writable := []formats.Class{formats.Local, formats.Virtual}
 	curl, wget, ps := []string{ClientCurl}, []string{ClientWget}, []string{ClientPowerShell}
 	return []formats.GuideSection{
 		{ID: "generic.local.what", Topic: formats.GuideWhat, Title: "What a generic local repository is", Classes: local, Markdown: guideText("what-local")},
@@ -35,9 +38,11 @@ func (Format) Guide() []formats.GuideSection {
 		{ID: "generic.install", Topic: formats.GuideInstall, Title: "Download files", Clients: curl, Markdown: guideText("install")},
 		{ID: "generic.wget.install", Topic: formats.GuideInstall, Title: "Download files", Clients: wget, Markdown: guideText("wget-install")},
 		{ID: "generic.powershell.install", Topic: formats.GuideInstall, Title: "Download files", Clients: ps, Markdown: guideText("powershell-install")},
-		{ID: "generic.publish", Topic: formats.GuidePublish, Title: "Upload files", Classes: local, Clients: curl, Markdown: guideText("publish")},
-		{ID: "generic.wget.publish", Topic: formats.GuidePublish, Title: "Upload files", Classes: local, Clients: wget, Markdown: guideText("wget-publish")},
-		{ID: "generic.powershell.publish", Topic: formats.GuidePublish, Title: "Upload files", Classes: local, Clients: ps, Markdown: guideText("powershell-publish")},
+		// A remote takes no upload; a virtual repository's goes to its deploy target, which its own section names first (R-GENERIC-031).
+		{ID: "generic.virtual.publish", Topic: formats.GuidePublish, Title: "Upload through the virtual repository", Classes: virtual, Markdown: guideText("publish-virtual")},
+		{ID: "generic.publish", Topic: formats.GuidePublish, Title: "Upload files", Classes: writable, Clients: curl, Markdown: guideText("publish")},
+		{ID: "generic.wget.publish", Topic: formats.GuidePublish, Title: "Upload files", Classes: writable, Clients: wget, Markdown: guideText("wget-publish")},
+		{ID: "generic.powershell.publish", Topic: formats.GuidePublish, Title: "Upload files", Classes: writable, Clients: ps, Markdown: guideText("powershell-publish")},
 		{ID: "generic.maintain", Topic: formats.GuideMaintain, Title: "Replace and delete files", Classes: local, Clients: curl, Markdown: guideText("maintain")},
 		{ID: "generic.wget.maintain", Topic: formats.GuideMaintain, Title: "Replace and delete files", Classes: local, Clients: wget, Markdown: guideText("wget-maintain")},
 		{ID: "generic.powershell.maintain", Topic: formats.GuideMaintain, Title: "Replace and delete files", Classes: local, Clients: ps, Markdown: guideText("powershell-maintain")},

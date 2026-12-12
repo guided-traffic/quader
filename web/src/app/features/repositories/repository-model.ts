@@ -137,6 +137,7 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
     offline: r.availability?.mode === 'offline',
     downloadOnProbe: r.downloadOnProbe ?? true,
     maxArtifactBytes: r.limits?.maxArtifactBytes ?? null,
+    privateAddresses: r.privateAddresses ?? null,
   };
 }
 

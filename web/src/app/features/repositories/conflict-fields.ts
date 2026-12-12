@@ -109,6 +109,11 @@ export function repositoryConflictFields(nodes: readonly SettingNode[]): (pointe
         };
       case '/remote/downloadOnProbe':
         return { label: $localize`:@@upstream.download-on-probe:Start the download when a version is asked for` };
+      case '/remote/privateAddresses':
+        return {
+          label: $localize`:@@upstream.private-addresses:Reach private addresses`,
+          show: (v) => (v === true ? $localize`:@@switch.on:On` : $localize`:@@switch.off:Off`),
+        };
       case '/remote/mode':
         return { label: $localize`:@@mirror.field.mode:Mode`, show: (v) => remoteModeLabel(String(v)) };
       case '/remote/mirror/discovery':

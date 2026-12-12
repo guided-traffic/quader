@@ -43,6 +43,26 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
     expect(root.textContent).not.toContain('Upload files');
   });
 
+  it('R-GENERIC-031 a generic virtual repository\'s merged folder names each entry\'s member under its name, linked to the member\'s folder', async () => {
+    const { root } = await renderScreen(FolderView, {
+      inputs: { repository: 'web/generic-all', path: 'tools', generic: true },
+      setup: (get) =>
+        (get(FilesApi) as FakeFilesApi).tree.set('web/generic-all', [
+          { path: 'tools', kind: 'folder' },
+          { path: 'tools/cli.tar.gz', kind: 'file', size: 512, resolvedFrom: 'generic-local' },
+          { path: 'tools/node', kind: 'folder', resolvedFrom: 'upstream/github' },
+        ]),
+    });
+    const lines = [...root.querySelectorAll<HTMLElement>('[data-testid="from-member"]')];
+    expect(lines.map((l) => text(l))).toEqual(['from generic-local', 'from upstream/github']);
+    expect(lines.map((l) => l.querySelector('a')!.getAttribute('href'))).toEqual([
+      '/projects/web/repositories/generic-local/files/tools',
+      '/projects/upstream/repositories/github/files/tools',
+    ]);
+    // The name stays the row's label: the member line stands outside the entry's link.
+    expect(root.querySelector('a.entry [data-testid="from-member"]')).toBeNull();
+  });
+
   it('R-GENERIC-018 an unlisted repository whose listing is refused says what it is in a calm sentence, without an error or a filter; a refusal elsewhere stays an error', async () => {
     const refused = (unlisted: boolean) =>
       renderScreen(FolderView, {

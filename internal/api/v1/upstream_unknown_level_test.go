@@ -59,3 +59,19 @@ func TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues(t *testing.T) {
 		t.Fatalf("R-CUR-007 the API's searchHint enum is %v, the catalogue's codes are %v", got, want)
 	}
 }
+
+// TestR_CUR_009_ARemoteWithoutPackageNamesHasNoCatalogue: the capabilities of a generic remote search nothing and list no levels, with
+// the reason, without asking an engine (the server has none here, so a call would fail), so that its tab Upstream shows the mode and the
+// rules (repositories-and-proxy.md Q-REPO-545, api-and-ui.md Q-UI-2012). Microseconds.
+func TestR_CUR_009_ARemoteWithoutPackageNamesHasNoCatalogue(t *testing.T) {
+	var s Server
+	call := catalogueCall{}
+	call.repo.Format = "generic"
+	caps, err := s.catalogueCaps(call)
+	if err != nil {
+		t.Fatalf("R-CUR-009 the capabilities of a generic remote: %v", err)
+	}
+	if caps.Search != discover.SearchNone || len(caps.Levels) != 0 || caps.LevelsReason == "" || caps.Sizes != "unknown" || len(caps.Hosts) != 0 {
+		t.Fatalf("R-CUR-009 the capabilities of a generic remote = %+v", caps)
+	}
+}

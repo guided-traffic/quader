@@ -819,6 +819,47 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(d);
   });
 
+  it('R-GENERIC-031 the tab of a remote without package names holds the mode and the path rules alone; a rule is a path pattern', async () => {
+    const r = await renderScreen(RemoteUpstream, {
+      inputs: { repository: 'web/files-remote', project: 'web', format: 'generic', shape: contentShapeOf('generic', 'remote'), byPath: true },
+      setup: async (get) => {
+        const session = get(SessionApi) as FakeSessionApi;
+        session.meResult = { capabilities: [], roles: [] };
+        session.allow = () => true;
+        (get(UpstreamCatalogueApi) as FakeUpstreamCatalogueApi).capsAnswer = catalogueCaps({
+          search: 'none',
+          searchHint: null,
+          levels: [],
+          levelsReason: 'The format has no package names.',
+          hosts: [],
+          mode: 'onlyAllowed',
+          rules: 2,
+          maySetRules: true,
+        });
+        await get(Router).navigateByUrl('/projects/web/repositories/files-remote/upstream');
+      },
+    });
+    await settle(r.fixture);
+    const rules = r.get(DeliveryRulesApi) as FakeDeliveryRulesApi;
+    expect(text(r.root.querySelector('[data-testid="upstream-mode"]')!)).toContain('Rules 2');
+    expect(text(r.root.querySelector('[data-testid="upstream-paths"]')!)).toContain('Its rules allow or block paths');
+    expect(r.root.querySelector('quader-delivery-requests-panel')).toBeNull();
+    expect(r.root.querySelector('form.search, #upstream-text, [data-testid="upstream-levels"], quader-data-table, [data-testid="upstream-start"]')).toBeNull();
+    r.root.querySelector<HTMLButtonElement>('[data-testid="upstream-rules"]')!.click();
+    await settle(r.fixture);
+    const d = dialog();
+    expect(text(d)).toContain('Path pattern');
+    expect(text(d)).toContain('A path pattern, such as nightly/**: * stands for any text within one folder or file name');
+    const pattern = d.querySelector<HTMLInputElement>('input[name="pattern"]')!;
+    pattern.value = 'nightly/**';
+    pattern.dispatchEvent(new Event('input'));
+    await settle(r.fixture);
+    button(d, 'Add rule').click();
+    await settle(r.fixture);
+    expect(rules.calls).toContain('put section nightly/** block');
+    await expectAccessible(r.root);
+  });
+
   it('R-CUR-018 R-CUR-007 the hint under the search field is the German sentence for its code in the German build', () => {
     const xml = (s: string): string =>
       s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
