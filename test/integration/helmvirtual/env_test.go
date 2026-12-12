@@ -8,8 +8,8 @@
 // rendition and the claims it is validated against are the unit tests' and the kit's (internal/formats/helm). The stub runs in the test
 // process on TLS; the replica reaches it through app.Options.DialOverride. Archives of about 300 bytes.
 //
-// What these tests do not prove, and who does: that helm installs through a virtual repository and that helm cm-push finds api/charts by
-// the index's contextPath, which is the e2e set helm's (R-HELM-024).
+// What these tests do not prove, and who does: that helm reads a virtual repository (helm dependency update of a chart that names it) and
+// that helm cm-push finds api/charts by the index's contextPath, which is the e2e set helm's (R-HELM-024).
 package helmvirtual
 
 import (
@@ -62,11 +62,9 @@ type tenv struct {
 	carol string
 }
 
-// newEnv makes the installation. first are the first versions of the local member's charts, by file name: they are published to the local
-// member before it joins the virtual repositories, on a replica of their own, because the first version of a chart no claim covers, in a
-// local member without auto claims of a virtual repository with a remote member, needs the format's NameServer for its shadowing check,
-// which R-HELM-015 adds (package HELM-5). The replica of the tests starts after the members joined and reads them in its first snapshot.
-func newEnv(t *testing.T, first map[string][]byte) *tenv {
+// newEnv makes the installation. Its one replica starts after the members joined and reads them in its first snapshot; the local member
+// holds nothing yet: the test publishes its first versions through the virtual repository.
+func newEnv(t *testing.T) *tenv {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("helmvirtual", helmstub.LoopbackHosts()...)
 	if err != nil {
@@ -92,16 +90,6 @@ func newEnv(t *testing.T, first map[string][]byte) *tenv {
 	ops, carol := e.st.User("ops"), e.st.User("carol")
 	e.st.Bind("admin", ops)
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
-	seed := e.st.Start(t, testenv.ReplicaOptions{Name: "seed-1", Role: "all", DialOverride: run.DialOverride()})
-	e.r = seed
-	for file, body := range first {
-		if a := e.push(local, file, body); a.Status != http.StatusCreated {
-			t.Fatalf("the first version %s: %d %s", file, a.Status, a.Body)
-		}
-	}
-	if err := seed.Stop(); err != nil {
-		t.Fatal(err)
-	}
 	for _, v := range []string{all, readOnly} {
 		e.st.Repository(v, "virtual", "helm", "")
 		for i, m := range []string{local, remote} {

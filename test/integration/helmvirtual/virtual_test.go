@@ -23,8 +23,9 @@ func digest12(b []byte) string {
 // TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads: one stack, a local member and a remote member of the stub, in steps
 // that build on each other (R-HELM-017, R-HELM-018).
 //
-//   - An upload through the virtual repository, the push plugin's form to <virtual>api/charts, lands in its deploy target; without a
-//     target it is 405, and a removal through the virtual repository is 405.
+//   - An upload through the virtual repository, the push plugin's form to <virtual>api/charts, lands in its deploy target: the first
+//     versions of the local member's charts, the one of tiny, which the remote serves too, past the shadowing check of a holder of manage
+//     (R-REPO-023), and a later version; without a target it is 405, and a removal through the virtual repository is 405.
 //   - The merged index names the virtual repository's path as contextPath and only relative URLs; tiny, in both members, lists the
 //     local's 1.0.0 with the local's digest, the uploaded 1.5.0 and the remote's 2.0.0 and 3.0.0; acme-app, which the local member
 //     claims, lists the local's 0.1.0 alone and not the stub's 99.0.0.
@@ -35,7 +36,7 @@ func digest12(b []byte) string {
 func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing.T) {
 	localTiny, localAcme := chart(t, "tiny", "1.0.0", "the local tiny"), chart(t, "acme-app", "0.1.0", "the local acme-app")
 	uploaded := chart(t, "tiny", "1.5.0", "tiny through the virtual repository")
-	e := newEnv(t, map[string][]byte{"tiny-1.0.0.tgz": localTiny, "acme-app-0.1.0.tgz": localAcme})
+	e := newEnv(t)
 	upstream := map[string][]byte{
 		"tiny 1.0.0": chart(t, "tiny", "1.0.0", "the stub's tiny 1.0.0"), "tiny 2.0.0": chart(t, "tiny", "2.0.0", "the stub's tiny 2.0.0"),
 		"tiny 3.0.0": chart(t, "tiny", "3.0.0", "the stub's tiny 3.0.0"), "acme-app 99.0.0": chart(t, "acme-app", "99.0.0", "a public acme-app"),
@@ -48,6 +49,11 @@ func TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads(t *testing
 	)
 
 	t.Run("an upload through the virtual repository lands in its deploy target", func(t *testing.T) {
+		for file, body := range map[string][]byte{"tiny-1.0.0.tgz": localTiny, "acme-app-0.1.0.tgz": localAcme} {
+			if a := e.push(all, file, body); a.Status != http.StatusCreated {
+				t.Fatalf("the first version %s through the virtual repository: %d %s, want 201", file, a.Status, a.Body)
+			}
+		}
 		if a := e.push(all, "tiny-1.5.0.tgz", uploaded); a.Status != http.StatusCreated || string(a.Body) != `{"saved":true}` {
 			t.Fatalf("the upload of tiny 1.5.0: %d %s, want 201 {\"saved\":true}", a.Status, a.Body)
 		}
