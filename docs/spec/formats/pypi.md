@@ -1146,7 +1146,11 @@ Acceptance criteria:
 ### R-PYPI-030 · What the screens and the guide say of an attestation
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Not built** (package PY-P6).
+Status: **Built** (PY-P6): the column in [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the
+details of signatures.md R-SIG-083, the guide's [publish.md](../../../internal/formats/pypi/guide/publish.md) and its two rows of
+[troubleshooting.md](../../../internal/formats/pypi/guide/troubleshooting.md). Web unit `R-PYPI-030 …` (`package-version.spec.ts`);
+unit `TestR_PYPI_030_TheGuideSaysHowToUploadWithAttestations`; renders `package-version-pypi-files`, `package-version-pypi-signatures`,
+`files-pypi-attestation`.
 
 - **At a file** the badge of R-SIG-035 stands in the column **Signature** of **Files** (R-PYPI-021) and on the file's page: a valid
   attestation of the public Sigstore reads **Verified · public**, one held to another publisher **Invalid signature**. The `.provenance` is
@@ -1154,9 +1158,13 @@ Status: **Not built** (package PY-P6).
 - **The details** (R-SIG-083): "Publisher attestation · PEP 740" or "Provenance attestation · SLSA", **Published from** "GitHub ·
   acme/tools · workflow release.yml", and in the technical details the certificate's identity, the log index and the statement's digest
   (R-UI-283).
-- **The guide** (R-PYPI-020's) gains one paragraph: attestations are made in the CI job that uploads; Twine sends them with
-  `--attestations` and prints that only PyPI and TestPyPI support them, which does not hold for Quader; uv sends them by default; an upload
-  from a person's token leaves them out (`uv publish --no-attestations`), as pypi.org asks.
+- **The guide** (R-PYPI-020's publish section) gains two paragraphs: attestations are made in the CI job that uploads
+  (`pypi-attestations sign dist/*`); Twine sends them with `--attestations` and warns that only PyPI and TestPyPI support them, which does
+  not hold for Quader (its `upload.py`, read on 2026-12-12 [V-doc]); uv sends those beside the files by default (its packaging guide
+  [V-doc]); Poetry sends none (its CLI reference [V-doc]); PyPA's `gh-action-pypi-publish` attaches them only against pypi.org and
+  TestPyPI (Q-SIG-459); what Quader checks (R-PYPI-026); an upload from a person's token leaves them out
+  (`uv publish --no-attestations`); with signatures off the file is stored without them. The troubleshooting table gains
+  `attestation_invalid` and `attestations_too_large`.
 - **No setting**: the plain path of a PyPI repository is unchanged (R-SIG-082).
 
 Acceptance criteria:

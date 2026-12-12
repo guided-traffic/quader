@@ -8,7 +8,8 @@ import { expectStatus, patient, tarGz } from './seed';
  * description is reStructuredText, which the README shows as written. A remote of the local repository fetches the sdist alone, so its
  * version's page, in the other project, reads the README from the PKG-INFO it stored (R-PYPI-013).
  *
- *   acme-client 2.1.3   six wheels for CPython, PyPy and the stable ABI on Linux, macOS and Windows, and the sdist
+ *   acme-client 2.1.3   seven wheels for CPython, PyPy and the stable ABI on Linux, macOS and Windows, and the sdist; the CPython 3.13
+ *                       wheel has bytes of its own (its WHEEL names its tag), so the attestations of signatures.ts cover it alone
  *   acme-client 2.0.4   one pure wheel, yanked with its reason (R-PYPI-012)
  */
 
@@ -68,12 +69,20 @@ function metadata(version: string): Buffer {
 }
 
 const wheel = (version: string): Buffer => zipArchive([{ name: `acme_client-${version}.dist-info/METADATA`, data: metadata(version) }]);
+/** The wheel the render's attestations cover (signatures.ts): one of its own bytes, which no other file of the version shares. */
+export const attestedWheel = 'cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64';
+const taggedWheel = (version: string, tags: string): Buffer =>
+  zipArchive([
+    { name: `acme_client-${version}.dist-info/METADATA`, data: metadata(version) },
+    { name: `acme_client-${version}.dist-info/WHEEL`, data: Buffer.from(`Wheel-Version: 1.0\nRoot-Is-Purelib: false\nTag: ${tags.split('.')[0]}\n`) },
+  ]);
 const sdist = (version: string): Buffer => tarGz([[`acme_client-${version}/PKG-INFO`, metadata(version)]]);
 
 /** The files of the project, by name. */
 function files(): [string, Buffer][] {
   return [
     ...WHEELS_213.map((tags): [string, Buffer] => [`acme_client-2.1.3-${tags}.whl`, wheel('2.1.3')]),
+    [`acme_client-2.1.3-${attestedWheel}.whl`, taggedWheel('2.1.3', attestedWheel)],
     ['acme_client-2.1.3.tar.gz', sdist('2.1.3')],
     ['acme_client-2.0.4-py3-none-any.whl', wheel('2.0.4')],
   ];

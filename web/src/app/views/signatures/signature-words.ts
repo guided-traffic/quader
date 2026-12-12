@@ -9,6 +9,7 @@ import {
   SignatureStatus,
 } from '../../api/signatures-api';
 import { malwareStateWord } from '../../shared/malware/malware-words';
+import { publisherSentence } from './publisher-words';
 
 /**
  * The words of the signatures (R-SIG-009, R-SIG-035): one place for what each state, role, scheme and anchor is called, so that a
@@ -147,6 +148,8 @@ export function schemeWords(e: Pick<SignatureEntry, 'scheme' | 'identity' | 'oid
       return $localize`:@@sig.scheme.npm:npm registry signature`;
     case 'public-key':
       return $localize`:@@sig.scheme.public-key:a public key`;
+    case 'pep740':
+      return 'PEP 740';
     default:
       return e.schemeName ?? $localize`:@@sig.scheme.unknown:an unknown scheme`;
   }
@@ -154,16 +157,25 @@ export function schemeWords(e: Pick<SignatureEntry, 'scheme' | 'identity' | 'oid
 
 /** The kind of a signature in plain words (R-SIG-035): the role, then the scheme for a publisher's signature. */
 export function entryKind(
-  e: Pick<SignatureEntry, 'role' | 'scheme' | 'identity' | 'oidcIssuer' | 'schemeName'> & { readonly type?: string; readonly issuedBy?: SignatureEntry['issuedBy'] },
+  e: Pick<SignatureEntry, 'role' | 'scheme' | 'identity' | 'oidcIssuer' | 'schemeName'> & {
+    readonly type?: string;
+    readonly issuedBy?: SignatureEntry['issuedBy'];
+    readonly predicateType?: string;
+  },
 ): string {
   switch (e.role) {
     case 'publisher': {
       const scheme = schemeWords(e);
       if (e.scheme === 'nuget-cms') return $localize`:@@sig.kind.author:Author signature · ${scheme}:scheme:`;
+      // PyPI's publish attestation (R-SIG-083): an attestation of the publisher, not a signature of the file alone.
+      if (e.scheme === 'pep740') return $localize`:@@sig.kind.publish-attestation:Publisher attestation · ${scheme}:scheme:`;
       return $localize`:@@sig.kind.publisher:Publisher signature · ${scheme}:scheme:`;
     }
     case 'provenance':
-      return $localize`:@@sig.kind.provenance:Provenance attestation`;
+      // SLSA's provenance by its name (R-SIG-083): npm's and PyPI's provenance and an image's SLSA attestation.
+      return e.predicateType?.startsWith('https://slsa.dev/provenance/')
+        ? $localize`:@@sig.kind.provenance-slsa:Provenance attestation · SLSA`
+        : $localize`:@@sig.kind.provenance:Provenance attestation`;
     case 'registry':
       // Quader's own npm signature of a local version (R-SIG-056): the same role as npmjs's, named as this installation's.
       return e.issuedBy
@@ -304,14 +316,23 @@ export function signatureReason(reason: string | null): string {
       return $localize`:@@sig.reason.subject-missing:the signed content is not stored yet`;
     case 'content_unreadable':
       return $localize`:@@sig.reason.content:the signed content could not be read`;
+    case 'publisher_mismatch':
+      return $localize`:@@sig.reason.publisher-mismatch:not signed by the publisher the package names`;
+    case 'publisher_unknown':
+      return $localize`:@@sig.reason.publisher-unknown:a publisher Quader does not compare`;
     default:
       return reason;
   }
 }
 
-/** The sentence of one signature's state in the details (R-SIG-035); a blocked signer's is the block's own line. */
+/**
+ * The sentence of one signature's state in the details (R-SIG-035); a blocked signer's is the block's own line. A signature held to its
+ * publisher's statement says what the statement decided (R-SIG-083).
+ */
 export function entrySentence(e: SignatureEntry): string {
   if (e.issuedBy) return issuedSentence(e);
+  const held = publisherSentence(e);
+  if (held !== null) return held;
   switch (e.state) {
     case 'valid':
       if (e.trust?.state === 'public' || e.trust?.state === 'internal') {

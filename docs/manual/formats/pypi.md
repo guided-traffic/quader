@@ -33,8 +33,25 @@ A remote's **Test connection** says when the address is a website and not an ind
 |---|---|
 | **README** | the description: Markdown rendered, reStructuredText and plain text as written |
 | **Details** | Requires Python, author, maintainer, extras, the dependencies as written, the project links |
-| **Files** | each wheel by the Python and the platform its tags name, an sdist as **Source**; its size and upload time; the tags and the SHA-256 behind the fingerprint button |
+| **Files** | each wheel by the Python and the platform its tags name, an sdist as **Source**; its size and upload time; its attestation's badge; the tags and the SHA-256 behind the fingerprint button |
+| **Signatures** | each attestation with **Published from**, the CI job its publisher names ([Signatures](../security/signatures.md)) |
 
-![Files of a PyPI version: six wheels for Linux, macOS and Windows and the source distribution](../shots/pypi-files.light.png)
+![Files of a PyPI version: seven wheels for Linux, macOS and Windows and the source distribution, one wheel and the sdist with the badge of their attestation](../shots/pypi-files.light.png)
 
 A yanked version carries **Yanked** and its reason: pip and uv install it only when a project pins exactly that version. **Yank version** in the version's menu sets or changes the reason.
+
+## Attestations
+
+A CI job can attach a PEP 740 attestation to each file it uploads. Quader checks it before it stores the file and serves it as the
+file's provenance; one that fails refuses the upload with `400 attestation_invalid`.
+
+| Client | Sends attestations |
+|---|---|
+| Twine | with `twine upload --attestations`; its warning that only PyPI and TestPyPI support them does not hold for Quader |
+| uv | those beside the files, by default; `uv publish --no-attestations` leaves them out |
+| Poetry | none |
+
+- **Make them in the job that uploads**, with `pypi-attestations sign dist/*`, and upload with the job's token ([CI jobs](../use/ci-jobs.md)):
+  Quader holds each attestation to that job's repository and workflow. PyPA's `gh-action-pypi-publish` attaches them only against
+  pypi.org and TestPyPI.
+- **A person's or a service account's token** uploads without attestations: attestations in such an upload are refused.

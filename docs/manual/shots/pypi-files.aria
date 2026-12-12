@@ -1,7 +1,7 @@
 - table "Files of this version":
   - caption: Files of this version
   - rowgroup:
-    - row "File Python Platform Uploaded Malware scan About the column Malware scan":
+    - row "File Python Platform Uploaded Malware scan About the column Malware scan Signature":
       - columnheader "File"
       - columnheader "Python"
       - columnheader "Platform"
@@ -9,6 +9,7 @@
       - columnheader "Malware scan About the column Malware scan":
         - text: Malware scan
         - button "About the column Malware scan"
+      - columnheader "Signature"
   - rowgroup:
     - 'row "acme_client-<n>-cp<n>-cp<n>-macosx_<n>_<n>_arm<n>whl Wheel · <n> <unit> Checksums of acme_client-<n>-cp<n>-cp<n>-macosx_<n>_<n>_arm<n>whl Python CPython <n> Platform macOS <n> arm<n> Uploaded <time> Malware scan Malware scan: Malware unchecked. Details"':
       - rowheader "acme_client-<n>-cp<n>-cp<n>-macosx_<n>_<n>_arm<n>whl Wheel · <n> <unit> Checksums of acme_client-<n>-cp<n>-cp<n>-macosx_<n>_<n>_arm<n>whl":
@@ -66,6 +67,21 @@
       - 'cell "Malware scan Malware scan: Malware unchecked. Details"':
         - text: Malware scan
         - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+    - 'row "acme_client-<n>-cp<n>-cp<n>-manylinux_<n>_<n>_x<n>_<n>manylinux<n>_x<n>_<n>whl Wheel · <n> <unit> Checksums of acme_client-<n>-cp<n>-cp<n>-manylinux_<n>_<n>_x<n>_<n>manylinux<n>_x<n>_<n>whl Python CPython <n> Platform Linux (glibc <n> or later) x<n>-<n> Uploaded <time> Malware scan Malware scan: Malware unchecked. Details Signature Verified · public"':
+      - rowheader "acme_client-<n>-cp<n>-cp<n>-manylinux_<n>_<n>_x<n>_<n>manylinux<n>_x<n>_<n>whl Wheel · <n> <unit> Checksums of acme_client-<n>-cp<n>-cp<n>-manylinux_<n>_<n>_x<n>_<n>manylinux<n>_x<n>_<n>whl":
+        - link "acme_client-<n>-cp<n>-cp<n>-manylinux_<n>_<n>_x<n>_<n>manylinux<n>_x<n>_<n>whl":
+          - /url: /api/v<n>/projects/platform/repositories/pypi-local/content/packages/acme-client/acme_client-<n>-cp<n>-cp<n>-manylinux_<n>_<n>_x<n>_<n>manylinux<n>_x<n>_<n>whl
+        - text: Wheel · <n> <unit>
+        - button "Checksums of acme_client-<n>-cp<n>-cp<n>-manylinux_<n>_<n>_x<n>_<n>manylinux<n>_x<n>_<n>whl"
+      - cell "Python CPython <n>"
+      - cell "Platform Linux (glibc <n> or later) x<n>-<n>"
+      - cell "Uploaded <time>":
+        - text: Uploaded
+        - time: <time>
+      - 'cell "Malware scan Malware scan: Malware unchecked. Details"':
+        - text: Malware scan
+        - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+      - cell "Signature Verified · public"
     - 'row "acme_client-<n>-cp<n>-abi<n>-macosx_<n>_<n>_x<n>_<n>whl Wheel · <n> <unit> Checksums of acme_client-<n>-cp<n>-abi<n>-macosx_<n>_<n>_x<n>_<n>whl Python CPython <n> or later Platform macOS <n> x<n>-<n> Uploaded <time> Malware scan Malware scan: Malware unchecked. Details"':
       - rowheader "acme_client-<n>-cp<n>-abi<n>-macosx_<n>_<n>_x<n>_<n>whl Wheel · <n> <unit> Checksums of acme_client-<n>-cp<n>-abi<n>-macosx_<n>_<n>_x<n>_<n>whl":
         - link "acme_client-<n>-cp<n>-abi<n>-macosx_<n>_<n>_x<n>_<n>whl":
@@ -94,7 +110,7 @@
       - 'cell "Malware scan Malware scan: Malware unchecked. Details"':
         - text: Malware scan
         - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
-    - 'row "acme_client-<n>tar.gz Source · <n> <unit> Checksums of acme_client-<n>tar.gz Platform Built when installed Uploaded <time> Malware scan Malware scan: Malware unchecked. Details"':
+    - 'row "acme_client-<n>tar.gz Source · <n> <unit> Checksums of acme_client-<n>tar.gz Platform Built when installed Uploaded <time> Malware scan Malware scan: Malware unchecked. Details Signature Invalid signature"':
       - rowheader "acme_client-<n>tar.gz Source · <n> <unit> Checksums of acme_client-<n>tar.gz":
         - link "acme_client-<n>tar.gz":
           - /url: /api/v<n>/projects/platform/repositories/pypi-local/content/packages/acme-client/acme_client-<n>tar.gz
@@ -107,3 +123,4 @@
       - 'cell "Malware scan Malware scan: Malware unchecked. Details"':
         - text: Malware scan
         - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+      - cell "Signature Invalid signature"

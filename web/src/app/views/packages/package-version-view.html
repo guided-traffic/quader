@@ -553,6 +553,22 @@
                           }
                         </td>
                       }
+                      <!-- A file's attestation by its badge (R-PYPI-030): its .provenance is no row, it is the attestation's original. -->
+                      @if (signatureShown()) {
+                        <td>
+                          @if (r.file.signatures?.refused === true) {
+                            <span class="fstatus bad" data-testid="signature-refused"
+                              ><span class="fstatus-main"
+                                ><span class="material-icons" aria-hidden="true">block</span><span i18n="@@sig.gate.refused-here">Refused here</span></span
+                              ></span
+                            >&ngsp;<span class="secondary block">{{ reasonWord(r.file.signatures.refusedReason) }}</span>
+                          } @else if (badged(r.file.signatures); as sig) {
+                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
                     </tr>
                   }
                 </quader-data-table>

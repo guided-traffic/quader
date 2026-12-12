@@ -15514,10 +15514,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-240 questions on [spec/signatures.md](spec/signatures.md).
+241 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 240 questions</summary>
+<summary>Q-SIG: 241 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15761,6 +15761,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-457](spec/signatures.md#q-sig-457--the-publisher-statement-is-part-of-its-signature-rows-key) | The publisher statement is part of its signature row's key | Decided by the development agent on 2026-12-12 | (a) `publisher` joins the row's unique key, `NULLS NOT DISTINCT` | [ADR-441](#adr-441--a-signature-candidate-carries-the-publisher-statement-its-format-keeps) |
 | [Q-SIG-459](spec/signatures.md#q-sig-459--with-signatures-switched-off-an-uploads-attestations-are-not-checked) | With signatures switched off, an upload's attestations are not checked | Decided by the development agent on 2026-12-12 | (a) The host answers `Checked` false; the format accepts the upload, reads the attestations past and keeps none | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-460](spec/signatures.md#q-sig-460--a-signature-document-stored-before-its-file-is-detected-again-by-the-run-its-fill-queues) | A signature document stored before its file is detected again by the run its fill queues | Decided by the development agent on 2026-12-12 | (a) The run detects again a document it reads and did not store | — |
+| [Q-SIG-463](spec/signatures.md#q-sig-463--the-sentence-of-a-statements-verdict-names-what-the-statement-names) | The sentence of a statement's verdict names what the statement names | Decided by the development agent on 2026-12-12 | (a) A held sentence per what the kind names (workflow, account, a workflow of the repository), then whether an anchor knows the signer; `publisher_unknown` says the publisher is not compared, also as the artifact's state | — |
 
 </details>
 

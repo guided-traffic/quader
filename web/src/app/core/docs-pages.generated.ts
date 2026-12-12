@@ -146,7 +146,11 @@ export interface DocPages {
     | 'limits'
     | 'the-model-card';
   'formats/ollama': 'a-models-page' | 'a-remotes-own-key' | 'configure-the-client';
-  'formats/pypi': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
+  'formats/pypi':
+    | 'a-versions-page'
+    | 'attestations'
+    | 'configure-the-client'
+    | 'upload-from-the-page';
   'formats/helm-charts': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
   'formats/files':
     | 'browse'

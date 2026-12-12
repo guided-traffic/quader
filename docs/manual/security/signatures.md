@@ -16,18 +16,19 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Verified · public** | The signature matches, and an anchor shipped with Quader knows the signer: the public Sigstore, npm's registry keys, Debian's and Ubuntu's archive keys, nuget.org's certificates |
 | **Verified · internal** | The signature matches, and an anchor of your installation or project knows the signer |
 | **Signed** | No anchor knows the signer, no key of it is known yet, or an administrator blocked it (**Signed · signer not trusted**) |
-| **Invalid signature** | The only signatures do not match the content |
+| **Invalid signature** | The only signatures do not match the content or the named publisher |
 
 Without a badge the details say **Not checked yet** (seconds), **Scheme not supported** or **No signature**. A registry's own signature
 (npm's, nuget.org's countersignature) reads "Origin confirmed by registry" and never carries the badge.
 
-The tab **Signatures** names where the artifact came from, then each signature with its signer, time, certificate and anchor. Each
-repository is listed on its own: a signature pushed to one says nothing about the same bytes in another.
+The tab **Signatures** names where the artifact came from, then each signature with its signer, time, certificate, anchor and, for an
+attestation, its CI job (**Published from**). Each repository is listed apart: a signature in one says nothing of another.
 
 | Format | What is checked |
 |---|---|
 | OCI | Notation, Sigstore and cosign's `.sig`; attestations and SBOMs listed apart |
 | npm | The provenance attestation; npm's registry signature, and this installation's for a local version |
+| PyPI | PEP 740 attestations |
 | NuGet | The author signature; nuget.org's countersignature |
 | Debian | No badge: APT checks the signed index, so the details list the releases whose index names the package |
 | Ansible Galaxy | A signature a CI job posted, or the upstream's |
@@ -45,8 +46,8 @@ anchors.
 
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
 An unsigned Ansible collection offers **Add signature** to whoever may publish it. A multi-platform image's tab **Signatures** decides
-each platform apart: one that passes is still served by its digest. A version still being checked makes the client wait and retry.
-Whoever may push an image there can read it unsigned, to sign it; each such read is audited. A holder of `vulnerabilities:triage` can
+each platform apart: one that passes is still served by its digest. A version still being checked makes the client retry.
+Whoever may push an image there may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
 **Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked later. A project Owner cannot
 release.
 
@@ -55,7 +56,7 @@ release.
 **Who:** holders of `content:metadata-read` (auditor, admin)
 
 **Security audit › Signatures** lists the **Refused downloads** per repository and artifact, each with **Release for this repository**.
-The closed **Releases** lists every release you may read, by repository and signer. Below follow the invalid signatures and those of
+The closed **Releases** lists every release you may read, by repository and signer; below follow invalid signatures and those of
 blocked signers.
 
 ## Quader's receipt attestation
@@ -117,7 +118,7 @@ Without one it signs nothing. Set it in the Helm values (`signing.identity.exist
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader. **Key type** under
    **More options** offers P-384 and RSA 3072; only the default P-256 signs npm packages.
 2. **Copy** or **Download** the **Certificate request** and have your CA issue a certificate with the use `codeSigning`.
-3. **Upload certificate** with its chain, root last. One Quader cannot use, such as one without `codeSigning`, is refused, naming the
+3. **Upload certificate** with its chain, root last. One Quader cannot use, such as one without `codeSigning`, is refused with the
    check.
 
 **Import key and certificate** under **More options** takes a pair your CA issued together. **Replace** starts a new key; the new identity
@@ -131,5 +132,5 @@ names a mirror.
 
 A remote repository asks its upstream for the signatures of what it fetched, in the background, at most 600 requests an hour. For an
 image these are its referrers and cosign's `.sig` and `.att` tags, at most four manifests, asked by `HEAD`, which Docker Hub does not count
-as pulls. A tag pulled again is asked again at most once a day; a mirror asks for every tag it keeps. Switch **Fetch the upstream's
+as pulls. A tag pulled again is asked at most daily; a mirror asks for every tag it keeps. Switch **Fetch the upstream's
 signatures** in the repository's **Settings › Signatures** off for an upstream with tight rate limits.

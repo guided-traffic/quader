@@ -1057,6 +1057,22 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-PYPI-030 a file\'s attestation stands as its badge in the column Signature; a file without one shows no value', async () => {
+      const r = await open(
+        { format: 'pypi', version: '2.1.0', tab: 'files' },
+        (fake) => {
+          pypiFixture(fake);
+          const v = fake.versionList[fake.versionList.length - 1]!;
+          const states = ['verified_public', null, null, 'invalid'] as const;
+          v.files = v.files.map((f, i) => (states[i] ? { ...f, signatures: { state: states[i]!, stale: false } } : { ...f, signatures: { state: 'none', stale: false } }));
+        },
+        'acme-client',
+      );
+      expect([...r.root.querySelectorAll('.pypi-files thead th')].map((th) => text(th))).toEqual(['File', 'Python', 'Platform', 'Uploaded', 'Signature']);
+      const cells = [...r.root.querySelectorAll('.pypi-files tbody tr')].map((tr) => text(tr.lastElementChild!));
+      expect(cells).toEqual(['gpp_goodVerified · public', '–None', '–None', 'gpp_badInvalid signature']);
+    });
+
     it('R-PYPI-021 the details show Requires Python, the author, the extras, the Requires-Dist as written and the project links', async () => {
       const r = await open({ format: 'pypi', version: '2.1.0', tab: 'details' }, pypiFixture, 'acme-client');
       const facts = Object.fromEntries([...r.root.querySelectorAll('[data-testid="pypi-facts"] dt')].map((dt) => [text(dt), text(dt.nextElementSibling!)]));

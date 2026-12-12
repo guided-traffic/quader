@@ -1081,7 +1081,8 @@ export class PackageVersionView {
   });
   /**
    * A PyPI version's files (formats/pypi.md R-PYPI-021, Q-UI-2017): each wheel by the Python and the platform its tags name, an sdist as
-   * Source, with its size and upload time; its tags and SHA-256 in the row's details. Null for every other format.
+   * Source, with its size and upload time, and its attestation's badge (R-PYPI-030); its tags and SHA-256 in the row's details. Null for
+   * every other format.
    */
   protected readonly pypiFiles = computed(() => {
     const d = this.detail();
@@ -1089,10 +1090,14 @@ export class PackageVersionView {
   });
   protected readonly pypiFileColumns = computed<readonly TableColumn[]>(() => [
     { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '14rem' },
-    { id: 'python', label: $localize`:@@pypi.file.python:Python`, width: '9rem' },
+    // 7 rem holds "CPython 3.12" on one line; "CPython 3.9 or later" breaks between its words where the room is short.
+    { id: 'python', label: $localize`:@@pypi.file.python:Python`, width: '7rem' },
     { id: 'platform', label: $localize`:@@pypi.file.platform:Platform`, width: '11rem' },
     { id: 'uploaded', label: $localize`:@@pypi.file.uploaded:Uploaded`, width: '7rem' },
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
+    // No least width of its own: its badge, which does not break, is. With the Python column's 7 rem the six columns stand as a table
+    // at 1,440 px as the five did.
+    ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature` }] : []),
   ]);
   /** The words of a PyPI file's kind, under its name. */
   protected pypiKind(kind: PypiFileKind): string {

@@ -3,13 +3,13 @@
 - definition:
   - text: Uploaded by priya ·
   - time: <time>
-- article "Provenance attestation Verified · public":
-  - heading "Provenance attestation Verified · public" [level=3]
-  - paragraph: The signature matches the content. A trust anchor knows the signer.
-  - term: Identity
-  - definition: https://github.com/acme-oss/chart-render-kit/.github/workflows/release.yml@refs/tags/v3.9.0
-  - term: Issuer
-  - definition: CN=sigstore-intermediate, O=sigstore.dev https://token.actions.githubusercontent.com
+- article "Provenance attestation · SLSA Verified · public":
+  - heading "Provenance attestation · SLSA Verified · public" [level=3]
+  - paragraph: Signed by a workflow of the repository this package names. A trust anchor knows the signer.
+  - term: Published from
+  - definition:
+    - link "GitHub · acme-oss/chart-render-kit (opens another site)":
+      - /url: https://github.com/acme-oss/chart-render-kit
   - term: Signed
   - definition:
     - time: <time>
@@ -18,8 +18,6 @@
   - definition: valid for <time> at signing; covered by the log entry
   - term: Trust anchor
   - definition: Public Sigstore · Shipped with Quader
-  - term: CI job
-  - definition: https://github.com/acme-oss/chart-render-kit · refs/tags/v3.9.0 https://github.com/acme-oss/chart-render-kit/actions/runs/11893274651/attempts/1
   - term: File
   - definition: chart-render-kit/-/chart-render-kit-3.9.0.tgz
   - paragraph:

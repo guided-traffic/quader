@@ -68,7 +68,7 @@ import { malwareWaiting, scanFailedCard, scanStatesList, scanStatesPackage } fro
 import { imageScannerDatabases } from './scanners';
 import { threeRoles } from './role-replicas';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
-import { signedFile, signedImage, signedVersions } from './signatures';
+import { attestedFiles, signedFile, signedImage, signedVersions } from './signatures';
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
@@ -3392,6 +3392,31 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   yield 'sibling';
 }
 
+/**
+ * A PyPI version's tab **Signatures** (R-SIG-083, R-PYPI-030): the wheel's publish attestation and provenance held to the GitHub workflow
+ * its publisher names and the sdist's signed by another workflow, then their technical details opened; then the yanked version, whose
+ * attestation names a publisher Quader does not compare.
+ */
+async function* pypiSignatures(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="signature-published-from"]').first()).toBeVisible();
+  yield '';
+  await openTechnical(page);
+  yield 'technical';
+  await page.goto(`${ver(O, pypiProject, pypiProject.yanked)}?tab=signatures`);
+  await expect(page.locator('main [data-testid="signature-published-from"]')).toBeVisible();
+  yield 'unknown';
+}
+
+/** A PyPI file's page (R-PYPI-030): its badge among the facts, then its section **Signatures** opened. */
+async function* pypiAttestationFile(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="signature-fact"] quader-signature-badge')).toBeVisible();
+  yield '';
+  await sectionHeaded(page, ui('files.signatures', locale)).toggle.click();
+  await expect(page.locator('main [data-testid="signature-published-from"]').first()).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'details';
+}
+
 /** The sections of **Settings › Signatures** by their content, not their headings: the German pass walks the page too. */
 const signatureBlocks = (page: Page): Locator => page.locator('main quader-disclosure[data-testid="signature-blocks"]');
 const signatureRoot = (page: Page): Locator => page.locator('main quader-disclosure', { has: page.locator('[data-testid="signature-root"]') });
@@ -4877,6 +4902,15 @@ export const screens: readonly Screen[] = [
   // A PyPI version (formats/pypi.md R-PYPI-021, pypi.ts): its files in words, its facts and dependencies, its README of reStructuredText
   // as written; the version a remote stored from its sdist alone; the yanked version among the versions.
   { id: 'package-version-pypi-files', path: `${ver(O, pypiProject, pypiProject.version)}?tab=files`, kinds: ['plain'], de: true },
+  // A PyPI version's attestations (R-SIG-083, R-PYPI-030): Published from and the sentence of each verdict, the details opened; a file's
+  // page with its attestation's badge and its section Signatures.
+  { id: 'package-version-pypi-signatures', path: `${ver(O, pypiProject, pypiProject.version)}?tab=signatures`, kinds: ['plain'], de: true, walk: pypiSignatures },
+  {
+    id: 'files-pypi-attestation',
+    path: `${O}/repositories/${pypiRepos.local}/files/packages/${pypiProject.name}/${attestedFiles.wheel}`,
+    kinds: ['plain'],
+    walk: pypiAttestationFile,
+  },
   { id: 'package-version-pypi-details', path: `${ver(O, pypiProject, pypiProject.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-pypi-readme', path: `${ver(O, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
   { id: 'package-version-pypi-cached-readme', path: `${ver(P, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },

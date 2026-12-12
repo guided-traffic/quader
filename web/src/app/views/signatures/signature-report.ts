@@ -12,6 +12,8 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact } from '../../shared/ui/hash-details';
 import { TimeAgo } from '../../shared/ui/time-ago';
+import { EXTERNAL_REL } from '../../features/packages/package-links';
+import { publishedFrom, unknownPublisherState } from './publisher-words';
 import { SignatureBadge } from './signature-badge';
 import {
   anchorScopeWords,
@@ -54,7 +56,8 @@ export interface SignatureReportView {
  * a plain user needs, then who uploaded it or where it was fetched from, then each signature with the kind in plain words, the signer,
  * the issuer, when it was signed and what proves it, the certificate's validity, the trust anchor that knows the signer and its scope,
  * a block's date and reason, a CI job's project, ref and run, and **Download original**; the identifiers, the chain, the log entries and
- * where it is attached are one fold further. An OCI image's attestations and SBOMs stand apart in a table of their own, never as tags.
+ * where it is attached are one fold further. A signature held to a publisher statement (R-SIG-083) names it under **Published from** and
+ * says its verdict in the statement's words; its identity, issuer, CI claims and statement move into the fold. An OCI image's attestations and SBOMs stand apart in a table of their own, never as tags.
  * What this installation signed itself (R-SIG-056) carries no badge and never reads as a signer no anchor knows: npm's registry
  * signature as "Origin confirmed by registry · this installation" with its key ID, and under **Attestations** the receipt with its issue
  * time, the malware state it names, where it is served and why, and **Download attestation**, the rest of its statement one fold further.
@@ -119,9 +122,16 @@ export class SignatureReport {
     const r = this.report();
     return r.state === 'none' && (r.signatures.length > 0 || this.receipts().length > 0);
   });
-  protected readonly sentence = computed(() =>
-    this.listedWithoutPublisher() ? noPublisherSignature().sentence : signatureStateSentence(this.report().state),
-  );
+  /** Not supported only because an attestation names a publisher of a kind Quader does not compare (R-SIG-083): the words say so. */
+  private readonly publisherNotCompared = computed(() => {
+    const r = this.report();
+    return r.state === 'unsupported' && r.signatures.some((e) => e.reason === 'publisher_unknown');
+  });
+  protected readonly sentence = computed(() => {
+    if (this.listedWithoutPublisher()) return noPublisherSignature().sentence;
+    if (this.publisherNotCompared()) return unknownPublisherState().sentence;
+    return signatureStateSentence(this.report().state);
+  });
   /**
    * The block that decides an untrusted badge (R-SIG-020): every signature that counts for the badge and reads not trusted is a blocked
    * signer's, so the badge's sentence names the block instead of saying that no anchor knows the signer.
@@ -135,9 +145,11 @@ export class SignatureReport {
     if (counting.length === 0 || counting.some((e) => e.trust?.state !== 'blocked')) return null;
     return counting.find((e) => e.trust?.block)?.trust?.block ?? null;
   });
-  protected readonly stateWord = computed(() =>
-    this.listedWithoutPublisher() ? noPublisherSignature().word : signatureStateWord(this.report().state),
-  );
+  protected readonly stateWord = computed(() => {
+    if (this.listedWithoutPublisher()) return noPublisherSignature().word;
+    if (this.publisherNotCompared()) return unknownPublisherState().word;
+    return signatureStateWord(this.report().state);
+  });
 
   /** The kinds the format declares that count for the badge (R-SIG-009), read only for an artifact without a signature. */
   private readonly formats = resource({
@@ -154,6 +166,8 @@ export class SignatureReport {
   protected readonly kindsSentence = computed(() => knownKindsSentence(valueOf(this.formats) ?? null));
 
   protected readonly kind = entryKind;
+  protected readonly publishedFrom = publishedFrom;
+  protected readonly externalRel = EXTERNAL_REL;
   protected readonly entrySentence = entrySentence;
   protected readonly badgeOf = entryBadgeState;
   protected readonly time = signatureTime;

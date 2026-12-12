@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto';
 import { manyVersionsPackage } from './advisories';
 import { Api, expectStatus, lit, mainProject, nugetPackage, otherProject, patient, psql, publicDownloads, repoId } from './seed';
+import { attestedWheel, pypiProject, pypiRepos } from './pypi';
 import { anchorMaterial } from './signature-material';
 
 /**
  * The signatures' data of the renders (R-SIG-035 to R-SIG-038): trust anchors of every kind and scope, the switch for project Owners on,
  * a block, and signatures in each of the four visible states and the three without a badge, on an npm version with a registry signature
  * and a provenance, an image with a Notation and a Sigstore signature, a provenance attestation and an SBOM, a NuGet author signature, a
- * generic file with three signature files beside it uploaded by a pipeline with its claims, and findings of both kinds.
+ * generic file with three signature files beside it uploaded by a pipeline with its claims, PyPI attestations held to their publisher
+ * statements (R-SIG-083: held, held to another publisher, a kind Quader does not compare), and findings of both kinds.
  *
  * The anchors and the block go through the API, which checks their material as an installation's (the material is public and made
  * once, signature-material.ts). No signing key exists in the profile, so the signatures are written into its database (`psql`), keyed
@@ -145,6 +147,8 @@ interface Seeded {
   readonly trust?: Trust;
   /** The trust row in a project's scope beside the installation's. */
   readonly projectTrust?: Trust & { readonly project: string };
+  /** The publisher statement the signature was held to (R-SIG-080): the column, part of its row's key, and the signer's member. */
+  readonly publisher?: Record<string, unknown>;
 }
 
 const at = (hours: number, minutes = 0): Date => new Date(Date.now() - hours * 3_600_000 - minutes * 60_000);
@@ -223,6 +227,105 @@ const assets = { project: mainProject, repo: signedFile.repo } as const;
 const manifestOf = (image: string, tag: string): string => `${image}/_tags/${tag}`;
 const registryKey = 'SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA';
 
+const pypi = { project: otherProject, repo: pypiRepos.local } as const;
+/** The wheel and the sdist of acme-client 2.1.3 that carry attestations, and 2.0.4's wheel: each of bytes no other file shares. */
+export const attestedFiles = {
+  wheel: `acme_client-${pypiProject.version}-${attestedWheel}.whl`,
+  sdist: `acme_client-${pypiProject.version}.tar.gz`,
+  yanked: `acme_client-${pypiProject.yanked}-py3-none-any.whl`,
+} as const;
+const pypiPath = (file: string): string => `packages/${pypiProject.name}/${file}`;
+const acmeRelease = { kind: 'GitHub', repository: 'acme/acme-client', workflow: 'release.yml', environment: 'pypi', claims: {} };
+const githubWorkflow = (repository: string, workflow: string, ref: string, run: string, hours: number, extra: Record<string, unknown>) =>
+  keyless(
+    `https://github.com/${repository}/.github/workflows/${workflow}@${ref}`,
+    'https://token.actions.githubusercontent.com',
+    {
+      buildSignerUri: `https://github.com/${repository}/.github/workflows/${workflow}@${ref}`,
+      sourceRepositoryUri: `https://github.com/${repository}`,
+      sourceRepositoryRef: ref,
+      buildConfigUri: `https://github.com/${repository}/.github/workflows/${workflow}@${ref}`,
+      runInvocationUri: `https://github.com/${repository}/actions/runs/${run}/attempts/1`,
+      buildTrigger: 'push',
+    },
+    hours,
+    'CN=sigstore-intermediate, O=sigstore.dev',
+    extra,
+  );
+
+function pypiAttestations(): Seeded[] {
+  const publish = 'https://docs.pypi.org/attestations/publish/v1';
+  const slsa = 'https://slsa.dev/provenance/v1';
+  const attestation = (file: string, i: number) => ({
+    ...pypi,
+    subjectPath: pypiPath(file),
+    scheme: 'pep740',
+    mediaType: 'application/json',
+    source: 'sibling',
+    location: `${pypiPath(file)}.provenance#/attestation_bundles/0/attestations/${i}`,
+  });
+  const release = (file: string, predicateType: string, hours: number) =>
+    githubWorkflow('acme/acme-client', 'release.yml', `refs/tags/v${pypiProject.version}`, '12004417730', hours, { predicateType, statementSubjects: [file] });
+  return [
+    {
+      name: 'pypi-wheel-publish',
+      ...attestation(attestedFiles.wheel, 0),
+      role: 'publisher',
+      state: 'valid',
+      predicateType: publish,
+      signer: release(attestedFiles.wheel, publish, 26),
+      keyIds: ['4e7a1c9b2d5f8a0c3e6b9d2f5a8c1e4b7d0a3c6f9b2e5d8a1c4f7b0e3a6d9c2f'],
+      timeProof: 'log',
+      hoursAgo: 26,
+      trust: { state: 'public', anchors: ['sigstore-public'] },
+      publisher: acmeRelease,
+    },
+    {
+      name: 'pypi-wheel-provenance',
+      ...attestation(attestedFiles.wheel, 1),
+      role: 'provenance',
+      state: 'valid',
+      predicateType: slsa,
+      signer: release(attestedFiles.wheel, slsa, 26),
+      keyIds: ['5f8b2dac3e609b1d4f7c0e3a6b9d2f5c8e1a4b7d0f3c6e9a2b5d8f1c4e7a0b3d'],
+      timeProof: 'log',
+      hoursAgo: 26,
+      trust: { state: 'public', anchors: ['sigstore-public'] },
+      publisher: acmeRelease,
+    },
+    {
+      name: 'pypi-sdist-other-publisher',
+      ...attestation(attestedFiles.sdist, 0),
+      role: 'publisher',
+      state: 'invalid',
+      reason: 'publisher_mismatch',
+      predicateType: publish,
+      signer: githubWorkflow('acme-forks/acme-client', 'nightly.yml', 'refs/heads/main', '12003981145', 27, {
+        predicateType: publish,
+        statementSubjects: [attestedFiles.sdist],
+      }),
+      timeProof: 'log',
+      hoursAgo: 26,
+      publisher: acmeRelease,
+    },
+    {
+      name: 'pypi-yanked-unknown-publisher',
+      ...attestation(attestedFiles.yanked, 0),
+      role: 'publisher',
+      state: 'unsupported',
+      reason: 'publisher_unknown',
+      predicateType: publish,
+      signer: githubWorkflow('acme/acme-client', 'release.yml', `refs/tags/v${pypiProject.yanked}`, '11870233417', 900, {
+        predicateType: publish,
+        statementSubjects: [attestedFiles.yanked],
+      }),
+      timeProof: 'log',
+      hoursAgo: 900,
+      publisher: { kind: 'ActiveState', organization: 'acme', project: 'acme-client', actor_id: '7d1f0c2a' },
+    },
+  ];
+}
+
 const signatures: readonly Seeded[] = [
   // npm: the newest version, with npm's registry signature and a provenance of the public Sigstore (Verified · public).
   {
@@ -241,6 +344,7 @@ const signatures: readonly Seeded[] = [
     source: 'document',
     location: `${manyVersionsPackage.name}#/versions/${signedVersions.public}/dist/attestations`,
     trust: { state: 'public', anchors: ['sigstore-public'] },
+    publisher: { kind: 'npm', repository: 'https://github.com/acme-oss/chart-render-kit' },
   },
   {
     name: 'npm-registry-signature',
@@ -522,6 +626,10 @@ const signatures: readonly Seeded[] = [
     location: `${publicDownloads.file}.sigstore.json`,
     trust: { state: 'internal', anchors: ['company-sigstore'] },
   },
+  // PyPI (R-SIG-083, R-PYPI-030): acme-client 2.1.3's CPython 3.13 wheel with a publish attestation and an SLSA provenance of the public
+  // Sigstore, held to the GitHub workflow its provenance names; its sdist's attestation signed by another workflow (publisher_mismatch);
+  // 2.0.4's wheel held to a kind of publisher Quader does not compare (publisher_unknown).
+  ...pypiAttestations(),
 ];
 
 const hex = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -561,6 +669,7 @@ function attachmentName(s: Seeded): string {
   if (s.subjectPath.includes('/_tags/')) return lit(s.subjectPath.split('/_tags/')[0]!);
   if (s.repo === manyVersionsPackage.repo) return lit(manyVersionsPackage.name);
   if (s.repo === nugetPackage.repo) return lit(nugetPackage.name);
+  if (s.repo === pypiRepos.local) return lit(pypiProject.name);
   return 'NULL';
 }
 
@@ -573,7 +682,11 @@ function signatureSql(s: Seeded): string {
   const proven = s.timeProof ? `${lit(iso(at(s.hoursAgo, 1)))}::timestamptz` : 'NULL';
   const checked = s.state === 'pending' ? 'NULL' : `${lit(iso(at(s.hoursAgo, -1)))}::timestamptz`;
   const nameSql = s.subjectName ? lit(s.subjectName) : 'NULL';
-  const sig = `(SELECT id FROM signatures WHERE object_sha256 = ${bytea(objectHex)} AND part = 0 AND subject_sha256 = ${subject} AND subject_name IS NOT DISTINCT FROM ${nameSql})`;
+  const publisher = s.publisher ? jsonb(s.publisher) : 'NULL::jsonb';
+  // The read's signer.publisher is the statement the check held it to (R-SIG-034), as the worker writes it beside the column.
+  const signer = s.publisher ? { ...s.signer, publisher: s.publisher } : s.signer;
+  const row = `object_sha256 = ${bytea(objectHex)} AND part = 0 AND subject_sha256 = ${subject} AND subject_name IS NOT DISTINCT FROM ${nameSql}`;
+  const sig = `(SELECT id FROM signatures WHERE ${row} AND publisher IS NOT DISTINCT FROM ${publisher})`;
   const object =
     raw !== null
       ? `INSERT INTO signature_objects (sha256, scheme, media_type, raw, size, first_seen_at)
@@ -583,11 +696,13 @@ VALUES (${bytea(objectHex)}, ${lit(s.scheme)}, ${lit(s.mediaType)}, ${bytea(obje
   return `
 ${object}
 ON CONFLICT (sha256) DO UPDATE SET scheme = EXCLUDED.scheme, media_type = EXCLUDED.media_type;
+-- A row of the same signature held to another statement (a seed before the statement was added) goes: it would list it twice.
+DELETE FROM signatures WHERE ${row} AND publisher IS DISTINCT FROM ${publisher};
 INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, predicate_type, state, reason, signer, key_ids,
-                        proven_at, time_proof, received_at, checked_at, due, priority, attempts)
+                        proven_at, time_proof, received_at, checked_at, due, priority, attempts, publisher)
 SELECT ${bytea(objectHex)}, 0, ${subject}, ${nameSql}, ${lit(s.role)}, ${s.predicateType ? lit(s.predicateType) : 'NULL'}, ${lit(s.state)},
-       ${s.reason ? lit(s.reason) : 'NULL'}, ${s.signer ? jsonb(s.signer) : 'NULL'}, ${textArray(s.keyIds ?? [])}, ${proven},
-       ${s.timeProof ? lit(s.timeProof) : 'NULL'}, ${lit(received)}, ${checked}, ${s.state === 'pending'}, 1, 0
+       ${s.reason ? lit(s.reason) : 'NULL'}, ${signer ? jsonb(signer) : 'NULL'}, ${textArray(s.keyIds ?? [])}, ${proven},
+       ${s.timeProof ? lit(s.timeProof) : 'NULL'}, ${lit(received)}, ${checked}, ${s.state === 'pending'}, 1, 0, ${publisher}
  WHERE ${subject} IS NOT NULL
 ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO UPDATE SET role = EXCLUDED.role, predicate_type = EXCLUDED.predicate_type,
        state = EXCLUDED.state, reason = EXCLUDED.reason, signer = EXCLUDED.signer, key_ids = EXCLUDED.key_ids, proven_at = EXCLUDED.proven_at,

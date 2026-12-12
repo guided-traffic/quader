@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -190,6 +191,40 @@ func TestR_PYPI_020_TheTroubleshootingCodesAreQuaders(t *testing.T) {
 		}
 		if got := errs.E(info.Kind, info.Code, "").Status(); got != status {
 			t.Errorf("%s is listed under %d and answers %d", row[2], status, got)
+		}
+	}
+}
+
+// TestR_PYPI_030_TheGuideSaysHowToUploadWithAttestations: the publish section of a local and a virtual repository says, for each client,
+// how a CI job attaches attestations, what Quader checks, that PyPA's action attaches them only against pypi.org and TestPyPI, and how
+// an upload of a person's token leaves them out. Milliseconds.
+func TestR_PYPI_030_TheGuideSaysHowToUploadWithAttestations(t *testing.T) {
+	var publish formats.GuideSection
+	for _, s := range guideSections() {
+		if s.ID == "pypi.publish" {
+			publish = s
+		}
+	}
+	common := []string{
+		"pypi-attestations sign dist/*", "`gh-action-pypi-publish` attaches them only when it uploads to pypi.org or TestPyPI",
+		"the repository and the workflow of the CI job that uploads", "`400 attestation_invalid`", "refused unread", "signatures switched off",
+	}
+	want := map[string][]string{
+		ClientPip:    {"`twine upload --attestations -r quader dist/*`", "which does not hold for Quader", "leave out `--attestations`"},
+		ClientUV:     {"sends the attestations it finds beside the files by default", "`uv publish --no-attestations`"},
+		ClientPoetry: {"Poetry sends no attestations"},
+	}
+	for _, class := range []formats.Class{formats.Local, formats.Virtual} {
+		for client, words := range want {
+			out, err := formats.ExecuteGuide(publish, guideData(class, client, false))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range append(slices.Clone(common), words...) {
+				if !strings.Contains(out, w) {
+					t.Errorf("%s, %s: the guide does not say %q", class, client, w)
+				}
+			}
 		}
 	}
 }

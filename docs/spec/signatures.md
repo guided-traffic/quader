@@ -21,8 +21,7 @@ npm's registry signatures of local packages and a signed receipt attestation of 
 specified in the section [The gate per repository (stage 3)](#the-gate-per-repository-stage-3) (R-SIG-061 to R-SIG-078, built): a detail setting of a repository that lets only artifacts with a verified signature, optionally of chosen anchors, be downloaded.
 A publisher's attestation held to the publisher its format names (PyPI's PEP 740 attestations, npm's provenance) is specified in the
 section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084:
-R-SIG-080 to R-SIG-082 and R-SIG-084 built, R-SIG-083 in part: packages PY-P6 and PY-10 to PY-13 of
-[pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+built: packages PY-P4 to PY-P7 and PY-10 to PY-13 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
 
 The owner asked for it on 2026-11-21 ("Quader muss in Zukunft auch das feststellen, auslesen und verifizieren von Signaturen auf (wenn
 möglich) allen Artefaktarten unterstützen. Dabei muss es zwischen öffentlich gültigen oder intern gültigen Signaturen unterscheiden
@@ -4260,18 +4259,36 @@ Acceptance criteria:
 ### R-SIG-083 · What the badge, the details, the API and the audit say of a publisher attestation
 Priority: **P1** · Covers: quader-only
 
-Status: **Built in part:** the API's member and reasons (PY-P4); the event and the metrics (PY-P5:
+Status: **Built**: the API's member and reasons (PY-P4); the event and the metrics (PY-P5:
 [upload.go](../../internal/signatures/upload/upload.go) `record`, [metrics.go](../../internal/signatures/upload/metrics.go); unit
-`TestR_SIG_083_*` in `internal/signatures/upload` and `internal/audit`). **Not built:** the badge's and the details' words (PY-P6).
+`TestR_SIG_083_*` in `internal/signatures/upload` and `internal/audit`); the details' words (PY-P6:
+[publisher-words.ts](../../web/src/app/views/signatures/publisher-words.ts), `entryKind` and `entrySentence` of
+[signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), [signature-report.html](../../web/src/app/views/signatures/signature-report.html);
+web unit `R-SIG-083 …` in `publisher-words.spec.ts` and `shared/signatures/signatures.spec.ts`; renders `package-version-signatures`,
+`package-version-pypi-signatures`, `files-pypi-attestation`).
 
 - **The badge** keeps R-SIG-009's rule: a valid publish attestation or provenance of the public Sigstore reads **Verified · public**, of a
   private one an anchor knows **Verified · internal**, one held to another publisher **Invalid signature**.
 - **The details** (R-SIG-035, Q-SIG-456): the kind ("Publisher attestation · PEP 740" for the role `publisher`, "Provenance attestation ·
-  SLSA" for `provenance`); **Published from**, the statement in a person's words ("GitHub · acme/tools · workflow release.yml", "GitLab ·
-  group/tools · .gitlab-ci.yml", "Google · release@acme.example", "CircleCI · acme/tools" from its `vcs_origin`, else "CircleCI"
-  with the IDs in the technical details, npm's "GitHub · acme/tools" from its repository); the sentence "Signed by the workflow its publisher names." or, for a difference, "Signed by
-  <the certificate's identity>, not by the publisher this package names."; the time and its proof as before; the certificate's identity,
-  issuer, the log index and the statement's digest in the technical details, never as a label (R-UI-283).
+  SLSA" for a provenance of SLSA's predicate); **Published from**, the statement in a person's words, linked to the repository where it
+  names one:
+
+  | Statement | Published from | Link |
+  |---|---|---|
+  | `GitHub` | "GitHub · acme/tools · workflow release.yml"; another issuer's host before the repository | the repository on github.com, or the issuer's host |
+  | `GitLab` | "GitLab · group/tools · .gitlab-ci.yml"; another issuer's host before the repository | the repository on gitlab.com, or the issuer's host |
+  | `Google` | "Google · release@acme.example" | — |
+  | `CircleCI` | "CircleCI · acme/tools" from its `vcs_origin`, else "CircleCI" | the `vcs_origin` |
+  | `npm` | "GitHub · acme/tools" (or GitLab) from its repository, another host as `host/path`, an empty one "No repository named" | the repository |
+  | another kind | the kind as written | — |
+
+  The sentence of the verdict (Q-SIG-463): held, "Signed by the workflow its publisher names." ("… the account …" for `Google`, "Signed
+  by a workflow of the repository this package names." for `npm`) and whether an anchor knows the signer; `publisher_mismatch`, "Signed
+  by <the certificate's identity>, not by the publisher this package names."; `publisher_unknown`, "This package names a publisher of the
+  kind <kind>, which Quader does not compare, so who signed it is not checked.", and the artifact's state **Publisher not compared** in
+  place of **Scheme not supported**; another failure, and a signature without a statement, R-SIG-035's sentence. The time and its proof
+  as before; the certificate's identity, issuer and CI claims, the statement's members, the statement's subject and its digest in the
+  technical details, never as a label (R-UI-283).
 - **The API** (R-SIG-034): a signature's `publisher` (the read's `signer.publisher`) and the reasons `publisher_mismatch` and
   `publisher_unknown`.
 - **The audit event** (R-SIG-039's table, written by PY-P5): `signature.attestation_refused`, mode A, no journal, recorded once when an upload
@@ -4286,8 +4303,8 @@ Status: **Built in part:** the API's member and reasons (PY-P4); the event and t
 Acceptance criteria:
 
 - Unit (`internal/audit`): the event in the registry with its schema. Web unit (Vitest, under a second): the words of **Published from**
-  for the five kinds, the difference's sentence, an identity escaped. Renders `signatures-*` (both schemes, wide and narrow): an attestation
-  of each verdict with its details open.
+  for the five kinds, the difference's sentence, an identity escaped. Renders (both schemes, wide and narrow): an attestation of each
+  verdict with its details open (`package-version-pypi-signatures`; npm's held provenance in `package-version-signatures`).
 
 ### R-SIG-084 · npm's provenance is held to the package's repository
 Priority: **P1** · Covers: BEYOND-021
@@ -7611,6 +7628,22 @@ waits for it.
 | (b) The commit of a file detects again the stored documents that name it | A format capability naming a file's documents, or a table of documents waiting for a path | Immediate, without the job | A contract change or a migration; a read of the document's blob from the object store inside the fill's transaction, on every remote file's commit |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-026, R-PYPI-029.
+
+### Q-SIG-463 · The sentence of a statement's verdict names what the statement names
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P6); it stands until the owner objects.
+
+Context: R-SIG-083 gave two sentences, "Signed by the workflow its publisher names." and the difference's. A Google statement names an
+account and npm's a repository, not a workflow; `publisher_unknown` is the state `unsupported`, whose sentence "Scheme not supported."
+blames the scheme Quader reads.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A held sentence per what the kind names (workflow, account, a workflow of the repository), then whether an anchor knows the signer; `publisher_unknown` says the publisher is not compared, also as the artifact's state (chosen) | R-SIG-083's table | Each sentence is true of its statement; "not compared" says why there is no badge | Five sentences to translate in place of two |
+| (b) R-SIG-083's two sentences for every kind | — | Fewer words | "Signed by the workflow" of an e-mail address is false |
+| (c) A held signature keeps "The signature matches the content." | R-SIG-035 unchanged | Nothing new | The screen would not say that the publisher was checked, which is what the statement adds |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-083.
 
 ## What this does not cover
 

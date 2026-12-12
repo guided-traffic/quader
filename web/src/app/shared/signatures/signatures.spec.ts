@@ -107,6 +107,61 @@ describe('The details of the signatures (R-SIG-035)', () => {
     await expectAccessible(root);
   });
 
+  it('R-SIG-083 an attestation held to its publisher shows Published from with the repository linked, its identity and statement in the technical details; passes axe', async () => {
+    const attestation = sigstoreEntry({
+      scheme: 'pep740',
+      identity: 'https://github.com/acme/tools/.github/workflows/release.yml@refs/tags/v4.0.0',
+      oidcIssuer: 'https://token.actions.githubusercontent.com',
+      publisher: { kind: 'GitHub', repository: 'acme/tools', workflow: 'release.yml', environment: 'pypi', claims: {} },
+      statementSubjects: ['tools-4.0.0-py3-none-any.whl'],
+    });
+    const root = await report(repositoryReport({ signatures: [attestation] }), 'pypi');
+    const entry = root.querySelector('[data-testid="signature-entry"]')!;
+    expect(text(entry.querySelector('.sig-kind')!)).toContain('Publisher attestation · PEP 740');
+    expect(text(entry.querySelector('.sig-sentence')!)).toBe('Signed by the workflow its publisher names. A trust anchor knows the signer.');
+    const from = entry.querySelector('[data-testid="signature-published-from"]')!;
+    expect(text(from.previousElementSibling!)).toBe('Published from');
+    expect(text(from)).toContain('GitHub · acme/tools · workflow release.yml');
+    const link = from.querySelector<HTMLAnchorElement>('a')!;
+    expect(link.getAttribute('href')).toBe('https://github.com/acme/tools');
+    expect(link.getAttribute('rel')).toBe('nofollow noopener noreferrer');
+    // The identity and the issuer are technical details (R-UI-283): no fact of the main list names them.
+    const main = [...entry.querySelectorAll(':scope > dl.facts > dt')].map((dt) => text(dt));
+    expect(main).not.toContain('Identity');
+    expect(main).not.toContain('Issuer');
+    const technical = text(entry.querySelector('.sig-technical')!);
+    expect(technical).toContain('https://github.com/acme/tools/.github/workflows/release.yml@refs/tags/v4.0.0');
+    expect(text(entry.querySelector('[data-testid="signature-statement"]')!)).toBe('kind: GitHubrepository: acme/toolsworkflow: release.ymlenvironment: pypi');
+    expect(technical).toContain('tools-4.0.0-py3-none-any.whl');
+    await expectAccessible(root);
+  });
+
+  it('R-SIG-083 an attestation held to another publisher names the certificate\'s identity as text, never markup', async () => {
+    const identity = '<b>https://github.com/fork/tools/.github/workflows/nightly.yml@refs/heads/main</b>';
+    const mismatch = sigstoreEntry({
+      scheme: 'pep740',
+      state: 'invalid',
+      reason: 'publisher_mismatch',
+      trust: null,
+      identity,
+      publisher: { kind: 'GitHub', repository: 'acme/tools', workflow: 'release.yml' },
+    });
+    const root = await report(repositoryReport({ state: 'invalid', signatures: [mismatch] }), 'pypi');
+    const entry = root.querySelector('[data-testid="signature-entry"]')!;
+    expect(text(entry.querySelector('.sig-sentence')!)).toBe(`Signed by ${identity}, not by the publisher this package names.`);
+    expect(entry.querySelector('b')).toBeNull();
+    expect(text(entry.querySelector('.sig-kind')!)).toContain('Invalid signature');
+  });
+
+  it('R-SIG-083 an artifact whose attestation names a publisher Quader does not compare says so, not that the scheme is unsupported', async () => {
+    const unknown = sigstoreEntry({ scheme: 'pep740', state: 'unsupported', reason: 'publisher_unknown', trust: null, publisher: { kind: 'ActiveState' } });
+    const root = await report(repositoryReport({ state: 'unsupported', signatures: [unknown] }), 'pypi');
+    expect(text(root.querySelector('[data-testid="signature-state"]')!)).toBe(
+      'Publisher not compared. Its attestation names a publisher of a kind Quader does not compare, so it carries no badge.',
+    );
+    expect(text(root.querySelector('[data-testid="signature-published-from"]')!)).toBe('ActiveState');
+  });
+
   it('R-SIG-035 a signature carries text, never markup', async () => {
     const root = await report(repositoryReport({ signatures: [sigstoreEntry({ signer: '<img src=x onerror=alert(1)>CN=Evil' })] }));
     expect(root.querySelector('img')).toBeNull();

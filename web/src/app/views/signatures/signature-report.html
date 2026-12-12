@@ -103,23 +103,41 @@
       } @else {
         <p class="sig-sentence">{{ entrySentence(e) }}</p>
       }
+      @let from = publishedFrom(e);
       <dl class="facts">
+        @if (from) {
+          <!-- The publisher statement the signature was held to, in a person's words (R-SIG-083, Q-SIG-456): the certificate's identity,
+               its issuer and the statement's members are technical details (R-UI-283). -->
+          <dt i18n="@@sig.fact.published-from">Published from</dt>
+          <dd class="sig-text" translate="no" data-testid="signature-published-from">
+            @if (from.href; as href) {
+              <a class="external-link" [href]="href" [attr.rel]="externalRel" target="_blank"
+                >{{ from.words }}<span class="material-icons" aria-hidden="true">open_in_new</span
+                ><span class="visually-hidden" i18n="@@pkg.meta.external">(opens another site)</span></a
+              >
+            } @else {
+              {{ from.words }}
+            }
+          </dd>
+        }
         @if (e.signer; as signer) {
           <dt i18n="@@sig.fact.signer">Signer</dt>
           <dd class="sig-text" translate="no">{{ signer }}</dd>
         }
-        @if (e.identity; as identity) {
-          <dt i18n="@@sig.fact.identity">Identity</dt>
-          <dd class="sig-text" translate="no">{{ identity }}</dd>
-        }
-        @if (e.issuer || e.oidcIssuer) {
-          <dt i18n="@@sig.fact.issuer">Issuer</dt>
-          <dd class="sig-text" translate="no">
-            {{ e.issuer ?? e.oidcIssuer }}
-            @if (e.issuer && e.oidcIssuer) {
-              <span class="sig-line muted">{{ e.oidcIssuer }}</span>
-            }
-          </dd>
+        @if (!from) {
+          @if (e.identity; as identity) {
+            <dt i18n="@@sig.fact.identity">Identity</dt>
+            <dd class="sig-text" translate="no">{{ identity }}</dd>
+          }
+          @if (e.issuer || e.oidcIssuer) {
+            <dt i18n="@@sig.fact.issuer">Issuer</dt>
+            <dd class="sig-text" translate="no">
+              {{ e.issuer ?? e.oidcIssuer }}
+              @if (e.issuer && e.oidcIssuer) {
+                <span class="sig-line muted">{{ e.oidcIssuer }}</span>
+              }
+            </dd>
+          }
         }
         @if (e.issuedBy && e.keyId) {
           <!-- Quader's npm signature (R-SIG-056): its signing identity by name, the key ID npm's keys endpoint lists behind the button
@@ -156,14 +174,16 @@
             }
           </dd>
         }
-        @if (ciLines(e); as lines) {
-          @if (lines.length > 0) {
-            <dt i18n="@@sig.fact.ci">CI job</dt>
-            <dd>
-              @for (l of lines; track l) {
-                <span class="sig-line sig-text" translate="no">{{ l }}</span>
-              }
-            </dd>
+        @if (!from) {
+          @if (ciLines(e); as lines) {
+            @if (lines.length > 0) {
+              <dt i18n="@@sig.fact.ci">CI job</dt>
+              <dd>
+                @for (l of lines; track l) {
+                  <span class="sig-line sig-text" translate="no">{{ l }}</span>
+                }
+              </dd>
+            }
           }
         }
         @if (e.platform; as platform) {
@@ -189,6 +209,49 @@
           @if (e.detail; as note) {
             <dt i18n="@@sig.tech.note">Verifier's note</dt>
             <dd class="sig-text" lang="en" translate="no" data-testid="signature-note">{{ note }}</dd>
+          }
+          @if (from) {
+            <!-- What Published from stands for (R-SIG-083): the certificate's identity and issuer, its CI claims, the statement. -->
+            @if (e.identity; as identity) {
+              <dt i18n="@@sig.fact.identity">Identity</dt>
+              <dd class="sig-text" translate="no">{{ identity }}</dd>
+            }
+            @if (e.issuer || e.oidcIssuer) {
+              <dt i18n="@@sig.fact.issuer">Issuer</dt>
+              <dd class="sig-text" translate="no">
+                {{ e.issuer ?? e.oidcIssuer }}
+                @if (e.issuer && e.oidcIssuer) {
+                  <span class="sig-line muted">{{ e.oidcIssuer }}</span>
+                }
+              </dd>
+            }
+            @if (ciLines(e); as lines) {
+              @if (lines.length > 0) {
+                <dt i18n="@@sig.fact.ci">CI job</dt>
+                <dd>
+                  @for (l of lines; track l) {
+                    <span class="sig-line sig-text" translate="no">{{ l }}</span>
+                  }
+                </dd>
+              }
+            }
+            <dt i18n="@@sig.tech.statement">Publisher statement</dt>
+            <dd data-testid="signature-statement">
+              <span class="sig-line sig-text" translate="no">kind: {{ from.kind }}</span>
+              @for (l of from.lines; track l) {
+                <span class="sig-line sig-text" translate="no">{{ l }}</span>
+              }
+            </dd>
+          }
+          @if (e.statementSubjects && e.statementSubjects.length > 0) {
+            <!-- What the attestation's statement names and the digest it carries (R-SIG-083): a detail, never a label (R-UI-283). -->
+            <dt i18n="@@sig.tech.subject">Statement subject</dt>
+            <dd>
+              @for (n of e.statementSubjects; track n) {
+                <span class="sig-line sig-text" translate="no">{{ n }}</span>
+              }
+              <code class="sig-line sig-text muted" translate="no">sha256:{{ e.subject }}</code>
+            </dd>
           }
           @if (e.keyIds.length > 0) {
             <dt i18n="@@sig.tech.key-ids">Key identifiers</dt>
