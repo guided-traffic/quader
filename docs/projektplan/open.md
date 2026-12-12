@@ -90,9 +90,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      install oci://` through a virtual) is specified and planned since 2026-12-12 ([oci-plan.md](plans/oci-plan.md), eleven packages,
      14.5 builder-days without promotion): ORAS, labels and layer history, Cosign beyond referrers are built, tag caps settled by
      Q-STOR-643. Found live: BuildKit's default cache is scanned as an image (its findings can block a `--cache-from` pull), its
-     older form answers `400 MANIFEST_BLOB_UNKNOWN`, a second Cosign signature by the tag scheme needs `overwrite`. OC-1 (an index
-     entry typed by its media type, foreign layers by media type only) **in work** since 2026-12-12; then OC-3, OC-5 and OC-P1, OC-2,
-     OC-4, OC-6, OC-7; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     older form answered `400 MANIFEST_BLOB_UNKNOWN`, a second Cosign signature by the tag scheme needs `overwrite`. OC-1 landed on
+     2026-12-12: an index entry is what its media type says (BuildKit's older cache form is stored, its size is its entries'), a layer is
+     foreign by its media type only and its `urls` are never fetched (H-672 closed). OC-3 (the kinds `build-cache` and `wasm`: a cache is
+     no image and is not scanned) and OC-2 (an attachment tag that only grows moves with `deploy`) **in work** since 2026-12-12; then
+     OC-5 and OC-P1, OC-4, OC-6, OC-7; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -249,6 +251,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
+- **`TestR_DEB_027_AReaderWhoMayNotFillReadsTheCachedOnlyIndexAndGetsEveryFileItLists` answered 503 "the database is not
+  available"** once in the landing gate of HELM-10 at a machine load of about 42: the replica's readiness checks of the database, the
+  schema and the object store timed out together and the area `debvirtual` took 575 s against 127 s (2026-12-12; the test passed alone
+  in 34 s on the same tree): watched in CI, beside the same 503 of `TestProtocol` above.
 - **`internal/auth/registrytoken/blob.go` (the malware scanner's blob token) counts as OCI's code in `.github/scripts/e2e-legs.sh`**,
   while the leg `vuln` lists only `registrytoken/scan` (seen by the builder of HELM-10, 2026-12-12): a change there starts `e2e (oci)`,
   not `e2e (vuln)`; `^internal/auth/registrytoken/blob` joins the vuln paths with the next change of the legs' paths.
