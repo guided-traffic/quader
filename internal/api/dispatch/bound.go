@@ -23,10 +23,8 @@ import (
 // BoundRepository returns the repository the host root of the request is bound to for the format f (R-EP-006, R-OCI-029,
 // Q-EP-80), false when the host is unbound, when f is nil and when the binding names a repository that does not exist or is
 // not of f: such a binding behaves as no binding for f. A repository that is being deleted or is disabled stays bound (the
-// request then answers its 404 like any request on it). The error is a failed lookup. It is the one reading of the binding:
-// the match of /v2/, the token service's scope parser and the catalog (each with the format of the registry root), a bound
-// path and the download limits all call it, so a token's scopes and the address of the request that uses it name the same
-// repository.
+// request then answers its 404 like any request on it). The error is a failed lookup. It is the one reading of the binding for
+// a bound path and its download limits; /v2/ reads it through [Dispatcher.RegistryBinding], which names the format as well.
 func (d *Dispatcher) BoundRepository(r *http.Request, f formats.Format) (qname.Repo, bool, error) {
 	root := httpserver.InfoFrom(r.Context()).RootRepository
 	if root.IsZero() || f == nil {

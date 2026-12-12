@@ -26,6 +26,8 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -38,6 +40,7 @@ import (
 var (
 	local  = qname.Repo{Project: "web", Key: "docker-local"}
 	hub    = qname.Repo{Project: "web", Key: "docker-hub"}
+	models = qname.Repo{Project: "ai", Key: "models"}
 	t0     = time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC)
 	nameRE = regexp.MustCompile(`^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$`)
 )
@@ -115,6 +118,8 @@ type fixture struct {
 	h       *Token
 	allow   map[string]bool
 	bound   qname.Repo
+	// boundFormat is the format that serves /v2/ on the bound host: nil for the registry root's.
+	boundFormat formats.Format
 }
 
 const aliceID = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10"
@@ -163,9 +168,12 @@ func newFixture(t *testing.T, anonymous bool) *fixture {
 		Repos: repos{
 			local: {Format: "oci", Lifecycle: repository.Active}, hub: {Format: "oci", Lifecycle: repository.Active},
 			{Project: "web", Key: "npm-local"}: {Format: "npm", Lifecycle: repository.Active},
+			models:                             {Format: string(testformat.RegistryID), Lifecycle: repository.Active},
 		},
 		Metrics: metrics, Audit: f.rec, WriteError: writeError,
-		Bound:    func(*http.Request) (qname.Repo, bool, error) { return f.bound, !f.bound.IsZero(), nil },
+		Bound: func(*http.Request) (qname.Repo, formats.Format, bool, error) {
+			return f.bound, f.boundFormat, !f.bound.IsZero(), nil
+		},
 		Endpoint: func(*http.Request) string { return "default" },
 		Now:      func() time.Time { return t0 },
 	})
@@ -309,6 +317,29 @@ func TestTokenService(t *testing.T) {
 			t.Fatalf("grant %+v", c.Grant)
 		}
 	})
+}
+
+// TestR_OCI_043_TheTokenServiceServesTheBoundFormat: on a host bound to a repository of a format that declares BoundRegistry the
+// token service reads a scope's name as a name of that format in that repository and grants what the decision point allows on its
+// package document (R-OCI-043, Q-OCI-284); a name of the registry root's grammar that is none of the bound format's grants nothing,
+// and the same scope on an unbound host names no repository of it. The enforcement point's half is in enforce_test.go.
+func TestR_OCI_043_TheTokenServiceServesTheBoundFormat(t *testing.T) {
+	f := newFixture(t, false)
+	f.allow[aliceID+" ai/models ns/m read"] = true
+	f.allow[aliceID+" ai/models app read"] = true
+	f.bound, f.boundFormat = models, testformat.Registry{}
+	scope := func(s string) string { return "scope=" + url.QueryEscape(s) }
+	_, c := f.answer(t, f.get(scope("repository:ns/m:pull,push"), "Authorization", basic(f.pat)))
+	if !c.Grant.Allows(models, "ns/m", registrytoken.Pull) || c.Grant.Allows(models, "ns/m", registrytoken.Push) || len(c.Grant.Entries) != 1 {
+		t.Fatalf("repository:ns/m:pull,push on the bound host: %+v", c.Grant)
+	}
+	if _, c := f.answer(t, f.get(scope("repository:app:pull"), "Authorization", basic(f.pat))); len(c.Grant.Entries) != 0 {
+		t.Fatalf("a name the bound format does not have was granted: %+v", c.Grant)
+	}
+	f.bound, f.boundFormat = qname.Repo{}, nil
+	if _, c := f.answer(t, f.get(scope("repository:ns/m:pull"), "Authorization", basic(f.pat))); len(c.Grant.Entries) != 0 {
+		t.Fatalf("the scope on an unbound host was granted: %+v", c.Grant)
+	}
 }
 
 // R-OCI-004: named in the test name by WP3 once /v2/ is mounted and the grant check runs.

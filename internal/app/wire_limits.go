@@ -21,7 +21,6 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -199,15 +198,16 @@ func (a *App) limitsRepo(r *http.Request) qname.Repo {
 	if disp == nil {
 		return httplimit.Repo(r)
 	}
-	var f formats.Format
 	switch {
 	case strings.HasPrefix(p, "/v2/") && p != "/v2/" && p != "/v2/_catalog" && p != httplimit.TokenPath:
-		f = disp.RegistryFormat()
+		// The registry root's repository or the repository of a format that declares BoundRegistry (R-EP-022).
+		if bound, _, ok, err := disp.RegistryBinding(r); err == nil && ok {
+			return bound
+		}
 	case strings.HasPrefix(p, catalog.WellKnownPrefix):
-		f = disp.BoundPathFormat(p)
-	}
-	if bound, ok, err := disp.BoundRepository(r, f); err == nil && ok {
-		return bound
+		if bound, ok, err := disp.BoundRepository(r, disp.BoundPathFormat(p)); err == nil && ok {
+			return bound
+		}
 	}
 	return httplimit.Repo(r)
 }

@@ -12,20 +12,24 @@ const WellKnownPrefix = "/.well-known/"
 
 // BoundPrefixes are the literal bound-host patterns of the format (endpoints.md R-EP-006): the paths relative to the root of a
 // host that the main installation's host_roots binds to one repository, which a request on such a host reaches with the
-// repository fixed when the repository is of this format. The format that declares [Facts.RegistryRoot] has "/v2/", derived
-// (formats/oci.md R-OCI-029); then come the [Facts.BoundPaths] the format declares (Q-EP-101, Q-BAS-562). The handshake's
-// format table carries them to every Bastion (bastion.md R-BAS-057).
+// repository fixed when the repository is of this format. A format that declares [Facts.RegistryRoot] (formats/oci.md R-OCI-029)
+// or [Facts.BoundRegistry] (R-EP-022) has "/v2/", derived; then come the [Facts.BoundPaths] the format declares (Q-EP-101,
+// Q-BAS-562). The handshake's format table carries them to every Bastion (bastion.md R-BAS-057).
 func (f Facts) BoundPrefixes() []string {
 	var out []string
-	if f.RegistryRoot {
+	if f.RegistryRoot || f.BoundRegistry {
 		out = append(out, "/v2/")
 	}
 	return append(out, f.BoundPaths...)
 }
 
-// checkBoundPaths applies the rules of [Facts.BoundPaths] that need no other format: below [WellKnownPrefix], literal segments
-// of unreserved characters, no dot segment, no trailing slash, each once, and none on the format of the registry root.
+// checkBoundPaths applies the rules of [Facts.BoundPaths] and [Facts.BoundRegistry] that need no other format: a bound path lies
+// below [WellKnownPrefix], of literal segments of unreserved characters, no dot segment, no trailing slash, each once, and none on
+// the format of the registry root; the registry root's format declares no BoundRegistry, its "/v2/" is its own everywhere (Q-EP-108).
 func checkBoundPaths(f Facts) error {
+	if f.BoundRegistry && f.RegistryRoot {
+		return fmt.Errorf("%q declares the registry root and BoundRegistry; /v2/ is its own on every host (Q-EP-108)", f.ID)
+	}
 	if len(f.BoundPaths) > 0 && f.RegistryRoot {
 		return fmt.Errorf("%q declares the registry root and bound paths; its bound prefix /v2/ is derived and it declares none (Q-EP-101)", f.ID)
 	}

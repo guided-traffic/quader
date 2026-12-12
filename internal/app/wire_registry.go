@@ -43,8 +43,13 @@ func (a *App) registerRegistry(rt *endpointRuntime, router *httpserver.Router) e
 	if f == nil {
 		return nil
 	}
-	// The binding of the host root as the match of /v2/ reads it: for a repository of the registry root's format (R-OCI-029).
-	bound := func(r *http.Request) (qname.Repo, bool, error) { return disp.BoundRepository(r, f) }
+	// The binding of the host root as the match of /v2/ reads it: for a repository of the registry root's format (R-OCI-029) or of a
+	// format that declares BoundRegistry (R-EP-022). On a host of the latter the catalog's bound repository is of no format it lists,
+	// so it answers an empty catalog.
+	bound := func(r *http.Request) (qname.Repo, bool, error) {
+		repo, _, ok, err := disp.RegistryBinding(r)
+		return repo, ok, err
+	}
 	au := a.authStage()
 	stage, ok := au.stage.(*auth.Stage)
 	if !ok || au.registry == nil {
@@ -67,7 +72,7 @@ func (a *App) registerRegistry(rt *endpointRuntime, router *httpserver.Router) e
 	token, err := registry.NewToken(registry.TokenOptions{
 		Authenticate: a.registryTokenAuth(rt, stage), Signer: au.registry, Decider: decider, Repos: repos,
 		Format: string(f.Descriptor().ID), ValidName: ociformat.ValidName, Documents: registry.NewDocuments(f), Metrics: metrics, Audit: a.auditRecorder(),
-		WriteError: f.WriteError, Bound: bound, Log: a.log.With("component", "registry-token"),
+		WriteError: f.WriteError, Bound: disp.RegistryBinding, Log: a.log.With("component", "registry-token"),
 		IsAdministrator: func(r *http.Request, p caller.Principal) bool {
 			return a.isAdministrator(part[authzArea](a.parts))(r.WithContext(caller.WithPrincipal(r.Context(), p)))
 		},

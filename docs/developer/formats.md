@@ -78,7 +78,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [internal/httpserver/content](../../internal/httpserver/content/content.go) | The content-header wrapper (`File`, `Index`, `Document`); `caller.ContentWriterFor` is the request-aware call |
 | [internal/packages](../../internal/packages/) | The generic package rows: `Store` (reads), `Writer` (writes, raises `rev_seq` once per package per transaction), `RestoredAt`; statements in [packages.sql](../../internal/meta/postgres/queries/packages.sql) |
 | [internal/formathost](../../internal/formathost/) | The `Host` ([host.go](../../internal/formathost/host.go)), the item-store adapters ([ingest.go](../../internal/formathost/ingest.go)), the `PackageWriter` adapter and the ownership seams ([writer.go](../../internal/formathost/writer.go)), the storage hooks and the files seam ([hooks.go](../../internal/formathost/hooks.go)), the data-port bindings ([bind.go](../../internal/formathost/bind.go)), links, renditions, per-request state, the stubs of a Host built without the engines ([stubs.go](../../internal/formathost/stubs.go); every call refuses, the shadowing check included), and the bridge from the virtual engine to `formats.Resolver` ([virtual.go](../../internal/formathost/virtual.go), [virtual.md](virtual.md)) |
-| [internal/api/dispatch](../../internal/api/dispatch/) | The dispatcher: [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (routing and the request path), [errors.go](../../internal/api/dispatch/errors.go) (the error shape of a prefix), [bound.go](../../internal/api/dispatch/bound.go) (`BoundRepository(r, f)`, the bound paths) |
+| [internal/api/dispatch](../../internal/api/dispatch/) | The dispatcher: [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (routing and the request path), [errors.go](../../internal/api/dispatch/errors.go) (the error shape of a prefix), [bound.go](../../internal/api/dispatch/bound.go) (`BoundRepository(r, f)`, the bound paths), [registry_target.go](../../internal/api/dispatch/registry_target.go) (the match below `/v2/`, `RegistryBinding`) |
 | [internal/formathost](../../internal/formathost/) | The `Host` ([host.go](../../internal/formathost/host.go)), the item-store adapters ([ingest.go](../../internal/formathost/ingest.go)), the `PackageWriter` adapter and the ownership seams ([writer.go](../../internal/formathost/writer.go)), the storage hooks and the files seam ([hooks.go](../../internal/formathost/hooks.go)), the data-port bindings ([bind.go](../../internal/formathost/bind.go)), links, download grants ([grants.go](../../internal/formathost/grants.go)), renditions, per-request state, the stubs of a Host built without the engines ([stubs.go](../../internal/formathost/stubs.go); every call refuses, the shadowing check included), and the bridge from the virtual engine to `formats.Resolver` ([virtual.go](../../internal/formathost/virtual.go), [virtual.md](virtual.md)) |
 | [internal/api/dispatch](../../internal/api/dispatch/) | The dispatcher: [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (routing and the request path), [errors.go](../../internal/api/dispatch/errors.go) (the error shape of a prefix) |
 | [internal/app/wire_formats.go](../../internal/app/wire_formats.go) | The wiring: hooks and files seam at step 8, Host and dispatcher at step 9, the data-port bindings, the catalog freeze |
@@ -383,7 +383,7 @@ duties join the four above, and kit check 19 holds them with the first:
 | A text a handler writes on a read route that names a repository the caller did not address (a member of a virtual repository), a page of the web interface or an identifier of the installation carries the same sentence without it in `errs.WithForwardDetail`, and such an extension member is added with `errs.WithInstallationExtension`; a 5xx text that names only what the caller asked for vouches for itself with `errs.WithForwardDetail` | a caller of a Bastion reads the forward text, and every other 5xx the neutral text of its status; R-BAS-029's table of what a forward relays lists the places. No check finds a missing forward text of a 4xx (H-2323): the replays' scan of `test/integration/bastion` meets only what its replays reach |
 
 The facts reach every Bastion in the handshake's format table ([R-BAS-057](../spec/bastion.md#r-bas-057--format-facts-at-the-bastion-the-handshakes-format-table-and-bound-hosts)),
-with `catalog.Facts.BoundPrefixes()`: `/v2/` for the format that declares the registry root, then the declared `BoundPaths`, which a
+with `catalog.Facts.BoundPrefixes()`: `/v2/` for the format that declares the registry root or `BoundRegistry`, then the declared `BoundPaths`, which a
 Bastion does not serve yet ([Q-BAS-562](../spec/bastion.md#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). A route whose answers
 cannot meet the content-address or the conditional duty is listed in the fixture's `NoBastion` with the reason. A document rendered per
 caller meets the conditional duty with an `ETag` of its body and `304` to `If-None-Match`, as npm's `writeTagged`
@@ -433,6 +433,20 @@ A request through a declared path is `rq.Endpoint.Bound`, but only the registry 
 and the key: `Host.Links` drops them for the format that declares `RegistryRoot` alone, so the links a declared path's document hands out
 keep the full protocol base path ([links.go](../../internal/formathost/links.go)). Declaring today: Terraform's
 `/.well-known/terraform.json`.
+
+### A format's own `/v2/` on its bound host
+
+A client that calls `/v2/<name>/…` on the host of a name and has no setting for a path (Ollama) declares `catalog.Facts.BoundRegistry`
+([endpoints.md](../spec/endpoints.md) R-EP-022, [ADR-381](../decisions.md#adr-381--a-format-other-than-the-registry-roots-serves-v2-on-a-host-bound-to-its-repository)):
+
+| The format | The core |
+|---|---|
+| declares `BoundRegistry` (refused on the registry root's format) | `Dispatcher.RegistryBinding` reads the binding once and names the format that serves `/v2/` there ([registry_target.go](../../internal/api/dispatch/registry_target.go)) |
+| has GET routes whose templates start `/v2/` (`formats.IsBoundRegistryRoute`; `Validate` refuses the fact without one) | serves `/v2/<rest>` on the bound host through the route of `v2/<rest>`, repository fixed; `/v2/`, `/v2/_catalog` (empty) and `/v2/_token` stay the core's |
+| names a name by `PackageDocumentPath` and its route's `PackageParam` | the token service reads a scope's name in the bound repository; the enforcement point knows the routes (`registry.BoundRegistryRoutes`) and maps each action to a token action ([formats/oci.md](../spec/formats/oci.md) R-OCI-043) |
+
+The fixture `testformat.Registry` ([registry.go](../../internal/formats/formattest/testformat/registry.go)) declares it, so the platform's
+tests need no real format. A Bastion serves none of it yet ([H-3118](../spec/bastion.md#h-3118--a-bastion-does-not-serve-ollamas-bound-v2)).
 
 ## What a signed link needs of a format
 
@@ -863,7 +877,8 @@ and writes its row there.
    [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the formats whose Dependencies block links and
    whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
    A format whose client reads a document at the root of its registry's host lists that path in `Facts.BoundPaths` with a GET route of
-   that template ([A path at the root of a bound host](#a-path-at-the-root-of-a-bound-host)).
+   that template ([A path at the root of a bound host](#a-path-at-the-root-of-a-bound-host)); one whose client calls `/v2/` there
+   declares `Facts.BoundRegistry` with its routes below `/v2/` ([A format's own `/v2/`](#a-formats-own-v2-on-its-bound-host)).
    Add the package's line to the tree of R-ARCH-003 ([architecture.md](../spec/architecture.md)).
    **Held:** the refusals of `Register` and the tests named above, each ranging over the registry (`TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon`
    wants the cases of every format with a canon); the schema `<Format>Settings` by

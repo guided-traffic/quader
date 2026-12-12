@@ -866,3 +866,28 @@ func TestR_EP_006_ADeclaredBoundPathIsTheTemplateOfAGetRoute(t *testing.T) {
 		t.Fatalf("a GET route whose template is the path: %v", err)
 	}
 }
+
+// TestR_EP_022_RegisterHoldsBoundRegistryToItsRules: a format that declares BoundRegistry needs a GET route below v2/ of its protocol
+// base path, which the dispatcher serves below /v2/ on a host bound to one of its repositories (Q-EP-108); the rule on the registry
+// root's format is the catalog's (the test of the same name in internal/formats/catalog).
+func TestR_EP_022_RegisterHoldsBoundRegistryToItsRules(t *testing.T) {
+	withRoutes := func(id string, routes ...Route) fake {
+		d := valid(id)
+		d.ProtocolBasePath = "/api/" + id + "/{project}/{key}/"
+		d.BoundRegistry = true
+		return fake{d: d, routes: routes}
+	}
+	for name, f := range map[string]fake{
+		"a GET route outside v2/": withRoutes("reg-none", route("doc.get", http.MethodGet, "/{name}/doc", "a/doc")),
+		"a route below v2/ of another method": withRoutes("reg-put", Route{
+			Name: "x.put", Method: http.MethodPut, Template: "/v2/{name}/x", Examples: []string{"v2/a/x"}, Action: ActionDeploy, Kind: Upload, Handler: noop,
+		}),
+	} {
+		if err := Validate(f); err == nil || !strings.Contains(err.Error(), "no GET route below v2/") {
+			t.Errorf("%s: Validate = %v", name, err)
+		}
+	}
+	if err := Validate(withRoutes("reg-ok", route("x.get", http.MethodGet, "/v2/{name}/x", "v2/a/x"))); err != nil {
+		t.Fatalf("a GET route below v2/: %v", err)
+	}
+}

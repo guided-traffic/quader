@@ -61,6 +61,9 @@ type Route struct {
 	// Method and Example are a request that reaches the route (an escaped path from the host's root), for registrytest.Walk.
 	Method  string
 	Example string
+	// ValidName is the name grammar of the route's format, by which a challenge names a scope; nil is the registry root's
+	// (EnforcerOptions.ValidName). A route of a format that declares BoundRegistry carries its format's (R-OCI-043).
+	ValidName func(string) bool
 }
 
 // EnforcerOptions configure [NewEnforcer].
@@ -186,9 +189,15 @@ func (e *Enforcer) match(r *http.Request) (route.Target, error) {
 	return t, nil
 }
 
-// scopeOf renders the scope entry for an image, "" for a name that is no image name of the format.
+// scopeOf renders the scope entry for an image, "" for a name that is no name of the format of the target's route.
 func (e *Enforcer) scopeOf(t route.Target, a registrytoken.Actions) string {
-	if e.o.ValidName != nil && !e.o.ValidName(t.Image) {
+	valid := e.o.ValidName
+	e.mu.RLock()
+	if rt, ok := e.routes[t.Route]; ok && rt.ValidName != nil {
+		valid = rt.ValidName
+	}
+	e.mu.RUnlock()
+	if valid != nil && !valid(t.Image) {
 		return ""
 	}
 	return registrytoken.RepositoryScope(scopeName(t), a)
@@ -532,6 +541,27 @@ func RepositoryRoutes(routes []formats.Route, base string) []Route {
 			ex = strings.TrimSuffix(base, "/") + "/" + strings.TrimPrefix(rt.Examples[0], "/")
 		}
 		out = append(out, Route{Name: rt.Name, Kind: RouteRepository, Action: rt.Action, Method: rt.Method, Example: ex})
+	}
+	return out
+}
+
+// BoundRegistryRoutes are the enforcer's routes of a format that declares BoundRegistry (endpoints.md R-EP-022, formats/oci.md
+// R-OCI-043): each route below v2/ of its protocol base path with its name, its coarse-check action, its method and its first example
+// as a request on a host bound to one of its repositories, and the format's name grammar (what its PackageDocumentPath names). Its
+// routes outside v2/ are never served below /v2/ and are left out.
+func BoundRegistryRoutes(f formats.Format) []Route {
+	docs := NewDocuments(f)
+	valid := func(n string) bool { _, ok := docs.Path(n); return ok }
+	var out []Route
+	for _, rt := range f.Routes() {
+		if !formats.IsBoundRegistryRoute(&rt) {
+			continue
+		}
+		ex := ""
+		if len(rt.Examples) > 0 {
+			ex = "/" + strings.TrimPrefix(rt.Examples[0], "/")
+		}
+		out = append(out, Route{Name: rt.Name, Kind: RouteRepository, Action: rt.Action, Method: rt.Method, Example: ex, ValidName: valid})
 	}
 	return out
 }

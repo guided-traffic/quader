@@ -44,6 +44,10 @@ type Walk struct {
 	// Format is the format that declares the registry root: its routes are the routes the enforcer must know besides the
 	// three core routes, and its Match is the walk's expectation of what each example reaches.
 	Format formats.Format
+	// BoundRegistries are the registered formats that declare BoundRegistry (endpoints.md R-EP-022): their routes below v2/ are
+	// the further routes the enforcer must know (formats/oci.md R-OCI-043). The walk names them and sends none of their requests,
+	// which reach their routes only on a host bound to one of their repositories.
+	BoundRegistries []formats.Format
 	// Repo is the repository the examples of the format's routes address (registry.RepositoryRoutes' base,
 	// "/v2/<project>/<key>/").
 	Repo qname.Repo
@@ -86,6 +90,9 @@ func (w Walk) Run(t testing.TB) {
 	w.patterns(t)
 	empty := w.Mint(registrytoken.Grant{})
 	for _, rt := range routes {
+		if w.boundRegistryRoute(rt.Name) {
+			continue // walked on a host bound to a repository of its format, which this walk has none of
+		}
 		if rt.Kind == registry.RouteVersion {
 			// The root without its slash is the version check too, not a redirect.
 			host := ""
@@ -110,6 +117,18 @@ func (w Walk) Run(t testing.TB) {
 		}
 		w.route(t, rt, "/v2/"+rest, w.Bound.Host, w.Bound.Repo, empty, true)
 	}
+}
+
+// boundRegistryRoute reports whether name is a route of one of the BoundRegistries.
+func (w Walk) boundRegistryRoute(name string) bool {
+	for _, f := range w.BoundRegistries {
+		for _, r := range f.Routes() {
+			if r.Name == name {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // route walks one route at one example and host: example is the escaped path, base the repository its image name is under.
@@ -189,6 +208,13 @@ func (w Walk) names(t testing.TB, routes []registry.Route) {
 	want := []string{route.NameVersion, route.NameCatalog, route.NameToken}
 	for _, r := range w.Format.Routes() {
 		want = append(want, r.Name)
+	}
+	for _, f := range w.BoundRegistries {
+		for _, r := range f.Routes() {
+			if formats.IsBoundRegistryRoute(&r) {
+				want = append(want, r.Name)
+			}
+		}
 	}
 	got := make([]string, 0, len(routes))
 	versions := 0

@@ -43,7 +43,8 @@ type RegisterOptions struct {
 }
 
 // Register mounts the registry root on a router: the dispatcher's handler for everything below /v2/ behind the enforcement
-// point, with every route of the format and the three core routes registered with it, and the error shape of the format for
+// point, with every route of the format, the routes below v2/ of every format that declares BoundRegistry and the three core
+// routes registered with it, and the error shape of the format for
 // the refusals of the chain below /v2/ (R-OCI-003, Q-ARCH-214). It is the only place a handler is put below /v2/.
 func Register(o RegisterOptions) error {
 	if o.Router == nil || o.Enforcer == nil || o.Dispatcher == nil || o.Format == nil || o.Version == nil || o.Catalog == nil || o.Token == nil {
@@ -54,6 +55,11 @@ func Register(o RegisterOptions) error {
 		return err
 	}
 	routes := RepositoryRoutes(o.Format.Routes(), "/v2/"+ExampleRepo.Project+"/"+ExampleRepo.Key+"/")
+	// The routes a format that declares BoundRegistry serves below /v2/ on its bound host: the enforcement point knows them as the
+	// registry root's, from the dispatcher's own match (R-OCI-043).
+	for _, f := range o.Dispatcher.BoundRegistries() {
+		routes = append(routes, BoundRegistryRoutes(f)...)
+	}
 	routes = append(routes,
 		Route{Name: route.NameVersion, Kind: RouteVersion, Method: http.MethodGet, Example: "/v2/"},
 		Route{Name: route.NameCatalog, Kind: RouteCatalog, Method: http.MethodGet, Example: "/v2/_catalog"},

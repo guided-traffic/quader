@@ -2232,8 +2232,10 @@ tables and code do not change.
 ### R-OCI-043 · The registry root's services for the format bound to a host
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-P1 of the Ollama plan; the signed token request in OL-P2). Needed by
-[formats/ollama.md](ollama.md) R-OLL-006.
+Built (2026-12-12, package OL-P1 of the Ollama plan; the signed token request in OL-P2): `TokenOptions.Bound` is
+`dispatch.Dispatcher.RegistryBinding` and the token service reads the bound format's names (`namesOf` of
+[token.go](../../../internal/api/registry/token.go)); `registry.Register` mounts `BoundRegistryRoutes` through the enforcement point
+([enforce.go](../../../internal/api/registry/enforce.go)). Needed by [formats/ollama.md](ollama.md) R-OLL-006.
 
 - **Scopes.** On a host bound to a repository of a format that declares `BoundRegistry`, the token service resolves the name of a scope
   `repository:<name>:<actions>` in that repository, through the one reading of the binding (`BoundRepository` with the bound repository's
@@ -2252,9 +2254,10 @@ Status: **Not built** (package OL-P1 of the Ollama plan; the signed token reques
 
 Acceptance criteria:
 
-- Unit (`internal/api/dispatch`, `internal/auth/registrytoken`, a fixture format): on a host bound to its repository a token request
-  for `repository:ns/m:pull` grants `pull` on that repository's name `ns/m`; the fixture's push route with a pull-only token answers 401
-  `insufficient_scope` (`TestR_OCI_043_TheTokenServiceServesTheBoundFormat`).
+- Unit (`internal/api/registry`, the fixture format `testformat.Registry`): on a host bound to its repository a token request for
+  `repository:ns/m:pull` grants `pull` on that repository's name `ns/m` (`TestR_OCI_043_TheTokenServiceServesTheBoundFormat`); the
+  fixture's push route with a pull-only token answers 401 `insufficient_scope` naming `repository:ns/m:push` on the bound host's realm
+  (`TestR_OCI_043_TheEnforcementPointServesTheBoundFormat`).
 
 ## Deferred
 

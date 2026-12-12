@@ -789,6 +789,7 @@ formats.GateNoneFor: func([]GateItem) []GateSubject
 formats.GuideTopics: func() []string
 formats.HostPort: func(string) string
 formats.HostVariable: func(string, string) string
+formats.IsBoundRegistryRoute: func(*Route) bool
 formats.JoinViews: func(ExposureView, ExposureView) ExposureView
 formats.LeavesOut: func(context.Context, MemberDocument, error) bool
 formats.List: func() []Format
@@ -999,6 +1000,7 @@ catalog.Exposure: field Versioning Versioning
 catalog.Exposure: field Versions bool
 catalog.Facts: field Bastion BastionFacts
 catalog.Facts: field BoundPaths []string
+catalog.Facts: field BoundRegistry bool
 catalog.Facts: field ChecksumAlwaysVerified bool
 catalog.Facts: field ChecksumRequireUnsupported bool
 catalog.Facts: field ChecksumSidecars bool

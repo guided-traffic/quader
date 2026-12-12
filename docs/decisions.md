@@ -4757,7 +4757,8 @@ types. A shared parser: a leaf both formats import, whose every change re-runs b
 
 **Status:** Decided by the development agent on 2026-12-11, planning L2 — it stands until the owner objects
 ([Q-EP-108](spec/endpoints.md#q-ep-108--a-format-other-than-the-registry-roots-may-serve-v2-on-a-host-bound-to-its-repository),
-[Q-OCI-284](spec/formats/oci.md#q-oci-284--one-token-service-and-one-enforcement-point-serve-every-format-below-v2)). Not built.
+[Q-OCI-284](spec/formats/oci.md#q-oci-284--one-token-service-and-one-enforcement-point-serve-every-format-below-v2)). Built
+(2026-12-12, package OL-P1; the Ollama key's signature with OL-P2).
 
 **Context.** Ollama calls `/v2/<namespace>/<model>/…` on the host of a model's name and has no setting for a path. `/v2/` belongs to the
 registry root's format, and a format may declare bound paths below `/.well-known/` only (R-EP-006).

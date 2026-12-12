@@ -28,6 +28,18 @@ func ociFormat(t *testing.T) formats.Format {
 	return nil
 }
 
+// boundRegistries are the registered formats that declare BoundRegistry (R-EP-022): their routes below v2/ are mounted through the
+// enforcement point beside the registry root's.
+func boundRegistries() []formats.Format {
+	var out []formats.Format
+	for _, f := range formats.List() {
+		if f.Descriptor().BoundRegistry {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // The end-to-end proof of Q-OCI-56: the walk runs through the real handler of the endpoint - the chain with the host stage, the
 // authentication stage, the router, the enforcement point and the dispatcher's handler - with registry tokens from the real token
 // service, and every route of the OCI format and the three core routes pass it.
@@ -40,7 +52,7 @@ func TestTheWalkThroughTheRealHandler(t *testing.T) {
 	t.Run("the default endpoint", func(t *testing.T) {
 		registrytest.Walk{
 			Enforcer: e.rep.App.RegistryEnforcer("default"), Handler: e.handler("default"), Patterns: e.rep.App.EndpointRouter("default").Patterns(),
-			Format: f, Repo: registry.ExampleRepo, Served: e.served,
+			Format: f, BoundRegistries: boundRegistries(), Repo: registry.ExampleRepo, Served: e.served,
 			Mint:    func(g registrytoken.Grant) string { return e.mint("default", "", e.admin, g, false) },
 			Prepare: func(r *http.Request) { r.Host, r.RemoteAddr = testenv.DefaultHost, "203.0.113.7:4711" },
 		}.Run(t)
@@ -49,7 +61,7 @@ func TestTheWalkThroughTheRealHandler(t *testing.T) {
 	t.Run("the mirror endpoint, on the host bound to web/docker-local", func(t *testing.T) {
 		registrytest.Walk{
 			Enforcer: e.rep.App.RegistryEnforcer("mirror"), Handler: e.handler("mirror"), Patterns: e.rep.App.EndpointRouter("mirror").Patterns(),
-			Format: f, Repo: registry.ExampleRepo, Served: e.served,
+			Format: f, BoundRegistries: boundRegistries(), Repo: registry.ExampleRepo, Served: e.served,
 			Mint:    func(g registrytoken.Grant) string { return e.mint("mirror", mirrorHost, e.admin, g, true) },
 			Prepare: func(r *http.Request) { r.RemoteAddr = "203.0.113.7:4711" },
 			Bound:   &registrytest.BoundHost{Host: mirrorHost, Repo: local},

@@ -149,9 +149,10 @@ scheme and port of `base_url` on that host. `RequestInfo.BaseURL` carries it; no
 
 **Host-root binding** (R-EP-006): `RequestInfo.RootRepository` (`httpserver.RootRepository(ctx)`) is `host_roots[host]`, a
 qualified name `<projectKey>/<repoKey>` (Q-EP-76); a wildcard host binds nothing, and `wildcard_root` is an unknown key. The
-dispatcher reads it per format, `Dispatcher.BoundRepository(r, f)` ([bound.go](../../internal/api/dispatch/bound.go)): `/v2/` for the
-registry root's format, a declared bound path below `/.well-known/` for its format; for a repository of another format, a missing one or
-an unbound host the path keeps its unbound meaning or answers the `404` problem (Q-EP-102).
+dispatcher reads it per format, `Dispatcher.BoundRepository(r, f)` ([bound.go](../../internal/api/dispatch/bound.go)), for a declared
+bound path below `/.well-known/`; `/v2/` reads it with `Dispatcher.RegistryBinding(r)`, which names the registry root's format or one that
+declares `BoundRegistry` (R-EP-022). For a repository of another format, a missing one or an unbound host the path keeps its unbound
+meaning or answers the `404` problem (Q-EP-102).
 
 ## Credentials per endpoint (R-EP-010, R-EP-011)
 

@@ -49,7 +49,12 @@ func (h *registryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(route.APIVersionHeader, route.APIVersion)
 	m, err := h.d.registryMatch(r)
 	if err != nil {
-		h.f.WriteError(w, r, err)
+		// A refusal of a path on the host of a format that declares BoundRegistry is in that format's shape (R-EP-022).
+		if m.format != nil {
+			m.format.WriteError(w, r, err)
+		} else {
+			h.f.WriteError(w, r, err)
+		}
 		return
 	}
 	if h.d.o.Label != nil {
@@ -71,10 +76,10 @@ func (h *registryHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// From here on a refusal can build links: it knows the repository and the base URL (Q-ARCH-263).
 	r = formats.WithRefusal(r, formats.Refusal{
-		Format: h.f.Descriptor().ID, Name: m.target.Repo, CacheView: m.target.CacheView,
+		Format: m.format.Descriptor().ID, Name: m.target.Repo, CacheView: m.target.CacheView,
 		BaseURL: strings.TrimSuffix(httpserver.InfoFrom(r.Context()).BaseURL, "/"),
 	})
-	h.d.serveRoute(w, r, h.f, m.target.Repo, m.target.CacheView, routed{route: m.route, params: m.params, escaped: m.rest, cleaned: m.cleaned, boundRepo: boundRepoOf(m.target)})
+	h.d.serveRoute(w, r, m.format, m.target.Repo, m.target.CacheView, routed{route: m.route, params: m.params, escaped: m.rest, cleaned: m.cleaned, boundRepo: boundRepoOf(m.target)})
 }
 
 // boundRepoOf is the repository a bound match names, the zero value for an unbound one.

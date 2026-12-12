@@ -2,11 +2,13 @@ package dispatch
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/registry/route"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -28,6 +30,21 @@ func registryFormat(list []formats.Format) formats.Format {
 	return nil
 }
 
+// BoundRegistries returns the formats that declare catalog.Facts.BoundRegistry, sorted by ID: the formats besides the registry root's
+// whose routes below v2/ the dispatcher serves below /v2/ on a host bound to one of their repositories (R-EP-022).
+func (d *Dispatcher) BoundRegistries() []formats.Format {
+	var out []formats.Format
+	for _, f := range d.registries {
+		if f.Descriptor().BoundRegistry {
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, func(a, b formats.Format) int {
+		return strings.Compare(string(a.Descriptor().ID), string(b.Descriptor().ID))
+	})
+	return out
+}
+
 // RegistryFormat returns the format that declares the registry root, nil when none is registered: the format whose routes
 // are served below /v2/.
 func (d *Dispatcher) RegistryFormat() formats.Format { return registryFormat(d.o.Formats()) }
@@ -35,7 +52,8 @@ func (d *Dispatcher) RegistryFormat() formats.Format { return registryFormat(d.o
 // matched is what registryMatch read of a request below /v2/.
 type matched struct {
 	target route.Target
-	// format, route, params and rest are set for a repository route: the format that owns the registry root, its matched
+	// format, route, params and rest are set for a repository route: the format that serves the route (the registry root's, or
+	// the bound format's on its host, R-EP-022), its matched
 	// route, the route's parameters and the escaped path after the repository segment (the whole path after /v2/ on a bound
 	// host). A core route has none of them.
 	format formats.Format
@@ -56,9 +74,10 @@ func errNotAnAddress() error {
 // names whatever the method; a repository route is the registry-root format's Match on the path after the repository segment,
 // with the image name from the route's PackageParam. The repository is the one the path names - the base repository of a
 // cache view (<key>~cache), which is decided and served on the remote repository itself - or, on a host whose root is bound to
-// a repository of the format (R-OCI-029, R-EP-006), that repository with the whole path after /v2/ as the image's path. The
-// error says why a request reaches no route, in the shape the handler writes it; a lookup of the bound repository is the only
-// thing it asks besides the request line.
+// a repository of the format (R-OCI-029, R-EP-006), that repository with the whole path after /v2/ as the image's path. On a host
+// bound to a repository of a format that declares BoundRegistry it is that format's route of v2/<rest> (R-EP-022). The error says
+// why a request reaches no route, in the shape the handler writes it (matched.format names the format whose shape that is, once
+// the binding is read); a lookup of the bound repository is the only thing it asks besides the request line.
 func (d *Dispatcher) registryMatch(r *http.Request) (matched, error) {
 	if memo := route.MemoFrom(r.Context()); memo != nil {
 		v, err := memo.Do(func() (any, error) { return d.matchRegistry(r) })
@@ -83,12 +102,17 @@ func (d *Dispatcher) matchRegistry(r *http.Request) (matched, error) {
 		return matched{}, errNotAnAddress()
 	}
 	m := matched{format: f}
-	root, bound, err := d.BoundRepository(r, f)
+	other := false // the request seeks a route of a format that declares BoundRegistry
+	root, bf, bound, err := d.RegistryBinding(r)
 	if err != nil {
 		return matched{}, err
 	}
 	if bound {
 		m.target.Repo, m.target.Bound = root, true
+		if other = bf.Descriptor().ID != f.Descriptor().ID; other {
+			// A format that declares BoundRegistry serves /v2/<rest> on its bound host through its route of v2/<rest> (R-EP-022).
+			m.format, rest = bf, "v2/"+rest
+		}
 	} else {
 		project, tail, ok1 := strings.Cut(rest, "/")
 		key, after, ok2 := strings.Cut(tail, "/")
@@ -101,16 +125,22 @@ func (d *Dispatcher) matchRegistry(r *http.Request) (matched, error) {
 			return matched{}, errNotAnAddress()
 		}
 	}
-	if strings.HasPrefix(rest, "/") {
-		return matched{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "the path has an empty segment")
+	// From here on an error is written in the shape of the format whose route the request seeks: the bound format's on its host.
+	shaped := matched{format: m.format}
+	if strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, "v2//") {
+		return shaped, errs.E(errs.Invalid, errs.CodeInvalidPath, "the path has an empty segment")
 	}
 	cleaned, err := repository.CleanPath(rest)
 	if err != nil {
-		return matched{}, err
+		return shaped, err
 	}
-	rt, params, err := f.Match(r.Method, rest)
+	rt, params, err := m.format.Match(r.Method, rest)
 	if err != nil {
-		return matched{}, err
+		return shaped, err
+	}
+	if other && !formats.IsBoundRegistryRoute(rt) {
+		// Only the bound format's routes below v2/ are its /v2/ (R-EP-022).
+		return shaped, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path.")
 	}
 	m.route, m.params, m.rest, m.cleaned = rt, params, rest, cleaned
 	m.target.Route = rt.Name
@@ -123,6 +153,31 @@ func (d *Dispatcher) matchRegistry(r *http.Request) (matched, error) {
 		m.target.Reference = params["digest"]
 	}
 	return m, nil
+}
+
+// RegistryBinding is the one reading of the host root's binding for /v2/ (R-OCI-029, R-EP-022): the repository host_roots binds the
+// request's host to and the format that serves /v2/ there, the registry root's for a repository of it and the repository's own for
+// a format that declares catalog.Facts.BoundRegistry. ok is false for an unbound host, a binding that names a repository that does
+// not exist, and one of any other format: /v2/ keeps its path mode there. A repository that is being deleted or is disabled stays
+// bound, as in [Dispatcher.BoundRepository]. The error is a failed lookup. The match of /v2/, the token service's scopes, the
+// catalog and the download limits read it, so a token's scopes and the address of the request that uses it name one repository.
+func (d *Dispatcher) RegistryBinding(r *http.Request) (qname.Repo, formats.Format, bool, error) {
+	root := httpserver.InfoFrom(r.Context()).RootRepository
+	if root.IsZero() || len(d.registries) == 0 {
+		return qname.Repo{}, nil, false, nil
+	}
+	repo, err := d.o.Repos.ByName(r.Context(), root)
+	if err != nil {
+		if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
+			return qname.Repo{}, nil, false, nil
+		}
+		return qname.Repo{}, nil, false, err
+	}
+	f := d.registries[repo.Format]
+	if f == nil {
+		return qname.Repo{}, nil, false, nil
+	}
+	return root, f, true, nil
 }
 
 // RegistryTarget implements route.Matcher: the route and the address a request below /v2/ reaches, registryMatch reduced to

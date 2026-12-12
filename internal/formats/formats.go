@@ -649,7 +649,7 @@ func Validate(f Format) error {
 			return fmt.Errorf("%q narrows exposure by version and has no view adapter that says which version is a pre-release", id)
 		}
 	}
-	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkSystemOnly, checkView, checkProbes, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths} {
+	for _, check := range []func(Format, Descriptor) error{checkNoPackageDocument, checkSystemOnly, checkView, checkProbes, checkCatalogue, checkSignatures, checkDownloadUnit, checkBoundPaths, checkBoundRegistry} {
 		if err := check(f, d); err != nil {
 			return err
 		}
@@ -711,6 +711,27 @@ func checkBoundPaths(f Format, d Descriptor) error {
 		}
 	}
 	return nil
+}
+
+// checkBoundRegistry holds a format that declares catalog.Facts.BoundRegistry (endpoints.md R-EP-022, Q-EP-108) to a GET route below
+// "v2/" of its protocol base path: on a host bound to one of its repositories the dispatcher serves "/v2/<rest>" through the format's
+// route of "v2/<rest>", so a format without one would have declared a /v2/ it does not serve.
+func checkBoundRegistry(f Format, d Descriptor) error {
+	if !d.BoundRegistry {
+		return nil
+	}
+	for _, r := range f.Routes() {
+		if r.Method == http.MethodGet && IsBoundRegistryRoute(&r) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%q declares BoundRegistry and has no GET route below v2/ (R-EP-022)", d.ID)
+}
+
+// IsBoundRegistryRoute reports whether a route lies below "v2/" of its format's protocol base path: one the dispatcher serves below
+// "/v2/" on a host bound to a repository of a format that declares catalog.Facts.BoundRegistry (R-EP-022).
+func IsBoundRegistryRoute(r *Route) bool {
+	return strings.HasPrefix("/"+strings.TrimPrefix(r.Template, "/"), "/v2/")
 }
 
 // checkDownloadUnit holds a format with the class remote to a declaration of its download unit (R-OPS-053), and a format without the

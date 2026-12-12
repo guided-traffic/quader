@@ -3198,6 +3198,10 @@ type UploadSession struct {
 // Facts.BoundPrefixes() is "/v2/" for RegistryRoot followed by them (bastion.md Q-BAS-562). The catalog refuses a path of another shape,
 // a path twice, one another format declares and BoundPaths on the format of RegistryRoot; formats.Validate refuses a path no GET route
 // has as its template. It is an addition: ContractVersion stays 21.
+// Facts also gains BoundRegistry (ADR-381, endpoints.md R-EP-022, Q-EP-108): a format other than the registry root's whose routes below
+// "v2/" of its protocol base path (formats.IsBoundRegistryRoute(*Route) bool) the dispatcher serves below "/v2/" on a host bound to one
+// of its repositories; Facts.BoundPrefixes() derives "/v2/" for it. The catalog refuses it on the format of RegistryRoot, formats.Validate
+// on a format without a GET route below "v2/". It is an addition: ContractVersion stays 21.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)

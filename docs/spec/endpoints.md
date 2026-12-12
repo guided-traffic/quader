@@ -575,11 +575,11 @@ Acceptance criteria (when the formats exist):
 ### R-EP-022 · The `/v2/` of a host bound to a repository of a format that declares it
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-P1 of the Ollama plan). Read in the code at 585d9c0c3: `catalog.Facts.BoundPrefixes` derives `/v2/`
-for `RegistryRoot` alone ([bound.go](../../internal/formats/catalog/bound.go)); `registryMatch` matches below `/v2/` for the format of the
-registry root alone ([registry_target.go](../../internal/api/dispatch/registry_target.go)); `BoundRepository(r, f)` reads the binding per
-format ([bound.go](../../internal/api/dispatch/bound.go)). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-001, whose client writes
-`<host>/<namespace>/<model>` and calls `/v2/<namespace>/<model>/…`.
+Built (2026-12-12, package OL-P1 of the Ollama plan): the fact and its rules in [bound.go](../../internal/formats/catalog/bound.go) and
+`checkBoundRegistry` of [formats.go](../../internal/formats/formats.go), `Dispatcher.RegistryBinding` and the match in
+[registry_target.go](../../internal/api/dispatch/registry_target.go), the fixture `testformat.Registry`
+([registry.go](../../internal/formats/formattest/testformat/registry.go)). No format declares it yet; the Ollama format will
+([formats/ollama.md](formats/ollama.md) R-OLL-001, whose client writes `<host>/<namespace>/<model>` and calls `/v2/<namespace>/<model>/…`).
 
 ```mermaid
 flowchart LR
@@ -596,7 +596,7 @@ flowchart LR
   to a repository of a format that declares `BoundRegistry` reaches that format's route of `v2/<rest>` with the repository fixed, and runs
   the request path of a route below `/api/<format>/`: the coarse check, the lifecycle, exposure and the download limits on that
   repository, as R-EP-006 has it for a bound path. Every other request below `/v2/` keeps its meaning: the registry root's format, by path
-  or on a host bound to one of its repositories. The binding is read once per request through `BoundRepository`, which names the format.
+  or on a host bound to one of its repositories. The binding is read once per request through `RegistryBinding`, which names the format.
 - **The core routes on such a host.** `/v2/` answers the version check as everywhere, `/v2/_catalog` an empty catalog, and `/v2/_token`
   is the token service, whose scopes name the bound repository's names ([formats/oci.md](formats/oci.md) R-OCI-043).
 - **The route table** keeps the one pattern of the registry root below `/v2/` (R-ARCH-005, R-OCI-005): the dispatcher matches the bound
@@ -610,8 +610,8 @@ Acceptance criteria:
   `GET /v2/ns/m/manifests/1` reaches its route with the repository fixed, and an anonymous caller of a private repository gets `401`;
   `/v2/` and `/v2/_token` there stay the core's; on an unbound host and on a host bound to an OCI repository the path keeps its OCI
   meaning (`TestR_EP_022_TheV2OfABoundHostIsItsRepositorysFormats`).
-- Unit (`internal/formats/catalog`): `Register` refuses `BoundRegistry` on the registry root's format and on a format without a GET route
-  below `v2/` (`TestR_EP_022_RegisterHoldsBoundRegistryToItsRules`).
+- Unit (`internal/formats/catalog`, `internal/formats`): `Register` refuses `BoundRegistry` on the registry root's format, `Validate` on a
+  format without a GET route below `v2/` (`TestR_EP_022_RegisterHoldsBoundRegistryToItsRules` in each).
 
 ## Deployment and observability
 

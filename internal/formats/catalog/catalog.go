@@ -103,6 +103,13 @@ type Facts struct {
 	// bound paths on the format of the registry root, whose "/v2/" is derived; formats.Validate refuses a path that no GET route
 	// of the format has as its template. [Facts.BoundPrefixes] lists them after "/v2/".
 	BoundPaths []string
+	// BoundRegistry is true for a format other than the registry root's whose clients call "/v2/" on the host of a repository
+	// (endpoints.md R-EP-022, Q-EP-108): on a host host_roots binds to one of its repositories, a request below "/v2/" other than
+	// the core routes reaches the format's route of "v2/<rest>" with the repository fixed, and the token service resolves the
+	// scopes of its names in that repository (formats/oci.md R-OCI-043). Register refuses it on the format of the registry root,
+	// whose "/v2/" is its own everywhere; formats.Validate refuses it on a format without a GET route below "v2/" of its protocol
+	// base path. [Facts.BoundPrefixes] derives "/v2/" for it.
+	BoundRegistry bool
 	// UpstreamPresets are the well-known public registries of the format's ecosystem, in the format's order (R-REPO-062):
 	// the one-click choices of a remote repository's upstream, and each a repository of the built-in project upstream keyed
 	// by its id (R-REPO-066). Exactly one is the Default, the upstream an omitted url takes (R-REPO-024); a create whose url

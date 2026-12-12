@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -64,11 +65,13 @@ type TokenOptions struct {
 	Audit audit.Recorder
 	// WriteError renders an error in the format's shape (R-OCI-003, the format's WriteError).
 	WriteError func(http.ResponseWriter, *http.Request, error)
-	// Bound returns the repository the request's host root is bound to (R-OCI-029, R-EP-006), false for an unbound host and
-	// for a binding to a repository that does not exist or is not of the format. It is the dispatcher's own function
-	// (dispatch.Dispatcher.BoundRepository), the one the match of /v2/ reads, so the scopes of a token and the address of the
+	// Bound returns the repository the request's host root is bound to for /v2/ and the format that serves /v2/ there
+	// (R-OCI-029, R-EP-022): the registry root's (or nil, which names it too) or one that declares catalog.Facts.BoundRegistry,
+	// whose names the scopes then name (formats/oci.md R-OCI-043). ok is false for an unbound host and for a binding to a
+	// repository that does not exist or of any other format. It is the dispatcher's own function
+	// (dispatch.Dispatcher.RegistryBinding), the one the match of /v2/ reads, so the scopes of a token and the address of the
 	// request that uses it name the same repository. The error is a failed lookup.
-	Bound func(*http.Request) (qname.Repo, bool, error)
+	Bound func(*http.Request) (qname.Repo, formats.Format, bool, error)
 	// Endpoint names the endpoint the request arrived on (R-EP-002); nil reads the chain's endpoint. The stage verifies a
 	// registry token against the same name.
 	Endpoint func(*http.Request) string
@@ -157,15 +160,16 @@ func (h *Token) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, err)
 		return
 	}
-	bound, ok, err := h.o.Bound(r)
+	bound, bf, ok, err := h.o.Bound(r)
 	if err != nil {
 		h.o.WriteError(w, r, err)
 		return
 	}
 	if !ok {
-		bound = qname.Repo{}
+		bound, bf = qname.Repo{}, nil
 	}
-	scopes, err := registrytoken.ParseScopes(tr.scopes, bound, h.o.ValidName)
+	names := h.namesOf(bf)
+	scopes, err := registrytoken.ParseScopes(tr.scopes, bound, names.validName)
 	if err != nil {
 		h.refuse(w, r, invalidRequest("A token request carries at most 16 scope entries."))
 		return
@@ -188,7 +192,7 @@ func (h *Token) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	admin := h.o.IsAdministrator != nil && h.o.IsAdministrator(r, p)
 	charge.Retarget(r.Context(), httplimit.CallerOf(r, p, admin))
 	r = r.WithContext(caller.WithPrincipal(r.Context(), p))
-	grant, err := h.grant(r, scopes)
+	grant, err := h.grant(r, names.grantor, scopes)
 	if err != nil {
 		h.o.WriteError(w, r, err)
 		return
@@ -240,8 +244,28 @@ func (h *Token) readForm(w http.ResponseWriter, r *http.Request) (tokenRequest, 
 	}, nil
 }
 
+// boundNames is how the token service reads the names of one format: the grammar of a name and the grantor of its repositories.
+type boundNames struct {
+	validName func(string) bool
+	grantor   *Grantor
+}
+
+// namesOf returns the names of the format that serves /v2/ where the request arrived: the registry root's for nil and for the
+// registry root's format, and for a format that declares BoundRegistry its own, a name being what its PackageDocumentPath names
+// (R-OCI-043).
+func (h *Token) namesOf(f formats.Format) boundNames {
+	if f == nil || string(f.Descriptor().ID) == h.o.Format {
+		return boundNames{validName: h.o.ValidName, grantor: &h.grantor}
+	}
+	docs := NewDocuments(f)
+	return boundNames{
+		validName: func(n string) bool { _, ok := docs.Path(n); return ok },
+		grantor:   &Grantor{Repos: h.o.Repos, Format: string(f.Descriptor().ID), Documents: docs},
+	}
+}
+
 // grant decides the grant on one index of the decision point (R-AUTHZ-015), as a question that writes no audit event.
-func (h *Token) grant(r *http.Request, scopes []registrytoken.Scope) (registrytoken.Grant, error) {
+func (h *Token) grant(r *http.Request, g *Grantor, scopes []registrytoken.Scope) (registrytoken.Grant, error) {
 	if len(scopes) == 0 {
 		return registrytoken.Grant{}, nil
 	}
@@ -255,7 +279,7 @@ func (h *Token) grant(r *http.Request, scopes []registrytoken.Scope) (registryto
 	if err != nil {
 		return registrytoken.Grant{}, err
 	}
-	return h.grantor.Grant(r.Context(), acc, scopes)
+	return g.Grant(r.Context(), acc, scopes)
 }
 
 // issue signs the token and answers 200. The lifetime is oci.token_lifetime and never beyond the expiry of the quader token

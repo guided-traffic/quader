@@ -88,6 +88,10 @@ type Dispatcher struct {
 	bound map[string]formats.Format
 	// granted holds the IDs of the formats with a route that declares the download grant ([Dispatcher.DownloadGrantRoute]).
 	granted map[string]bool
+	// registries maps the ID of each format that serves /v2/ on a host bound to one of its repositories to that format: the
+	// registry root's (R-OCI-029) and every one that declares catalog.Facts.BoundRegistry (R-EP-022), as registered, without
+	// the challenge wrapper ([Dispatcher.RegistryBinding], registry_target.go).
+	registries map[string]formats.Format
 }
 
 // New creates the dispatcher over the formats that have routes below /api/<id>/. The format that declares the registry root has
@@ -107,13 +111,16 @@ func New(o Options) (*Dispatcher, error) {
 	}
 	d := &Dispatcher{
 		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, hubbed: map[string]bool{},
-		bound: map[string]formats.Format{}, granted: map[string]bool{},
+		bound: map[string]formats.Format{}, granted: map[string]bool{}, registries: map[string]formats.Format{},
 	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
 			d.bound[p] = challenged{f}
 		}
 		routes := f.Routes()
+		if len(routes) > 0 && (f.Descriptor().RegistryRoot || f.Descriptor().BoundRegistry) {
+			d.registries[string(f.Descriptor().ID)] = f
+		}
 		if len(routes) == 0 || f.Descriptor().RegistryRoot {
 			continue
 		}

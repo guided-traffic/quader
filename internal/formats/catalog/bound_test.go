@@ -78,3 +78,24 @@ func TestR_EP_006_RegisterHoldsTheBoundPathsToTheirRules(t *testing.T) {
 		}
 	})
 }
+
+// TestR_EP_022_RegisterHoldsBoundRegistryToItsRules: a format other than the registry root's that declares BoundRegistry has the
+// derived prefix /v2/ before its bound paths, and Register refuses the fact on the format of the registry root, whose /v2/ is its own
+// on every host (Q-EP-108). The rule that a declaring format has a GET route below v2/ needs its routes: formats.Validate holds it
+// (the test of the same name in internal/formats).
+func TestR_EP_022_RegisterHoldsBoundRegistryToItsRules(t *testing.T) {
+	bound := valid("bound")
+	bound.BoundRegistry = true
+	if got := bound.BoundPrefixes(); !slices.Equal(got, []string{"/v2/"}) {
+		t.Errorf("BoundPrefixes of a format that declares BoundRegistry = %q", got)
+	}
+	NewRegistry().Register(bound)
+	root := valid("rooted")
+	root.RegistryRoot, root.ProtocolBasePath, root.BoundRegistry = true, RegistryRootBasePath, true
+	defer func() {
+		if msg, _ := recover().(string); !strings.Contains(msg, "BoundRegistry") {
+			t.Fatalf("the panic %q does not name BoundRegistry", msg)
+		}
+	}()
+	NewRegistry().Register(root)
+}
