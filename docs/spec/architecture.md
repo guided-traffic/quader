@@ -13340,8 +13340,9 @@ that no list names must not start nothing.
 
 **Choice:** (a), in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh): a format's own paths are its package and data port, the files of
 shared packages under `internal/` and `cmd/` whose name carries the format's name as a word, its test upstream, its client manifests,
-images and e2e tests, and the few paths that are its alone (OCI's registry root and token service, Debian's OpenPGP, NuGet's vectors,
-a format's browser journeys under `web/e2e/formats/<f>/`). Two shared files are judged per changed line: a line of release.yml belongs to its job (a leg's job starts
+images and e2e tests, and the few paths that are its alone (OCI's registry root and token service, NuGet's vectors, a format's browser
+journeys under `web/e2e/formats/<f>/`). OpenPGP (`internal/openpgp`) was Debian's until 2026-12-12 and is shared code since: Helm's
+provenance, Terraform, the repositories and the signature anchors import it. Two shared files are judged per changed line: a line of release.yml belongs to its job (a leg's job starts
 the leg; the header, `image` and `e2e-scope` are shared; every other job starts no leg), a line of `tools/versions.env` to the pin it
 sets (a format's client pins are that format's; the analyser's and ClamAV's images, `TRIVY_IMAGE` and `CLAMAV_IMAGE`, are the leg
 `vuln`'s, whose set loads both into kind, since 2026-11-23 and G3-16 of that day's triage: before, they were shared and started npm and not

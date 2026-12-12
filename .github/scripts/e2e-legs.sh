@@ -68,7 +68,8 @@ UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 # set serve its set only; its e2e tests are named <format>_ and its client images live in their own directory. Per format besides:
 # npm's client matrix image is test/e2e/clients; NuGet's golden vectors (tools/nugetvectors) and its reference solution (perf/nuget)
 # are NuGet's; OCI's API is the registry root (internal/api/registry) with its token service (internal/auth/registrytoken), their
-# wiring and audit event; Debian alone signs with OpenPGP (internal/openpgp: every importer is Debian code); Hugging Face's counting test
+# wiring and audit event; OpenPGP (internal/openpgp) is on no list, so shared code: Debian, Helm's provenance, Terraform, the repositories
+# and the signature anchors import it; Hugging Face's counting test
 # upstream is test/hfstub, after the Hub's short name; Ollama's key, the credential of its handshake, is read by internal/auth/ollamakey
 # alone; Helm's set runs the push plugin of its pin (HELM_PUSH_VERSION) and no client image. A format's browser
 # journeys (web/e2e/formats/<format>, Q-ARCH-1095) are its leg's own tests, as its e2e tests are; the harness they run on and the
@@ -121,7 +122,6 @@ EOF
 ^internal/formats/deb/
 ^internal/formatdata/deb/
 ^(internal|cmd)/(.*[/_.])?deb([/_.]|$)
-^internal/openpgp/
 ^test/debstub/
 ^deploy/dev/(debstub|apt-clients)\.yaml$
 ^test/e2e/deb_

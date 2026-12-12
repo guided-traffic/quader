@@ -615,6 +615,24 @@ func TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles(t *testing.T) {
 	}
 }
 
+// A package that several formats import is shared code, whatever format it began in: OpenPGP (internal/openpgp) signs Debian's
+// archives, reads Helm's provenance and Terraform's provider keys, and the repositories and the signature anchors import it, so a
+// change there starts the reference leg and not Debian's alone. Milliseconds, one classification.
+func TestE2ELegsCountAPackageSeveralFormatsImportAsSharedCode(t *testing.T) {
+	t.Parallel()
+	classify := exec.Command("bash", filepath.Join(".github", "scripts", "e2e-legs.sh"), "--classify")
+	classify.Dir = repoRoot
+	classify.Env = append(os.Environ(), "GITHUB_OUTPUT="+os.DevNull)
+	classify.Stdin = strings.NewReader("internal/openpgp/openpgp.go\n")
+	out, err := classify.Output()
+	if err != nil {
+		t.Fatalf("e2e-legs.sh --classify: %v", err)
+	}
+	if got := strings.TrimSpace(string(out)); got != "internal/openpgp/openpgp.go\tshared" {
+		t.Errorf("--classify answered %q, want internal/openpgp shared code", got)
+	}
+}
+
 // The two lists of e2e-legs.sh that answer a default for a name they do not know name every format: the job e2e-<f> belongs to the
 // leg <f> (an edit of it starts no leg otherwise), and every pin of a clients image in tools/versions.env belongs to a leg (shared
 // code otherwise, which starts npm instead of the format's leg).
