@@ -240,6 +240,9 @@ type App struct {
 	// nugetReindex is the handler of the job nuget-reindex, which clears index_error and queues the indexing of a local repository's
 	// symbol packages again (formats/nuget.md R-NUGET-025, wire_nuget_symbols.go).
 	nugetReindex late[jobs.Handler]
+	// helmIndexFill is the handler of the job helm-remote-index, which fills a Helm remote's index for the shadowing check
+	// (formats/helm.md R-HELM-015, wire_helm_remote.go).
+	helmIndexFill late[jobs.Handler]
 	// ociDescribe is the handler of the job oci-describe (wire_remote_describe.go).
 	ociDescribe late[jobs.Handler]
 	// remoteDescribe is the task describe (wire_remote_describe.go).

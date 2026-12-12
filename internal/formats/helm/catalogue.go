@@ -18,15 +18,16 @@ import (
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/helm.md R-HELM-014, Q-HELM-19): a chart is looked up by its
-// exact name over the rows of the stored index, which the lookup fills when stale; nothing else is read from the upstream. The search over
-// the rows is R-HELM-014's and not built yet.
+// exact name, and charts are searched by the words of their names, descriptions and keywords, over the rows of the stored index; nothing
+// else is read from the upstream. The search answers once its hint is a code of the API's enum with the screen's sentence (Q-HELM-33).
 //
-//	Package(name, filter) ─▶ u.Document(index.yaml): fresh, revalidated or fetched, its fill writing the rows ─▶ the chart's rows
+//	Package(name, filter) ─▶ u.Document(index.yaml): the stored index, its fill having written the rows ─▶ the chart's rows
 //	VersionProbe(name, v) ─▶ the same ─▶ the version's archive (a probe, R-CUR-011)
+//	searchIndex(words)    ─▶ the same ─▶ the names whose rows hold every word, by name ─▶ each chart's newest version
 
 // The sentences of the declaration (formats.CatalogueDeclaration).
 const (
-	noSearch = "the search over a remote's index is not built yet (R-HELM-014)"
+	noSearch = "the search over a remote's index answers once the screen says its hint (Q-HELM-33)"
 	noLevels = "a chart name has no levels"
 )
 
@@ -76,9 +77,89 @@ func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover
 	}, nil
 }
 
-// Search implements [discover.Catalogue]: not built yet.
+// Search implements [discover.Catalogue]: not offered until the screen says its hint (Q-HELM-33); searchIndex is the search it answers
+// then.
 func (remoteAdapter) Search(context.Context, discover.Upstream, discover.SearchQuery) (discover.SearchPage, error) {
 	return discover.SearchPage{}, discover.ErrNotOffered
+}
+
+// searchCursor is the position of a search: the last name of the page before. A cursor that does not read starts from the first name.
+type searchCursor struct {
+	After string `json:"after"`
+}
+
+// searchIndex is the search over the rows of a remote's stored index (R-HELM-014, Q-HELM-19): the query's words, each a
+// substring of a version's name, description or keywords without regard to case (textfold, R-HA-013) (of its name alone with
+// NamesOnly), all of them of one version; the charts by
+// name byte for byte, at most Limit a page; each hit with its newest version by Helm's order, that version's description and keywords,
+// its `created` and its deprecation. Nothing is read from the upstream but through u.Document: an index the remote never stored finds
+// nothing.
+func (a remoteAdapter) searchIndex(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
+	var cur searchCursor
+	if len(q.Cursor) > 0 {
+		_ = json.Unmarshal(q.Cursor, &cur)
+	}
+	words := strings.Fields(q.Text)
+	if len(words) == 0 {
+		return discover.SearchPage{Total: -1, Done: true}, nil
+	}
+	b := a.f.port.Load()
+	ider, ok := u.(discover.RepositoryIDer)
+	if b == nil || !ok {
+		return discover.SearchPage{}, errs.E(errs.Internal, errs.CodeInternal, "The catalogue of the Helm format has no data port or no repository to read.")
+	}
+	if _, _, err := u.Document(ctx, fileIndex, ""); err != nil {
+		return discover.SearchPage{}, err
+	}
+	limit := q.Limit
+	if limit <= 0 || limit > discover.MaxSearchHits {
+		limit = discover.MaxSearchHits
+	}
+	found, err := b.st.RemoteSearch(ctx, ider.RepositoryID(), words, q.NamesOnly, cur.After, limit+1)
+	if err != nil {
+		return discover.SearchPage{}, err
+	}
+	page := discover.SearchPage{Total: -1, Done: len(found) <= limit}
+	found = found[:min(len(found), limit)]
+	for _, name := range found {
+		es, err := b.st.RemoteChartEntries(ctx, ider.RepositoryID(), name)
+		if err != nil {
+			return discover.SearchPage{}, err
+		}
+		if h, ok := newestHit(name, es); ok {
+			page.Hits = append(page.Hits, h)
+		}
+	}
+	if !page.Done {
+		page.Cursor, _ = json.Marshal(searchCursor{After: found[len(found)-1]}) //nolint:errchkjson // a struct of a string always encodes
+	}
+	return page, nil
+}
+
+// newestHit is a chart's hit: its newest version by Helm's order and what that version's entry says.
+func newestHit(name string, es []rows.RemoteEntry) (discover.Hit, bool) {
+	var best *rows.RemoteEntry
+	var bestV version.Version
+	for i := range es {
+		v, err := version.Parse(es[i].Display)
+		if err != nil {
+			continue
+		}
+		if best == nil || version.Order(v, es[i].Created, bestV, best.Created) < 0 {
+			best, bestV = &es[i], v
+		}
+	}
+	if best == nil {
+		return discover.Hit{}, false
+	}
+	var meta chart.Metadata
+	_ = json.Unmarshal(best.Chart, &meta)
+	h := discover.Hit{Name: name, Description: discover.CutText(meta.Description), Latest: best.Version, Updated: best.Created}
+	h.Keywords = discover.CutKeywords(meta.Keywords)
+	if meta.Deprecated {
+		h.Flags = []string{"deprecated"}
+	}
+	return h, true
 }
 
 // Children implements [discover.Catalogue]: a chart name has no levels.

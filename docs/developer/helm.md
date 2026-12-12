@@ -63,6 +63,39 @@ flowchart LR
   through the storage delete path, then its cache entries, its entry rows and its version rows, and raises the revision.
 - **Pulled forward from HELM-5**, because the class remote does not register without them: the probe (a `HEAD` of a listed archive), the
   catalogue's `Lookup` and `VersionProbe`, and the delivery rules on the index (the kit's check 23 with `Listings`).
+- **A row another fill changed** (Q-HELM-34): two fills of one remote can overlap, and the one whose document the engine keeps may not be
+  the one that recorded an entry's URL map rows. `OnFill` writes a changed row whose addresses its own `PrepareFill` did not record with
+  an empty sum, so the next fill finds it changed and records them.
+- **The cache view** (`<key>~cache/index.yaml`) reads `HelmIndexRows`, the versions the remote stores, and no entry of the upstream's.
+
+### Names, the shadowing check and the mirror (HELM-5)
+
+Everything a remote knows by chart name is read from the rows of its stored index; nothing parses the index again.
+
+```mermaid
+flowchart LR
+  SC["shadowing check (R-REPO-048)"] --> NS["names_server.go ServesName:<br/>HelmRemoteServesName"]
+  NS -->|no index stored| Q["QueueIndexFill → job helm-remote-index<br/>(queue index, one per repository)"]
+  Q --> FI["FillIndex: Document(index.yaml)<br/>through the background upstream"]
+  FI --> R[("helm_remote_entries")]
+  NS --> R
+  MP["mirror pass"] --> MN["mirror.go MirrorNames: Document once per page,<br/>HelmRemoteChartNames or the include's literals"]
+  MN --> R
+  MP --> PL["MirrorPlan: the chart's rows, newest first"]
+  PL --> R
+  S["search (HELM-8 switches it on)"] --> SI["catalogue.go searchIndex:<br/>HelmRemoteSearch over name, description, keywords"]
+  SI --> R
+```
+
+- **Served, known, unknown.** A name is served when an entry row or a live version of the remote has it, known when the remote holds an
+  index at all; neither queues the fill and answers unknown, which the engine turns into `503 shadow_check_unavailable` with a retry. A
+  run of the job whose remote holds its index by then does nothing: a retry may have queued it again while the first ran.
+- **The search folds case in Quader** (R-HA-013): each word reaches `HelmRemoteSearch` as `textfold.Pattern` writes it, matched with `~`
+  against the name, the description and the keywords; nothing of a word is an operator.
+- **The hint and the search** are built and tested but not attached: `indexHint` of [hint.go](../../internal/formats/helm/hint.go) and
+  `searchIndex` wait for their codes in the API's enums and the screen's sentences (Q-HELM-33). HELM-8 moves the two codes into
+  `probe_hint.go` as `Hint*` constants with the method `ProbeHint`, adds a search hint to `discover` and the API, and switches `Search`
+  and `CatalogueCaps` over.
 
 ## Files
 
@@ -96,7 +129,12 @@ flowchart LR
 | [remote_fill.go](../../internal/formats/helm/remote_fill.go) | `commitFill`: an archive or `.prov` a fill stored becomes the chart's version, its properties and its `helm_versions` row |
 | [remote_store.go](../../internal/formats/helm/remote_store.go), [rows/remote.go](../../internal/formats/helm/rows/remote.go) | The port's methods of the entry rows and their row type |
 | [handlers_remote.go](../../internal/formats/helm/handlers_remote.go) | Quader's index of a remote over `HelmRemoteIndexRows` with the delivery rules; an archive or `.prov` through the engine, the probe |
-| [catalogue.go](../../internal/formats/helm/catalogue.go) | The upstream catalogue (R-HELM-014): `Lookup` by name and `VersionProbe` over the entry rows; `Bind` takes the data port |
+| [catalogue.go](../../internal/formats/helm/catalogue.go) | The upstream catalogue (R-HELM-014): `Lookup` by name and `VersionProbe` over the entry rows; `searchIndex`, not attached yet (Q-HELM-33); `Bind` takes the data port |
+| [presets.go](../../internal/formats/helm/presets.go) | The four upstream presets (R-HELM-014, Q-HELM-17), each a repository of the project `upstream` |
+| [hint.go](../../internal/formats/helm/hint.go) | `indexHint`: the connection test's reading of an answer to `index.yaml`, not attached yet (Q-HELM-33) |
+| [names_server.go](../../internal/formats/helm/names_server.go) | `ServesName`, the shadowing check over the rows (R-HELM-015, Q-HELM-20); `FillIndex`, the job's work |
+| [mirror.go](../../internal/formats/helm/mirror.go) | The mirror's `Lister` (R-HELM-016): `listing` and `names`, a chart's plan from its rows |
+| [formatdata/helm/remote_names.go](../../internal/formatdata/helm/remote_names.go) | The port's names, search and served queries ([queries/helm_remote_names.sql](../../internal/meta/postgres/queries/helm_remote_names.sql)); the job `helm-remote-index`, wired in [wire_helm_remote.go](../../internal/app/wire_helm_remote.go) |
 | [virtual.go](../../internal/formats/helm/virtual.go) | The class virtual's descriptor rows (HELM-6 adds the class) |
 | [index/read.go](../../internal/formats/helm/index/read.go) | `Read`: an upstream index as Helm reads it, bounded (32 MiB, 100,000 versions, a node budget), the entries Helm skips counted; `ReadCost` |
 | [chart/reader.go](../../internal/formats/helm/chart/reader.go) | The walk `Read` uses: maps, lists, text and an entry's fields in one pass, with the node budget's `ErrBudget` |
@@ -135,7 +173,8 @@ All three cascade with their repository and are purged with a retired one (`upst
 | `TestR_HELM_013_*` of `helm/index` | unit, indexes of a few hundred bytes; 100,001 empty entries (about 500 KB); one buffer of 32 MiB and one byte | 0.06 |
 | `TestR_HELM_013_*`, `TestR_REPO_065_WhatAProbeOfHelmIs` of `helm` | unit over the twin, indexes of about 1 KB and archives of a few hundred bytes; the body of 32 MiB and one byte is a counter, never a buffer | under 0.01 each |
 | the kit's remote checks 4, 22, 23, 24 and 28 in `TestR_HELM_001_Conformance` ([remote_conformance_test.go](../../internal/formats/helm/remote_conformance_test.go)) | kit, the same index and archives | part of its 0.11 |
-| `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, two remotes over the stub, six versions of about 300 bytes on three host names, about 25 requests | 2.4 (3.4 the package) |
+| `TestR_HELM_014_*`, `TestR_HELM_015_*`, `TestR_HELM_016_*`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill` of `helm` ([remote_names_test.go](../../internal/formats/helm/remote_names_test.go)) | unit over the twin ([remote_names_mem_test.go](../../internal/formats/helm/remote_names_mem_test.go)); an index of about 900 bytes, answers of a few hundred bytes | under 0.01 each |
+| `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, five remotes over the stub (one with an account, one a mirror, one a member of a virtual beside a local), eleven versions of about 300 bytes on three host names, about 45 requests | 3.4 to 3.5 warm, 10.1 on a cold first run; HELM-5's five cases 0.6 to 1.3 of it |
 
 `go test ./internal/formats/helm/index/ -run Golden -update` writes the golden index again. `go run
 ./test/integration/helmlocal/testdata/gen.go` makes the signed fixture again with a new key. The cases of Helm's YAML reading are what

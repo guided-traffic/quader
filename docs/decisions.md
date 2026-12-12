@@ -14208,10 +14208,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-30 questions on [spec/formats/helm.md](spec/formats/helm.md).
+32 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 30 questions</summary>
+<summary>Q-HELM: 32 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14245,6 +14245,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-30](spec/formats/helm.md#q-helm-30--the-indexs-etag-is-its-keys-for-a-full-reader-and-the-keys-with-the-bodys-for-any-other) | The index's ETag is its key's for a full reader, and the key's with the body's for any other | Decided by the development agent on 2026-12-12 | (a) A full reader gets the cached rendition and an ETag of its key alone, so a `304` costs the revision's query; any other caller renders on every request with the ETag of the key and the body's digest | — |
 | [Q-HELM-31](spec/formats/helm.md#q-helm-31--a-versions-data-has-the-shape-of-an-oci-charts-with-its-chart-as-a-member-of-its-own) | A version's data has the shape of an OCI chart's, with its chart as a member of its own | Decided by the development agent on 2026-12-12 | (a) `kind: "helm-chart"`, `chart` in the field names of R-OCI-042's chart facts, `images`, `chartFiles` as the OCI chart's | — |
 | [Q-HELM-32](spec/formats/helm.md#q-helm-32--the-platforms-deprecation-is-the-flag-deprecated-of-the-facts-the-index-writes) | The platform's deprecation is the flag `deprecated` of the facts the index writes | Decided by the development agent on 2026-12-12 | (a) `deprecated: true` set in or removed from `helm_versions.chart` | — |
+| [Q-HELM-33](spec/formats/helm.md#q-helm-33--the-hint-and-the-search-are-switched-on-with-the-screens-sentences) | The hint and the search are switched on with the screen's sentences | Decided by the development agent on 2026-12-12 | (a) HELM-5 builds and tests the reading of an answer and the search over the rows; HELM-8 adds the codes to the API, `ProbeHinter` and `Search` with the sentences | — |
+| [Q-HELM-34](spec/formats/helm.md#q-helm-34--a-row-a-concurrent-fill-changed-is-written-without-its-sum) | A row a concurrent fill changed is written without its sum | Decided by the development agent on 2026-12-12 | (a) `OnFill` writes a row whose map rows its own fill did not prepare with an empty sum, so the next fill sees it changed and records the address | — |
 
 </details>
 

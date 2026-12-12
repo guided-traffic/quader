@@ -31,6 +31,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"ansible:galaxy",
 		"deb:debian", "deb:debian-security", "deb:ubuntu", "deb:ubuntu-security", "deb:ubuntu-ports",
 		"generic:github",
+		"helm:prometheus-community", "helm:jetstack", "helm:argo", "helm:grafana",
 		"huggingface:huggingface",
 		"npm:npmjs",
 		"nuget:nuget-org",

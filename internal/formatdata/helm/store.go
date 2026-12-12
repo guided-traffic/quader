@@ -42,6 +42,8 @@ type Options struct {
 	Actor  func(ctx context.Context) audit.Actor
 	// Blobs opens a stored archive, whose README and values a version's page reads (facts.go); nil reads none.
 	Blobs BlobReader
+	// Jobs queues the fill of a remote's index that the shadowing check asks for (remote_names.go); nil queues none.
+	Jobs Jobs
 }
 
 // Store implements the data port of the format.

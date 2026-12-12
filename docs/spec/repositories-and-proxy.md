@@ -1989,9 +1989,10 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today nineteen: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    (Q-REPO-379); today twenty-three: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
-    `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
+    `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -2930,7 +2931,7 @@ Priority: **MVP** · Covers: RMT-004
 | `ollama` | `ollama` | Ollama | `https://registry.ollama.ai/` | none: the object store a blob is redirected to receives no credential ([formats/ollama.md](formats/ollama.md) R-OLL-011) | yes |
 | `ollama` | `huggingface-gguf` | Hugging Face GGUF | `https://huggingface.co/` | none, as above ([formats/ollama.md](formats/ollama.md) R-OLL-014) | |
 | `pypi` | `pypi` | PyPI | `https://pypi.org/simple/` | `files.pythonhosted.org`, no credential (the files of every project, [formats/pypi.md](formats/pypi.md) R-PYPI-014) | yes |
-| `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com`, no credential (the archives are release assets, [formats/helm.md](formats/helm.md) R-HELM-014; not built, HELM-5) | yes |
+| `helm` | `prometheus-community` | Prometheus Community | `https://prometheus-community.github.io/helm-charts/` | `github.com`, no credential (the archives are release assets, [formats/helm.md](formats/helm.md) R-HELM-014) | yes |
 | `helm` | `jetstack` | Jetstack (cert-manager) | `https://charts.jetstack.io/` | none | |
 | `helm` | `argo` | Argo | `https://argoproj.github.io/argo-helm/` | none | |
 | `helm` | `grafana` | Grafana | `https://grafana.github.io/helm-charts/` | `github.com`, no credential | |

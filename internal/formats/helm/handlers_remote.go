@@ -14,7 +14,8 @@ import (
 // through the engine (fresh 600 s, revalidated by its ETag, its fill writing the rows of the entries that changed), and Quader's index is
 // rendered from the rows as a local one is (R-HELM-006): relative URLs, a rendition per revision of the rows, without `serverInfo`. It
 // lists the versions the upstream lists and those the remote stored that it no longer lists (R-REPO-029), less the versions the
-// repository's delivery rules hold back (R-CUR-003) and the archives the caller may not read. An upstream without an index is 404.
+// repository's delivery rules hold back (R-CUR-003) and the archives the caller may not read. An upstream without an index is 404. The
+// cache view (`<key>~cache`, R-REPO-032) lists the versions the remote stored and no other.
 //
 //	Metadata(index.yaml) ─▶ revision ─▶ key (rules, endpoint) ─▶ If-None-Match? 304 ─▶ rendition? ─▶ else render: rows ─▶ rules ─▶ PathsAllowed
 func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -41,9 +42,14 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 		Exposure: formats.DocumentFingerprint(rq), Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
 	}
 	set := formats.Delivery(rq)
+	read := st.RemoteIndexRows
+	if rq.CacheView {
+		// The cache view lists what the remote holds, the archives it stored, and nothing it would fetch (R-REPO-032).
+		key.Variant, read = fileIndex+"@remote~cache", st.IndexRows
+	}
 	source := func(begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
 		var rev rows.Revision
-		return st.RemoteIndexRows(ctx, rq.RepoRef().ID, func(r rows.Revision) error {
+		return read(ctx, rq.RepoRef().ID, func(r rows.Revision) error {
 			rev = r
 			return begin(r)
 		}, func(r *rows.IndexRow) error {

@@ -4,8 +4,11 @@
 // test/helmstub (formats/helm.md R-HELM-013): the upstream's index fetched once per freshness period and rendered from the rows of its
 // entries, an archive fetched once from the address only its entry names (relative on the index host or absolute on an extra host) and
 // checked against the entry's digest, a refresh that changes one entry and drops another, an index above 32 MiB refused unread, and the
-// purge of a restore. The parse, the changed-rows decision, the URL map rows, the catalogue, the probe and the delivery rules are the unit
-// tests' and the kit's (internal/formats/helm). The stub runs in the test process on TLS as charts.localhost, cdn.charts.localhost and
+// purge of a restore (R-HELM-013); the search's statement over the rows (R-HELM-014); the cache view of what the remote stores, the
+// account sent to the index host and not to the CDN host, the shadowing check through a virtual repository and the queued fill of a
+// remote that holds no index (R-HELM-015), and a mirror pass of a named chart (R-HELM-016). The parse, the changed-rows decision, the
+// URL map rows, the catalogue, the probe, the search's paging, the mirror's plans and the delivery rules are the unit tests' and the
+// kit's (internal/formats/helm). The stub runs in the test process on TLS as charts.localhost, cdn.charts.localhost and
 // elsewhere.localhost; the replica reaches them through app.Options.DialOverride, and the egress rules admit the loopback address the stub
 // listens on, as an operator would. Archives of about 300 bytes.
 //
@@ -35,7 +38,11 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 
-const project = testenv.DefaultProject
+const (
+	project = testenv.DefaultProject
+	// secretRef names the password of a remote's account: a file of the folder localhost.
+	secretRef = "localhost/helm-password"
+)
 
 // tenv is one installation with one replica, the stub and an administrator's token.
 type tenv struct {
@@ -59,6 +66,8 @@ func newEnv(t *testing.T) *tenv {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = e.run.Close() })
+	// A fake account's password, assembled at run time.
+	password := strings.Join([]string{"helm", "remote", "pass"}, "-")
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
 	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "helmremote", Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
@@ -66,6 +75,8 @@ func newEnv(t *testing.T) *tenv {
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
+		"QUADER_JOBS_POLL_INTERVAL=200ms",
+		testenv.SecretsDir(t, map[string]string{secretRef: password}),
 	}})
 	ops := e.st.User("ops")
 	e.st.Bind("admin", ops)
@@ -73,8 +84,9 @@ func newEnv(t *testing.T) *tenv {
 	return e
 }
 
-// repo writes a remote of a directory of the stub whose CDN host is an extra host.
-func (e *tenv) repo(key, dir string) {
+// repo writes a remote of a directory of the stub whose CDN host is an extra host without the credential; each option changes the
+// remote's section.
+func (e *tenv) repo(key, dir string, opts ...func(remote map[string]any)) {
 	e.t.Helper()
 	remote := map[string]any{
 		"url": e.run.URL(dir), "extraHosts": []any{map[string]any{"pattern": helmstub.CDNHost, "sendCredentials": false}},
@@ -89,11 +101,41 @@ func (e *tenv) repo(key, dir string) {
 		"availability": map[string]any{"mode": "online", "failureThreshold": 3, "circuitOpenSeconds": 30},
 		"limits":       map[string]any{"maxArtifactBytes": nil, "maxMetadataBytes": nil, "maxConcurrentFetches": 16},
 	}
+	for _, o := range opts {
+		o(remote)
+	}
 	doc, err := json.Marshal(map[string]any{"remote": remote})
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	e.st.Repository(key, "remote", "helm", string(doc))
+	if remote["authMode"] == "basic" {
+		e.st.Exec(`INSERT INTO repository_secrets (repo_id, field, secret_ref) SELECT id, '/remote/password', $2::text::jsonb FROM repositories WHERE key = $1`,
+			key, `{"file":"`+secretRef+`"}`)
+	}
+}
+
+// account gives a remote an account, whose password is the file secretRef.
+func account(remote map[string]any) {
+	remote["authMode"], remote["username"] = "basic", "mirror"
+	remote["password"] = map[string]any{"secretRef": map[string]any{"file": secretRef}}
+}
+
+// mirrorOf makes a remote a mirror of the charts the include patterns name.
+func mirrorOf(include ...string) func(map[string]any) {
+	return func(remote map[string]any) {
+		remote["mode"], remote["mirror"] = "mirror", map[string]any{"concurrency": 1, "include": include}
+	}
+}
+
+// virtual writes a virtual repository of the members in order.
+func (e *tenv) virtual(key string, members ...string) {
+	e.t.Helper()
+	e.st.Repository(key, "virtual", "helm", "")
+	for i, m := range members {
+		e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
+			SELECT v.id, $2, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $3`, key, i, m)
+	}
 }
 
 // start starts the replica of the role all once the repositories are written.

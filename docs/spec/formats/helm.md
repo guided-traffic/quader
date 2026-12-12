@@ -79,12 +79,14 @@ Status: **Partly built** (HELM-2: [format.go](../../../internal/formats/helm/for
 `TestR_HELM_001_Conformance`; HELM-3: the signature declaration and its detector ([signatures.go](../../../internal/formats/helm/signatures.go)),
 the Bastion's facts ([bastion.go](../../../internal/formats/helm/bastion.go)), the kit's checks 12, 18, 19, 21 and 25 over them; HELM-4:
 the class remote with `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`,
-`MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` (`Lookup` and `NoLevels`; `NoSearch` until HELM-5), `VersionCanon` and
+`MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` (`Lookup` and `NoLevels`; `NoSearch` until HELM-8, Q-HELM-33), `VersionCanon` and
 `DownloadUnit` ([remote.go](../../../internal/formats/helm/remote.go)), `priorityMembers` ([virtual.go](../../../internal/formats/helm/virtual.go)),
 `helm` among `RemoteFormatName` of the API, and the kit's remote checks 4, 22, 23, 24 and 28; HELM-7:
 `Deprecator` ([deprecation.go](../../../internal/formats/helm/deprecation.go)), `VersionLiner` ([cleanup.go](../../../internal/formats/helm/cleanup.go))
 and `DependencyRanges` ([dependencies.go](../../../internal/formats/helm/dependencies.go)), the kit's check 11 over five versions and six
-ranges; the rest HELM-5 to HELM-8: the presets, `probePath` and `Search`, the class virtual, `clients`).
+ranges; HELM-5: `upstreamPresets` ([presets.go](../../../internal/formats/helm/presets.go)), `probePath`, the `NameServer`
+([names_server.go](../../../internal/formats/helm/names_server.go)) and the mirror's `Lister` ([mirror.go](../../../internal/formats/helm/mirror.go));
+the rest HELM-6 to HELM-8: the class virtual, `ProbeHinter` and `Search` with the screen's sentences (Q-HELM-33), `clients`).
 
 The format `helm` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `pypi`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -514,14 +516,19 @@ Acceptance criteria:
   request; an absolute URL on a host outside `extraHosts` `502`; a wrong digest `502`; an archive asked before the index served after one
   index request and one archive request (HELM-P1); an index of 32 MiB plus one byte `502`; an entry with version `1.0.0.0` left out;
   an unknown archive `404`, then none for 1800 s.
+- Unit (`helm`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill`, HELM-5): a row that a concurrent fill wrote without its
+  URL map rows is written again by the next fill, which records its address (Q-HELM-34).
 
 ### R-HELM-014 · Remote: presets, the connection test, the probe and the catalogue
 Priority: **P1** · Covers: PKG-HELM-011
 
 Status: **Partly built** (HELM-4, because the class remote needs them to register: the probe, a `HEAD` of `helm.chart.get` that the
 remote's index lists, unit `TestR_REPO_065_WhatAProbeOfHelmIs`; the catalogue's `Lookup` and `VersionProbe` over the rows of the stored
-index ([catalogue.go](../../../internal/formats/helm/catalogue.go)), the kit's check 22; the rest HELM-5: the presets, the connection test's
-hint and `Search`, which stays `NoSearch` until then).
+index ([catalogue.go](../../../internal/formats/helm/catalogue.go)), the kit's check 22; HELM-5: the presets
+([presets.go](../../../internal/formats/helm/presets.go)) and `probePath` ([remote.go](../../../internal/formats/helm/remote.go)), the hint's
+reading of an answer ([hint.go](../../../internal/formats/helm/hint.go)) and the search over the rows (`searchIndex` of catalogue.go,
+the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; the rest HELM-8: the hint's two codes in the API's enum with `ProbeHinter`, and
+the search's hint in the API's enum with `Search` switched on, each with the screen's sentence (Q-HELM-33)).
 
 - **The presets** (R-REPO-062, Q-HELM-17), each a switched-off repository of the project `upstream` from the release that brings the
   format (R-REPO-066):
@@ -535,8 +542,9 @@ hint and `Search`, which stays `NoSearch` until then).
 
 - **The connection test** asks `<url>index.yaml` (`probePath`) and reads at most 64 KiB of it (`maxProbeBody`,
   [probe.go](../../../internal/proxy/upstream/probe.go) [V]). The format's hint (`ProbeHinter`, Q-HELM-18): for a `404`, or an answer of
-  `text/html`, "This address has no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo add takes it"; for
-  an answer whose first bytes are neither YAML with `apiVersion` nor JSON, "This is not a chart repository's index". Charts at an `oci://`
+  `text/html` (`helm_index_expected`), "`<address>` is no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo
+  add takes it."; for an answer whose first bytes are neither YAML with `apiVersion` or an index's first key nor JSON
+  (`helm_index_unreadable`), "`<address>` answered, but not with a chart repository's index." A refusal and a `5xx` give none. Charts at an `oci://`
   address are an OCI remote's: the URL's scheme is refused by R-REPO-024, and the creation flow says where they belong (Q-UI-2031).
 - **The probe** (R-REPO-065): `HEAD` of `helm.chart.get`, "a HEAD of a chart archive". The index is no probe: a `HEAD` of it would start a
   fill of up to 32 MiB.
@@ -547,33 +555,56 @@ hint and `Search`, which stays `NoSearch` until then).
 Acceptance criteria:
 
 - Unit (`helm`, `TestR_HELM_014_TheHintNamesTheIndex`): a GitHub Pages `404` and an HTML page give the first hint; a PNG the second; an
-  index gives none.
+  index gives none. `TestR_HELM_014_ThePresetsAreTheWellKnownChartRepositories`: the four rows above.
+  `TestR_HELM_014_TheSearchFindsChartsByTheWordsOfTheIndex`: a word of a name, a description and a keyword, each chart once with its
+  newest version, a cursor, an empty query; an index of about 900 bytes.
+- Integration (`helmremote`): the search's statement over the rows of a filled index: a word in another case, two words of one version, a
+  search of names alone, a `%` taken as itself.
 - Kit: checks 19 and 22 run over the probe and the catalogue.
 
 ### R-HELM-015 · Remote: delivery rules, the shadowing check and the account
 Priority: **P1** · Covers: PKG-HELM-011
 
-Status: **Partly built** (HELM-4, because the kit's check 23 holds every remote to them: the delivery rules on Quader's index of a remote
-and on its archives, the kit's checks 23 and 24 over `index.yaml` as a listing of the whole repository; the rest HELM-5: the shadowing
-check and the account).
+Status: **Built** (HELM-4, because the kit's check 23 holds every remote to them: the delivery rules on Quader's index of a remote
+and on its archives, the kit's checks 23 and 24 over `index.yaml` as a listing of the whole repository; HELM-5: the shadowing check, `ServesName` of [names_server.go](../../../internal/formats/helm/names_server.go) over the query `HelmRemoteServesName`,
+and the job `helm-remote-index` that fills a remote holding no index ([formatdata/helm/remote_names.go](../../../internal/formatdata/helm/remote_names.go));
+the account, which the engine sends; Quader's cache view of a remote, `<key>~cache/index.yaml`, lists only what the remote stores).
 
 - **Delivery rules** (R-CUR-001) act on the name and the canonical version: a chart a rule does not deliver is left out of the index and
   its archives answer `404`; a version it holds back is left out with its archive.
 - **The shadowing check** (R-REPO-048, Q-HELM-20) has no package document to read: the format answers it as a `NameServer` from the rows of
   the remote's stored index (Debian's way, Q-REPO-270). A remote whose index was never parsed answers `known: false`, and the format
-  enqueues its fill.
+  enqueues its fill: the job `helm-remote-index` (queue `index`, one per repository) fetches the index through the remote's background
+  path, so that the caller's retry after `503 shadow_check_unavailable` decides.
+- **The cache view** (`<key>~cache/index.yaml`, R-REPO-032) is rendered from the versions the remote stores alone, never from the
+  entries of the upstream's index.
 - **An account** (`authMode: basic`) is sent to the upstream's origin only; `github.com` never receives it. A private repository whose
   archives live on another host that needs the credential lists that host in `extraHosts` with the credential (R-REPO-024).
 
 Acceptance criteria:
 
-- Integration (`helmremote`): a rule that holds back `1.1.0` leaves it out of the index; a publish to a local whose virtual's remote
-  serves the name is refused as R-REPO-048 says; the stub's archive host saw no `Authorization`.
+- Kit: check 23 holds the delivery rules on `index.yaml` and an archive (a rule that holds a version back leaves it out of both).
+- Unit (`helm`, `TestR_HELM_015_TheShadowingCheckReadsTheIndexRows`): served, known and unknown with the fill queued.
+- Integration (`helmremote`): a publish to a local whose virtual's remote holds no index answers `503 shadow_check_unavailable` and
+  queues the fill, and once the fill ran `403 shadows_remote_package`; a name the remote does not list is taken; the index host saw the
+  account and the CDN host no `Authorization`; the cache view lists the three stored versions of five entries.
 
 ### R-HELM-016 · Remote: a mirror of named charts or of the whole index
 Priority: **P1** · Covers: PKG-HELM-011
 
-Status: **Not built** (package HELM-5).
+Status: **Built** (HELM-5: [mirror.go](../../../internal/formats/helm/mirror.go) over the queries `HelmRemoteChartNames` and the
+chart's rows; unit `TestR_HELM_016_AMirrorListsTheIndexAndPlansEachVersion`; integration `helmremote`).
+
+```mermaid
+flowchart LR
+    P[a pass] -->|each page of names| D[index.yaml: stored, revalidated once]
+    D --> F[the fill writes the rows]
+    F -->|listing| L[the rows' chart names the scope admits]
+    P -->|names| N[the include patterns without a wildcard]
+    L --> Plan[a chart's plan: its rows, newest first]
+    N --> Plan
+    Plan --> A[charts/name/archive.tgz, fetched as a client's]
+```
 
 - The format lists by two methods (R-REPO-051, `MirrorLister`): `names`, the charts the include patterns name literally, and `listing`,
   every chart of the upstream's index, read once per pass. No `feed`: a chart repository has no change log.
@@ -582,6 +613,8 @@ Status: **Not built** (package HELM-5).
 
 Acceptance criteria:
 
+- Unit (`helm`, `TestR_HELM_016_AMirrorListsTheIndexAndPlansEachVersion`): a listing in pages with a cursor, the names method, a plan
+  newest first, the index read once per page.
 - Integration (`helmremote`): a pass with `include: ["tiny"]` stores the stub's two archives of `tiny` and no other chart's.
 
 ## The virtual class
@@ -807,7 +840,7 @@ Made in this change: Q-REPO-570, R-REPO-043's paragraph of artifacts named by th
 ([oci.md](oci.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F3 (the plan's checklist): R-ARCH-008's
 row of `DocumentNamedArtifacts` (HELM-P1); the allowed leaf of `internal/archtest` (HELM-P2); R-ARCH-005's route row and R-API-079's row
 (HELM-2); R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (HELM-3); R-REPO-065's probe row and R-OPS-049's row (HELM-4);
-R-REPO-066's preset repositories (HELM-5); R-VULN-056's format list (HELM-7).
+R-REPO-066's preset repositories and R-REPO-062's row (HELM-5, made); R-VULN-056's format list (HELM-7).
 
 ## Deferred
 
@@ -1213,6 +1246,37 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | (c) No deprecation through the platform | No code | R-HELM-012 and R-API-085 name it |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-012, R-API-085's row.
+
+### Q-HELM-33 · The hint and the search are switched on with the screen's sentences
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+A hint's code and a search's hint are members of enums of the API that the screen's switches name exhaustively
+(`TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`); a new member needs its sentence
+in `web/`, which is HELM-8's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) HELM-5 builds and tests the reading of an answer and the search over the rows; HELM-8 adds the codes to the API, `ProbeHinter` and `Search` with the sentences (chosen) | One change per member, with its words; the work is tested now | The connection test shows no hint and the catalogue no search until HELM-8 |
+| (b) HELM-5 adds the codes and HELM-8 the words | The API is complete earlier | A screen that meets a code without its sentence; HELM-5 touches `web/` against its plan |
+| (c) No hint and no search for Helm | Least | R-HELM-014 and Q-HELM-19 name both |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-001, R-HELM-014.
+
+### Q-HELM-34 · A row a concurrent fill changed is written without its sum
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+Two fills of one remote may overlap: the one that prepared an entry's URL map rows can lose the document's write to the other, which
+writes the entry's row and not its map rows. The next fill then finds the row's sum equal to the entry's and maps nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `OnFill` writes a row whose map rows its own fill did not prepare with an empty sum, so the next fill sees it changed and records the address (chosen) | A few lines; no lock; the gap ends with the next fill, at most `metadataTtlSeconds` | Until then an archive fetched from the other fill's address is checked against this entry's digest: a mismatch answers `502` |
+| (b) A lock per remote across prepare and write | No gap | A lock held over an upstream request of up to 32 MiB |
+| (c) A gap of its own | No code | The address stays wrong until the entry changes upstream, which may be never |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-013.
 
 ## What this does not cover
 

@@ -43,10 +43,13 @@ const (
 	remoteNotFoundTTL = 1800
 )
 
-// remoteFacts are the descriptor's rows of the class remote (R-HELM-001). HELM-5 adds the presets, the probe path and the search here.
+// remoteFacts are the descriptor's rows of the class remote (R-HELM-001).
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	d.UpstreamPresets = upstreamPresets()
+	// The upstream test reads the index, at most 64 KiB of it (R-HELM-014, Q-HELM-18): a site's page tells itself apart at once.
+	d.ProbePath = fileIndex
 	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
 	// An entry's digest binds its archive: a fill that disagrees answers 502 and stores nothing (R-HELM-013).
 	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests = true, true
@@ -151,9 +154,11 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	return false
 }
 
-// indexFill is the fill's Data: every entry of the upstream's index as its row, for OnFill to write those that changed.
+// indexFill is the fill's Data: every entry of the upstream's index as its row, for OnFill to write those that changed, and for each
+// whether PrepareFill recorded its addresses in the URL map.
 type indexFill struct {
 	entries []rows.RemoteEntry
+	mapped  []bool
 	skipped int
 }
 
@@ -185,7 +190,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	fill := &indexFill{entries: make([]rows.RemoteEntry, 0, len(up.Entries)), skipped: up.Skipped}
+	fill := &indexFill{entries: make([]rows.RemoteEntry, 0, len(up.Entries)), mapped: make([]bool, len(up.Entries)), skipped: up.Skipped}
 	var maps []formats.URLMapping
 	for i := range up.Entries {
 		e, err := entryRow(&up.Entries[i])
@@ -196,6 +201,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 		if sum, ok := stored[e.Key()]; ok && sum == e.Sum {
 			continue
 		}
+		fill.mapped[i] = true
 		archive := ArchivePath(e.Name, e.Display)
 		maps = append(maps,
 			formats.URLMapping{Path: formats.Path{Path: archive}, Upstream: up.Entries[i].URL},
@@ -258,7 +264,10 @@ func entryRow(e *index.UpstreamEntry) (rows.RemoteEntry, error) {
 // the upstream no longer lists deleted, and the repository's revision raised when anything changed, so that Quader's index of the remote
 // is rendered anew; a chart whose entries changed is announced to the merges of virtual repositories (R-REPO-020). A fetch older than the
 // stored index records nothing, as the engine keeps the newer (R-REPO-026). The rows are read again in the transaction: another
-// replica's fill may have committed since PrepareFill read them.
+// replica's fill may have committed since PrepareFill read them. Such a fill may have changed a row this fill found unchanged, and so
+// recorded no address for: the URL map then holds the other fill's address of the archive. That row is written with a sum no entry has,
+// so that the next fill finds it changed and records the address again; until then an archive fetched from the other address is held to
+// this entry's digest (the 502 of a mismatch, Q-HELM-34).
 func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillEvent) (formats.FillDecision, error) {
 	fill, ok := ev.Prepared.Data.(*indexFill)
 	if !ok || !isIndex(ev.Path) || ev.StoredAt.After(ev.FetchedAt) {
@@ -274,9 +283,12 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 	}
 	changed := map[string]bool{}
 	var put []rows.RemoteEntry
-	for _, e := range fill.entries {
+	for i, e := range fill.entries {
 		k := e.Key()
 		if sum, ok := stored[k]; !ok || sum != e.Sum {
+			if !fill.mapped[i] {
+				e.Sum = [32]byte{}
+			}
 			put = append(put, e)
 			changed[e.Name] = true
 		}

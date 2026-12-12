@@ -11,14 +11,20 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/backup/fixup"
 	"github.com/guided-traffic/quader/internal/config"
+	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
 	"github.com/guided-traffic/quader/internal/formats/helm"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/test/helmstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 func digest(b []byte) string {
@@ -26,9 +32,11 @@ func digest(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// Integration, area helmremote: one installation, two remotes over the stub (one whose upstream index is above 32 MiB), five chart
-// versions of about 300 bytes on three hosts (R-HELM-013). The stub's counts show the index asked once per freshness period and an archive
-// once; the rows show a refresh writing what changed and the purge leaving nothing.
+// Integration, area helmremote: one installation, five remotes over the stub (one whose upstream index is above 32 MiB, one with an
+// account, one a mirror, one a member of a virtual repository beside a local), eleven chart versions of about 300 bytes on three hosts
+// (R-HELM-013 to R-HELM-016). The stub's counts show the index asked once per freshness period, an archive once and the account sent to
+// the index host alone; the rows show a refresh writing what changed, the shadowing check's fill, the mirror's archives and the purge
+// leaving nothing.
 func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e := newEnv(t)
 	p100 := helmstub.Chart{Name: "podinfo", Version: "1.0.0", Body: chart(t, "podinfo", "1.0.0", "a"), Prov: []byte("a provenance file\n")}
@@ -42,6 +50,25 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.stub.Huge("huge", helm.MaxDocumentBytes+1)
 	e.repo("helm-remote", "stable")
 	e.repo("helm-huge", "huge")
+	// R-HELM-015: an account; the archive is on the CDN host, which gets no credential.
+	private := helmstub.Chart{Name: "private-app", Version: "1.0.0", Body: chart(t, "private-app", "1.0.0", "g"), Host: helmstub.CDNHost}
+	e.stub.SetCharts("private", private)
+	e.repo("helm-account", "private", account)
+	// R-HELM-015: the shadowing check of a local beside a remote that holds no index yet, in a virtual repository.
+	e.stub.SetCharts("shadow", helmstub.Chart{Name: "acme-app", Version: "99.0.0", Body: chart(t, "acme-app", "99.0.0", "h")})
+	e.st.Repository("helm-local", "local", "helm", "")
+	e.repo("helm-shadow", "shadow")
+	e.virtual("helm-v", "helm-local", "helm-shadow")
+	alice := e.st.User("alice")
+	e.st.Policy("alice-deploys", []string{"read", "deploy"}, []string{"helm-local"}, alice)
+	tokA := e.st.Token(alice, scope.Default())
+	// R-HELM-016: a mirror of tiny, beside a chart the mirror leaves alone; its first pass is started by the test.
+	tiny1 := helmstub.Chart{Name: "tiny", Version: "0.1.0", Body: chart(t, "tiny", "0.1.0", "i")}
+	tiny2 := helmstub.Chart{Name: "tiny", Version: "0.2.0", Body: chart(t, "tiny", "0.2.0", "j")}
+	other := helmstub.Chart{Name: "other", Version: "1.0.0", Body: chart(t, "other", "1.0.0", "k")}
+	e.stub.SetCharts("mirror", tiny1, tiny2, other)
+	e.repo("helm-mirror", "mirror", mirrorOf("tiny"))
+	e.st.Exec(`INSERT INTO mirror_state (repo_id, next_pass_at) SELECT id, now() + interval '1 hour' FROM repositories WHERE key = $1`, "helm-mirror")
 	e.start()
 
 	t.Run("the index twice is asked once and rendered from its entries", func(t *testing.T) {
@@ -133,6 +160,114 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 			e.repoID("helm-remote"))
 		if after := e.st.Number(`SELECT revision FROM helm_index_revisions WHERE repo_id = $1`, e.repoID("helm-remote")); desc != "A rebuilt chart" || after <= rev {
 			t.Errorf("the changed entry says %q at revision %d (before %d), want the rebuilt description at a raised revision", desc, after, rev)
+		}
+	})
+
+	t.Run("R-HELM-014 the search's statement matches every word in any case and nothing of a word as an operator", func(t *testing.T) {
+		db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "helm-search", meta.RoleWeb, testenv.Quiet())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		st, err := helmdata.New(helmdata.Options{DB: db})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := e.repoID("helm-remote")
+		for _, c := range []struct {
+			words     []string
+			namesOnly bool
+			want      []string
+		}{
+			{[]string{"STUB"}, false, []string{"faraway", "podinfo", "tampered"}},
+			{[]string{"Pod", "rebuilt"}, false, []string{"podinfo"}},
+			{[]string{"stub"}, true, nil},
+			{[]string{"po%"}, false, nil},
+		} {
+			got, err := st.RemoteSearch(context.Background(), id, c.words, c.namesOnly, "", 10)
+			if err != nil || !slices.Equal(got, c.want) {
+				t.Errorf("%q names only %v: %v %v, want %v", c.words, c.namesOnly, got, err, c.want)
+			}
+		}
+	})
+
+	t.Run("R-HELM-015 the cache view lists the versions the remote stores and no other", func(t *testing.T) {
+		got := index(t, e.get("helm-remote~cache", "index.yaml"))
+		if len(got) != 2 || len(got["podinfo"]) != 2 || len(got["redis"]) != 1 {
+			t.Errorf("the cache view lists %v, want podinfo's two and redis's one stored versions", got)
+		}
+	})
+
+	t.Run("R-HELM-015 the account goes to the index host and not to the CDN host", func(t *testing.T) {
+		index(t, e.get("helm-account", "index.yaml"))
+		if a := e.get("helm-account", helm.ArchivePath(private.Name, private.Version)); a.Status != http.StatusOK || !bytes.Equal(a.Body, private.Body) {
+			t.Fatalf("the archive on the CDN host: %d %.200s", a.Status, a.Body)
+		}
+		c := e.stub.Counts()
+		withAuth := c.Sum(func(en stubkit.Entry) bool { return en.Path == "/private/index.yaml" && en.Auth == "Basic" })
+		if withAuth != 1 || c.Sum(func(en stubkit.Entry) bool { return en.Path == "/private/"+private.File() && en.Auth == "" }) != 1 {
+			t.Errorf("the index was asked %d times with Basic, the archive %d times without a credential, want once each", withAuth,
+				c.Sum(func(en stubkit.Entry) bool { return en.Path == "/private/"+private.File() && en.Auth == "" }))
+		}
+		if n := c.WithAuth(helmstub.CDNHost, "Basic"); n != 0 {
+			t.Errorf("the CDN host got the account %d times", n)
+		}
+	})
+
+	t.Run("R-HELM-015 a local cannot shadow a chart of the remote beside it once its index is filled", func(t *testing.T) {
+		upload := func(name string) testenv.Answer {
+			return e.st.Do(e.r, http.MethodPost, "/api/helm/"+project+"/helm-local/api/charts", tokA, chart(t, name, "1.0.0", "l"),
+				"Content-Type", "application/octet-stream")
+		}
+		// The remote holds no index: the check is undetermined (shadow_check_unavailable, in Helm's error shape {"error": ...}), and the
+		// fill of the index is queued.
+		if a := upload("acme-app"); a.Status != http.StatusServiceUnavailable || a.Header.Get("Retry-After") == "" {
+			t.Fatalf("the first upload: %d %.300s, want 503 with Retry-After", a.Status, a.Body)
+		}
+		var last testenv.Answer
+		testenv.WaitFor(t, "the queued fill to settle the check", 30*time.Second, func() bool {
+			last = upload("acme-app")
+			return last.Status != http.StatusServiceUnavailable
+		})
+		// shadows_remote_package.
+		if last.Status != http.StatusForbidden || !strings.Contains(string(last.Body), "a remote repository serves") {
+			t.Errorf("an upload of the remote's chart: %d %.300s, want 403 naming the remote's package", last.Status, last.Body)
+		}
+		// The rows were written by the job's fill: its success may commit a moment after them, and a retry that found no rows yet may
+		// have queued another, which finds the index fresh.
+		if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = $1`, helmdata.IndexFillJobKind); n < 1 {
+			t.Errorf("%d fills of the index were queued, want the check's", n)
+		}
+		if n := e.requests(helmstub.KindIndex, "/shadow/index.yaml"); n != 1 {
+			t.Errorf("the shadowed remote's index was asked %d times, want once", n)
+		}
+		if a := upload("only-local"); a.Status != http.StatusCreated {
+			t.Errorf("an upload of a chart only the local has: %d %.300s", a.Status, a.Body)
+		}
+	})
+
+	t.Run("R-HELM-016 a mirror pass stores the archives of the charts its include names", func(t *testing.T) {
+		e.st.Exec(`UPDATE mirror_state SET next_pass_at = now() - interval '1 second' WHERE repo_id = $1`, e.repoID("helm-mirror"))
+		if _, err := e.r.App.Queue().EnqueueNow(context.Background(), jobs.EnqueueSpec{Kind: mirror.KindDispatch}); err != nil {
+			t.Fatal(err)
+		}
+		testenv.WaitFor(t, "the pass to end", 60*time.Second, func() bool {
+			n, err := e.st.TryNumber(`SELECT count(*) FROM mirror_state WHERE repo_id = $1 AND last_pass->>'outcome' IS NOT NULL`, e.repoID("helm-mirror"))
+			return err == nil && n == 1
+		})
+		if o := e.st.Text(`SELECT last_pass->>'outcome' FROM mirror_state WHERE repo_id = $1`, e.repoID("helm-mirror")); o != mirror.OutcomeComplete {
+			t.Errorf("the pass ended %q, want complete", o)
+		}
+		for _, c := range []helmstub.Chart{tiny1, tiny2} {
+			if n := e.requests(helmstub.KindArchive, "/mirror/"+c.File()); n != 1 {
+				t.Errorf("the stub was asked for %s %d times, want once", c.File(), n)
+			}
+		}
+		if n := e.requests(helmstub.KindArchive, "/mirror/"+other.File()); n != 0 {
+			t.Errorf("the chart the include does not name was fetched %d times", n)
+		}
+		if n := e.count("helm_versions", "helm-mirror"); n != 2 {
+			t.Errorf("%d version rows of the mirror, want tiny's two", n)
 		}
 	})
 

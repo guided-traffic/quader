@@ -36,6 +36,10 @@ type twin struct {
 	entries map[rows.EntryKey]rows.RemoteEntry
 	// puts counts the entries written.
 	puts int
+
+	// indexStored says that the remote holds its upstream index, fills counts the queued fills of it (remote_names_mem_test.go).
+	indexStored bool
+	fills       int
 }
 
 var _ Store = (*twin)(nil)

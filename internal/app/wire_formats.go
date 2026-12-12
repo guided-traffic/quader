@@ -107,6 +107,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 			return formatPortsArea{}, err
 		}
 		a.startNuGetSymbols(in, ports)
+		a.startHelmRemote(ports)
 		a.startSignatureFetch(in)
 	}
 	ociStore, _ := ports[ociformat.ID].(*ocidata.Store)
@@ -177,6 +178,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	nugetdata.RegisterDescribeJob(r, a.nugetDescribe.handler("NuGet remote describe", runLate))
 	nugetdata.RegisterIndexJob(r, a.nugetSymbols.handler("NuGet symbol indexing", runLate))
 	nugetdata.RegisterReindexJob(r, a.nugetReindex.handler("NuGet reindex", runLate))
+	helmdata.RegisterIndexFillJob(r, a.helmIndexFill.handler("Helm remote index fill", runLate))
 	a.registerRemoteDescribeTask(r)
 	a.registerDownloadJobs(r)
 	a.registerCleanupJobs(r)
@@ -384,9 +386,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: pypi data port: %w", err)
 	}
 	// An upload is recorded as package.published in its transaction (formats/helm.md R-HELM-009); a version's page reads its README and
-	// values from the stored archive (R-HELM-021).
+	// values from the stored archive (R-HELM-021); the shadowing check queues the fill of a remote's index (R-HELM-015).
 	helm, err := helmdata.New(helmdata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: helmBlobs(blobs),
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: helmBlobs(blobs), Jobs: queue,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
