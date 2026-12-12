@@ -28,6 +28,11 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 // last bytes go out.
 func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 
+// InspectsStagedFill: the hook reads the size of an LFS file alone, so a fill above one part is staged (storage.md R-STOR-118). A file in
+// git is read for its git blob digest, which a staged file cannot give; the Hub's documentation puts a file above 10 MB into LFS, below the
+// default part size of 16 MiB, so a file in git is spooled whole unless an operator lowers the part size (H-3170).
+func (remoteAdapter) InspectsStagedFill(formats.Path) bool { return true }
+
 // InspectFill holds the spooled file to the entry of the commit's listing. The listing was read by BeforeArtifact of the same fetch,
 // which runs in the same process before the fill on both roads (a client's request and a background download); it is taken from the
 // replica's cache of listings. A listing the cache no longer holds refuses the fill as retryable: the next request reads it again.

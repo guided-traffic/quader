@@ -225,7 +225,9 @@ func (s *Service) complete(ctx context.Context, r row, commit CommitFunc) (Resul
 		return Result{}, err
 	}
 	// counted when the commit is behind us, before the point at which a crash is simulated: the commit is what makes a session completed
-	s.metrics.UploadSession(blob.SessionCompleted, 1)
+	if !r.Fill {
+		s.metrics.UploadSession(blob.SessionCompleted, 1)
+	}
 	if err := s.fault("finalize.committed"); err != nil {
 		return Result{}, err
 	}

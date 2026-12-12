@@ -1846,6 +1846,13 @@ type FillStreamer interface {
 	StreamsFill(p Path) bool
 }
 
+// StagedFillInspector: a FillInspector whose hook reads the size and the digests of the artifact at p alone, so a fill above
+// one part is staged in the object store and the hook is handed a Spooled that cannot be opened (storage.md R-STOR-118,
+// ADR-392). Every other hooked artifact is spooled whole.
+type StagedFillInspector interface {
+	InspectsStagedFill(p Path) bool
+}
+
 // MirrorLister: the packages of the format's upstream can be discovered, so a remote repository of the format can run in
 // mode mirror (repositories-and-proxy.md R-REPO-050 to R-REPO-055, ADR-152). It is the leaf internal/mirror/discover's
 // Lister, which the mirror engine, below the contract, takes by its type: MirrorMethods (what the upstream offers),
@@ -1962,6 +1969,7 @@ type RemoteCaps struct {
 	Discovery Discoverer
 	Fill      FillInspector
 	FillStreams FillStreamer // the hooked artifacts that stream to the leader's client; nil holds every one back
+	FillStaged StagedFillInspector // the hooked artifacts whose hook reads size and digests alone, so they are staged; nil for none
 	Mirror    MirrorLister
 	Gate      FactsGate
 	Digests   DigestAddressed // the paths whose announced digests bind whatever the checksum policy says; nil for none
@@ -2928,7 +2936,8 @@ and recorded in the registry (`CapabilitiesFor`); the core never asks the format
 that assertion in `CapabilitiesOf` alone). Today there are twenty-two: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR), `RawDeployer` (`Capabilities.RawDeployer`, with `Deployed`, [ADR-337](../decisions.md#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself)), `VersionLiner` (`Capabilities.VersionLine`, with the problem text
 `NoVersionLine`) and `CleanupProtector` (`Capabilities.CleanupProtector`, with `Protection` and its kinds `ProtectedDistTag` and
 `ProtectedSuiteNewest`; both [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)), `DependencyRanges` (`Capabilities.DependencyRanges`, with `RangeVerdict` and its values `RangeHolds`, `RangeOutside` and `RangeUnknown`, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)), `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) and `ViewLatestNamer` (`Capabilities.ViewLatest`, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version)) on the format, `Discoverer`,
-`FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
+`FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267) and `StagedFillInspector` (`RemoteCaps.FillStaged`,
+[ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
 [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)), `RefusalReader` (`RemoteCaps.Refusal`,
 [ADR-357](../decisions.md#adr-357--the-format-contract-gains-the-reader-of-an-upstreams-refusal)), `SharedContent` (`RemoteCaps.Shared`, [Q-OCI-280](formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again)) and `NameServer` (`RemoteCaps.Names`, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote)) on its remote adapter (`Capabilities.Remote`, Q-ARCH-267, Q-ARCH-268, Q-ARCH-284,
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)), and

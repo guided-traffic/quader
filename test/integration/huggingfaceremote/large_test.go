@@ -5,7 +5,6 @@ package huggingfaceremote
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/test/hfstub"
@@ -13,20 +12,20 @@ import (
 )
 
 // TestR_HF_011_AFileOf49GB: the stub's large-F16.gguf is listed with 49,000,000,000 bytes and streams 128 KiB of them. On a remote with
-// the default limit of 50 GB and a replica whose spool budget is 64 GiB, the fill is admitted: the stub announces the length and stops
-// after 128 KiB, the client receives the bytes before the withheld 64 KiB and its connection is cut, nothing is stored, and the spool
-// budget is free again. On a replica whose spool budget
-// is 1 GiB the file is refused at once with 502 upstream_item_too_large naming the spool; on a remote whose limit is 10 GiB a HEAD
-// answers 502 upstream_item_too_large without a request for the file. Integration, shard c; 128 KiB streamed, two replicas.
+// the default limit of 50 GB and a replica whose spool budget is 1 GiB, the fill is admitted, since a fill above one part is staged in the
+// object store and the spool holds one part of it (storage.md R-STOR-118): the stub announces the length and stops after 128 KiB, the
+// client receives the bytes before the withheld 64 KiB and its connection is cut, nothing is stored, and the spool budget is free again.
+// On a remote whose limit is 10 GiB a HEAD answers 502 upstream_item_too_large without a request for the file. Integration, shard c;
+// 128 KiB streamed, one replica.
 func TestR_HF_011_AFileOf49GB(t *testing.T) {
 	e := newEnv(t, nil)
 	const small = "hf-10g"
 	e.repo(small, map[string]any{"limits": map[string]any{"maxArtifactBytes": 10 << 30, "maxMetadataBytes": nil, "maxConcurrentFetches": 16}})
-	big := e.start("QUADER_STORAGE_SPOOL_MAX_BYTES=64GiB")
+	big := e.start("QUADER_STORAGE_SPOOL_MAX_BYTES=1GiB", "QUADER_STORAGE_UPLOAD_MAX_SIZE=1GiB")
 	c := e.commit(hfstub.ModelLarge, "main")
 	path := hfstub.ModelLarge + "/resolve/main/" + hfstub.LargeFile
 
-	t.Run("admitted on a spool of 64 GiB", func(t *testing.T) {
+	t.Run("admitted on a spool of 1 GiB", func(t *testing.T) {
 		repo := e.fresh()
 		if a := e.do(big, http.MethodHead, repo, path); a.Status != http.StatusOK || a.Header.Get("X-Linked-Size") != strconv.Itoa(hfstub.LargeSize) {
 			t.Fatalf("HEAD: %d %v %s", a.Status, a.Header, a.Body)
@@ -43,14 +42,6 @@ func TestR_HF_011_AFileOf49GB(t *testing.T) {
 		}
 		if v := testenv.MetricValue(big.Metrics(t), "quader_spool_used_bytes"); v != 0 {
 			t.Errorf("the spool holds %v bytes after the cut fill", v)
-		}
-	})
-
-	t.Run("refused at once on a spool of 1 GiB", func(t *testing.T) {
-		tight := e.start("QUADER_STORAGE_SPOOL_MAX_BYTES=1GiB", "QUADER_STORAGE_UPLOAD_MAX_SIZE=1GiB")
-		a := e.get(tight, e.fresh(), path)
-		if a.Status != http.StatusBadGateway || !strings.Contains(hubError(a.Body), "storage.spool.max_bytes") {
-			t.Errorf("GET on a spool of 1 GiB: %d %v %s", a.Status, a.Header, a.Body)
 		}
 	})
 

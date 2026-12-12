@@ -17,7 +17,17 @@ SELECT sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(addressed_r
         sqlc.arg(s3_upload_id)::text, 'open', sqlc.arg(connection_id)::text, NULLIF(sqlc.arg(sealed_data_key)::text, '')
 WHERE (SELECT count(*) FROM upload_sessions o
         WHERE o.repo_id = sqlc.arg(repo_id)::bigint AND COALESCE(o.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-          AND o.state IN ('open', 'completing', 'assembled')) < sqlc.arg(max_open)::bigint;
+          AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < sqlc.arg(max_open)::bigint;
+
+-- name: UploadInsertFill :exec
+-- The row of a remote's fill larger than one part (R-STOR-118): origin fill, no principal, the remote as the repository written to and
+-- addressed; no cap counts it. It starts open with the hash state of nothing; the fetch then claims it (UploadClaim) and records its parts
+-- as a request records a session's.
+INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
+                             sealed_data_key, origin)
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(binding)::text, NULL,
+        sqlc.arg(hash_state)::bytea, sqlc.arg(part_size)::bigint, '', 'open', sqlc.arg(connection_id)::text,
+        NULLIF(sqlc.arg(sealed_data_key)::text, ''), 'fill');
 
 -- name: UploadLockRepository :exec
 -- The lock that serializes the starts of one repository (Q-STOR-176): FOR NO KEY UPDATE conflicts with itself and not with the key share
@@ -39,7 +49,7 @@ SELECT id::text AS id, repo_id, addressed_repo_id, COALESCE(binding, '')::text A
        (writer IS NOT NULL AND writer_until > now())::bool AS claimed, digest, state,
        (created_at < now() - make_interval(secs => sqlc.arg(max_age_seconds)::float8))::bool AS too_old,
        (SELECT count(*) FROM upload_session_parts p WHERE p.session_id = s.id)::bigint AS parts, connection_id,
-       COALESCE(sealed_data_key, '')::text AS sealed_data_key, sealed_segments
+       COALESCE(sealed_data_key, '')::text AS sealed_data_key, sealed_segments, origin
 FROM upload_sessions s
 WHERE id = sqlc.arg(id)::text::uuid;
 
@@ -237,7 +247,8 @@ UPDATE upload_sessions SET writer_until = now() + make_interval(secs => sqlc.arg
 -- name: UploadStagedBytes :one
 -- The bytes the live sessions of one principal stage across every repository (R-STOR-011, H-590): the sum of their received counts,
 -- read before a start and before a chunk against storage.uploads.max_staged_bytes. A principal that is none counts as the all-zero
--- uuid, as for the cap on open sessions; the index upload_sessions_staged_per_principal serves the sum.
+-- uuid, as for the cap on open sessions; the index upload_sessions_staged_per_principal serves the sum. A remote's fill is no caller's
+-- (R-STOR-118).
 SELECT COALESCE(sum(received), 0)::bigint AS staged FROM upload_sessions
  WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-   AND state IN ('open', 'completing', 'assembled');
+   AND state IN ('open', 'completing', 'assembled') AND origin = 'request';

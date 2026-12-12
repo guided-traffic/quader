@@ -100,8 +100,12 @@ type Options struct {
 	Items  ItemStore
 	Blobs  BlobStore
 	// Spool is the replica's spool, which holds a fill whole (storage.md R-STOR-114): an item whose announced length it can never
-	// hold is refused before its first byte. Nil checks nothing before the body; the spool still refuses it as it arrives.
+	// hold is refused before its first byte, unless the stager stages it (R-STOR-118). Nil checks nothing before the body; the spool still
+	// refuses it as it arrives.
 	Spool *blob.Spool
+	// Stager stages an artifact larger than one part in the object store, so the spool holds a part of it at a time (storage.md
+	// R-STOR-118); nil spools every fill whole.
+	Stager Stager
 	// Flights is the cross-replica lock; nil is a replica without Valkey, which
 	// fetches under its in-process single-flight only.
 	Flights kv.FlightLock

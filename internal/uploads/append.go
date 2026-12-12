@@ -35,9 +35,13 @@ func tooLarge(limit int64) error {
 }
 
 // bound is the most bytes the session may receive: storage.uploads.max_size, the repository's limit when it is smaller, and never more
-// than the session's parts can hold, whatever the configuration was when the session started (R-STOR-117).
+// than the session's parts can hold, whatever the configuration was when the session started (R-STOR-117). A remote's fill is bounded by
+// its remote's limit, which its fetch holds it to, and the parts alone (R-STOR-114, R-STOR-118).
 func (s *Service) bound(r row, limit int64) int64 {
 	effective := s.maxSize
+	if r.Fill {
+		effective = 0
+	}
 	if limit > 0 && (effective == 0 || limit < effective) {
 		effective = limit
 	}
@@ -172,7 +176,7 @@ func (s *Service) abortAndClean(ctx context.Context, r row, outcome string) {
 	if err != nil {
 		s.log.Warn("could not abort an upload session", "session", r.ID, "error", err)
 	}
-	if live {
+	if live && !r.Fill { // a fill is no session of a client's (quader_storage_upload_sessions_total)
 		s.metrics.UploadSession(outcome, 1)
 		r.UploadID = uploadID // exactly the upload at the moment of the abort: no part can be recorded after it
 	}
@@ -263,7 +267,7 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 	changed := false
 	for {
 		room := r.PartSize - tailSize
-		seg, err := s.spool.IngestSegment(ctx, nil, body, room, blob.UploaderOf(r.Principal), tee)
+		seg, err := s.spool.IngestSegment(ctx, nil, body, room, r.uploader(), tee)
 		if err != nil {
 			return streamed{}, err
 		}
@@ -404,7 +408,7 @@ func (s *Service) joinTails(ctx context.Context, p pin, r row, tails []tailSeg, 
 	if extra != nil {
 		body = extra.Reader()
 	}
-	out, err := s.spool.IngestSegment(ctx, src, body, r.PartSize, blob.UploaderOf(r.Principal), nil)
+	out, err := s.spool.IngestSegment(ctx, src, body, r.PartSize, r.uploader(), nil)
 	if err != nil {
 		if errors.Is(err, errTailCorrupt) || errors.Is(err, errTailGone) {
 			if renew != nil {

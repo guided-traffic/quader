@@ -7106,8 +7106,8 @@ redirecting: exposes the object store to every client network.
 
 **Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
 ([Q-STOR-711](spec/storage.md#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
-[R-STOR-118](spec/storage.md#r-stor-118--a-fill-larger-than-one-part-is-staged-in-the-object-store-not-in-the-spool)); to be built by
-package OM-P2 of [oci-models-plan.md](projektplan/plans/oci-models-plan.md).
+[R-STOR-118](spec/storage.md#r-stor-118--a-fill-larger-than-one-part-is-staged-in-the-object-store-not-in-the-spool)); built by
+package OM-P2 of [oci-models-plan.md](projektplan/plans/oci-models-plan.md) on 2026-12-12.
 
 **Context.** A remote's fill is spooled whole before it is verified and committed (R-STOR-004, R-STOR-114), so a replica's spool must hold
 the largest file a remote fetches times the fills at once ([H-2926](spec/storage.md#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)).
@@ -7118,7 +7118,9 @@ fetch more; Q-STOR-701 kept the spool and named staging the way out.
 does (R-STOR-011): hashed in one pass, one part at a time through the spool into the multipart upload of a staging object, while the
 leader's client receives the bytes. After the last byte it is verified; a mismatch aborts the upload, a match runs the session's finalize
 (the last part, the completion, the server-side copy to the content address, the commit). The fill is a row of `upload_sessions` with
-`origin` `fill` and no principal, cleaned by the collection as a cut session. A fill of at most one part is spooled as before.
+`origin` `fill` and no principal; its fetch aborts it on every other path, and the collection cleans what a failed fetch leaves as a cut
+session. A fill of at most one part, and one whose format's fill hook reads the body
+([ADR-392](#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)), is spooled as before.
 
 **Consequences.** The spool holds a part per fill whatever the file, and the chart's spools stay. A large fill costs a server-side copy and
 its staging calls; the content address still receives only verified bytes. A fill cut by a drain starts again from the first byte
@@ -7128,6 +7130,35 @@ its staging calls; the content address still receives only verified bytes. A fil
 150 GiB: every installation reserves the disk. Every fill staged: a copy for a file of a few KiB.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-118, R-STOR-114, H-2926; [formats/oci.md](spec/formats/oci.md) R-OCI-051; [formats/ollama.md](spec/formats/ollama.md) R-OLL-010.
+
+### ADR-392 · A format's fill hook may say that it reads a staged fill's size and digests alone
+
+**Status:** Decided by the development agent on 2026-12-12 while building
+[ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store) — it stands until the owner objects.
+
+**Context.** A staged fill's body lies in the object store, not in the spool, until it is committed; the engine can hand a fill hook its
+size and digests, not its bytes. Debian's hook reads the control data of a package file of hundreds of megabytes, NuGet's, Ansible's and
+Terraform's read their archives, OCI's reads a manifest. Hugging Face's hook, the one that meets files of 50 GB, compares an LFS file's size
+with its commit's listing and reads only a file in git, which the Hub keeps small.
+
+**Decision.**
+
+- The format contract gains the optional interface `formats.StagedFillInspector` (`InspectsStagedFill(Path) bool`) and the field
+  `RemoteCaps.FillStaged`; the engine reads it through `proxy.StagedFill`. The contract's version stays: it is an addition.
+- A hooked artifact is staged only where the format says so; every other hooked artifact is spooled whole, as before R-STOR-118.
+- Hugging Face says so for every file of a commit.
+- `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** Debian package files and every other hooked artifact stay bounded by the spool
+([H-2926](spec/storage.md#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)). A Hugging Face file in git
+above one part is refused, which only a part size below 10 MiB makes possible
+([H-3170](spec/storage.md#h-3170--a-hugging-face-file-in-git-above-one-part-is-refused-when-the-part-size-is-lowered)).
+
+**Alternatives considered.** Staging only fills without a hook: every Hugging Face model stays on the spool. Staging every fill above one
+part and reading the staging object back for a hook: a second transfer of the whole file, and a ranged read of a multipart upload that is
+not complete does not exist.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-118, H-3170; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
 ## Identity and authentication
 

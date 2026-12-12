@@ -58,6 +58,18 @@ type row struct {
 	// R-STOR-081), empty on a plain one; SealedSegments counts what its requests sealed and reserved (Q-STOR-318).
 	SealedKey      string
 	SealedSegments int64
+	// Fill says that the row is a remote's fill staged above one part (upload_sessions.origin fill, R-STOR-118): no request continues it,
+	// and it is no caller's.
+	Fill bool
+}
+
+// uploader is whose share of the spool the row's segments count against: the principal's, all anonymous callers' for none, and nobody's
+// for a fill, which only the spool's budget bounds (R-STOR-004, H-14).
+func (r row) uploader() string {
+	if r.Fill {
+		return ""
+	}
+	return blob.UploaderOf(r.Principal)
 }
 
 // tailSeg is one recorded segment of the tail: the object tail-<Writer>, written by the request of that claim token (Q-STOR-174).
@@ -103,6 +115,8 @@ var errLostClaim = errors.New("the claim on the upload session is lost")
 // claim and the age of a session are judged by the database's clock.
 type rows interface {
 	insert(ctx context.Context, r row, maxOpen int) (started bool, err error)
+	// insertFill records the row of a remote's fill (R-STOR-118): no cap, no principal, origin fill.
+	insertFill(ctx context.Context, r row) error
 	// staged is the sum of the received counts of the principal's live sessions across every repository (H-590); an empty principal
 	// is the anonymous callers'.
 	staged(ctx context.Context, principal string) (int64, error)
@@ -192,6 +206,15 @@ func (p pgRows) insert(ctx context.Context, r row, maxOpen int) (started bool, e
 	return started, err
 }
 
+func (p pgRows) insertFill(ctx context.Context, r row) error {
+	return p.do(ctx, func(qs *q.Queries) error {
+		return qs.UploadInsertFill(ctx, q.UploadInsertFillParams{
+			ID: r.ID.String(), RepoID: r.RepoID, Binding: r.Binding, HashState: r.HashState, PartSize: r.PartSize, ConnectionID: r.Conn,
+			SealedDataKey: r.SealedKey,
+		})
+	})
+}
+
 func (p pgRows) staged(ctx context.Context, principal string) (n int64, err error) {
 	err = p.do(ctx, func(qs *q.Queries) error {
 		n, err = qs.UploadStagedBytes(ctx, principal)
@@ -209,7 +232,7 @@ func fromRow(g q.UploadGetSessionRow) (row, error) {
 		ID: id, RepoID: g.RepoID, AddressedID: g.AddressedRepoID, Binding: g.Binding, Principal: g.PrincipalID, Received: g.Received,
 		HashState: g.HashState, PartSize: g.PartSize, UploadID: g.S3UploadID, TailSize: g.TailSize, Writer: g.Writer, ItemID: g.ItemID,
 		Claimed: g.Claimed, Digest: g.Digest, State: State(g.State), TooOld: g.TooOld, Parts: int(g.Parts), Conn: g.ConnectionID,
-		SealedKey: g.SealedDataKey, SealedSegments: g.SealedSegments,
+		SealedKey: g.SealedDataKey, SealedSegments: g.SealedSegments, Fill: g.Origin == "fill",
 	}, nil
 }
 

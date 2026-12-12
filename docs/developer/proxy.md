@@ -413,6 +413,7 @@ flowchart TD
 | [querycircuit.go](../../internal/proxy/querycircuit.go) | the circuit of a remote's pass-through queries, per replica in memory: distinct URLs, at most 100 keys, a probe after the period; the repository's circuit is only read (Q-REPO-498) |
 | [state.go](../../internal/proxy/state.go) | the per-repository state cache (circuit, gone documents), the probe slot, `markGone` |
 | [negative.go](../../internal/proxy/negative.go) | the negative L1 and its readers' validation (R-REPO-028) |
+| [staged.go](../../internal/proxy/staged.go) | the staged fill (R-STOR-118): `Stager` (the replica's `*uploads.Service`), `stages` (above one part, and no fill hook that reads the body: `StagedFill`), `ingest`, `commitStaged` (the item commit on the staged blob, the session's end in its transaction) |
 | [integrity.go](../../internal/proxy/integrity.go), [body.go](../../internal/proxy/body.go) | digests, the withheld tail (`stream`), the size limit, the idle timeout of a body |
 | [background.go](../../internal/proxy/background.go), [fill.go](../../internal/proxy/fill.go), [get.go](../../internal/proxy/get.go) | the background request of a mirror's pass (`Priority == PriorityBackground`): its outcomes (`ErrPreempted`, `*BackgroundWait`, `*upstream.RateLimitError`), `Engine.Fill`, `Engine.Get`, the signal `mirror_yield`; read [mirror.md](mirror.md#the-remote-engines-side-c1) |
 | [slots.go](../../internal/proxy/slots.go) (`slotHold`: `exchanged` returns the repository's share and the background count, `release` the replica's slot), [probe.go](../../internal/proxy/probe.go), [cachestatus.go](../../internal/proxy/cachestatus.go), [metrics.go](../../internal/proxy/metrics.go), [store.go](../../internal/proxy/store.go) | fetch slots, `Probe`, the `Cache-Status` header, metrics, the reads of the sqlc queries |
@@ -513,6 +514,19 @@ and writes the populate event. The engine sends no `metadata_changed` signal: th
 (Q-REPO-116). An artifact: `items.Commit` (origin `fill`, `MayOverwrite`) with an `Extra` that locks the entry, refuses another digest
 (`proxy.upstream_digest_changed`), inserts the entry and writes the populate and `artifact.cached` events. No transaction is open during a
 transfer, a wait or an extension.
+
+An artifact above `storage.uploads.part_size` (or of unknown length) is staged when the engine has a `Stager` and no fill hook reads its
+body (`StagedFill`): `admitBody` skips the spool's admission, `ingest` hands the body to `uploads.Service.StageFill`, which writes it part by
+part into a session of `origin` `fill`, and the checks above run on its digests (`blob.Hashed`). `commitStaged` then finalizes the session
+with the item commit as its `CommitFunc`; a deferred `Fill.Close` aborts it on every other path. A fill of at most one part comes back
+spooled and takes the path above.
+
+```mermaid
+flowchart LR
+  A["admitBody"] --> S{"stages?"}
+  S -- no --> P["spool whole"] --> V["verify, hook"] --> C["items.Commit"]
+  S -- yes --> G["StageFill: parts"] --> V2["verify, hook on digests"] --> CS["commitStaged: finalize, items.Commit"]
+```
 
 ### Lost content (R-STOR-027, Q-REPO-202 to Q-REPO-204)
 

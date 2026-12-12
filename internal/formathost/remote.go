@@ -558,6 +558,7 @@ func (a *adapter) ExpectsType(path, mediaType string) bool {
 var (
 	_ proxy.ExpectedTypes = (*adapter)(nil)
 	_ proxy.StreamedFill  = (*adapter)(nil)
+	_ proxy.StagedFill    = (*adapter)(nil)
 	_ proxy.SharedContent = (*adapter)(nil)
 )
 
@@ -613,6 +614,11 @@ func (a *adapter) InspectsFill(path string) bool {
 // StreamsFill implements [proxy.StreamedFill] over the format's [formats.FillStreamer].
 func (a *adapter) StreamsFill(path string) bool {
 	return a.caps.FillStreams != nil && a.caps.FillStreams.StreamsFill(formats.Path{Path: path})
+}
+
+// InspectsStagedFill implements [proxy.StagedFill] over the format's [formats.StagedFillInspector].
+func (a *adapter) InspectsStagedFill(path string) bool {
+	return a.caps.FillStaged != nil && a.caps.FillStaged.InspectsStagedFill(formats.Path{Path: path})
 }
 
 // InspectFill implements [proxy.Adapter]: the format reads the spooled artifact and its

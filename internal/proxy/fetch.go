@@ -686,6 +686,9 @@ func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightRes
 	if lim := f.limit(); lim > 0 && resp.ContentLength > lim {
 		return flightResult{err: tooLarge(rem), status: resp.StatusCode}, false
 	}
+	if f.stages(resp.ContentLength) {
+		return flightResult{}, true // the spool holds one part of it at a time (R-STOR-118)
+	}
 	if err := f.e.o.Spool.Admits(resp.ContentLength); err != nil {
 		return flightResult{err: beyondSpool(err), status: resp.StatusCode}, false
 	}

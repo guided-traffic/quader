@@ -261,9 +261,9 @@ func canonicalPrincipal(p string) (string, error) {
 	return u.String(), nil
 }
 
-// matches reports that the row is a session of the scope.
+// matches reports that the row is a session of the scope. A remote's fill is no request's session (R-STOR-118).
 func (r row) matches(sc Scope, principal string) bool {
-	return r.AddressedID == sc.Addressed && r.Binding == sc.Binding && r.Principal == principal
+	return !r.Fill && r.AddressedID == sc.Addressed && r.Binding == sc.Binding && r.Principal == principal
 }
 
 // Start opens a session that writes to the repository target for the scope: it records the session (R-STOR-011 State) and nothing

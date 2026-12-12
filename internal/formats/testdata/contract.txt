@@ -458,6 +458,7 @@ formats.RemoteCaps: field Digests DigestAddressed
 formats.RemoteCaps: field Discovery Discoverer
 formats.RemoteCaps: field Exchange CredentialExchanger
 formats.RemoteCaps: field Fill FillInspector
+formats.RemoteCaps: field FillStaged StagedFillInspector
 formats.RemoteCaps: field FillStreams FillStreamer
 formats.RemoteCaps: field Gate FactsGate
 formats.RemoteCaps: field Hint ProbeHinter
@@ -673,6 +674,7 @@ formats.Spooled: method Digests() Digests
 formats.Spooled: method Open() (io.ReadCloser, error)
 formats.Spooled: method ReaderAt() (io.ReaderAt, error)
 formats.Spooled: method Size() int64
+formats.StagedFillInspector: method InspectsStagedFill(Path) bool
 formats.StoodChallengeReader: method StoodMissing(Path, http.Header) bool
 formats.Stored: field Tags map[string]string
 formats.Stored: field Versions []string

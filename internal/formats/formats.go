@@ -483,6 +483,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Fill, _ = ra.(FillInspector)
 		if c.Remote.Fill != nil {
 			c.Remote.FillStreams, _ = ra.(FillStreamer)
+			c.Remote.FillStaged, _ = ra.(StagedFillInspector)
 		}
 		c.Remote.Mirror, _ = ra.(MirrorLister)
 		c.Remote.Gate, _ = ra.(FactsGate)

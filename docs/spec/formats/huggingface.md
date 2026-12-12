@@ -392,7 +392,7 @@ row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-u
 | No such file in a known commit | 404, with `X-Repo-Commit` | `EntryNotFound` |
 | The upstream answers 401 or 403 with `X-Error-Code: GatedRepo` | 403; the message says that the remote's Hub account must accept the model's conditions on the Hub | `GatedRepo` |
 | The upstream or Quader limits the rate (R-REPO-029; the engine's 503 `upstream_rate_limited` included, whose wait is the upstream's `Retry-After` or the `t` of its `RateLimit`, R-REPO-078 rule 4) | 429 with `Retry-After` and `RateLimit: "quader";r=0;t=<seconds>`, which the client waits for [V-code] | — |
-| A file above the limit or the spool (R-HF-011) | 502 `upstream_item_too_large` | — |
+| A file above the limit, or above the spool where it is held whole (R-HF-011) | 502 `upstream_item_too_large` | — |
 | Every other answer of the engine (R-REPO-029) | its status | — |
 
 An upstream refusal that the format reads as an answer of its own is neither counted against the upstream's circuit nor negatively cached
@@ -409,14 +409,17 @@ larger at the `HEAD` and before the fetch of the `GET`; a stored file's path nam
 digest (`AddressedByDigest` of [refusal.go](../../../internal/formats/huggingface/refusal.go), unit
 `TestR_HF_011_AFileOfACommitIsAddressedByItsDigest`) and an LFS file's tail leaves at verification (R-REPO-078 rule 2); a file in git
 announces no SHA-256 and keeps its tail until the commit. The spool, streaming and commit rows are the engine's (R-REPO-078,
-R-STOR-114); integration `TestR_HF_011_AFileOf49GB` (HF-3).
+R-STOR-114, R-STOR-118); integration `TestR_HF_011_AFileOf49GB` (HF-3).
 
 - **Limit.** A new remote of the format holds `limits.maxArtifactBytes: 50000000000`, the client's own limit, as the value in the field
   ([Q-HF-11](#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)). A file the listing declares
   larger is refused at the `HEAD` and the `GET` with 502 `upstream_item_too_large`, before any byte is fetched.
-- **Spool.** A fill is bounded by the remote's limit and the replica's spool, not by `storage.upload.max_size`; a file the spool can
-  never hold is refused at once, naming the spool's size (R-STOR-114). The administrator's guide says to size the spool of the
-  `packages` replicas and of the `worker` for the largest model file times the fills that run at once.
+- **Spool.** A fill is bounded by the remote's limit, not by `storage.upload.max_size` (R-STOR-114). A file above one part is staged in the
+  object store and holds one part of the spool at a time, since the fill hook reads an LFS file's size alone
+  ([storage.md](../storage.md) R-STOR-118, `InspectsStagedFill` of [inspect.go](../../../internal/formats/huggingface/inspect.go),
+  [ADR-392](../../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)); a file in git
+  above one part is refused, which only a part size below 10 MiB allows
+  ([H-3170](../storage.md#h-3170--a-hugging-face-file-in-git-above-one-part-is-refused-when-the-part-size-is-lowered)).
 - **Streaming.** The leader's client receives the body while it arrives and the withheld tail once the body is verified, not after the
   commit (R-REPO-078 rule 2); a background download a client asks for at the same time yields to the client (R-REPO-078 rule 1).
 - **Commit.** A file of 50 GB is committed in parts raised to fit the object store's 10,000 (R-STOR-006), within
@@ -427,11 +430,9 @@ R-STOR-114); integration `TestR_HF_011_AFileOf49GB` (HF-3).
 Acceptance criteria — "large" is tested by a declared size and a few streamed bytes, never by a large body:
 
 - Integration (`huggingfaceremote`): a listing entry of 49,000,000,000 bytes on a remote with the default limit, on a replica whose spool
-  budget is 64 GiB (a figure of the accounting: 128 KiB are written), is admitted; the stub announces that `Content-Length`, streams
-  128 KiB, twice the tail a remote withholds until the body is verified, and stops: the client receives bytes and its connection is cut,
-  nothing is stored, the budget is free again. On a replica whose spool budget is 1 GiB the same entry is refused at once, naming the
-  spool (R-STOR-114; the stack's own budget, the default 50 GiB, admits it); on a remote whose limit is 10 GiB it answers 502
-  `upstream_item_too_large` at the `HEAD`, without a request for the file.
+  budget is 1 GiB, is admitted (R-STOR-118); the stub announces that `Content-Length`, streams 128 KiB, twice the tail a remote withholds
+  until the body is verified, and stops: the client receives bytes and its connection is cut, nothing is stored, the budget is free again.
+  On a remote whose limit is 10 GiB it answers 502 `upstream_item_too_large` at the `HEAD`, without a request for the file.
 - Unit (internal/proxy): the leader's client of a verified body receives its last byte while the commit is held on purpose (R-REPO-078).
 
 ### R-HF-012 · Probes and what they download

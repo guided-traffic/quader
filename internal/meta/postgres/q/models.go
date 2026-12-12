@@ -2524,6 +2524,7 @@ type UploadSession struct {
 	ConnectionID    string
 	SealedDataKey   pgtype.Text
 	SealedSegments  int64
+	Origin          string
 }
 
 type UploadSessionPart struct {

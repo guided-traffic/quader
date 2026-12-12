@@ -246,7 +246,7 @@ SELECT id::text AS id, repo_id, addressed_repo_id, COALESCE(binding, '')::text A
        (writer IS NOT NULL AND writer_until > now())::bool AS claimed, digest, state,
        (created_at < now() - make_interval(secs => $1::float8))::bool AS too_old,
        (SELECT count(*) FROM upload_session_parts p WHERE p.session_id = s.id)::bigint AS parts, connection_id,
-       COALESCE(sealed_data_key, '')::text AS sealed_data_key, sealed_segments
+       COALESCE(sealed_data_key, '')::text AS sealed_data_key, sealed_segments, origin
 FROM upload_sessions s
 WHERE id = $2::text::uuid
 `
@@ -277,6 +277,7 @@ type UploadGetSessionRow struct {
 	ConnectionID    string
 	SealedDataKey   string
 	SealedSegments  int64
+	Origin          string
 }
 
 // The row of a session as a request judges it: the scope columns, the recorded state and whether another request holds an
@@ -305,8 +306,43 @@ func (q *Queries) UploadGetSession(ctx context.Context, arg UploadGetSessionPara
 		&i.ConnectionID,
 		&i.SealedDataKey,
 		&i.SealedSegments,
+		&i.Origin,
 	)
 	return i, err
+}
+
+const uploadInsertFill = `-- name: UploadInsertFill :exec
+INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
+                             sealed_data_key, origin)
+VALUES ($1::text::uuid, $2::bigint, $2::bigint, $3::text, NULL,
+        $4::bytea, $5::bigint, '', 'open', $6::text,
+        NULLIF($7::text, ''), 'fill')
+`
+
+type UploadInsertFillParams struct {
+	ID            string
+	RepoID        int64
+	Binding       string
+	HashState     []byte
+	PartSize      int64
+	ConnectionID  string
+	SealedDataKey string
+}
+
+// The row of a remote's fill larger than one part (R-STOR-118): origin fill, no principal, the remote as the repository written to and
+// addressed; no cap counts it. It starts open with the hash state of nothing; the fetch then claims it (UploadClaim) and records its parts
+// as a request records a session's.
+func (q *Queries) UploadInsertFill(ctx context.Context, arg UploadInsertFillParams) error {
+	_, err := q.db.Exec(ctx, uploadInsertFill,
+		arg.ID,
+		arg.RepoID,
+		arg.Binding,
+		arg.HashState,
+		arg.PartSize,
+		arg.ConnectionID,
+		arg.SealedDataKey,
+	)
+	return err
 }
 
 const uploadInsertPart = `-- name: UploadInsertPart :execrows
@@ -354,7 +390,7 @@ SELECT $1::text::uuid, $2::bigint, $3::bigint, $4::text,
         $8::text, 'open', $9::text, NULLIF($10::text, '')
 WHERE (SELECT count(*) FROM upload_sessions o
         WHERE o.repo_id = $2::bigint AND COALESCE(o.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF($5::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-          AND o.state IN ('open', 'completing', 'assembled')) < $11::bigint
+          AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < $11::bigint
 `
 
 type UploadInsertSessionParams struct {
@@ -887,12 +923,13 @@ func (q *Queries) UploadSetAssembled(ctx context.Context, id string) (int64, err
 const uploadStagedBytes = `-- name: UploadStagedBytes :one
 SELECT COALESCE(sum(received), 0)::bigint AS staged FROM upload_sessions
  WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF($1::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-   AND state IN ('open', 'completing', 'assembled')
+   AND state IN ('open', 'completing', 'assembled') AND origin = 'request'
 `
 
 // The bytes the live sessions of one principal stage across every repository (R-STOR-011, H-590): the sum of their received counts,
 // read before a start and before a chunk against storage.uploads.max_staged_bytes. A principal that is none counts as the all-zero
-// uuid, as for the cap on open sessions; the index upload_sessions_staged_per_principal serves the sum.
+// uuid, as for the cap on open sessions; the index upload_sessions_staged_per_principal serves the sum. A remote's fill is no caller's
+// (R-STOR-118).
 func (q *Queries) UploadStagedBytes(ctx context.Context, principalID string) (int64, error) {
 	row := q.db.QueryRow(ctx, uploadStagedBytes, principalID)
 	var staged int64

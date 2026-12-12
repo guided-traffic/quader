@@ -70,6 +70,13 @@ func Staged(conn string, d Digests, key string) *Spooled {
 	return &Spooled{Digests: d, staged: key, stagedOn: conn}
 }
 
+// Hashed is the digest set of a body whose bytes are neither in the spool nor at a staging key yet: a remote's fill staged in the
+// object store before its finalize (R-STOR-118). It is read for its digests and size only; its content cannot be read, and it is never
+// committed itself (the finalize commits the [Staged] blob it becomes).
+func Hashed(d Digests) *Spooled {
+	return &Spooled{Digests: d, hashed: true}
+}
+
 // StagedKey is the key of the staging object of a blob made by [Staged], empty for a spooled body.
 func (s *Spooled) StagedKey() string { return s.staged }
 

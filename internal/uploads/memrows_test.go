@@ -64,7 +64,7 @@ func (m *memRows) insert(_ context.Context, r row, maxOpen int) (bool, error) {
 	defer m.mu.Unlock()
 	open := 0
 	for _, o := range m.sessions {
-		if o.RepoID == r.RepoID && o.Principal == r.Principal && (o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled) {
+		if !o.Fill && o.RepoID == r.RepoID && o.Principal == r.Principal && (o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled) {
 			open++
 		}
 	}
@@ -76,12 +76,20 @@ func (m *memRows) insert(_ context.Context, r row, maxOpen int) (bool, error) {
 	return true, nil
 }
 
+func (m *memRows) insertFill(_ context.Context, r row) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r.State, r.Fill = StateOpen, true
+	m.sessions[r.ID] = &memSession{row: r, created: m.now, activity: m.now, parts: map[int]part{}}
+	return nil
+}
+
 func (m *memRows) staged(_ context.Context, principal string) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var n int64
 	for _, o := range m.sessions {
-		if o.Principal == principal && (o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled) {
+		if !o.Fill && o.Principal == principal && (o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled) {
 			n += o.Received
 		}
 	}

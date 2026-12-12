@@ -245,6 +245,9 @@ func (b *mirrorHostBuilder) buildEngine() error {
 		if b.in.signals != nil {
 			opts.Signals = b.in.signals
 		}
+		if a.uploads != nil { // a pass's fill above one part is staged as a client's is (R-STOR-118)
+			opts.Stager = a.uploads
+		}
 		e, err := proxy.New(opts)
 		if err != nil {
 			return err

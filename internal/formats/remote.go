@@ -249,6 +249,13 @@ type FillStreamer interface {
 	StreamsFill(p Path) bool
 }
 
+// StagedFillInspector is an optional interface of a [FillInspector] whose hook reads no byte of a large artifact: for the artifact at p it
+// reads the size and the digests alone, so a fill above one part may be staged in the object store and the hook is handed a [Spooled]
+// that cannot be opened (storage.md R-STOR-118). Every hooked artifact of a format without it is spooled whole.
+type StagedFillInspector interface {
+	InspectsStagedFill(p Path) bool
+}
+
 // MirrorLister is an optional interface of a [RemoteAdapter]: the packages of the format's upstream can be discovered,
 // so a remote repository of the format can run in mode mirror (repositories-and-proxy.md R-REPO-050 to R-REPO-055,
 // ADR-152). Register reads it off the adapter once ([RemoteCapabilities]) and records the catalog fact Mirror.
@@ -377,6 +384,9 @@ type RemoteCaps struct {
 	Fill      FillInspector
 	// FillStreams names the hooked artifacts that stream to the leader's client while they arrive; nil holds every one back.
 	FillStreams FillStreamer
+	// FillStaged names the hooked artifacts whose hook reads their size and digests alone, so a fill above one part is staged; nil
+	// spools every hooked artifact whole.
+	FillStaged StagedFillInspector
 	// Mirror is the adapter's discovery of upstream packages; nil for a format whose remote repositories cannot be
 	// mirrors (R-REPO-050).
 	Mirror MirrorLister

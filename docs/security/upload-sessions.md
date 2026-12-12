@@ -132,6 +132,28 @@ replica spend by sending small chunks is therefore bounded by its own bytes, exc
 ([H-594](#h-594--a-merge-of-the-tail-segments-reads-up-to-a-part-for-the-bytes-of-one-request)). A session that is started and not
 continued costs a row and no object.
 
+## A remote's fill
+
+A remote's fill above one part is staged as a session ([fill.go](../../internal/uploads/fill.go) `StageFill`, storage.md R-STOR-118). No
+client sends its bytes: the engine's fetch writes them, verifies them against what the upstream announced and only then finalizes, so the
+content address receives verified bytes only.
+
+```mermaid
+flowchart LR
+  F["the engine's fetch"] --> R["row: origin fill,<br/>no principal"]
+  F --> P["one part in the spool"] --> M["multipart upload"]
+  M --> V{"verified?"}
+  V -- yes --> C["finalize and commit"]
+  V -- no --> A["abort, row removed"]
+```
+
+| Property | Where | Effect |
+|---|---|---|
+| `origin` `fill`, no principal | the row, migration [00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql) | `row.matches` refuses it: no request can continue, finalize or abort a fill |
+| Not counted for a caller | `UploadStagedBytes`, the cap of `UploadInsertSession`, `row.uploader` | a fill takes nothing of a caller's staged bytes, open sessions or spool share |
+| Ended by its fetch | `Fill.Close` | a fill that is not committed is aborted and its objects removed, with a context of its own |
+| Collected as a session | [gc_uploads.go](../../internal/blob/gc_uploads.go), the orphan sweep | what a dead replica leaves is removed as a cut session's |
+
 ## What this does not cover
 
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): principals of the object store bypass Quader's checks; the staging area is part of what they can read and replace.
@@ -209,3 +231,12 @@ write a part per 33 of its tiny requests, not per request; a spool budget that i
 merges at once, within the share of each caller ([H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)). Live today for every session.
 `writer_lease` also has to exceed the time one part takes to send, or a part never completes (the upload is cut at three quarters of the
 lease): with parts of 16 MiB the default of 60 s needs 0.4 MB/s, a part of 5 GiB needs about 119 MB/s; startup refuses a configuration whose part cannot be sent at 32 MiB/s within three quarters of the lease, and nothing checks the real bandwidth.
+
+### H-3171 · The staged bytes of fills are bounded by the fetch slots and the remotes' limits, not per caller
+
+Component: the staged fill ([fill.go](../../internal/uploads/fill.go)) and the engine's slots (R-REPO-040). Subject: every caller that may
+read a remote, anonymous ones included where the remote is public. A fill above one part no longer holds the spool, so the spool's budget
+no longer bounds how many large fills run at once: a replica stages up to its fetch slots (`proxy.max_concurrent_fetches`, 256; a
+repository at most a quarter) at once, each up to its remote's `limits.maxArtifactBytes` (a Hugging Face remote 50 GB). A caller who asks
+for many large files of a remote makes the object store hold their parts until each fill ends. Live for every remote whose limit is above
+one part.

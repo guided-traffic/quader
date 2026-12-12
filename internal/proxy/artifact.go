@@ -458,12 +458,16 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
 	sink := teeWriter(tee)
 	body, bodyDone := f.bodyReader(ctx, resp, sink)
-	sp, err := f.spool(ctx, body, resp.ContentLength)
+	sp, fill, err := f.ingest(ctx, body, resp.ContentLength)
 	bodyDone()
 	if err != nil {
 		return f.bodyFailure(ctx, err, idle)
 	}
-	defer func() { _ = sp.Close() }()
+	if fill != nil {
+		defer func() { _ = fill.Close() }() // a staged fill that is not committed is aborted (R-STOR-118)
+	} else {
+		defer func() { _ = sp.Close() }()
+	}
 	f.exchanged() // the body is read: the upstream's share ends, the commit below is quader's own work (Q-REPO-235)
 	f.success(ctx)
 
@@ -480,12 +484,18 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	var changed [32]byte
 	declared := items.Expected{SHA256: rq.Expected.SHA256, SHA512: rq.Expected.SHA512, SHA1: rq.Expected.SHA1}
 	final := f.finalAddress(resp)
-	committed, err := e.o.Items.Commit(ctx, items.CommitSpec{
+	spec := items.CommitSpec{
 		Repo: rem.Repo, Path: repository.Cleaned{Path: rq.Path}, Spooled: sp, MediaType: resp.Header.Get("Content-Type"),
 		Declared: declared, Origin: items.OriginFill, UpstreamURL: final, MayOverwrite: true, Payload: payload,
 		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
 		Extra: f.artifactEntry(sp, resp, final, &changed),
-	})
+	}
+	var committed items.CommitResult
+	if fill != nil {
+		committed, err = commitStaged(ctx, e.o.Items, fill, spec)
+	} else {
+		committed, err = e.o.Items.Commit(ctx, spec)
+	}
 	switch {
 	case errors.Is(err, errDigestChanged):
 		return f.digestChanged(ctx, sp, changed)
@@ -495,6 +505,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 			// that already streamed is cut, which the answer of the flight does with a started stream.
 			if refused := f.unstoredRefusal(ctx, sp, early); refused != nil {
 				return flightResult{err: refused, status: resp.StatusCode}
+			}
+			if fill != nil && tee == nil {
+				return flightResult{err: err} // a staged body is in the store that cannot be asked, not in the spool: nothing to pass on
 			}
 			if held && f.st.stream != nil && resp.ContentLength >= 0 {
 				tee = f.replay(sp, resp) // verified, and inspected where the format inspects, so the leader's client may have it now

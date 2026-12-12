@@ -375,6 +375,7 @@ type Spooled struct {
 	staged   string         // set for a blob that is on a connection at this key already (see Staged)
 	stagedOn string         // the connection of a staged blob
 	sealed   *sealedStaging // the session's data key and parts of a staged blob on an encrypted connection (StagedSealed)
+	hashed   bool           // the digests alone of a fill staged in the object store before its finalize (Hashed)
 	file     *os.File
 	spool    *Spool
 	reserved int64
@@ -396,7 +397,7 @@ func (s *Spooled) Path() string {
 // Readable reports whether the content can be read from the spool: a body kept in memory or in the spool file, not one staged in
 // the bucket and not the digests alone of a link (a commit of content that is stored already).
 func (s *Spooled) Readable() bool {
-	return s != nil && !s.closed && s.staged == "" && (s.file != nil || int64(len(s.data)) == s.Size)
+	return s != nil && !s.closed && s.staged == "" && !s.hashed && (s.file != nil || int64(len(s.data)) == s.Size)
 }
 
 // ReaderAt reads parts of a readable content; ok is false for one that is not [Spooled.Readable].
@@ -416,7 +417,7 @@ func (s *Spooled) Reader() io.ReadSeeker { return s.Section(0, s.Size) }
 
 // Section returns a reader over [off, off+n) of the content.
 func (s *Spooled) Section(off, n int64) io.ReadSeeker {
-	if s.staged != "" {
+	if s.staged != "" || s.hashed {
 		return unreadable{}
 	}
 	if s.file == nil {

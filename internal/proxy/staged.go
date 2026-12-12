@@ -1,0 +1,89 @@
+package proxy
+
+import (
+	"context"
+	"io"
+	"strconv"
+
+	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/uploads"
+)
+
+// Stager stages a fill larger than one part in the object store as an upload session is (storage.md R-STOR-118, Q-STOR-711);
+// *uploads.Service implements it.
+type Stager interface {
+	// PartSize is storage.uploads.part_size: a fill of at most this many bytes is spooled whole.
+	PartSize() int64
+	StageFill(ctx context.Context, repo int64, binding string, body io.Reader, declared int64) (*uploads.Fill, error)
+}
+
+// stages says that the artifact's body goes through the stager: one whose announced length is above one part, or unknown and so maybe
+// above it. A body the format's fill hook reads is spooled whole, since the hook reads it from the spool; so is every body on a replica
+// without a stager.
+func (f *fetcher) stages(contentLength int64) bool {
+	st := f.e.o.Stager
+	return st != nil && f.rq.Kind == Artifact && hookTakesStaged(f.rq) && (contentLength < 0 || contentLength > st.PartSize())
+}
+
+// hookTakesStaged says that the format's fill hook, if it has one for the path, reads the size and the digests alone ([StagedFill]).
+func hookTakesStaged(rq Request) bool {
+	if !rq.Adapter.InspectsFill(rq.Path) {
+		return true
+	}
+	s, ok := rq.Adapter.(StagedFill)
+	return ok && s.InspectsStagedFill(rq.Path)
+}
+
+// ingest reads the fetched body of an artifact (storage.md R-STOR-114, R-STOR-118): into the spool when it is at most one part, or when
+// the replica stages nothing; otherwise as a staged fill, which the returned fill commits and its Close aborts. The spooled body of a
+// staged fill carries its digests alone.
+func (f *fetcher) ingest(ctx context.Context, body io.Reader, contentLength int64) (*items.Spooled, *uploads.Fill, error) {
+	if !f.stages(contentLength) {
+		sp, err := f.spool(ctx, body, contentLength)
+		return sp, nil, err
+	}
+	fill, err := f.e.o.Stager.StageFill(ctx, f.rq.Remote.id, f.rq.Path, body, contentLength)
+	if err != nil {
+		return nil, nil, f.stagedFailure(err)
+	}
+	if !fill.Staged() {
+		return fill.Spooled(), nil, nil // at most one part: the spooled body is the caller's to close
+	}
+	return fill.Spooled(), fill, nil
+}
+
+// stagedFailure turns the stager's refusal of a body beyond what 10,000 parts hold into the remote's refusal of a too large item:
+// 502 upstream_item_too_large, final, naming the part size to raise.
+func (f *fetcher) stagedFailure(err error) error {
+	if ee, ok := errs.As(err); ok && ee.Kind == errs.TooLarge {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+			"The upstream item is larger than 10,000 parts of "+strconv.FormatInt(f.e.o.Stager.PartSize(), 10)+
+				" bytes, the most a fill staged in the object store holds; an operator raises storage.uploads.part_size.", errs.WithCause(err))
+	}
+	return err
+}
+
+// commitStaged finalizes a staged fill: the item commit of spec runs on the staged blob, and the end of the fill's session is written in
+// its transaction after spec's own Extra (R-STOR-118). It returns what the item commit returned.
+func commitStaged(ctx context.Context, its ItemStore, fill *uploads.Fill, spec items.CommitSpec) (items.CommitResult, error) {
+	var out items.CommitResult
+	extra := spec.Extra
+	err := fill.Commit(ctx, func(ctx context.Context, staged *blob.Spooled, markDone func(context.Context, meta.Tx, int64) error) error {
+		spec.Spooled = staged
+		spec.Extra = func(ctx context.Context, tx meta.Tx, ref items.Ref) error {
+			if extra != nil {
+				if err := extra(ctx, tx, ref); err != nil {
+					return err
+				}
+			}
+			return markDone(ctx, tx, ref.ID)
+		}
+		var cerr error
+		out, cerr = its.Commit(ctx, spec)
+		return cerr
+	})
+	return out, err
+}

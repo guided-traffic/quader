@@ -62,6 +62,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
+	"github.com/guided-traffic/quader/internal/uploads"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -346,6 +347,13 @@ func (r *recorder) ofType(name string) []audit.Event {
 type chaosStore struct {
 	object.Store
 	down atomic.Bool
+	// parts counts the parts sent to multipart uploads.
+	parts atomic.Int64
+}
+
+func (c *chaosStore) UploadPart(ctx context.Context, key, id string, number int, body io.ReadSeeker, size int64, sum object.Checksum) (object.Part, error) {
+	c.parts.Add(1)
+	return c.Store.UploadPart(ctx, key, id, number, body, size, sum)
 }
 
 func (c *chaosStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
@@ -416,6 +424,10 @@ type replicaOpts struct {
 	// hop is the installation's loop mark (R-REPO-025): the replica's remote clients send it, and its engine and clients refuse a
 	// request that came back with it; nil sends and refuses none.
 	hop *hopmark.Self
+	// storage mutates the replica's storage configuration (its spool, storage.uploads).
+	storage func(*config.Storage)
+	// stager gives the engine the replica's upload sessions, which stage a fill above one part (R-STOR-118).
+	stager bool
 }
 
 // ringOf is the key ring a secret source seals under: a bearerSource's, nil for any other.
@@ -445,6 +457,7 @@ type replica struct {
 	engine  *proxy.Engine
 	signals *cluster.Signals
 	rec     *recorder
+	uploads *uploads.Service
 }
 
 func (e *env) newReplica(name string, o replicaOpts) *replica {
@@ -496,6 +509,9 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 
 	cfg := e.s3
 	cfg.Spool.Dir = t.TempDir()
+	if o.storage != nil {
+		o.storage(&cfg)
+	}
 	r.obj = &chaosStore{Store: e.obj}
 	conns, err := blob.NewConnections(blob.NewConnection(cfg.Connections[0], r.obj))
 	if err != nil {
@@ -542,6 +558,12 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 	if o.items != nil {
 		po.Items = o.items(r.items)
+	}
+	if o.stager {
+		if r.uploads, err = uploads.New(uploads.Options{DB: r.db, Connections: conns, Spool: r.blobs.Spool(), Storage: cfg, Log: quiet}); err != nil {
+			t.Fatal(err)
+		}
+		po.Stager = r.uploads
 	}
 	if o.blobs != nil {
 		po.Blobs = o.blobs(r.blobs)

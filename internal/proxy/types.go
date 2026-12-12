@@ -416,6 +416,13 @@ type StreamedFill interface {
 	StreamsFill(path string) bool
 }
 
+// StagedFill is an optional interface of an [Adapter] whose fill hook reads the size and the digests of the artifact at path alone, so a
+// fill above one part is staged in the object store (storage.md R-STOR-118) and [Adapter.InspectFill] is handed a body that cannot be
+// read. Every other hooked artifact is spooled whole, since its hook reads it from the spool.
+type StagedFill interface {
+	InspectsStagedFill(path string) bool
+}
+
 // SharedContent is an optional interface of an [Adapter] whose repository can hold the content of a missing artifact under another of
 // its paths, where the format's rows say the requested path is entitled to it (an OCI blob two image names share, Q-OCI-280). A fetch asks
 // it before anything is sent: the item at the source is linked to the requested path when its content is usable and its digests are the

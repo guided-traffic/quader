@@ -280,7 +280,8 @@ on the connection `conn`: `Commit` and `CommitAll` take it like any spooled body
 (`putStaged`: the copy to the content address on that connection, then a size check; its copy row is `present` and not verified, so the
 scrub reads it first), which a deduplication hit never runs. With `min_copies` above 1 the content object is then streamed through the
 spool, hashed against the session's digests, to the next writable connections. If the staging object is gone the commit fails with
-`ErrStagingGone`. A staged body has no reader (its `Reader` fails) and no spool budget.
+`ErrStagingGone`. A staged body has no reader (its `Reader` fails) and no spool budget. `blob.Hashed(digests)` is a body of digests and a
+size alone: what the engine verifies and hands a fill hook while a staged fill is not finalized yet (R-STOR-118); it is never committed.
 
 **Sessions on their connection** (R-STOR-054). `uploads.Options.Connections` is the replica's ordered set. `Service.Start` records
 `upload_sessions.connection_id` without asking a store: the first writable connection, or the first without drain when none is

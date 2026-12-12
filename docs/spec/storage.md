@@ -664,7 +664,8 @@ refuses a body larger than the whole budget, asked by `Spool.Ingest` and by the 
   `storage.upload.max_size` bounds what a client uploads (R-STOR-004 step 1), not what a remote fetches
   ([Q-STOR-700](#q-stor-700--a-remotes-fill-is-bounded-by-its-artifact-limit-not-by-the-upload-limit)).
 - An ingest whose declared length is larger than the replica's whole spool budget (`storage.spool.max_bytes`) MUST be refused at once and for
-  good, a fill of unknown length as soon as it crosses the budget: a fill with 502 `upstream_item_too_large`, an upload with `413`
+  good, a fill of unknown length as soon as it crosses the budget (a fill above one part is staged instead and holds one part,
+  R-STOR-118): a fill with 502 `upstream_item_too_large`, an upload with `413`
   ([Q-STOR-701](#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay)). The message names the
   size, the budget, `storage.spool.max_bytes` and the chart's value that sets it, the role's `spool.sizeLimit` (`packages.spool.sizeLimit`,
   `worker.spool.sizeLimit`, `api.spool.sizeLimit`; `config.SpoolSizeValue`) minus `spool.headroom`.
@@ -727,7 +728,10 @@ Acceptance criteria:
 ### R-STOR-118 · A fill larger than one part is staged in the object store, not in the spool
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OM-P2 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)). Needed by
+Built (package OM-P2 of the OCI model artifacts): `StageFill` and `Fill` of [fill.go](../../internal/uploads/fill.go) on the session code of
+R-STOR-011; `stages`, `ingest` and `commitStaged` of [staged.go](../../internal/proxy/staged.go), asked by `admitBody` of
+[fetch.go](../../internal/proxy/fetch.go) and `artifactBody` of [artifact.go](../../internal/proxy/artifact.go); the column `origin` of
+`upload_sessions` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql)). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, [formats/huggingface.md](formats/huggingface.md) R-HF-011 and
 [formats/ollama.md](formats/ollama.md) R-OLL-010; it holds for every format ([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
 [ADR-390](../decisions.md#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store)).
@@ -743,9 +747,12 @@ flowchart LR
   V -- yes --> F["finalize as a session:<br/>last part, complete, copy<br/>to the content address, commit"]
 ```
 
-- **What is staged.** A fill (R-REPO-025) whose declared length is above `storage.uploads.part_size`, or whose body crosses it, writes its
-  body as a session's request does (R-STOR-011, "A request that carries bytes"): through the four hash states, into the spool one part at a
-  time, each part sent with `UploadPart` to the staging object's multipart upload. A fill of at most one part is spooled whole as today.
+- **What is staged.** An artifact's fill (R-REPO-025) whose declared length is above `storage.uploads.part_size`, or whose body crosses it,
+  writes its body as a session's request does (R-STOR-011, "A request that carries bytes"): through the four hash states, into the spool one
+  part at a time, each part sent with `UploadPart` to the staging object's multipart upload. A fill of at most one part is spooled whole as
+  today, and so is one whose format's fill hook reads the body: every hook but one that says it reads the size and the digests alone
+  (`StagedFillInspector`, [ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)).
+  A body above 10,000 parts is refused with 502 `upstream_item_too_large`, naming `storage.uploads.part_size`.
 - **The client.** The leader's client receives the body while it arrives and the withheld tail once the body is verified (R-REPO-041,
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 2), unchanged.
 - **Verify, then finalize.** After the last byte the size and every announced digest are compared (R-STOR-004 step 4); a mismatch aborts
@@ -753,24 +760,32 @@ flowchart LR
   server-side copy to the content address, the commit in the transaction that links the item), on an encrypted connection as a session's
   (R-STOR-081).
 - **Its row.** A staged fill is a row of `upload_sessions` with `origin` `fill`, no principal, the remote as its repository and the
-  format's binding: no request can continue it, the collection (R-STOR-025) and the orphan sweep (R-STOR-026) clean a cut one as a cut
-  session, and its bytes count toward no caller's `max_staged_bytes`. A remote's fills in flight are bounded by the engine's slots
-  (R-REPO-055) and each by the remote's `limits.maxArtifactBytes`.
+  item's path as its binding: no request can continue it, its bytes count toward no caller's `max_staged_bytes` nor its open sessions,
+  and the spool's part counts toward no caller's share. The fetch aborts it and removes its row on every path but the commit; the
+  collection (R-STOR-025) and the orphan sweep (R-STOR-026) clean what a failed fetch leaves, as a cut session. A remote's fills in flight
+  are bounded by the engine's slots (R-REPO-055) and each by the remote's `limits.maxArtifactBytes`, not by `storage.uploads.max_size`.
 - **The spool's refusal** of R-STOR-114 (a body larger than the whole budget) applies to a fill of at most one part only, so the chart's
-  spools of 18 GiB and 3 GiB fill a 50 GB file. It closes
-  [H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it) once built.
+  spools of 18 GiB and 3 GiB fill a 50 GB file. It narrows
+  [H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it) to the fills that stay in the spool.
 - **A cut fill** starts again from the first byte ([H-3144](#h-3144--a-staged-fill-cut-by-a-drain-starts-again-from-its-first-byte)); a
   `Range` of a fill in flight still waits for it
   ([repositories-and-proxy.md](repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928).
 
 Acceptance criteria — "large" is a declared size and a few streamed parts, never a large body:
 
-- Unit (`internal/proxy`, `internal/uploads`, milliseconds, `TestR_STOR_118_AFillAboveOnePartIsStaged`): with `part_size` 5 MiB (S3's
-  smallest) a stub body of 12 MiB is staged in three parts, the client receives every byte, the item's SHA-256 is the body's and the spool
-  held at most one part; a body whose digest differs aborts the multipart upload and stores nothing; a fill of 1 KiB is spooled.
-- Integration (area `proxy`, `TestR_STOR_118_AFillOfDeclared49GBIsAdmittedOnTheChartsSpool`, about 3 s): a declared 49,000,000,000 bytes on
-  a replica whose spool budget is 1 GiB is admitted, one part and 64 KiB stream and the stub stops; the staged session is aborted by the next
-  collection run and no multipart upload is left (`aws s3api list-multipart-uploads`).
+- Unit (`internal/uploads`, milliseconds, `TestR_STOR_118_AFillAboveOnePartIsStaged`, `…AFillOfOnePartStaysInTheSpool`,
+  `…AFillThatEndsWrongLeavesNothingStaged`): with parts of 16 bytes and a spool budget of one part, a body of six parts and 5 bytes is
+  staged with the body's digests and committed as the body, leaving no staging object and no row; bodies of 0, 9 and 16 bytes are
+  spooled; a body shorter or longer than its `Content-Length`, one the upstream cuts and a staged fill closed before its commit leave
+  nothing staged.
+- Unit (`internal/proxy`, milliseconds, `TestR_STOR_118_AFillAboveOnePartIsAdmittedPastTheSpool`): with a stager, a declared 49 GB is
+  admitted on a spool of 1 GiB, also with a hook that reads size and digests alone; one part larger than the spool, a hook that reads the
+  body (streamed or not) and a replica without a stager are refused.
+- Integration (area `proxy`, about 2 s each, `TestR_STOR_118_AFillAboveOnePartIsStoredThroughItsSession`): with `part_size` 5 MiB (S3's
+  smallest) the leader's client receives every byte of a body of 5 MiB and 1 KiB and the stored item is the body; a body whose digest differs
+  stores nothing. `TestR_STOR_118_AFillOfDeclared49GBIsAdmittedOnTheChartsSpool`: a declared 49,000,000,000 bytes on a spool budget of
+  1 GiB is admitted, one part and 64 KiB arrive and the upstream breaks off; one part was staged, and no row of origin `fill` and no
+  multipart upload is left.
 
 ### R-STOR-005 · Blob commit protocol and deduplication
 Priority: **MVP** · Covers: STOR-001, STOR-002, STOR-019
@@ -12961,7 +12976,7 @@ gives a `packages` replica 18 GiB of budget (`spool.sizeLimit` 20Gi minus `spool
 **Applied in the spec:** R-STOR-114, H-2926.
 
 **Revisited on 2026-12-11:** a fill larger than one part takes option (d)
-([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is), R-STOR-118, not built); (b) stays for a fill
+([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is), R-STOR-118, built); (b) stays for a fill
 of at most one part and for an upload.
 
 ### Q-STOR-710 · A session is bounded by a key of its own, not by the single request's
@@ -13154,19 +13169,32 @@ and its count, which the dialog shows. Closed when the API answers the count of 
 
 ### H-2926 · A fill holds the whole file in the spool of the replica that fetches it
 
-Component: the spool (R-STOR-004, R-STOR-114). Subject: an operator who offers remotes of large files. Live for every format. A fill is
+Component: the spool (R-STOR-004, R-STOR-114). Subject: an operator who offers remotes of large files. Live, since R-STOR-118 was built,
+only for a fill the stager does not take: a fill of at most one part, a fill whose format's hook reads the body (a Debian package file of
+hundreds of MB, NuGet, Ansible and Terraform archives, OCI manifests; ADR-392), and every fill of a replica built without the upload
+sessions. Such a fill is
 spooled whole before it is verified and committed, so the spool of each `packages` replica and of each worker must hold the largest
 artifact a remote may fetch times the fills that run at once (the chart's budgets: 18 GiB and 3 GiB). A fill larger than the whole budget
 is refused at once and for good, naming the value to raise (R-STOR-114, built); one that fits the budget but not what other fills leave of
 it waits (`503`, a mirror pass's spool wait). What makes it real: a Hugging Face remote with its default limit of 50 GB on the chart's
-defaults ([formats/huggingface.md](formats/huggingface.md) R-HF-011). Closed when a fill no longer passes through the spool (Q-STOR-701
-option (d)). R-STOR-118 (package OM-P2 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)) specifies that way for a fill larger
-than one part.
+defaults ([formats/huggingface.md](formats/huggingface.md) R-HF-011), before R-STOR-118 staged it. Closed when no fill passes through the
+spool whole (Q-STOR-701 option (d)); R-STOR-118 takes that way for every fill larger than one part that no fill hook reads first.
 
 ### H-3144 · A staged fill cut by a drain starts again from its first byte
 
-Component: the staged fill (R-STOR-118, not built). Subject: a client of a remote that fetches a file of tens of GB. Dormant until R-STOR-118
-is built; the same holds for a spooled fill today. A drain (R-ARCH-024) or a failed replica ends the fill; its staged parts are aborted by
-the collection, and the client's retry fetches again from the upstream's first byte, though the parts already lie in the object store. A
+Component: the staged fill (R-STOR-118, `StageFill` of [fill.go](../../internal/uploads/fill.go)). Subject: a client of a remote that
+fetches a file of tens of GB. Live; the same holds for a spooled fill. A drain (R-ARCH-024) or a failed replica ends the fill; its staged
+parts are aborted by the fetch as it ends, or by the collection when the replica died, and the client's retry fetches again from the
+upstream's first byte, though the parts already lie in the object store. A
 resume would need the upstream's `Range` and a staged fill that a second replica continues. What makes it real: a rollout while a fill of
 50 GB runs, which costs the upstream's bandwidth twice.
+
+### H-3170 · A Hugging Face file in git above one part is refused when the part size is lowered
+
+Component: the staged fill (R-STOR-118) and the Hugging Face fill hook (`InspectFill` of
+[inspect.go](../../internal/formats/huggingface/inspect.go)). Subject: an operator who lowers `storage.uploads.part_size` below 10 MiB.
+Dormant on the default of 16 MiB. The format's hook says it reads size and digests alone (ADR-392), so a fill above one part is staged
+and the hook sees no content. A file in git (not LFS) is checked by its git blob SHA-1, which the hook computes over the content; a staged one has
+no content at hand, and its fill is refused with 502. The Hub's documentation puts a file above 10 MB into LFS (not checked against the Hub
+here), so only a part size between 5 MiB and 10 MiB makes it real. Closed when the staged fill computes the git blob digest in its one
+pass, or the hook tells a file in git from an LFS file before the fetch.

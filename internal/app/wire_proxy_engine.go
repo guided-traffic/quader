@@ -68,6 +68,9 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 	if svc := a.quotaService(); svc != nil { // the capacity guard refuses a new fill at its refusal level (R-STOR-029)
 		opts.Capacity = svc
 	}
+	if a.uploads != nil { // a fill above one part is staged in the object store as an upload session is (R-STOR-118)
+		opts.Stager = a.uploads
+	}
 	if in.vk != nil { // a nil *kv.Valkey in the interface would not be nil
 		opts.Lookups = in.vk
 	}

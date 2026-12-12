@@ -90,14 +90,14 @@ and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share
 
 ## Large files
 
-An upload session, a push in chunks, holds one part of the spool at a time. A single request and a remote's file are held whole; one
-larger than the spool is refused at once.
+A push in chunks and a remote's file above one part (not a Debian, NuGet, Ansible or Terraform package) hold one spool part at
+once. The rest is held whole and refused above the spool.
 
 | Transfer | Bounded by | Default |
 |---|---|---|
-| Upload session | `config.storage.uploads.max_size`, at most 10,000 × `config.storage.uploads.part_size` | 150 GiB |
+| Push in chunks | `config.storage.uploads.max_size`, at most 10,000 × `config.storage.uploads.part_size` | 150 GiB |
 | Single request | `config.storage.upload.max_size`, within the spool | 10 GiB |
-| Either push | the repository's upload limit, when lower | none |
+| Either push | the repository's lower limit | none |
 | Remote's file | the remote's `limits.maxArtifactBytes`, else `config.proxy.max_artifact_bytes` | 10 GiB |
 | The spool | `packages.spool.sizeLimit` or `worker.spool.sizeLimit`, minus `spool.headroom` | 18 GiB, 3 GiB |
 
