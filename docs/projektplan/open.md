@@ -31,25 +31,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
-2. **A second image scanner** ([decisions.md](decisions.md#2026-12-11--grype-beside-trivy-one-scanner-per-installation)): **in work:**
-   VULN-GRYPE, Grype beside Trivy, the operator picks one per installation, Grype by default; after its release the owner's
-   installation switches to Grype (his word: adjust `apps/quader` of his Flux checkout, then check the scanner pods and the database
-   sync). Since the evening of 2026-12-11 a builder carries the six commits onto `main`, folds the `style:` commit, runs the checks
-   below in their order and closes the open points; then the lander's gate.
-   - **State on 2026-12-11, built, not landed:** six commits on branch `worktree-agent-a87278b414c66e39f` (worktree
-     `.claude/worktrees/agent-a87278b414c66e39f`) on `67e30af6c`, from `53dc3bd4a` to `cf0b042fd`. The last one, `cf0b042fd`, is typed
-     `style:`, which this repository does not use: fold it into the commit before it when landing. Migration `00238_vuln_image_tool`,
-     requirement count 1523 (MVP 753, P1 685, P2 84), ADR-371 (one long-lived detector per database directory: opening the database took
-     6.7 to 11.7 s, measured on linux/arm64 under load), ADR-372 (the database in a generic local repository, `v6/latest.json` and the
-     archive), ADR-373 (Syft and Grype built into one program, `quader-grype`, in the release image, `SYFT_VERSION` v1.57.2).
-     Green: build, vet, unit, cyclo, chart-lint and chart-test, the integration areas `vulnimage`, `vulnsync` and `coordination`, the web
-     tests, `build:embed`, the release image build. Not run yet, in this order: the full `make lint` and `make generate-check` after its
-     last fix, the integration areas and web tests on the rebased tree, `e2e (vuln)` on kind (it scans with Grype now), the renders of
-     `admin-advisory-sources|admin-settings-vulnerabilities|admin-system$|all-repositories-system`. Then the lander gate.
-     Its open points: the settings screen's banner says a database loads "in under a minute" (Grype's import takes 1 to 2 min); the SQL
-     function `vuln_image_database_in_use` covers only the source `trivy`; H-3096, H-3097.
-     For his installation: the worker pods fetch `grype.anchore.io:443` (his worker carries `gnp/internet-https`); a Grype pod's two containers request
-     600m CPU and 2 GiB of memory (limits 2 GiB and 1.5 GiB), volumes 16 GiB spool and 10 GiB `grype-db`, two replicas.
+2. **A second image scanner** ([decisions.md](decisions.md#2026-12-11--grype-beside-trivy-one-scanner-per-installation)): VULN-GRYPE
+   landed on 2026-12-12: Grype is the default, Trivy stays selectable. **Next:** with its release the owner's installation runs Grype
+   (the chart's default switches it, no values key changes; `apps/quader` of his Flux checkout gets its README line and the comments
+   that name Trivy), then the scanner pods and the sync of Grype's database are checked, and the orphaned Secret
+   `quader-tls-vuln-scanner-trivy` is removed if cert-manager leaves it. H-3097 to H-3099 stay documented (the builder's reasons on the
+   security page).
 
 ## 2 · Open work
 
@@ -138,6 +125,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   that list asks without `include=declaredSize` (the builder of HF-SORT, 2026-12-12).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
+- **`digest_mismatch` of an image scan shows as its raw code** with no sentence on the vulnerability screens (so on `main` before
+  VULN-GRYPE; the builder of VULN-GRYPE, 2026-12-12).
+- **The "no database" banner says the task imports "every six hours"** also when the database comes from a local repository the
+  operator fills (the builder of VULN-GRYPE, 2026-12-12).
+- **The worker's memory limit of the owner's installation (512 Mi) against Grype's 218 MB archive** it streams into
+  `upstream/scanner-grype`: derived as enough, to be seen on his installation after the switch (the builder of VULN-GRYPE, 2026-12-12).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
