@@ -14,7 +14,8 @@ import (
 // a local's: the project row, the version of the file's canonical form with the file linked (its first file leads it, names it as the
 // file name spells it and gives it its facts), the file's properties, and the file's row, which the remote's project list reads
 // (Q-PYPI-14) and its page keeps when the upstream no longer lists the file (Q-REPO-494). The facts come from the core metadata the fill
-// read (remote_fill.go); a file it read none of has only the name and the version its file name tells. A wheel's core metadata is no
+// read (remote_fill.go): the version's attributes and its rows of the runtime and the dependencies, as an upload's (facts.go,
+// R-PYPI-021, R-PYPI-023); a file it read none of has only the name and the version its file name tells. A wheel's core metadata is no
 // fetch of its version (R-PYPI-008) and changes no row. A remote claims nothing: a remote's project is no publish.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	d, ok := fileOf(c.Path.Path)
@@ -46,13 +47,22 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	if !linked {
 		nv := formats.NewVersion{Version: d.Version.Canonical(), DisplayVersion: d.Version.String(), LeadItem: &c.Item, CreatedBy: c.Actor}
+		var facts versionAttributes
 		if meta != nil {
-			if nv.Attributes, err = json.Marshal(versionAttributes{Summary: meta.Summary, RequiresPython: meta.RequiresPython, License: meta.License}); err != nil {
+			facts = attributesOf(*meta)
+			if nv.Attributes, err = json.Marshal(facts); err != nil {
 				return err
 			}
 		}
-		if _, err := c.Packages.InsertVersion(ctx, pkg, nv); err != nil {
+		id, err := c.Packages.InsertVersion(ctx, pkg, nv)
+		if err != nil {
 			return err
+		}
+		// The runtime and the dependencies the version declares, as an upload's first file writes them (R-PYPI-023).
+		if meta != nil {
+			if err := st.PutVersionFacts(ctx, tx, int64(id), facts.RequiresPython, facts.RequiresDist); err != nil {
+				return err
+			}
 		}
 	}
 	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {

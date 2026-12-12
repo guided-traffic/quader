@@ -525,8 +525,9 @@ sequenceDiagram
 - **Yank, Requires-Python, core metadata and upload time** come from the upstream page, as the page is fresh.
 - **What a remote stores** is a project row, version rows and file rows from the files it stored, so the screens, the scans and the
   cleanup rules see a remote's versions as a local's, and its project list names what it holds (Q-PYPI-14). The fill reads a wheel's or
-  an sdist's core metadata from the spooled file (`FillInspector`, streamed to the client meanwhile) and the commit writes the version's
-  facts, the file's properties and Requires-Python from it (`OnCommit` of the fill, not `OnFill`, which runs for the page). A file whose
+  an sdist's core metadata from the spooled file (`FillInspector`, streamed to the client meanwhile) and the commit writes from it what an
+  upload's first file writes: the version's attributes and its rows of the runtime and the dependencies (`PutVersionFacts`, R-PYPI-021,
+  R-PYPI-023), the file's properties and Requires-Python (`OnCommit` of the fill, not `OnFill`, which runs for the page). A file whose
   metadata the reader refuses is stored as it came, with the facts its file name tells. A file the remote holds that the upstream's page
   no longer lists stays on the remote's page (Q-REPO-494).
 - **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, a file is read

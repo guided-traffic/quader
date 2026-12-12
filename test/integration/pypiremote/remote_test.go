@@ -70,6 +70,13 @@ func TestR_PYPI_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 			  AND pv.attributes->>'summary' = 'A test project'`); n != 1 {
 			t.Errorf("the remote holds %d version rows of six 1.16 described from its core metadata, want one", n)
 		}
+		// The runtime and the dependency the core metadata declares, written as an upload's are (R-PYPI-023).
+		if n := e.st.Number(`SELECT (SELECT count(*) FROM package_runtimes pr WHERE pr.version_id = pv.id AND pr.product = 'python')
+			     + (SELECT count(*) FROM package_dependencies pd WHERE pd.version_id = pv.id AND pd.name = 'urllib3')
+			FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+			WHERE r.key = 'py-remote' AND p.name = 'six' AND pv.version = '1.16'`); n != 2 {
+			t.Errorf("six 1.16 holds %d rows of its runtime and its dependency, want one of each", n)
+		}
 	})
 
 	t.Run("a file whose bytes disagree with the page, or on a host the remote may not reach, is refused and not stored", func(t *testing.T) {

@@ -154,7 +154,7 @@ func jsonPage(t *testing.T, a testenv.Answer) map[string]string {
 
 // metadata is a core metadata file of the name and version.
 func metadata(name, version string) string {
-	return "Metadata-Version: 2.1\nName: " + name + "\nVersion: " + version + "\nSummary: A test project\n"
+	return "Metadata-Version: 2.1\nName: " + name + "\nVersion: " + version + "\nSummary: A test project\nRequires-Python: >=3.8\nRequires-Dist: urllib3>=1.26\n"
 }
 
 // wheel is a wheel of about 300 bytes: its METADATA, its WHEEL and a module.
