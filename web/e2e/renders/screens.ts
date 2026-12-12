@@ -453,7 +453,7 @@ async function* imageTagsFiltered(page: Page): AsyncGenerator<string> {
 async function* systemRepositories(page: Page): AsyncGenerator<string> {
   const section = page.locator('main quader-disclosure.system-repositories');
   const toggle = section.locator('button.toggle');
-  await expect(section.locator('.heading-count')).toHaveText('2');
+  await expect(section.locator('.heading-count')).toHaveText('3');
   yield '';
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -984,13 +984,12 @@ async function* systemFileView(page: Page): AsyncGenerator<string> {
 
 /**
  * The repositories of the project upstream on the list of every project (R-UI-193, Q-UI-896, Q-UI-902, Q-UI-1042): every registry
- * with Set up client and its menu, the two system repositories marked **System** (scanner-trivy's badge, clamav's class) and the menu
- * alone; then the menu of
- * `scanner-trivy`.
+ * with Set up client and its menu, the three system repositories marked **System** (the badges of scanner-grype and scanner-trivy,
+ * clamav's class) and the menu alone; then the menu of `scanner-trivy`.
  */
 async function* systemRows(page: Page): AsyncGenerator<string> {
-  // scanner-trivy by the badge after its key, clamav by its class cell, a system-only format's one mark (Q-UI-1203).
-  await expect(page.locator('main tbody th[scope="row"] .badge', { hasText: /^System$/ })).toHaveCount(1);
+  // scanner-grype and scanner-trivy by the badge after their keys, clamav by its class cell, a system-only format's one mark (Q-UI-1203).
+  await expect(page.locator('main tbody th[scope="row"] .badge', { hasText: /^System$/ })).toHaveCount(2);
   await expect(page.locator('main tbody td.class-cell', { hasText: /^\s*settings\s*System\s*$/ })).toHaveCount(1);
   yield '';
   await page.locator('main tbody tr', { has: page.getByRole('link', { name: 'scanner-trivy', exact: true }) }).locator('button[aria-haspopup]').click();

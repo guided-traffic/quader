@@ -2608,8 +2608,8 @@ export const allowed: readonly {
     screen: /^repositories-upstream/,
     what: /td\.actions/,
     detail:
-      /^the action cells of one table are built 2 ways: (menu\+word \(1\), menu \(1\)|menu \(1\), menu\+word \(1\))$/,
-    why: 'in the section of the system repositories, upstream/clamav has Set up client while ClamAV definition updates is on, and scanner-trivy, which answers no client, has the menu alone (Q-UI-908)',
+      /^the action cells of one table are built 2 ways: (menu\+word \(1\), menu \(2\)|menu \(2\), menu\+word \(1\))$/,
+    why: 'in the section of the system repositories, upstream/clamav has Set up client while ClamAV definition updates is on, and scanner-grype and scanner-trivy, which answer no client, have the menu alone (Q-UI-908)',
   },
   {
     // Matched by its place, never by its words: the label is translated ("Add selector", "Selektor hinzufügen"), and a rule that
