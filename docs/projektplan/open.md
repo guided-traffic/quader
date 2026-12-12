@@ -1,6 +1,6 @@
 # Quader · What is open
 
-Only what is open, as of 2026-12-11. An item that is done is deleted in the commit that closes it, never moved to a "closed"
+Only what is open, as of 2026-12-12. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
 names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
@@ -11,13 +11,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    ([decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)); L3 and block B wait for the owner's word.
    - **L2 · Ollama, planned on 2026-12-12** ([plans/ollama-plan.md](plans/ollama-plan.md), [formats/ollama.md](../spec/formats/ollama.md);
      no question for the owner): ten packages, 37 builder-days, aligned with L4 (one session bound of 150 GiB, R-STOR-117; a large fill
-     staged in the object store, R-STOR-118; the facts block, R-UI-287, all built in L4's OM-P packages). Next, as slots free: OL-1 (the
-     format's frame and push, the longest chain OL-1 → OL-3 → OL-4 → OL-6), then OL-P1 to OL-P3 beside it.
+     staged in the object store, R-STOR-118; the facts block, R-UI-287, all built in L4). **In work since 2026-12-12:** OL-1 (the format's
+     frame and push), OL-P1 → OL-P2 → OL-P3 (the bound `/v2/`, the Ollama key and its signed token request, the grants of registry
+     tokens) and OL-3 (the test upstream first, then the remote on OL-1's frame). Next, as slots free: OL-2, OL-5 and OL-7 after OL-1,
+     then OL-4 and OL-6 (the longest chain OL-1 → OL-3 → OL-4 → OL-6). OL-5 makes Ollama's facts the block's keys, with `plain` on the
+     four of the plain path and a label for every new key (the builder of OM-P4, 2026-12-12).
    - **L4 · OCI model artifacts, planned on 2026-12-12** ([plans/oci-models-plan.md](plans/oci-models-plan.md), the section "Model
-     artifacts" of [formats/oci.md](../spec/formats/oci.md#model-artifacts); no question for the owner): ten packages. **In work since
-     2026-12-12:** OM-P1 → OM-P2 → OM-6 (a session's own size key, a large fill staged in the object store, the 150 GiB default of a new
-     OCI remote), OM-1 → OM-2 → OM-3 (a model is no image, its facts and files, its screens) and OM-P3 → OM-P4 (the facts block, the
-     model check through a tar layer). Next, as a slot frees: OM-4 → OM-5 (the model clients, Model Runner in the e2e set).
+     artifacts" of [formats/oci.md](../spec/formats/oci.md#model-artifacts); no question for the owner): OM-1 to OM-3 (a model is no
+     image, its facts and files, its screens, with the facts block of OM-P3), OM-P4 (the model check through a tar layer), OM-P1, OM-P2
+     and OM-6 (a session's own bound of 150 GiB, a large fill staged in the object store, the 150 GiB default of a new OCI remote) landed
+     on 2026-12-12. **In work:** OM-4 → OM-5 (the model clients, Model Runner in the e2e set `oci`).
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
@@ -31,15 +34,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    After Hugging Face, block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
-2. **A second image scanner** ([decisions.md](decisions.md#2026-12-11--grype-beside-trivy-one-scanner-per-installation)): VULN-GRYPE
-   landed on 2026-12-12: Grype is the default, Trivy stays selectable. **Next:** with its release the owner's installation runs Grype
-   (the chart's default switches it, no values key changes; `apps/quader` of his Flux checkout gets its README line and the comments
-   that name Trivy), then the scanner pods and the sync of Grype's database are checked, and the orphaned Secret
-   `quader-tls-vuln-scanner-trivy` is removed if cert-manager leaves it. H-3097 to H-3099 stay documented (the builder's reasons on the
-   security page).
-
 ## 2 · Open work
 
+- **A replica's staged fills are bounded only by its fetch slots**
+  ([H-3171](../security/upload-sessions.md#h-3171--the-staged-bytes-of-fills-are-bounded-by-the-fetch-slots-and-the-remotes-limits-not-per-caller)):
+  since a fill above one part is staged in the object store (R-STOR-118), the spool no longer bounds it; 256 slots per replica times
+  each remote's limit do. A cap on concurrent large fills, per replica or per caller (the builder of OM-P2, 2026-12-12).
+- **The list of the format contract's optional interfaces in [architecture.md](../spec/architecture.md) is behind the code**: it says
+  twenty-two and names 25, while `Capabilities` and `RemoteCaps` hold more (`ImageScanned`, the spellers, `Deprecations`, `Signatures`,
+  `Catalogue`, `VersionProbe` among them). One recount against `formats.go` and `remote.go` (the builder of OM-P2, 2026-12-12).
 - **A two-platform provider version shows one platform's properties as the version's** (`terraform.os`, `arch` and `h1` of
   darwin/arm64 under "Set by Quader"): TF-4's `zipProperties` and the lead-file rule (Q-UI-1840) put them there; per-platform keys
   belong on the zip files only, so the version shows kind, namespace and type (the builder of TF-5, 2026-12-11).
@@ -125,12 +128,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   that list asks without `include=declaredSize` (the builder of HF-SORT, 2026-12-12).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
+- **The system repository `scanner-trivy` is described as "Image scanning database"**, `scanner-grype` as "Image scanning database
+  (Grype)": the tool's name belongs in both (CLAUDE.md, a unit that runs a tool carries its name; seen in the render of the project
+  upstream, 2026-12-12).
 - **`digest_mismatch` of an image scan shows as its raw code** with no sentence on the vulnerability screens (so on `main` before
   VULN-GRYPE; the builder of VULN-GRYPE, 2026-12-12).
 - **The "no database" banner says the task imports "every six hours"** also when the database comes from a local repository the
   operator fills (the builder of VULN-GRYPE, 2026-12-12).
-- **The worker's memory limit of the owner's installation (512 Mi) against Grype's 218 MB archive** it streams into
-  `upstream/scanner-grype`: derived as enough, to be seen on his installation after the switch (the builder of VULN-GRYPE, 2026-12-12).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
