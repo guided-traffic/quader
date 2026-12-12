@@ -29,8 +29,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
    - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages);
      GN-P2 (a virtual repository of the files protocol takes members of every format, each decided by its own) landed on
-     2026-12-12; GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) **in work** since 2026-12-12;
-     GN-P3, GN-P4, GN-P6 and GN-1 follow GN-P1. The owner chose on 2026-12-12 that a generic
+     2026-12-12; GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) landed on 2026-12-12;
+     GN-P5 (the merged folder), GN-1 (the remote class), GN-P3 (the write through a virtual) and GN-P4 (path rules) **in work**
+     since 2026-12-12; GN-P6 follows GN-P4's `openapi.yaml`, GN-2 follows GN-1, GN-P3 and GN-P5. The owner chose on 2026-12-12 that a generic
      remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6), and that GitHub's release downloads
      are the format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42, in GN-1).
 
