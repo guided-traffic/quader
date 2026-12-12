@@ -92,9 +92,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      Q-STOR-643. Found live: BuildKit's default cache is scanned as an image (its findings can block a `--cache-from` pull), its
      older form answered `400 MANIFEST_BLOB_UNKNOWN`, a second Cosign signature by the tag scheme needs `overwrite`. OC-1 landed on
      2026-12-12: an index entry is what its media type says (BuildKit's older cache form is stored, its size is its entries'), a layer is
-     foreign by its media type only and its `urls` are never fetched (H-672 closed). OC-3 (the kinds `build-cache` and `wasm`: a cache is
-     no image and is not scanned) and OC-2 (an attachment tag that only grows moves with `deploy`) **in work** since 2026-12-12; then
-     OC-5 and OC-P1, OC-4, OC-6, OC-7; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     foreign by its media type only and its `urls` are never fetched (H-672 closed). OC-2 landed on 2026-12-12: an attachment tag whose
+     new manifest keeps the old one's layers moves with `deploy` (a second `cosign sign`), and its commit replaces only the content it
+     was decided for (ADR-455). OC-3 (the kinds `build-cache` and `wasm`: a cache is no image and is not scanned) **in work** since
+     2026-12-12, OC-5 with OC-P1 (Helm's case in the e2e set `oci`; Helm's chart readers into `chartarchive`) **in work** since
+     2026-12-12; then OC-4, OC-6, OC-7; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound

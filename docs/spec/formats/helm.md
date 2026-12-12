@@ -1331,7 +1331,7 @@ in `web/`, which is HELM-8's.
 | (b) HELM-5 adds the codes and HELM-8 the words | The API is complete earlier | A screen that meets a code without its sentence; HELM-5 touches `web/` against its plan |
 | (c) No hint and no search for Helm | Least | R-HELM-014 and Q-HELM-19 name both |
 
-**Choice:** (a). **Applied in the spec:** R-HELM-001, R-HELM-014.
+**Choice:** (a); the search's hint is [ADR-453](../../decisions.md#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own). **Applied in the spec:** R-HELM-001, R-HELM-014.
 
 ### Q-HELM-34 · A row a concurrent fill changed is written without its sum
 
