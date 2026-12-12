@@ -178,8 +178,9 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 Integration tests (protocol over HTTP across three replicas, the counting stub registry, the conformance suite)
 - 🟢 E2E tests: push and pull with Docker and Podman through local, remote (both modes) and virtual repositories on several replicas, an upload interrupted by a drain (nightly set `oci-long`), a mirror pass on n replicas, the closing set `oci-closing` (Valkey stopped, Docker Hub read-only)
 - 🟢 Labels and layer history (R-OCI-040); tag caps settled by the owner's Q-STOR-643 (none; a cleanup rule's `keepNewest`)
-- ⚪ A tag's earlier images (R-OCI-058, OC-7), foreign layers by media type only (Q-OCI-315, built by OC-1), the exposure adapter (R-OCI-057,
-  OC-6; a Bastion serves the format since 2026-11-22), promotion as the platform's copy of a version (R-STOR-119, OC-P2, OC-8: with M8's
+- 🟢 The exposure adapter (R-OCI-057, OC-6: tags by globs and ranges, a digest by what reaches it; a Bastion serves the format since
+  2026-11-22); foreign layers by media type only (Q-OCI-315, OC-1)
+- ⚪ A tag's earlier images (R-OCI-058, OC-7), promotion as the platform's copy of a version (R-STOR-119, OC-P2, OC-8: with M8's
   copy and move, the owner's answer of 2026-12-12); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
 
 ### F5 · Helm charts stored as OCI artifacts

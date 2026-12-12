@@ -102,8 +102,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `wkg`'s snippets (Q-OCI-326, Q-OCI-327); the guide names how a client promotes an image. OC-P1 and OC-5 landed on 2026-12-13: Helm's
      image list and provenance readers are the shared leaf `chartarchive`'s (Q-ARCH-1210), and helm signs in, pushes a signed chart and
      installs the newest version with `--verify` through a virtual OCI repository (about 2 s of `e2e (oci)`, no change to Quader).
-     OC-6 (OCI's exposure adapter, R-OCI-057) and OC-7 (a tag's earlier images, R-OCI-058) **in work** since 2026-12-13; then OC-4 (an
-     OCI chart's Images and Provenance) after PY-21; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     OC-6 landed on 2026-12-13: an endpoint with exposure rules serves OCI by tag globs and ranges, and a digest only when an exposed
+     tag reaches it (the reach kept per name, revision and fingerprint, each read bounded at 100,000 rows: measured, about 9,000 images
+     of two platforms with a referrer, 0.2 s and under 40 MB for the first request); the catalog lists the names a rule admits
+     (Q-OCI-332), `latest` passes as a version that is no pre-release (Q-OCI-331). OC-7 (a tag's earlier images, R-OCI-058) and OC-4 (an
+     OCI chart's Images and Provenance, R-OCI-060) **in work** since 2026-12-13; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -281,6 +284,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   120,000 rows (about 4 s a run).
 - **`TestR_BAK_026_TargetSSE` spends 12.6 s on five retries** because the local object store answers an SSE write with 500 (the builder of
   UT-3, 2026-12-12): a store that refuses with a status that is not retried, or a retry setting of the backup target (a product change).
+- **OCI behind an endpoint with exposure rules is tested for a local repository only** (the builder of OC-6, 2026-12-13): a remote's and
+  a virtual's paths and the package screens are wired the same way (read, not run); a remote's referrer is exposed once stored
+  (H-3371). One integration step for a virtual behind a range would show it in about a second.
 - **Code Linting passed its 25-minute limit under the same load** (run 49022972770, 2026-12-12: golangci-lint ran 17.5 minutes,
   `go vet` was cut at its end; the green runs of that evening took 14 to 20 minutes, test-cost.md's basis is 235 to 251 s): the release
   of that push was skipped; the next push releases both. Overload, not code; the job's limit stays, since raising it would only hide

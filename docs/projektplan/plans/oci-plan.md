@@ -1,6 +1,6 @@
 # OCI F4's rest and F5 · build caches, WebAssembly, exposure, a tag's earlier images, promotion, Helm charts as OCI artifacts
 
-> **State (2026-12-13):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12, OC-P1 and OC-5 on 2026-12-13; OC-6 and OC-7 in work since 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
+> **State (2026-12-13):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12, OC-P1, OC-5 and OC-6 on 2026-12-13; OC-7 and OC-4 in work since 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
 > change: [formats/oci.md](../../spec/formats/oci.md) (R-OCI-053 to R-OCI-060, Q-OCI-310 to Q-OCI-323, H-3340 to H-3342, and the notes on
 > R-OCI-013, R-OCI-023, R-OCI-027, Q-OCI-10, Q-OCI-23, H-600, H-642, H-672, the Deferred table and the catalog coverage) and the platform work
 > on the owning pages: R-STOR-119 and Q-STOR-740 ([storage.md](../../spec/storage.md)); Q-ARCH-1210 ([architecture.md](../../spec/architecture.md));
@@ -49,7 +49,7 @@ flowchart TB
 | F4 ⚪ Foreign layers | Accepted, not stored, never fetched; but `urls` alone make any layer or index entry foreign (`Descriptor.Foreign` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go); [mirror_plan.go](../../../internal/formats/oci/mirror_plan.go)) | R-OCI-056 (OC-1) |
 | F4 ⚪ Tag resolution by push time | A virtual resolves by member order, locals first (Q-OCI-18) | not offered (Q-OCI-316) |
 | F4 ⚪ Labels and layer history | Built: the version page shows the labels, the layers and the history per platform (R-OCI-040, [image-details.ts](../../../web/src/app/views/packages/image-details.ts)) | labels as searchable properties not offered (Q-OCI-317): FULL.md may mark it 🟢 |
-| F4 ⚪ Exposure rules for the format | No adapter: `Exposure()` of `formats.Base` is nil ([serve.go](../../../internal/formats/serve.go)); the Bastion serves the format (bastion.md R-BAS-051 to R-BAS-054) | R-OCI-057 (OC-6) |
+| F4 🟢 Exposure rules for the format | none: OCI's adapter ([exposure.go](../../../internal/formats/oci/exposure.go)), the kit's check 29 (OC-6) | R-OCI-057 |
 | F5 ⚪ Chart artifact type on top of F4 | Built: kind `helm-chart`, facts, README, values, Helm's commands (R-OCI-042, [chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go)); the provenance layer listed, not read; no image list | R-OCI-060's images and provenance (OC-P1, OC-4) |
 | F5 ⚪ Integration tests | [oci/chart_test.go](../../../test/integration/oci/chart_test.go), [ociremote/chart_runtime_test.go](../../../test/integration/ociremote/chart_runtime_test.go) | the provenance case (OC-4) |
 | F5 🟢 E2E: `helm push`, `helm install oci://…` through a virtual | none: `TestOCI_R_OCI_060_…` of [oci_helm_test.go](../../../test/e2e/oci_helm_test.go), about 2 s (OC-5) | — |
@@ -85,8 +85,8 @@ Without promotion: 14.5 builder-days [I]; with OC-P2 and OC-8: 21, OC-P3 not cou
 
 | Builder | First | Then |
 |---|---|---|
-| 1 | OC-1 (days 0 to 2, landed on 2026-12-12) | OC-2 (2 to 3, landed on 2026-12-12), OC-6 (3 to 6, in work since 2026-12-13) |
-| 2 | OC-3 (0 to 2.5, landed on 2026-12-12) | OC-4 (2.5 to 4.5, after OC-P1) |
+| 1 | OC-1 (days 0 to 2, landed on 2026-12-12) | OC-2 (2 to 3, landed on 2026-12-12), OC-6 (3 to 6, landed on 2026-12-13) |
+| 2 | OC-3 (0 to 2.5, landed on 2026-12-12) | OC-4 (2.5 to 4.5, after OC-P1; in work since 2026-12-13) |
 | 3 | OC-5 (0 to 1), OC-P1 (1 to 1.5), landed on 2026-12-13 | OC-7 (2 to 4.5, after OC-1; in work since 2026-12-13) |
 | 4 | — | OC-P2 (5 days), OC-8 (1.5), on the owner's answer |
 
