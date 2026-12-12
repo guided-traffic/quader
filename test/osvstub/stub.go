@@ -467,10 +467,12 @@ func (s *Stub) IDs(ecosystem string) []string {
 	if err != nil {
 		return nil
 	}
-	var ids []string
-	for _, e := range s.sortedLocked(st) {
-		ids = append(ids, e.id)
+	// The records' keys, sorted, as the archive lists them (buildLocked), without rendering the archive and the change file.
+	ids := make([]string, 0, len(st.recs))
+	for id := range st.recs {
+		ids = append(ids, id)
 	}
+	sort.Strings(ids)
 	return ids
 }
 
@@ -511,11 +513,6 @@ func (s *Stub) ChangeFile(ecosystem string) (string, error) {
 	}
 	s.buildLocked(st)
 	return string(st.changes), nil
-}
-
-func (s *Stub) sortedLocked(st *ecoState) []*entry {
-	s.buildLocked(st)
-	return st.sorted
 }
 
 // buildLocked renders the archive and the change file when records changed.
