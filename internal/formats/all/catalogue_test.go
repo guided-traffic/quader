@@ -31,6 +31,7 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"huggingface": {search: "search", built: true},
 		// A lookup by name, the tags the remote holds and the one looked up; no Ollama registry answers a search or a tags list (R-OLL-016).
 		"ollama": {built: true},
+		"pypi":   nil, // no class remote yet (formats/pypi.md R-PYPI-013)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

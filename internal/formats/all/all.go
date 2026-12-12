@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/formats/ollama"
+	"github.com/guided-traffic/quader/internal/formats/pypi"
 	"github.com/guided-traffic/quader/internal/formats/terraform"
 )
 
@@ -30,4 +31,5 @@ func init() {
 	formats.Register(terraform.Format{})
 	formats.Register(huggingface.New())
 	formats.Register(ollama.New())
+	formats.Register(pypi.New())
 }

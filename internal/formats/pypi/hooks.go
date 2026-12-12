@@ -1,0 +1,282 @@
+package pypi
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"sort"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
+	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
+)
+
+// upload travels from the upload through the item store to OnCommit as the payload of the file's commit.
+type upload struct {
+	in            *incoming
+	repoKey       string
+	shadowing     shadowing
+	shadowSkipped bool
+}
+
+// companion is the payload of a wheel's core metadata, committed beside it (R-PYPI-008): an item of the project's folder that no version
+// links, so that a read of it is no fetch of the version (FetchAnyFile, Q-PYPI-8).
+type companion struct{}
+
+// versionAttributes are the facts of a version taken from its first file (R-PYPI-009, R-PYPI-021).
+type versionAttributes struct {
+	Summary        string `json:"summary,omitempty"`
+	RequiresPython string `json:"requiresPython,omitempty"`
+	License        string `json:"license,omitempty"`
+}
+
+var _ formats.ItemsRestorer = (*Format)(nil)
+
+// OnCommit runs in the transaction that wrote an item (R-PYPI-009, R-PYPI-010). The file of an upload takes the package row lock,
+// checks its name's row again under it (another upload may have taken the name meanwhile), joins the version of its canonical form or
+// creates it (claiming the project for its first version), sets the file's properties, records the file's row and package.published.
+// A wheel's core metadata is the file's companion and changes no row. Anything else is refused: a distribution enters a PyPI repository
+// through its upload, the deploy through /files/ included (R-PYPI-011), and a file that reached it any other way would be one no page
+// lists.
+func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	switch p := c.Payload.(type) {
+	case *upload:
+		return f.commitFile(ctx, tx, c, p)
+	case *companion:
+		return nil
+	}
+	return errs.E(errs.Conflict, errs.CodeConflict,
+		"A distribution file reaches a PyPI repository through its upload API or a deploy through /files/; a copy, a move or a write of a "+
+			"generated file is not accepted.")
+}
+
+func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload) error {
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	in := p.in
+	// The package row lock first: the name's row is read after it, so an upload racing another of the same name, or a delete of it,
+	// sees the other's row, never neither.
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, in.project(), in.meta.Name)
+	if err != nil {
+		return err
+	}
+	if _, err := nameTaken(ctx, st, tx, c.Repo.ID, in); err != nil {
+		return err
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	claim, first, err := f.joinVersion(ctx, c, p, pkg, live)
+	if err != nil {
+		return err
+	}
+	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
+		return err
+	}
+	if err := c.Packages.SetProperties(ctx, c.Item, properties(in.meta)); err != nil {
+		return err
+	}
+	sum := sum32(c.Digests.SHA256)
+	row := rows.File{
+		RepoID: c.Repo.ID, Project: in.project(), Filename: in.filename, Version: in.version(), Kind: rows.KindSdist,
+		SHA256: sum, Size: c.Size, RequiresPython: in.meta.RequiresPython, State: rows.StateLive,
+	}
+	if in.file.Kind == dist.Wheel {
+		meta := sha256.Sum256(in.meta.Raw)
+		row.Kind, row.CoreMetadata = rows.KindWheel, &meta
+	}
+	if err := st.PutFile(ctx, tx, row); err != nil {
+		return err
+	}
+	pub := rows.Published{
+		RepoKey: p.repoKey, Project: in.project(), Version: in.version(), Path: c.Path.Path, SHA256: sum, Size: c.Size, Actor: c.Actor,
+	}
+	if first {
+		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
+	}
+	return st.RecordPublished(ctx, tx, pub)
+}
+
+// joinVersion links the file to the live version of its canonical form, or creates the version with the file as its lead: a version is
+// open for files (R-PYPI-010). The version's first file names it as the client spelled it (DisplayVersion) and gives it its facts; for
+// the project's first version the claim and the namespace auto claim run (R-REPO-023).
+func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
+	in := p.in
+	for _, v := range live {
+		if v.Version == in.version() {
+			return "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+		}
+	}
+	first = len(live) == 0
+	if first && p.shadowSkipped {
+		// The last version went away between the shadowing check and this commit: the upload gives the repository its first version of
+		// the project, and R-REPO-048 has not been asked. The client retries, and the check then runs.
+		return "", false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+			in.project()+" lost its last version while this upload ran; try again.", errs.WithRetryAfter(time.Second))
+	}
+	target := formats.Target{Package: in.project(), Version: in.version(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+		return "", false, err
+	}
+	if first {
+		res, err := c.Packages.AutoClaim(ctx, in.project())
+		if err != nil {
+			return "", false, err
+		}
+		claim = res.String()
+	}
+	attrs, err := json.Marshal(versionAttributes{Summary: in.meta.Summary, RequiresPython: in.meta.RequiresPython, License: in.meta.License})
+	if err != nil {
+		return "", false, err
+	}
+	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: in.version(), DisplayVersion: in.file.Version.String(), LeadItem: &c.Item, Attributes: attrs, CreatedBy: c.Actor,
+	})
+	return claim, first, err
+}
+
+// removedFile is a distribution file among the items of a removal or a restore.
+type removedFile struct {
+	project, filename string
+	wheel             bool
+	version           formats.VersionID
+}
+
+// filesOf picks the distribution files of an event's items, by project; a wheel's core metadata and any other item are not files.
+func filesOf(items []formats.RemovedItem) map[string][]removedFile {
+	out := map[string][]removedFile{}
+	for _, it := range items {
+		d, ok := fileOf(it.Item.Path)
+		if !ok {
+			continue
+		}
+		out[d.Project] = append(out[d.Project], removedFile{
+			project: d.Project, filename: pathBase(it.Item.Path), wheel: d.Kind == dist.Wheel, version: it.Version,
+		})
+	}
+	return out
+}
+
+func sortedProjects(m map[string][]removedFile) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// OnItemsRemoved runs in the transaction that removed files of a repository (R-PYPI-010, R-PYPI-012): the delete of a file, a version or
+// a project through the items API, the package API or /files/, a move out of the repository, the purge of the trash. A removed file's
+// row becomes the tombstone of its name (or goes to the trash with it), a wheel takes its core metadata with it, and a version that keeps
+// no file goes with its last one. The package's revision is raised so the pages stop naming the file.
+func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	if e.Repo.Class != formats.Local {
+		return nil
+	}
+	groups := filesOf(e.Items)
+	if len(groups) == 0 {
+		return nil
+	}
+	st, err := portOf(e.Data)
+	if err != nil {
+		return err
+	}
+	state, permanent := rows.StateDeleted, e.Reason != "trash"
+	if !permanent {
+		state = rows.StateTrashed
+	}
+	var companions []string
+	for _, project := range sortedProjects(groups) {
+		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, project, project)
+		if err != nil {
+			return err
+		}
+		for _, r := range groups[project] {
+			version, found, err := st.RemoveFile(ctx, tx, e.Repo.ID, r.project, r.filename, state)
+			if err != nil {
+				return err
+			}
+			if r.wheel && permanent {
+				// A trash keeps the companion with the wheel until the trash's own cascade exists (formats.ItemsEvent.Cascade).
+				companions = append(companions, MetadataPath(r.project, r.filename))
+			}
+			if !found {
+				continue
+			}
+			if err := f.dropEmptyVersion(ctx, tx, st, e, r, version, permanent); err != nil {
+				return err
+			}
+		}
+		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
+			return err
+		}
+	}
+	if len(companions) == 0 {
+		return nil
+	}
+	return e.Cascade(ctx, companions...)
+}
+
+// dropEmptyVersion removes the version of a removed file when it keeps no live file.
+func (f *Format) dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, r removedFile, version string, purge bool) error {
+	if r.version == 0 {
+		return nil
+	}
+	n, err := st.LiveFiles(ctx, tx, e.Repo.ID, r.project, version)
+	if err != nil || n > 0 {
+		return err
+	}
+	return e.Packages.TrashOrDeleteVersion(ctx, r.version, purge)
+}
+
+// OnItemsRestored runs in the transaction that restored items from the trash (R-PYPI-012, storage.md R-STOR-022): a restored file's
+// row is live again, so the pages name it.
+func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	if e.Repo.Class != formats.Local {
+		return nil
+	}
+	groups := filesOf(e.Items)
+	if len(groups) == 0 {
+		return nil
+	}
+	st, err := portOf(e.Data)
+	if err != nil {
+		return err
+	}
+	for _, project := range sortedProjects(groups) {
+		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, project, project)
+		if err != nil {
+			return err
+		}
+		for _, r := range groups[project] {
+			if _, _, err := st.RestoreFile(ctx, tx, e.Repo.ID, r.project, r.filename); err != nil {
+				return err
+			}
+		}
+		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func sum32(b []byte) [32]byte {
+	var d [32]byte
+	copy(d[:], b)
+	return d
+}
+
+func pathBase(p string) string {
+	for i := len(p) - 1; i >= 0; i-- {
+		if p[i] == '/' {
+			return p[i+1:]
+		}
+	}
+	return p
+}

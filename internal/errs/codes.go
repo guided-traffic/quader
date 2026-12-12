@@ -1040,6 +1040,22 @@ const (
 	CodeOllamaReferenced = "ollama_referenced"
 )
 
+// Codes of the PyPI format (formats/pypi.md R-PYPI-005, R-PYPI-009, R-PYPI-010). The upload answers each as one line of text,
+// "<code>: <detail>" (Q-PYPI-19), which Twine, uv and Poetry print.
+const (
+	// CodeInvalidFilename: invalid_filename (Invalid), a file name that is neither a wheel's nor a source distribution's, or that
+	// disagrees with the form or the metadata (R-PYPI-005).
+	CodeInvalidFilename = "invalid_filename"
+	// CodeInvalidDistribution: invalid_distribution (Invalid), an archive the format's reader refuses (R-PYPI-005).
+	CodeInvalidDistribution = "invalid_distribution"
+	// CodeDigestMismatch: digest_mismatch (Invalid), an announced digest the bytes do not have (R-PYPI-009).
+	CodeDigestMismatch = "digest_mismatch"
+	// CodeDigestRequired: digest_required (Invalid), an upload that announces no digest Quader checks (R-PYPI-009).
+	CodeDigestRequired = "digest_required"
+	// CodePyPIFileExists: pypi_file_exists (Conflict), a file name stored, or deleted, with other bytes (R-PYPI-010).
+	CodePyPIFileExists = "pypi_file_exists"
+)
+
 // CodeInfo documents one code for the problem catalog.
 type CodeInfo struct {
 	Code   string
@@ -1531,6 +1547,11 @@ var registry = []CodeInfo{
 	{CodeOllamaManifestBlobUnknown, Invalid, "Ollama manifest names an unknown blob", "The manifest names a config, a layer or a child that the repository does not hold under this model at the size the manifest declares, or a child that is no model whose blobs are stored. The detail names the first."},
 	{CodeOllamaSizeInvalid, TooLarge, "Ollama content too large", "The manifest is larger than 4 MiB, or the blob or the repository's quota exceeds a size limit."},
 	{CodeOllamaReferenced, Conflict, "Ollama blob or model referenced", "The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first."},
+	{CodeInvalidFilename, Invalid, "Invalid distribution file name", "The file name is not a wheel's ({name}-{version}(-{build})?-{python}-{abi}-{platform}.whl) nor a source distribution's ({name}-{version}.tar.gz or .zip), is longer than 255 bytes, or names another project or version than the upload's form or the file's own metadata. Nothing was stored."},
+	{CodeInvalidDistribution, Invalid, "Invalid distribution", "The archive is not one Quader reads: not a valid zip or gzip-compressed tar, an entry beyond its bound or outside the archive, no metadata file or two at the top, or a metadata file without its Name, Version or Metadata-Version. The detail names the first. Nothing was stored."},
+	{CodeDigestMismatch, Invalid, "Digest mismatch", "A digest the upload announced (sha256_digest or md5_digest) is not the digest of the bytes received. Nothing was stored; upload the file again."},
+	{CodeDigestRequired, Invalid, "Digest required", "The upload announces neither sha256_digest nor md5_digest, so the bytes cannot be checked against what the client built. Send sha256_digest, the hexadecimal SHA-256 of the file, with it."},
+	{CodePyPIFileExists, Conflict, "PyPI file exists", "A file of this name is stored, or was stored and deleted, with other bytes. A file never changes: publish a new version, or a new build number of a wheel, to replace it."},
 }
 
 // Codes returns a copy of the registry in declaration order.

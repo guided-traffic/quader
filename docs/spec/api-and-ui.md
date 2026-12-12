@@ -2082,6 +2082,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchLeadFile` | Ansible Galaxy | the collection archive | the collection and version documents, the documentation |
   | `FetchAnyFile` | Debian | the package file of every architecture linked to the version | `Release`, `InRelease`, the `Packages` and `Sources` indexes |
   | `FetchDocument` | OCI | the tag's manifest, by the tag or by its digest: the tag item and the item that holds the same bytes under `<name>/_manifests/<digest>` and belongs to no other tag; for a remote tag, which has no item, the manifest item the fill entered beside it | a `HEAD` of the tag (a client's check of it), the platform manifests below an index, the blobs |
+  | `FetchAnyFile` | PyPI | every wheel and the source distribution linked to the version, each the whole version for its platform | the project list and pages, a wheel's `.metadata` beside it ([formats/pypi.md](formats/pypi.md) R-PYPI-008) |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 
 - One pull is one download: a client that resolves a tag with a `HEAD` and pulls the index by its digest (containerd, Docker with the

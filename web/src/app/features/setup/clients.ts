@@ -65,6 +65,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'llama.cpp', label: 'llama.cpp', tab: 'llama.cpp' },
   ],
   ollama: [{ id: 'ollama', label: 'Ollama', tab: 'Ollama' }],
+  // The server names no client of PyPI yet: pip, uv, Poetry and Twine come with their setup (formats/pypi.md R-PYPI-020).
+  pypi: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

@@ -140,10 +140,10 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// Ansible Galaxy has no public advisory source (Q-UI-1244); clamav is the scanner's signature database; Debian is matched against
 	// Debian's advisories by its source package and release (formats/debian.md Q-DEB-149); a Hugging Face model has no advisory source
 	// (formats/huggingface.md, the vulnerability matching is none in L1); an Ollama model never goes to the image scanner
-	// (formats/ollama.md R-OLL-017).
+	// (formats/ollama.md R-OLL-017); a PyPI project is not matched until its vulnerability adapter exists (formats/pypi.md R-PYPI-023).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
-		"huggingface": false, "ollama": false,
+		"huggingface": false, "ollama": false, "pypi": false,
 	}
 	seen := 0
 	for _, f := range body.Formats {

@@ -148,6 +148,11 @@ const TABLE: Readonly<Record<FormatName, Entry>> = {
     clients: [{ id: 'ollama', displayName: 'Ollama' }],
     namespaces: { kind: 'namespace', separator: '/', marker: '', nested: false },
   },
+  pypi: {
+    displayName: 'PyPI',
+    classes: ['local'],
+    clients: [],
+  },
 };
 
 export const BASTION_FORMATS: readonly FormatDescriptor[] = Object.entries(TABLE).map(([name, f]) => format({ name, ...f }));

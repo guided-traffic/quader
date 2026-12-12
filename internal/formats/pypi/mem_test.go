@@ -1,0 +1,251 @@
+package pypi
+
+import (
+	"archive/tar"
+	"archive/zip"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/md5" //nolint:gosec // the upload form announces an MD5 (R-PYPI-009)
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
+)
+
+// twin is the in-memory twin of the data port: the rows of pypi_files by project and file name, and the published events.
+type twin struct {
+	mu        sync.Mutex
+	files     map[[2]string]rows.File
+	order     []string
+	published []rows.Published
+}
+
+var _ Store = (*twin)(nil)
+
+func newTwin() *twin { return &twin{files: map[[2]string]rows.File{}} }
+
+func (t *twin) File(_ context.Context, _ formats.Tx, _ int64, project, filename string) (rows.File, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	f, ok := t.files[[2]string{project, filename}]
+	return f, ok, nil
+}
+
+func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	f.State = rows.StateLive
+	t.files[[2]string{f.Project, f.Filename}] = f
+	t.order = append(t.order, f.Project+"\x00"+f.Version)
+	return nil
+}
+
+func (t *twin) RemoveFile(_ context.Context, _ formats.Tx, _ int64, project, filename, state string) (string, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := [2]string{project, filename}
+	f, ok := t.files[k]
+	if !ok || f.State == rows.StateDeleted {
+		return "", false, nil
+	}
+	f.State = state
+	t.files[k] = f
+	return f.Version, true, nil
+}
+
+func (t *twin) RestoreFile(_ context.Context, _ formats.Tx, _ int64, project, filename string) (string, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := [2]string{project, filename}
+	f, ok := t.files[k]
+	if !ok || f.State != rows.StateTrashed {
+		return "", false, nil
+	}
+	f.State = rows.StateLive
+	t.files[k] = f
+	return f.Version, true, nil
+}
+
+func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, _ int64, project, version string) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	n := 0
+	for _, f := range t.files {
+		if f.Project == project && f.Version == version && f.State == rows.StateLive {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (t *twin) StoredVersions(_ context.Context, _ int64, project string, limit int) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
+		p, v, _ := strings.Cut(t.order[i], "\x00")
+		if p != project || slices.Contains(out, v) {
+			continue
+		}
+		for _, f := range t.files {
+			if f.Project == p && f.Version == v && f.State == rows.StateLive {
+				out = append(out, v)
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.published = append(t.published, p)
+	return nil
+}
+
+// proceedResolver lets every first version through the shadowing check.
+type proceedResolver struct{ formattest.Resolver }
+
+func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	return formats.ShadowOutcome{Proceed: true}, nil
+}
+
+// hostOptions is a fresh host over the twin and a resolver that lets every upload through.
+func hostOptions() formattest.HostOptions {
+	return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+}
+
+func twinOf(h *formattest.Host) *twin { return h.FormatData(ID).(*twin) }
+
+// meta is a core metadata file of a few lines.
+func meta(name, version string) string {
+	return "Metadata-Version: 2.4\nName: " + name + "\nVersion: " + version + "\nSummary: The " + name + " project\nRequires-Python: >=3.9\n"
+}
+
+// wheelOf builds a wheel of a few hundred bytes whose .dist-info names the project and the version as a build tool writes them; seed
+// makes its bytes its own.
+func wheelOf(name, version, seed string) []byte {
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	add := func(n, body string) {
+		w, err := zw.Create(n)
+		if err != nil {
+			panic(err)
+		}
+		_, _ = io.WriteString(w, body)
+	}
+	escaped := strings.NewReplacer("-", "_", ".", "_").Replace(name)
+	add(escaped+"/__init__.py", "# "+seed+"\n")
+	add(escaped+"-"+version+".dist-info/METADATA", meta(name, version))
+	if err := zw.Close(); err != nil {
+		panic(err)
+	}
+	return b.Bytes()
+}
+
+// sdistOf builds a source distribution of a few hundred bytes with its PKG-INFO at the top.
+func sdistOf(name, version, seed string) []byte {
+	var b bytes.Buffer
+	gw := gzip.NewWriter(&b)
+	tw := tar.NewWriter(gw)
+	dir := name + "-" + version
+	for _, e := range [][2]string{{dir + "/PKG-INFO", meta(name, version)}, {dir + "/setup.py", "# " + seed + "\n"}} {
+		if err := tw.WriteHeader(&tar.Header{Name: e[0], Mode: 0o644, Size: int64(len(e[1])), Typeflag: tar.TypeReg}); err != nil {
+			panic(err)
+		}
+		_, _ = io.WriteString(tw, e[1])
+	}
+	if err := tw.Close(); err != nil {
+		panic(err)
+	}
+	if err := gw.Close(); err != nil {
+		panic(err)
+	}
+	return b.Bytes()
+}
+
+// field is one field of an upload's form.
+type field struct{ name, value string }
+
+// twineForm is the form Twine sends for a file: the fields before the content, its three digests, the content last.
+func twineForm(name, version, filename string, data []byte) []field {
+	sum, md := sha256.Sum256(data), md5.Sum(data) //nolint:gosec // see the import
+	filetype := "sdist"
+	if strings.HasSuffix(filename, ".whl") {
+		filetype = "bdist_wheel"
+	}
+	return []field{
+		{":action", "file_upload"},
+		{"protocol_version", "1"},
+		{"name", name},
+		{"version", version},
+		{"filetype", filetype},
+		{"pyversion", "py3"},
+		{"metadata_version", "2.4"},
+		{"summary", "a project"},
+		{"md5_digest", hex.EncodeToString(md[:])},
+		{"sha256_digest", hex.EncodeToString(sum[:])},
+		{"blake2_256_digest", strings.Repeat("0", 64)},
+	}
+}
+
+// multipartOf writes the fields and the content as Twine does.
+func multipartOf(fields []field, filename string, data []byte) (contentType string, body []byte) {
+	var b bytes.Buffer
+	mw := multipart.NewWriter(&b)
+	for _, f := range fields {
+		_ = mw.WriteField(f.name, f.value)
+	}
+	if filename != "" {
+		w, err := mw.CreateFormFile("content", filename)
+		if err != nil {
+			panic(err)
+		}
+		_, _ = w.Write(data)
+	}
+	if err := mw.Close(); err != nil {
+		panic(err)
+	}
+	return mw.FormDataContentType(), b.Bytes()
+}
+
+// post sends POST <repo> with a form.
+func post(h *formattest.Host, contentType string, body []byte) (*formattest.Response, error) {
+	return h.Serve(context.Background(), http.MethodPost, "", bytes.NewReader(body), false, func(r *http.Request) {
+		r.Header.Set("Content-Type", contentType)
+		r.ContentLength = int64(len(body))
+	})
+}
+
+// uploadFile uploads a file as Twine does and wants 200.
+func uploadFile(name, version, filename string, data []byte) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		ct, body := multipartOf(twineForm(name, version, filename, data), filename, data)
+		r, err := post(h, ct, body)
+		if err == nil && r.Code != http.StatusOK {
+			err = fmt.Errorf("upload %s: %d %s", filename, r.Code, r.Body.String())
+		}
+		return err
+	}
+}
+
+// wheel and sdist upload the files of a version of a project, seeded with the version.
+func wheel(name, version string) func(h *formattest.Host) error {
+	file := strings.NewReplacer("-", "_", ".", "_").Replace(name) + "-" + version + "-py3-none-any.whl"
+	return uploadFile(name, version, file, wheelOf(name, version, version))
+}
+
+func sdist(name, version string) func(h *formattest.Host) error {
+	return uploadFile(name, version, name+"-"+version+".tar.gz", sdistOf(name, version, version))
+}

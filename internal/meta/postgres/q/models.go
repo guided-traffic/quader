@@ -1759,6 +1759,21 @@ type PropertySetRepository struct {
 	RepoID  int64
 }
 
+type PypiFile struct {
+	RepoID             int64
+	Project            string
+	Filename           string
+	Version            string
+	Kind               string
+	Sha256             []byte
+	Size               int64
+	RequiresPython     string
+	CoreMetadataSha256 []byte
+	UploadedAt         pgtype.Timestamptz
+	State              string
+	RemovedAt          pgtype.Timestamptz
+}
+
 type RegistryPreset struct {
 	Singleton bool
 	Presets   json.RawMessage

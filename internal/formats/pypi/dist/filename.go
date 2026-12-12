@@ -3,7 +3,8 @@
 // and a source distribution's `{name}-{version}.tar.gz` (the source distribution format, PEP 625), `.zip` accepted. Every other file
 // (an egg, an `.exe`, an `.msi`, a `.tar.bz2`) is refused.
 //
-// It is a leaf: it imports the standard library and the format's own leaves pep440 and names only.
+// It is a leaf: it imports the standard library, the format's own leaves pep440 and names, and the leaves errs and untrusted, whose
+// archive readers metadata.go reads a distribution with.
 package dist
 
 import (

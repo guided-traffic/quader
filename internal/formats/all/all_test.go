@@ -24,6 +24,8 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		"huggingface": formats.FetchAnyFile,
 		// The tag's manifest by the tag; its blobs and a manifest by digest are none (formats/ollama.md R-OLL-003).
 		"ollama": formats.FetchDocument,
+		// Any wheel or sdist: each is the whole version for its platform; the pages and a wheel's .metadata are none (R-PYPI-008).
+		"pypi": formats.FetchAnyFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -68,6 +70,7 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"huggingface": {"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get"},
 		// The manifest of a tag names one model or list; a blob names no version and is fetched under the tag's probe (R-OLL-016).
 		"ollama": {"GET ollama.manifest.get.tag", "HEAD ollama.manifest.get.tag"},
+		"pypi":   nil, // no class remote yet (formats/pypi.md R-PYPI-013)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -151,6 +154,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"terraform":   formats.DownloadUnitFile,    // one platform's zip (R-TF-016)
 		"huggingface": formats.DownloadUnitVersion, // the files of one commit one caller fetches (R-HF-002)
 		"ollama":      formats.DownloadUnitImage,   // a tag pulled with its manifest, its config and its layers (R-OLL-016)
+		"pypi":        formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -184,6 +188,8 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"huggingface": nil,
 		// Ollama checks the digest of every blob, but a signed link would leave the host its grant names (formats/ollama.md Q-OLL-5).
 		"ollama": nil,
+		// No client's check of a download was read for this declaration; the pages that name each file's SHA-256 are not built yet.
+		"pypi": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

@@ -14999,10 +14999,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-23 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+25 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 23 questions</summary>
+<summary>Q-PYPI: 25 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15029,6 +15029,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-21](spec/formats/pypi.md#q-pypi-21--one-e2e-set-with-four-cases-one-per-clients-difference) | One e2e set with four cases, one per client's difference | Decided by the development agent on 2026-12-12 | (a) Four cases in one set and one image, each what one client does differently | — |
 | [Q-PYPI-22](spec/formats/pypi.md#q-pypi-22--a-version-a-specifier-set-and-a-file-name-are-bounded) | A version, a specifier set and a file name are bounded | Decided by the development agent on 2026-12-12 | (a) A version at most 255 bytes and ASCII, a specifier set at most 4,096, a file name at most 255 and printable ASCII | — |
 | [Q-PYPI-23](spec/formats/pypi.md#q-pypi-23--a-source-distributions-file-name-is-split-at-its-last-hyphen-or-after-the-projects-name-when-it-is-known) | A source distribution's file name is split at its last hyphen, or after the project's name when it is known | Decided by the development agent on 2026-12-12 | (a) Without the project the last hyphen, as the packaging project's `parse_sdist_filename`; for a project after its name, as pip | — |
+| [Q-PYPI-24](spec/formats/pypi.md#q-pypi-24--the-forms-digests-are-compared-with-the-spools-after-the-part-and-an-md5-is-read-in-hex-or-base64) | The form's digests are compared with the spool's after the part, and an MD5 is read in hex or base64 | Decided by the development agent on 2026-12-12 | (a) Spool the part, then compare the announced digests with the spool's before the archive is read; take an MD5 in either form, told apart by its length | — |
+| [Q-PYPI-25](spec/formats/pypi.md#q-pypi-25--the-screen-uploads-a-distribution-through-files) | The screen uploads a distribution through `/files/` | Decided by the development agent on 2026-12-12 | (a) The screen puts the file below `/files/`, which runs the format's deploy | — |
 
 </details>
 

@@ -30,6 +30,9 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"huggingface": nil,
 		// a model's config names a family and a format, never a runtime's version
 		"ollama": nil,
+		// Requires-Python is stored with each file; its extractor and the product python join with the vulnerability adapter
+		// (formats/pypi.md R-PYPI-023)
+		"pypi": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

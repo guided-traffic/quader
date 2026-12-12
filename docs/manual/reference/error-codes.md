@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>113 codes</summary>
+<summary>117 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -32,6 +32,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `default_above_maximum` | **Default above maximum.** A default lifetime must not exceed its maximum. |
 | `derived_grant_not_allowed_in_tier` | **Not allowed in this tier.** Service accounts and groups from a claim belong to the system tier's mappings; the triggering user to every tier's but the every-job mapping's. |
 | `description_required` | **Description required.** A token needs a description of 1 to 1024 characters. |
+| `digest_mismatch` | **Digest mismatch.** A digest the upload announced (sha256\_digest or md5\_digest) is not the digest of the bytes received. Nothing was stored; upload the file again. |
+| `digest_required` | **Digest required.** The upload announces neither sha256\_digest nor md5\_digest, so the bytes cannot be checked against what the client built. Send sha256\_digest, the hexadecimal SHA-256 of the file, with it. |
 | `dimension_not_supported` | **Dimension not supported.** The repository's format has no package names, versions or tags for this exposure rule dimension; generic repositories are exposed through paths. |
 | `discovery_unreachable` | **Discovery unreachable.** The discovery document or the key set of the issuer could not be fetched; the detail names the failure class, never a response body. |
 | `duplicate_principal` | **Duplicate principal.** A policy holds at most one entry per principal. |
@@ -47,7 +49,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_action` | **Invalid action.** The name is neither one of the six repository actions nor a preset (read, write, maintain, full). |
 | `invalid_audit_range` | **Invalid audit range.** The time range of the audit query or export is missing, ends before it starts, or exceeds the 400 days an export may cover. Send from and to as RFC 3339 times, with to after from. |
 | `invalid_cursor` | **Invalid cursor.** The cursor was not issued by this server, is of an unsupported version, or was issued for other filters or another sort order. Restart the traversal without a cursor. |
+| `invalid_distribution` | **Invalid distribution.** The archive is not one Quader reads: not a valid zip or gzip-compressed tar, an entry beyond its bound or outside the archive, no metadata file or two at the top, or a metadata file without its Name, Version or Metadata-Version. The detail names the first. Nothing was stored. |
 | `invalid_document` | **Invalid document.** The configuration document is not valid JSON of the expected shape, or it names a member that does not exist. |
+| `invalid_filename` | **Invalid distribution file name.** The file name is not a wheel's ({name}-{version}(-{build})?-{python}-{abi}-{platform}.whl) nor a source distribution's ({name}-{version}.tar.gz or .zip), is longer than 255 bytes, or names another project or version than the upload's form or the file's own metadata. Nothing was stored. |
 | `invalid_header` | **Invalid header.** A Quader request header has an invalid value; the detail names the header. |
 | `invalid_key` | **Invalid repository key.** A key is 2 to 64 characters matching the OCI component grammar ^\[a-z0-9\]+(?:(?:\[.\_\]\|\_\_\|-+)\[a-z0-9\]+)\*$: lower-case letters and digits separated by a dot, an underscore, a double underscore or hyphens, starting and ending with a letter or digit. |
 | `invalid_member` | **Invalid member.** A virtual repository member is missing, being deleted, of another format, duplicated or the repository itself. |
@@ -236,7 +240,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>102 codes</summary>
+<summary>103 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -310,6 +314,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `project_not_empty` | **Project not empty.** The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first. |
 | `property_set_in_use` | **Property set in use.** The property set is assigned to repositories; the member repositories names them. Remove it from them first. |
 | `public_not_allowed` | **Public level not allowed.** The default endpoint admits no request without a credential (endpoints.default.auth.anonymous is false), so no visibility level can be set to public. |
+| `pypi_file_exists` | **PyPI file exists.** A file of this name is stored, or was stored and deleted, with other bytes. A file never changes: publish a new version, or a new build number of a wheel, to replace it. |
 | `reindex_running` | **Reindex running.** A rebuild of the repository's derived metadata is queued or running; the detail names the job. |
 | `repository_enabled` | **Repository enabled.** The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first. |
 | `repository_in_use` | **Repository in use.** An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it. |

@@ -84,6 +84,7 @@ export function notScannedText(format: string | null | undefined): string {
     case 'nuget':
     case 'oci':
     case 'clamav':
+    case 'pypi':
       break;
     default:
       unnamedFormat(f);

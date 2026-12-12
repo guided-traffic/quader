@@ -41,6 +41,7 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   terraform: null,
   huggingface: null,
   ollama: null,
+  pypi: 'pip',
 };
 
 /**

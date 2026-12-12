@@ -47,6 +47,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `terraform` | custom, pending | no permission recorded for Terraform's logo |
  * | `huggingface` | custom, pending | no permission recorded for Hugging Face's logo |
  * | `ollama` | custom, pending | no permission recorded for Ollama's logo |
+ * | `pypi` | custom, pending | no permission recorded for the Python Software Foundation's logos |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -59,6 +60,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   terraform: custom('T', true),
   huggingface: custom('H', true),
   ollama: custom('O', true),
+  pypi: custom('P', true),
   generic: custom('', false),
 };
 

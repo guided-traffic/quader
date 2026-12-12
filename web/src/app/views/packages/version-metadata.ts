@@ -446,6 +446,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   terraform: true,
   // A model's name is folded to lower case, as registry.ollama.ai answers every spelling (formats/ollama.md R-OLL-002).
   ollama: true,
+  // A project's name is PEP 503's normal form, folded in case and separators (formats/pypi.md R-PYPI-003).
+  pypi: true,
 };
 
 /**

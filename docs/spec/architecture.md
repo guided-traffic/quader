@@ -770,6 +770,7 @@ quader/
 │   │   ├── npm/
 │   │   ├── nuget/
 │   │   ├── ollama/              # the Ollama model registry below v2/ (formats/ollama.md); rows/ the data port's row types (leaf layer)
+│   │   ├── pypi/                # the Python package index: upload, files, core metadata (formats/pypi.md); names/ pep440/ dist/ the packaging standards' rules, rows/ the data port's row types (leaf layer)
 │   │   └── terraform/           # the Terraform module and provider registry (formats/terraform.md); version/ the version grammar and order, moduledoc/ the README at a module's root (leaf layer)
 │   ├── proxy/                   # remote fetch engine
 │   │   ├── upstream/            # per-remote HTTP clients, credentials, hop policy
@@ -801,6 +802,7 @@ quader/
 │   │   ├── huggingface/         # the rows of a remote's commits for the view, the replica's cache of listings, the purge (formats/huggingface.md Q-HF-18)
 │   │   ├── npm/
 │   │   ├── ollama/              # ollama_manifests and ollama_references, the rows of a model's manifests and what they name (formats/ollama.md R-OLL-005)
+│   │   ├── pypi/                # pypi_files, a row per distribution file and the tombstone of a deleted name (formats/pypi.md R-PYPI-010)
 │   │   └── terraform/           # tf_versions, tf_files, tf_tombstones, tf_signing_keys and the job terraform-reindex (formats/terraform.md R-TF-008, R-TF-011)
 │   ├── blob/                    # BlobStore interface, spool, digests
 │   │   ├── object/              # the object-store port (Store, its values and error kinds)

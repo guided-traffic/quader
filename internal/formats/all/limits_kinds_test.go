@@ -145,6 +145,16 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"ollama.upload.patch":        formats.Upload,
 			"ollama.upload.put":          formats.Upload,
 		},
+		// A page lists the files a project holds now; a file and a wheel's core metadata never change under their name (R-PYPI-010); a
+		// spelling of a page is redirected without a read (formats/pypi.md R-PYPI-002).
+		"pypi": {
+			"pypi.index.get":        formats.Metadata,
+			"pypi.project.get":      formats.Metadata,
+			"pypi.project.redirect": formats.Volatile,
+			"pypi.file.get":         formats.Download,
+			"pypi.metadata.get":     formats.Download,
+			"pypi.upload":           formats.Upload,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

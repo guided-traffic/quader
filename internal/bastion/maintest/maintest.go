@@ -350,7 +350,9 @@ func Formats() iface.HandshakeFormats {
 	ollama := plain("ollama")
 	ollama.ReplayHeaders, ollama.ErrorShape = []string{"Docker-Content-Digest"}, iface.ErrorShapeDistribution
 	ollama.BoundPrefixes = []string{"/v2/"}
-	return iface.HandshakeFormats{ansible, clamav, plain("deb"), hf, npm, nuget, oci, ollama, terraform}
+	pypi := plain("pypi")
+	pypi.ErrorShape = iface.ErrorShapeText
+	return iface.HandshakeFormats{ansible, clamav, plain("deb"), hf, npm, nuget, oci, ollama, pypi, terraform}
 }
 
 // SetDelay makes every request wait before it is answered.

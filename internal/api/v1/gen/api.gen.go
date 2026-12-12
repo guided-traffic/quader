@@ -3480,6 +3480,7 @@ const (
 	FormatNameNuget       FormatName = "nuget"
 	FormatNameOci         FormatName = "oci"
 	FormatNameOllama      FormatName = "ollama"
+	FormatNamePypi        FormatName = "pypi"
 	FormatNameTerraform   FormatName = "terraform"
 )
 
@@ -3503,6 +3504,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameOci:
 		return true
 	case FormatNameOllama:
+		return true
+	case FormatNamePypi:
 		return true
 	case FormatNameTerraform:
 		return true
@@ -4174,6 +4177,7 @@ const (
 	LocalFormatNameNuget     LocalFormatName = "nuget"
 	LocalFormatNameOci       LocalFormatName = "oci"
 	LocalFormatNameOllama    LocalFormatName = "ollama"
+	LocalFormatNamePypi      LocalFormatName = "pypi"
 	LocalFormatNameTerraform LocalFormatName = "terraform"
 )
 
@@ -4193,6 +4197,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameOci:
 		return true
 	case LocalFormatNameOllama:
+		return true
+	case LocalFormatNamePypi:
 		return true
 	case LocalFormatNameTerraform:
 		return true

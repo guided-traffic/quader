@@ -1,6 +1,7 @@
 # PyPI package indexes
 
-Status: specified on 2026-12-12 for block B's F2; the rules of names, versions and file names are built (PY-1), the rest not. Every requirement names the package of
+Status: specified on 2026-12-12 for block B's F2; the rules of names, versions and file names are built (PY-1), the format with the class
+local and its upload (PY-2), the rest not. Every requirement names the package of
 [pypi-plan.md](../../projektplan/plans/pypi-plan.md) that builds it (`PY-<n>` the format's, `PY-P<n>` the platform's). Facts marked [V]
 were read in the code at `b476004d3` (2026-12-12).
 
@@ -66,7 +67,14 @@ references above on 2026-12-12; [I] inferred, proven by the test the requirement
 ### R-PYPI-001 · The PyPI format and its descriptor
 Priority: **P1** · Covers: PKG-PYPI-001
 
-Status: **Not built** (package PY-2).
+Status: **Partly built** (PY-2): [format.go](../../../internal/formats/pypi/format.go) registers the format with the class `local`
+alone and the rows `name`, `protocolBasePath`, `patternSubject`, `packageNames`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`,
+`VersionFetch`, the Bastion's error shape and `DataPort` of the table below; it implements `ItemsRestorer`, `RawDeployer` and
+`ScreenPublisher`. Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`. Not built: the classes `remote` and
+`virtual` with `upstreamPresets`, `probePath`, the periods, `priorityMembers`, `checksumAlwaysVerified`, `VersionCanon` (which the
+catalogue's test admits only with the class remote, R-CUR-006), `DownloadUnit`, `Probes` and `Catalogue` (PY-4, PY-5); `clients` (PY-7);
+`NotifyAreas`; and of the optional interfaces `RemovalLocker`, `VulnerabilityAdapter`, `VersionLiner`, `DependencyRanges` and `Yanker`
+(PY-3, PY-6).
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -104,12 +112,17 @@ descriptor; `GET /api/v1/formats` returns it:
 Acceptance criteria:
 
 - Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchAnyFile`; the kit runs over the format
-  (`TestR_ARCH_010_Conformance`).
+  (`TestR_PYPI_001_Conformance`).
 
 ### R-PYPI-002 · The repository URL, the index and the files
 Priority: **P1** · Covers: PKG-PYPI-002, PKG-PYPI-004
 
-Status: **Not built** (package PY-2 declares the routes, PY-3 serves the reads).
+Status: **Partly built** (PY-2): [routes.go](../../../internal/formats/pypi/routes.go) declares the routes of the table and the
+redirect `pypi.project.redirect` (Volatile); the upload, the redirects and the reads of a file and of a core metadata file from their items
+are built, with the platform's `Cache-Control` instead of `immutable` (R-PYPI-008); `simple/` and `simple/<project>/` answer `501
+not_implemented` until their pages are built (PY-3). Unit `TestR_PYPI_002_TheRoutesMatchTheirPaths`,
+`TestR_PYPI_002_ASpellingIsRedirectedToThePageOfTheProject`; integration `pypilocal` (`TestR_PYPI_009_TheUploadAPI`,
+`TestR_PYPI_003_OneProjectPerNormalizedName`).
 
 | Method | Below `<repo>` | Route | Kind | Classes | Answer |
 |---|---|---|---|---|---|
@@ -117,6 +130,7 @@ Status: **Not built** (package PY-2 declares the routes, PY-3 serves the reads).
 | `GET` | `simple/<project>/` | `pypi.project.get` | Metadata | all | the project page (R-PYPI-006) |
 | `GET` | `packages/<project>/<file>` | `pypi.file.get` | Download | all | a wheel or a source distribution (R-PYPI-008) |
 | `GET` | `packages/<project>/<file>.metadata` | `pypi.metadata.get` | Download | all | a wheel's core metadata (R-PYPI-008) |
+| `GET` | `simple`, `simple/<name>`, `simple/<Name>/` | `pypi.project.redirect` | Volatile | all | `301` to the page (below) |
 | `POST` | `` (the repository URL, with or without its slash) | `pypi.upload` | Upload | local; a virtual's deploy target | R-PYPI-009 |
 
 - A `HEAD` reaches the `GET` route of its path. The repository URL answers a `POST` with and without its trailing slash and is never
@@ -143,7 +157,9 @@ Priority: **P1** · Covers: PKG-PYPI-003
 
 Status: **Partly built**: the name rule is built (PY-1): `Check`, `Normalize` and `Parse` of
 [names/names.go](../../../internal/formats/pypi/names/names.go); unit `TestR_PYPI_003_NamesNormalizeAsPEP503`. The upload's refusal, the
-one package row, the display name and the rules acting on the normalized name are not built (PY-2, PY-4).
+one package row, the display name, the patterns and claims on the normalized name and the path grants below `packages/<project>/` are
+built (PY-2, integration `TestR_PYPI_003_OneProjectPerNormalizedName`, the kit's name cases, `TestR_AUTHZ_005_…`'s rows); the delivery
+rules and the shadowing check of a remote's project are not (PY-4).
 
 - A project's name is valid when it matches PEP 508's `^([A-Z0-9]|[A-Z0-9][A-Z0-9._-]*[A-Z0-9])$` without regard to case and has at most
   214 characters; anything else is refused at an upload with `400 invalid_name`.
@@ -166,8 +182,8 @@ Priority: **P1** · Covers: PKG-PYPI-007
 Status: **Partly built**: the leaf is built (PY-1): `Parse`, `String`, `Canonical`, `Compare` and `SortKey` of
 [pep440/version.go](../../../internal/formats/pypi/pep440/version.go) and [pep440/order.go](../../../internal/formats/pypi/pep440/order.go),
 `ParseSpecifiers`, `Match`, `Admits` and `Filter` of [pep440/specifier.go](../../../internal/formats/pypi/pep440/specifier.go); unit
-`TestR_PYPI_004_*` and `FuzzR_PYPI_004_TheNormalFormIsIdempotent`. The format's refusals, the version row keyed by the canonical form and
-`VersionLiner` are not built (PY-2, PY-6).
+`TestR_PYPI_004_*` and `FuzzR_PYPI_004_TheNormalFormIsIdempotent`. The upload's refusal and the version row keyed by the canonical form,
+shown by its first file's spelling, are built (PY-2, `TestR_PYPI_009_AWheelAndAnSdistAreStored`); `VersionLiner` is not (PY-6).
 
 - A version is parsed by PEP 440: an optional epoch `N!`, release segments, a pre-release (`a`, `b`, `rc`), a post-release, a
   development release and a local label `+…`. A string that does not parse is no version: `400 invalid_version` at an upload, `422
@@ -197,10 +213,15 @@ Acceptance criteria:
 ### R-PYPI-005 · Distribution files and what is read of them
 Priority: **P1** · Covers: PKG-PYPI-007, PKG-PYPI-009, PKG-PYPI-010
 
-Status: **Partly built**: the file names are read (PY-1): `Parse`, `ParseFor`, `Tags` and `CompareBuild` of
-[dist/filename.go](../../../internal/formats/pypi/dist/filename.go); unit `TestR_PYPI_005_FileNamesFollowTheWheelAndSdistGrammars`,
-`TestR_PYPI_005_AFileNameIsReadForItsProject`, `TestR_PYPI_005_BuildTagsOrderAsTheWheelFormatSays`. The contents, the agreement check and
-the properties are not built (PY-2).
+Status: **Built** (PY-1, PY-2): the file names by `Parse`, `ParseFor`, `Tags` and `CompareBuild` of
+[dist/filename.go](../../../internal/formats/pypi/dist/filename.go), the contents and the agreement by `Read`, `ParseMetadata` and
+`Agree` of [dist/metadata.go](../../../internal/formats/pypi/dist/metadata.go), the properties by the upload; unit
+`TestR_PYPI_005_FileNamesFollowTheWheelAndSdistGrammars`, `TestR_PYPI_005_AFileNameIsReadForItsProject`,
+`TestR_PYPI_005_BuildTagsOrderAsTheWheelFormatSays`, `TestR_PYPI_005_TheMetadataIsReadFromTheDistribution`,
+`TestR_PYPI_005_TheFieldsOfTheMetadata`, `TestR_PYPI_005_AMetadataThatDisagreesWithTheFileNameIsRefused`,
+`TestR_PYPI_005_ArchivesTheReaderRefuses`, and the kit's archive checks. A wheel whose `.dist-info` directory names another project or
+version is refused as `invalid_distribution`, before its `METADATA` is compared; a file reached by a path of the layout (a restore, the
+kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R-ARCH-028).
 
 | Kind | Name | Metadata read from |
 |---|---|---|
@@ -290,7 +311,13 @@ Acceptance criteria:
 ### R-PYPI-008 · A file, and a wheel's core metadata beside it
 Priority: **P1** · Covers: PKG-PYPI-028
 
-Status: **Not built** (package PY-2 stores the companion, PY-3 serves both).
+Status: **Partly built** (PY-2): a local repository writes the companion beside a wheel and none for an sdist, serves both from their
+items, and a delete of the wheel takes the companion ([hooks.go](../../../internal/formats/pypi/hooks.go)); unit
+`TestR_PYPI_008_AWheelsCoreMetadataIsStoredBesideIt`, integration `TestR_PYPI_008_AWheelsCoreMetadataBesideIt`. Not built: the header
+`Cache-Control: public, max-age=31536000, immutable` (the platform's header is sent, PY-3); the trash and the restore of a wheel take the
+companion through `ItemsRestorer` and the cascade, which only the kit drives while the platform has no trash; a remote's companion
+(PY-4). The download count of a `.metadata` read is held by the unit test's check that the companion is linked to no version, not by an
+integration case.
 
 - **A file** is served from its item (R-STOR-015): `Content-Type: application/octet-stream`, `Content-Length`, a strong `ETag`,
   `Repr-Digest`, `Range`, conditional requests, `Cache-Control: public, max-age=31536000, immutable` (a file never changes, R-PYPI-010).
@@ -316,7 +343,10 @@ Acceptance criteria:
 ### R-PYPI-009 · Upload through PyPI's upload API
 Priority: **P1** · Covers: PKG-PYPI-005, PKG-PYPI-006, PKG-PYPI-029
 
-Status: **Not built** (package PY-2).
+Status: **Built** for the class local (PY-2): [upload.go](../../../internal/formats/pypi/upload.go) and
+[hooks.go](../../../internal/formats/pypi/hooks.go) over the table `pypi_files` (migration 00246, the data port
+[internal/formatdata/pypi](../../../internal/formatdata/pypi/store.go)); unit `TestR_PYPI_009_AWheelAndAnSdistAreStored`,
+`TestR_PYPI_009_TheFormIsChecked`; integration `TestR_PYPI_009_TheUploadAPI`. The virtual's deploy target is not built (PY-5).
 
 ```mermaid
 sequenceDiagram
@@ -336,9 +366,10 @@ sequenceDiagram
   `blake2_256_digest`, and `content` with the file's name as its `filename`. Every other field (the core metadata the client repeats,
   `attestations`) is read past and not stored: the metadata is read from the file (Q-PYPI-7), and PEP 740 attestations are not kept
   (H-3251).
-- **Digests** (Q-PYPI-5): `sha256_digest` (hex) and `md5_digest` (URL-safe base64 without padding) are checked against the bytes as
-  they are streamed (`IngestOptions.Expect`, [hooks.go](../../../internal/formats/hooks.go) [V]); a mismatch answers `400
-  digest_mismatch` and stores nothing. An upload that sends neither answers `400 digest_required`. `blake2_256_digest` is not checked.
+- **Digests** (Q-PYPI-5, Q-PYPI-24): `sha256_digest` (hex) and `md5_digest` (hex, or URL-safe base64 without padding) are checked
+  against the digests the spool computed of the bytes as they were streamed, after the part ends and before anything is read of the
+  archive; a mismatch answers `400 digest_mismatch` and stores nothing. An upload that sends neither answers `400 digest_required`.
+  `blake2_256_digest` is not checked.
 - **What is stored**: the file at `packages/<project>/<file>`, its companion (R-PYPI-008), the package and version rows, the file's row
   (`pypi_files`: digest, size, Requires-Python, the core metadata's digest, the upload time) and the version's facts from its first
   file (R-PYPI-021). The audit event is the platform's `package.published`.
@@ -356,7 +387,9 @@ Acceptance criteria:
 ### R-PYPI-010 · A file name is published once
 Priority: **P1** · Covers: PKG-PYPI-006
 
-Status: **Not built** (package PY-2).
+Status: **Built** (PY-2): the check of `pypi_files` under the package's lock in [hooks.go](../../../internal/formats/pypi/hooks.go),
+and before the commit in [upload.go](../../../internal/formats/pypi/upload.go); unit `TestR_PYPI_010_AFileNameIsPublishedOnce`,
+integration `TestR_PYPI_010_AFileNameIsPublishedOnce`. A delete of a version's last file takes the version (its package row stays).
 
 - **The same bytes again answer `200`** and change nothing: a client's retry after a lost answer succeeds.
 - **Other bytes under a stored file name answer `409 pypi_file_exists`**, also for a holder of `overwrite` (Q-PYPI-5). Twine
@@ -375,10 +408,12 @@ Acceptance criteria:
 ### R-PYPI-011 · A distribution deployed through the screen or through `/files/`
 Priority: **P1** · Covers: PKG-PYPI-008
 
-Status: **Not built** (package PY-2; the screen's upload PY-7).
+Status: **Partly built** (PY-2): `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/pypi/upload.go); unit
+`TestR_PYPI_011_ADeployThroughFilesIsTheUpload`, integration `TestR_PYPI_011_ADeployThroughFiles`. The screen's **Upload** and its
+render are not built (PY-7).
 
-- **The screen** uploads through the format's own route (`ScreenPublisher`, R-ANS-061's mechanism): **Upload** on a local repository's
-  page takes a `.whl` or `.tar.gz` and sends it as the multipart upload of R-PYPI-009, with the SHA-256 the browser computed.
+- **The screen** uploads through `/files/` (`ScreenPublisher` of a `RawDeployer`, R-NPM-036's mechanism, Q-PYPI-25): **Upload** on a
+  local repository's page takes a `.whl` or `.tar.gz` and puts it below the repository's `/files/` address, which runs the deploy below.
 - **A `PUT` through `/files/`** of a file whose name is a wheel's or an sdist's becomes the format's upload (`RawDeployer`, R-NPM-036's
   mechanism): the form's fields are taken from the file's own name and metadata, the digest is Quader's, and the file is stored at its
   canonical path whatever path the `PUT` named; the answer is `/files/`'s `201` with that path in `Location`. Any other name answers
@@ -1014,6 +1049,37 @@ installs them.
 Measured once on 2026-12-12 against the packaging project 24.1, which pip vendors: of 38 file names, the ones it accepts and Quader
 refuses are names R-PYPI-003 refuses (`_foo`, `foo.`, an empty name), an empty tag and path characters; the 27,667 versions and 52
 specifier sets of the same run agreed in every form, order and match. **Choice:** (a). **Applied in the spec:** R-PYPI-005.
+
+### Q-PYPI-24 · The form's digests are compared with the spool's after the part, and an MD5 is read in hex or base64
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+A multipart form carries `sha256_digest` and `md5_digest` as fields that Twine writes before `content` and uv and Poetry may write after
+it [I]; the spool computes SHA-256 and MD5 of every byte it takes ([hooks.go](../../../internal/formats/hooks.go) `Digests` [V]). Twine
+writes the MD5 as a hexadecimal string (`hexdigest`) [I, not read in Twine's source in this change]; the upload API's documentation
+names URL-safe base64.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Spool the part, then compare the announced digests with the spool's before the archive is read; take an MD5 in either form, told apart by its length (chosen) | Works whatever order the fields come in; nothing is read of a file whose digest is wrong; Twine's and the documented form both pass | A wrong file is spooled whole before it is refused, within the repository's bounds |
+| (b) `IngestOptions.Expect` while streaming | Refuses at the last byte as the ingestion does for every format | Needs the digests before the part, which a client that writes them after it does not send |
+| (c) The MD5 in base64 only | The documentation's form | Refuses Twine's form if Twine sends hex [I] |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-009.
+
+### Q-PYPI-25 · The screen uploads a distribution through `/files/`
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+`ScreenPublisher` of a format that is also a `RawDeployer` names its route relative to the repository's `/files/` address
+([view.go](../../../internal/formats/view.go) [V]); npm's screen uploads so (R-NPM-036).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The screen puts the file below `/files/`, which runs the format's deploy (chosen) | One path for the screen and a script; the deploy runs every check of the upload; no multipart form in the browser | The browser sends no digest of its own; Quader's is the file's |
+| (b) The screen posts the multipart form of R-PYPI-009 with the SHA-256 the browser computed | The client's own route | A second upload path in the browser for the same checks |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-011.
 
 ## What this does not cover
 

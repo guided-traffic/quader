@@ -13,7 +13,7 @@ import type { Screen } from './screens';
  */
 
 /** The formats the render set knows, by their IDs: every format internal/formats/all registers (a workflow test holds the list). */
-export const FORMATS = ['ansible', 'clamav', 'deb', 'generic', 'huggingface', 'npm', 'nuget', 'oci', 'ollama', 'terraform'] as const;
+export const FORMATS = ['ansible', 'clamav', 'deb', 'generic', 'huggingface', 'npm', 'nuget', 'oci', 'ollama', 'pypi', 'terraform'] as const;
 export type Format = (typeof FORMATS)[number];
 
 /** The most pairs of screen and kind of user a format's budget may name: its push cost is this constant, whatever its screens are. */
@@ -33,6 +33,8 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
   ollama: ['new-ollama-remote', 'setup-ollama-local', 'repository-ollama-remote-details', 'package-ollama-versions', 'package-version-ollama', 'profile-ollama-keys'],
+  // No screen names PyPI yet: its setup and a version's Files come with its screens (formats/pypi.md R-PYPI-020, R-PYPI-021).
+  pypi: [],
   terraform: [
     'new-terraform-local',
     'setup-terraform-local',

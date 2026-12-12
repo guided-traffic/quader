@@ -1,0 +1,199 @@
+package dist
+
+import (
+	"archive/tar"
+	"archive/zip"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// source serves bytes as the spool of an upload.
+type source []byte
+
+func (s source) Size() int64                    { return int64(len(s)) }
+func (s source) Open() (io.ReadCloser, error)   { return io.NopCloser(bytes.NewReader(s)), nil }
+func (s source) ReaderAt() (io.ReaderAt, error) { return bytes.NewReader(s), nil }
+func entry(name, body string) [2]string         { return [2]string{name, body} }
+func metadata(name, version string) string {
+	return "Metadata-Version: 2.4\nName: " + name + "\nVersion: " + version + "\n"
+}
+
+// zipOf builds a zip of the entries, a few hundred bytes.
+func zipOf(t *testing.T, entries ...[2]string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for _, e := range entries {
+		w, err := zw.Create(e[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(w, e[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// tarGzOf builds a tar.gz of the entries.
+func tarGzOf(t *testing.T, entries ...[2]string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	gw := gzip.NewWriter(&b)
+	tw := tar.NewWriter(gw)
+	for _, e := range entries {
+		if err := tw.WriteHeader(&tar.Header{Name: e[0], Mode: 0o644, Size: int64(len(e[1])), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(tw, e[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func wantCode(t *testing.T, err error, code string) {
+	t.Helper()
+	e, ok := errs.As(err)
+	if !ok || e.Code != code || e.Kind != errs.Invalid {
+		t.Fatalf("got %v, want 400 %s", err, code)
+	}
+}
+
+// TestR_PYPI_005_TheMetadataIsReadFromTheDistribution: a wheel's METADATA and a source distribution's PKG-INFO, of a tar.gz and of a
+// zip, are read with their fields; a wheel's is kept byte for byte for its companion (R-PYPI-008). Archives of a few hundred bytes.
+func TestR_PYPI_005_TheMetadataIsReadFromTheDistribution(t *testing.T) {
+	const meta = "Metadata-Version: 2.4\r\nName: Foo.Bar\r\nVersion: 1.0\r\nSummary: A foo\r\nRequires-Python: >=3.9\r\n" +
+		"Requires-Dist: six>=1.0\r\nRequires-Dist: attrs; extra == \"x\"\r\nProvides-Extra: x\r\nClassifier: License :: OSI Approved :: MIT License\r\n" +
+		"Project-URL: Source, https://example.org/foo\r\nKeywords: foo,bar\r\nAuthor: Ann\r\nMaintainer: Bob\r\nHome-page: https://example.org\r\n" +
+		"Description-Content-Type: text/markdown\r\n\r\n# Foo\r\n\r\nThe description.\r\n"
+	ctx := context.Background()
+	cases := map[string]struct {
+		file string
+		body []byte
+	}{
+		"wheel":      {"foo_bar-1.0-py3-none-any.whl", zipOf(t, entry("foo_bar/__init__.py", ""), entry("foo_bar-1.0.dist-info/METADATA", meta), entry("foo_bar-1.0.dist-info/RECORD", ""))},
+		"sdist":      {"foo_bar-1.0.tar.gz", tarGzOf(t, entry("foo_bar-1.0/setup.py", ""), entry("foo_bar-1.0/PKG-INFO", meta), entry("foo_bar-1.0/src/foo_bar.egg-info/PKG-INFO", meta))},
+		"sdist zip":  {"Foo.Bar-1.0.zip", zipOf(t, entry("Foo.Bar-1.0/PKG-INFO", meta))},
+		"sdist ./":   {"foo_bar-1.0.tar.gz", tarGzOf(t, entry("./foo_bar-1.0/PKG-INFO", meta))},
+		"1.0.0 file": {"foo_bar-1.0.0-py3-none-any.whl", zipOf(t, entry("foo_bar-1.0.0.dist-info/METADATA", meta))},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			m, err := Read(ctx, source(c.body), mustParse(t, c.file), untrusted.DefaultLimits())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Name != "Foo.Bar" || m.Version.String() != "1.0" || m.Summary != "A foo" || m.RequiresPython != ">=3.9" ||
+				len(m.RequiresDist) != 2 || m.ProvidesExtra[0] != "x" || m.License != "OSI Approved :: MIT License" ||
+				m.ProjectURLs[0] != "Source, https://example.org/foo" || m.Keywords != "foo,bar" || m.Author != "Ann" || m.Maintainer != "Bob" ||
+				m.HomePage != "https://example.org" || m.DescriptionContentType != "text/markdown" || m.Description != "# Foo\r\n\r\nThe description." {
+				t.Fatalf("read %+v", m)
+			}
+			if string(m.Raw) != meta {
+				t.Fatal("the raw metadata is not the file's bytes")
+			}
+		})
+	}
+}
+
+// TestR_PYPI_005_TheFieldsOfTheMetadata: continuation lines, the license's order of precedence, and the three required fields.
+func TestR_PYPI_005_TheFieldsOfTheMetadata(t *testing.T) {
+	m, err := ParseMetadata([]byte(metadata("six", "1.17") + "License: MIT\n  and more\nClassifier: License :: X\nDescription: old\n        |style\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.License != "MIT\nand more" || m.Description != "old\n|style" || m.Version.Canonical() != "1.17" {
+		t.Fatalf("read %+v", m)
+	}
+	m, _ = ParseMetadata([]byte(metadata("six", "1.0") + "License-Expression: MIT OR Apache-2.0\nLicense: other\n"))
+	if m.License != "MIT OR Apache-2.0" {
+		t.Fatalf("the license expression comes first, read %q", m.License)
+	}
+	for name, c := range map[string]struct{ raw, code string }{
+		"no Metadata-Version":  {"Name: six\nVersion: 1.0\n", errs.CodeInvalidDistribution},
+		"no Name":              {"Metadata-Version: 2.1\nVersion: 1.0\n", errs.CodeInvalidDistribution},
+		"no Version":           {"Metadata-Version: 2.1\nName: six\n", errs.CodeInvalidDistribution},
+		"a name refused":       {metadata("six.", "1.0"), errs.CodeInvalidName},
+		"a version refused":    {metadata("six", "one"), errs.CodeInvalidVersion},
+		"a line of no field":   {metadata("six", "1.0") + "nothing\n", errs.CodeInvalidDistribution},
+		"a continuation first": {" Name: six\n", errs.CodeInvalidDistribution},
+		"a line beyond 64 KiB": {metadata("six", "1.0") + "Summary: " + strings.Repeat("x", MaxLineBytes) + "\n", errs.CodeInvalidDistribution},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := ParseMetadata([]byte(c.raw))
+			wantCode(t, err, c.code)
+		})
+	}
+}
+
+// TestR_PYPI_005_AMetadataThatDisagreesWithTheFileNameIsRefused: the file name, the metadata and the wheel's .dist-info directory are
+// one project and one version (Q-PYPI-7); a disagreement of the metadata is invalid_filename, of the directory invalid_distribution.
+func TestR_PYPI_005_AMetadataThatDisagreesWithTheFileNameIsRefused(t *testing.T) {
+	ctx := context.Background()
+	for name, c := range map[string]struct {
+		file string
+		body []byte
+		code string
+	}{
+		"a wheel of 1.0 whose metadata says 1.1":       {"six-1.0-py3-none-any.whl", zipOf(t, entry("six-1.0.dist-info/METADATA", metadata("six", "1.1"))), errs.CodeInvalidFilename},
+		"a wheel whose metadata names another project": {"six-1.0-py3-none-any.whl", zipOf(t, entry("six-1.0.dist-info/METADATA", metadata("seven", "1.0"))), errs.CodeInvalidFilename},
+		"an sdist whose metadata says 2.0":             {"six-1.0.tar.gz", tarGzOf(t, entry("six-1.0/PKG-INFO", metadata("six", "2.0"))), errs.CodeInvalidFilename},
+		"a .dist-info of another version":              {"six-1.0-py3-none-any.whl", zipOf(t, entry("six-1.1.dist-info/METADATA", metadata("six", "1.0"))), errs.CodeInvalidDistribution},
+		"a .dist-info of another project":              {"six-1.0-py3-none-any.whl", zipOf(t, entry("seven-1.0.dist-info/METADATA", metadata("six", "1.0"))), errs.CodeInvalidDistribution},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Read(ctx, source(c.body), mustParse(t, c.file), untrusted.DefaultLimits())
+			wantCode(t, err, c.code)
+		})
+	}
+	if err := Agree(mustParse(t, "Foo.Bar-1.0.0.tar.gz"), "foo_bar", "1", "the form"); err != nil {
+		t.Fatalf("foo_bar 1 is Foo.Bar 1.0.0: %v", err)
+	}
+}
+
+// TestR_PYPI_005_ArchivesTheReaderRefuses: the archives of R-ARCH-028 that are not a distribution Quader reads are refused with
+// invalid_distribution and nothing else: no metadata, two, an entry outside the archive, a damaged archive, a metadata entry beyond its
+// bound. The kit's check 6 adds the archives of millions of entries and of gigabytes.
+func TestR_PYPI_005_ArchivesTheReaderRefuses(t *testing.T) {
+	ctx := context.Background()
+	meta := metadata("six", "1.0")
+	wheel := "six-1.0-py3-none-any.whl"
+	for name, c := range map[string]struct {
+		file string
+		body []byte
+	}{
+		"a wheel without METADATA":          {wheel, zipOf(t, entry("six.py", ""))},
+		"a METADATA below the top":          {wheel, zipOf(t, entry("x/six-1.0.dist-info/METADATA", meta))},
+		"two .dist-info directories":        {wheel, zipOf(t, entry("six-1.0.dist-info/METADATA", meta), entry("Six-1.0.dist-info/METADATA", meta))},
+		"an entry outside the archive":      {wheel, zipOf(t, entry("six-1.0.dist-info/METADATA", meta), entry("../evil.py", ""))},
+		"an absolute entry":                 {"six-1.0.tar.gz", tarGzOf(t, entry("six-1.0/PKG-INFO", meta), entry("/etc/evil", ""))},
+		"a backslash":                       {wheel, zipOf(t, entry("six-1.0.dist-info/METADATA", meta), entry("..\\evil.py", ""))},
+		"an sdist without PKG-INFO":         {"six-1.0.tar.gz", tarGzOf(t, entry("six-1.0/setup.py", ""))},
+		"an sdist with two PKG-INFO":        {"six-1.0.tar.gz", tarGzOf(t, entry("six-1.0/PKG-INFO", meta), entry("other/PKG-INFO", meta))},
+		"a wheel that is no zip":            {wheel, []byte("not a zip at all")},
+		"an sdist that is no gzip":          {"six-1.0.tar.gz", []byte("not a gzip at all")},
+		"a metadata file larger than 4 MiB": {wheel, zipOf(t, entry("six-1.0.dist-info/METADATA", meta+strings.Repeat("Classifier: x\n", MaxMetadataBytes/14+1)))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Read(ctx, source(c.body), mustParse(t, c.file), untrusted.DefaultLimits())
+			wantCode(t, err, errs.CodeInvalidDistribution)
+		})
+	}
+}

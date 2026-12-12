@@ -54,7 +54,7 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | ✅ remote (local, virtual planned) |
 | Ollama models | `ollama` | ✅ local · remote (registry.ollama.ai, Hugging Face GGUF) · virtual, on a host bound to the repository |
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | ✅ in the OCI format: local · remote · virtual |
-| PyPI | pip, Twine, Poetry, uv | 🔜 next |
+| PyPI | pip, Twine, Poetry, uv | 🔜 next; built so far: the upload to a local repository (Twine, `/files/`), without the index pip installs from |
 | Helm chart repositories (`index.yaml`) | Helm | 🔜 next |
 | Go modules | `go` | 🔜 next |
 | Maven | Maven, Gradle | 🔜 next |

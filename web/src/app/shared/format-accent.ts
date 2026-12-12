@@ -12,6 +12,7 @@ const OWN_ACCENT: Readonly<Record<FormatName, boolean>> = {
   terraform: false,
   huggingface: false,
   ollama: false,
+  pypi: false,
 };
 
 /**

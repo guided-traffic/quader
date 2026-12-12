@@ -46,6 +46,8 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   huggingface: { versioned: true, lines: false, prereleases: false },
   // A version is a tag, which names a size and a quantization, not a release (formats/ollama.md Q-OLL-17).
   ollama: { versioned: true, lines: false, prereleases: false },
+  // PEP 440 versions have pre-releases; the release line is the server's once the format declares it (formats/pypi.md R-PYPI-004).
+  pypi: { versioned: true, lines: false, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {
