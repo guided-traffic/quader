@@ -877,7 +877,7 @@ The configured endpoints and the exposure rules that decide what an endpoint wit
 Packages across repositories, their versions, files and rendered READMEs; the client setup snippets of a repository are in the repositories tag.
 
 <details>
-<summary>19 operations</summary>
+<summary>21 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -900,6 +900,8 @@ Packages across repositories, their versions, files and rendered READMEs; the cl
 | A public package's status badge | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}` | Anyone |
 | Deprecate a version or a package | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | Signed in |
 | Undo the deprecation of a version or a package | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | Signed in |
+| Yank a version | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` | Signed in |
+| Undo the yank of a version | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` | Signed in |
 
 </details>
 

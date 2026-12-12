@@ -672,6 +672,8 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}` | `getStatusBadge` | public; credentials ignored (`x-quader-credentials: ignored`): a public package's status badge, every refusal the same **not found** picture, loadable by any site (R-API-087) |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | `setPackageDeprecation` | authenticated; deprecate a version or a package |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | `clearPackageDeprecation` | authenticated; undo the deprecation of a version or a package |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` | `setPackageYank` | authenticated; yank a version |
+| `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` | `clearPackageYank` | authenticated; undo the yank of a version |
 
 **ownership**
 

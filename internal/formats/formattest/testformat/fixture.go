@@ -174,6 +174,8 @@ func Fixture() formattest.Fixture {
 				},
 			},
 		},
+		// The version check 9 yanks, changes the reason of and unyanks (R-API-085).
+		Yank: &formattest.YankFixture{Package: "left-pad", Version: "1.0.0", Absent: "9.9.9", Seed: publish("left-pad", "1.0.0")},
 		// The package beside every content case's own, for check 21 (R-BAS-086): no case reads it.
 		OtherPackage: &formattest.OtherPackage{Name: "right-pad", Seed: publish("right-pad", "1.0.0")},
 		Names: []formattest.NameCase{

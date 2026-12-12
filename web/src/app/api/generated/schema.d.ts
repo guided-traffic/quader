@@ -7034,6 +7034,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                /** @description The package name as one path segment, percent-encoded; the format normalizes it with its name rule. */
+                packageName: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Yank a version
+         * @description Yanks a version of a local repository with an optional reason, or changes the reason (PEP 592, R-API-085, Q-UI-2016). A yanked
+         *     version is still found and its files are still served; a client installs it only for an exact pin and prints the reason. It is
+         *     neither a deprecation, which a range still chooses, nor an unlist.
+         *
+         *     Needs `deploy` on the package in the repository, decided by the format as a protocol write of its own is; a caller who may not
+         *     is refused with `403` whether or not the package exists (R-AUTHZ-016), and a version the caller may not read is answered as one
+         *     that does not exist (`404`). A remote repository shows its upstream's yank and a virtual one its members': both answer
+         *     `409 not_applicable`, and so does a format whose versions are never yanked. The change, the package's new revision and the
+         *     audit event `package.metadata_changed` with the change `yank` commit together. Repeating the request changes nothing and
+         *     answers the same.
+         */
+        put: operations["setPackageYank"];
+        post?: never;
+        /**
+         * Undo the yank of a version
+         * @description Unyanks a version of a local repository (R-API-085), decided and recorded as yanking it is, with the change `unyank`. A version
+         *     that is not yanked answers `204` as well and changes nothing.
+         */
+        delete: operations["clearPackageYank"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners": {
         parameters: {
             query?: never;
@@ -18652,6 +18692,17 @@ export interface components {
             /** @description A NuGet version range; `*` when absent. */
             range?: string;
         };
+        /** @description A version's yank (PEP 592, R-API-085): the version is found and served, and a client installs it only for an exact pin. */
+        PackageYank: {
+            /** @description The reason, plain text; empty for none. The screens never render it as markup. */
+            reason: string;
+        };
+        /** @description A version to yank, or whose reason changes (R-API-085). */
+        PackageYankInput: {
+            version: string;
+            /** @description Plain text, at most 512 characters; absent or empty for none. */
+            reason?: string;
+        };
         PackageList: {
             items: components["schemas"]["PackageSummary"][];
             nextCursor: string | null;
@@ -18696,6 +18747,8 @@ export interface components {
              *     R-NUGET-006); absent otherwise. It is not a deprecation.
              */
             unlisted?: boolean;
+            /** @description The version's yank (PEP 592, R-API-085); absent when it is not yanked. It is neither a deprecation nor an unlist. */
+            yanked?: components["schemas"]["PackageYank"];
             /**
              * @description With `include=state` only, the version's state from the format's metadata (the member `state` of its details): for the
              *     ClamAV definitions `in_use`, `previous`, `superseded` or `files_removed` (R-CLAMAV-003, R-UI-194); absent for a format
@@ -18922,6 +18975,8 @@ export interface components {
             deprecation?: components["schemas"]["PackageDeprecation"];
             /** @description As in the version list (R-NUGET-006); absent for a version that is not unlisted. */
             unlisted?: boolean;
+            /** @description As in the version list (R-API-085); absent for a version that is not yanked. */
+            yanked?: components["schemas"]["PackageYank"];
         };
         PackageReadme: {
             /**
@@ -41907,6 +41962,94 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The version or the package is not deprecated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setPackageYank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                /** @description The package name as one path segment, percent-encoded; the format normalizes it with its name rule. */
+                packageName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "version": "2.1.0",
+                 *       "reason": "Broken wheel for Python 3.13; use 2.1.1."
+                 *     }
+                 */
+                "application/json": components["schemas"]["PackageYankInput"];
+            };
+        };
+        responses: {
+            /** @description The yank the version holds now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reason": "Broken wheel for Python 3.13; use 2.1.1."
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PackageYank"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    clearPackageYank: {
+        parameters: {
+            query: {
+                /** @description The version to unyank. */
+                version: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                /** @description The package name as one path segment, percent-encoded; the format normalizes it with its name rule. */
+                packageName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version is not yanked. */
             204: {
                 headers: {
                     [name: string]: unknown;

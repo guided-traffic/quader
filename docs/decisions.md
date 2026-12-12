@@ -6657,8 +6657,8 @@ R-CUR-006, R-CUR-007.
 
 **Status:** Decided by the development agent on 2026-12-12 in specifying block B's F2
 ([Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document)) — it stands
-until the owner objects. `DocumentNamedArtifacts` is built (PY-P1); `Yanker` is not built (package PY-P2 of
-[pypi-plan.md](projektplan/plans/pypi-plan.md)). Both are additions to the frozen contract: `ContractVersion` stays 23.
+until the owner objects. Built: `DocumentNamedArtifacts` (PY-P1) and `Yanker` with its operation (PY-P2). Both are additions to the
+frozen contract: `ContractVersion` stays 23.
 
 **Context.** PyPI yanks versions (PEP 592), which neither a deprecation nor NuGet's unlist expresses, and its upstream keeps files at
 hashed paths that only a project's page names, which no format's remote had: the engine asked a derived address when the URL map held no

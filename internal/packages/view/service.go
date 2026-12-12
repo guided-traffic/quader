@@ -1544,7 +1544,7 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 		return err
 	}
 	for i, v := range vs {
-		page[i].Deprecation, page[i].Unlisted = got[v.ID].Deprecation, got[v.ID].Unlisted
+		page[i].Deprecation, page[i].Unlisted, page[i].Yanked = got[v.ID].Deprecation, got[v.ID].Unlisted, got[v.ID].Yanked
 		md := got[v.ID].Metadata
 		if digest, ok := md["digest"].(string); ok && f.WithDigest {
 			page[i].Digest = digest
@@ -1654,7 +1654,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		return VersionDetail{}, false, err
 	}
 	if data, ok := got[pri.VersionID]; ok {
-		d.Deprecation, d.Unlisted = data.Deprecation, data.Unlisted
+		d.Deprecation, d.Unlisted, d.Yanked = data.Deprecation, data.Unlisted, data.Yanked
 		// The README and the members of the metadata that are wiki content go to a caller who may read the wiki of the repository
 		// the version was read from; the artifacts level alone does not give them (R-AUTHZ-034, R-API-058).
 		wiki := sc.MayReadWiki(sc.topo.Name(pri.RepoID), name, version)

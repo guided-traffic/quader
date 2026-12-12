@@ -21454,6 +21454,9 @@ type PackageVersion struct {
 	// Unlisted As in the version list (R-NUGET-006); absent for a version that is not unlisted.
 	Unlisted *bool  `json:"unlisted,omitempty"`
 	Version  string `json:"version"`
+
+	// Yanked As in the version list (R-API-085); absent for a version that is not yanked.
+	Yanked *PackageYank `json:"yanked,omitempty"`
 }
 
 // PackageVersion_Metadata Format-specific, owned by the format page; a member that does not apply is absent, and every value is text a publisher or
@@ -21705,11 +21708,27 @@ type PackageVersionSummary struct {
 	// R-NUGET-006); absent otherwise. It is not a deprecation.
 	Unlisted *bool  `json:"unlisted,omitempty"`
 	Version  string `json:"version"`
+
+	// Yanked The version's yank (PEP 592, R-API-085); absent when it is not yanked. It is neither a deprecation nor an unlist.
+	Yanked *PackageYank `json:"yanked,omitempty"`
 }
 
 // PackageVersionSummaryModelPackaging With `include=kind` only, the packaging of a model (`kind` `model`, the member `modelPackaging` of its details,
 // formats/oci.md R-OCI-047): a list offers the clients that read it (R-OCI-050); absent for anything that is no model.
 type PackageVersionSummaryModelPackaging string
+
+// PackageYank A version's yank (PEP 592, R-API-085): the version is found and served, and a client installs it only for an exact pin.
+type PackageYank struct {
+	// Reason The reason, plain text; empty for none. The screens never render it as markup.
+	Reason string `json:"reason"`
+}
+
+// PackageYankInput A version to yank, or whose reason changes (R-API-085).
+type PackageYankInput struct {
+	// Reason Plain text, at most 512 characters; absent or empty for none.
+	Reason  *string `json:"reason,omitempty"`
+	Version string  `json:"version"`
+}
 
 // PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
 type PatternLists struct {
@@ -31131,6 +31150,12 @@ type RemovePackageOwnerParams struct {
 	Release *bool `form:"release,omitempty" json:"release,omitempty"`
 }
 
+// ClearPackageYankParams defines parameters for ClearPackageYank.
+type ClearPackageYankParams struct {
+	// Version The version to unyank.
+	Version string `form:"version" json:"version"`
+}
+
 // DeleteItemPropertiesParams defines parameters for DeleteItemProperties.
 type DeleteItemPropertiesParams struct {
 	// Keys A key to remove; repeat the parameter for several (R-API-011).
@@ -32843,6 +32868,9 @@ type SetPackageDeprecationJSONRequestBody = PackageDeprecationInput
 
 // AddPackageOwnerJSONRequestBody defines body for AddPackageOwner for application/json ContentType.
 type AddPackageOwnerJSONRequestBody = PackageOwnerInput
+
+// SetPackageYankJSONRequestBody defines body for SetPackageYank for application/json ContentType.
+type SetPackageYankJSONRequestBody = PackageYankInput
 
 // PatchItemPropertiesApplicationMergePatchPlusJSONRequestBody defines body for PatchItemProperties for application/merge-patch+json ContentType.
 type PatchItemPropertiesApplicationMergePatchPlusJSONRequestBody = PropertiesPatch
@@ -35088,6 +35116,12 @@ type ServerInterface interface {
 	// RemovePackageOwner Remove an owner, or release the name with its last owner
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners/{owner})
 	RemovePackageOwner(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, packageName string, owner string, params RemovePackageOwnerParams)
+	// ClearPackageYank Undo the yank of a version
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank)
+	ClearPackageYank(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, packageName string, params ClearPackageYankParams)
+	// SetPackageYank Yank a version
+	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank)
+	SetPackageYank(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, packageName string)
 	// DeleteItemProperties Remove properties of a file or folder
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/properties)
 	DeleteItemProperties(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params DeleteItemPropertiesParams)
@@ -52181,6 +52215,110 @@ func (siw *ServerInterfaceWrapper) RemovePackageOwner(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ClearPackageYank operation middleware
+func (siw *ServerInterfaceWrapper) ClearPackageYank(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "packageName" -------------
+	var packageName string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageName", r.PathValue("packageName"), &packageName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageName", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClearPackageYankParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearPackageYank(w, r, projectKey, repoKey, packageName, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPackageYank operation middleware
+func (siw *ServerInterfaceWrapper) SetPackageYank(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "packageName" -------------
+	var packageName string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageName", r.PathValue("packageName"), &packageName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageName", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPackageYank(w, r, projectKey, repoKey, packageName)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteItemProperties operation middleware
 func (siw *ServerInterfaceWrapper) DeleteItemProperties(w http.ResponseWriter, r *http.Request) {
 
@@ -63762,6 +63900,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/resolution", wrapper.GetRepositoryResolution)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation", wrapper.ClearPackageDeprecation)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation", wrapper.SetPackageDeprecation)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank", wrapper.ClearPackageYank)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank", wrapper.SetPackageYank)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners", wrapper.GetPackageOwners)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners", wrapper.AddPackageOwner)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners/{owner}", wrapper.RemovePackageOwner)

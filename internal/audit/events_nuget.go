@@ -20,13 +20,16 @@ const (
 	EventPackageMetadataChanged = "package.metadata_changed"
 )
 
-// The values of the change member of package.metadata_changed: NuGet's unlist and relist (R-NUGET-007), and the deprecation of a
-// version or a package that NuGet and Ansible Galaxy write (R-API-085, R-NUGET-036, R-ANS-060).
+// The values of the change member of package.metadata_changed: NuGet's unlist and relist (R-NUGET-007), the deprecation of a
+// version or a package that NuGet and Ansible Galaxy write (R-API-085, R-NUGET-036, R-ANS-060), and the yank of a version a format
+// with a formats.Yanker writes (R-API-085).
 const (
 	ChangeUnlist      = "unlist"
 	ChangeRelist      = "relist"
 	ChangeDeprecate   = "deprecate"
 	ChangeUndeprecate = "undeprecate"
+	ChangeYank        = "yank"
+	ChangeUnyank      = "unyank"
 )
 
 func init() {
@@ -54,16 +57,17 @@ func init() {
 			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
 			`"required":["package","version"],"additionalProperties":false}`,
 	})
-	// A version was unlisted or relisted (change "unlist" or "relist"), or a version or a whole package (an Ansible collection, no
-	// version) was deprecated or its deprecation cleared ("deprecate", "undeprecate"): a deprecation carries what the format holds of
-	// it, NuGet's reasons and alternate package and the publisher's message, bounded as the operation bounds it (R-API-085).
+	// A version was unlisted or relisted (change "unlist" or "relist"), a version or a whole package (an Ansible collection, no
+	// version) was deprecated or its deprecation cleared ("deprecate", "undeprecate"), or a version was yanked, its reason changed, or
+	// unyanked ("yank", "unyank"): a deprecation carries what the format holds of it, NuGet's reasons and alternate package and the
+	// publisher's message, and a yank its reason, each bounded as the operation bounds it (R-API-085).
 	Register(EventType{
 		Name: EventPackageMetadataChanged, Category: CategoryContent, Mode: Transactional, Webhook: true,
 		Schema: `{"type":"object","properties":{` +
 			`"package":{"type":"string"},"version":{"type":"string"},` +
-			`"change":{"type":"string","enum":["unlist","relist","deprecate","undeprecate"]},` +
+			`"change":{"type":"string","enum":["unlist","relist","deprecate","undeprecate","yank","unyank"]},` +
 			`"reasons":{"type":"array","maxItems":3,"items":{"type":"string","enum":["Legacy","CriticalBugs","Other"]}},` +
-			`"message":{"type":"string","maxLength":1024},` +
+			`"message":{"type":"string","maxLength":1024},"reason":{"type":"string","maxLength":512},` +
 			`"alternatePackage":{"type":"object","properties":{"id":{"type":"string","maxLength":100},"range":{"type":"string","maxLength":256}},` +
 			`"required":["id"],"additionalProperties":false}},` +
 			`"required":["package","change"],"additionalProperties":false}`,

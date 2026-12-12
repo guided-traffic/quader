@@ -49,6 +49,9 @@ var ownerRightsExempt = map[string]string{
 	"setPackageDeprecation": "the format decides deploy on the package with the request's subject and scope through the decision point, " +
 		"and npm's and NuGet's ownership of the name, as a protocol write of its own does (R-API-085)",
 	"clearPackageDeprecation": "as setPackageDeprecation",
+	"setPackageYank": "the format decides deploy on the package with the request's subject and scope through the decision point, as a " +
+		"protocol write of its own does (R-API-085)",
+	"clearPackageYank": "as setPackageYank",
 	"cancelJob": "settings:write through the decision point, with the scope; the starter's path admits a session and an " +
 		"inheriting token only (mayCancel, Q-API-215)",
 	"checkPermissions": "computes the answers for the presenting credential, its scope included; writes nothing",

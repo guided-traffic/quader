@@ -262,7 +262,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ollama.manifest.deleted` | with the change | `deleted`, `digest`, `name`, `unit` |
 | `ollama.reinstate` | with the change | `digest`, `name` |
 | `package.deleted` | with the change | `job`, `package`, `unit`, `version` |
-| `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `reasons`, `version` |
+| `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `reason`, `reasons`, `version` |
 | `package.published` | with the change | `claim`, `files`, `format`, `package`, `shadowCheck`, `unit`, `version` |
 | `remote.delivery.refused` | after the request | `kind`, `package`, `path`, `reason`, `version` |
 | `remote.examination.discarded` | with the change | `cause`, `files`, `name`, `version` |

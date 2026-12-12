@@ -200,6 +200,9 @@ type Fixture struct {
 	// "OnItemsRestored") that no change case drives, with the reason; check 9 asks no
 	// change case of them.
 	NoRevision map[string]string
+	// Yank is the version check 9 yanks, for a format whose versions are yanked (formats.Yanker, api-and-ui.md R-API-085); a format
+	// that yanks fails check 9 without it.
+	Yank *YankFixture
 	// NoLocalDocument is the reason the merged-metadata cache of a virtual repository never asks the format's
 	// VirtualAdapter.LocalDocument: its virtual handlers do not ask Resolver.Metadata. Empty: check 9 holds the revision LocalDocument
 	// answers after every change case to the package's rev_seq; with a reason, LocalDocument renders no document.
@@ -414,6 +417,15 @@ type ChangeCase struct {
 	// Do makes the change: a hook through h.Ingest().Commit, h.Remove or h.Restore,
 	// or a request through h.Serve.
 	Do func(ctx context.Context, h *Host) error
+}
+
+// YankFixture is the fixture of the yank of check 9 (R-API-085): Seed stores Package at Version in the Host's local repository, and
+// Absent is a version the seed does not store.
+type YankFixture struct {
+	Package string
+	Version string
+	Absent  string
+	Seed    func(h *Host) error
 }
 
 // ViewFixture is the fixture of check 11, for a format with a view adapter.

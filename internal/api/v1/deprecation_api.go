@@ -19,11 +19,22 @@ import (
 // repository and the caller, and hands it to the format's Deprecator, which decides deploy (and npm's ownership) on the package, writes
 // its rows, raises the package's revision and records the audit event in one transaction, as a protocol write of its own does.
 
-// DeprecationServices are what the operation needs beyond the repositories and the decision point.
-type DeprecationServices struct {
-	// Host returns the format host the formats write through; nil while the formats are not wired, and then the operation answers
+// PackageStateServices are what the operations that change a version's or a package's state in a local repository need beyond the
+// repositories and the decision point: the deprecation (this file) and the yank (yank_api.go), both decided and written by the format.
+type PackageStateServices struct {
+	// Host returns the format host the formats write through; nil while the formats are not wired, and then the operations answer
 	// 503.
 	Host func() formats.Host
+	// Capabilities returns the capabilities a format recorded when it registered; nil reads the registry (formats.CapabilitiesFor).
+	Capabilities func(formats.ID) formats.Capabilities
+}
+
+// capabilities are the recorded capabilities of a repository's format.
+func (p PackageStateServices) capabilities(format string) formats.Capabilities {
+	if p.Capabilities != nil {
+		return p.Capabilities(formats.ID(format))
+	}
+	return formats.CapabilitiesFor(formats.ID(format))
 }
 
 // SetPackageDeprecation implements PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation.
@@ -78,55 +89,68 @@ func (s *Server) ClearPackageDeprecation(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// changeDeprecation runs one change: the coarse check of the dispatcher (deploy on the repository, decided before the repository is
-// looked up, so that a caller who may not learns nothing of it), the repository's class, the format's capability, and the format's own
-// decision and write.
+// changeDeprecation runs one change: the request of a local repository's package (localPackageRequest), the format's capability, and
+// the format's own decision and write.
 func (s *Server) changeDeprecation(r *http.Request, key qname.Repo, pkg, version string, d *formats.Deprecation) (*formats.Deprecation, error) {
-	var host formats.Host
-	if s.o.Deprecation.Host != nil {
-		host = s.o.Deprecation.Host()
-	}
-	reader := s.o.Repositories.Reader
-	if host == nil || reader == nil {
-		return nil, unavailable("The deprecation of packages")
-	}
-	ctx, acc, err := requestHolder(r.Context(), s.o.Authz.Engine, key)
+	rq, repo, err := s.localPackageRequest(r, key, "api.package.deprecation",
+		"A remote repository shows the deprecation its upstream records; it is set at the upstream.",
+		"A virtual repository shows the deprecations of its members; set it in the local repository that holds the package.")
 	if err != nil {
 		return nil, err
 	}
-	if acc == nil {
-		return nil, errNoDecisionPoint()
-	}
-	if dec := acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: formats.KindWrite, Actions: []authz.Action{authz.Deploy}}); !dec.Allowed() {
-		return nil, dec.Err()
-	}
-	repo, err := reader.ByName(ctx, key)
-	if err != nil {
-		return nil, err
-	}
-	if repo.Lifecycle == repository.Deleting {
-		return nil, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key.")
-	}
-	if repo.Class != repository.Local {
-		why := "A remote repository shows the deprecation its upstream records; it is set at the upstream."
-		if repo.Class == repository.Virtual {
-			why = "A virtual repository shows the deprecations of its members; set it in the local repository that holds the package."
-		}
-		return nil, errs.E(errs.Conflict, errs.CodeNotApplicable, why)
-	}
-	dep := formats.CapabilitiesFor(formats.ID(repo.Format)).Deprecator
+	dep := s.o.PackageState.capabilities(repo.Format).Deprecator
 	if dep == nil {
 		return nil, errs.E(errs.Conflict, errs.CodeNotApplicable, noDeprecation(repo.Format))
 	}
+	defer rq.Host.Begin(rq)()
+	held, _, err := dep.Deprecate(rq.Context(), rq, formats.DeprecationChange{Package: pkg, Version: version, Deprecation: d})
+	return held, err
+}
+
+// localPackageRequest is the shared start of an operation that changes the state of a package of a local repository (R-API-085): the
+// coarse check of the dispatcher (deploy on the repository, decided before the repository is looked up, so that a caller who may not
+// learns nothing of it), the repository and its class, and the request of the format for the repository and the caller, with the
+// format host as its Host. A remote and a virtual repository answer 409 not_applicable with remoteWhy and virtualWhy.
+func (s *Server) localPackageRequest(r *http.Request, key qname.Repo, route, remoteWhy, virtualWhy string) (*formats.Request, repository.Repository, error) {
+	var host formats.Host
+	if s.o.PackageState.Host != nil {
+		host = s.o.PackageState.Host()
+	}
+	reader := s.o.Repositories.Reader
+	if host == nil || reader == nil {
+		return nil, repository.Repository{}, unavailable("The state of packages")
+	}
+	ctx, acc, err := requestHolder(r.Context(), s.o.Repositories.Authz, key)
+	if err != nil {
+		return nil, repository.Repository{}, err
+	}
+	if acc == nil {
+		return nil, repository.Repository{}, errNoDecisionPoint()
+	}
+	if dec := acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: formats.KindWrite, Actions: []authz.Action{authz.Deploy}}); !dec.Allowed() {
+		return nil, repository.Repository{}, dec.Err()
+	}
+	repo, err := reader.ByName(ctx, key)
+	if err != nil {
+		return nil, repository.Repository{}, err
+	}
+	if repo.Lifecycle == repository.Deleting {
+		return nil, repository.Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key.")
+	}
+	switch repo.Class {
+	case repository.Local:
+	case repository.Virtual:
+		return nil, repository.Repository{}, errs.E(errs.Conflict, errs.CodeNotApplicable, virtualWhy)
+	default:
+		return nil, repository.Repository{}, errs.E(errs.Conflict, errs.CodeNotApplicable, remoteWhy)
+	}
 	rq := &formats.Request{
 		Request: r.WithContext(ctx), Repo: &repo,
-		Route:   &formats.Route{Name: "api.package.deprecation", Method: r.Method, Action: authz.Deploy, Kind: formats.Admin},
+		Route:   &formats.Route{Name: route, Method: r.Method, Action: authz.Deploy, Kind: formats.Admin},
 		Subject: acc.Subject, Index: acc.Index(), Endpoint: formats.EndpointFacts{Name: acc.Subject.Endpoint},
 		Host: host, Log: httpserver.Logger(ctx),
 	}
-	defer host.Begin(rq)()
-	held, _, err := dep.Deprecate(rq.Context(), rq, formats.DeprecationChange{Package: pkg, Version: version, Deprecation: d})
-	return held, err
+	return rq, repo, nil
 }
 
 // noDeprecation says why a format has nothing to deprecate (R-API-085).

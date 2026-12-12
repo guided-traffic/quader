@@ -2785,8 +2785,9 @@ NuGet's **unlisted** is not a deprecation: an unlisted version is hidden from se
 one is found, restored and marked ([Q-NUGET-142](formats/nuget.md#q-nuget-142--unlisted-and-deprecated-are-two-states-with-two-marks)). Both
 are shown, each with its own word.
 
-A **yanked** version is neither (PEP 592; not built, packages PY-P2 and PY-P3 of [pypi-plan.md](../projektplan/plans/pypi-plan.md),
-[Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu)): it is found
+A **yanked** version is neither (PEP 592, [Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu);
+**partly built**: the state and the operation (PY-P2, [yank_api.go](../../internal/api/v1/yank_api.go)); the mark, the banner and the act
+are package PY-P3 of [pypi-plan.md](../projektplan/plans/pypi-plan.md), and no format yanks until PyPI's PY-3): it is found
 and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
 held per version with a reason of at most 512 characters by a format that yanks (`Yanker`, [architecture.md](architecture.md)
 Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo's and RubyGems' when they come.
@@ -2794,9 +2795,10 @@ Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo'
 - `yanked` (`{"reason": "…"}`, the reason possibly empty) is a member of a version's details and of every entry of the version list, read
   with the summary of the format's view (`ViewData.Yanked`).
 - `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` with `{"version": "…", "reason": "…"}` yanks a
-  version or changes its reason and answers the state; `DELETE` of the same path with `?version=` unyanks it. The format decides as for a
-  deprecation: `deploy` on the package, its lock, a version the caller may not read answered `404`, the rows, the package's revision and
-  the audit event `package.metadata_changed` with the change `yank` or `unyank` in one transaction. A remote or virtual repository, and a
+  version or changes its reason and answers the state (`{"reason": "…"}`); `DELETE` of the same path with `?version=` unyanks it and answers
+  `204`. A missing version and a reason over 512 characters are refused with `422 validation_failed` before the format is asked. The format
+  decides as for a deprecation: `deploy` on the package, its lock, a version the caller may not read answered `404`, the rows, the
+  package's revision and the audit event `package.metadata_changed` with the change `yank` or `unyank` in one transaction. A remote or virtual repository, and a
   format that does not yank, answer `409 not_applicable`. A repeat changes nothing and records nothing.
 - The mark **Yanked** (a warning badge, the reason as its title) stands wherever **Deprecated** stands; the version's page says
   **Yanked.** and the reason in its banner; the menu of the version's head offers **Yank version** with a small dialog for the reason, and
@@ -2839,8 +2841,13 @@ Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo'
 
 Acceptance criteria:
 
-- Unit (`internal/packages/view`, `TestR_API_085_TheVersionListMarksDeprecatedAndUnlistedVersionsInOneSummaryRead`, milliseconds): a page
-  of the version list carries each version's deprecation and unlisted mark from one summary read.
+- Unit (`internal/packages/view`, `TestR_API_085_TheVersionListMarksDeprecatedAndUnlistedVersionsInOneSummaryRead` and
+  `TestR_API_085_TheVersionListMarksYankedVersionsInOneSummaryRead`, milliseconds): a page of the version list carries each version's
+  deprecation, unlisted mark and yank from one summary read.
+- Unit (`internal/api/v1`, `TestR_API_085_AVersionIsYankedItsReasonChangedAndUnyankedThroughTheFormat`,
+  `TestR_API_085_TheYankRefusesWhatItCannotCarry`, `TestR_API_085_AYankedVersionCarriesItsYankInTheListAndTheDetails`, milliseconds): the
+  yank's set, change and clear through a format's `Yanker`, its refusals, and the member `yanked`; kit check 9
+  (`TestR_API_085_KitCheck9HoldsTheYank`) holds a format's yank to the package's revision.
 - Unit (`npm`, `nuget`, `ansible`, milliseconds): what each format carries and refuses (`TestR_NPM_018_ADeprecationCarriesAMessageOnly`,
   `TestR_NUGET_036_…`, `TestR_ANS_060_…`).
 - Integration (`npm`, `TestR_API_085_AnNPMVersionIsDeprecatedThroughTheManagementAPIAndServed`; `nuget`,
@@ -38734,8 +38741,9 @@ R-CUR-001.
 
 ### Q-UI-2016 · A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (packages PY-P2 and PY-P3 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+**Partly built**: the state `yanked` and its operation (PY-P2); the mark **Yanked** and the act are package PY-P3 of
+[pypi-plan.md](../projektplan/plans/pypi-plan.md).
 
 Context: PEP 592's yank tells installers to skip a version unless it is pinned exactly, with a reason they print. pypi.org yanks from its
 web interface; the upload API has no yank. R-API-085 has two states, deprecated (found, chosen by ranges, marked) and NuGet's unlisted

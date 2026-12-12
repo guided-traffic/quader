@@ -121,10 +121,11 @@ const (
 type Data struct {
 	Description string
 	Keywords    []string
-	// Deprecation and Unlisted are read with the summary (formats.ViewData): a version's deprecation, its own or its package's, and
-	// whether the format hides it from its search (R-API-085).
+	// Deprecation, Unlisted and Yanked are read with the summary (formats.ViewData): a version's deprecation, its own or its package's,
+	// whether the format hides it from its search, and its yank (R-API-085).
 	Deprecation *Deprecation
 	Unlisted    bool
+	Yanked      *Yank
 	Licenses    []string
 	HasReadme   bool
 	Metadata    map[string]any
@@ -148,6 +149,11 @@ type Deprecation struct {
 	Message   string
 	Reasons   []string
 	Alternate *Alternate
+}
+
+// Yank is a version's yank (R-API-085, Q-UI-2016): found and served, installed only for an exact pin; Reason is "" for none.
+type Yank struct {
+	Reason string
 }
 
 // Alternate is the package a deprecation names in its place, and the range of its versions ("" for any).
@@ -265,9 +271,11 @@ type VersionSummary struct {
 	// most 100; AliasesMore says that it has more. Nil outside that list.
 	Aliases     []string
 	AliasesMore bool
-	// Deprecation and Unlisted are the version's, read from the format's summary of the repository its row was read from (R-API-085).
+	// Deprecation, Unlisted and Yanked are the version's, read from the format's summary of the repository its row was read from
+	// (R-API-085).
 	Deprecation *Deprecation
 	Unlisted    bool
+	Yanked      *Yank
 	// VersionID and Repo are the row the version is described by, the oldest visible one (the one whose files its page shows): its
 	// id in package_version_listing (a remote's image tag has the negative id of its cache entry) and its repository. The member malware
 	// of the entry is that row's (R-MAL-039).
@@ -317,9 +325,10 @@ type VersionDetail struct {
 	// 100, for a format whose version is fetched as its document; AliasesMore says the content has more. Nil for any other format.
 	Aliases     []string
 	AliasesMore bool
-	// Deprecation and Unlisted are the version's in the repository the metadata was read from (R-API-085).
+	// Deprecation, Unlisted and Yanked are the version's in the repository the metadata was read from (R-API-085).
 	Deprecation  *Deprecation
 	Unlisted     bool
+	Yanked       *Yank
 	Repositories []RepositoryEntry
 	Files        []File
 	// Repo is the repository the files and the metadata were read from: the one

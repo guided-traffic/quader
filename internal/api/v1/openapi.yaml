@@ -18792,6 +18792,117 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: packageName
+        in: path
+        required: true
+        description: |
+          The package name as one path segment, percent-encoded; the format normalizes it with its name rule.
+        schema:
+          type: string
+    put:
+      operationId: setPackageYank
+      tags: [packages]
+      summary: Yank a version
+      description: |
+        Yanks a version of a local repository with an optional reason, or changes the reason (PEP 592, R-API-085, Q-UI-2016). A yanked
+        version is still found and its files are still served; a client installs it only for an exact pin and prints the reason. It is
+        neither a deprecation, which a range still chooses, nor an unlist.
+
+        Needs `deploy` on the package in the repository, decided by the format as a protocol write of its own is; a caller who may not
+        is refused with `403` whether or not the package exists (R-AUTHZ-016), and a version the caller may not read is answered as one
+        that does not exist (`404`). A remote repository shows its upstream's yank and a virtual one its members': both answer
+        `409 not_applicable`, and so does a format whose versions are never yanked. The change, the package's new revision and the
+        audit event `package.metadata_changed` with the change `yank` commit together. Repeating the request changes nothing and
+        answers the same.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageYankInput"
+            example:
+              version: 2.1.0
+              reason: Broken wheel for Python 3.13; use 2.1.1.
+      responses:
+        "200":
+          description: The yank the version holds now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageYank"
+              example:
+                reason: Broken wheel for Python 3.13; use 2.1.1.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: clearPackageYank
+      tags: [packages]
+      summary: Undo the yank of a version
+      description: |
+        Unyanks a version of a local repository (R-API-085), decided and recorded as yanking it is, with the change `unyank`. A version
+        that is not yanked answers `204` as well and changes nothing.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - name: version
+          in: query
+          required: true
+          description: The version to unyank.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+      responses:
+        "204":
+          description: The version is not yanked.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -40194,6 +40305,31 @@ components:
           type: string
           maxLength: 256
           description: A NuGet version range; `*` when absent.
+    PackageYank:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      description: |
+        A version's yank (PEP 592, R-API-085): the version is found and served, and a client installs it only for an exact pin.
+      properties:
+        reason:
+          type: string
+          maxLength: 512
+          description: The reason, plain text; empty for none. The screens never render it as markup.
+    PackageYankInput:
+      type: object
+      additionalProperties: false
+      required: [version]
+      description: A version to yank, or whose reason changes (R-API-085).
+      properties:
+        version:
+          type: string
+          minLength: 1
+          maxLength: 256
+        reason:
+          type: string
+          maxLength: 512
+          description: Plain text, at most 512 characters; absent or empty for none.
     PackageList:
       type: object
       required: [items, nextCursor]
@@ -40255,6 +40391,9 @@ components:
           description: |
             `true` for a version the format hides from its search while it still serves it by its exact number (NuGet's unlist,
             R-NUGET-006); absent otherwise. It is not a deprecation.
+        yanked:
+          description: The version's yank (PEP 592, R-API-085); absent when it is not yanked. It is neither a deprecation nor an unlist.
+          $ref: "#/components/schemas/PackageYank"
         state:
           type: string
           description: |
@@ -40550,6 +40689,9 @@ components:
         unlisted:
           type: boolean
           description: As in the version list (R-NUGET-006); absent for a version that is not unlisted.
+        yanked:
+          description: As in the version list (R-API-085); absent for a version that is not yanked.
+          $ref: "#/components/schemas/PackageYank"
     PackageReadme:
       type: object
       required: [contentType, html, truncated, externalImagesBlocked]

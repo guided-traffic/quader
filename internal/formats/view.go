@@ -193,7 +193,7 @@ type ViewVersion struct {
 type ViewFields uint8
 
 const (
-	// ViewSummary is the description, the keywords, the deprecation and whether the version is unlisted.
+	// ViewSummary is the description, the keywords, the deprecation, whether the version is unlisted and its yank.
 	ViewSummary ViewFields = 1 << iota
 	// ViewDetails adds the licenses, whether a README exists and the metadata.
 	ViewDetails
@@ -217,6 +217,8 @@ type ViewData struct {
 	// Unlisted says that the format hides the version from its search while it still serves it by its exact number (NuGet's unlist,
 	// R-NUGET-006); read with ViewSummary.
 	Unlisted bool
+	// Yanked is the version's yank (R-API-085, [Yanker]); nil when it is not yanked. Read with ViewSummary, so that every list marks it.
+	Yanked *Yank
 	// Licenses are the declared SPDX identifiers or the expression; nil for none.
 	Licenses  []string
 	HasReadme bool

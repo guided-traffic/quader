@@ -213,7 +213,7 @@ func (b viewBridge) Describe(ctx context.Context, vs []view.Version, want view.F
 	out := make(map[int64]view.Data, len(got))
 	for id, d := range got {
 		out[int64(id)] = view.Data{
-			Description: d.Description, Keywords: d.Keywords, Deprecation: deprecationOf(d.Deprecation), Unlisted: d.Unlisted,
+			Description: d.Description, Keywords: d.Keywords, Deprecation: deprecationOf(d.Deprecation), Unlisted: d.Unlisted, Yanked: yankOf(d.Yanked),
 			Licenses: d.Licenses, HasReadme: d.HasReadme,
 			Metadata: d.Metadata, WikiMetadata: d.WikiMetadata, ContentMetadata: d.ContentMetadata, ContentPaths: d.ContentPaths,
 			Readme: d.Readme, ReadmeFile: d.ReadmeFile, ReadmeHTML: d.ReadmeHTML,
@@ -262,6 +262,14 @@ func deprecationOf(d *formats.Deprecation) *view.Deprecation {
 		out.Alternate = &view.Alternate{Package: a.Package, Range: a.Range}
 	}
 	return out
+}
+
+// yankOf is a format's yank in the terms of the read model.
+func yankOf(y *formats.Yank) *view.Yank {
+	if y == nil {
+		return nil
+	}
+	return &view.Yank{Reason: y.Reason}
 }
 
 // viewVersions are the read model's versions in the terms of the format contract.

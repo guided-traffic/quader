@@ -448,13 +448,45 @@ type Store interface {
 	// them back, sorted.
 	Hold(member int64, pkg, version string)
 	Held(member int64, pkg string) []string
+	// SetYank yanks a version with y's reason, or unyanks it when y is nil (formats.Yanker); it returns the yank the version holds
+	// afterwards and whether that changed. Yanked reads it.
+	SetYank(pkg, version string, y *formats.Yank) (held *formats.Yank, changed bool)
+	Yanked(pkg, version string) *formats.Yank
 }
 
 // MemStore is the in-memory twin of the port.
 type MemStore struct {
-	mu   sync.Mutex
-	tags map[string]map[string]string
-	held map[int64]map[string][]string
+	mu     sync.Mutex
+	tags   map[string]map[string]string
+	held   map[int64]map[string][]string
+	yanked map[[2]string]string
+}
+
+// SetYank implements Store.
+func (m *MemStore) SetYank(pkg, version string, y *formats.Yank) (*formats.Yank, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := [2]string{pkg, version}
+	was, had := m.yanked[k]
+	if y == nil {
+		delete(m.yanked, k)
+		return nil, had
+	}
+	if m.yanked == nil {
+		m.yanked = map[[2]string]string{}
+	}
+	m.yanked[k] = y.Reason
+	return &formats.Yank{Reason: y.Reason}, !had || was != y.Reason
+}
+
+// Yanked implements Store.
+func (m *MemStore) Yanked(pkg, version string) *formats.Yank {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if r, ok := m.yanked[[2]string{pkg, version}]; ok {
+		return &formats.Yank{Reason: r}
+	}
+	return nil
 }
 
 // Hold implements Store.

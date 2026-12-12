@@ -2157,6 +2157,7 @@ type Capabilities struct {
 	AttestationReferrer AttestationReferrer // nil for a format whose attestations the API alone serves (signatures.md R-SIG-054)
 	Deprecations  DeprecationFinder    // nil for a format whose versions are never deprecated (api-and-ui.md R-API-085, ADR-286)
 	Deprecator    Deprecator           // nil for a format whose protocol carries no deprecation Quader sets (R-API-085, ADR-286)
+	Yanker        Yanker               // nil for a format whose versions are never yanked (api-and-ui.md R-API-085, Q-ARCH-1178, ADR-416)
 	VersionLine   VersionLiner         // nil for a format without a reliable major and minor order (storage.md R-STOR-038, ADR-331)
 	CleanupProtector CleanupProtector  // nil for a format that protects no version from cleanup beyond the core (ADR-331)
 	DependencyRanges DependencyRanges  // nil for a format whose versions name no dependencies on its own packages (api-and-ui.md R-API-086, Q-API-490, ADR-333)
@@ -2292,6 +2293,31 @@ type DeprecationChange struct {
 	Package     string
 	Version     string
 	Deprecation *Deprecation
+}
+
+// Yank is a version's yank (PEP 592; api-and-ui.md R-API-085, Q-UI-2016): found and served, installed by a client only for an exact pin,
+// with a plain-text Reason ("" for none). ViewData.Yanked carries it with the summary, so that every list marks it.
+type Yank struct {
+	Reason string
+}
+
+// MaxYankReason bounds a yank's reason, in characters; the management operation refuses a longer one before it asks the format.
+const MaxYankReason = 512
+
+// Yanker is the optional interface of a Format whose versions are yanked (PyPI; Q-ARCH-1178, ADR-416). The management operation builds a
+// Request for a local repository and the caller, with the format host as Host, and the format decides the rest as a protocol write of its
+// own does: deploy, the lock, a version the caller may not read or the repository does not hold answered NotFound, the rows, the revision
+// and package.metadata_changed with the change yank or unyank in one Host.Write. It returns the yank the version holds afterwards and
+// whether the change changed it; a change that changes nothing records nothing.
+type Yanker interface {
+	Yank(ctx context.Context, rq *Request, c YankChange) (held *Yank, changed bool, err error)
+}
+
+// YankChange is one change: the package as the caller named it, the version, the yank to hold afterwards, nil to unyank.
+type YankChange struct {
+	Package string
+	Version string
+	Yank    *Yank
 }
 
 // ViewRanker is the optional interface of a Format whose package search ranks what it finds (formats/ansible.md R-ANS-057, Q-ANS-121,
@@ -2608,6 +2634,7 @@ type (
 		Keywords    []string
 		Deprecation *Deprecation // the version's own or its package's, with the summary (R-API-085); nil for none
 		Unlisted    bool         // the format hides the version from its search and serves it by its number (NuGet, R-NUGET-006)
+		Yanked      *Yank        // the version's yank, with the summary (R-API-085, Q-ARCH-1178); nil for none
 		Licenses    []string
 		HasReadme   bool
 		WikiMetadata []string // the members of Metadata that are wiki content; the core drops them, and the README, for a caller who may not read the wiki (R-API-058)
@@ -2974,7 +3001,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 44: 22 on the format and 22 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 45: 23 on the format and 22 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3000,6 +3027,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `AttestationReferrer` | `AttestationReferrer` | Quader's receipt attestation stored among an artifact's referrers on the format's own wire | R-SIG-054 |
 | `DeprecationFinder` | `Deprecations` | the stored versions that are deprecated, for the package list's filter | R-API-085, [ADR-286](../decisions.md#adr-286--deprecation-is-one-state-of-the-format-contract-set-through-one-management-operation-and-decided-by-the-format) |
 | `Deprecator` | `Deprecator` | a deprecation set and cleared in a local repository through the format's protocol | R-API-085, ADR-286 |
+| `Yanker` | `Yanker` | a version yanked, its reason changed and unyanked in a local repository; the view reads `ViewData.Yanked` | R-API-085, [Q-ARCH-1178](#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) |
 | `VersionLiner` | `VersionLine` | a version's major, minor and line for the cleanup rules; a format without it answers `NoVersionLine` | R-STOR-038, [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules) |
 | `CleanupProtector` | `CleanupProtector` | the versions a cleanup rule never removes, each with a `Protection` (`ProtectedDistTag`, `ProtectedSuiteNewest`) | R-STOR-038, ADR-331 |
 | `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
@@ -3690,7 +3718,8 @@ Acceptance criteria:
   change case), a `Volatile` search that answers with them passes (Q-ARCH-258).
 - A test format whose tag-changing `Admin` route updates package rows without incrementing
   `rev_seq` fails kit check 9; so does one whose `LocalDocument` answers the revision 0, and one whose `OnItemsRemoved`
-  claims the package, which a removal without a request cannot (`TestR_ARCH_010_Defects`). A fixture that exempts a
+  claims the package, which a removal without a request cannot (`TestR_ARCH_010_Defects`); so does one whose yank raises no revision
+  (`testformat.YankWithoutRevision`, `TestR_API_085_KitCheck9HoldsTheYank`). A fixture that exempts a
   `LocalDocument` that renders a document fails it (`TestR_ARCH_015_Check9HoldsTheExemptionFromLocalDocument`).
 - A unit test compares each per-class format enum in `api/openapi.yaml` with the registry and fails
   on any difference.
@@ -15292,10 +15321,10 @@ block and table; [formats/generic.md](formats/generic.md) R-GENERIC-021.
 ### Q-ARCH-1178 · The format contract gains a yank and artifacts named by their document
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
-`DocumentNamedArtifacts` is built (PY-P1: `formats.DocumentNamedArtifacts`, `RemoteCaps.DocumentNamed`, `proxy.DocumentNamedArtifacts`,
-R-ARCH-008's row); `Yanker` is not built (package PY-P2 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)), which adds its row in the
-change that builds it, since `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the tables to
-`CapabilitiesOf` [V].
+**Built**: `DocumentNamedArtifacts` (PY-P1: `formats.DocumentNamedArtifacts`, `RemoteCaps.DocumentNamed`, `proxy.DocumentNamedArtifacts`)
+and `Yanker` (PY-P2: `formats.Yanker`, `Capabilities.Yanker`, `ViewData.Yanked`, the operation of [api-and-ui.md](api-and-ui.md)
+R-API-085), each with its row in R-ARCH-008's tables, which `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads`
+holds to `CapabilitiesOf`. Kit check 9 yanks the fixture's version of a format that yanks.
 
 Context: PyPI (block B's F2) needs two behaviours no format has: a version yanked through the management API
 ([api-and-ui.md](api-and-ui.md) R-API-085, Q-UI-2016), and a remote artifact whose upstream address only its package's document names

@@ -790,8 +790,8 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		DebKeys: a.debKeyStore(), TerraformKeys: a.terraformKeyStore(), TerraformDocs: a.terraformDocStore(), OllamaRemoteKeys: a.ollamaKeyStore(), Ansible: a.ansibleStore(), AnsibleDocsReads: a.ansibleDocsMetrics(), DebContents: a.debContentsStore(), Reindexers: a.reindexers(),
 		// A signature posted through a virtual Ansible Galaxy repository is decided by the format as a publish through it (R-SIG-031).
 		AnsibleHost: func() formats.Host { return part[managementHostArea](a.parts).host },
-		// The deprecation of a version or a package, written by its format through the format host (R-API-085).
-		Deprecation: v1.DeprecationServices{Host: func() formats.Host { return part[managementHostArea](a.parts).host }},
+		// The deprecation of a version or a package and the yank of a version, written by its format through the format host (R-API-085).
+		PackageState: v1.PackageStateServices{Host: func() formats.Host { return part[managementHostArea](a.parts).host }},
 		// The banner and the read-only maintenance mode (R-OPS-024, R-OPS-025).
 		SystemState: part[infra](a.parts).sys,
 		// The deletion pause, seen and ended on Settings › Storage (R-HA-025, wire_deletions.go).

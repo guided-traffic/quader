@@ -392,7 +392,7 @@ Acceptance criteria:
 ### R-PYPI-012 · Deleting, and yanking a version
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-3; the platform's state and act PY-P2 and PY-P3).
+Status: **Not built** (package PY-3). The platform's state and operation are built (PY-P2, R-API-085); its mark and act are PY-P3.
 
 - **Delete** is the platform's: a file, a version (all its files) or a project, by a holder of `delete`, through the items API, the
   package API or the screens (R-STOR-018); each leaves the tombstones of R-PYPI-010 and takes the companions (R-PYPI-008).
@@ -716,9 +716,8 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: Q-REPO-552, R-REPO-043's paragraph of artifacts named by their document and the preset's row in R-REPO-062's table
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1178 ([architecture.md](../architecture.md)); Q-UI-2016, Q-UI-2017
 and R-API-085's paragraph of yanked versions ([api-and-ui.md](../api-and-ui.md)); ADR-416 ([decisions.md](../../decisions.md)); the
-page's rows in [spec/README.md](../README.md). Made by the packages that build F2 (the plan's checklist): R-ARCH-008's two rows, one by
-PY-P1 and one by PY-P2, as `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the tables to the code;
-R-ARCH-005's route row and R-API-079's row (PY-2); R-SIG-002's and R-SIG-044's rows and R-MAL-016's row (PY-3); R-REPO-065's probe row,
+page's rows in [spec/README.md](../README.md). Made by the packages that build F2 (the plan's checklist): R-ARCH-008's two rows (PY-P1
+and PY-P2, made); R-ARCH-005's route row and R-API-079's row (PY-2); R-SIG-002's and R-SIG-044's rows and R-MAL-016's row (PY-3); R-REPO-065's probe row,
 R-REPO-066's preset repository and R-OPS-049's row (PY-4); R-VULN-056's product list (PY-6).
 
 ## Deferred

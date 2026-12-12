@@ -40,6 +40,7 @@ var ifMatchExempt = map[string]string{
 	// R-API-085: a deprecation is one state of one version or package; a repeat changes nothing and the last write wins, as npm
 	// deprecate's write of the same message does.
 	"setPackageDeprecation": "sets one state of one version or package; the last write wins and a repeat changes nothing (R-API-085)",
+	"setPackageYank":        "sets one state of one version; the last write wins and a repeat changes nothing (R-API-085)",
 	// R-BAS-134: allowing a project for a Bastion binds one pair; a repeat changes nothing.
 	"allowBastionProject": "binds one pair (R-API-012, R-BAS-134)",
 	// R-AUTH-039: SCIM is a protocol of its own; it advertises ETag as unsupported (RFC 7644 section 3.14) and the identity provider

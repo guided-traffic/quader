@@ -401,6 +401,9 @@ type Capabilities struct {
 	// Deprecator sets and clears a deprecation in a local repository (R-API-085); nil for a format whose protocol carries none
 	// that Quader sets.
 	Deprecator Deprecator
+	// Yanker yanks and unyanks a version in a local repository (R-API-085, Q-ARCH-1178); nil for a format whose versions are never
+	// yanked.
+	Yanker Yanker
 	// VersionLine reads a version's major, minor and line for the cleanup rules (R-STOR-038, ADR-331); nil for a format whose versions
 	// have no reliable major and minor order, which refuses the two conditions over it with [NoVersionLine].
 	VersionLine VersionLiner
@@ -473,6 +476,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if dp, ok := f.(Deprecator); ok {
 		c.Deprecator = dp
+	}
+	if yk, ok := f.(Yanker); ok {
+		c.Yanker = yk
 	}
 	if vl, ok := f.(VersionLiner); ok {
 		c.VersionLine = vl

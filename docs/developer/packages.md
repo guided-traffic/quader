@@ -283,6 +283,8 @@ and a version's details carry it at no read of their own. The filter `deprecated
 (`Adapter.Deprecated`, the bridge of `formats.DeprecationFinder`, bounded as a search is) and `PackageViewList` keeps a package whose latest
 visible version is among them, picked by an aggregate that runs only with the filter. The write is not the view's: the management operation
 ([deprecation_api.go](../../internal/api/v1/deprecation_api.go)) builds a request of the format and hands it to `formats.Deprecator`.
+A yank (`Data.Yanked`) is read the same way, on the version list's pages and a version's details, and written through `formats.Yanker`
+([yank_api.go](../../internal/api/v1/yank_api.go)); both operations share `localPackageRequest`.
 
 Two facts that are easy to get wrong: a Go `nil` slice reaches the driver as `NULL`, and `x = ANY(NULL)` under a `NOT` drops every row, so `keys` and `ids` in
 [service.go](../../internal/packages/view/service.go) turn them into empty arrays; and `ReadAll` is only returned when nothing narrows (no pattern in the

@@ -58,6 +58,7 @@ formats.Capabilities: field ViewLatest ViewLatestNamer
 formats.Capabilities: field ViewRanker ViewRanker
 formats.Capabilities: field ViewSizer ViewSizer
 formats.Capabilities: field Vulnerability VulnerabilityAdapter
+formats.Capabilities: field Yanker Yanker
 formats.Catalogue: embedded VersionProber
 formats.Catalogue: embedded discover.Catalogue
 formats.CatalogueDeclaration: field Levels []string
@@ -745,6 +746,7 @@ formats.ViewData: field ReadmeFile string
 formats.ViewData: field ReadmeHTML bool
 formats.ViewData: field Unlisted bool
 formats.ViewData: field WikiMetadata []string
+formats.ViewData: field Yanked *Yank
 formats.ViewEmbedder: method ViewEmbedded(context.Context, DataPorts, ViewVersion, string) ([]byte, bool, error)
 formats.ViewFields: method Has(ViewFields) bool
 formats.ViewFields: type uint8
@@ -783,6 +785,11 @@ formats.VulnerabilityData: method Page(context.Context, string, func(context.Con
 formats.VulnerabilityData: method PageKey(context.Context, string, ID, qname.Repo) (string, error)
 formats.VulnerabilityData: method RefuseImage(context.Context, *Request, RepoRef, string, [32]byte) error
 formats.VulnerabilityData: method State(string) advisory.DataState
+formats.Yank: field Reason string
+formats.YankChange: field Package string
+formats.YankChange: field Version string
+formats.YankChange: field Yank *Yank
+formats.Yanker: method Yank(context.Context, *Request, YankChange) (*Yank, bool, error)
 formats.AttestNoneFor: func([]AttestationItem) []AttestationSubject
 formats.CapabilitiesFor: func(ID) Capabilities
 formats.CapabilitiesOf: func(Format) Capabilities
@@ -889,6 +896,7 @@ formats.MaxDeprecationMessage: value = 1024
 formats.MaxDownloadGrantTTL: value = 24 * time.Hour
 formats.MaxProbeFiles: value = 1000
 formats.MaxSignatureRaw: value = 256 << 10
+formats.MaxYankReason: value = 512
 formats.Merge: value = (repeated, place 1 of its group)
 formats.Metadata: value = (repeated, place 1 of its group)
 formats.NoSignatureVerdicts: value SignatureVerdicts = noVerdicts{}

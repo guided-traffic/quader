@@ -350,9 +350,9 @@ type Options struct {
 	DebContents DebContentsStore
 	// Reindexers are the formats with a job-built index by format ID (reindex.go); a format not listed answers the reindex with 405.
 	Reindexers map[string]Reindexer
-	// Deprecation holds what the deprecation of a version or a package needs (deprecation_api.go, R-API-085); without its host the
-	// operation answers 503.
-	Deprecation DeprecationServices
+	// PackageState holds what the deprecation of a version or a package and the yank of a version need (deprecation_api.go,
+	// yank_api.go, R-API-085); without its host the operations answer 503.
+	PackageState PackageStateServices
 	// <<< T-17 deb
 
 	// >>> upstream
