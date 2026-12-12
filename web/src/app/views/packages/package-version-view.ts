@@ -38,7 +38,7 @@ import { clamavInstallNote, versionCommandFacts, withoutBlocked } from './versio
 import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
 import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/packages/package-links';
 import { ImageDetails } from './image-details';
-import { ImagePart, chartOf, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
+import { ChartDependency, ImagePart, chartImages, chartOf, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
 import { CodeWindow } from '../../shared/code/code-window';
 import { PackageReadmeView } from './package-readme';
 import { distTagsOf } from './package-versions-model';
@@ -167,9 +167,26 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   huggingface: false,
   ollama: false,
   pypi: true,
-  // A chart's dependencies are not read for the screens yet (formats/helm.md R-HELM-021).
-  helm: false,
+  // A chart's dependency names a chart of a chart repository, unless it is at an oci:// address or in a folder (formats/helm.md R-HELM-022).
+  helm: true,
 };
+/** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
+const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
+
+/**
+ * A chart's dependency in the one block of dependencies (R-UI-221): its name, a link where it names a chart of a chart repository that a
+ * repository holding the version holds, then its range, its repository, the alias its templates use and the value that switches it on.
+ */
+function chartDependency(d: ChartDependency): { name: string; written: string; qualifiers: string } {
+  const qualifiers = [
+    d.range,
+    d.repository,
+    d.alias !== '' ? $localize`:@@pkg.chart.dep.alias:as ${d.alias}:alias:` : '',
+    d.condition !== '' ? $localize`:@@pkg.chart.dep.condition:when ${d.condition}:condition:` : '',
+  ].filter((q) => q !== '');
+  return { name: d.chartRepository ? d.name : '', written: d.name, qualifiers: qualifiers.join(' · ') };
+}
+
 /** How many dependencies of a version the read asks about; a name past the bound stays text. */
 const MAX_DEPENDENCY_LOOKUPS = 60;
 /** How many of the newest versions the switch in the head lists before its link to all of them (Q-UI-1243). */
@@ -599,12 +616,9 @@ export class PackageVersionView {
         return debRelations(m);
       case 'pypi':
         return pypiDependencies(m);
-      case 'oci': {
-        const deps = this.chart()?.dependencies ?? [];
-        const entries = deps.map((d) => ({
-          alternatives: [{ name: d.name, written: d.name, qualifiers: d.repository === '' ? d.range : `${d.range} · ${d.repository}` }],
-          mark: null,
-        }));
+      case 'oci':
+      case 'helm': {
+        const entries = (this.chart()?.dependencies ?? []).map((d) => ({ alternatives: [chartDependency(d)], mark: null }));
         return entries.length > 0 ? [{ label: null, entries, text: null }] : [];
       }
       case 'generic':
@@ -612,7 +626,6 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
-      case 'helm':
         return [];
       default:
         unnamedFormat(f);
@@ -753,14 +766,25 @@ export class PackageVersionView {
   /** The package list filtered by the source package: the binaries of one source (R-DEB-038, Q-DEB-142). */
   protected readonly sourceLink = computed(() => ['/projects', this.project(), 'packages']);
   protected readonly copyrightHeading = $localize`:@@pkg.meta.deb-copyright-file:Copyright file`;
-  /** A Helm chart's facts (R-OCI-042); null for anything else. */
-  protected readonly chart = computed(() => (this.format() === 'oci' ? chartOf(this.metadata()) : null));
+  /** A Helm chart's facts, the same blocks whichever format stores it (R-OCI-042, formats/helm.md R-HELM-021); null for anything else. */
+  protected readonly chart = computed(() => (CHART_FORMATS.has(this.format()) ? chartOf(this.metadata()) : null));
   /** Why a chart's facts and values are held (R-OCI-040): a download of its files would not be served to this reader now. */
   protected readonly chartHeld = computed(() =>
-    this.format() === 'oci' && this.metadata()['kind'] === 'helm-chart' && !this.chart() ? heldReason(this.metadata()) : null,
+    CHART_FORMATS.has(this.format()) && this.metadata()['kind'] === 'helm-chart' && !this.chart() ? heldReason(this.metadata()) : null,
   );
   /** A Helm chart's values.yaml (R-OCI-042). */
-  protected readonly chartValues = computed(() => (this.format() === 'oci' ? chartValues(this.metadata()) : null));
+  protected readonly chartValues = computed(() => (CHART_FORMATS.has(this.format()) ? chartValues(this.metadata()) : null));
+  /** The images a Helm repository's chart names, as text (formats/helm.md R-HELM-021, R-HELM-022). */
+  protected readonly chartImages = computed(() => (this.format() === 'helm' ? chartImages(this.metadata()) : null));
+  /**
+   * A Helm repository's chart version and its provenance file (formats/helm.md R-HELM-021, R-HELM-023): whether one is stored beside the
+   * archive, and the signature's state where the installation checks it. Null for every other format.
+   */
+  protected readonly provenance = computed(() => {
+    const d = this.detail();
+    if (!d || d.format !== 'helm') return null;
+    return { stored: d.files.some((f) => f.path.endsWith('.prov')), state: this.signatureBadged() };
+  });
   protected readonly copyValues = $localize`:@@pkg.chart.copy-values:Copy values.yaml`;
   /** The version's deprecation, its own or its package's (R-API-085): the banner says it, with NuGet's reasons and alternate package. */
   protected readonly deprecated = computed<PackageDeprecation | null>(() => this.detail()?.deprecation ?? null);

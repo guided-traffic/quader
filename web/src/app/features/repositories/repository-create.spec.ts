@@ -8,6 +8,7 @@ import {
   DEB_FORMAT,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
+  HELM_FORMAT,
   NUGET_FORMAT,
   OCI_FORMAT,
   PACKAGE_FORMAT,
@@ -364,6 +365,34 @@ describe('The creation form of a repository', () => {
     expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['PyPI', 'true']]);
     expect($(r, '#f-remote-url').value).toBe('https://pypi.org/simple/');
     await expectAccessible(r.root);
+  });
+
+  it('R-HELM-021 a Helm repository is titled after its format, points to OCI for oci:// charts, and offers the four chart repositories', async () => {
+    const r = await openForm('helm', { formats: [GENERIC_FORMAT, OCI_FORMAT, HELM_FORMAT] });
+    stayOnPage();
+    expect(text($(r, 'h1'))).toBe('New Helm repository');
+    // One line under the title (Q-UI-2031), its link to New OCI repository in the same project.
+    const pointer = $(r, '.oci-pointer');
+    expect(text(pointer)).toBe('For charts at an oci:// address, create an OCI repository.');
+    expect(pointer.querySelector('a')!.getAttribute('href')).toBe('/projects/web/repositories/new/oci');
+    await chooseClass(r, 'remote');
+    const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
+    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['Prometheus Community', 'true'],
+      ['Jetstack (cert-manager)', 'false'],
+      ['Argo', 'false'],
+      ['Grafana', 'false'],
+    ]);
+    expect($(r, '#f-remote-url').value).toBe('https://prometheus-community.github.io/helm-charts/');
+    presets[1]!.click();
+    await settle(r.fixture);
+    expect($(r, '#f-remote-url').value).toBe('https://charts.jetstack.io/');
+    await expectAccessible(r.root);
+  });
+
+  it('R-HELM-021 the line that points to OCI stands on Helm\'s form alone', async () => {
+    const r = await openForm('pypi', { formats: [GENERIC_FORMAT, PYPI_FORMAT] });
+    expect(r.root.querySelector('.oci-pointer')).toBeNull();
   });
 
   it('R-GENERIC-031 a generic remote offers GitHub releases in the field, and a create that changes nothing sends no remote member', async () => {

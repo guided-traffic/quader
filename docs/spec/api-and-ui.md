@@ -38907,8 +38907,10 @@ the file's path (R-CUR-011).
 
 ### Q-UI-2030 · A Helm chart's version page shows the same chart blocks, whichever format stores it
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package HELM-8 of [helm-plan.md](../projektplan/plans/helm-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(HELM-8): `chartOf` and `chartImages` of [image-facts.ts](../../web/src/app/views/packages/image-facts.ts), `CHART_FORMATS` of
+[package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts); web unit `chart-facts.spec.ts`; the renders
+`package-version-helm*`.
 
 Context: an OCI repository's chart shows the blocks **Chart**, **Maintainers**, the dependencies, the README and **Values**
 ([formats/oci.md](formats/oci.md) R-OCI-042; `chartOf` of `web/src/app/views/packages/image-facts.ts`, `package-version-view.html`) [V].
@@ -38924,8 +38926,10 @@ A chart in a Helm repository has the same `Chart.yaml`, README and values ([form
 
 ### Q-UI-2031 · New Helm repository points to the OCI repository for charts at an `oci://` address
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package HELM-8).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(HELM-8): `ociLink` of [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts) and its line in
+[repository-create.html](../../web/src/app/features/repositories/repository-create.html); web unit `repository-create.spec.ts`; the renders
+`new-helm-*`.
 
 Context: Helm's charts come in two flavors that two formats serve ([formats/helm.md](formats/helm.md) R-HELM-001): a chart repository
 (`helm repo add`) is a Helm repository, a chart pushed with `helm push` is an OCI repository's. A person who asks for "a Helm repository"
@@ -38938,6 +38942,39 @@ may mean either.
 | (c) Nothing | Simplest | A user who pushes with `helm push` creates a repository that cannot take it |
 
 **Choice:** (a). **Applied in the spec:** [formats/helm.md](formats/helm.md) R-HELM-014, R-HELM-021.
+
+### Q-UI-2060 · Deprecating a Helm chart version takes no message
+
+Status: **Decided by the development agent** on 2026-12-12 (HELM-8) — selected from the options below; it stands until the owner objects.
+Built: the flag `helm` of [deprecation-dialog.ts](../../web/src/app/features/packages/deprecation-dialog.ts); web unit `deprecation-dialog.spec.ts`.
+
+Context: Helm's deprecation is the flag `deprecated` its index carries; the server refuses a message ([formats/helm.md](formats/helm.md)
+Q-HELM-32, R-HELM-012) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The dialog shows what the flag does and no message field; it sends the version alone (chosen) | A field the server refuses is never offered | Helm's dialog differs from npm's and Ansible's |
+| (b) A message field that Quader keeps for its pages, as Ansible's | One dialog | A store and a column Q-HELM-32 declined |
+| (c) The field, sent and refused | No code | A refusal for every message a person types |
+
+**Choice:** (a). **Applied in the spec:** [formats/helm.md](formats/helm.md) R-HELM-021.
+
+### Q-UI-2061 · A chart's dependency links to its package only when it comes from a chart repository
+
+Status: **Decided by the development agent** on 2026-12-12 (HELM-8) — selected from the options below; it stands until the owner objects.
+Built: `chartRepository` of [image-facts.ts](../../web/src/app/views/packages/image-facts.ts), `chartDependency` of
+[package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts); web unit `chart-facts.spec.ts`.
+
+Context: a dependency of `Chart.yaml` names a chart repository's URL, an `oci://` address or a `file://` folder. The version's page links a
+dependency to the package of that name the reader may see (R-API-086).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A dependency at an `oci://` address or a `file://` folder stands as text with its qualifiers; one of a chart repository links by name (chosen) | No link to a Helm chart of the same name that is not the dependency | A chart pushed to an OCI repository is not linked |
+| (b) Every dependency links by name | Simplest | A `file://` subchart links to whatever chart has its name |
+| (c) No dependency links | Nothing wrong | The plain path loses the step to the dependency |
+
+**Choice:** (a). **Applied in the spec:** [formats/helm.md](formats/helm.md) R-HELM-021.
 
 ### Q-UI-2057 · A table of versions with the column Repositories keeps 8 px each side
 

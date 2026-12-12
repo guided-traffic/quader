@@ -84,7 +84,7 @@ func asJSON(t *testing.T, v any) map[string]any {
 }
 
 // TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart: a version's summary carries the description and the keywords of its
-// Chart.yaml; its details the kind helm-chart, the chart in the field names an OCI chart's configuration has, the archive's digest, the
+// Chart.yaml; its details the kind helm-chart, the chart in the field names an OCI chart's configuration has, the archive's digest and size, the
 // licence and the images of the annotations, the links; its facts the values and the README read from the stored archive, as content of
 // the archive's path (R-HELM-021, R-HELM-022, Q-HELM-31). Find reads the description and the keywords. An archive of about 700 bytes;
 // milliseconds.
@@ -100,8 +100,10 @@ func TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart(t *testing.T) {
 	}
 	d := viewOf(t, h, "gateway", "1.4.0", formats.ViewSummary|formats.ViewDetails|formats.ViewFacts|formats.ViewReadme)
 	md := asJSON(t, d.Metadata)
-	if md["kind"] != kindChart || !strings.HasPrefix(md["digest"].(string), "sha256:") || md["homepage"] != "https://example.com/gateway" ||
-		md["repositoryUrl"] != "https://git.example.com/gateway" || !slices.Equal(d.Licenses, []string{"Apache-2.0"}) {
+	size, _ := md["size"].(float64)
+	if md["kind"] != kindChart || !strings.HasPrefix(md["digest"].(string), "sha256:") || size < 100 ||
+		md["homepage"] != "https://example.com/gateway" || md["repositoryUrl"] != "https://git.example.com/gateway" ||
+		!slices.Equal(d.Licenses, []string{"Apache-2.0"}) {
 		t.Fatalf("details %v, licences %v", md, d.Licenses)
 	}
 	c := md["chart"].(map[string]any)

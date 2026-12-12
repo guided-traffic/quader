@@ -48,6 +48,7 @@ import {
   unlistedFiles,
   terraformModule,
   terraformProvider,
+  tarGz,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
 import { linkedFile, linkedFilePage, shareByLink, shareFromRow } from './file-links';
@@ -104,6 +105,7 @@ import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, ro
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { pypiProject, pypiRepos } from './pypi';
+import { helmChart, helmRepos, helmSigned } from './helm';
 import {
   capacityConnections,
   capacityGuard,
@@ -611,6 +613,39 @@ async function* npmUpload(page: Page): AsyncGenerator<string> {
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('quader-error-notice')).toBeVisible();
   yield 'refused';
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload chart on a local Helm repository (formats/helm.md R-HELM-011): the page with the act in the toolbar of its charts, the dialog
+ * with an archive and its provenance file chosen, and the result (the walk answers the deploys, so the seed's repository stays as it is).
+ */
+async function* helmUpload(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions button');
+  if ((await act.count()) === 0) return;
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-helm-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  const archive = 'gateway-1.5.0.tgz';
+  await dialog.locator('input[type=file]').setInputFiles([
+    { name: archive, mimeType: 'application/gzip', buffer: tarGz([['gateway/Chart.yaml', Buffer.from('apiVersion: v2\nname: gateway\nversion: 1.5.0\n')]]) },
+    { name: `${archive}.prov`, mimeType: 'application/pgp-signature', buffer: Buffer.alloc(556, 1) },
+  ]);
+  yield 'upload';
+  const deploy = `**/files/${otherProject}/${helmRepos.local}/**`;
+  const path = `charts/${helmChart.name}/${archive}`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${helmRepos.local}/content/${path}`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="helm-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
   await page.keyboard.press('Escape');
 }
 
@@ -2589,6 +2624,11 @@ const terraformCreate: Screen[] = [
   { id: 'new-pypi-local', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-pypi-remote', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: pypiRemoteForm, de: true },
   { id: 'new-pypi-virtual', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: createForm('Virtual') },
+  // A Helm repository (formats/helm.md R-HELM-021): the line to OCI under the title (Q-UI-2031); a remote offers the four chart
+  // repositories, Prometheus Community in the field, and the connection test's hint for an address that holds no index.yaml.
+  { id: 'new-helm-local', path: `/ui/projects/${mainProject}/repositories/new/helm`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-helm-remote', path: `/ui/projects/${mainProject}/repositories/new/helm`, kinds: ['power'], walk: helmRemoteForm, de: true },
+  { id: 'new-helm-virtual', path: `/ui/projects/${mainProject}/repositories/new/helm`, kinds: ['power'], walk: createForm('Virtual') },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -2674,6 +2714,39 @@ async function* pypiRemoteForm(page: Page): AsyncGenerator<string> {
     hint: {
       code: 'pypi_simple_index_expected',
       message: 'https://pypi.org/ answered, but not with a simple index; index URLs usually end in /simple/ (try https://pypi.org/simple/).',
+    },
+  });
+  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
+  yield 'test-hint';
+  await page.unroute('**/upstream-tests');
+}
+
+/**
+ * A new Helm remote (formats/helm.md R-HELM-014, R-HELM-021): Prometheus Community pressed with its URL in the field; then an address that
+ * holds no index.yaml typed, whose test answers `answered` with the format's hint (answered by the route, so no chart repository is
+ * contacted).
+ */
+async function* helmRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://prometheus-community.github.io/helm-charts/');
+  yield 'presets';
+  await page.locator('#f-remote-url').fill('https://cert-manager.io/docs/');
+  const body = testAnswer({
+    verdict: 'answered',
+    probeUrl: 'https://cert-manager.io/docs/index.yaml',
+    credential: 'none',
+    httpStatus: 404,
+    authenticated: null,
+    durationMs: 88,
+    tls: { peerSubject: 'CN=cert-manager.io', notAfter: '2027-03-01T00:00:00Z' },
+    hint: {
+      code: 'helm_index_expected',
+      message:
+        "https://cert-manager.io/docs/index.yaml is no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo add takes it.",
     },
   });
   await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
@@ -4646,6 +4719,8 @@ export const screens: readonly Screen[] = [
     expected: [{ match: /^PUT \/files\/[^ ]+ answered 409$/, why: 'the refusal the walk shows' }],
     de: true,
   },
+  // Helm's Upload chart (formats/helm.md R-HELM-011): an archive and its provenance file, the deploys answered by the walk.
+  { id: 'repository-helm-upload', path: `${O}/repositories/${helmRepos.local}`, kinds: ['power'], walk: helmUpload, de: true },
   // Debian's Upload package (R-DEB-006, Q-DEB-152): the real upload with the upload token, of a version the seed holds there already.
   { id: 'repository-deb-upload', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: debUpload, de: true },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
@@ -4806,6 +4881,15 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-pypi-readme', path: `${ver(O, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
   { id: 'package-version-pypi-cached-readme', path: `${ver(P, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
   { id: 'package-pypi-versions', path: pkg(O, pypiProject), kinds: ['plain'], de: true, tables: versionList },
+  // A Helm chart's version (formats/helm.md R-HELM-021, helm.ts): the README first, the chart's facts, maintainers, three dependencies,
+  // two images and the provenance block in the details, its values; the deprecated version with its banner; the signed fixture with its
+  // provenance file; the versions with the deprecated one marked.
+  { id: 'package-version-helm', path: ver(O, helmChart, helmChart.version), kinds: ['plain'], de: true },
+  { id: 'package-version-helm-details', path: `${ver(O, helmChart, helmChart.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-helm-values', path: `${ver(O, helmChart, helmChart.version)}?tab=values`, kinds: ['plain'] },
+  { id: 'package-version-helm-deprecated', path: ver(O, helmChart, helmChart.deprecated), kinds: ['plain', 'power'], de: true },
+  { id: 'package-version-helm-signed', path: `${ver(O, helmSigned, helmSigned.version)}?tab=details`, kinds: ['plain'] },
+  { id: 'package-helm-versions', path: pkg(O, helmChart), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
@@ -5294,6 +5378,11 @@ export const screens: readonly Screen[] = [
   { id: 'setup-pypi-remote', path: `${P}/repositories/${pypiRepos.cache}/setup`, kinds: ['power'] },
   // uv on the public local repository: the publish snippet sets the index's credential, which the configure snippet leaves out (R-PYPI-020).
   { id: 'setup-pypi-uv', path: `${O}/repositories/${pypiRepos.local}/setup?client=uv`, kinds: ['power'], de: true },
+  // Helm (formats/helm.md R-HELM-020): helm repo add with the token on standard input, the install, and the upload by curl; the push
+  // plugin's install and its upload; a remote's snippets without a publish.
+  { id: 'setup-helm-local', path: `${O}/repositories/${helmRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-helm-push', path: `${O}/repositories/${helmRepos.local}/setup?client=helm-push`, kinds: ['power'], de: true },
+  { id: 'setup-helm-remote', path: `${P}/repositories/${helmRepos.cache}/setup`, kinds: ['power'] },
   { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
   { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).

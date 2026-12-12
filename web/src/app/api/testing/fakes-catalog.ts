@@ -620,6 +620,45 @@ export const PYPI_FORMAT: FormatDescriptor = {
   signatureKinds: [],
 };
 
+/** Helm's four well-known chart repositories (formats/helm.md R-HELM-014), Prometheus Community the default. */
+export const HELM_PRESETS: readonly UpstreamPreset[] = [
+  {
+    id: 'prometheus-community',
+    displayName: 'Prometheus Community',
+    url: 'https://prometheus-community.github.io/helm-charts/',
+    extraHosts: [{ pattern: 'github.com', sendCredentials: false }],
+    default: true,
+  },
+  { id: 'jetstack', displayName: 'Jetstack (cert-manager)', url: 'https://charts.jetstack.io/', extraHosts: [], default: false },
+  { id: 'argo', displayName: 'Argo', url: 'https://argoproj.github.io/argo-helm/', extraHosts: [], default: false },
+  {
+    id: 'grafana',
+    displayName: 'Grafana',
+    url: 'https://grafana.github.io/helm-charts/',
+    extraHosts: [{ pattern: 'github.com', sendCredentials: false }],
+    default: false,
+  },
+];
+
+/** Helm as the catalog lists it: the three classes, Helm and its push plugin, the mirror and the provenance file (R-HELM-001, R-HELM-020). */
+export const HELM_FORMAT: FormatDescriptor = {
+  ...PACKAGE_FORMAT,
+  name: 'helm',
+  displayName: 'Helm',
+  namespaces: null,
+  clients: [
+    { id: 'helm', displayName: 'Helm' },
+    { id: 'helm-push', displayName: 'Helm push plugin (helm cm-push)' },
+  ],
+  protocolBasePath: '/api/helm/{project}/{key}/',
+  upstreamPresets: [...HELM_PRESETS],
+  yanks: false,
+  mirror: true,
+  settingsSchema: null,
+  wiki: false,
+  signatureKinds: [{ name: 'provenance file', role: 'publisher' }],
+};
+
 /** A repository of the fake: the project is writable so that a test can move one. */
 export type FakeRepository = { -readonly [K in keyof Repository]: Repository[K] };
 

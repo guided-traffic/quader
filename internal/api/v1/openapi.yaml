@@ -14601,6 +14601,9 @@ paths:
         other path answers `400 npm_deploy_path`, after the body when the tarball names the canonical path (member `canonicalPath`).
         The version gets the dist-tag of `distTag`, `latest` without it, under npm's latest guard, whose `npm-notice` header the answer
         carries; a virtual npm repository routes the deploy to its deployment target.
+        A Helm repository takes a chart archive at `charts/<name>/<name>-<version>.tgz` of its `Chart.yaml`, and a provenance file
+        beside a held archive, as an upload with its checks (formats/helm.md R-HELM-011); any other path answers `400 invalid_chart`
+        after the body, naming the canonical path in the member `canonicalPath`.
         `If-None-Match: *` makes the deploy create-only (`412` when the path exists). A trailing
         slash with an empty body creates an explicit folder and its missing parents (`201`, `200` for
         an existing folder). A path names a file or a folder, never both (`409 path_conflict`). The
@@ -42112,6 +42115,8 @@ components:
             `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
             `pypi_simple_index_expected`: no simple index's project list answered (a site's page, or JSON without `projects`); an index
             URL usually ends in `/simple/`.
+            `helm_index_expected`: `index.yaml` below the address answered `404` or a web page; a chart repository's URL is the folder of
+            its `index.yaml`. `helm_index_unreadable`: it answered, but neither YAML nor JSON of an index (formats/helm.md R-HELM-014).
           required: [code, message]
           properties:
             code:
@@ -42123,6 +42128,8 @@ components:
                 - npm_registry_expected
                 - oci_registry_expected
                 - pypi_simple_index_expected
+                - helm_index_expected
+                - helm_index_unreadable
             message:
               type: string
         error:
@@ -51657,14 +51664,15 @@ components:
           description: The deepest hit the upstream's search reaches; null when it says nothing.
         searchHint:
           type: [string, "null"]
-          enum: [dockerHub, dockerHubUnavailable, quay, ghcr, gitlab, ociRegistry, npmRegistry, npmNoSearch, nugetSearch, nugetNoSearch, galaxy, galaxyNoSearch, aptIndex, huggingFace, noSearch, null]
+          enum: [dockerHub, dockerHubUnavailable, quay, ghcr, gitlab, ociRegistry, npmRegistry, npmNoSearch, nugetSearch, nugetNoSearch, galaxy, galaxyNoSearch, aptIndex, huggingFace, helmIndex, noSearch, null]
           description: |
             The code of the sentence the screen shows under the search field, in its own language (Q-CUR-166): what a person can type
             and find where the upstream or Quader's index searches, or why there is no search and what to enter instead. `dockerHub`,
             `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
             `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
             `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-            Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+            Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
+            (formats/helm.md R-HELM-014); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
         levels:
           type: array
           items:

@@ -26,7 +26,7 @@ export interface ClientChoice {
  * offers Terraform and OpenTofu (formats/terraform.md R-TF-001). Hugging Face offers hf with the Python library huggingface_hub it is
  * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013). Ollama offers its own CLI, which pulls
  * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001). PyPI offers pip with Twine, uv and Poetry
- * (formats/pypi.md R-PYPI-020).
+ * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -72,8 +72,11 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'uv', label: 'uv', tab: 'uv' },
     { id: 'poetry', label: 'Poetry', tab: 'Poetry' },
   ],
-  // The server names no client of Helm yet: helm and its push plugin come with their setup (formats/helm.md R-HELM-019, R-HELM-020).
-  helm: [],
+  // Helm reads and packages, its push plugin uploads; curl's upload is a publish snippet of Helm's (formats/helm.md R-HELM-020).
+  helm: [
+    { id: 'helm', label: 'Helm', tab: 'Helm' },
+    { id: 'helm-push', label: $localize`:@@setup.client.helm-push:Helm push plugin (helm cm-push)`, tab: 'cm-push' },
+  ],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -244,7 +247,21 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'pip.install':
     case 'uv.install':
     case 'poetry.install':
+    case 'helm-push.install':
       return text(null);
+    // Helm's chart repository (formats/helm.md R-HELM-020, Q-HELM-24): one URL to add, the token on standard input, never on a command line.
+    case 'helm.configure.repo':
+      return text($localize`:@@setup.caption.helm-repo-add:Adds this repository to Helm under the name \`quader\`.`);
+    case 'helm.publish.package':
+      return text($localize`:@@setup.caption.helm-package:Writes the chart's archive, named by the name and version of its \`Chart.yaml\`.`);
+    case 'helm.publish.curl':
+      return text($localize`:@@setup.caption.helm-curl:Uploads the archive, with the token from standard input.`, null, true);
+    case 'helm-push.configure.plugin':
+      return text($localize`:@@setup.caption.helm-push-plugin:Installs the push plugin once on each machine. With Helm 3, leave out \`--verify=false\`.`, null, true);
+    case 'helm-push.configure.repo':
+      return text($localize`:@@setup.caption.helm-push-repo:The plugin uploads to the address and with the token Helm keeps for \`quader\`.`, null, true);
+    case 'helm-push.publish':
+      return text($localize`:@@setup.caption.helm-cm-push:Packages the chart and uploads it with the token Helm keeps for \`quader\`.`);
     // PyPI (formats/pypi.md R-PYPI-020, Q-PYPI-20): the index in each client's file, the token in its store, never in the file.
     case 'pip.configure.pipconf':
       return text($localize`:@@setup.caption.pip-conf:Save as \`pip.conf\` in pip's configuration folder; the guide below names it for each system.`);

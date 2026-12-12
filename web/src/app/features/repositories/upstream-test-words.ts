@@ -116,5 +116,9 @@ export function upstreamTestHintText(code: UpstreamTestHintCode): string {
       return $localize`:@@upstream.test.hint.oci-registry:The address answered with a web page, not as an OCI registry. A registry's address is the host of its API, such as https://registry-1.docker.io/ for Docker Hub.`;
     case 'pypi_simple_index_expected':
       return $localize`:@@upstream.test.hint.pypi-simple-index:The address answered, but not with a simple index. An index's address usually ends in /simple/, such as https://pypi.org/simple/.`;
+    case 'helm_index_expected':
+      return $localize`:@@upstream.test.hint.helm-index-expected:The address holds no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo add takes it, such as https://charts.jetstack.io/.`;
+    case 'helm_index_unreadable':
+      return $localize`:@@upstream.test.hint.helm-index-unreadable:The address answered, but not with a chart repository's index.`;
   }
 }

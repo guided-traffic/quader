@@ -1,0 +1,3 @@
+`helm install my-release quader/<chart>` installs the newest version the index lists; `--version` pins one, as a version's page names it. `helm search repo quader/` lists the charts the client read with its last `helm repo update`.
+
+A chart that depends on one of this repository names its URL, `{{.RegistryURL}}`, as the dependency's `repository`; `helm dependency update` then fetches it and records its digest in `Chart.lock`. A version is never replaced, so a digest a lock holds stays true. A deprecated version is still installed, without a warning unless its own `Chart.yaml` says it is deprecated; its page on Quader carries the mark.

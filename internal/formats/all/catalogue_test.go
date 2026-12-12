@@ -33,9 +33,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"ollama": {built: true},
 		// A lookup by exact name; pypi.org answers no search, and a project name has no levels (R-PYPI-014).
 		"pypi": {built: true},
-		// A lookup by exact name over the rows of the stored index; the search over them is not built yet, a chart name has no levels
-		// (formats/helm.md R-HELM-014).
-		"helm": {built: true},
+		// A lookup by exact name and the search over the rows of the stored index; a chart name has no levels (formats/helm.md R-HELM-014).
+		"helm": {search: "search", built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

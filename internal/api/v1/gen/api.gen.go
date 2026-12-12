@@ -8881,6 +8881,7 @@ const (
 	UpstreamCatalogueSearchHintGalaxyNoSearch       UpstreamCatalogueSearchHint = "galaxyNoSearch"
 	UpstreamCatalogueSearchHintGhcr                 UpstreamCatalogueSearchHint = "ghcr"
 	UpstreamCatalogueSearchHintGitlab               UpstreamCatalogueSearchHint = "gitlab"
+	UpstreamCatalogueSearchHintHelmIndex            UpstreamCatalogueSearchHint = "helmIndex"
 	UpstreamCatalogueSearchHintHuggingFace          UpstreamCatalogueSearchHint = "huggingFace"
 	UpstreamCatalogueSearchHintLessThannil          UpstreamCatalogueSearchHint = "<nil>"
 	UpstreamCatalogueSearchHintNoSearch             UpstreamCatalogueSearchHint = "noSearch"
@@ -8908,6 +8909,8 @@ func (e UpstreamCatalogueSearchHint) Valid() bool {
 	case UpstreamCatalogueSearchHintGhcr:
 		return true
 	case UpstreamCatalogueSearchHintGitlab:
+		return true
+	case UpstreamCatalogueSearchHintHelmIndex:
 		return true
 	case UpstreamCatalogueSearchHintHuggingFace:
 		return true
@@ -9352,6 +9355,8 @@ func (e UpstreamTestResultErrorCode) Valid() bool {
 // Defines values for UpstreamTestResultHintCode.
 const (
 	AnsibleApiRootExpected      UpstreamTestResultHintCode = "ansible_api_root_expected"
+	HelmIndexExpected           UpstreamTestResultHintCode = "helm_index_expected"
+	HelmIndexUnreadable         UpstreamTestResultHintCode = "helm_index_unreadable"
 	NpmRegistryExpected         UpstreamTestResultHintCode = "npm_registry_expected"
 	NugetServiceIndexExpected   UpstreamTestResultHintCode = "nuget_service_index_expected"
 	NugetServiceIndexIncomplete UpstreamTestResultHintCode = "nuget_service_index_incomplete"
@@ -9363,6 +9368,10 @@ const (
 func (e UpstreamTestResultHintCode) Valid() bool {
 	switch e {
 	case AnsibleApiRootExpected:
+		return true
+	case HelmIndexExpected:
+		return true
+	case HelmIndexUnreadable:
 		return true
 	case NpmRegistryExpected:
 		return true
@@ -26683,7 +26692,8 @@ type UpstreamCatalogue struct {
 	// `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
 	// `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
 	// `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-	// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+	// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
+	// (formats/helm.md R-HELM-014); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
 	SearchHint *UpstreamCatalogueSearchHint `json:"searchHint"`
 
 	// SearchWindow The deepest hit the upstream's search reaches; null when it says nothing.
@@ -26702,7 +26712,8 @@ type UpstreamCatalogueSearch string
 // `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
 // `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
 // `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+// Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
+// (formats/helm.md R-HELM-014); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
 type UpstreamCatalogueSearchHint string
 
 // UpstreamCatalogueSizes defines model for UpstreamCatalogue.Sizes.
@@ -27460,6 +27471,8 @@ type UpstreamTestResult struct {
 	// `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
 	// `pypi_simple_index_expected`: no simple index's project list answered (a site's page, or JSON without `projects`); an index
 	// URL usually ends in `/simple/`.
+	// `helm_index_expected`: `index.yaml` below the address answered `404` or a web page; a chart repository's URL is the folder of
+	// its `index.yaml`. `helm_index_unreadable`: it answered, but neither YAML nor JSON of an index (formats/helm.md R-HELM-014).
 	Hint *struct {
 		Code    UpstreamTestResultHintCode `json:"code"`
 		Message string                     `json:"message"`

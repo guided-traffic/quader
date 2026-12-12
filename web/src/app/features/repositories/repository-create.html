@@ -7,6 +7,12 @@
   <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
 } @else if (descriptor(); as fmt) {
   <quader-page-header [heading]="heading()" [description]="projectLine()">
+    @if (fmt.name === 'helm') {
+      <!-- Helm's charts at an oci:// address are an OCI repository's: the line says so before a wrong repository exists (Q-UI-2031). -->
+      <p meta class="page-header-description oci-pointer" i18n="@@repo.create.helm-oci"
+        >For charts at an oci:// address, <a [routerLink]="ociLink()">create an OCI repository</a>.</p
+      >
+    }
     <a actions class="btn btn-default" [routerLink]="chooserLink()" i18n="@@repo.create.change-format"
       >Change format</a
     >

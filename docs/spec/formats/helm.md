@@ -2,7 +2,7 @@
 
 Status: specified on 2026-12-12 for block B's F3; HELM-1's leaves are built (names, versions, `Chart.yaml`, the index writer), and the
 format with the class local, its upload (HELM-2), its index, provenance files and removal (HELM-3), and the class remote reading its
-upstream's index (HELM-4), and the class virtual merging its members (HELM-6). Every requirement names the package of
+upstream's index (HELM-4), and the class virtual merging its members (HELM-6), the setup, the guide and the screens (HELM-8). Every requirement names the package of
 [helm-plan.md](../../projektplan/plans/helm-plan.md) that builds it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
 [V] were read in the code at `738ca2454` (2026-12-12).
 
@@ -72,14 +72,14 @@ workstation, or one request to an upstream named, on 2026-12-12; [V-doc] read in
 ### R-HELM-001 · The Helm format and its descriptor
 Priority: **P1** · Covers: PKG-HELM-001
 
-Status: **Partly built** (HELM-2: [format.go](../../../internal/formats/helm/format.go) registers the format after `pypi` with the class
+Status: **Built** (HELM-2: [format.go](../../../internal/formats/helm/format.go) registers the format after `pypi` with the class
 `local` and the rows `name`, `protocolBasePath`, `patternSubject`, `packageNames`, `noPackageDocument`, `pinsAndClaims`,
 `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion's error shape and `DataPort`; `ItemsRestorer`, `RawDeployer` and
 `ScreenPublisher`; `helm` among `FormatName` and `LocalFormatName` of the API; unit `TestR_API_079_…`'s row and the kit
 `TestR_HELM_001_Conformance`; HELM-3: the signature declaration and its detector ([signatures.go](../../../internal/formats/helm/signatures.go)),
 the Bastion's facts ([bastion.go](../../../internal/formats/helm/bastion.go)), the kit's checks 12, 18, 19, 21 and 25 over them; HELM-4:
 the class remote with `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`,
-`MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` (`Lookup` and `NoLevels`; `NoSearch` until HELM-8, Q-HELM-33), `VersionCanon` and
+`MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` (`Lookup` and `NoLevels`; `Search` since HELM-8, Q-HELM-33), `VersionCanon` and
 `DownloadUnit` ([remote.go](../../../internal/formats/helm/remote.go)), `priorityMembers` ([virtual.go](../../../internal/formats/helm/virtual.go)),
 `helm` among `RemoteFormatName` of the API, and the kit's remote checks 4, 22, 23, 24 and 28; HELM-7:
 `Deprecator` ([deprecation.go](../../../internal/formats/helm/deprecation.go)), `VersionLiner` ([cleanup.go](../../../internal/formats/helm/cleanup.go))
@@ -87,8 +87,9 @@ and `DependencyRanges` ([dependencies.go](../../../internal/formats/helm/depende
 ranges; HELM-5: `upstreamPresets` ([presets.go](../../../internal/formats/helm/presets.go)), `probePath`, the `NameServer`
 ([names_server.go](../../../internal/formats/helm/names_server.go)) and the mirror's `Lister` ([mirror.go](../../../internal/formats/helm/mirror.go));
 HELM-6: the class virtual and its adapter ([virtual.go](../../../internal/formats/helm/virtual.go)), `helm` among
-`VirtualFormatName` of the API, the kit's check 5 over a local and a remote member; the rest HELM-8: `ProbeHinter` and `Search` with
-the screen's sentences (Q-HELM-33), `clients`).
+`VirtualFormatName` of the API, the kit's check 5 over a local and a remote member; HELM-8: `ProbeHinter` ([probe_hint.go](../../../internal/formats/helm/probe_hint.go))
+and `Search` with the screen's sentences (Q-HELM-33), `Clients` ([setup.go](../../../internal/formats/helm/setup.go)) and the guide
+([guide.go](../../../internal/formats/helm/guide.go)), the kit's check 8 over both).
 
 The format `helm` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `pypi`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -403,13 +404,20 @@ Acceptance criteria:
 ### R-HELM-011 · Deploy through `/files/` and through the screen
 Priority: **P1** · Covers: PKG-HELM-004
 
-Status: **Partly built** (HELM-2: `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/helm/upload.go); unit
+Status: **Built** (HELM-2: `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/helm/upload.go); unit
 `TestR_HELM_011_ADeployThroughFilesIsTheUpload`, integration `TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a `PUT` of a `.prov`, unit
-`TestR_HELM_023_AProvenanceFile`; the rest HELM-8: the screen's upload).
+`TestR_HELM_023_AProvenanceFile`; HELM-8: the answer's `canonicalPath` (Q-HELM-36), the screen's **Upload chart**
+([helm-upload-dialog.ts](../../../web/src/app/features/repositories/content/helm-upload-dialog.ts), `HelmApi` of
+[helm-api.ts](../../../web/src/app/api/helm-api.ts)), web unit `helm-api.spec.ts`, `helm-upload-dialog.spec.ts` and
+`repository-content.spec.ts`, the render `repository-helm-upload`).
 
 - `PUT /files/<p>/<r>/charts/<name>/<archive>` (`RawDeployer`, R-STOR-007) runs the checks of R-HELM-009; a `PUT` of `<archive>.prov`
-  beside a held archive runs R-HELM-023's. A `PUT` to any other path answers `400` with the path the archive belongs at.
-- The screen's upload (`ScreenPublisher`) takes an archive, and optionally its `.prov`, and appends the canonical path.
+  beside a held archive runs R-HELM-023's. A `PUT` to any other path answers `400 invalid_chart` with the path the archive belongs at,
+  in the sentence and as the problem's member `canonicalPath`.
+- The screen's upload (`ScreenPublisher`, Q-HELM-36): **Upload chart** in the repository's toolbar, for a reader who may deploy, takes an
+  archive and optionally its `.prov`. The browser reads the name and version of the archive's `Chart.yaml` and puts the archive at its
+  canonical path, then the `.prov` beside it; an archive it cannot read goes to `chart.tgz`, and the server's `canonicalPath` sends it
+  once more where it belongs. The dialog links the version it published.
 
 Acceptance criteria:
 
@@ -525,13 +533,16 @@ Acceptance criteria:
 ### R-HELM-014 · Remote: presets, the connection test, the probe and the catalogue
 Priority: **P1** · Covers: PKG-HELM-011
 
-Status: **Partly built** (HELM-4, because the class remote needs them to register: the probe, a `HEAD` of `helm.chart.get` that the
+Status: **Built** (HELM-4, because the class remote needs them to register: the probe, a `HEAD` of `helm.chart.get` that the
 remote's index lists, unit `TestR_REPO_065_WhatAProbeOfHelmIs`; the catalogue's `Lookup` and `VersionProbe` over the rows of the stored
 index ([catalogue.go](../../../internal/formats/helm/catalogue.go)), the kit's check 22; HELM-5: the presets
 ([presets.go](../../../internal/formats/helm/presets.go)) and `probePath` ([remote.go](../../../internal/formats/helm/remote.go)), the hint's
-reading of an answer ([hint.go](../../../internal/formats/helm/hint.go)) and the search over the rows (`searchIndex` of catalogue.go,
-the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; the rest HELM-8: the hint's two codes in the API's enum with `ProbeHinter`, and
-the search's hint in the API's enum with `Search` switched on, each with the screen's sentence (Q-HELM-33)).
+reading of an answer ([probe_hint.go](../../../internal/formats/helm/probe_hint.go)) and the search over the rows (`searchIndex` of
+catalogue.go, the query `HelmRemoteSearch`), unit `TestR_HELM_014_…`; HELM-8: the hint's two codes `helm_index_expected` and
+`helm_index_unreadable` in the API's enum with `ProbeHinter`, and the search's hint `helmIndex` in the API's enum with `Search` switched on
+(ADR-453), each with the screen's sentence in `upstream-test-words.ts` and `upstream-words.ts` (Q-HELM-33); the kit's check 22 over
+`Search: "kit"`, `TestEveryFormatsProbeHintCodeIsInTheAPIEnum`, `TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues`, the render
+`new-helm-remote` with the hint).
 
 - **The presets** (R-REPO-062, Q-HELM-17), each a switched-off repository of the project `upstream` from the release that brings the
   format (R-REPO-066):
@@ -708,17 +719,21 @@ Acceptance criteria: R-HELM-024's e2e set.
 ### R-HELM-020 · Setup snippets and guide
 Priority: **P1** · Covers: PKG-HELM-024
 
-Status: **Not built** (package HELM-8).
+Status: **Built** (HELM-8: [setup.go](../../../internal/formats/helm/setup.go), the guide [guide.go](../../../internal/formats/helm/guide.go)
+with [guide/](../../../internal/formats/helm/guide/), the clients and captions of
+[clients.ts](../../../web/src/app/features/setup/clients.ts); unit `TestR_HELM_020_…` of setup_test.go, the kit's check 8 over the snippets and the guide, the
+renders `setup-helm-*` and the manual's shot `setup-helm`).
 
 The client setup (R-API-030) gives each client its snippets, the token never on a command line (Q-HELM-24):
 
 | Client | Configure | Install | Publish |
 |---|---|---|---|
-| `helm` | `printf '%s' "$QUADER_TOKEN" \| helm repo add quader <repo> --username quader --password-stdin`, then `helm repo update` | `helm install my-release quader/<name> --version <version>` | `helm package ./mychart` |
-| `helm-push` | `helm plugin install` of the plugin's release; the guide names the version the tests run and, for Helm 4, the release archive's Helm 4 manifest, with which the plugin runs [V-live] | — | `helm cm-push mychart-0.1.0.tgz quader`, which takes the credentials `helm repo add` stored |
-| `curl` | — | — | `curl --config - --data-binary @mychart-0.1.0.tgz <repo>api/charts` with `user = "quader:$QUADER_TOKEN"` on standard input, as the generic format's snippet ([generic.md](generic.md) Q-GENERIC-9) |
+| `helm` | `printf '%s' "$QUADER_TOKEN" \| helm repo add quader <repo> --username quader --password-stdin` | `helm repo update quader`, then `helm install my-release quader/<name> --version <version>` | `helm package ./mychart`, and the upload with `curl --config - --data-binary @mychart-0.1.0.tgz <repo>api/charts` with `user = "quader:$QUADER_TOKEN"` on standard input, as the generic format's snippet ([generic.md](generic.md) Q-GENERIC-9) |
+| `helm-push` | `helm plugin install https://github.com/chartmuseum/helm-push --version v0.11.1 --verify=false`, the version the tests run (`PushPluginVersion`); `--verify=false` because Helm 4.3.3 verifies a plugin's signature by default and the plugin's repository carries none [V-live]; the guide says to drop the flag on Helm 3, which predates it (not verified against a Helm 3 binary); then the same `helm repo add` | `helm repo update quader`, then `helm install` as `helm`'s | `helm cm-push mychart-0.1.0.tgz quader`, which takes the credentials `helm repo add` stored but not its CA file, so the guide says to give `--ca-file` again; the plugin sends the field `chart` alone, so the guide uploads a signed chart with curl's `-F chart=@… -F prov=@…` [V-live, HELM-9] |
 
 - A repository open to anonymous readers gets `helm repo add quader <repo>` without credentials.
+- `curl` is a publish snippet of the client `helm`, not a client of its own: a person who packages with Helm uploads with it, and the
+  setup's tabs stay the two tools a person installs. Each client has an install snippet, as the kit's check 8 asks of every client.
 - A remote's and a virtual's configure and install snippets are the same with their own `<repo>`; a remote has no publish snippet.
 - The guide (R-UI-049) explains the plain path once: one URL to add, `helm package` and an upload to publish, and that `helm push` is for
   OCI repositories.
@@ -731,8 +746,16 @@ Acceptance criteria:
 ### R-HELM-021 · The screens of a Helm repository
 Priority: **P1** · Covers: PKG-HELM-016
 
-Status: **Not built** (package HELM-8); the version's data the page reads is built (HELM-7: [view.go](../../../internal/formats/helm/view.go),
-unit `TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart`).
+Status: **Built** (HELM-7: the version's data the page reads, [view.go](../../../internal/formats/helm/view.go), unit
+`TestR_HELM_021_AVersionIsDescribedInTheShapeOfAnOCIChart`; HELM-8: the creation flows and the line to OCI of
+[repository-create.html](../../../web/src/app/features/repositories/repository-create.html), the presets' proper names of
+[upstream-project.ts](../../../web/src/app/core/upstream-project.ts), `chartOf` reading the top-level `chart` and the blocks **Images** and
+**Provenance** of [image-facts.ts](../../../web/src/app/views/packages/image-facts.ts) and
+[package-version-view.html](../../../web/src/app/views/packages/package-version-view.html), the dependencies (Q-UI-2061), the
+deprecation without a message (Q-UI-2060), the sentence that a chart is not scanned for vulnerabilities; web unit
+`repository-create.spec.ts`, `chart-facts.spec.ts`, `deprecation-dialog.spec.ts`; the renders `new-helm-*`, `package-version-helm*`,
+`package-helm-versions`, `repository-helm-upload`. The format's mark stays the letter: no permission for Helm's logo is recorded,
+Q-UI-225).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -745,9 +768,14 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   Kubernetes version, home, sources, keywords), **Maintainers**, the dependencies (name, range, repository, condition, alias), the README
   first where there is one, **Values**; and **Images**, the images the chart's annotation names as text (R-HELM-022), **Provenance**
   (the signature's state, R-HELM-023), **Download** of the archive. The digest stands in the version's details with a copy action, never
-  as a column or a title (R-UI-283). A deprecated version carries the mark and the banner.
+  as a column or a title (R-UI-283). A deprecated version carries the mark and the banner; **Deprecate version** sets the flag alone,
+  without a message field (Q-UI-2060). A dependency is a link to its package only when it comes from a chart repository (Q-UI-2061).
+  **Provenance** says whether a `.prov` is stored beside the archive and carries the signature's badge, which links to the version's
+  signatures.
+- The content of a Helm repository says that its charts are not scanned for vulnerabilities (R-HELM-022: Quader scans an archive for
+  malware and reads no manifest it would create).
 - **The version's data** (Q-HELM-31): `metadata` holds `kind: "helm-chart"`, `chart` (the facts of `Chart.yaml` in the field names of an
-  OCI chart's `chart`, R-OCI-042, the annotations a list of `name` and `value`), `digest` (`sha256:<hex>` of the archive), `homepage`,
+  OCI chart's `chart`, R-OCI-042, the annotations a list of `name` and `value`), `digest` (`sha256:<hex>` of the archive), `size` (its bytes), `homepage`,
   `repositoryUrl` (the first source), `images` (`list` of `name` and `image`, `omitted`, `invalid`) and `chartFiles` (`hasValues`, `values`,
   `valuesCut`, `readmeCut`, `unreadable`), the last read out of the stored archive with the README for a details read only. The licence is
   the annotation `artifacthub.io/license`.
@@ -874,7 +902,8 @@ Made in this change: Q-REPO-570, R-REPO-043's paragraph of artifacts named by th
 ([oci.md](oci.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F3 (the plan's checklist): R-ARCH-008's
 row of `DocumentNamedArtifacts` (HELM-P1); the allowed leaf of `internal/archtest` (HELM-P2); R-ARCH-005's route row and R-API-079's row
 (HELM-2); R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (HELM-3; corrected to what Helm prints by HELM-9); R-REPO-065's probe row and R-OPS-049's row (HELM-4);
-R-REPO-066's preset repositories and R-REPO-062's row (HELM-5, made); R-VULN-056's format list (HELM-7).
+R-REPO-066's preset repositories and R-REPO-062's row (HELM-5, made); R-VULN-056's format list (HELM-7); Q-UI-2060 and Q-UI-2061
+([api-and-ui.md](../api-and-ui.md)) and the search hint `helmIndex` in Q-CUR-166's table ([remote-curation.md](../remote-curation.md)) (HELM-8, made).
 
 ## Deferred
 
@@ -1324,6 +1353,21 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-HELM-017.
 
+### Q-HELM-36 · The screen's upload reads `Chart.yaml` in the browser, and the server names the path
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+Context: a chart's archive lives at `charts/<name>/<name>-<version>.tgz` (Q-HELM-2), and a file name says nothing reliable of the chart in
+it (`helm package` names it, a person may rename it). The screen's upload puts a file at a path of `/files/` (R-STOR-007).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The browser reads the archive's `Chart.yaml` (the reader npm's upload uses, [tar-gz.ts](../../../web/src/app/api/tar-gz.ts)) and puts it at its canonical path; a `PUT` elsewhere answers `400 invalid_chart` with `canonicalPath`, which the browser follows once (chosen) | One request for every readable archive; the server's checks stay the only authority; a script that guesses gets the path | Two readers of `Chart.yaml`, the browser's of name and version alone |
+| (b) A screen endpoint of its own that takes the archive and decides the path | One reader | A route and a handler beside `api/charts` that does the same |
+| (c) The upload through `api/charts` | Exists | The `.prov` would need a second form field and the screen's token and errors a path of their own |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-011.
+
 ### Q-HELM-37 · The e2e set renders with `helm template` and uploads its signed chart with `curl`
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
@@ -1407,3 +1451,10 @@ Component: the local and the virtual index (R-HELM-006, R-HELM-017, Q-HELM-30). 
 a virtual repository a caller who does not read every member whole. Live since HELM-3, for a virtual since HELM-6. Such a caller's index
 is not kept in the rendition cache, so each request, a `304` included, reads every live row of every member and decides each archive's
 path. What makes it real: CI jobs with narrow grants polling a repository of many versions.
+
+### H-3335 · A refused provenance file leaves the chart the screen uploaded without one
+
+Component: the screen's **Upload chart** (R-HELM-011, Q-HELM-36). Subject: an archive uploaded with its `.prov` from the screen. Live
+since HELM-8. The archive and the `.prov` are two requests: the archive is stored first, and a `.prov` the server refuses (R-HELM-023)
+is shown in the dialog while the version stays published without it. What makes it real: a `.prov` signed for another archive. Uploading
+the right `.prov` from the screen or through `/files/` adds it to the stored version.

@@ -20,6 +20,7 @@ import {
 import { edge, root, stateDir } from './paths';
 import { hubUrl, model, seedModels } from './models';
 import { ollamaRepos, seedOllama } from './ollama';
+import { helmRepos, seedHelm } from './helm';
 import { pypiRepos, seedPypi } from './pypi';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 
@@ -40,7 +41,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -276,6 +277,9 @@ export const repositories: readonly RepoSeed[] = [
   // version's page reads the README from the PKG-INFO the remote stored (R-PYPI-013).
   { project: otherProject, key: pypiRepos.local, format: 'pypi', class: 'local', description: 'Python packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: mainProject, key: pypiRepos.cache, format: 'pypi', class: 'remote', description: 'The packages of pypi-local, cached.', url: `${edge}/api/pypi/${otherProject}/${pypiRepos.local}/simple/`, downloadOnProbe: false },
+  // The Helm charts of the payments team (formats/helm.md R-HELM-021, helm.ts), and a remote of them that reads their index.
+  { project: otherProject, key: helmRepos.local, format: 'helm', class: 'local', description: 'Helm charts of the payments team.' },
+  { project: mainProject, key: helmRepos.cache, format: 'helm', class: 'remote', description: 'The charts of the payments team, cached.', url: `${edge}/api/helm/${otherProject}/${helmRepos.local}/`, downloadOnProbe: false },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
@@ -897,6 +901,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedModels(ctx, otherProject, token);
   await seedOllama(ctx, otherProject, token);
   await seedPypi(ctx, otherProject, mainProject, token);
+  await seedHelm(ctx, otherProject, token);
 }
 
 /**

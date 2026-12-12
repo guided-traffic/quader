@@ -25,8 +25,7 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"huggingface": {"hf", "llama.cpp"},
 		"ollama":      {"ollama"},
 		"pypi":        {"pip", "uv", "poetry"}, // pip with Twine is one client (formats/pypi.md R-PYPI-020, Q-PYPI-35)
-		// helm and its push plugin join with their setup snippets (formats/helm.md R-HELM-019, R-HELM-020).
-		"helm": nil,
+		"helm":        {"helm", "helm-push"},   // curl's upload is a publish snippet of helm (formats/helm.md R-HELM-020)
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

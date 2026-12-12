@@ -153,6 +153,7 @@ const (
 	memberChart      = "chart"
 	memberChartFiles = "chartFiles"
 	memberDigest     = "digest"
+	memberSize       = "size"
 	memberImages     = "images"
 	kindChart        = "helm-chart"
 	// annotationLicense is Artifact Hub's annotation of a chart's licence, which an OCI chart's page reads as its licence too.
@@ -217,6 +218,7 @@ func describeVersion(m chart.Metadata, r rows.ViewVersion, want formats.ViewFiel
 	md := map[string]any{memberKind: kindChart, memberChart: chartViewOf(m)}
 	if r.Path != "" {
 		md[memberDigest] = "sha256:" + hex.EncodeToString(r.SHA256[:])
+		md[memberSize] = r.Size
 	}
 	if m.Home != "" {
 		md["homepage"] = m.Home

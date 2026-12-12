@@ -145,6 +145,10 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   ollama: 'Ollama',
   'huggingface-gguf': 'Hugging Face GGUF',
   pypi: 'PyPI',
+  'prometheus-community': 'Prometheus Community',
+  jetstack: 'Jetstack (cert-manager)',
+  argo: 'Argo',
+  grafana: 'Grafana',
 };
 
 /**

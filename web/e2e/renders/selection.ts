@@ -28,8 +28,7 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   clamav: ['clamav-setup', 'clamav-databases', 'clamav-database', 'clamav-version-details'],
   deb: ['new-deb-local', 'setup-deb', 'repository-settings-deb', 'repository-settings-deb-keys', 'package-deb', 'package-version-deb-details'],
   generic: ['setup-generic', 'repository-generic', 'repository-settings-generic', 'repository-settings-generic-advanced'],
-  // No screen names Helm yet: its setup and its package views come with its screens (formats/helm.md R-HELM-020, R-HELM-021).
-  helm: [],
+  helm: ['new-helm-local', 'new-helm-remote', 'setup-helm-local', 'package-helm-versions', 'package-version-helm', 'package-version-helm-details'],
   huggingface: ['new-huggingface-remote', 'setup-huggingface', 'package-huggingface-versions', 'package-version-huggingface-files'],
   npm: ['new-npm-local', 'setup-npm-local', 'repository-settings-npm-local', 'package-npm-versions', 'package-version-npm-details'],
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],

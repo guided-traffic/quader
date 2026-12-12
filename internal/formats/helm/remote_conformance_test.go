@@ -121,7 +121,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		Identity: "the stored upstream index is never served: Quader's index of a remote is rendered from the rows its fill wrote (Q-HELM-13)",
 	}
 	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "a chart repository", Base: kitUpstream, Limit: 1, Package: kitChart, Absent: "absent-chart",
+		Name: "a chart repository", Base: kitUpstream, Limit: 1, Search: "kit", Package: kitChart, Absent: "absent-chart",
 		Documents: map[string][]byte{fileIndex: doc},
 		Seed: func(h *formattest.Host) error {
 			if err := fillIndex(h, doc); err != nil {

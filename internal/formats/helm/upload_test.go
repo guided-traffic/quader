@@ -276,8 +276,12 @@ func TestR_HELM_011_ADeployThroughFilesIsTheUpload(t *testing.T) {
 			t.Fatalf("a deploy to %s: %v, want 400 invalid_chart", c.path, err)
 		}
 	}
-	if _, err := deploy("nginx-1.0.0.tgz", false, data); err == nil || !strings.Contains(err.Error(), ArchivePath("nginx", "1.0.0")) {
-		t.Fatalf("the refusal does not name the canonical path: %v", err)
+	// The screen reads the canonical path from the refusal (Q-HELM-36), whatever the file was called.
+	for _, p := range []string{"nginx-1.0.0.tgz", "charts/nginx/other.tgz", "chart.tgz"} {
+		_, err := deploy(p, false, data)
+		if e, ok := errs.As(err); !ok || e.Extensions["canonicalPath"] != ArchivePath("nginx", "1.0.0") || !strings.Contains(e.Detail, ArchivePath("nginx", "1.0.0")) {
+			t.Fatalf("the refusal of %s does not name the canonical path: %v", p, err)
+		}
 	}
 	d, err := deploy(ArchivePath("nginx", "1.0.0"), false, data)
 	if err != nil || d.Path != ArchivePath("nginx", "1.0.0") || !d.Created {

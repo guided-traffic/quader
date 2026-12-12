@@ -54,7 +54,8 @@ func conformance() formattest.Fixture {
 	prov := provFor("nginx", "1.0.0", archive)
 	provPath := ArchivePath("nginx", "1.0.0") + suffixProvenance
 	return formattest.Fixture{
-		Host: hostOptions,
+		Host:        hostOptions,
+		OptionNames: optionNames(),
 		Rejects: []string{
 			"charts/nginx/other-1.0.0.tgz", "charts/nginx/nginx-1.0.tgz.zip", "charts/nginx/nginx-one.tgz", "charts/nginx/sub/nginx-1.0.0.tgz",
 			"charts/nginx", "charts/../..-1.0.0.tgz", "api/charts/nginx", "api/charts/nginx/1.0.0/extra", "api/charts/nginx/not-a-version",
@@ -153,8 +154,7 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckWiki:  "no wiki content: a chart's README is inside its archive (R-HELM-001)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of helm and its push plugin are R-HELM-020's",
+			formattest.CheckWiki: "no wiki content: a chart's README is inside its archive (R-HELM-001)",
 		},
 	}
 }

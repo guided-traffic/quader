@@ -131,6 +131,7 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-pypi', screen: 'setup-pypi-local', kind: 'power', state: '', region: 'main quader-client-setup' },
   // Its one more: a version's files, each wheel by the Python and the platform its tags name (formats/pypi.md R-PYPI-021).
   { id: 'pypi-files', screen: 'package-version-pypi-files', kind: 'plain', state: '', region: 'main quader-data-table.pypi-files', maskNumbers: true },
+  { id: 'setup-helm', screen: 'setup-helm-local', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'new-huggingface', screen: 'new-huggingface-remote', kind: 'power', state: 'upstream-details', region: 'main quader-upstream-settings', height: 940 },
   // A generic remote's upstream whose folder the test was refused with 404: the result offers to try a file (formats/generic.md R-GENERIC-031).
   { id: 'new-generic-remote', screen: 'new-generic-remote', kind: 'power', state: 'test-folder-refused', region: 'main quader-upstream-settings' },

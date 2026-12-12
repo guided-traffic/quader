@@ -44,6 +44,18 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'wget.install.checksum',
     'wget.publish',
   ],
+  'helm:helm': [
+    'helm.configure.repo',
+    'helm.install',
+    'helm.publish.curl',
+    'helm.publish.package',
+  ],
+  'helm:helm-push': [
+    'helm-push.configure.plugin',
+    'helm-push.configure.repo',
+    'helm-push.install',
+    'helm-push.publish',
+  ],
   'huggingface:hf': [
     'hf.configure.env',
     'hf.install',

@@ -57,8 +57,8 @@ func remoteFacts(d *formats.Descriptor) {
 	d.NotifyAreas = []string{catalog.MetadataChangedArea}
 	// A HEAD of a chart archive names one version; the index is no probe: a HEAD of it would start a fill of up to 32 MiB (Q-HELM-18).
 	d.Probes = []formats.ProbeRoute{{Route: routeChartGet, Method: http.MethodHead, What: "a HEAD of a chart archive"}}
-	// The upstream catalogue: the lookup by exact name over the rows of the stored index (R-HELM-014, catalogue.go).
-	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels}
+	// The upstream catalogue: the lookup by exact name and the search over the rows of the stored index (R-HELM-014, catalogue.go).
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{}              // the canonical SemVer of R-HELM-004: delivery rules and the catalogue
 	d.DownloadUnit = formats.DownloadUnitVersion // an archive and its .prov one caller fetches are one download (R-OPS-049)
 }

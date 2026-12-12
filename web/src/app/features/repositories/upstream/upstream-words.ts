@@ -146,6 +146,8 @@ export function searchHintText(hint: SearchHint | null | undefined): string | nu
       return $localize`:@@upstream.hint.galaxy-no-search:This Galaxy offers no search; open a namespace or enter a collection's exact name, for example community.general.`;
     case 'aptIndex':
       return $localize`:@@upstream.hint.apt-index:Search for words of a package's name or description, for example nginx; Quader searches only the suites whose index it has read.`;
+    case 'helmIndex':
+      return $localize`:@@upstream.hint.helm-index:Search for words of a chart's name, description or keywords, for example prometheus; Quader searches the index it has read.`;
     case 'huggingFace':
       return $localize`:@@upstream.hint.hugging-face:Search for a word of a model's ID, its organization or its name, for example Qwen2.5; open a model by its full ID, for example Qwen/Qwen2.5-0.5B-Instruct.`;
     case 'noSearch':
@@ -285,6 +287,7 @@ export function notCoveredText(format: string): string {
     // The format's reason, the sentence of the version's page and the repository's content (Q-UI-1244, R-UI-221).
     case 'ansible':
     case 'ollama':
+    case 'helm':
       return notScannedText(f);
     case 'oci':
       return $localize`:@@upstream.verdict.not-covered.oci:An image is analysed for vulnerabilities once its platforms are stored.`;
@@ -295,7 +298,6 @@ export function notCoveredText(format: string): string {
     case 'terraform':
     case 'huggingface':
     case 'pypi':
-    case 'helm':
       break;
     default:
       unnamedFormat(f);

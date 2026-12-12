@@ -63,7 +63,7 @@ export interface ContentShape {
  * collection has no public advisory source that lists it by version (Q-ANS-15, H-841); a file has no package identity an advisory could
  * name; a Terraform module has no advisory source that names it (formats/terraform.md Q-TF-17); nor has a Hugging Face model
  * (formats/huggingface.md, no vulnerability matching in L1), nor an Ollama model, which never goes to the image scanner (formats/ollama.md
- * R-OLL-017). A Debian package is matched against
+ * R-OLL-017); nor a Helm chart, whose vulnerabilities are its images' (formats/helm.md R-HELM-022). A Debian package is matched against
  * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149).
  */
 export function notScannedText(format: string | null | undefined): string {
@@ -79,13 +79,14 @@ export function notScannedText(format: string | null | undefined): string {
       return $localize`:@@repo.content.no-scanning.huggingface:Models are not checked for vulnerabilities: no public advisory source lists models by commit.`;
     case 'ollama':
       return $localize`:@@repo.content.no-scanning.ollama:Models are not checked for vulnerabilities: no public advisory source lists models by tag.`;
+    case 'helm':
+      return $localize`:@@repo.content.no-scanning.helm:Charts are not checked for vulnerabilities: no public advisory source lists Helm charts, and a chart's vulnerabilities are those of its images.`;
     case 'deb':
     case 'npm':
     case 'nuget':
     case 'oci':
     case 'clamav':
     case 'pypi':
-    case 'helm':
       break;
     default:
       unnamedFormat(f);

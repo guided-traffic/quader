@@ -91,6 +91,10 @@ import { DependencyGroup, MetadataLink } from './version-metadata';
     .dependency {
       white-space: nowrap;
     }
+    /* Its qualifiers wrap where they do not fit: a Helm chart's names a repository's URL. */
+    .dependency .secondary-inline {
+      white-space: normal;
+    }
     .badge {
       vertical-align: baseline;
     }

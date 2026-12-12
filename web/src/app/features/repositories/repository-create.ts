@@ -183,6 +183,8 @@ export class RepositoryCreate implements HasUnsavedChanges {
   /** The format chooser of the project. */
   protected readonly chooserLink = computed(() => ['/projects', this.chosenProject(), 'repositories', 'new']);
   protected readonly cancelLink = computed(() => ['/projects', this.chosenProject(), 'repositories']);
+  /** New OCI repository in the same project, where Helm's charts at an oci:// address belong (Q-UI-2031). */
+  protected readonly ociLink = computed(() => ['/projects', this.chosenProject(), 'repositories', 'new', 'oci']);
   /** The project the repository is created in: the address's (Q-UI-129, Q-UI-1040). */
   protected readonly chosenProject = computed(() => this.project() ?? '');
 

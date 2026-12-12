@@ -69,6 +69,8 @@ const (
 	SearchHintAptIndex SearchHint = "aptIndex"
 	// SearchHintHuggingFace: a word of a model's ID, its organization or its name (Hugging Face).
 	SearchHintHuggingFace SearchHint = "huggingFace"
+	// SearchHintHelmIndex: words of a chart's name, description or keywords, over the index Quader read (Helm).
+	SearchHintHelmIndex SearchHint = "helmIndex"
 	// SearchHintNoSearch: no search; a package's exact name. The hint of a format without one of its own.
 	SearchHintNoSearch SearchHint = "noSearch"
 )
@@ -78,7 +80,7 @@ func SearchHints() []SearchHint {
 	return []SearchHint{
 		SearchHintDockerHub, SearchHintDockerHubUnavailable, SearchHintQuay, SearchHintGHCR, SearchHintGitLab, SearchHintOCIRegistry,
 		SearchHintNpmRegistry, SearchHintNpmNoSearch, SearchHintNuGetSearch, SearchHintNuGetNoSearch, SearchHintGalaxy,
-		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintNoSearch,
+		SearchHintGalaxyNoSearch, SearchHintAptIndex, SearchHintHuggingFace, SearchHintHelmIndex, SearchHintNoSearch,
 	}
 }
 

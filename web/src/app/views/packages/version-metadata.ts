@@ -462,7 +462,8 @@ export function debRelations(m: Record<string, unknown>): DependencyGroup[] {
 
 /** The names the dependencies of a version name, each once: the read of the packages the version's repositories hold (R-UI-221). */
 export function dependencyNames(groups: readonly DependencyGroup[]): string[] {
-  return [...new Set(groups.flatMap((g) => g.entries.flatMap((e) => e.alternatives.map((a) => a.name))))];
+  // An alternative without a name names no package of the format (a Helm chart's dependency at an oci:// address): it stays text.
+  return [...new Set(groups.flatMap((g) => g.entries.flatMap((e) => e.alternatives.map((a) => a.name))))].filter((n) => n !== '');
 }
 
 /**

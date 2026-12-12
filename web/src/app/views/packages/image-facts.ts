@@ -327,14 +327,35 @@ export function imageLinks(m: Record<string, unknown>): MetadataLink[] {
   return entries.flatMap(([label, value]): MetadataLink[] => (value !== '' ? [{ label, text: value, href: safeHttpUrl(value) }] : []));
 }
 
-/** A Helm chart's facts, from its Chart.yaml (formats/oci.md R-OCI-042). */
+/**
+ * A Helm chart's facts, from its Chart.yaml, the same whichever format stores the chart (formats/oci.md R-OCI-042, formats/helm.md
+ * R-HELM-021, Q-UI-2030).
+ */
 export interface ChartView {
   /** The facts as label and text: name, version, app version, type, Kubernetes version, keywords. */
   readonly facts: readonly [string, string][];
   readonly maintainers: readonly string[];
-  /** The dependencies: the chart's name (or alias) and its version range, with the repository it comes from. */
-  readonly dependencies: readonly { readonly name: string; readonly range: string; readonly repository: string }[];
+  readonly dependencies: readonly ChartDependency[];
   readonly deprecated: boolean;
+}
+
+/** One dependency of a chart as its Chart.yaml writes it. */
+export interface ChartDependency {
+  /** The chart's name. */
+  readonly name: string;
+  /** The name the chart's templates use for it, or "". */
+  readonly alias: string;
+  /** The version range, `*` where none is written. */
+  readonly range: string;
+  /** The chart repository it comes from: a URL, an `@` name of the client's repositories, or "" for a chart in the charts/ folder. */
+  readonly repository: string;
+  /** The values path that switches it on, or "". */
+  readonly condition: string;
+  /**
+   * The dependency names a chart of a Helm repository: not one at an `oci://` address, which an OCI repository serves, nor one of a
+   * `file://` folder (formats/helm.md R-HELM-022), so a chart of the same name here is no answer for it.
+   */
+  readonly chartRepository: boolean;
 }
 
 /** The chart of a version whose kind is a Helm chart; null for anything else or a chart whose Chart.yaml the reader may not see. */
@@ -352,7 +373,9 @@ export function heldReason(m: Record<string, unknown>): string | null {
 
 export function chartOf(m: Record<string, unknown>): ChartView | null {
   if (m['kind'] !== 'helm-chart') return null;
-  const c = record(record(record(m['configs'])[text(m['digest'])])['chart']);
+  // A Helm repository's version carries its Chart.yaml at the top (formats/helm.md Q-HELM-31), an OCI chart in its configuration.
+  const top = record(m['chart']);
+  const c = Object.keys(top).length > 0 ? top : record(record(record(m['configs'])[text(m['digest'])])['chart']);
   if (Object.keys(c).length === 0) return null;
   const facts: [string, string][] = [
     [$localize`:@@pkg.chart.name:Chart`, text(c['name'])],
@@ -367,12 +390,46 @@ export function chartOf(m: Record<string, unknown>): ChartView | null {
     const who = [text(r['name']), text(r['email']) ? `<${text(r['email'])}>` : ''].filter((s) => s !== '').join(' ');
     return who === '' ? [] : [who];
   });
-  const dependencies = list(c['dependencies']).flatMap((x) => {
+  const dependencies = list(c['dependencies']).flatMap((x): ChartDependency[] => {
     const r = record(x);
-    const name = text(r['alias']) || text(r['name']);
-    return name === '' ? [] : [{ name, range: text(r['version']) || '*', repository: text(r['repository']) }];
+    const name = text(r['name']);
+    const repository = text(r['repository']);
+    const scheme = repository.trim().toLowerCase();
+    return name === ''
+      ? []
+      : [
+          {
+            name,
+            alias: text(r['alias']),
+            range: text(r['version']) || '*',
+            repository,
+            condition: text(r['condition']),
+            chartRepository: !scheme.startsWith('oci://') && !scheme.startsWith('file://'),
+          },
+        ];
   });
   return { facts: facts.filter((f) => f[1] !== ''), maintainers, dependencies, deprecated: c['deprecated'] === true };
+}
+
+/** The images a chart names in its annotation `artifacthub.io/images`, as text (formats/helm.md R-HELM-022). */
+export interface ChartImages {
+  readonly list: readonly { readonly name: string; readonly image: string }[];
+  /** Entries not shown: past the bound, or not an image's reference. */
+  readonly omitted: number;
+  /** The annotation is there and is no list: no image is read of it. */
+  readonly invalid: boolean;
+}
+
+/** The images of a Helm repository's chart version (formats/helm.md R-HELM-021); null where the chart names none. */
+export function chartImages(m: Record<string, unknown>): ChartImages | null {
+  if (m['kind'] !== 'helm-chart' || !('images' in m)) return null;
+  const i = record(m['images']);
+  const listed = list(i['list']).flatMap((x) => {
+    const r = record(x);
+    return text(r['image']) === '' ? [] : [{ name: text(r['name']), image: text(r['image']) }];
+  });
+  const omitted = typeof i['omitted'] === 'number' ? i['omitted'] : 0;
+  return { list: listed, omitted, invalid: i['invalid'] === true };
 }
 
 /** A Helm chart's values.yaml read from its package (R-OCI-042); null where it has none or the reader may not see it. */

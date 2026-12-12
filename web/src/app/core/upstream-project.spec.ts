@@ -4,6 +4,7 @@ import {
   ANSIBLE_PRESETS,
   DEB_PRESETS,
   GENERIC_FORMAT,
+  HELM_PRESETS,
   NPM_PRESETS,
   NUGET_PRESETS,
   OCI_FORMAT,
@@ -108,7 +109,7 @@ function germanUnits(): Record<string, string> {
 
 describe('A text the product writes in the reader\'s language (R-UI-272)', () => {
   const declared = [
-    ...[NPM_PRESETS, NUGET_PRESETS, OCI_PRESETS, DEB_PRESETS, ANSIBLE_PRESETS, PYPI_PRESETS].flat().map((p) => ({ key: p.id, stored: p.displayName })),
+    ...[NPM_PRESETS, NUGET_PRESETS, OCI_PRESETS, DEB_PRESETS, ANSIBLE_PRESETS, PYPI_PRESETS, HELM_PRESETS].flat().map((p) => ({ key: p.id, stored: p.displayName })),
     { key: 'scanner-trivy', stored: 'Image scanning database' },
     { key: 'scanner-grype', stored: 'Image scanning database (Grype)' },
     { key: 'clamav', stored: 'ClamAV definitions' },

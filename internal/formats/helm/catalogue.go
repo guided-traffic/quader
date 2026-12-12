@@ -19,17 +19,14 @@ import (
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/helm.md R-HELM-014, Q-HELM-19): a chart is looked up by its
 // exact name, and charts are searched by the words of their names, descriptions and keywords, over the rows of the stored index; nothing
-// else is read from the upstream. The search answers once its hint is a code of the API's enum with the screen's sentence (Q-HELM-33).
+// else is read from the upstream. The screen says the search's hint `helmIndex` under its field (Q-HELM-33).
 //
 //	Package(name, filter) ─▶ u.Document(index.yaml): the stored index, its fill having written the rows ─▶ the chart's rows
 //	VersionProbe(name, v) ─▶ the same ─▶ the version's archive (a probe, R-CUR-011)
-//	searchIndex(words)    ─▶ the same ─▶ the names whose rows hold every word, by name ─▶ each chart's newest version
+//	Search(words)         ─▶ the same ─▶ the names whose rows hold every word, by name ─▶ each chart's newest version
 
-// The sentences of the declaration (formats.CatalogueDeclaration).
-const (
-	noSearch = "the search over a remote's index answers once the screen says its hint (Q-HELM-33)"
-	noLevels = "a chart name has no levels"
-)
+// noLevels is the declaration's reason for no levels (formats.CatalogueDeclaration).
+const noLevels = "a chart name has no levels"
 
 var (
 	_ formats.Catalogue  = remoteAdapter{}
@@ -73,14 +70,13 @@ func (a remoteAdapter) catalogueRows(ctx context.Context, u discover.Upstream, n
 // CatalogueCaps implements [discover.Catalogue].
 func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
 	return discover.CatalogueCaps{
-		Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "unknown",
+		Search: discover.SearchIndex, SearchHint: discover.SearchHintHelmIndex, LevelsReason: noLevels, Sizes: "unknown",
 	}, nil
 }
 
-// Search implements [discover.Catalogue]: not offered until the screen says its hint (Q-HELM-33); searchIndex is the search it answers
-// then.
-func (remoteAdapter) Search(context.Context, discover.Upstream, discover.SearchQuery) (discover.SearchPage, error) {
-	return discover.SearchPage{}, discover.ErrNotOffered
+// Search implements [discover.Catalogue]: the search over the rows of the remote's stored index (searchIndex).
+func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discover.SearchQuery) (discover.SearchPage, error) {
+	return a.searchIndex(ctx, u, q)
 }
 
 // searchCursor is the position of a search: the last name of the page before. A cursor that does not read starts from the first name.

@@ -5373,6 +5373,9 @@ export interface paths {
          *     other path answers `400 npm_deploy_path`, after the body when the tarball names the canonical path (member `canonicalPath`).
          *     The version gets the dist-tag of `distTag`, `latest` without it, under npm's latest guard, whose `npm-notice` header the answer
          *     carries; a virtual npm repository routes the deploy to its deployment target.
+         *     A Helm repository takes a chart archive at `charts/<name>/<name>-<version>.tgz` of its `Chart.yaml`, and a provenance file
+         *     beside a held archive, as an upload with its checks (formats/helm.md R-HELM-011); any other path answers `400 invalid_chart`
+         *     after the body, naming the canonical path in the member `canonicalPath`.
          *     `If-None-Match: *` makes the deploy create-only (`412` when the path exists). A trailing
          *     slash with an empty body creates an explicit folder and its missing parents (`201`, `200` for
          *     an existing folder). A path names a file or a folder, never both (`409 path_conflict`). The
@@ -19870,10 +19873,12 @@ export interface components {
              *     `npm_registry_expected`: the registry's ping answered a web page. `oci_registry_expected`: `/v2/` answered a web page.
              *     `pypi_simple_index_expected`: no simple index's project list answered (a site's page, or JSON without `projects`); an index
              *     URL usually ends in `/simple/`.
+             *     `helm_index_expected`: `index.yaml` below the address answered `404` or a web page; a chart repository's URL is the folder of
+             *     its `index.yaml`. `helm_index_unreadable`: it answered, but neither YAML nor JSON of an index (formats/helm.md R-HELM-014).
              */
             hint: {
                 /** @enum {string} */
-                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected" | "pypi_simple_index_expected";
+                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected" | "pypi_simple_index_expected" | "helm_index_expected" | "helm_index_unreadable";
                 message: string;
             } | null;
             error: {
@@ -26423,10 +26428,11 @@ export interface components {
              *     `quay`, `ghcr`, `gitlab` and `ociRegistry` are an OCI remote's (by its preset, or a registry without one);
              *     `dockerHubUnavailable` Docker Hub's search while it is off for the cache period (R-CUR-008); `npmRegistry` and
              *     `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
-             *     Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+             *     Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
+             *     (formats/helm.md R-HELM-014); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
              * @enum {string|null}
              */
-            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "noSearch" | null;
+            searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "noSearch" | null;
             /** @description The kinds of the levels above a package, outermost first (scope; namespace; project; suite, component, architecture). */
             levels: string[];
             /** @description Why the upstream lists no levels; null where the root lists packages or levels. */

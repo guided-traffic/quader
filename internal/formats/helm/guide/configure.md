@@ -1,0 +1,6 @@
+{{if eq .Client "helm-push"}}The push plugin is installed once per machine: `helm plugin install` with the release the snippet names. Helm 4 checks a plugin's signature and has none to check for one installed from its repository, so the snippet turns that off with `--verify=false`; Helm 3 has no such flag, so leave it out there. The plugin's release 0.11.1 puts its Helm 4 manifest in place when it is installed.
+
+The plugin uploads to a repository `helm repo add` stored: it takes the address and the credentials from there. Add the repository with credentials even where anyone may read it, because an upload always needs a token. The plugin does not read the CA file `helm repo add --ca-file` stored: where Quader's certificate is signed by a private CA, give `helm cm-push` the same `--ca-file` on every upload.
+{{else}}`helm repo add quader {{.RegistryURL}}` stores the repository under the name `quader`; `helm repo update quader` reads its `index.yaml` again. Every chart of the repository is then `quader/<chart>`.{{if eq .Class "local"}} A local repository serves only your charts: for public ones too, add a virtual repository with remotes among its members.{{end}}
+{{end}}
+The repository's URL is `{{.RegistryURL}}`; its index is `{{.RegistryURL}}index.yaml`.

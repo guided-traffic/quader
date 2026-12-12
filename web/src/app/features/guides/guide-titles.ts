@@ -140,6 +140,16 @@ function guideTitles(): Readonly<Record<string, string>> {
     'pypi.maintain': $localize`:@@guide.title.pypi.maintain:Yank and delete`,
     'pypi.lockfiles': $localize`:@@guide.title.pypi.lockfiles:Lock files and hashes`,
     'pypi.troubleshooting': $localize`:@@guide.title.pypi.troubleshooting:Troubleshooting`,
+    // helm
+    'helm.local.what': $localize`:@@guide.title.helm.local.what:What a local repository is`,
+    'helm.remote.what': $localize`:@@guide.title.helm.remote.what:What a remote repository is`,
+    'helm.virtual.what': $localize`:@@guide.title.helm.virtual.what:What a virtual repository is`,
+    'helm.configure': $localize`:@@guide.title.helm.configure:Add the repository`,
+    'helm.authenticate': $localize`:@@guide.title.helm.authenticate:Where the client keeps the token`,
+    'helm.install': $localize`:@@guide.title.helm.install:Install charts`,
+    'helm.publish': $localize`:@@guide.title.helm.publish:Publish a chart`,
+    'helm.maintain': $localize`:@@guide.title.helm.maintain:Deprecate and delete`,
+    'helm.troubleshooting': $localize`:@@guide.title.helm.troubleshooting:Troubleshooting`,
   };
 }
 

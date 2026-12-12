@@ -9,7 +9,6 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
-	"path"
 	"strconv"
 	"time"
 
@@ -104,9 +103,10 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 var _ formats.RawDeployer = (*Format)(nil)
 
 // RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<helm repository>/charts/<name>/<name>-<version>.tgz is the format's
-// upload (R-HELM-011). The archive is read and checked as an upload's; its file name is the last segment of the path, and the path
-// must be the version's canonical one: any other answers 400 naming the path the archive belongs at. A PUT of `<archive>.prov` is the
-// upload of a provenance file beside a held archive (R-HELM-023).
+// upload (R-HELM-011). The archive is read and checked as an upload's, and the path must be the canonical one of the version its
+// Chart.yaml names: any other answers 400 invalid_chart naming the path the archive belongs at, in the detail and in the problem's
+// canonicalPath, which the screen's upload follows once (Q-HELM-36). A PUT of `<archive>.prov` is the upload of a provenance file beside
+// a held archive (R-HELM-023).
 func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
 	if a, ok := provOf(rq.Path.Path); ok && !rq.Path.Folder {
 		return f.rawDeployProv(ctx, rq, a)
@@ -118,12 +118,13 @@ func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared fo
 	if err != nil {
 		return formats.Deployed{}, ioError(err)
 	}
-	in, err := f.read(ctx, sp, path.Base(rq.Path.Path))
+	in, err := f.read(ctx, sp, "")
 	if err != nil {
 		return formats.Deployed{}, err
 	}
 	if rq.Path.Path != in.path() {
-		return formats.Deployed{}, invalidChart("The archive of " + in.name() + " " + in.display() + " belongs at " + in.path() + "; deploy it there.")
+		return formats.Deployed{}, errs.E(errs.Invalid, errs.CodeInvalidChart,
+			"The archive of "+in.name()+" "+in.display()+" belongs at "+in.path()+"; deploy it there.", errs.WithExtension("canonicalPath", in.path()))
 	}
 	created, err := f.publish(ctx, rq, in)
 	if err != nil {
@@ -135,8 +136,8 @@ func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared fo
 var _ formats.ScreenPublisher = (*Format)(nil)
 
 // ScreenPublish names where an upload on the screen sends an archive (R-HELM-011): relative to the repository's /files/ address, because
-// the format is a [formats.RawDeployer]; the screen appends the archive's canonical path, and the deploy runs every check of the upload.
-// Helm has no symbol package.
+// the format is a [formats.RawDeployer]; the screen appends the canonical path of the name and version it reads from the archive's
+// Chart.yaml, follows a refusal's canonicalPath once, and the deploy runs every check of the upload. Helm has no symbol package.
 func (f *Format) ScreenPublish() (pkg, symbols string) { return "", "" }
 
 // uploadForm is what an upload sent: the archive, the part's file name ("" for a body or a part without one) and the provenance file

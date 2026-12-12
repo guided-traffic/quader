@@ -26,8 +26,8 @@ export interface DeprecationDialogData {
 /**
  * **Deprecate** a version, or an Ansible collection as a whole (R-API-085, Q-UI-1301): a small dialog of what the format carries, opened
  * from the menu of the version's head. npm takes a message, which npm install prints; NuGet the reasons, a message and an alternate
- * package, which Visual Studio and `dotnet list package --deprecated` read; Ansible Galaxy the flag, and a message for Quader's pages. A
- * refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the deprecation the version holds then.
+ * package, which Visual Studio and `dotnet list package --deprecated` read; Ansible Galaxy the flag, and a message for Quader's pages;
+ * Helm the flag alone, which its index carries and no client prints (formats/helm.md R-HELM-012). A refusal of the server is shown in the dialog whole (R-UI-216). The dialog closes with the deprecation the version holds then.
  */
 @Component({
   selector: 'quader-deprecation-dialog',
@@ -79,16 +79,18 @@ export interface DeprecationDialogData {
           }
         </fieldset>
       }
-      <quader-text-field
-        type="textarea"
-        width="full"
-        name="message"
-        [prose]="true"
-        [label]="messageLabel"
-        [hint]="messageHint"
-        [required]="npm"
-        [(value)]="message"
-      />
+      @if (!helm) {
+        <quader-text-field
+          type="textarea"
+          width="full"
+          name="message"
+          [prose]="true"
+          [label]="messageLabel"
+          [hint]="messageHint"
+          [required]="npm"
+          [(value)]="message"
+        />
+      }
       @if (nuget) {
           <quader-text-field
             width="name"
@@ -152,6 +154,8 @@ export class DeprecationDialog {
   protected readonly npm = this.data.format === 'npm';
   protected readonly nuget = this.data.format === 'nuget';
   protected readonly collection = this.data.format === 'ansible';
+  /** Helm's index carries the flag alone: the server refuses a message (R-HELM-012). */
+  protected readonly helm = this.data.format === 'helm';
   protected readonly reasons = NUGET_REASONS;
   protected readonly reasonText = deprecationReasonText;
 
@@ -178,7 +182,9 @@ export class DeprecationDialog {
     ? $localize`:@@pkg.deprecate.effect-npm:npm install prints the message as a warning, and a range installs another version where one is not deprecated.`
     : this.nuget
       ? $localize`:@@pkg.deprecate.effect-nuget:Visual Studio and dotnet list package --deprecated show the reasons and the package to use instead. Restores go on as before.`
-      : $localize`:@@pkg.deprecate.effect-ansible:Every version of the collection is marked deprecated. ansible-galaxy installs it as before and shows nothing.`;
+      : this.helm
+        ? $localize`:@@pkg.deprecate.effect-helm:The repository's index marks the version deprecated, and Quader's pages show it. helm installs it as before and prints nothing.`
+        : $localize`:@@pkg.deprecate.effect-ansible:Every version of the collection is marked deprecated. ansible-galaxy installs it as before and shows nothing.`;
   protected readonly messageLabel = this.npm
     ? $localize`:@@pkg.deprecate.message:Message`
     : $localize`:@@pkg.deprecate.message-optional:Message (optional)`;
@@ -194,7 +200,7 @@ export class DeprecationDialog {
     if (this.busy() || !this.complete()) return;
     const input: PackageDeprecationInput = {
       ...(this.collection ? {} : { version: this.data.version }),
-      ...(this.message().trim() ? { message: this.message().trim() } : {}),
+      ...(!this.helm && this.message().trim() ? { message: this.message().trim() } : {}),
       ...(this.nuget ? { reasons: [...this.chosen()] } : {}),
       ...(this.nuget && this.alternate().trim()
         ? { alternatePackage: { name: this.alternate().trim(), ...(this.range().trim() ? { range: this.range().trim() } : {}) } }

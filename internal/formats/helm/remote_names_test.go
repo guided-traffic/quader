@@ -81,9 +81,9 @@ func TestR_HELM_014_TheHintNamesTheIndex(t *testing.T) {
 		a    formats.ProbeAnswer
 		code string
 	}{
-		{"a GitHub Pages 404", formats.ProbeAnswer{Address: addr, Status: 404, ContentType: "text/html; charset=utf-8", Body: []byte(page)}, hintIndexExpected},
-		{"a site's page", formats.ProbeAnswer{Address: addr, Status: 200, ContentType: "text/html", Body: []byte(page)}, hintIndexExpected},
-		{"a PNG", formats.ProbeAnswer{Address: addr, Status: 200, ContentType: "image/png", Body: []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")}, hintNoIndex},
+		{"a GitHub Pages 404", formats.ProbeAnswer{Address: addr, Status: 404, ContentType: "text/html; charset=utf-8", Body: []byte(page)}, HintIndexExpected},
+		{"a site's page", formats.ProbeAnswer{Address: addr, Status: 200, ContentType: "text/html", Body: []byte(page)}, HintIndexExpected},
+		{"a PNG", formats.ProbeAnswer{Address: addr, Status: 200, ContentType: "image/png", Body: []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")}, HintIndexUnreadable},
 		{"an index as GitHub Pages serves it", formats.ProbeAnswer{Address: addr, Status: 200, ContentType: "application/octet-stream", Body: []byte(namesIndex)}, ""},
 		{"an index that begins with a comment", formats.ProbeAnswer{Address: addr, Status: 200, ContentType: "text/yaml", Body: []byte("# generated\n---\nentries: {}\napiVersion: v1\n")}, ""},
 		{"an index in JSON", formats.ProbeAnswer{Address: addr, Status: 200, ContentType: "application/json", Body: []byte(`{"apiVersion":"v1","entries":{}}`)}, ""},
@@ -92,7 +92,7 @@ func TestR_HELM_014_TheHintNamesTheIndex(t *testing.T) {
 		{"a server's failure", formats.ProbeAnswer{Address: addr, Status: http.StatusBadGateway, ContentType: "text/html", Body: []byte(page)}, ""},
 	}
 	for _, c := range cases {
-		h, ok := indexHint(c.a)
+		h, ok := remoteAdapter{}.ProbeHint(c.a)
 		switch {
 		case c.code == "" && ok:
 			t.Errorf("%s: hint %+v, want none", c.name, h)
@@ -189,8 +189,11 @@ func TestR_HELM_014_TheSearchFindsChartsByTheWordsOfTheIndex(t *testing.T) {
 	if prom.Latest != "27.0.0" || !slices.Equal(prom.Flags, []string{"deprecated"}) || !strings.HasPrefix(prom.Description, "Prometheus is") {
 		t.Errorf("prometheus: %+v, want 27.0.0 deprecated", prom)
 	}
-	if _, err := ra.Search(ctx, u, discover.SearchQuery{Text: "monitoring"}); !errors.Is(err, discover.ErrNotOffered) {
-		t.Errorf("Search before its hint is on the screen: %v, want ErrNotOffered (Q-HELM-33)", err)
+	if got, err := ra.Search(ctx, u, discover.SearchQuery{Text: "monitoring"}); err != nil || len(got.Hits) != 2 {
+		t.Errorf("Search: %+v %v, want the two hits of searchIndex (Q-HELM-33)", got, err)
+	}
+	if caps, err := ra.CatalogueCaps(ctx, u); err != nil || caps.Search != discover.SearchIndex || caps.SearchHint != discover.SearchHintHelmIndex {
+		t.Errorf("the capabilities: %+v %v, want the search over the index with the hint helmIndex", caps, err)
 	}
 }
 

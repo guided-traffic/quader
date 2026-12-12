@@ -151,8 +151,8 @@ export class PackageVersionPage {
   protected readonly deprecated = computed<PackageDeprecation | null>(() => this.detail()?.deprecation ?? null);
   /** The version's yank (R-API-085, Q-UI-2016). */
   protected readonly yanked = computed<PackageYank | null>(() => this.detail()?.yanked ?? null);
-  /** The format's protocol carries a deprecation Quader sets (npm, NuGet, Ansible Galaxy). */
-  protected readonly deprecates = computed(() => ['npm', 'nuget', 'ansible'].includes(this.detail()?.format ?? ''));
+  /** The format's protocol carries a deprecation Quader sets (npm, NuGet, Ansible Galaxy, Helm). */
+  protected readonly deprecates = computed(() => ['npm', 'nuget', 'ansible', 'helm'].includes(this.detail()?.format ?? ''));
   private readonly formats = resource({ loader: () => this.catalog.formats() });
   /** The format's versions are yanked (`yanks` of the format list, the format's `Yanker`); until the formats answer, no act. */
   protected readonly yanks = computed(() => (valueOf(this.formats) ?? []).some((f) => f.name === this.detail()?.format && f.yanks));

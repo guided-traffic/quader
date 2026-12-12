@@ -8,8 +8,8 @@
 //
 // The leaves names, version, chart and index read a chart's name, its version and its Chart.yaml and write an index; the archive is
 // read through internal/formats/chartarchive, which the format oci shares. This package holds the routes, the upload, the index and the
-// storage hooks over the data port (store.go) that internal/formatdata/helm implements. The local, the remote (remote.go) and
-// the virtual class (virtual.go, handlers_virtual.go) are built.
+// storage hooks over the data port (store.go) that internal/formatdata/helm implements, the three classes (remote.go, virtual.go), and
+// the client setup and guide (setup.go, guide.go).
 package helm
 
 import (
@@ -70,6 +70,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Bastion:          bastionFacts(),
 		},
 		ContractVersion: formats.ContractVersion,
+		Clients:         clients(), // helm and its push plugin, and their setup (setup.go, R-HELM-020)
 		Names:           chartNames{},
 		PropertyPrefix:  "helm.",
 		// The archive is the version; its provenance file is no fetch (R-HELM-001).

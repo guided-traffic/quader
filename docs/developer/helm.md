@@ -84,7 +84,7 @@ flowchart LR
   MN --> R
   MP --> PL["MirrorPlan: the chart's rows, newest first"]
   PL --> R
-  S["search (HELM-8 switches it on)"] --> SI["catalogue.go searchIndex:<br/>HelmRemoteSearch over name, description, keywords"]
+  S["upstream search"] --> SI["catalogue.go searchIndex:<br/>HelmRemoteSearch over name, description, keywords"]
   SI --> R
 ```
 
@@ -93,10 +93,11 @@ flowchart LR
   run of the job whose remote holds its index by then does nothing: a retry may have queued it again while the first ran.
 - **The search folds case in Quader** (R-HA-013): each word reaches `HelmRemoteSearch` as `textfold.Pattern` writes it, matched with `~`
   against the name, the description and the keywords; nothing of a word is an operator.
-- **The hint and the search** are built and tested but not attached: `indexHint` of [hint.go](../../internal/formats/helm/hint.go) and
-  `searchIndex` wait for their codes in the API's enums and the screen's sentences (Q-HELM-33). HELM-8 moves the two codes into
-  `probe_hint.go` as `Hint*` constants with the method `ProbeHint`, adds a search hint to `discover` and the API, and switches `Search`
-  and `CatalogueCaps` over.
+- **The hint and the search** are attached together with their sentences (Q-HELM-33): `ProbeHint` of
+  [probe_hint.go](../../internal/formats/helm/probe_hint.go) answers `helm_index_expected` or `helm_index_unreadable`, and
+  `CatalogueCaps` declares `Search` with the hint `discover.SearchHintHelmIndex` (`helmIndex`, ADR-453). A new code or hint is a member
+  of an enum of [api/openapi.yaml](../../api/openapi.yaml) and needs its sentence in `upstream-test-words.ts` or `upstream-words.ts` of
+  `web/`, which the switches there name exhaustively.
 
 ## The virtual
 
@@ -124,6 +125,22 @@ flowchart LR
 - **A file** is served from the first member whose rows list the version, so it comes from the member whose entry the index took. When no
   member lists it, each remote the caller may fill reads its index once (the engine's freshness applies) and the walk runs again.
 
+## The screens
+
+The web reads a chart as a chart whichever format stores it (Q-UI-2030): `chartOf` of
+[image-facts.ts](../../web/src/app/views/packages/image-facts.ts) takes a Helm version's top-level `metadata.chart` and an OCI chart's
+configuration alike, and `CHART_FORMATS` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts) shows the
+same blocks for both, with **Images** and **Provenance** for Helm.
+
+| File | Responsibility |
+|---|---|
+| [helm-api.ts](../../web/src/app/api/helm-api.ts) | **Upload chart** (Q-HELM-36): reads `Chart.yaml` with `readTopEntry` of [tar-gz.ts](../../web/src/app/api/tar-gz.ts), puts the archive at its path through `/files/`, follows `canonicalPath` once, puts the `.prov` beside it |
+| [helm-upload-dialog.ts](../../web/src/app/features/repositories/content/helm-upload-dialog.ts) | The dialog of the repository's toolbar: an archive and its `.prov`, the outcome with a link to the version |
+| [deprecation-dialog.ts](../../web/src/app/features/packages/deprecation-dialog.ts) | Helm's deprecation sets the flag alone, no message field (Q-UI-2060) |
+| [clients.ts](../../web/src/app/features/setup/clients.ts), [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts) | The setup's tabs and captions, the guide's titles |
+| [repository-create.html](../../web/src/app/features/repositories/repository-create.html) | The line to **New OCI repository** on Helm's form (Q-UI-2031) |
+| [helm.ts](../../web/e2e/renders/helm.ts) | The renders' charts: two versions of a chart (one deprecated), a second chart, the signed fixture with its `.prov` |
+
 ## Files
 
 | File | Responsibility |
@@ -132,7 +149,9 @@ flowchart LR
 | [bastion.go](../../internal/formats/helm/bastion.go) | The Bastion's facts (R-HELM-023): the error shape |
 | [routes.go](../../internal/formats/helm/routes.go) | The six routes of R-HELM-002, `ArchivePath`, `Classify`, the archive's `GET` (R-HELM-008) |
 | [handlers_local.go](../../internal/formats/helm/handlers_local.go) | `index.yaml` (R-HELM-006, R-HELM-007): key, ETag, `304`, rendition, the render in batches; the `.prov`'s `GET`; `DELETE api/charts/<name>/<version>` (R-HELM-012) |
-| [upload.go](../../internal/formats/helm/upload.go) | `POST api/charts` (R-HELM-009), `RawDeploy` and `ScreenPublish` (R-HELM-011), the checks and the decision before the commit (R-HELM-010) |
+| [upload.go](../../internal/formats/helm/upload.go) | `POST api/charts` (R-HELM-009), `RawDeploy` and `ScreenPublish` (R-HELM-011) with `canonicalPath` in the refusal of a wrong path (Q-HELM-36), the checks and the decision before the commit (R-HELM-010) |
+| [setup.go](../../internal/formats/helm/setup.go) | The clients `helm` and `helm-push` and their snippets (R-HELM-020): the token on standard input (Q-HELM-24), the plugin's pinned release `PushPluginVersion` |
+| [guide.go](../../internal/formats/helm/guide.go), [guide/](../../internal/formats/helm/guide/) | The guide's sections per class and client (R-UI-049); troubleshooting names Quader's error codes |
 | [upload_prov.go](../../internal/formats/helm/upload_prov.go) | A provenance file: `POST api/prov`, the `PUT` of a `.prov`, the check against the archive, `commitProv` (R-HELM-023) |
 | [signatures.go](../../internal/formats/helm/signatures.go) | The declaration, `Detect` of a `.prov` (subject the archive, content the cleartext), `Gate`, `AttestationSubjects` (R-SIG-002, R-SIG-044, R-SIG-063) |
 | [provenance/provenance.go](../../internal/formats/helm/provenance/provenance.go) | The leaf that reads a provenance file as Helm does: the cleartext, the chart's name and version, the archive's digest under `files` |
@@ -156,9 +175,9 @@ flowchart LR
 | [remote_fill.go](../../internal/formats/helm/remote_fill.go) | `commitFill`: an archive or `.prov` a fill stored becomes the chart's version, its properties and its `helm_versions` row |
 | [remote_store.go](../../internal/formats/helm/remote_store.go), [rows/remote.go](../../internal/formats/helm/rows/remote.go) | The port's methods of the entry rows and their row type |
 | [handlers_remote.go](../../internal/formats/helm/handlers_remote.go) | Quader's index of a remote over `HelmRemoteIndexRows` with the delivery rules; an archive or `.prov` through the engine, the probe |
-| [catalogue.go](../../internal/formats/helm/catalogue.go) | The upstream catalogue (R-HELM-014): `Lookup` by name and `VersionProbe` over the entry rows; `searchIndex`, not attached yet (Q-HELM-33); `Bind` takes the data port |
+| [catalogue.go](../../internal/formats/helm/catalogue.go) | The upstream catalogue (R-HELM-014): `Lookup` by name and `VersionProbe` over the entry rows; `Search` through `searchIndex`; `CatalogueCaps`; `Bind` takes the data port |
 | [presets.go](../../internal/formats/helm/presets.go) | The four upstream presets (R-HELM-014, Q-HELM-17), each a repository of the project `upstream` |
-| [hint.go](../../internal/formats/helm/hint.go) | `indexHint`: the connection test's reading of an answer to `index.yaml`, not attached yet (Q-HELM-33) |
+| [probe_hint.go](../../internal/formats/helm/probe_hint.go) | `ProbeHint`: the connection test's reading of an answer to `index.yaml`, the codes `HintIndexExpected` and `HintIndexUnreadable` |
 | [names_server.go](../../internal/formats/helm/names_server.go) | `ServesName`, the shadowing check over the rows (R-HELM-015, Q-HELM-20); `FillIndex`, the job's work |
 | [mirror.go](../../internal/formats/helm/mirror.go) | The mirror's `Lister` (R-HELM-016): `listing` and `names`, a chart's plan from its rows |
 | [formatdata/helm/remote_names.go](../../internal/formatdata/helm/remote_names.go) | The port's names, search and served queries ([queries/helm_remote_names.sql](../../internal/meta/postgres/queries/helm_remote_names.sql)); the job `helm-remote-index`, wired in [wire_helm_remote.go](../../internal/app/wire_helm_remote.go) |
@@ -204,6 +223,7 @@ All three cascade with their repository and are purged with a retired one (`upst
 | `TestR_HELM_014_*`, `TestR_HELM_015_*`, `TestR_HELM_016_*`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill` of `helm` ([remote_names_test.go](../../internal/formats/helm/remote_names_test.go)) | unit over the twin ([remote_names_mem_test.go](../../internal/formats/helm/remote_names_mem_test.go)); an index of about 900 bytes, answers of a few hundred bytes | under 0.01 each |
 | `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, five remotes over the stub (one with an account, one a mirror, one a member of a virtual beside a local), eleven versions of about 300 bytes on three host names, about 45 requests | 3.4 to 3.5 warm, 10.1 on a cold first run; HELM-5's five cases 0.6 to 1.3 of it |
 | `TestR_HELM_017_*`, `TestR_HELM_018_*`, `TestR_REPO_065_WhatAProbeOfHelmIsThroughAVirtualRepository` of `helm`; the kit's check 5 ([virtual_test.go](../../internal/formats/helm/virtual_test.go)) | unit over fakes of the port and the resolver: three members, seven rows; the kit over the twin, two members | under 0.01 each; part of the kit's 0.11 |
+| `TestR_HELM_020_*` of `helm` ([setup_test.go](../../internal/formats/helm/setup_test.go)); the kit's check 8 over the snippets and the guide | unit, the templates of three classes rendered with and without a token; the kit renders each template and guide section | under 0.01 each; check 8 about 0.1 of the kit |
 | `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads` of [helmvirtual](../../test/integration/helmvirtual/) | integration, one installation, one replica, a local and a remote over the stub, two virtuals, eight archives of about 300 bytes (four on the stub), the first versions uploaded through the virtual, about 15 requests | 3.1 (4.0 the package) with the seed replica before HELM-9; since, 13.3, 29.6 and 41.4 at machine loads of 34 to 92 from other runs, a quiet run not taken |
 
 `go test ./internal/formats/helm/index/ -run Golden -update` writes the golden index again. `go run
