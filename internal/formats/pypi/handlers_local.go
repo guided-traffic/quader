@@ -27,11 +27,12 @@ const fileCacheControl = "private, max-age=31536000, immutable"
 // pathsChunk bounds the paths one listing decision is asked for.
 const pathsChunk = 4096
 
-// handlePages answers the project list `simple/` and a project's page `simple/<project>/` of a local repository in the form the request
-// accepts (R-PYPI-006, Q-PYPI-4), computed from the rows at each request: a page names only the files the caller may read, carries a
-// strong ETag of its bytes and Vary: Accept, and answers 304 to its ETag.
+// handlePages answers the project list `simple/` and a project's page `simple/<project>/` in the form the request accepts (R-PYPI-006,
+// Q-PYPI-4): a local repository's computed from the rows at each request, a remote's page from the upstream's it stored and its list from
+// the files it stored (Q-PYPI-14). A page names only the files the caller may read, carries a strong ETag of its bytes and Vary: Accept,
+// and answers 304 to its ETag.
 func (f *Format) handlePages(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.Repo.Class != formats.Local {
+	if rq.Repo.Class != formats.Local && rq.Repo.Class != formats.Remote {
 		return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The pages of a "+string(rq.Repo.Class)+" PyPI repository are not served by this build of Quader yet.")
 	}
 	st, err := hostPort(rq.Host)
@@ -39,13 +40,20 @@ func (f *Format) handlePages(ctx context.Context, rq *formats.Request, w http.Re
 		return err
 	}
 	var model interface{ Render(index.Form) []byte }
-	if rq.Route.Name == routeIndexGet {
+	cacheStatus := ""
+	switch {
+	case rq.Route.Name == routeIndexGet:
 		model, err = projectList(ctx, rq, st)
-	} else {
+	case rq.Repo.Class == formats.Remote:
+		model, cacheStatus, err = remotePage(ctx, rq, st, rq.Params.Get(paramProject))
+	default:
 		model, err = projectPage(ctx, rq, st, rq.Params.Get(paramProject))
 	}
 	if err != nil {
 		return err
+	}
+	if cacheStatus != "" {
+		w.Header().Set("Cache-Status", cacheStatus)
 	}
 	form, contentType, ok := index.Negotiate(rq.Header.Get("Accept"))
 	if !ok {

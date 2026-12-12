@@ -239,7 +239,7 @@ func (f *Format) handleRedirect(ctx context.Context, rq *formats.Request, w http
 
 // handleFile answers GET and HEAD of a stored distribution file or a wheel's core metadata from the item store, with the platform's
 // content headers, validators and ranges, and the Cache-Control of immutable content (R-PYPI-008). A name the repository does not hold is
-// 404.
+// 404. A remote's file goes through the remote engine (handleRemoteFile, R-PYPI-013).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	project, file := rq.Params.Get(paramProject), rq.Params.Get(paramFile)
 	d, err := dist.ParseFor(file, project)
@@ -249,6 +249,9 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	path := FilePath(project, file)
 	if rq.Route.Name == routeMetadataGet {
 		path = MetadataPath(project, file)
+	}
+	if rq.Repo.Class == formats.Remote {
+		return f.handleRemoteFile(ctx, rq, w, d, path)
 	}
 	target := formats.Target{Package: project, Version: d.Version.Canonical(), Path: path, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {

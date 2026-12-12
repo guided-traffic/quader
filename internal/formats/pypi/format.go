@@ -9,8 +9,9 @@
 //
 // The leaves names, pep440 and dist read a project's name, a version and a distribution file as the packaging standards define them;
 // this package holds the routes, the upload, the pages (handlers_local.go over the leaf index), the yank and the storage hooks over the
-// data port (store.go) that internal/formatdata/pypi implements. The local class is built; the remote and the virtual class are not built
-// yet.
+// data port (store.go) that internal/formatdata/pypi implements. The local and the remote class are built; the remote asks an upstream
+// index for a project's page (JSON first, PEP 691), serves it rewritten to its own addresses and stores the files the page names
+// (remote.go, handlers_remote.go). The virtual class is not built yet.
 package pypi
 
 import (
@@ -45,13 +46,13 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-PYPI-001 with the class local; the remote and the virtual class (R-PYPI-013, R-PYPI-017) are not built yet.
+// Descriptor returns the catalog entry of R-PYPI-001 with the classes local and remote; the virtual class (R-PYPI-017) is not built yet.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			ID:               ID,
 			DisplayName:      "PyPI",
-			Classes:          []formats.Class{formats.Local},
+			Classes:          []formats.Class{formats.Local, formats.Remote},
 			Layout:           Layout,
 			ProtocolBasePath: "/api/pypi/{project}/{key}/",
 			// Patterns, claims and rules act on the normalized project name (R-PYPI-003).
@@ -67,9 +68,32 @@ func (f *Format) Descriptor() formats.Descriptor {
 		PropertyPrefix:  "pypi.",
 		// Each wheel and the sdist is the whole version for its platform; the .metadata beside a wheel is no fetch (R-PYPI-008).
 		VersionFetch: formats.FetchAnyFile,
-		// No VersionCanon yet: it serves the delivery rules and the catalogue of a remote (R-CUR-006), and joins with the class remote.
-		DataPort: reflect.TypeFor[Store](),
+		DataPort:     reflect.TypeFor[Store](),
 	}
+	remoteFacts(&d)
+	return d
+}
+
+// remoteFacts are the descriptor's facts of the class remote (R-PYPI-013, R-PYPI-014; remote.go, catalogue.go).
+func remoteFacts(d *formats.Descriptor) {
+	metadataTTL, notFoundTTL := 600, 1800 // pypi.org's own max-age of a page; an unknown project (Q-PYPI-12)
+	d.UpstreamPresets = []catalog.UpstreamPreset{{
+		ID: "pypi", DisplayName: "PyPI", URL: "https://pypi.org/simple/", Default: true,
+		// pypi.org's files live on files.pythonhosted.org, which never receives the repository's account (R-PYPI-015).
+		ExtraHosts: []catalog.PresetHost{{Pattern: "files.pythonhosted.org"}},
+	}}
+	// The upstream test asks the upstream URL itself, the project list (R-PYPI-014).
+	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
+	// A page's SHA-256 binds its file: a fill that disagrees answers 502 and stores nothing (R-PYPI-013).
+	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests = true, true
+	d.MaxDocumentBytes = MaxDocumentBytes
+	d.NotifyAreas = []string{catalog.MetadataChangedArea}
+	// A HEAD of a distribution file names one version; a page and a .metadata are no probe (Q-PYPI-15).
+	d.Probes = []formats.ProbeRoute{{Route: routeFileGet, Method: http.MethodHead, What: "a HEAD of a distribution file"}}
+	// The upstream catalogue: the lookup by exact name, no search and no levels (Q-PYPI-16).
+	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, NoSearch: noSearch, NoLevels: noLevels}
+	d.VersionCanon = versionCanon{}              // PEP 440's normal form (R-PYPI-004): delivery rules and the catalogue
+	d.DownloadUnit = formats.DownloadUnitVersion // the wheel and its .metadata one caller fetches for one version (R-OPS-049)
 }
 
 // Routes returns the endpoint map of R-PYPI-002.

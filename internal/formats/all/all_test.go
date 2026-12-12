@@ -70,7 +70,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"huggingface": {"GET huggingface.model.get", "HEAD huggingface.model.get", "GET huggingface.revision.get", "HEAD huggingface.revision.get", "HEAD huggingface.file.get"},
 		// The manifest of a tag names one model or list; a blob names no version and is fetched under the tag's probe (R-OLL-016).
 		"ollama": {"GET ollama.manifest.get.tag", "HEAD ollama.manifest.get.tag"},
-		"pypi":   nil, // no class remote yet (formats/pypi.md R-PYPI-013)
+		// A HEAD of a distribution file names its version; a page and a .metadata are none (formats/pypi.md Q-PYPI-15).
+		"pypi": {"HEAD pypi.file.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -154,7 +155,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"terraform":   formats.DownloadUnitFile,    // one platform's zip (R-TF-016)
 		"huggingface": formats.DownloadUnitVersion, // the files of one commit one caller fetches (R-HF-002)
 		"ollama":      formats.DownloadUnitImage,   // a tag pulled with its manifest, its config and its layers (R-OLL-016)
-		"pypi":        formats.DownloadUnitUndeclared,
+		"pypi":        formats.DownloadUnitVersion, // the files of one version one caller fetches (R-PYPI-014)
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

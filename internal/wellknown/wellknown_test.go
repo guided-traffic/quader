@@ -36,6 +36,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"nuget:nuget-org",
 		"oci:docker-hub", "oci:quay", "oci:ghcr", "oci:gitlab",
 		"ollama:ollama", "ollama:huggingface-gguf",
+		"pypi:pypi",
 		"terraform:terraform-registry", "terraform:opentofu-registry",
 		"oci:scanner-trivy",
 		"generic:scanner-grype",

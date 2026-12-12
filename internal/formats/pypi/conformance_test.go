@@ -125,15 +125,15 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		// The remote class (R-PYPI-013 to R-PYPI-015): remote_conformance_test.go.
+		Remote:    remoteFixture(),
+		Catalogue: catalogueFixture(),
+		Delivery:  remoteDelivery(),
+		Probes:    remoteProbes(),
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-PYPI-013",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-PYPI-017",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a project's description is metadata of its version",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of pip, uv, Poetry and Twine are R-PYPI-020's",
+			formattest.CheckMerge: "local and remote class only: the virtual class joins with R-PYPI-017",
+			formattest.CheckWiki:  "no wiki content: a project's description is metadata of its version",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of pip, uv, Poetry and Twine are R-PYPI-020's",
 		},
 	}
 }

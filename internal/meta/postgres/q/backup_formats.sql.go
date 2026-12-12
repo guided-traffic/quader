@@ -320,6 +320,20 @@ func (q *Queries) BackupNuGetReplayRepository(ctx context.Context, repoID int64)
 	return items, nil
 }
 
+const backupPyPIDeleteRemoteFiles = `-- name: BackupPyPIDeleteRemoteFiles :execrows
+DELETE FROM pypi_files WHERE repo_id = $1::bigint
+`
+
+// The file rows of one PyPI remote repository's cached files, the tombstones its erase left among them (R-PYPI-013): a remote keeps no
+// tombstone, so a file the upstream still lists is fetched again.
+func (q *Queries) BackupPyPIDeleteRemoteFiles(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupPyPIDeleteRemoteFiles, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const backupRemoteRepositories = `-- name: BackupRemoteRepositories :many
 SELECT r.id, p.key AS project_key, r.key
   FROM repositories r

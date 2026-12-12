@@ -67,6 +67,11 @@ DELETE FROM remote_cache_entries WHERE repo_id = sqlc.arg(repo_id)::bigint;
 -- The npm index rows of one remote repository's stored documents; the version rows cascade (R-NPM-047).
 DELETE FROM npm_remote_packages WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: BackupPyPIDeleteRemoteFiles :execrows
+-- The file rows of one PyPI remote repository's cached files, the tombstones its erase left among them (R-PYPI-013): a remote keeps no
+-- tombstone, so a file the upstream still lists is fetched again.
+DELETE FROM pypi_files WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: BackupNuGetReplayRepository :many
 -- The NuGet local repository a journal entry names (R-NUGET-033).
 SELECT r.id, (p.key || '/' || r.key)::text AS ref

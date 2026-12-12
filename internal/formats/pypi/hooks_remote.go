@@ -1,0 +1,83 @@
+package pypi
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
+	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
+)
+
+// commitFill records a file a remote stored (R-PYPI-013), so that the screens, the scans and the cleanup rules see a remote's versions as
+// a local's: the project row, the version of the file's canonical form with the file linked (its first file leads it, names it as the
+// file name spells it and gives it its facts), the file's properties, and the file's row, which the remote's project list reads
+// (Q-PYPI-14) and its page keeps when the upstream no longer lists the file (Q-REPO-494). The facts come from the core metadata the fill
+// read (remote_fill.go); a file it read none of has only the name and the version its file name tells. A wheel's core metadata is no
+// fetch of its version (R-PYPI-008) and changes no row. A remote claims nothing: a remote's project is no publish.
+func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	d, ok := fileOf(c.Path.Path)
+	if !ok {
+		return nil
+	}
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	meta := inspectedMetadata(c)
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, d.Project, d.Project)
+	if err != nil {
+		return err
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	linked := false
+	for _, v := range live {
+		if v.Version == d.Version.Canonical() {
+			if err := c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0); err != nil {
+				return err
+			}
+			linked = true
+			break
+		}
+	}
+	if !linked {
+		nv := formats.NewVersion{Version: d.Version.Canonical(), DisplayVersion: d.Version.String(), LeadItem: &c.Item, CreatedBy: c.Actor}
+		if meta != nil {
+			if nv.Attributes, err = json.Marshal(versionAttributes{Summary: meta.Summary, RequiresPython: meta.RequiresPython, License: meta.License}); err != nil {
+				return err
+			}
+		}
+		if _, err := c.Packages.InsertVersion(ctx, pkg, nv); err != nil {
+			return err
+		}
+	}
+	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
+		return err
+	}
+	props := map[string]string{"pypi.name": d.Project, "pypi.version": d.Version.String()}
+	if meta != nil {
+		props = properties(*meta)
+	}
+	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
+		return err
+	}
+	row := rows.File{
+		RepoID: c.Repo.ID, Project: d.Project, Filename: pathBase(c.Path.Path), Version: d.Version.Canonical(), Kind: rows.KindSdist,
+		SHA256: sum32(c.Digests.SHA256), Size: c.Size, State: rows.StateLive,
+	}
+	if d.Kind == dist.Wheel {
+		row.Kind = rows.KindWheel
+	}
+	if meta != nil {
+		row.RequiresPython = meta.RequiresPython
+		if d.Kind == dist.Wheel {
+			sum := sha256.Sum256(meta.Raw)
+			row.CoreMetadata = &sum
+		}
+	}
+	return st.PutFile(ctx, tx, row)
+}

@@ -32,15 +32,18 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 // OnCommit runs in the transaction that wrote an item (R-PYPI-009, R-PYPI-010). The file of an upload takes the package row lock,
 // checks its name's row again under it (another upload may have taken the name meanwhile), joins the version of its canonical form or
 // creates it (claiming the project for its first version), sets the file's properties, records the file's row and package.published.
-// A wheel's core metadata is the file's companion and changes no row. Anything else is refused: a distribution enters a PyPI repository
-// through its upload, the deploy through /files/ included (R-PYPI-011), and a file that reached it any other way would be one no page
-// lists.
+// A wheel's core metadata is the file's companion and changes no row. A file a remote stored is recorded by commitFill (R-PYPI-013).
+// Anything else is refused: a distribution enters a local PyPI repository through its upload, the deploy through /files/ included
+// (R-PYPI-011), and a file that reached it any other way would be one no page lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	switch p := c.Payload.(type) {
 	case *upload:
 		return f.commitFile(ctx, tx, c, p)
 	case *companion:
 		return nil
+	}
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
 		"A distribution file reaches a PyPI repository through its upload API or a deploy through /files/; a copy, a move or a write of a "+
@@ -180,13 +183,18 @@ func sortedProjects(m map[string][]removedFile) []string {
 // a project through the items API or /files/, a move out of the repository, the purge of the trash. A removed file's row becomes the
 // tombstone of its name (or goes to the trash with it), a wheel takes its core metadata with it, and a version that keeps no file goes
 // with its last one. The package's revision is raised so the pages stop naming the file. A wheel's core metadata removed while its wheel
-// stays is refused: the page would announce a file that answers 404 (R-PYPI-008).
+// stays is refused: the page would announce a file that answers 404 (R-PYPI-008). A remote's removal is its cache's (an eviction, a
+// delete of a cached file): the rows follow its files, and a wheel's core metadata, cached on its own, neither holds nor follows its wheel.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
 		return nil
 	}
+	local := e.Repo.Class == formats.Local
 	groups := filesOf(e.Items)
-	orphans := companionsOf(e.Items, groups)
+	var orphans []removedFile
+	if local {
+		orphans = companionsOf(e.Items, groups)
+	}
 	if len(groups) == 0 && len(orphans) == 0 {
 		return nil
 	}
@@ -212,7 +220,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			if err != nil {
 				return err
 			}
-			if r.wheel && permanent {
+			if r.wheel && permanent && local {
 				// A trash keeps the companion with the wheel until the trash's own cascade exists (formats.ItemsEvent.Cascade).
 				companions = append(companions, MetadataPath(r.project, r.filename))
 			}
@@ -278,9 +286,9 @@ func (f *Format) dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, 
 }
 
 // OnItemsRestored runs in the transaction that restored items from the trash (R-PYPI-012, storage.md R-STOR-022): a restored file's
-// row is live again, so the pages name it.
+// row is live again, so the pages name it; a remote's restored file is listed by its project list again.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
 		return nil
 	}
 	groups := filesOf(e.Items)
