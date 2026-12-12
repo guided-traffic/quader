@@ -312,20 +312,37 @@ Test and Release 48535761976. Search the tree for the readers of the table befor
 
 `make test` runs every package under the race detector with the coverage of the whole module (`-coverpkg=./...`), eight
 packages at a time on the CI runner (`GOMAXPROCS: 8`). Go ends a test binary after `-timeout`, 10 minutes by default; the
-Makefile sets `UNIT_TIMEOUT` to 20 minutes. A package's time in that mode is what counts. The slowest packages in the unit job
-of Test and Release 44926599027 (2026-11-21), in seconds:
+Makefile sets `UNIT_TIMEOUT` to 20 minutes. The job is bound by the runner's eight CPUs: when the slowest packages started
+first (Test and Release 48979027687) they slowed each other and the job took as long as before. What a test costs the job is
+its CPU time, user and system, its subprocesses included: a test that waits costs little, and a test made parallel saves
+nothing unless it does less work. The slowest packages in that mode on a workstation (2026-12-12, `GOMAXPROCS=8`, a warm build
+cache; the whole run 343 s and 2,111 CPU seconds), in seconds:
 
-| Package | Seconds | Note |
+| Package | Seconds |
+|---|---|
+| `internal/api/v1` | 118 |
+| `internal/formats/formattest/testformat` | 76 |
+| `internal/app` | 72 |
+| `cmd/quader` | 70 |
+| `internal/tools/coverage` | 66 |
+| `internal/archtest` | 66 |
+
+The heaviest tests were made cheap without changing what they assert; a new test does it the same way. CPU seconds of the
+test (or package) in that mode, before and after, three alternating runs each:
+
+| Kind of change | Where | CPU s |
 |---|---|---|
-| `internal/api/v1` | 585 | 476 in the morning of the same day; one feature added 98 s, and the next commit took it past the default limit of 600 |
-| `internal/formats/formattest` | 156 | |
-| `internal/archtest` | 107 | loads every package of the module with types |
-| `internal/app` | 105 | |
-| `internal/formats/formattest/testformat` | 101 | |
-| `internal/authz` | 87 | |
+| A `go build` the test starts takes the test binary's own race detector, coverage mode and cgo setting, so it reuses the packages the job compiled | `buildFixture` of [serve_process_test.go](../../cmd/quader/serve_process_test.go) | 212 → 39 |
+| The dependencies' types come from their sources without function bodies, not from `go list -export`, which compiles the graph; the SQL rules and the case-fold rule read the tree once, and a rule's expression runs only on text that holds one of its words | `LoadTyped`, `CheckSQLSourcesAndCaseFold` of [internal/archtest](../../internal/archtest) (`TestRealTree`, no build cache) | 338 → 79 |
+| A case that reads one check of the kit runs that check alone (`EvaluateChecks`); the test format's fixture is built once per test binary and copied | `checkMessages`, `sharedFixture` of [kit_test.go](../../internal/formats/formattest/kit_test.go) and [format_test.go](../../internal/formats/formattest/testformat/format_test.go) | 153 → 19 (package), 79 → 42 (`TestR_ARCH_010_Defects`) |
+| An expression run over the whole documentation runs only on the lines that hold its literal | the coverage generator ([parse.go](../../internal/tools/coverage/parse.go), [decisions.go](../../internal/tools/coverage/decisions.go)) | 170 → 65 (package) |
+| A crafted archive of gigabytes the test reads whole is held compressed in memory (`crafted.TarGzBomb`); an archive two cases read is built once | [Ansible's archive_test.go](../../internal/formats/ansible/collection/archive_test.go), [npm's tarball_test.go](../../internal/formats/npm/tarball/tarball_test.go) | 40 → 4, 23 → 17 |
+| A timing loop whose bound the race run does not hold takes 100 samples there, 2,000 without the race detector | `TestR_EP_013_CeilingPerformance` of [exposure_test.go](../../internal/authz/exposure_test.go) | 35 → 3 |
+| A helper renders nothing its caller does not read | `IDs` of the [OSV stub](../../test/osvstub/stub.go) | 18 → 5 |
 
-Why `internal/api/v1` cost ten minutes (from the `go test -json` report of that run): its 236 tests ran one after the other,
-and 47 of them, each 2 s or more, took 517 of the 582 s. They waited on parsing the OpenAPI document (1.1 MB of YAML), not on
+Why `internal/api/v1` cost ten minutes in the unit job of Test and Release 44926599027 (2026-11-21, 585 s, from its
+`go test -json` report): its 236 tests ran one after the other, and 47 of them, each 2 s or more, took 517 of the 582 s.
+They waited on parsing the OpenAPI document (1.1 MB of YAML), not on
 what they checked. A test that built a response validator (`apitest.New`: kin-openapi loads and validates the document) paid
 about 8 s for it, and about 25 tests did. Every `newSetup` parsed the document again for the server (`LoadDocument`, about
 0.85 s): `TestR_API_021_TheRegisteredRoutesCarryTheGate` built 56 servers and took 49 s. Each of the six signature tests that
