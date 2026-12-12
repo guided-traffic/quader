@@ -99,13 +99,13 @@ In the order of reach per unit of work:
 - ⚪ **L3 · Hugging Face, local and virtual,** to keep own fine-tunes: the upload API (preupload, the NDJSON commit, LFS batch) and,
   with current clients, the Xet write path (without it every uploader sets `HF_HUB_DISABLE_XET=1`); the Xet read path comes with it
   and lifts the 50 GB limit.
-- 🟡 **L4 · OCI model artifacts in the existing OCI format, no new format** ([formats/oci.md, "Model
-  artifacts"](../spec/formats/oci.md#model-artifacts), specified 2026-12-11, not built; [plans/oci-models-plan.md](plans/oci-models-plan.md)):
+- 🟢 **L4 · OCI model artifacts in the existing OCI format, no new format** ([formats/oci.md, "Model
+  artifacts"](../spec/formats/oci.md#model-artifacts), specified 2026-12-11, built 2026-12-12):
   Docker Model Runner's own packaging (`application/vnd.docker.ai.*`), CNCF ModelPack (`vnd.cncf.model.*`; `modctl`'s releases still
   write the first names `vnd.cnai.model.*`; Docker Hub's `ai/` namespace ships both packagings, GGUF included), KitOps ModelKit and ORAS
-  artifacts; KServe modelcars and RamaLama's `car` and `raw` are images and stay images. The OCI format stores them already; what is
-  missing: a model known as a model, never as an image (today a Docker model and an ORAS file are taken for images and their
-  vulnerability scan fails); a session bound of its own, 150 GiB (the most 10,000 parts of 16 MiB hold, rounded down, so Ollama's
+  artifacts; KServe modelcars and RamaLama's `car` and `raw` are images and stay images. The OCI format stored them already; L4 added:
+  a model known as a model, never as an image (a Docker model and an ORAS file had been taken for images and their
+  vulnerability scan failed); a session bound of its own, 150 GiB (the most 10,000 parts of 16 MiB hold, rounded down, so Ollama's
   `qwen3:235b` of 132 GiB passes too), and a fill above one part staged in the object store instead of the
   spool (`storage.upload.max_size` is 10 GiB, Docker Hub's `ai/gpt-oss:120b-f16` one layer of 65 GB); the model check through a tar
   layer, KitOps' default; a model's facts, files and clients on the screens; Model Runner (`dmr`) as the one model client of the e2e set,

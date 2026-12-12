@@ -7,7 +7,7 @@
 > R-UI-284 and Q-UI-1981 ([api-and-ui.md](../../spec/api-and-ui.md)); R-MAL-045 ([malware-scanning.md](../../spec/malware-scanning.md));
 > Q-HF-59 ([formats/huggingface.md](../../spec/formats/huggingface.md)); H-3118 ([bastion.md](../../spec/bastion.md)); ADR-380 to
 > ADR-383 ([decisions.md](../../decisions.md)). A push's bound, a large fill's staging and the block of a model's facts are L4's,
-> packages OM-P1, OM-P2 and OM-P3 of [oci-models-plan.md](oci-models-plan.md) (R-STOR-117, R-STOR-118, R-UI-287); this change raised the
+> packages OM-P1, OM-P2 and OM-P3 of FULL.md L4 (R-STOR-117, R-STOR-118, R-UI-287); this change raised the
 > session bound's default from 128 to 150 GiB (Q-STOR-710, Q-OCI-305). No question waits for the owner. A package that lands is deleted
 > here in the same commit.
 
@@ -55,7 +55,7 @@ sequenceDiagram
 | Token service and enforcement point | the scope grammar of [scope.go](../../../internal/auth/registrytoken/scope.go), the grantor and `enforce.go` of `internal/api/registry` resolve OCI names, by path or on a host bound to an OCI repository (R-OCI-029) | scopes of the bound format's names, the realm on the bound host | the scope's name resolved in the bound repository; the route's action from the bound format's routes | R-OCI-043, Q-OCI-284 (OL-P1) |
 | Ollama's credential | `api_token.type` is `pat`, `sat`, `cit`, `bst` (migrations `00007`, `00033`); `defaultTokenTypes` is `[pat sat cit lnk]` ([endpoints.go](../../../internal/config/endpoints.go)); the stage reads `Bearer`, `Basic`, `Token` and the Hub spelling, no value without a scheme | the server's public key as a user's credential; the signed token request | a row of the type `olk` found by the key's fingerprint; the token service verifies the signature before any lookup | R-AUTH-049, R-AUTH-050, Q-AUTH-681 to Q-AUTH-683 (OL-P2) |
 | A grant for the parts | R-EP-021's grant (`qdr_exp`, `qdr_tid`, `qdr_sig`) on routes of `Route.DownloadGrant` ([route.go](../../../internal/formats/route.go)), minted only for a PAT, SAT or CIT (Q-EP-107), life `server.download_grant_ttl` 300 s, at most 3,600 | a grant for a registry token's request that lives as long as a download of hours | the grant names the credential the registry token narrows; a route declares its life up to 24 h | R-EP-023, Q-EP-109, Q-EP-110 (OL-P3) |
-| A push of a model | a session is bounded by `storage.upload.max_size` (10 GiB), the repository's limit and 10,000 parts (`stream` of [append.go](../../../internal/uploads/append.go)); it spools one part at a time; the finalize is a server-side copy in 1 GiB parts above 5 GiB, 2 min plus 1 s per 64 MiB ([copy.go](../../../internal/blob/s3/copy.go)); Ollama's client sets no timeout on the closing request (`makeRequest`, [V]) | blobs of 40 to 400 GB; `qwen3:235b`'s one GGUF is 142,154,073,664 bytes [V-live, 2026-12-12] | none in L2: L4's `storage.uploads.max_size`, 150 GiB | R-STOR-117, Q-STOR-710 (OM-P1 of [oci-models-plan.md](oci-models-plan.md)) |
+| A push of a model | a session is bounded by `storage.upload.max_size` (10 GiB), the repository's limit and 10,000 parts (`stream` of [append.go](../../../internal/uploads/append.go)); it spools one part at a time; the finalize is a server-side copy in 1 GiB parts above 5 GiB, 2 min plus 1 s per 64 MiB ([copy.go](../../../internal/blob/s3/copy.go)); Ollama's client sets no timeout on the closing request (`makeRequest`, [V]) | blobs of 40 to 400 GB; `qwen3:235b`'s one GGUF is 142,154,073,664 bytes [V-live, 2026-12-12] | none in L2: L4's `storage.uploads.max_size`, 150 GiB | R-STOR-117, Q-STOR-710 (OM-P1 of FULL.md L4) |
 | A remote's fill of a model | bounded by the remote's limit and the replica's whole spool (R-STOR-114); the chart's spools hold 18 GiB (`packages`) and 3 GiB (worker) | `qwen3:32b`'s 18.8 GiB and every larger model | none in L2: L4's staging of a fill above one part in the object store; the Ollama remote's limit is the session bound's 150 GiB | R-STOR-118, Q-STOR-711, ADR-390 (OM-P2); Q-OLL-11 (OL-1) |
 | A model's facts on the version page | no block of a model's facts in `web/src/app/views/packages/` | parameters, quantisation, format, architecture from the config | none in L2: L4's block, fed by the format's `metadata.modelFacts` | R-UI-287, Q-UI-2001 (OM-P3); R-OLL-018 (OL-5) |
 | A bodyless `POST ?digest=` | R-OCI-011 reads every `POST ?digest=` as a monolithic upload | Ollama's tensor path opens a session that way | the format's own handler; nothing shared changes | Q-OLL-7 (OL-1) |
@@ -108,7 +108,7 @@ The longest chain is OL-1 → OL-3 → OL-4 → OL-6, 17 builder-days. L4's pack
 them: OM-P1 by day 6 (OL-2), OM-P3 by day 6 (OL-5); L4's own plan ends OM-P1 after 1 day, OM-P3 after 1.5 and OM-P2 after 5 [I]. OL-P1
 to OL-P3 are format-free: they touch no format's code and run in no format's leg.
 
-**Shared with L4** ([oci-models-plan.md](oci-models-plan.md), "Shared with L2"): OM-P1 (a session's bound), OM-P2 (a fill above one part
+**Shared with L4** (FULL.md L4, built on 2026-12-12): OM-P1 (a session's bound), OM-P2 (a fill above one part
 staged in the object store) and OM-P3 (the block of a model's facts) serve Ollama; L2 builds none of them and depends on them as the
 packages' table says. OL-P1 to OL-P3 are Ollama's alone today, though nothing in them names it.
 

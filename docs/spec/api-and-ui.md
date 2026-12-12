@@ -14313,8 +14313,8 @@ Acceptance criteria:
 ### R-UI-287 · A model is shown as a model
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built** (OM-3 of [oci-models-plan.md](../projektplan/plans/oci-models-plan.md)): the kind, the facts line, Details and
-the tab Files; the version's commands and Set up client are R-OCI-050's (OM-4). The block of facts is the platform's, for every format that
+Status: **Partly built**: the OCI format's part is built (OM-3 and OM-4 of FULL.md block L4): the kind, the facts line, Details, the tab
+Files, and the version's commands and Set up client of R-OCI-050; the Ollama format's part comes with its screens (R-OLL-018). The block of facts is the platform's, for every format that
 holds models: the OCI format's model artifacts ([formats/oci.md](formats/oci.md) R-OCI-047 to R-OCI-050) and the Ollama format
 ([formats/ollama.md](formats/ollama.md) R-OLL-018); it was built with OM-3, as package OM-P3 had not landed: `modelFactsOf` of
 [model-facts.ts](../../web/src/app/views/packages/model-facts.ts), the names of [model-layers.ts](../../web/src/app/views/packages/model-layers.ts),

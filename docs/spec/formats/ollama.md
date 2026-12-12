@@ -383,7 +383,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: quader-only
 
 Status: **Not built.** The bounds are the platform's, built by packages OM-P1 (a session's bound) and OM-P2 (a large fill staged) of
-[oci-models-plan.md](../../projektplan/plans/oci-models-plan.md); Ollama's case of them is tested in OL-2.
+FULL.md block L4; Ollama's case of them is tested in OL-2.
 
 | Ingest | Bounded by | With the defaults |
 |---|---|---|

@@ -7112,7 +7112,7 @@ redirecting: exposes the object store to every client network.
 **Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
 ([Q-STOR-711](spec/storage.md#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
 [R-STOR-118](spec/storage.md#r-stor-118--a-fill-larger-than-one-part-is-staged-in-the-object-store-not-in-the-spool)); built by
-package OM-P2 of [oci-models-plan.md](projektplan/plans/oci-models-plan.md) on 2026-12-12.
+package OM-P2 of FULL.md block L4 on 2026-12-12.
 
 **Context.** A remote's fill is spooled whole before it is verified and committed (R-STOR-004, R-STOR-114), so a replica's spool must hold
 the largest file a remote fetches times the fills at once ([H-2926](spec/storage.md#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)).
@@ -9795,7 +9795,7 @@ signal. Vendored public packages under claimed names and internal mirrors of the
 **Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
 ([Q-OCI-300](spec/formats/oci.md#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image),
 [Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan)); the kind
-and the rule of no image built on 2026-12-12 (package OM-1 of [oci-models-plan.md](projektplan/plans/oci-models-plan.md)), a model's
+and the rule of no image built on 2026-12-12 (package OM-1 of FULL.md block L4), a model's
 facts and the paths of its files the same day (OM-2).
 
 **Context.** The OCI format stores Docker Model Runner's models, CNCF ModelPack (under its two spellings), KitOps ModelKits and ORAS

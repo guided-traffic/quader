@@ -61,7 +61,7 @@ Live requests were anonymous and read-only, and went to public endpoints only (h
    - **LM Studio** downloads GGUF and MLX straight from huggingface.co through its closed-source app. It ignores `HF_ENDPOINT` and has no documented mirror or proxy setting. The only way to feed it is to sideload files (`lms import`).
 
 4. **Further formats not to forget:**
-   - **OCI model artifacts:** Docker Model Runner's `application/vnd.docker.ai.*` types, and **CNCF ModelPack**, which Docker Hub's `ai/` namespace already ships. Also **KitOps ModelKit**, ORAS artifacts and KServe modelcars. Quader's existing OCI format already accepts all of them, except that the blob sizes exceed its defaults. *Corrected on 2026-12-11 against the code ([oci-models-plan.md](plans/oci-models-plan.md)):* it also takes a Docker model and an ORAS file for images, whose vulnerability scan then fails.
+   - **OCI model artifacts:** Docker Model Runner's `application/vnd.docker.ai.*` types, and **CNCF ModelPack**, which Docker Hub's `ai/` namespace already ships. Also **KitOps ModelKit**, ORAS artifacts and KServe modelcars. Quader's existing OCI format already accepts all of them, except that the blob sizes exceed its defaults. *Corrected on 2026-12-11 against the code (the plan of FULL.md L4, built on 2026-12-12):* it also takes a Docker model and an ORAS file for images, whose vulnerability scan then fails.
    - **llama.cpp `-hf`** uses the Hub API and honours `MODEL_ENDPOINT` or `HF_ENDPOINT`.
    - **ModelScope** has its own API (`MODELSCOPE_ENDPOINT`). It matters in China and as a source for vLLM and NIM.
    - **Plain HTTP files** (llamafile, KoboldCpp, `llama.cpp -mu`) are served by the generic format.
@@ -459,7 +459,7 @@ it builds no template, [Q-OLL-9](../spec/formats/ollama.md#q-oll-9--the-ollama-v
 **Hard parts:**
 - Blob size and the spool (section 7). One 65 GB layer per file is normal [V-live].
 - Chunked uploads through any edge proxy must not buffer the body. distribution-spec has no max-chunk hint ([#485](https://github.com/opencontainers/distribution-spec/issues/485)) [V-issue].
-- *Added on 2026-12-11 ([oci-models-plan.md](plans/oci-models-plan.md)):* Quader's code takes a Docker model and an ORAS file for images (`IsImage`), so their vulnerability scan fails [V-code]; Model Runner before v1.2.11 refuses a token realm on a private address [V-code]; `kit` pushes 100 MiB chunks [V-code].
+- *Added on 2026-12-11 (the plan of FULL.md L4, built on 2026-12-12):* Quader's code takes a Docker model and an ORAS file for images (`IsImage`), so their vulnerability scan fails [V-code]; Model Runner before v1.2.11 refuses a token realm on a private address [V-code]; `kit` pushes 100 MiB chunks [V-code].
 
 ### 6.4 Plain HTTP files
 
@@ -573,7 +573,7 @@ Ranked by reach per unit of work, on the basis of the client facts above:
    - With current clients this means the Xet write path. Without it, every uploader must set `HF_HUB_DISABLE_XET=1`.
    - The Xet read path comes with it and lifts the 50 GB limit.
 4. **OCI model artifacts: no new format.** What is needed, as specified on 2026-12-11 in
-   [formats/oci.md](../spec/formats/oci.md#model-artifacts) ([oci-models-plan.md](plans/oci-models-plan.md)):
+   [formats/oci.md](../spec/formats/oci.md#model-artifacts) (the plan of FULL.md L4, built on 2026-12-12):
    - a model known as a model, never as an image;
    - a session bound of its own and a fill above one part staged in the object store, in place of a spool sized for models;
    - the clients `docker model`, `modctl`, `kit` and `oras` in the OCI format's snippets; only Model Runner in the e2e set, the others by

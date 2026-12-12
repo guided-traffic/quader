@@ -7,7 +7,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 ## 1 · Next, in this order
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
-   2026-12-11 (FULL.md L1 🟢). L2 (Ollama) and L4 (OCI model artifacts) are in this session's scope
+   2026-12-11 (FULL.md L1 🟢), the OCI model artifacts L4 on 2026-12-12 (FULL.md L4 🟢). L2 (Ollama) and L4 (OCI model artifacts) are in this session's scope
    ([decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)); L3 and block B wait for the owner's word.
    - **L2 · Ollama, planned on 2026-12-12** ([plans/ollama-plan.md](plans/ollama-plan.md), [formats/ollama.md](../spec/formats/ollama.md);
      no question for the owner): ten packages, 37 builder-days, aligned with L4 (one session bound of 150 GiB, R-STOR-117; a large fill
@@ -17,11 +17,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      (serving on a bound host), OL-5 (the screens, setup, guide and the user's Ollama keys) and OL-7 (deletion and restore). Next: OL-4
      after OL-2, then OL-6 (the longest chain OL-1 → OL-3 → OL-4 → OL-6).
      OL-4 adds the virtual class to Ollama's write routes (the builder of OL-3, 2026-12-12).
-   - **L4 · OCI model artifacts, planned on 2026-12-12** ([plans/oci-models-plan.md](plans/oci-models-plan.md), the section "Model
-     artifacts" of [formats/oci.md](../spec/formats/oci.md#model-artifacts); no question for the owner): OM-1 to OM-3 (a model is no
-     image, its facts and files, its screens, with the facts block of OM-P3), OM-P4 (the model check through a tar layer), OM-P1, OM-P2
-     and OM-6 (a session's own bound of 150 GiB, a large fill staged in the object store, the 150 GiB default of a new OCI remote) landed
-     on 2026-12-12. **In work:** OM-4 → OM-5 (the model clients, Model Runner in the e2e set `oci`).
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
@@ -129,6 +124,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   that list asks without `include=declaredSize` (the builder of HF-SORT, 2026-12-12).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
+- **The image guide's sections for Helm read Podman's text** (the builder of OM-4, 2026-12-12; not checked here).
 - **The upload sessions' error codes are named for OCI** (`CodeOCI*` of `internal/errs/codes.go`) though every format that takes
   sessions answers them; Ollama maps them to its own. One rename to neutral `CodeUpload*` codes (the builder of OL-1, 2026-12-12).
 - **The system repository `scanner-trivy` is described as "Image scanning database"**, `scanner-grype` as "Image scanning database
@@ -144,6 +140,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **`TestProtocol` of the area `oci` answered 503 "the database is not available"** once under a machine load of about 40 (the builder of
+  OM-5, 2026-12-12; it passed on the next run): watched in CI.
+- **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which
+  did not end in time once in the landing gate of OM-4/OM-5 at a load of about 100 (the area `oci` took 537 s against 100 s; the test
+  passed alone in 37 s on the same tree, 2026-12-12): watched in CI; if it recurs, the wait follows the job's own state, not a clock.
 - **The Hugging Face nightly set's minutes are derived** (about 9 from Terraform's leg of the same shape; the push leg measured 7 min 47 s
   in CI on 2026-12-11, its client images 1 min 52 s): the first nightly replaces them in `nightlyMinutes` and test-cost.md §17.
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture

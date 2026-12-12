@@ -6,7 +6,6 @@ record of what was built is in the git history of the former `promt.md` and in t
 
 | File | What is open |
 |---|---|
-| [oci-models-plan.md](oci-models-plan.md) | FULL.md L4, model artifacts in the OCI format: specified, ten packages not started |
 | [w42-plan.md](w42-plan.md) | Microsoft updates for isolated Windows Servers, parked until the owner's go |
 | [decisions-queue.md](decisions-queue.md) | The decision queue of the class B gaps; its decided positions are built |
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |

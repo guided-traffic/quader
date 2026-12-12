@@ -3,7 +3,8 @@
 Status: built, R-OCI-038 (the upstream catalogue and the delivery rules of a remote, [remote-curation.md](../remote-curation.md)) among it; phase T-16, FULL.md block B F4:
 local, remote (modes `pullThrough` and `mirror`) and virtual repositories for container images and other OCI content, Docker CLI and
 Podman as tested clients; what stays is in [Deferred](#deferred) and in [What this does not cover](#what-this-does-not-cover).
-The part [Model artifacts](#model-artifacts) (FULL.md block L4) is specified and not built
+The part [Model artifacts](#model-artifacts) (FULL.md block L4) is built: Docker models, ModelPacks, KitOps ModelKits and ORAS
+artifacts known as what they are, a model's facts, files and clients, and its layers up to 150 GiB
 
 This page specifies how Quader serves container images: the OCI distribution API under `/v2/` for local, remote and virtual
 repositories of the format `oci`, which serves Docker image manifests and OCI manifests alike; the registry's token service and
@@ -2014,7 +2015,7 @@ Acceptance criteria:
 
 ## Model artifacts
 
-Status: specified, not built (FULL.md block L4, packages of [oci-models-plan.md](../../projektplan/plans/oci-models-plan.md)). A model
+Status: built on 2026-12-12 (FULL.md block L4). A model
 artifact is stored, served, signed, mirrored and removed as every OCI artifact; this part says what differs: what makes a manifest a model,
 its facts and files on the screens, its clients, and its sizes. Read on 2026-12-11 from the clients' sources at their current release and
 from Docker Hub's `ai/smollm2` (manifests and configs only) [V]:
