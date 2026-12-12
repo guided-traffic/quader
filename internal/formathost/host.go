@@ -131,6 +131,9 @@ type Options struct {
 	// Verdicts answers what a format asks of the verdicts of signatures before it serves one (signatures.md R-SIG-028); the trust step
 	// of internal/signatures implements it. nil vouches for nothing.
 	Verdicts ProvenanceVerdicts
+	// Attestations checks an upload's attestations while it waits (signatures.md R-SIG-081); internal/signatures/upload implements it.
+	// nil checks none: a format reads them past (Q-SIG-459).
+	Attestations AttestationChecker
 	// SignatureGate is the gate per repository of the signatures (signatures.md R-SIG-064): every stored item of a repository whose
 	// member signatures.onlyVerified is on passes it, decided with the malware gate and the vulnerability block (R-SIG-069). nil
 	// refuses nothing. Repos gives it the repositories' settings.

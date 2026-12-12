@@ -91,12 +91,20 @@ func New() (*Sigstore, error) {
 }
 
 // TrustedRoot is the trusted_root.json that knows the authority and the log, valid from 2020 without an end.
-func (s *Sigstore) TrustedRoot() ([]byte, error) {
+func (s *Sigstore) TrustedRoot() ([]byte, error) { return s.trustedRoot(true) }
+
+// AuthorityRoot is a trusted_root.json that knows the authority and not the log: no entry of this Sigstore proves a time under it.
+func (s *Sigstore) AuthorityRoot() ([]byte, error) { return s.trustedRoot(false) }
+
+func (s *Sigstore) trustedRoot(withLog bool) ([]byte, error) {
 	fca := &root.FulcioCertificateAuthority{
 		Root: s.root, Intermediates: []*x509.Certificate{s.inter}, ValidityPeriodStart: validFrom, URI: "https://fulcio.virtual.example",
 	}
 	logs := map[string]*root.TransparencyLog{}
 	for id, tl := range s.vs.RekorLogs() {
+		if !withLog {
+			break
+		}
 		raw, err := hex.DecodeString(id)
 		if err != nil {
 			return nil, err
@@ -164,6 +172,11 @@ type Signed struct {
 // Sign issues a ten-minute certificate of id from at, signs statement as a DSSE envelope with it, and logs it a minute later with an
 // inclusion promise and proof.
 func (s *Sigstore) Sign(id Identity, statement []byte, at time.Time) (*Signed, error) {
+	return s.SignLoggedAt(id, statement, at, at.Add(time.Minute))
+}
+
+// SignLoggedAt is [Sigstore.Sign] logged at logged: a time outside the certificate's ten minutes makes an entry that proves nothing.
+func (s *Sigstore) SignLoggedAt(id Identity, statement []byte, at, logged time.Time) (*Signed, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
@@ -180,7 +193,6 @@ func (s *Sigstore) Sign(id Identity, statement []byte, at time.Time) (*Signed, e
 	env := &dsse.Envelope{PayloadType: payloadInToto, Payload: base64.StdEncoding.EncodeToString(statement), Signatures: []dsse.Signature{
 		{Sig: base64.StdEncoding.EncodeToString(sig)},
 	}}
-	logged := at.Add(time.Minute)
 	entry, err := s.vs.GenerateTlogEntry(leaf, env, sig, logged.Unix(), true)
 	if err != nil {
 		return nil, err

@@ -6687,7 +6687,7 @@ R-PYPI-013.
 
 **Status:** Decided by the development agent on 2026-12-12 in specifying the owner's answer to Q-PYPI-38 ("(c) Store and verify")
 ([Q-SIG-452](spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits))
-— it stands until the owner objects. Not built (packages PY-P5 and PY-10 of
+— it stands until the owner objects. The port and the check built (PY-P5, `internal/signatures/upload`); no format calls it yet (PY-10 of
 [pypi-plan.md](projektplan/plans/pypi-plan.md)). An addition to the host's `SignatureVerdicts`: `ContractVersion` stays 23.
 
 **Context.** Every signature is verified in the worker (Q-SIG-5, R-SIG-011), after the commit that stored it. PEP 740 asks the index to
@@ -6695,8 +6695,10 @@ refuse an upload when any of its attestations fails, so the verdict is needed be
 serves. The owner chose that attestations are verified against the publisher's identity; the publisher of an upload is the CI job that
 made it (Q-SIG-451).
 
-**Decision.** `formats.SignatureVerdicts` gains `CheckAttestations`: the subject's file name and SHA-256, the attestation objects, the
-publisher statement and the repository in; per attestation `valid` or the first failing step's reason out. `internal/signatures`
+**Decision.** `formats.SignatureVerdicts` gains `CheckAttestations`: the subject's file name and SHA-256, the attestation objects and the
+repository in; the publisher statement the host writes from the uploading CI job, and per attestation `valid` or the first failing step's
+reason, out (nothing checked while signatures are off,
+[Q-SIG-459](spec/signatures.md#q-sig-459--with-signatures-switched-off-an-uploads-attestations-are-not-checked)). `internal/signatures`
 implements it with the verifier of the scheme `pep740` (R-SIG-080), the bounds of R-SIG-013 and a deadline of 5 s, offline against the
 public root in use and the Sigstore identity anchors' roots of the repository's scope (Q-SIG-453). The worker checks the stored signature
 again as every other.
@@ -15453,10 +15455,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-238 questions on [spec/signatures.md](spec/signatures.md).
+239 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 238 questions</summary>
+<summary>Q-SIG: 239 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15698,6 +15700,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-455](spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change) | npm's provenance is held to the package's repository, and what npm's clients get does not change | Decided by the development agent on 2026-12-12 | (a) Held at the check as PyPI's; the local endpoint keeps Q-SIG-35's rule, judged by the Sigstore steps alone | — |
 | [Q-SIG-456](spec/signatures.md#q-sig-456--the-details-name-a-publisher-in-words-and-keep-identities-and-digests-in-the-technical-details) | The details name a publisher in words and keep identities and digests in the technical details | Decided by the development agent on 2026-12-12 | (a) **Published from** "GitHub · acme/tools · workflow release.yml"; the certificate's identity, the log index and the statement's digest in the technical details | — |
 | [Q-SIG-457](spec/signatures.md#q-sig-457--the-publisher-statement-is-part-of-its-signature-rows-key) | The publisher statement is part of its signature row's key | Decided by the development agent on 2026-12-12 | (a) `publisher` joins the row's unique key, `NULLS NOT DISTINCT` | [ADR-441](#adr-441--a-signature-candidate-carries-the-publisher-statement-its-format-keeps) |
+| [Q-SIG-459](spec/signatures.md#q-sig-459--with-signatures-switched-off-an-uploads-attestations-are-not-checked) | With signatures switched off, an upload's attestations are not checked | Decided by the development agent on 2026-12-12 | (a) The host answers `Checked` false; the format accepts the upload, reads the attestations past and keeps none | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 
 </details>
 

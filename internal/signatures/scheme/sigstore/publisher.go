@@ -32,10 +32,10 @@ import (
 // (GitHub Enterprise Cloud's token.actions.<name>.ghe.com names <name>.ghe.com) [I]. environment and sub are not compared: no certificate
 // carries them.
 
-// The default issuers of the kinds.
+// The default issuers of the kinds; an upload's statement names claims.issuer only for another (internal/signatures/upload).
 const (
-	issuerGitHub   = "https://token.actions.githubusercontent.com"
-	issuerGitLab   = "https://gitlab.com"
+	IssuerGitHub   = "https://token.actions.githubusercontent.com"
+	IssuerGitLab   = "https://gitlab.com"
 	issuerGoogle   = "https://accounts.google.com"
 	issuerCircleCI = "https://oidc.circleci.com"
 )
@@ -130,9 +130,9 @@ func matcherOf(p publisher) (m matcher, known bool) {
 }
 
 func (p publisher) github(ext certificate.Extensions, _ []string) string {
-	iss := p.issuer(issuerGitHub)
+	iss := p.issuer(IssuerGitHub)
 	host := "github.com"
-	if iss != issuerGitHub {
+	if iss != IssuerGitHub {
 		host = hostOf(iss)
 	}
 	repo := "https://" + host + "/" + p.Repository
@@ -151,7 +151,7 @@ func (p publisher) github(ext certificate.Extensions, _ []string) string {
 }
 
 func (p publisher) gitlab(ext certificate.Extensions, _ []string) string {
-	iss := p.issuer(issuerGitLab)
+	iss := p.issuer(IssuerGitLab)
 	repo := "https://" + hostOf(iss) + "/" + p.Repository
 	switch {
 	case ext.Issuer != iss:

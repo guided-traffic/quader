@@ -318,3 +318,13 @@ SELECT p.issuer_id::text AS issuer_id, p.repository_id::text AS repository_id, l
 -- and the triggering user of its bundle by the names they have now (R-CI-020, R-CI-024), in one read for a page. A value that is no
 -- ID names none.
 SELECT p.id::text AS id, p.name FROM principal p WHERE p.id::text = ANY(sqlc.arg(ids)::text[]);
+
+-- name: CiIssuancePublisher :many
+-- The CI job a token was issued to, as a PyPI upload's publisher statement is written from it (signatures.md R-SIG-082): the issuer's
+-- kind and URL, the repository path, the workflow (GitHub's workflow_ref, GitLab's ci_config_ref_uri) and the environment of the
+-- issuance record. No row for a token without a record.
+SELECT i.kind, i.issuer, COALESCE(s.repository_path, '')::text AS repository_path, COALESCE(s.workflow, '')::text AS workflow,
+       COALESCE(s.environment, '')::text AS environment
+  FROM ci_token_issuances s
+  JOIN ci_issuers i ON i.id = s.issuer_id
+ WHERE s.token_id = sqlc.arg(token_id)::text::uuid;

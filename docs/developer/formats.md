@@ -771,7 +771,9 @@ The optional capabilities of the formats' wire behaviour of signatures ([signatu
 `CapabilitiesOf` like every other: `RemoteCaps.Signatures` (`formats.SignatureFetcher`, a remote adapter that fetches its signatures in the
 background: OCI, npm) and `Capabilities.SignatureCoverage` (`formats.SignatureCoverage`, a format whose signatures cover an index:
 Debian). `Host.Signatures()` answers what a format asks of the verdicts before it serves a signature (`formats.SignatureVerdicts`;
-`formats.NoSignatureVerdicts` until the trust step is wired), and `Host.Signatures().Refuse` applies the gate per repository to a stored
+`formats.NoSignatureVerdicts` until the trust step is wired), `Host.Signatures().CheckAttestations` checks an upload's attestations while
+it waits and writes the publisher statement from the uploading CI job (R-SIG-081, R-SIG-082; the kit's double is `formattest.Attestations`,
+[signatures.md](signatures.md#an-uploads-attestations-r-sig-081-to-r-sig-083)), and `Host.Signatures().Refuse` applies the gate per repository to a stored
 document the format serves without the item store (a remote OCI repository's tag, R-SIG-064); every item served through `Items().Serve`
 passes the gate without a line of the format. A format with a background fetch queues its targets through its data port from the storing
 transaction. Quader's own registry signatures (stage 2: npm's `dist.signatures` of a local version and the keys of a local repository)

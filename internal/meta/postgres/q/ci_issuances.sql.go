@@ -535,6 +535,51 @@ func (q *Queries) CiIssuancePrincipalNames(ctx context.Context, ids []string) ([
 	return items, nil
 }
 
+const ciIssuancePublisher = `-- name: CiIssuancePublisher :many
+SELECT i.kind, i.issuer, COALESCE(s.repository_path, '')::text AS repository_path, COALESCE(s.workflow, '')::text AS workflow,
+       COALESCE(s.environment, '')::text AS environment
+  FROM ci_token_issuances s
+  JOIN ci_issuers i ON i.id = s.issuer_id
+ WHERE s.token_id = $1::text::uuid
+`
+
+type CiIssuancePublisherRow struct {
+	Kind           string
+	Issuer         string
+	RepositoryPath string
+	Workflow       string
+	Environment    string
+}
+
+// The CI job a token was issued to, as a PyPI upload's publisher statement is written from it (signatures.md R-SIG-082): the issuer's
+// kind and URL, the repository path, the workflow (GitHub's workflow_ref, GitLab's ci_config_ref_uri) and the environment of the
+// issuance record. No row for a token without a record.
+func (q *Queries) CiIssuancePublisher(ctx context.Context, tokenID string) ([]CiIssuancePublisherRow, error) {
+	rows, err := q.db.Query(ctx, ciIssuancePublisher, tokenID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiIssuancePublisherRow{}
+	for rows.Next() {
+		var i CiIssuancePublisherRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Issuer,
+			&i.RepositoryPath,
+			&i.Workflow,
+			&i.Environment,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ciIssuanceTokensOfIssuer = `-- name: CiIssuanceTokensOfIssuer :many
 SELECT t.id::text AS id, t.secret_sha256
   FROM ci_token_issuances s

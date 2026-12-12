@@ -198,11 +198,37 @@ The statement is the format's claim, not the signature's: it is not signed, so i
 leaf certificate's Fulcio extensions to it (`certificate.ParseExtensions`), after every step of the bundle passed. A signature without a
 statement is checked as before.
 
+### An upload's attestations (R-SIG-081 to R-SIG-083)
+
+```mermaid
+flowchart LR
+  F["format: CheckAttestations<br/>file name, SHA-256, objects"] --> H["formathost: hostSignatures<br/>+ CI token, project, actor"]
+  H --> U["upload.Checker<br/>bounds: 8 objects, 256 KiB"]
+  U --> P["Statement(UploadJob)<br/>GitHub / GitLab"]
+  U --> R["roots of the scope<br/>public + anchors, per epoch"]
+  P --> C["all.CheckUpload → sigstore.CheckUpload<br/>content · signature · anchored · publisher"]
+  R --> C
+  C -->|"all valid"| OK["answer: statement + valid"]
+  C -->|"one refused"| NO["answer: reasons<br/>signature.attestation_refused"]
+```
+
+| What | Where |
+|---|---|
+| The port: `SignatureVerdicts.CheckAttestations`, `AttestationCheck`, `AttestationAnswer` (`Checked` false while signatures are off, Q-SIG-459), `AttestationVerdict`; the double for a format's tests | [formats/signatures.go](../../internal/formats/signatures.go), [formattest/host.go](../../internal/formats/formattest/host.go) `Attestations` |
+| The host's side: the CI token only for a principal of the kind `ci` with a `cit` token, the repository's project, the audit's actor and source | [formathost/signature_gate.go](../../internal/formathost/signature_gate.go) `CheckAttestations` |
+| The check: bounds, the statement, the roots cached by the anchor epoch, one verdict per attestation, the event and the two metrics | [signatures/upload](../../internal/signatures/upload/upload.go), [statement.go](../../internal/signatures/upload/statement.go), [metrics.go](../../internal/signatures/upload/metrics.go) |
+| The verifier: `checkContent` and `checkSigned` of the worker's integrity check, then `anchored` (a root of the scope issued the certificate and one of its logs signed a time inside its validity), then `checkPublisher` | [scheme/sigstore/upload.go](../../internal/signatures/scheme/sigstore/upload.go), [integrity.go](../../internal/signatures/scheme/sigstore/integrity.go) |
+| What the store reads: `Epoch`, `TrustMaterial`, `UploadJob` (the query `CiIssuancePublisher`) | [store/upload.go](../../internal/signatures/store/upload.go), [ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql) |
+
+The worker checks the stored attestation again as every signature; its trust step, not this check, says **public** or **internal**. The
+check's deadline is `signatures.check_timeout` for all attestations of one upload together.
+
 ### What package 2 wires of package 3
 
 | Meeting point | Wired | Test |
 |---|---|---|
 | `formathost.Options.Verdicts` | the store's `PublicProvenance` (valid, not blocked, known by the shipped `sigstore-public` in the installation's scope) through `storeVerdicts` ([wire_signatures.go](../../internal/app/wire_signatures.go)), set on the format host while the signatures are on | the npm format's unit tests of `localAttestations` with a fake; the query in the area `signatures` is not exercised by a public bundle (none can be made in a test) |
+| `formathost.Options.Attestations` | the `upload.Checker` of `newUploadCheck` ([wire_signatures.go](../../internal/app/wire_signatures.go)): the store, the audit recorder, the replica's registry, `check_timeout`, `max_object_size` and `max_chain`; set on the format host while the signatures are on | `TestR_SIG_081_TheHostHandsTheCheckTheUploadsCITokenAndTheRepositorysProject`; the query `CiIssuancePublisher` is exercised by no integration area yet (PY-10) |
 | `fetch.HandlerOptions.Observe` | `(*job.Metrics).RemoteRequest`, the counter of R-SIG-039 registered by the jobs of the replica | — |
 | The configuration of the fetch | `refresh_after` to the queue, `requests_per_hour` to the handler, `max_manifests_per_subject` and `max_object_size` to the format in the context of a run (`formats.WithSignatureFetchLimits`, ADR-233) | `TestR_SIG_026_TheFetchStoresAtMostFourManifests` |
 | The repository member `signatures.fetch` | `repository.SignatureSettings`, validated in `validateSignatures` (remote only), in the document schema `RepositorySignatureSettings` | `TestR_SIG_040_TheFetchSwitchIsAMemberOfARemoteRepository` |
@@ -216,6 +242,7 @@ statement is checked as before.
 | Tier | What | Run time | Data |
 |---|---|---|---|
 | Unit | every scheme's read and check with signatures made in the test (the private Sigstore as a Fulcio, log and timestamp authority of the test, the public one as a second; the private CA made with `crypto/x509`; the release key made by go-crypto), the bounds, the trust step and its precedence, the anchors' checks, the shipped documents and the TUF refresh against a test repository, the badge rule, the job's order and decisions, the store's checks, the configuration, the events, the API's operations and permissions | about 1 s a package, about 10 s for the signatures' packages together; the API's new tests about 5 s | bytes to kilobytes; the bound tests up to 1 MiB in memory |
+| Unit | `internal/signatures/upload`: an upload's attestations of the virtual Sigstore under an anchor's root, sampleproject's committed provenance under the public root, each step's reason, no request through a transport that fails every one, the roots read again after the epoch moved, the GitHub and GitLab statements, the event and the counter; the host's request in `internal/formathost`; the event's schema in `internal/audit` | about 0.05 s of tests, 0.4 s for the package | attestations of a few kilobytes, the provenance 9 KiB |
 | Chart | the three alerts with promtool, a declared anchor's mount | about 1 s | rendered YAML |
 | Integration | area `signatures`, [trust_test.go](../../test/integration/signatures/trust_test.go): the job, the trust following anchors, blocks and discovery, an invalid signature in the findings; project anchors and the switch with their permissions; the anchors of the configuration through `quader migrate` | about 13 s for the three tests (the area about 15 s with package 1's) | files of a kilobyte |
 | Integration | area `signatures`, [epoch_test.go](../../test/integration/signatures/epoch_test.go), in process without a replica: a stored refresh makes the root-decidable `invalid` verdicts due; a block lifted under a trust batch's write fails no run; an orphan removed and a project deleted under a batch's write fail no run, and the removal skips a signature a batch holds; the writers of the epoch and both jobs over six rounds without a deadlock | 1.6 s, 0.4 s, 2.3 s (two batches held 0.4 s each) and 2.1 s (the six rounds about 1.2 s), most of the rest the stack | five signature rows of bytes |

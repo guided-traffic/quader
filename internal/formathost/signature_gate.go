@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
+	"github.com/guided-traffic/quader/internal/signatures/upload"
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
 
@@ -43,6 +44,51 @@ func (s hostSignatures) PublicProvenance(ctx context.Context, repo formats.RepoR
 		return formats.NoSignatureVerdicts.PublicProvenance(ctx, repo, paths)
 	}
 	return s.h.o.Verdicts.PublicProvenance(ctx, repo, paths)
+}
+
+// AttestationChecker checks an upload's attestations (formats.SignatureVerdicts' CheckAttestations, R-SIG-081); the composition root
+// binds internal/signatures/upload's Checker.
+type AttestationChecker interface {
+	Check(ctx context.Context, r upload.Request) (upload.Answer, error)
+}
+
+// CheckAttestations implements [formats.SignatureVerdicts] (R-SIG-081, R-SIG-082): the repository's project names the anchors of its
+// scope, and the request's caller the CI token whose job the publisher statement is written from (none for any other credential).
+func (s hostSignatures) CheckAttestations(ctx context.Context, rq *formats.Request, repo formats.RepoRef, c formats.AttestationCheck) (formats.AttestationAnswer, error) {
+	h := s.h
+	if h.o.Attestations == nil {
+		return formats.NoSignatureVerdicts.CheckAttestations(ctx, rq, repo, c)
+	}
+	p := caller.PrincipalFrom(ctx)
+	r := upload.Request{
+		Format: string(repo.Format), Repository: repo.Name, Path: c.Path, SubjectName: c.SubjectName, Subject: c.Subject,
+		Attestations: c.Attestations, Actor: edge.ActorFrom(p), Origin: caller.SourceFrom(ctx),
+	}
+	if p.Kind == caller.KindCI && p.Credential.TokenType == caller.TokenCIT {
+		r.CIToken = p.Credential.TokenID
+	}
+	if rq != nil {
+		r.Endpoint = rq.Subject.Endpoint
+		if rq.Repo != nil && rq.Repo.Name == repo.Name {
+			r.ProjectID = rq.Repo.ProjectID
+		}
+	}
+	if r.ProjectID == "" && h.o.Repos != nil {
+		held, err := h.o.Repos.ByName(ctx, repo.Name)
+		if err != nil {
+			return formats.AttestationAnswer{}, err
+		}
+		r.ProjectID = held.ProjectID
+	}
+	ans, err := h.o.Attestations.Check(ctx, r)
+	if err != nil {
+		return formats.AttestationAnswer{}, err
+	}
+	out := formats.AttestationAnswer{Checked: true, Publisher: ans.Publisher, Verdicts: make([]formats.AttestationVerdict, len(ans.Verdicts))}
+	for i, v := range ans.Verdicts {
+		out.Verdicts[i] = formats.AttestationVerdict{Reason: v.Reason, Detail: v.Detail}
+	}
+	return out, nil
 }
 
 // Refuse implements [formats.SignatureVerdicts] (R-SIG-064): the gates that apply to the request judge the document as an item at the

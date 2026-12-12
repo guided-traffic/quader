@@ -217,7 +217,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `content`
 
 <details>
-<summary>53 events</summary>
+<summary>54 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -266,6 +266,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `package.published` | with the change | `claim`, `files`, `format`, `package`, `shadowCheck`, `unit`, `version` |
 | `remote.delivery.refused` | after the request | `kind`, `package`, `path`, `reason`, `version` |
 | `remote.examination.discarded` | with the change | `cause`, `files`, `name`, `version` |
+| `signature.attestation_refused` | after the request | `attestation`, `identity`, `path`, `publisher`, `reason`, `repository` |
 | `signature.download_by_writer` | after the request | `artifact`, `path`, `reason`, `repository`, `sha256` |
 | `signature.download_refused` | after the request | `path`, `reason`, `repository`, `sha256` |
 | `signature.invalid` | with the change | `object`, `reason`, `repositories`, `repositoryCount`, `role`, `scheme`, `signer`, `subject`, `subjectName` |

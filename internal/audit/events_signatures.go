@@ -39,6 +39,9 @@ const (
 	// EventSignatureReleaseWithdrawn: a release was withdrawn. Journaled: the replay withdraws it again, and the Bastions drop the
 	// repository's answers (R-SIG-075).
 	EventSignatureReleaseWithdrawn = "signature.release.withdrawn"
+	// EventSignatureAttestationRefused: an upload was refused for a publisher's attestation that failed its check while the upload
+	// waited (R-SIG-081, R-SIG-083), once per refused upload, naming the first attestation that failed.
+	EventSignatureAttestationRefused = "signature.attestation_refused"
 )
 
 func init() {
@@ -120,6 +123,12 @@ func init() {
 		Name: EventSignatureReleaseWithdrawn, Category: CategoryContent, Mode: Transactional, Journal: JournalRevocation,
 		Schema: `{"type":"object","properties":{"repository":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 			`"reason":{"type":"string"}},"required":["repository","sha256","reason"],"additionalProperties":false}`,
+	})
+	Register(EventType{
+		Name: EventSignatureAttestationRefused, Category: CategoryContent, Mode: Async,
+		Schema: `{"type":"object","properties":{"repository":{"type":"string"},"path":{"type":"string"},` +
+			`"attestation":{"type":"integer","minimum":1},"reason":{"type":"string"},"publisher":{"type":"object"},` +
+			`"identity":{"type":"string"}},"required":["repository","path","attestation","reason","identity"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventSignatureTrustRootFailed, Category: CategorySystem, Mode: Async,

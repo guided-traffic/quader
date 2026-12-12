@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/job"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
+	"github.com/guided-traffic/quader/internal/signatures/upload"
 )
 
 // AreaSignatures is the store and the jobs of signatures on artifacts (signatures.md): every role builds the store, because every role
@@ -39,6 +40,9 @@ type signaturesArea struct {
 	metrics *job.Metrics
 	// gate is the gate per repository of stage 3 (R-SIG-064), which the format host and /files/ ask; nil while the signatures are off.
 	gate *sgate.Gate
+	// upload checks an upload's attestations while it waits (R-SIG-081), in the replica that serves the upload; nil while the
+	// signatures are off.
+	upload *upload.Checker
 }
 
 // signaturePorts is what the format data ports take of the signatures' configuration (R-SIG-040): the bounds of the store an
@@ -96,6 +100,9 @@ func (a *App) wireSignatures(ctx context.Context, in infra) (signaturesArea, err
 		return signaturesArea{}, err
 	}
 	out.gate = g
+	if out.upload, err = a.newUploadCheck(out.store, in); err != nil {
+		return signaturesArea{}, err
+	}
 	if !a.sub.JobLoops {
 		return out, nil
 	}
@@ -123,6 +130,20 @@ func (a *App) wireSignatures(ctx context.Context, in infra) (signaturesArea, err
 		return signaturesArea{}, err
 	}
 	return out, nil
+}
+
+// newUploadCheck builds the check of an upload's attestations (R-SIG-081 to R-SIG-083): the store's roots and CI jobs, the bounds and
+// the deadline of signatures.max_object_size, max_chain and check_timeout, the audit recorder and the two metrics of the serving replica.
+func (a *App) newUploadCheck(st *sigstore.Store, in infra) (*upload.Checker, error) {
+	cfg := a.cfg.Signatures
+	m, err := upload.NewMetrics(a.tele.metrics.Registry())
+	if err != nil {
+		return nil, err
+	}
+	return upload.New(upload.Options{
+		Source: st, Audit: in.rec, Metrics: m, Timeout: cfg.CheckTimeout,
+		Limits: scheme.Limits{MaxObjectSize: int64(cfg.MaxObjectSize), MaxChain: cfg.MaxChain},
+	})
 }
 
 // lateDiscoverer finds the format host's discoverer when a run asks for it: the format area is built after the signatures' area.

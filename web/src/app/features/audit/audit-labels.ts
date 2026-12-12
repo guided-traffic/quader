@@ -433,6 +433,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.signature.anchor.removed:Trust anchor removed`;
     case 'signature.anchor.updated':
       return $localize`:@@audit.action.signature.anchor.updated:Trust anchor changed`;
+    case 'signature.attestation_refused':
+      return $localize`:@@audit.action.signature.attestation_refused:Upload refused: an attestation failed its check`;
     case 'signature.download_by_writer':
       return $localize`:@@audit.action.signature.download_by_writer:Download by a writer: no verified signature`;
     case 'signature.download_refused':

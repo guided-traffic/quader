@@ -21,7 +21,7 @@ npm's registry signatures of local packages and a signed receipt attestation of 
 specified in the section [The gate per repository (stage 3)](#the-gate-per-repository-stage-3) (R-SIG-061 to R-SIG-078, built): a detail setting of a repository that lets only artifacts with a verified signature, optionally of chosen anchors, be downloaded.
 A publisher's attestation held to the publisher its format names (PyPI's PEP 740 attestations, npm's provenance) is specified in the
 section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084:
-R-SIG-080 built, the rest not built: packages PY-P5 to PY-P7 and PY-10 to PY-13 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+R-SIG-080 to R-SIG-082 built, R-SIG-083 in part, R-SIG-084 not built: packages PY-P6, PY-P7 and PY-10 to PY-13 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
 
 The owner asked for it on 2026-11-21 ("Quader muss in Zukunft auch das feststellen, auslesen und verifizieren von Signaturen auf (wenn
 möglich) allen Artefaktarten unterstützen. Dabei muss es zwischen öffentlich gültigen oder intern gültigen Signaturen unterscheiden
@@ -1714,11 +1714,12 @@ Priority: **P1** · Covers: quader-only
 | `signature.signer.unblocked` | T | — | a block was lifted | `id`, `kind`, `value` |
 | `signature.trust_root.updated` | T | — | the task stored a newer public root | `tufVersion`, `targets` |
 | `signature.trust_root.failed` | A | — | the task failed, at most once a day | `code`, `detail` |
+| `signature.attestation_refused` | A | — | an upload was refused for an attestation (R-SIG-081, R-SIG-083, built) | `repository`, `path`, `attestation`, `reason`, `publisher`, `identity` |
 | `ansible.signature.added` | T | — | a signature was posted for a local Ansible version (R-SIG-031, built) | `name`, `version`, `fingerprint`, `replaced` |
 | `ansible.signature.removed` | T | — | the signature of a key was removed from a local Ansible version (R-SIG-031, built) | `name`, `version`, `fingerprint` |
 
 The actor of the job's and the task's events is `system:signatures`; of the Helm anchors `system:configuration`; of the two Ansible events
-the caller of the operation. The two Ansible events are the format's (`internal/audit/events_ansible.go`) and built with stage 1's package 3
+the caller of the operation; of `signature.attestation_refused` the uploader (PY-P5). The two Ansible events are the format's (`internal/audit/events_ansible.go`) and built with stage 1's package 3
 ([Q-SIG-107](#q-sig-107--posting-and-removing-an-ansible-signature-are-audit-events-of-the-format)); the others are package 2's.
 
 **Metrics** ([operations-and-observability.md](operations-and-observability.md) R-OPS-008):
@@ -1733,6 +1734,8 @@ the caller of the operation. The two Ansible events are the format's (`internal/
 | `quader_signatures_trust_rows_stale` | gauge | — | worker: trust rows below the anchor epoch |
 | `quader_signatures_remote_requests_total` | counter | `format`, `result` | worker |
 | `quader_signatures_trust_root_age_seconds` | gauge | — | worker: now minus the public root's fetch or the release's build |
+| `quader_signatures_upload_checks_total` | counter | `format`, `result` (`valid`, a reason, `failed`) | the replica that serves the upload (R-SIG-083) |
+| `quader_signatures_upload_check_duration_seconds` | histogram | `format` | the replica that serves the upload |
 
 **Alerts** (rendered with the chart's rules, [ha-and-helm.md](ha-and-helm.md) R-HA-045):
 
@@ -4143,12 +4146,20 @@ Acceptance criteria:
 ### R-SIG-081 · A publisher's attestation is checked while its upload waits, offline
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-P5).
+Status: **Built** (PY-P5): the port in [signatures.go](../../internal/formats/signatures.go) and
+[signature_gate.go](../../internal/formathost/signature_gate.go), the check in
+[internal/signatures/upload](../../internal/signatures/upload/upload.go) over `sigstore.CheckUpload`
+([upload.go](../../internal/signatures/scheme/sigstore/upload.go)), the double `formattest.Attestations`. Unit `TestR_SIG_081_*`
+(`internal/signatures/upload`, `internal/formathost`). No format calls it yet (PY-10).
 
 - **The port** (ADR-435, Q-SIG-452): a format whose protocol asks the index to verify an attestation before it accepts the upload (PEP 740)
-  calls `SignatureVerdicts.CheckAttestations` of its host with the subject's file name and SHA-256, the attestation objects (at most 8, of
-  together at most 256 KiB), the publisher statement and the repository; the answer names per attestation `valid` or the first failing
-  step's reason (R-SIG-006, R-SIG-080). An addition to the host's service (R-SIG-063): `ContractVersion` stays 23.
+  calls `SignatureVerdicts.CheckAttestations` of its host with the repository, the subject's file name and SHA-256 and the attestation
+  objects (at most 8, of together at most 256 KiB, else each `limits_exceeded`); the host adds what the request knows (the uploading CI
+  token, the repository's project) and writes the publisher statement itself (R-SIG-082), so the format passes none. The answer carries
+  the statement, for the format to keep beside each attestation, and names per attestation `valid` or the first failing step's reason
+  (R-SIG-006, R-SIG-080). With signatures switched off the answer says it checked nothing (`Checked` false,
+  [Q-SIG-459](#q-sig-459--with-signatures-switched-off-an-uploads-attestations-are-not-checked)). An addition to the host's service
+  (R-SIG-063): `ContractVersion` stays 23.
 - **One verifier, two callers:** the check is R-SIG-080's code in `internal/signatures` (R-SIG-014's rule holds), with the bounds of
   R-SIG-013 and a deadline of 5 s, run in the replica that serves the upload; the worker checks the stored signature again as every one
   (R-SIG-011), with the same verdict unless the roots changed meanwhile.
@@ -4157,9 +4168,10 @@ Status: **Not built** (package PY-P5).
   the repository's scope (R-SIG-016), read again when the anchor epoch moves. The check asks nothing of Fulcio, Rekor, a timestamp
   authority or a TUF repository; the task `signature-trust-root` keeps the root current (R-SIG-017).
 - **What must verify:** the chain to a Fulcio authority of one of those roots; the signature over the DSSE envelope; at least one
-  transparency entry whose inclusion proof or promise verifies against a log key of the same root, its integrated time inside the
-  certificate's validity (a ten-minute certificate proves nothing without that time, R-SIG-007); the statement (R-SIG-080). A root that no
-  anchor of the scope holds fails as `chain_broken`.
+  transparency entry whose promise (the log's signed entry timestamp) verifies against a log key of the root that issued the certificate,
+  its integrated time inside the certificate's validity (a ten-minute certificate proves nothing without that time, R-SIG-007; an
+  inclusion proof alone signs no time, and such an entry fails as `log_entry_invalid`); the statement (R-SIG-080). A root that no anchor
+  of the scope holds fails as `chain_broken`.
 - **The trust step is not asked:** an attestation of a private Sigstore whose root an anchor of the scope holds passes as one of the public
   root does; the badge says which (R-SIG-083).
 - **Cost** [I]: a few milliseconds per attestation, the bundle check of the worker's; not measured.
@@ -4173,7 +4185,9 @@ Acceptance criteria:
 ### R-SIG-082 · The publisher of an upload is the CI job that made it
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-P5).
+Status: **Built** (PY-P5): `Statement` of [statement.go](../../internal/signatures/upload/statement.go) from the issuance of the
+uploading token (`UploadJob` of [upload.go](../../internal/signatures/store/upload.go), the query `CiIssuancePublisher`). Unit
+`TestR_SIG_082_TheStatementsOfTheGitHubAndGitLabTokens`.
 
 - **No list to keep** (Q-SIG-451): Quader writes the publisher statement of a local upload from the identity that authenticated it, a CI
   job's token of an issuer of the kind `github` or `gitlab` ([ci-federation.md](ci-federation.md) R-CI-031's normalised identity):
@@ -4189,7 +4203,7 @@ Status: **Not built** (package PY-P5).
 - **No setting:** a repository's plain path is unchanged; the trust roots are the anchors an administrator, the Helm values or a project's
   Owner keep already (R-SIG-015 to R-SIG-019). No list of trusted publishers per repository or per project is built.
 - **Refused:** attestations in an upload of a user's or a service account's token, or of a CI job of the kind `bitbucket` or `generic`,
-  answer the format's refusal with `publisher_unknown`; an upload without attestations is unchanged
+  answer the format's refusal with `publisher_unknown`, unread; an upload without attestations is unchanged
   ([formats/pypi.md](formats/pypi.md) H-3312).
 - **A remote's** statement is its upstream's ([formats/pypi.md](formats/pypi.md) R-PYPI-029); a virtual repository's, its member's.
 
@@ -4201,7 +4215,9 @@ Acceptance criteria:
 ### R-SIG-083 · What the badge, the details, the API and the audit say of a publisher attestation
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package PY-P6 the screens; PY-P5 the event and the metrics). Built (PY-P4): the API's member and reasons.
+Status: **Built in part:** the API's member and reasons (PY-P4); the event and the metrics (PY-P5:
+[upload.go](../../internal/signatures/upload/upload.go) `record`, [metrics.go](../../internal/signatures/upload/metrics.go); unit
+`TestR_SIG_083_*` in `internal/signatures/upload` and `internal/audit`). **Not built:** the badge's and the details' words (PY-P6).
 
 - **The badge** keeps R-SIG-009's rule: a valid publish attestation or provenance of the public Sigstore reads **Verified · public**, of a
   private one an anchor knows **Verified · internal**, one held to another publisher **Invalid signature**.
@@ -4213,11 +4229,13 @@ Status: **Not built** (package PY-P6 the screens; PY-P5 the event and the metric
   issuer, the log index and the statement's digest in the technical details, never as a label (R-UI-283).
 - **The API** (R-SIG-034): a signature's `publisher` (the read's `signer.publisher`) and the reasons `publisher_mismatch` and
   `publisher_unknown`.
-- **The audit event** (R-SIG-039's table, written by PY-P5): `signature.attestation_refused`, mode A, no journal, recorded when an upload
-  was refused for an attestation (R-SIG-081), with `repository`, `path`, `attestation`, `reason`, `publisher` and `identity`. A stored
+- **The audit event** (R-SIG-039's table, written by PY-P5): `signature.attestation_refused`, mode A, no journal, recorded once when an upload
+  was refused for an attestation (R-SIG-081), with `repository`, `path`, `attestation` (the first refused, counted from 1), `reason`,
+  `publisher` (absent when the upload had none) and `identity` (the certificate's, empty when the read found none). A stored
   signature found invalid records `signature.invalid` as before.
 - **The metrics** (R-SIG-039's table, written by PY-P5), in the replica that serves the upload: `quader_signatures_upload_checks_total`
-  (counter, `format`, `result`: `valid` or a reason) and `quader_signatures_upload_check_duration_seconds` (histogram, `format`). No alert:
+  (counter, one per upload's check, `format`, `result`: `valid`, the first refused attestation's reason, or `failed` when the
+  check itself failed) and `quader_signatures_upload_check_duration_seconds` (histogram, `format`). No alert:
   a refused upload fails its own CI job, which shows it.
 
 Acceptance criteria:
@@ -7481,6 +7499,22 @@ statements, and the verdict depends on which one (R-SIG-080).
 | (c) The latest statement replaces the earlier and the row is checked again | — | One row | The verdict of the first repository changes with what another uploads |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-003, R-SIG-080.
+
+### Q-SIG-459 · With signatures switched off, an upload's attestations are not checked
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P5); it stands until the owner objects.
+
+Context: `signatures.enabled: false` means no signature is detected, checked or shown (R-SIG-040), and the replica then has no store to read
+roots from. A PEP 740 upload still carries attestations: the publishing action of PyPA attaches them by default under trusted publishing
+[I]. Subject: every attested upload of an installation with signatures off.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The host answers `Checked` false; the format accepts the upload, reads the attestations past and keeps none (chosen) | R-SIG-081's port | The switch means what R-SIG-040 says; a CI job's default upload keeps working; nothing unchecked is served | The uploader is not told that the attestations were dropped |
+| (b) Every attested upload is refused | `400` | PEP 740's "MUST reject" read literally | Switching signatures off breaks every default trusted-publishing upload |
+| (c) The attestations are kept unchecked | Stored as uploaded | Nothing lost | An index serves provenance it never checked, which a client takes as checked |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-081.
 
 ## What this does not cover
 

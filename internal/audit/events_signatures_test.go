@@ -1,6 +1,23 @@
 package audit
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+// TestR_SIG_083_TheRefusedAttestationEventIsRegistered: signature.attestation_refused of an upload refused for an attestation (R-SIG-081)
+// is asynchronous, not journaled, of the category content, with the six members of its details.
+func TestR_SIG_083_TheRefusedAttestationEventIsRegistered(t *testing.T) {
+	et, ok := Lookup(EventSignatureAttestationRefused)
+	if !ok || et.Mode != Async || et.Journal != NoJournal || et.Category != CategoryContent {
+		t.Fatalf("%+v %v", et, ok)
+	}
+	for _, member := range []string{"repository", "path", "attestation", "reason", "publisher", "identity"} {
+		if !strings.Contains(et.Schema, `"`+member+`":`) {
+			t.Errorf("the schema lacks %s", member)
+		}
+	}
+}
 
 // TestR_SIG_039_TheEventsAreRegisteredWithTheirSchemasAndJournalFlags: the nine events of R-SIG-039 with the mode and the journal flag
 // of the table (Q-SIG-42): a removed anchor and a block always carry an entry, an anchor's change only when it narrows and the switch

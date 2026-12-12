@@ -56,11 +56,12 @@ timestamps that matched, a Sigstore bundle with the digest it was checked agains
 so an anchor change, a block or a restore never reads an artifact. That evidence is as trustworthy as the worker that wrote it and the row
 that holds it, exactly as the committed digest of a keyless scheme is.
 
-**One check outside the worker** (specified, not built: [R-SIG-081](../spec/signatures.md#r-sig-081--a-publishers-attestation-is-checked-while-its-upload-waits-offline),
+**One check outside the worker** (built, called by no format until PY-10: [R-SIG-081](../spec/signatures.md#r-sig-081--a-publishers-attestation-is-checked-while-its-upload-waits-offline),
 [ADR-435](../decisions.md#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier)): a PyPI upload's
 PEP 740 attestations are checked in the `packages` replica that takes the upload, because PEP 740 asks the index to refuse the upload when
-one fails. The code is the worker's, under the same bounds, with at most 8 objects of together 256 KiB, and it makes no request
-([H-3311](#h-3311--a-pypi-uploads-attestations-are-parsed-in-the-replica-that-takes-the-upload)).
+one fails. The code is the worker's, under the same bounds, with at most 8 objects of together 256 KiB, and it makes no request. An
+upload whose credential is not a GitHub or GitLab CI job's token has no publisher, and its attestations are refused unread
+([internal/signatures/upload](../../internal/signatures/upload/upload.go), [H-3311](#h-3311--a-pypi-uploads-attestations-are-parsed-in-the-replica-that-takes-the-upload)).
 
 ## Who decides what reads as trusted
 
@@ -580,11 +581,11 @@ receipt attestation checked with cosign, is what remains.
 
 Component: the upload's check (R-SIG-081, [Q-SIG-452](../spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits)).
 Subject: the `packages` replicas, which hold the installation's database and object-store credentials, and whoever may upload to a PyPI
-repository with a CI job's token. Dormant until PY-P5 and PY-10 land. An attestation object (JSON, a DER certificate, a DSSE envelope and a
+repository with a CI job's token. Dormant until PY-10 lands (the check is built and called by no format). An attestation object (JSON, a DER certificate, a DSSE envelope and a
 transparency entry) is parsed by sigstore-go and the standard library in that replica, as the worker parses every signature container
 ([H-1166](#h-1166--the-worker-reads-hostile-signature-containers-in-a-process-that-holds-secrets)): the bounds of R-SIG-013, 8 objects of
-together 256 KiB, a deadline of 5 s and a recovered panic hold the input, and the libraries are memory-safe Go. Only an authenticated CI
-job's upload reaches the check (R-SIG-082). What makes it real: a defect in a verifier library that a crafted object of a few kilobytes
+together 256 KiB, a deadline of 5 s and a recovered panic hold the input, and the libraries are memory-safe Go. Only the upload of an authenticated
+GitHub or GitLab CI job reaches the parser; every other upload's attestations are refused unread (R-SIG-082). What makes it real: a defect in a verifier library that a crafted object of a few kilobytes
 triggers, sent by a CI job that may upload to a repository.
 
 ### H-3313 · A local npm version whose provenance names another repository is still offered to npm

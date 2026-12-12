@@ -558,6 +558,10 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 	if sg.gate != nil {
 		hostOpts.SignatureGate = sg.gate
 	}
+	// The check of an upload's attestations (R-SIG-081), set only where the signatures are on.
+	if sg.upload != nil {
+		hostOpts.Attestations = sg.upload
+	}
 	host, err := formathost.New(hostOpts)
 	if err != nil {
 		return formatHostArea{}, err

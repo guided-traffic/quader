@@ -1,5 +1,13 @@
 contract version 23
 formats.Action: alias authz.Action
+formats.AttestationAnswer: field Checked bool
+formats.AttestationAnswer: field Publisher []byte
+formats.AttestationAnswer: field Verdicts []AttestationVerdict
+formats.AttestationAnswer: method Refused() (int, bool)
+formats.AttestationCheck: field Attestations [][]byte
+formats.AttestationCheck: field Path string
+formats.AttestationCheck: field Subject [32]byte
+formats.AttestationCheck: field SubjectName string
 formats.AttestationItem: field Blob [32]byte
 formats.AttestationItem: field Path string
 formats.AttestationItem: field Size int64
@@ -11,6 +19,8 @@ formats.AttestationSubject: field MediaType string
 formats.AttestationSubject: field Name string
 formats.AttestationSubject: field Scanned [][32]byte
 formats.AttestationSubject: field Version string
+formats.AttestationVerdict: field Detail string
+formats.AttestationVerdict: field Reason string
 formats.Authenticator: method ReadToken(context.Context, RemoteContext, int, []byte) (string, time.Duration, error)
 formats.Authenticator: method TokenRequest(context.Context, RemoteContext, *http.Request, Path, int, http.Header) (*http.Request, string, bool, error)
 formats.AutoClaimResult: alias repository.AutoClaimResult
@@ -675,6 +685,7 @@ formats.SignatureLocator: field Path string
 formats.SignatureLocator: field Raw []byte
 formats.SignatureLocator: field SHA256 [32]byte
 formats.SignatureLocator: field Size int64
+formats.SignatureVerdicts: method CheckAttestations(context.Context, *Request, RepoRef, AttestationCheck) (AttestationAnswer, error)
 formats.SignatureVerdicts: method PublicProvenance(context.Context, RepoRef, []string) (map[string]string, error)
 formats.SignatureVerdicts: method Refuse(context.Context, *Request, RepoRef, string, [32]byte) error
 formats.SourceRef: field Path string

@@ -388,9 +388,57 @@ type SignatureVerdicts interface {
 	// is the refusal (403 signature_not_verified) or the pending answer (503 signature_check_pending, after the bounded wait of
 	// R-SIG-067).
 	Refuse(ctx context.Context, rq *Request, repo RepoRef, path string, digest [32]byte) error
+	// CheckAttestations checks the attestations of an upload before the format stores it (signatures.md R-SIG-081, PEP 740): offline,
+	// against the trust roots of repo's scope, each held to the publisher statement the host writes from the CI job whose token made
+	// rq (R-SIG-082). The answer names per attestation valid or the first failing step's reason, and the statement the format keeps with
+	// them; a refusal records signature.attestation_refused (R-SIG-083). An error is a check that could not run. A host whose signatures
+	// are off answers Checked false (Q-SIG-459).
+	CheckAttestations(ctx context.Context, rq *Request, repo RepoRef, c AttestationCheck) (AttestationAnswer, error)
 }
 
-// NoSignatureVerdicts is the [SignatureVerdicts] of a host without the trust step: nothing is vouched for.
+// AttestationCheck is an upload's attestations as a format hands them to [SignatureVerdicts.CheckAttestations] (R-SIG-081).
+type AttestationCheck struct {
+	// Path is the canonical path the upload stores its file at, which the refusal's audit event names.
+	Path string
+	// SubjectName is the uploaded file's name, which each attestation's statement must name (compared as the format parses its file
+	// names), and Subject its SHA-256.
+	SubjectName string
+	Subject     [32]byte
+	// Attestations are the attestation objects as uploaded, each a JSON object: at most 8, of together at most 256 KiB (Q-PYPI-46);
+	// beyond the bounds every one is refused with limits_exceeded.
+	Attestations [][]byte
+}
+
+// AttestationAnswer is the host's answer to [SignatureVerdicts.CheckAttestations].
+type AttestationAnswer struct {
+	// Checked is false on a host whose signatures are off: nothing was checked, and the format reads the attestations past and keeps
+	// none (Q-SIG-459). Publisher and Verdicts are then empty.
+	Checked bool
+	// Publisher is the publisher statement the host wrote from the uploading CI job (R-SIG-082), compact JSON, the format keeps it
+	// with the attestations; nil when the upload's credential names none (every attestation is then refused with publisher_unknown).
+	Publisher []byte
+	// Verdicts are one per attestation, in order.
+	Verdicts []AttestationVerdict
+}
+
+// Refused answers the index of the first attestation that failed; ok is false when every one passed.
+func (a AttestationAnswer) Refused() (index int, ok bool) {
+	for i, v := range a.Verdicts {
+		if v.Reason != "" {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// AttestationVerdict is one attestation's: Reason "" when it passed, else the first failing step's closed reason (signatures.md R-SIG-006,
+// R-SIG-080) and Detail a sentence in plain words a format's refusal may carry.
+type AttestationVerdict struct {
+	Reason string
+	Detail string
+}
+
+// NoSignatureVerdicts is the [SignatureVerdicts] of a host without the trust step: nothing is vouched for and no attestation is checked.
 var NoSignatureVerdicts SignatureVerdicts = noVerdicts{}
 
 type noVerdicts struct{}
@@ -400,6 +448,10 @@ func (noVerdicts) PublicProvenance(context.Context, RepoRef, []string) (map[stri
 }
 
 func (noVerdicts) Refuse(context.Context, *Request, RepoRef, string, [32]byte) error { return nil }
+
+func (noVerdicts) CheckAttestations(context.Context, *Request, RepoRef, AttestationCheck) (AttestationAnswer, error) {
+	return AttestationAnswer{}, nil
+}
 
 // SignatureCoverage is the optional interface of a format whose ecosystem signs an index that names a package and not the package
 // itself (Debian, signatures.md R-SIG-030): it answers which signed documents of a repository name a stored file by its SHA-256, so that

@@ -212,6 +212,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'signature.anchor.created',
   'signature.anchor.removed',
   'signature.anchor.updated',
+  'signature.attestation_refused',
   'signature.download_by_writer',
   'signature.download_refused',
   'signature.invalid',

@@ -744,6 +744,61 @@ func (h *Host) Signatures() formats.SignatureVerdicts {
 	return formats.NoSignatureVerdicts
 }
 
+// Attestations is the host's check of an upload's attestations as a double (signatures.md R-SIG-081, R-SIG-082), set as
+// HostOptions.Verdicts: it answers Checked with Publisher as the statement written from the uploading CI job and a verdict per
+// attestation, and keeps every check it was handed. Like the host, a nil Publisher refuses every attestation with publisher_unknown.
+// It vouches for no provenance and refuses no document.
+type Attestations struct {
+	// Publisher is the statement answered, as the host writes it from a CI job's token; nil is an upload of any other credential.
+	Publisher []byte
+	// Verdict decides attestation i of a check; nil passes every one.
+	Verdict func(c formats.AttestationCheck, i int) formats.AttestationVerdict
+	// Err is answered instead of verdicts: a check that could not run.
+	Err error
+
+	mu    sync.Mutex
+	calls []formats.AttestationCheck
+}
+
+var _ formats.SignatureVerdicts = (*Attestations)(nil)
+
+// PublicProvenance implements formats.SignatureVerdicts: nothing is vouched for.
+func (a *Attestations) PublicProvenance(ctx context.Context, repo formats.RepoRef, paths []string) (map[string]string, error) {
+	return formats.NoSignatureVerdicts.PublicProvenance(ctx, repo, paths)
+}
+
+// Refuse implements formats.SignatureVerdicts: nothing is refused.
+func (a *Attestations) Refuse(context.Context, *formats.Request, formats.RepoRef, string, [32]byte) error {
+	return nil
+}
+
+// CheckAttestations implements formats.SignatureVerdicts.
+func (a *Attestations) CheckAttestations(_ context.Context, _ *formats.Request, _ formats.RepoRef, c formats.AttestationCheck) (formats.AttestationAnswer, error) {
+	a.mu.Lock()
+	a.calls = append(a.calls, c)
+	a.mu.Unlock()
+	if a.Err != nil {
+		return formats.AttestationAnswer{}, a.Err
+	}
+	out := formats.AttestationAnswer{Checked: true, Publisher: a.Publisher, Verdicts: make([]formats.AttestationVerdict, len(c.Attestations))}
+	for i := range c.Attestations {
+		switch {
+		case a.Publisher == nil:
+			out.Verdicts[i] = formats.AttestationVerdict{Reason: "publisher_unknown", Detail: "the upload names no publisher"}
+		case a.Verdict != nil:
+			out.Verdicts[i] = a.Verdict(c, i)
+		}
+	}
+	return out, nil
+}
+
+// Calls answers the checks the double was handed, in order.
+func (a *Attestations) Calls() []formats.AttestationCheck {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.calls)
+}
+
 // RecordRefusal implements formats.Host: the kit records no refusal (R-CUR-004); its checks read the answer.
 func (h *Host) RecordRefusal(context.Context, *formats.Request, *rules.Refusal) {}
 

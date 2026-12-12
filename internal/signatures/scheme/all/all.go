@@ -52,6 +52,24 @@ func Check(ctx context.Context, in scheme.Input, timeout time.Duration) (out sch
 	if !ok {
 		return final(in, signatures.StateUnsupported, signatures.ReasonSchemeUnknown), nil
 	}
+	return run(ctx, in, timeout, verify)
+}
+
+// CheckUpload checks one PEP 740 attestation of an upload while the upload waits (R-SIG-081) with sigstore.CheckUpload, under the same
+// bounds, time bound and recovery as [Check]: the scheme is pep740 whatever in names.
+func CheckUpload(ctx context.Context, in scheme.Input, timeout time.Duration) (scheme.Output, error) {
+	if in.Limits == (scheme.Limits{}) {
+		in.Limits = scheme.DefaultLimits()
+	}
+	in.Scheme = signatures.SchemePEP740
+	if in.ObjectSize == 0 {
+		in.ObjectSize = int64(len(in.Raw))
+	}
+	return run(ctx, in, timeout, sigstore.CheckUpload)
+}
+
+// run runs a verifier within the bounds of R-SIG-013, the time bound and the recovery of a panic.
+func run(ctx context.Context, in scheme.Input, timeout time.Duration, verify verifier) (out scheme.Output, err error) {
 	if in.ObjectSize > in.Limits.MaxObjectSize || int64(len(in.Raw)) > in.Limits.MaxObjectSize {
 		return final(in, signatures.StateMalformed, signatures.ReasonLimitsExceeded), nil
 	}

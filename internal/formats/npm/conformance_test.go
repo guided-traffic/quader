@@ -505,6 +505,10 @@ func (vouchAll) Refuse(context.Context, *formats.Request, formats.RepoRef, strin
 	return nil
 }
 
+func (vouchAll) CheckAttestations(context.Context, *formats.Request, formats.RepoRef, formats.AttestationCheck) (formats.AttestationAnswer, error) {
+	return formats.AttestationAnswer{}, nil
+}
+
 func (vouchAll) PublicProvenance(_ context.Context, _ formats.RepoRef, paths []string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, p := range paths {

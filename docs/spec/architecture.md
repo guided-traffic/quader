@@ -2902,13 +2902,36 @@ func SignatureFetchLimitsFrom(ctx context.Context) SignatureFetchLimits
 // bundle only when it verified against the public Sigstore. The trust step implements it; Host.Signatures answers NoSignatureVerdicts
 // until it is wired, which vouches for nothing. Refuse applies the signature gate of stage 3 to a stored document a format serves
 // without the item store (a remote OCI repository's tag, R-SIG-064): nil serves it, else 403 signature_not_verified or, after the
-// bounded wait, 503 signature_check_pending.
+// bounded wait, 503 signature_check_pending. CheckAttestations checks an upload's attestations before the format stores it
+// (signatures.md R-SIG-081, ADR-435): offline, against the roots of repo's scope, each held to the statement the host writes from the
+// uploading CI job (R-SIG-082); a host whose signatures are off answers Checked false and the format keeps none (Q-SIG-459).
 type SignatureVerdicts interface {
 	PublicProvenance(ctx context.Context, repo RepoRef, paths []string) (map[string]string, error) // path -> predicate type
 	Refuse(ctx context.Context, rq *Request, repo RepoRef, path string, digest [32]byte) error
+	CheckAttestations(ctx context.Context, rq *Request, repo RepoRef, c AttestationCheck) (AttestationAnswer, error)
 }
 
 var NoSignatureVerdicts SignatureVerdicts
+
+type AttestationCheck struct {
+	Path         string   // the canonical path the upload stores its file at
+	SubjectName  string   // the uploaded file's name, which each statement must name
+	Subject      [32]byte // its SHA-256
+	Attestations [][]byte // as uploaded: at most 8 of together 256 KiB, else each is refused with limits_exceeded
+}
+
+type AttestationAnswer struct {
+	Checked   bool                 // false: the host checks none (signatures off)
+	Publisher []byte               // the statement written from the uploading CI job; nil for any other credential
+	Verdicts  []AttestationVerdict // one per attestation, in order
+}
+
+func (a AttestationAnswer) Refused() (int, bool) // the first attestation that failed
+
+type AttestationVerdict struct {
+	Reason string // "" valid, else the first failing step's closed reason (R-SIG-006, R-SIG-080)
+	Detail string // in plain words
+}
 
 // SignatureCoverage is the optional interface of a format whose ecosystem signs an index that names a package (Debian, R-SIG-030):
 // the signed documents of a repository that name a stored file by its path and SHA-256.

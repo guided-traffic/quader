@@ -32,12 +32,26 @@ import (
 
 // checkIntegrity runs the integrity check of o against the input; rd gains the key, the proofs and the evidence's parts.
 func checkIntegrity(in scheme.Input, o *object, rd *reading) error {
+	if err := checkContent(in, o); err != nil {
+		return err
+	}
+	if err := checkSigned(in, o, rd); err != nil {
+		return err
+	}
+	return checkPublisher(o, in.Publisher)
+}
+
+// checkContent is what the signature says of the subject: no weak algorithm, and it names the subject.
+func checkContent(in scheme.Input, o *object) error {
 	if err := checkAlgorithms(o, in.Limits); err != nil {
 		return err
 	}
-	if err := checkSubject(o, in); err != nil {
-		return err
-	}
+	return checkSubject(o, in)
+}
+
+// checkSigned is who signed and when: the chain signs the leaf, the signature verifies, and every log entry and timestamp a trust root
+// knows verifies against it.
+func checkSigned(in scheme.Input, o *object, rd *reading) error {
 	if err := checkChain(o); err != nil {
 		return err
 	}
@@ -45,10 +59,7 @@ func checkIntegrity(in scheme.Input, o *object, rd *reading) error {
 	if err != nil {
 		return err
 	}
-	if err := prove(o, rd, roots(in.Roots), keys); err != nil {
-		return err
-	}
-	return checkPublisher(o, in.Publisher)
+	return prove(o, rd, roots(in.Roots), keys)
 }
 
 // checkAlgorithms refuses a weak algorithm (unsupported, weak_algorithm: SHA-1, RSA below signatures' minimum) and an RSA key above the
