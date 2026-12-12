@@ -14,8 +14,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      staged in the object store, R-STOR-118; the facts block, R-UI-287, all built in L4). OL-1 (the format's frame, a local repository
      that takes Ollama's pushes), OL-P1 to OL-P3 (the bound `/v2/`, the Ollama key and its signed token request, the grants of
      registry tokens), OL-3 (the remote of registry.ollama.ai and Hugging Face's Ollama view), OL-2 (pushes and pulls through the
-     bound host), OL-4 (the virtual class) and OL-7 (deletion and restore) landed on 2026-12-12. **In work:** OL-5 (the screens, setup,
-     guide and the user's Ollama keys) and OL-6 (the e2e set, the client image and the leg).
+     bound host), OL-4 (the virtual class), OL-7 (deletion and restore) and OL-5 (the screens, setup, guide and the user's Ollama keys)
+     landed on 2026-12-12. **In work:** OL-6 (the e2e set, the client image and the leg), the last package of L2.
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
@@ -134,6 +134,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ([H-3214](../spec/formats/ollama.md#h-3214--the-shadowing-check-does-not-see-a-remotes-model-without-latest)): the upstreams
   list no tags, so a model without `latest` is not seen and a writer of the virtual repository's deploy target may shadow it. A probe
   of the tag the push names (the builder of OL-4, 2026-12-12).
+- **An Ollama remote's tags are not listed on the package screens**
+  ([H-3210](../spec/formats/ollama.md#h-3210--a-remotes-tags-are-not-listed-on-the-package-screens)): a remote's tag is no package
+  version, so a model fetched through a remote has no page. A view of the remote's tags beside `oci_remote_tags`, a package of its own
+  (the builder of OL-5, 2026-12-12).
 - **The upload sessions' error codes are named for OCI** (`CodeOCI*` of `internal/errs/codes.go`) though every format that takes
   sessions answers them; Ollama maps them to its own. One rename to neutral `CodeUpload*` codes (the builder of OL-1, 2026-12-12).
 - **The system repository `scanner-trivy` is described as "Image scanning database"**, `scanner-grype` as "Image scanning database
