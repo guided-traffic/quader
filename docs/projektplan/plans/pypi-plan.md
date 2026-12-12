@@ -1,10 +1,10 @@
 # PyPI F2 · the local, remote and virtual class
 
-> **State (2026-12-12):** in work since 2026-12-12: PY-4, PY-7; PY-1, PY-P1, PY-2, PY-P2, PY-P3, PY-3 and PY-6 landed on 2026-12-12. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
+> **State (2026-12-12):** in work since 2026-12-12: PY-5, PY-7; PY-1, PY-P1, PY-2, PY-P2, PY-P3, PY-3, PY-6 and PY-4 landed on 2026-12-12. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
 > R-PYPI-025, Q-PYPI-1 to Q-PYPI-21, H-3250 to H-3253) and the platform work F2 needs on the owning pages: Q-REPO-552 and R-REPO-043, the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)); Q-ARCH-1178
 > ([architecture.md](../../spec/architecture.md)); Q-UI-2016, Q-UI-2017 and R-API-085 ([api-and-ui.md](../../spec/api-and-ui.md));
-> ADR-416 ([decisions.md](../../decisions.md)). Twelve packages, four landed, two in work. One question for the owner is open. A package that lands is
+> ADR-416 ([decisions.md](../../decisions.md)). Twelve packages, the attestations' to follow. The owner's question is answered. A package that lands is
 > deleted here in the same commit.
 
 Written by the development agent on 2026-12-12 against `main` at `b476004d3`. Marks: **[V]** read in this repository's code or a test's
@@ -66,9 +66,8 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| PY-4 | The remote: the request with JSON first, the parse of both forms, the URL map rows, the expected digests, `Rewrite`, `OnFill`'s rows, `DocumentNamedArtifacts`, the preset and its well-known repository, the probe, the hint, the catalogue and `VersionProbe`, delivery rules, the purger; the counting stub; R-REPO-065's, R-REPO-066's and R-OPS-049's rows; from PY-2's report: `internal/backup/fixup/pypi.go`, `VersionCanon`, `DownloadUnit` and `Probes`, which wait for the class remote | R-PYPI-013, R-PYPI-014, R-PYPI-015 | `internal/formats/pypi/` (`remote.go`, `catalogue.go`, `hint.go`), `internal/backup/fixup/pypi.go`, `test/pypistub/` on `test/stubkit`, `test/integration/pypiremote/`, `docs/spec/repositories-and-proxy.md`, `docs/spec/operations-and-observability.md` | unit: the parse of pypi.org's two forms from fixtures of a few hundred bytes, the hint, about 0.5 s; kit checks 19 and 22; integration `pypiremote` against the stub, pages and files of 300 bytes, about 8 s | 2.5 | PY-3, PY-P1 |
 | PY-5 | The virtual: the merge by file name, the project list's union, claims first, the deploy target's upload | R-PYPI-017, R-PYPI-018 | `internal/formats/pypi/virtual.go`, `test/integration/pypivirtual/` | unit: the merge over fakes, 0.2 s; integration `pypivirtual`, the stub and a local, about 5 s | 1.5 | PY-4 |
-| PY-7 | The screens and the setup: the snippets of four clients for three classes, the guide, the creation flows, **Files** of a version (Q-UI-2017), the upload on the screen, the renders and the manual's shot; from PY-2's report: pypi in the web's test catalogue, so the renders show its creation flow; from PY-P3's report: the upstream tab's `yanked` shown with the yank's mark (`upstream-package.html`), and a reason's text field that grows with its lines, shared by the yank's and the deprecation's dialogs; from PY-6's report: the README rendered by its `readmeContentType` (Markdown, reStructuredText, plain text shown verbatim), and the PyPA Advisory Database among the advisory sources the grade's details name (`web/src/app/shared/vulnerability/grade-details.ts`) | R-PYPI-011 (the screen), R-PYPI-020, R-PYPI-021, R-PYPI-022 | `internal/formats/pypi/setup.go`, `internal/formats/pypi/guide/`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/` (creation), `web/src/app/features/packages/pypi-files.ts` (new), `package-version.ts`, `docs/manual/` | unit (`pypi`): every snippet, 0.2 s; web unit (`pypi-files.spec.ts`), under 1 s; renders `pypi-*` and `setup-pypi-*`, about 12 tests | 2 | PY-6, PY-P3 (the same `package-version.ts`) |
+| PY-7 | The screens and the setup: the snippets of four clients for three classes, the guide, the creation flows, **Files** of a version (Q-UI-2017), the upload on the screen, the renders and the manual's shot; from PY-2's report: pypi in the web's test catalogue, so the renders show its creation flow; from PY-P3's report: the upstream tab's `yanked` shown with the yank's mark (`upstream-package.html`), and a reason's text field that grows with its lines, shared by the yank's and the deprecation's dialogs; from PY-6's report: the README rendered by its `readmeContentType` (Markdown, reStructuredText, plain text shown verbatim), and the PyPA Advisory Database among the advisory sources the grade's details name (`web/src/app/shared/vulnerability/grade-details.ts`); from PY-4's report: the probe hint's code in the API's hint list and its words (R-PYPI-014), PyPI's entries of `upstream-project.ts`, the defaults PY-4 set in `upstream-docs.ts` and `upstream-words.ts` refined, the docs shot `upstream-registries` taken again, and a remote version's page checked where only the source distribution's PKG-INFO is stored | R-PYPI-011 (the screen), R-PYPI-020, R-PYPI-021, R-PYPI-022 | `internal/formats/pypi/setup.go`, `internal/formats/pypi/guide/`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/` (creation), `web/src/app/features/packages/pypi-files.ts` (new), `package-version.ts`, `docs/manual/` | unit (`pypi`): every snippet, 0.2 s; web unit (`pypi-files.spec.ts`), under 1 s; renders `pypi-*` and `setup-pypi-*`, about 12 tests | 2 | PY-6, PY-P3 (the same `package-version.ts`) |
 | PY-8 | The mirror: `names` and `listing`, the plan of a project | R-PYPI-016 | `internal/formats/pypi/mirror.go`, `test/integration/pypiremote/` | unit: the list's parse within its bound, 0.1 s; integration `pypiremote` one pass over two files, about 1 s | 1 | PY-4 |
 | PY-9 | The e2e set `pypi`: the client image (pip, uv, Poetry, Twine pinned), the stub in the cluster, the four cases, the leg's paths, `e2e-pypi`, the nightly's `format-pypi`, test-cost.md's section | R-PYPI-019, R-PYPI-025 | `test/e2e/pypi_test.go`, `test/e2e/pypiclients/`, `deploy/dev/pypistub.yaml`, `deploy/dev/pypi-clients.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/e2e-legs.sh`, `.github/workflows/release.yml`, `.github/workflows/performance.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, four cases, two wheels and an sdist of a few hundred bytes; the step about 60 s, the leg about 9 runner-minutes | 1.5 | PY-5, PY-8 |
 
@@ -76,10 +75,10 @@ F2: 18.5 builder-days [I]. At most four builders, and no two at once in the same
 
 | Builder | Days 1 to 5 | Then |
 |---|---|---|
-| 1 | PY-1, PY-2 and PY-3 (landed on 2026-12-12) | PY-5 (days 8 to 9.5, after PY-4) |
+| 1 | PY-1, PY-2 and PY-3 (landed on 2026-12-12) | PY-5 (in work since 2026-12-12) |
 | 2 | PY-P1, PY-P2 and PY-P3 (landed on 2026-12-12), PY-7 from day 5 (after PY-6) | PY-7 to day 7 |
 | 3 | PY-6 (landed on 2026-12-12) | PY-8 (days 8 to 9, after PY-4) |
-| 4 | — | PY-4 (days 5.5 to 8), PY-9 (days 9.5 to 11) |
+| 4 | — | PY-4 (landed on 2026-12-12), PY-9 (after PY-5 and PY-8) |
 
 The longest chain is PY-1 → PY-2 → PY-3 → PY-4 → PY-5 → PY-9, about 11 days. PY-P1 to PY-P3 name no format: they hold a fixture format and
 run in no format's leg.
@@ -127,16 +126,8 @@ version of six wheels and an sdist, a yanked version and the three creation flow
 
 ## Questions for the owner
 
-### 1 · PEP 740 attestations: keep them in F2, or later
-
-A publisher's provenance (PEP 740) reaches an index as the upload's `attestations` field, and pypi.org serves it as `data-provenance`.
-F2 as specified reads it past and serves none (H-3251); Quader's receipt attestation says what Quader received, not who built it.
-
-| Option | Cost [I] | For | Against |
-|---|---|---|---|
-| (a) Later, a package after F2 (recommended) | 0 in F2 | pip and uv verify no provenance today [I]; F2's scope is FULL.md's | A team that checks provenance with its own tool sees none through Quader until then |
-| (b) Keep an upload's attestations and serve them as `data-provenance`, unverified | about 1.5 builder-days | The publisher's evidence passes through | Quader would serve a claim it has not checked, under its own URL |
-| (c) As (b), and verify each against the publisher's identity, shown as a publisher signature (R-SIG-009) | about 4 builder-days and a policy of trusted identities per repository | Evidence Quader stands behind | A new signature kind and its settings in a phase whose clients do not read it |
-
-**Recommendation: (a).** No installer reads the provenance yet [I], so (b) and (c) add cost that no client uses in F2, and (b) would put
-an unchecked claim under Quader's address. The gap is named (H-3251) and stays visible until a package after F2 closes it.
+None open. The owner answered the one question of this plan on 2026-12-12: PEP 740 attestations are kept, verified against the
+publisher's identity and served, option (c) ([Q-PYPI-38](../../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)).
+Their requirements and packages (PY-10 on) are written by a planner in the next free slot, on the platform's signatures
+([signatures.md](../../spec/signatures.md) R-SIG-009, R-SIG-028's provenance of npm, R-SIG-037's trust anchors) as rules.md §5 asks;
+H-3251 stays open until they land.

@@ -1159,6 +1159,27 @@ each request; npm's tarball and Debian's package file are served `private` for t
 
 **Choice:** (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. **Applied in the spec:** R-PYPI-006, R-PYPI-008.
 
+### Q-PYPI-38 · PEP 740 attestations are kept, verified against the publisher's identity and served
+
+Status: **Decided by the owner on 2026-12-12**: "(c) Store and verify", chosen from the options below as the development agent put
+them to him. Not built: the requirements and packages are specified next (H-3251 stays open until they land).
+
+Context: a publisher's provenance (PEP 740) reaches an index as the upload's `attestations` field, and pypi.org serves it as
+`data-provenance`. As specified before this answer, F2 read it past and served none (H-3251); Quader's receipt attestation (R-PYPI-024)
+says what Quader received, not who built it. pip and uv verify no provenance when they install, by the sources read on 2026-12-12 [I];
+a team checks it with a tool of its own (`pypi-attestations`).
+
+| Option | Cost [I] | For | Against |
+|---|---|---|---|
+| (a) Later, a package after F2 | 0 in F2 | No installer reads it today [I] | A team that checks provenance with its own tool sees none through Quader until then |
+| (b) Keep an upload's attestations and serve them as `data-provenance`, unverified | about 1.5 builder-days | The publisher's evidence passes through | Quader would serve a claim it has not checked, under its own address |
+| (c) As (b), and verify each against the publisher's identity, shown as a publisher signature (R-SIG-009) (chosen) | about 4 builder-days and a policy of trusted identities per repository | Evidence Quader stands behind | A new signature kind and its settings in a phase whose clients do not read it |
+
+**Choice:** (c). By rules.md §5 a decision at one format holds for every format: the verification of a publisher's attestation and the
+policy of trusted identities are specified for the platform's signatures ([signatures.md](../signatures.md) R-SIG-009), and a format
+whose protocol carries such an attestation takes them; one that cannot comes back to the owner as a decision of its own. **Applied in
+the spec:** H-3251; the requirements follow with their packages.
+
 ## What this does not cover
 
 ### H-3250 · A remote's file whose upstream page has no SHA-256 is stored unverified
@@ -1173,7 +1194,8 @@ of a private index that omits hashes, and an attacker between Quader and that in
 Component: the upload (R-PYPI-009) and the pages (R-PYPI-007). Subject: a publisher's provenance of a file. Dormant until PY-2 lands. A
 Twine upload's `attestations` field is read past, and a remote does not pass `data-provenance` on, so a client behind Quader sees no
 publisher attestation; Quader's receipt attestation (R-PYPI-024) says what Quader received, not who built it. What makes it real: a team
-that checks PyPI's provenance with a tool of its own. Whether F2 keeps them is the plan's open question.
+that checks PyPI's provenance with a tool of its own. The owner decided on 2026-12-12 that they are kept, verified and served
+(Q-PYPI-38); the gap stays until the packages that build it land.
 
 ### H-3252 · A project no claim covers is merged from every member
 

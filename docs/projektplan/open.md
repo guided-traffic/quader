@@ -42,11 +42,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42).
    - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); PY-1 (PEP 440
      and PEP 503, the leaves), PY-P1 (a file named by its package's document is fetched after that document), PY-2 (a local
-     repository takes uploads from Twine and through `/files/`), PY-P2 (a version is yanked with a reason through the API) and
+     repository takes uploads from Twine and through `/files/`), PY-P2 (a version is yanked with a reason through the API),
      PY-P3 (the yank's mark, banner, dialog and act on the version's page), PY-3 (a local repository's index pages in HTML and
-     JSON, the reads and PyPI's yank) and PY-6 (a version described from its core metadata, matched against advisories and its
+     JSON, the reads and PyPI's yank), PY-6 (a version described from its core metadata, matched against advisories and its
      Python's end of life; the default sync of osv.dev now also fetches `PyPI/all.zip`, 38.7 MB on 2026-12-12 against npm's 224 MB)
-     landed on 2026-12-12; PY-4 (the remote) and PY-7 (the screens and the setup) **in work** since 2026-12-12. One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
+     and PY-4 (the remote of pypi.org: both page forms, the files on their other host, the facts of a fetched version, the purger)
+     landed on 2026-12-12; PY-5 (the virtual) and PY-7 (the screens and the setup) **in work** since 2026-12-12; PY-8 (the mirror)
+     takes the next free slot after the attestations' planner. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
+     their requirements and packages are specified by a planner in the next free slot, on the platform's signatures (rules.md §5).
    - **F3 · Helm charts (index-based repositories):** the spec page and the plan **in work** since 2026-12-12 (a planner), so that
      its builders can start when F2's slots free.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without

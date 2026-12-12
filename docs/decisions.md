@@ -14999,10 +14999,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-27 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+28 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 27 questions</summary>
+<summary>Q-PYPI: 28 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15033,6 +15033,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-25](spec/formats/pypi.md#q-pypi-25--the-screen-uploads-a-distribution-through-files) | The screen uploads a distribution through `/files/` | Decided by the development agent on 2026-12-12 | (a) The screen puts the file below `/files/`, which runs the format's deploy | — |
 | [Q-PYPI-27](spec/formats/pypi.md#q-pypi-27--a-wheels-core-metadata-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | A wheel's core metadata is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-12 | (a) The companion is an ordinary item; the format's removal hook refuses a delete that names it without its wheel | — |
 | [Q-PYPI-28](spec/formats/pypi.md#q-pypi-28--a-local-repositorys-files-are-private-immutable-its-pages-private-and-revalidated) | A local repository's files are `private, immutable`, its pages `private` and revalidated | Decided by the development agent on 2026-12-12 | (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. | — |
+| [Q-PYPI-38](spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served) | PEP 740 attestations are kept, verified against the publisher's identity and served | Decided by the owner on 2026-12-12 | (c) As (b), and verify each against the publisher's identity, shown as a publisher signature (R-SIG-009) | — |
 
 </details>
 
