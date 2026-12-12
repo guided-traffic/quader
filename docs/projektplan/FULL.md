@@ -151,7 +151,7 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 No e2e leg, decided on 2026-12-12 (Q-GENERIC-34): curl shows nothing on kind that the integration areas do not; a fill shared by many clients is the remote engine's, tested once for every format
 
 ### F2 · PyPI (Python)
-- ⚪ Spec page `formats/pypi.md`
+- 🟢 Spec page [formats/pypi.md](../spec/formats/pypi.md) (2026-12-12), the plan in [plans/pypi-plan.md](plans/pypi-plan.md)
 - ⚪ Local, remote (pypi.org), virtual; simple index (HTML and JSON)
 - ⚪ Clients: pip, Twine, Poetry, uv
 - ⚪ Integration tests

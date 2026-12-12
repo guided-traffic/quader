@@ -34,6 +34,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      since 2026-12-12; GN-P6 follows GN-P4's `openapi.yaml`, GN-2 follows GN-1, GN-P3 and GN-P5. The owner chose on 2026-12-12 that a generic
      remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6), and that GitHub's release downloads
      are the format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42, in GN-1).
+   - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); its builders
+     take the slots F1 frees. One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
 
 ## 2 · Open work
 
