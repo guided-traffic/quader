@@ -639,6 +639,10 @@
                 } @else {
                   @if (modelFilesNamed()) {
                     <h2 class="image-files-heading" i18n="@@pkg.file.model-content">Content of the model</h2>
+                  } @else if (metadata()['kind'] === 'build-cache') {
+                    <h2 class="image-files-heading" i18n="@@pkg.file.build-cache-content">Content of the build cache</h2>
+                  } @else if (metadata()['kind'] === 'wasm') {
+                    <h2 class="image-files-heading" i18n="@@pkg.file.wasm-content">Content of the WebAssembly artifact</h2>
                   } @else {
                     <h2 class="image-files-heading" i18n="@@pkg.file.image-content">Content of the image</h2>
                   }
@@ -872,6 +876,46 @@
                         <li>{{ m }}</li>
                       }
                     </ul>
+                  }
+                }
+                <!-- A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054): its form, world and platform,
+                     and the interfaces it exports and imports, as text. -->
+                @if (wasmHeld(); as held) {
+                  <h2 i18n="@@pkg.wasm.heading">WebAssembly</h2>
+                  <p class="hint" data-testid="wasm-held"><ng-container i18n="@@pkg.wasm.held">The component's facts are not shown: a download of its config would not be served to you now.</ng-container>&ngsp;{{ held }}</p>
+                }
+                @if (wasm(); as w) {
+                  <h2 i18n="@@pkg.wasm.heading">WebAssembly</h2>
+                  <dl class="facts" data-testid="wasm-facts">
+                    @for (f of w.facts; track f[0]) {
+                      <dt>{{ f[0] }}</dt>
+                      <dd translate="no">{{ f[1] }}</dd>
+                    }
+                    @if (w.created !== '') {
+                      <dt i18n="@@pkg.wasm.created">Created</dt>
+                      <dd><time [attr.datetime]="w.created">{{ w.created | time }}</time></dd>
+                    }
+                  </dl>
+                  @if (w.exports.length > 0) {
+                    <h2 i18n="@@pkg.wasm.exports">Exports</h2>
+                    <ul class="plain" translate="no" data-testid="wasm-exports">
+                      @for (e of w.exports; track $index) {
+                        <li><code>{{ e }}</code></li>
+                      }
+                    </ul>
+                  }
+                  @if (w.imports.length > 0) {
+                    <h2 i18n="@@pkg.wasm.imports">Imports</h2>
+                    <ul class="plain" translate="no" data-testid="wasm-imports">
+                      @for (e of w.imports; track $index) {
+                        <li><code>{{ e }}</code></li>
+                      }
+                    </ul>
+                  }
+                  @if (w.omitted > 0) {
+                    <p class="hint" i18n="@@pkg.wasm.omitted"
+                      >{w.omitted, plural, =1 {One more interface of the config is not shown.} other {{{ w.omitted }}&nbsp;more interfaces of the config are not shown.}}</p
+                    >
                   }
                 }
                 <!-- The images a Helm repository's chart names in its annotation, as text: Quader does not resolve them (formats/helm.md

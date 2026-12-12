@@ -5,6 +5,7 @@ import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
 import { locale } from './paths';
 import { ui } from '../texts';
+import { ociKinds, wasmFacts } from './oci-kinds';
 import {
   Kind,
   kinds,
@@ -5003,6 +5004,11 @@ export const screens: readonly Screen[] = [
     }),
   ),
   { id: 'package-version-oci-model-hidden', path: `${ver(P, { format: 'oci', name: factsModels.kitops.name }, factsModels.kitops.tag)}?tab=details`, kinds: ['plain'], walk: modelConfigHidden, de: true },
+  // A build cache (R-OCI-053): its kind, Buildx's two forms of the command and no pull; never the package's latest.
+  { id: 'package-version-oci-build-cache', path: ver(P, { format: 'oci', name: ociKinds.cache.name }, ociKinds.cache.tag), kinds: ['plain'], walk: versionHead, de: true },
+  // A WebAssembly component (R-OCI-054): wkg's and ORAS's commands; Details with its world, platform, author, time and interfaces.
+  { id: 'package-version-oci-wasm', path: ver(P, { format: 'oci', name: ociKinds.component.name }, ociKinds.component.tag), kinds: ['plain'], walk: versionHead, de: true },
+  { id: 'package-version-oci-wasm-facts', path: `${ver(P, { format: 'oci', name: ociKinds.component.name }, ociKinds.component.tag)}?tab=details`, kinds: ['plain'], walk: wasmFacts, de: true },
   // The repository's list of images and models: a model is marked as one (R-UI-287).
   { id: 'package-oci-models', path: `${P}/repositories/images`, kinds: ['plain'], tables: repositoryItems, de: true },
   // An image refused while it is not checked: the notice names the state of its scan and what happens next (Q-VULN-272).
@@ -5398,6 +5404,7 @@ export const screens: readonly Screen[] = [
   // The clients of models (R-OCI-050): Model Runner's sign-in to the host, its pull and its push of a GGUF; kit's pull and unpack.
   { id: 'setup-oci-model-runner', path: `${P}/repositories/images/setup?client=docker-model`, kinds: ['power'], de: true },
   { id: 'setup-oci-kit', path: `${P}/repositories/images/setup?client=kit`, kinds: ['power'] },
+  { id: 'setup-oci-wkg', path: `${P}/repositories/images/setup?client=wkg`, kinds: ['power'], de: true },
   { id: 'setup-nuget', path: `${O}/repositories/nuget/setup`, kinds: all },
   { id: 'setup-deb', path: `${O}/repositories/${longDebKey}/setup`, kinds: all, walk: explained },
   { id: 'setup-ansible-local', path: `${O}/repositories/collections/setup`, kinds: ['anonymous', ...all], expected: noSession },

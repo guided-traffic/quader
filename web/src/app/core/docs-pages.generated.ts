@@ -105,6 +105,7 @@ export interface DocPages {
     | 'settings';
   'formats/container-images':
     | 'a-docker-engine-mirror-on-a-bound-host'
+    | 'build-caches-webassembly'
     | 'delete'
     | 'image-references'
     | 'kubernetes'

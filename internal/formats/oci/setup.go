@@ -14,9 +14,12 @@ const (
 	ClientModctl      = "modctl"
 	ClientKit         = "kit"
 	ClientORAS        = "oras"
+	// ClientWkg pulls and pushes a WebAssembly component or module in the CNCF layout (R-OCI-054, Q-OCI-312).
+	ClientWkg = "wkg"
 )
 
-// clients are the clients of the format: the Docker CLI with Buildx and Podman, Helm for charts, and the four clients of models.
+// clients are the clients of the format: the Docker CLI with Buildx and Podman, Helm for charts, the four clients of models and wkg for
+// WebAssembly.
 // Kubernetes pulls with an image pull secret and has no client of its own here. Versions are the majors the e2e suite pins (R-OCI-035,
 // R-OCI-052: Model Runner runs there), and for the other model clients the majors their snippets are written for, as Helm's is.
 func clients() []formats.Client {
@@ -27,6 +30,7 @@ func clients() []formats.Client {
 		{ID: ClientDockerModel, DisplayName: "Docker Model Runner (docker model)", Versions: []string{"1"}},
 		{ID: ClientModctl, DisplayName: "modctl", Versions: []string{"0"}},
 		{ID: ClientKit, DisplayName: "KitOps (kit)", Versions: []string{"1"}},
+		{ID: ClientWkg, DisplayName: "wkg", Versions: []string{"0"}},
 		{ID: ClientORAS, DisplayName: "ORAS", Versions: []string{"1"}},
 	}
 }
@@ -42,6 +46,13 @@ const loginTarget = `{{shell .ImagePrefix}}`
 
 // exampleImage is the image the snippets name where the reader names theirs: a name and a tag (R-API-030).
 const exampleImage = "myapp:1.0"
+
+// The examples of a build cache's commands (R-OCI-053) and of wkg's (R-OCI-054): the cache's tag, the component and its file.
+const (
+	exampleCache     = "myapp:buildcache"
+	exampleComponent = "mycomponent:0.1.0"
+	componentFile    = "component.wasm"
+)
 
 // The examples of Helm's snippets: the release a reader names, a chart to install and the chart's directory and package to push.
 const (
@@ -122,7 +133,51 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 		},
 		{ID: "podman.publish", Client: ClientPodman, Section: "publish", Lang: "shell", Template: push("podman"), Examples: []string{exampleImage}},
 	}
+	out = append(out, cacheTemplates()...)
+	out = append(out, wkgTemplates()...)
 	return append(out, modelTemplates()...)
+}
+
+// cacheTemplates are a build cache's commands (R-OCI-053, Q-OCI-311): the forms of the Docker CLI's install for the kind build-cache, which
+// a cache's page asks for in place of `docker pull`. Buildx reads the cache, and the second form reads it and writes it back with every
+// layer of the build (`mode=max`). No pull: a cache is BuildKit's input, never an image a runtime starts.
+func cacheTemplates() []formats.SetupTemplate {
+	ref := "type=registry,ref=" + loginTarget + "/" + formats.SetupPackageRef
+	tag := ":" + formats.SetupVersionRef
+	return []formats.SetupTemplate{
+		{
+			ID: "docker.cache-from.install", Client: ClientDocker, Section: "install", Lang: "shell", Kind: kindBuildCache,
+			Template: "docker buildx build --cache-from " + ref + " .\n", VersionSpec: tag, PackageExample: exampleCache,
+		},
+		{
+			ID: "docker.cache-to.install", Client: ClientDocker, Section: "install", Lang: "shell", Kind: kindBuildCache,
+			Template:    "docker buildx build --cache-from " + ref + " --cache-to " + ref + ",mode=max .\n",
+			VersionSpec: tag, PackageExample: exampleCache,
+		},
+	}
+}
+
+// wkgTemplates are wkg's snippets (R-OCI-054, Q-OCI-326). wkg has no login: it reads WKG_OCI_USERNAME and WKG_OCI_PASSWORD, else Docker's
+// configuration and credential store (wkg v0.16.3, `wkg oci push --help`), so the token reaches it by reference through the variable, on
+// no command line and in no file; without a credential the shell asks for it. It pulls a component into a file and pushes one from a file.
+func wkgTemplates() []formats.SetupTemplate {
+	configure := `{{if .RequiresAuth}}export WKG_OCI_USERNAME=` + loginUser + `
+export WKG_OCI_PASSWORD="` + formats.SetupTokenRef + `"
+{{else if not .Bastion}}export WKG_OCI_USERNAME=` + loginUser + `
+read -rs WKG_OCI_PASSWORD && export WKG_OCI_PASSWORD
+{{end}}`
+	return []formats.SetupTemplate{
+		{ID: "wkg.shell.configure", Client: ClientWkg, Section: "configure", Lang: "shell", Template: configure},
+		{
+			ID: "wkg.install", Client: ClientWkg, Section: "install", Lang: "shell",
+			Template:    "wkg oci pull " + loginTarget + "/" + formats.SetupPackageRef + " -o " + componentFile + "\n",
+			VersionSpec: ":" + formats.SetupVersionRef, PackageExample: exampleComponent, Examples: []string{componentFile},
+		},
+		{
+			ID: "wkg.publish", Client: ClientWkg, Section: "publish", Lang: "shell",
+			Template: "wkg oci push " + loginTarget + "/" + exampleComponent + " " + componentFile + "\n", Examples: []string{exampleComponent, componentFile},
+		},
+	}
 }
 
 // hostLogin is the login of a client that signs in to the registry's host and not to a path: Helm (`helm registry login`), Model
@@ -190,4 +245,4 @@ func modelTemplates() []formats.SetupTemplate {
 
 // optionNames are the client options a template spells although their names contain "password" (kit check 8): the name of the option,
 // never a value.
-func optionNames() []string { return []string{"--password-stdin", `"password"`} }
+func optionNames() []string { return []string{"--password-stdin", `"password"`, "WKG_OCI_PASSWORD"} }

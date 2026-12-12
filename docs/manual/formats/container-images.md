@@ -122,6 +122,13 @@ The facts are read from the model's config: a person whose access excludes the b
 
 Model Runner reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says. An older Model Runner refuses the sign-in of a Quader on a private network. Every Model Runner speaks plain HTTP to a registry named `localhost` or `*.local`: name Quader by another host name it is served under. Its mirror of Docker Hub's `ai/` models is a host bound to a Docker Hub remote ([below](#a-docker-engine-mirror-on-a-bound-host)): `export MODEL_RUNNER_REGISTRY_MIRRORS=https://mirror.example.com`.
 
+## Build caches, WebAssembly
+
+| Artifact | Shown as | Client |
+|---|---|---|
+| Buildx cache | **Build cache**, not scanned | `docker buildx` |
+| WebAssembly | **WebAssembly** | `wkg` |
+
 ## A Docker Engine mirror on a bound host
 
 A Docker Engine pulls Docker Hub images through `registry-mirrors`, at the root of a host. Bind a host of its own to one repository, a remote of Docker Hub or a virtual over one, on an endpoint ([Endpoints](../operate/endpoints.md)), give it a certificate the engines trust, and point them at it:

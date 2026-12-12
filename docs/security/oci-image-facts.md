@@ -60,6 +60,13 @@ the README renderer as every format's; the values are content of the package's b
 The package is read only where the repository holds it, and again on every view that asks for the facts or the README: nothing of the
 read is kept ([H-2462](#h-2462--a-charts-version-page-inflates-up-to-256-mib-of-its-package-on-every-view)).
 
+## A WebAssembly component
+
+The config of the CNCF layout (R-OCI-054) is read by the same strict reader as part of `metadata.configs`, so it is decided and held as an
+image's configuration is; its bounds are its own ([wasm.go](../../internal/formats/oci/manifest/wasm.go)): a string at most 1 KiB, cut and
+marked, at most 256 exports and 256 imports, the rest counted. The module's layer is never read. A build cache's config is not read at all
+(R-OCI-053).
+
 ## Tests
 
 - `TestR_OCI_040_RefusesWhatTwoReadersCouldReadDifferently`, `…_BoundsWhatItKeeps` (unit, `internal/formats/oci/manifest`): the strict
@@ -71,6 +78,7 @@ read is kept ([H-2462](#h-2462--a-charts-version-page-inflates-up-to-256-mib-of-
   every refusal, and the pending checks' codes, at once, and records no event.
 - `TestR_OCI_040_ContentGoesOnlyWhereItsDownloadWouldBeServed` (unit, `internal/packages/view`): a held file drops the members and names
   the code; a failed question holds them as `unavailable`.
+- `TestR_OCI_054_ReadsAWasmConfig` (unit, `internal/formats/oci/manifest`): a WebAssembly config's facts and bounds.
 - `TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored` (integration, area `ociremote`): a remote whose delivery rules block the image
   holds its configuration with `not_allowed_in_repository`, and the pull of the config is refused.
 

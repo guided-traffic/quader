@@ -1,0 +1,3 @@
+{{if eq .Class "virtual"}}A push through a virtual repository is executed on its deployment target{{if .PublishTarget}}, `{{.PublishTarget}}`{{end}}; without a target it is refused.{{else}}Pushing needs the permission to deploy; pointing an existing tag at another component also needs the permission to overwrite.{{end}}
+
+`wkg oci push <reference> component.wasm` reads the file, writes the CNCF config from what the component declares (its exports and its imports) and pushes the component as one layer. `--author <name>` sets the author the page shows, and `--annotation org.opencontainers.image.description=<text>` the description.

@@ -14856,10 +14856,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-159 questions on [spec/formats/oci.md](spec/formats/oci.md).
+161 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 159 questions</summary>
+<summary>Q-OCI: 161 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15021,6 +15021,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-321](spec/formats/oci.md#q-oci-321--a-charts-tags-keep-the-formats-tag-order) | A chart's tags keep the format's tag order | Decided by the development agent on 2026-12-12 | (a) One tag order for every OCI tag | — |
 | [Q-OCI-322](spec/formats/oci.md#q-oci-322--helms-case-runs-in-the-set-oci-with-the-runners-helm-through-a-virtual-repository) | Helm's case runs in the set oci with the runner's helm, through a virtual repository | Decided by the development agent on 2026-12-12 | (a) One case in the set `oci`, helm as every leg installs it [V, `e2e-leg.yml`], through `web/docker` | — |
 | [Q-OCI-323](spec/formats/oci.md#q-oci-323--a-copied-tag-takes-its-manifests-blobs-referrers-and-attachment-tags) | A copied tag takes its manifests, blobs, referrers and attachment tags | Decided by the development agent on 2026-12-12 | (a) The whole closure: children, blobs, referrers and attachment tags of each copied digest | — |
+| [Q-OCI-326](spec/formats/oci.md#q-oci-326--wkg-signs-in-through-its-two-variables) | wkg signs in through its two variables | Decided by the development agent on 2026-12-12 | (a) `export WKG_OCI_USERNAME=quader` and `WKG_OCI_PASSWORD="${QUADER_TOKEN}"`; without a credential `read -rs` | — |
+| [Q-OCI-327](spec/formats/oci.md#q-oci-327--a-component-is-told-by-its-world-and-interfaces-not-by-os) | A component is told by its world and interfaces, not by os | Decided by the development agent on 2026-12-12 | (a) A component when its config names a target world, an export or an import | — |
 | [Q-OCI-328](spec/formats/oci.md#q-oci-328--a-growing-moves-commit-replaces-only-the-content-it-was-decided-for) | A growing move's commit replaces only the content it was decided for | Decided by the development agent on 2026-12-12 in building package OC-2 | (a), recorded as [ADR-455](#adr-455--a-commit-names-the-one-content-it-may-replace). | [ADR-455](#adr-455--a-commit-names-the-one-content-it-may-replace) |
 
 </details>

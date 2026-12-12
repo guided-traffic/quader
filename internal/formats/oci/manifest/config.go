@@ -48,14 +48,46 @@ const (
 	configValues = 200_000
 )
 
-// ConfigKind is the kind of configuration a config of the media type is (rows.ConfigImage, rows.ConfigChart, rows.ConfigModel), "" for
-// one no reader reads: a signature's, an artifact's own.
+// MediaTypeBuildCacheConfig is the config of BuildKit's registry cache (formats/oci.md R-OCI-053): an image manifest's config, or a blob
+// entry of an index, that records a build graph. It is BuildKit's input, not a person's, and no reader reads it.
+const MediaTypeBuildCacheConfig = "application/vnd.buildkit.cacheconfig.v0"
+
+// BuildCache reports whether a parsed manifest is BuildKit's registry cache in either form (R-OCI-053, Q-OCI-311): an image manifest
+// whose config is the cache config (BuildKit's default since v0.21), or an index one of whose entries is (`image-manifest=false`).
+func BuildCache(m *Manifest) bool {
+	if m == nil {
+		return false
+	}
+	if m.Type == TypeImage {
+		return m.Config != nil && baseMediaType(m.Config.MediaType) == MediaTypeBuildCacheConfig
+	}
+	for _, d := range m.Manifests {
+		if baseMediaType(d.MediaType) == MediaTypeBuildCacheConfig {
+			return true
+		}
+	}
+	return false
+}
+
+// RowArtifactType is the artifact type a manifest's row records (R-OCI-007, R-OCI-041): EffectiveArtifactType, and for BuildKit's cache
+// in the index form, which names neither, the cache config's media type, so that both forms are known by one column.
+func RowArtifactType(m *Manifest) string {
+	if t := m.EffectiveArtifactType(); t != "" || m.Type != TypeIndex || !BuildCache(m) {
+		return t
+	}
+	return MediaTypeBuildCacheConfig
+}
+
+// ConfigKind is the kind of configuration a config of the media type is (rows.ConfigImage, rows.ConfigChart, rows.ConfigModel,
+// rows.ConfigWasm), "" for one no reader reads: a signature's, a build cache's, an artifact's own.
 func ConfigKind(mediaType string) string {
 	switch mediaType {
 	case MediaTypeImageConfig, MediaTypeDockerConfig:
 		return rows.ConfigImage
 	case MediaTypeHelmConfig:
 		return rows.ConfigChart
+	case MediaTypeWasmConfig:
+		return rows.ConfigWasm
 	}
 	if ModelConfigPackaging(mediaType) != "" {
 		return rows.ConfigModel
@@ -111,6 +143,19 @@ func ReadConfig(mediaType string, data []byte) rows.ConfigFacts {
 			m.Omitted = &om
 		}
 		out.Model = m
+		return out
+	case rows.ConfigWasm:
+		r := &configReader{left: ConfigBudget}
+		w, ok := r.wasm(root)
+		if !ok {
+			out.Unreadable = rows.UnreadableInvalid
+			return out
+		}
+		if r.omitted != (rows.Omitted{}) {
+			om := r.omitted
+			w.Omitted = &om
+		}
+		out.Wasm = w
 		return out
 	}
 	r := &configReader{left: ConfigBudget}

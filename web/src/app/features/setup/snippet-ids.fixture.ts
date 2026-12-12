@@ -127,6 +127,8 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'docker.configure.kubernetes',
     'docker.configure.shell',
     'docker.install',
+    'docker.install.cache-from',
+    'docker.install.cache-to',
     'docker.publish',
     'docker.publish.buildx',
   ],
@@ -160,6 +162,11 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'podman.configure.shell',
     'podman.install',
     'podman.publish',
+  ],
+  'oci:wkg': [
+    'wkg.configure.shell',
+    'wkg.install',
+    'wkg.publish',
   ],
   'ollama:ollama': [
     'ollama.configure.key',

@@ -42,6 +42,8 @@ const (
 	ConfigChart = "chart"
 	// ConfigModel is a model's configuration, of one of the packagings of formats/oci.md R-OCI-047 (R-OCI-048).
 	ConfigModel = "model"
+	// ConfigWasm is a WebAssembly module's configuration of the CNCF layout (formats/oci.md R-OCI-054).
+	ConfigWasm = "wasm"
 )
 
 // The reasons a configuration was not read.
@@ -54,13 +56,30 @@ const (
 )
 
 // ConfigFacts is what the reader read of a manifest's configuration. Kind says which reader; Unreadable why it read nothing. Image is
-// set for an image's configuration, Chart for a Helm chart's (formats/oci.md R-OCI-042), Model for a model's (R-OCI-048).
+// set for an image's configuration, Chart for a Helm chart's (formats/oci.md R-OCI-042), Model for a model's (R-OCI-048), Wasm for a
+// WebAssembly module's (R-OCI-054).
 type ConfigFacts struct {
 	Kind       string       `json:"kind"`
 	Unreadable string       `json:"unreadable,omitempty"`
 	Image      *ImageConfig `json:"image,omitempty"`
 	Chart      *ChartConfig `json:"chart,omitempty"`
 	Model      *ModelConfig `json:"model,omitempty"`
+	Wasm       *WasmConfig  `json:"wasm,omitempty"`
+}
+
+// WasmConfig is what the CNCF layout's config says of a WebAssembly module (formats/oci.md R-OCI-054): when it was built and by whom, its
+// os (wasip1, wasip2), and for a component (Component: its config names a world or an interface, Q-OCI-327) the world it targets, its
+// exports and its imports. Every string is the config's text, at most 1 KiB; each list at most 256 items.
+type WasmConfig struct {
+	Created      string   `json:"created,omitempty"`
+	Author       string   `json:"author,omitempty"`
+	Architecture string   `json:"architecture,omitempty"`
+	OS           string   `json:"os,omitempty"`
+	Component    bool     `json:"component,omitempty"`
+	Target       string   `json:"target,omitempty"`
+	Exports      []string `json:"exports,omitempty"`
+	Imports      []string `json:"imports,omitempty"`
+	Omitted      *Omitted `json:"omitted,omitempty"`
 }
 
 // ModelConfig is what a model's config says of the model (formats/oci.md R-OCI-048, Q-OCI-301), each fact where its packaging names it.

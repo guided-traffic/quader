@@ -13,10 +13,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
 )
 
@@ -273,6 +275,69 @@ func (t *twin) TagSizes(ctx context.Context, versionIDs []int64) (map[int64]rows
 		out[tv.VersionID] = rows.SizeOf(tv)
 	}
 	return out, err
+}
+
+// BuildCacheLatest is the statement OCIBuildCacheLatest over the twin: for each asked tag whose manifest is a build cache, the other
+// tags of its name that are none, releases highest first, then pre-releases, then the tags no order ranks newest first.
+func (t *twin) BuildCacheLatest(ctx context.Context, versionIDs []int64, limit int) (map[int64][]string, error) {
+	t.note("BuildCacheLatest")
+	if t.host == nil {
+		return nil, nil
+	}
+	t.mu.Lock()
+	names := map[string]int64{}
+	for k := range t.manifests {
+		names[k.name] = k.repo
+	}
+	t.mu.Unlock()
+	a := viewAdapter{}
+	class := func(tag string) int {
+		switch {
+		case !isVersion(tag):
+			return 0
+		case a.Prerelease(tag):
+			return 1
+		}
+		return 2
+	}
+	out := map[int64][]string{}
+	for name, repo := range names {
+		vs, _, err := t.host.Packages().Versions(ctx, t.host.Ref(), name)
+		if err != nil {
+			return nil, err
+		}
+		cache := map[string]bool{}
+		created := map[string]time.Time{}
+		for _, v := range vs {
+			d, _ := t.tagDigest(ctx, name, v.Version)
+			t.mu.Lock()
+			cache[v.Version] = t.manifests[mkey{repo, name, d}].ArtifactType == manifest.MediaTypeBuildCacheConfig
+			t.mu.Unlock()
+			created[v.Version] = v.CreatedAt
+		}
+		var others []string
+		for _, v := range vs {
+			if !cache[v.Version] {
+				others = append(others, v.Version)
+			}
+		}
+		sort.Slice(others, func(i, j int) bool {
+			x, y := others[i], others[j]
+			if cx, cy := class(x), class(y); cx != cy || cx > 0 {
+				return cx > cy || (cx == cy && a.Compare(x, y) > 0)
+			}
+			return created[x].After(created[y]) || (created[x].Equal(created[y]) && x > y)
+		})
+		if len(others) > limit {
+			others = others[:limit]
+		}
+		for _, v := range vs {
+			if containsID(versionIDs, int64(v.ID)) && cache[v.Version] && len(others) > 0 {
+				out[int64(v.ID)] = others
+			}
+		}
+	}
+	return out, nil
 }
 
 func (t *twin) TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView, error) {

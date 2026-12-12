@@ -204,11 +204,12 @@ func portOf(data any) (Store, error) {
 
 // manifestInput is the row of a parsed manifest and the references it names (R-OCI-007), with the facts of an image (R-OCI-040): the
 // config and the layers in the manifest's order, the digest of an image's configuration, and what the reader read of it when the
-// caller read it (facts nil: not read yet).
+// caller read it (facts nil: not read yet). The artifact type is the row's (manifest.RowArtifactType): a build cache's index is known
+// by it as its image manifest is (R-OCI-053).
 func manifestInput(repoID int64, name string, m *manifest.Manifest, facts []byte) rows.ManifestInput {
 	annotations, cut := m.RowAnnotations(manifest.MaxAnnotationBytes)
 	in := rows.ManifestInput{Manifest: rows.Manifest{
-		RepoID: repoID, Name: name, Digest: m.Sum, MediaType: m.MediaType, ArtifactType: m.EffectiveArtifactType(),
+		RepoID: repoID, Name: name, Digest: m.Sum, MediaType: m.MediaType, ArtifactType: manifest.RowArtifactType(m),
 		Size: m.Size, ContentSize: m.ContentSize(), Annotations: annotations, AnnotationsCut: cut, Attachment: IsAttachment(m), Image: IsImage(m),
 	}}
 	if m.Type == manifest.TypeImage && m.Config != nil {

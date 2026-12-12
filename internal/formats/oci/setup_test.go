@@ -51,8 +51,9 @@ func TestTheSnippetsNameTheImagePrefixAndNoCredential(t *testing.T) {
 			bySection[tpl.Client] = map[string]int{}
 		}
 		bySection[tpl.Client][tpl.Section]++
-		// Helm and the clients of models sign in to the host alone (R-OCI-042, R-OCI-050); Model Runner's mirror names a bound host.
-		hostOnly := tpl.Section == "configure" && (tpl.Client == ClientHelm || slices.Contains(ModelClients(), tpl.Client))
+		// Helm and the clients of models sign in to the host alone (R-OCI-042, R-OCI-050); Model Runner's mirror names a bound host; wkg
+		// reads its credential from two variables and names no registry (R-OCI-054).
+		hostOnly := tpl.Section == "configure" && (tpl.Client == ClientHelm || tpl.Client == ClientWkg || slices.Contains(ModelClients(), tpl.Client))
 		for _, auth := range []bool{true, false} {
 			out := renderSetup(t, tpl, setupData(auth))
 			if !strings.Contains(out, prefix) && (tpl.ID != "docker.kubernetes.configure" || auth) && !hostOnly {
@@ -170,6 +171,14 @@ func TestTheInstallSnippetPlacesTheImageAndItsTag(t *testing.T) {
 			t.Errorf("%s: version spec %q, template %q", tpl.ID, tpl.VersionSpec, tpl.Template)
 		}
 		out := renderSetup(t, tpl, setupData(true))
+		// A build cache's forms name the cache as Buildx's registry cache, and pull nothing (R-OCI-053).
+		if tpl.Kind == kindBuildCache {
+			if !strings.Contains(out, "docker buildx build --cache-from type=registry,ref=quader.example.com/web/docker-local/"+formats.SetupPackageRef+" ") ||
+				strings.Contains(out, "pull") {
+				t.Errorf("%s: %s", tpl.ID, out)
+			}
+			continue
+		}
 		if !strings.HasSuffix(strings.TrimSpace(out), "quader.example.com/web/docker-local/"+formats.SetupPackageRef) {
 			t.Errorf("%s: %s", tpl.ID, out)
 		}

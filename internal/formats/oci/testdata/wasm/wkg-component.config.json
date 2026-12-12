@@ -1,0 +1,1 @@
+{"created":"2026-12-12T22:19:55.883287Z","author":null,"architecture":"wasm","os":"wasip2","layerDigests":["sha256:a7366ac6e1d6afc5dc21d77d7cc7262688a7b4e8b6726cdb9d08d3e6e5b6f49b"],"component":{"exports":["example:greeter/greet@0.1.0"],"imports":["example:greeter/logging@0.1.0"],"target":null}}

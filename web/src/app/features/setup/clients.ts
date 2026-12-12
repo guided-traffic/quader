@@ -52,6 +52,7 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'docker-model', label: 'Docker Model Runner (docker model)', tab: 'Model Runner' },
     { id: 'modctl', label: 'modctl', tab: 'modctl' },
     { id: 'kit', label: 'KitOps (kit)', tab: 'kit' },
+    { id: 'wkg', label: 'wkg', tab: 'wkg' },
     { id: 'oras', label: 'ORAS', tab: 'ORAS' },
   ],
   deb: [{ id: 'apt', label: 'APT (apt, apt-get)', tab: 'APT' }],
@@ -94,8 +95,9 @@ export function clientLabel(format: string, id: string, served: string): string 
 /**
  * The clients of one artifact of a format (formats/oci.md R-OCI-042, R-OCI-050, Q-UI-1250, Q-OCI-303): an OCI Helm chart is pulled and
  * installed by Helm alone; a model by the clients that read its packaging (`modelPackaging`): a Docker model by Model Runner, a ModelPack by
- * Model Runner and modctl, a ModelKit by kit; another artifact (ORAS's file, a signature, an SBOM, an attestation) by ORAS; an image, or an
- * artifact whose kind is not known, by the Docker CLI and Podman. Every other format's clients are its own.
+ * Model Runner and modctl, a ModelKit by kit; a build cache by Buildx of the Docker CLI (R-OCI-053); a WebAssembly component or module by
+ * wkg and ORAS (R-OCI-054); another artifact (ORAS's file, a signature, an SBOM, an attestation) by ORAS; an image, or an artifact whose
+ * kind is not known, by the Docker CLI and Podman. Every other format's clients are its own.
  */
 export function clientsOfKind(format: string, kind: string | null, packaging: string | null = null): readonly ClientChoice[] {
   const all = clientsOf(format);
@@ -121,6 +123,10 @@ function ociClients(kind: string | null, packaging: string | null): readonly str
       if (packaging === 'modelpack') return ['docker-model', 'modctl'];
       if (packaging === 'kitops') return ['kit'];
       return ['docker-model', 'modctl', 'kit', 'oras'];
+    case 'build-cache':
+      return ['docker'];
+    case 'wasm':
+      return ['wkg', 'oras'];
     case 'other':
     case 'signature':
     case 'sbom':
@@ -170,6 +176,11 @@ export function installFormLabel(id: string): string | null {
       return $localize`:@@setup.form.cpm:Central Package Management`;
     case 'visual-studio.install.sdk':
       return $localize`:@@setup.form.sdk:Project SDK`;
+    // A build cache is read by one build and written by the next (formats/oci.md R-OCI-053).
+    case 'docker.install.cache-from':
+      return $localize`:@@setup.form.cache-from:Read the cache`;
+    case 'docker.install.cache-to':
+      return $localize`:@@setup.form.cache-to:Read and write the cache`;
     default:
       return null;
   }
@@ -238,6 +249,7 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'modctl.install':
     case 'kit.install':
     case 'oras.install':
+    case 'wkg.install':
     case 'curl.install':
     case 'apt.install':
     case 'ansible-galaxy.install.collection':
@@ -490,6 +502,21 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
       return text($localize`:@@setup.caption.kit-push:Packs the folder of a \`Kitfile\`, then pushes it below this repository.`);
     case 'oras.publish':
       return text($localize`:@@setup.caption.oras-push:Pushes the file as an artifact below this repository.`);
+    // wkg has no login: it reads its credential from two variables of the shell (formats/oci.md R-OCI-054, Q-OCI-326).
+    case 'wkg.configure.shell':
+      return text(
+        reader.anonymous
+          ? $localize`:@@setup.caption.oci-login-anonymous:Not needed to pull: this repository can be read without signing in.`
+          : $localize`:@@setup.caption.wkg-env:Run in the shell that runs wkg. The token stays in the shell, off every command line.`,
+      );
+    case 'wkg.publish':
+      return text($localize`:@@setup.caption.wkg-push:Pushes a WebAssembly component or module below this repository.`);
+    case 'docker.install.cache-from':
+      return text($localize`:@@setup.caption.cache-from:Builds with the layers of this cache that still match.`);
+    case 'docker.install.cache-to':
+      return text(
+        $localize`:@@setup.caption.cache-to:Builds with this cache and writes it back with every layer. Needs a builder of the \`docker-container\` driver.`,
+      );
     case 'docker.publish.buildx':
       return text($localize`:@@setup.caption.oci-buildx:Or build for two platforms and push in one go.`);
     case 'apt.configure.shell':

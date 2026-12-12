@@ -132,6 +132,13 @@ describe('What the head of a version page offers a client', () => {
     expect(versionCommandFacts(image, false)).toMatchObject({ kind: 'image', packaging: null });
   });
 
+  it("R-OCI-053 R-OCI-054 a build cache's and a WebAssembly component's kind travels to the panel, which offers their clients, and neither is pulled by digest", async () => {
+    const v = await version();
+    const digest = 'sha256:' + 'b'.repeat(64);
+    expect(versionCommandFacts({ ...v, format: 'oci', metadata: { kind: 'build-cache', digest } }, false)).toMatchObject({ kind: 'build-cache', digest: null });
+    expect(versionCommandFacts({ ...v, format: 'oci', metadata: { kind: 'wasm', digest } }, false)).toMatchObject({ kind: 'wasm', digest: null });
+  });
+
   it('a format without clients offers nothing', async () => {
     expect(versionCommand('maven', await version(), false)).toEqual({ kind: 'none' });
   });

@@ -8,6 +8,7 @@ import (
 	"math"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -325,6 +326,26 @@ func (s *Store) TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagVie
 			out[i].Children = append(out[i].Children, child)
 		}
 		return nil
+	})
+	return out, err
+}
+
+// BuildCacheLatest names, for each of the tags with the given version ids whose manifest is BuildKit's cache, the tags of its package row
+// whose manifest is none, the preferred first, at most limit each (OCIBuildCacheLatest): one statement for any number of tags.
+func (s *Store) BuildCacheLatest(ctx context.Context, versionIDs []int64, limit int) (map[int64][]string, error) {
+	if len(versionIDs) == 0 || limit <= 0 {
+		return nil, nil
+	}
+	out := map[int64][]string{}
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		clear(out)
+		rs, err := qs.OCIBuildCacheLatest(ctx, q.OCIBuildCacheLatestParams{
+			VersionIds: versionIDs, CacheType: manifest.MediaTypeBuildCacheConfig, PerPackage: int32(min(limit, 1000)), //nolint:gosec // bounded above
+		})
+		for _, r := range rs {
+			out[r.VersionID] = append(out[r.VersionID], r.Version)
+		}
+		return err
 	})
 	return out, err
 }

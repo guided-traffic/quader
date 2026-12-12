@@ -106,6 +106,7 @@ import { commitName, refsOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha256Fact } from '../../shared/ui/hash-details';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
+import { wasmOf, wasmWord } from './wasm-facts';
 import { PypiFileKind, PypiFileRow, pypiFiles } from '../../features/packages/pypi-files';
 import { OllamaModelSections, ollamaModelOf, ollamaPart } from './ollama-model';
 import { gateReasonWord } from '../signatures/gate-words';
@@ -768,6 +769,12 @@ export class PackageVersionView {
   protected readonly copyrightHeading = $localize`:@@pkg.meta.deb-copyright-file:Copyright file`;
   /** A Helm chart's facts, the same blocks whichever format stores it (R-OCI-042, formats/helm.md R-HELM-021); null for anything else. */
   protected readonly chart = computed(() => (CHART_FORMATS.has(this.format()) ? chartOf(this.metadata()) : null));
+  /** A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054); null for anything else. */
+  protected readonly wasm = computed(() => (this.format() === 'oci' ? wasmOf(this.metadata()) : null));
+  /** Why a WebAssembly version's facts are held (R-OCI-040): a download of its config would not be served to this reader now. */
+  protected readonly wasmHeld = computed(() =>
+    this.format() === 'oci' && this.metadata()['kind'] === 'wasm' && !this.wasm() ? heldReason(this.metadata()) : null,
+  );
   /** Why a chart's facts and values are held (R-OCI-040): a download of its files would not be served to this reader now. */
   protected readonly chartHeld = computed(() =>
     CHART_FORMATS.has(this.format()) && this.metadata()['kind'] === 'helm-chart' && !this.chart() ? heldReason(this.metadata()) : null,
@@ -922,7 +929,11 @@ export class PackageVersionView {
     return { held: heldReason(this.metadata()) };
   });
   /** The word for what the tag holds, with its media type as the title (R-OCI-041). */
-  protected readonly kind = computed(() => kindWord(typeof this.metadata()['kind'] === 'string' ? (this.metadata()['kind'] as string) : ''));
+  /** The word of the kind; a WebAssembly version's says component or module where its config may be read (R-OCI-054). */
+  protected readonly kind = computed(() => {
+    const w = this.wasm();
+    return w ? wasmWord(w.component) : kindWord(typeof this.metadata()['kind'] === 'string' ? (this.metadata()['kind'] as string) : '');
+  });
   /** The images of the version: the tag's own, or each platform of an index the repository holds, with its configuration and layers. */
   protected readonly parts = computed<readonly ImagePart[]>(() => {
     const img = this.image();

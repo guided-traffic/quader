@@ -128,9 +128,10 @@ func attachmentIndex(m *manifest.Manifest) bool {
 // A model (formats/oci.md R-OCI-047) and a manifest whose config is the empty descriptor (an ORAS artifact) are no image whatever their
 // layers (vulnerability-scanning.md R-VULN-059, Q-VULN-366): Docker's model layers (application/vnd.docker.ai.*) and ORAS's file layer
 // (application/vnd.oci.image.layer.v1.tar) begin like a runtime's, and no runtime starts either. A modelcar carries an image config and
-// stays an image.
+// stays an image. BuildKit's registry cache (formats/oci.md R-OCI-053, Q-OCI-311) is no image either: its layers are a build's, read by
+// BuildKit's `--cache-from` and run by no runtime, so neither its scan nor a finding stands in a cache's way.
 func IsImage(m *manifest.Manifest) bool {
-	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m) || manifest.ModelPackaging(m) != "" {
+	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m) || manifest.ModelPackaging(m) != "" || manifest.BuildCache(m) {
 		return false
 	}
 	if m.Config != nil && baseType(m.Config.MediaType) == mediaTypeEmpty {

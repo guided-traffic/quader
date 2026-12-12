@@ -6,8 +6,8 @@ Podman as tested clients; what stays is in [Deferred](#deferred) and in [What th
 The part [Model artifacts](#model-artifacts) (FULL.md block L4) is built: Docker models, ModelPacks, KitOps ModelKits and ORAS
 artifacts known as what they are, a model's facts, files and clients, and its layers up to 150 GiB. The part
 [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060: build caches, WebAssembly, attachment tags, foreign layers, exposure rules,
-a tag's earlier images, copying an image, and Helm charts as OCI artifacts) is specified; built are BuildKit's cache index and foreign
-layers by their media type (R-OCI-053's index form, R-OCI-056)
+a tag's earlier images, copying an image, and Helm charts as OCI artifacts) is specified; built are build caches in both of BuildKit's
+forms (R-OCI-053), WebAssembly components and modules with `wkg` (R-OCI-054) and foreign layers by their media type (R-OCI-056)
 
 This page specifies how Quader serves container images: the OCI distribution API under `/v2/` for local, remote and virtual
 repositories of the format `oci`, which serves Docker image manifests and OCI manifests alike; the registry's token service and
@@ -1665,7 +1665,8 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-OCI-036 (tags of a remote on the screens) | content page component | `test/integration/ociremote`: list and versions through the API, a moved tag, a gone tag, read scope | — | — |
 | R-OCI-032 to R-OCI-034 (replicas, backups, metrics) | — | Valkey stopped, metrics | — | `oci` in `scatter`; closing run with Valkey stopped; restore drill (R-BAK-029) |
 | R-OCI-053 (index form), R-OCI-056 | BuildKit's two cache forms as fixtures (`manifest/testdata/buildcache`); foreign by media type; the plan and the probe of both | `TestProtocol`: both cache forms pushed and pulled, an unstored layer with `urls` refused, no URL requested | — | — |
-| R-OCI-053 (kind) to R-OCI-060 (F4's rest and F5, not built) | fixtures of `wkg`, `wasm-to-oci`, `helm push`; the attachment rule; the exposure range and walk | the area `oci`, about 10 s in all | — | `oci`: Helm's case only, about 10 s |
+| R-OCI-053 (kind), R-OCI-054 | `TestR_OCI_053_…` and `TestR_OCI_054_…` of `internal/formats/oci` and its `manifest`: both cache forms no image and never the latest, Buildx's and `wkg`'s snippets, the recorded `wkg` configs and manifests (`testdata/wasm`); web unit `clients.spec.ts`, `version-command.spec.ts`, `wasm-facts.spec.ts` | `TestR_OCI_053_ABuildCacheIsNeverTheLatestOfItsImage` (area `oci`, about 1 s); for `wkg` none: its recording showed nothing the area does not (R-OCI-054) | — | — |
+| R-OCI-055, R-OCI-057 to R-OCI-060 (not built) | fixtures of `helm push`; the attachment rule; the exposure range and walk | the area `oci`, about 10 s in all | — | `oci`: Helm's case only, about 10 s |
 
 ## Catalog coverage
 
@@ -1744,18 +1745,18 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-OCI-005 Addressing | Built | R-OCI-001 |
 | PKG-OCI-006 Distribution endpoints | Built: pull, push, discovery and management; extra tags in the query F4 | R-OCI-003, R-OCI-009 to R-OCI-018 |
 | PKG-OCI-007 Manifest kinds, negotiation | Built: no conversion | R-OCI-009, R-OCI-013, Q-OCI-8 |
-| PKG-OCI-008 Non-image artifacts | Built on the registry side (content-agnostic), build caches of both forms included; ORAS built; the kinds of a build cache and WebAssembly specified (not built) | R-OCI-013, R-OCI-050, R-OCI-053, R-OCI-054 |
+| PKG-OCI-008 Non-image artifacts | Built on the registry side (content-agnostic), build caches of both forms included; ORAS built; a build cache and WebAssembly known as their kinds | R-OCI-013, R-OCI-050, R-OCI-053, R-OCI-054 |
 | PKG-OCI-009 Referrers API | Built | R-OCI-016, R-OCI-024 |
 | PKG-OCI-010 Referrer storage | Built (rows, no index item) | R-OCI-007, R-OCI-016 |
 | PKG-OCI-011 Referrers tag schema | Built by not needing it; remotes pass the upstream's 404 | R-OCI-016, R-OCI-024 |
 | PKG-OCI-012 Moving referrers with their subject | A copied image takes its referrers (not built) | R-OCI-059, Q-OCI-323 |
 | PKG-OCI-013 Podman | Built | R-OCI-030, R-OCI-035 |
-| PKG-OCI-014 Docker Buildx | Built for multi-platform push and registry build caches of both forms; the cache's kind and commands specified (not built) | R-OCI-014, R-OCI-035, R-OCI-053 |
-| PKG-OCI-015 BuildKit and registry caches | Both forms stored and pulled; the kind and Buildx's commands specified (not built) | R-OCI-053 |
-| PKG-OCI-016 WebAssembly modules | Specified with `wkg`; `wasm-to-oci` not offered (not built) | R-OCI-054, Q-OCI-312 |
+| PKG-OCI-014 Docker Buildx | Built for multi-platform push and registry build caches of both forms, with the cache's kind and Buildx's commands | R-OCI-014, R-OCI-035, R-OCI-053 |
+| PKG-OCI-015 BuildKit and registry caches | Built: both forms stored and pulled, kind `build-cache`, not scanned, never the latest; Buildx's commands | R-OCI-053, Q-OCI-311 |
+| PKG-OCI-016 WebAssembly modules | Built with `wkg`: kind `wasm`, the config's facts, `wkg`'s snippets; `wasm-to-oci`'s artifacts known, the tool not offered | R-OCI-054, Q-OCI-312, Q-OCI-326, Q-OCI-327 |
 | PKG-OCI-017 ORAS | Built: a client of the format with its snippets, offered for an artifact that is no image, chart or model; not run in the e2e set (Q-OCI-304) | R-OCI-050, Q-OCI-306 |
 | PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands; its images, its provenance and Helm's e2e case specified (not built); the index-based flavor is the format `helm` | R-OCI-042, R-OCI-060 |
-| PKG-OCI-019 Setup instructions | Built for Docker, Podman, Helm and the four model clients | R-OCI-030, R-OCI-050 |
+| PKG-OCI-019 Setup instructions | Built for Docker (with Buildx's cache commands), Podman, Helm, the four model clients and `wkg` | R-OCI-030, R-OCI-050, R-OCI-053, R-OCI-054 |
 | PKG-OCI-020 Scanning limited to images | [vulnerability-scanning.md](../vulnerability-scanning.md#images) R-VULN-033 | Built |
 
 </details>
@@ -2258,23 +2259,23 @@ passes once on its dispatch.
 
 ## F4's rest and F5
 
-Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056 (OC-1), R-OCI-055 (OC-2); the rest is the packages of
+Status: specified on 2026-12-12; built: R-OCI-053's index form and R-OCI-056 (OC-1), R-OCI-055 (OC-2), R-OCI-053 and R-OCI-054 (OC-3); the rest is the packages of
 [oci-plan.md](../../projektplan/plans/oci-plan.md). What FULL.md's F4 and F5
 still name, read on 2026-12-12 from each client's sources [V-live] and against the code [V]:
 
 | Client or topic | What it does on the wire | What Quader does today | Requirement |
 |---|---|---|---|
-| BuildKit's registry cache, `image-manifest=true` (BuildKit's default since v0.21, with `oci-mediatypes=true`) | An image manifest: config `application/vnd.buildkit.cacheconfig.v0`, the build's layers, under a tag such as `buildcache` | Stored; kind "other" with `oras` (OC-3); `IsImage` true, so the image scanning scans it and its findings can block its pull; a tag that is no version, so it can be the latest | R-OCI-053 |
-| The same, `image-manifest=false` or `oci-mediatypes=false` | An index (or Docker list) whose entries are the layer blobs and the cache config | Stored, its entries held as blobs (`References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go)); kind "other" (OC-3) | R-OCI-053 |
+| BuildKit's registry cache, `image-manifest=true` (BuildKit's default since v0.21, with `oci-mediatypes=true`) | An image manifest: config `application/vnd.buildkit.cacheconfig.v0`, the build's layers, under a tag such as `buildcache` | Stored; kind `build-cache`, no image, never the latest (OC-3) | R-OCI-053 |
+| The same, `image-manifest=false` or `oci-mediatypes=false` | An index (or Docker list) whose entries are the layer blobs and the cache config | Stored, its entries held as blobs (`References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go)); kind `build-cache` (OC-3) | R-OCI-053 |
 | ORAS v1.4.0 | The empty config, `artifactType`, `subject` | Answered, proven by fixtures (R-OCI-013, R-OCI-050) | none |
 | Cosign v3, referrers (its default) | Sigstore bundles as referrers | Read (signatures.md R-SIG-023 to R-SIG-027); e2e `cosign sign` and `verify-attestation` | none |
 | Cosign, the tag scheme (`--registry-referrers-mode=legacy`, older releases) | A second signature appends a layer to `sha256-<hex>.sig` and moves the tag (R-OCI-055) | A move that keeps every layer needs `deploy` only (built) | R-OCI-055 |
-| `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind "other" with `oras` | R-OCI-054 |
-| `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind "other" | R-OCI-054 |
+| `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind `wasm` with its facts, `wkg` and `oras` (OC-3) | R-OCI-054 |
+| `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind `wasm`, no facts (OC-3) | R-OCI-054 |
 | Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Not required to be stored, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
 | Endpoints with exposure rules | — | Not served: no exposure adapter (Q-OCI-23, H-642) | R-OCI-057 |
 | A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; no screen names it | R-OCI-058 |
-| Promotion | — | Client-side only, through a mount (R-OCI-012) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
+| Promotion | — | Client-side only, through a mount (R-OCI-012); the guide's part "Promote an image" names the two copies (OC-3) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
 | Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042); the provenance not read; no image list; no e2e case | R-OCI-060 |
 | Tag resolution by push time; labels as properties | — | Member order (Q-OCI-18); labels on the version page (R-OCI-040) | not offered: Q-OCI-316, Q-OCI-317 |
 
@@ -2284,7 +2285,13 @@ Priority: **P1** · Covers: PKG-OCI-014, PKG-OCI-015
 Status: **Built** for the index form (OC-1): `IsManifestType` and `References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go),
 `indexBlobs` and `selectChildren` of [mirror_plan.go](../../../internal/formats/oci/mirror_plan.go), which the probe
 ([probe.go](../../../internal/formats/oci/probe.go)) shares; an index's own content size is its blob entries' (`ContentSize`), its children's
-added in the store. **Not built**: the kind and its commands (package OC-3).
+added in the store. **Built** for the kind and its commands (OC-3): `BuildCache` and `RowArtifactType` of
+[manifest/config.go](../../../internal/formats/oci/manifest/config.go), which the row records as the index form's artifact type; `IsImage` of
+[signatures_gate.go](../../../internal/formats/oci/signatures_gate.go); `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go);
+[view_latest.go](../../../internal/formats/oci/view_latest.go) over the data port's `BuildCacheLatest` (`OCIBuildCacheLatest` of
+[oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql)); `cacheTemplates` of [setup.go](../../../internal/formats/oci/setup.go)
+and the guide's part "Build caches" ([guide/build-caches.md](../../../internal/formats/oci/guide/build-caches.md)); `clientsOfKind` and
+`installFormLabel` of [clients.ts](../../../web/src/app/features/setup/clients.ts); the list's mark ([kind-mark.ts](../../../web/src/app/views/packages/kind-mark.ts)).
 
 - **An index entry that is no manifest** (its media type none of the OCI manifest and index, the Docker manifest and list) is a blob
   ([Q-OCI-310](#q-oci-310--an-index-entry-that-is-no-manifest-is-a-blob-the-index-needs)): it must be stored at `<name>/_blobs/<digest>` at its
@@ -2294,25 +2301,35 @@ added in the store. **Not built**: the kind and its commands (package OC-3).
   `application/vnd.buildkit.cacheconfig.v0` ([Q-OCI-311](#q-oci-311--a-build-cache-is-a-kind-of-its-own-no-image-and-never-the-latest)). Its kind
   (R-OCI-041) is `build-cache`, the word "Build cache". It is no image (`IsImage` false): not scanned (R-VULN-033), so no finding blocks a
   `--cache-from`. Its tag is never the image's latest while another tag is (the format's `ViewLatestNamer`, R-API-029).
-- **Its commands** are Buildx's: `docker buildx build --cache-from type=registry,ref=<image prefix>/<name>:<tag> .`, and the same with
-  `--cache-to type=registry,ref=<image prefix>/<name>:<tag>,mode=max`; no `docker pull`. The guide gains a part "Build caches". No facts are read
-  of the cache config: it is BuildKit's record of a build graph, not a person's.
+- **Its commands** are Buildx's, two forms of the Docker CLI's install for the kind `build-cache` (the select **Form**: "Read the cache", "Read
+  and write the cache"): `docker buildx build --cache-from type=registry,ref=<image prefix>/<name>:<tag> .`, and the same with
+  `--cache-to type=registry,ref=<image prefix>/<name>:<tag>,mode=max`; no `docker pull`. The version page offers the Docker CLI alone; the list
+  marks a cache **Build cache**. The guide gains a part "Build caches". No facts are read of the cache config: it is BuildKit's record of a build
+  graph, not a person's.
 
 Acceptance criteria:
 
 - Unit (`internal/formats/oci/manifest` and `internal/formats/oci`, milliseconds, fixtures of both forms written once from BuildKit's sources, `manifest/testdata/buildcache`):
   `References` lists a cache index's entries as blobs without a platform; `checkReferences` refuses one unstored blob entry with
-  `MANIFEST_BLOB_UNKNOWN`; both forms are kind `build-cache` and no image; `ViewLatest` passes over a cache tag.
+  `MANIFEST_BLOB_UNKNOWN`; both forms are kind `build-cache` and no image (`TestR_OCI_053_ABuildCacheIsNoImage`,
+  `TestR_OCI_053_BothFormsOfABuildCacheAreKindBuildCache`); `ViewLatest` passes over a cache tag (`TestR_OCI_053_ABuildCacheIsNeverTheLatest`);
+  Buildx's two forms (`TestR_OCI_053_BuildxReadsAndWritesTheCache`).
 - Integration (area `oci`, about 2 s, payloads of a few hundred bytes): both forms are pushed and pulled back by tag; a cache index's
   blobs are held by its reference rows, which the untagged sweep reads, so a `DELETE` of one is refused while the index exists. A remote's
   fill reads them as blobs through the mirror plan and the probe, shown at the unit tier against a fake upstream
-  (`TestR_OCI_053_TheMirrorAndTheProbeReadACacheIndexsEntriesAsBlobs`).
-- Web unit (`clients.spec.ts`, `version-command.spec.ts`): the kind offers Buildx's two commands.
+  (`TestR_OCI_053_TheMirrorAndTheProbeReadACacheIndexsEntriesAsBlobs`). An image's `main` and its newer cache `buildcache`: the package
+  list names `main` through the statement `OCIBuildCacheLatest` (`TestR_OCI_053_ABuildCacheIsNeverTheLatestOfItsImage`, about 1 s).
+- Web unit (`clients.spec.ts`, `version-command.spec.ts`, `wasm-facts.spec.ts`): the kind offers Buildx's two commands and is marked in a list.
+  Render `package-version-oci-build-cache`.
 
 ### R-OCI-054 · WebAssembly components and modules
 Priority: **P2** · Covers: PKG-OCI-016
 
-Status: **Not built** (package OC-3).
+Status: **Built** (OC-3): [manifest/wasm.go](../../../internal/formats/oci/manifest/wasm.go) (`IsWasm`, the reader of the v0 config) and its
+`ReadConfig` branch, `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go), `wkgTemplates` of
+[setup.go](../../../internal/formats/oci/setup.go) and the guide's part "WebAssembly" ([guide/wasm.md](../../../internal/formats/oci/guide/wasm.md)
+and its three sections); the page's block of [wasm-facts.ts](../../../web/src/app/views/packages/wasm-facts.ts), `clientsOfKind` of
+[clients.ts](../../../web/src/app/features/setup/clients.ts).
 
 The CNCF layout ([wasm-oci-artifact](https://github.com/cncf/tag-runtime/blob/main/wgs/wasm/deliverables/wasm-oci-artifact/index.md)) is
 what current tools write and read (`wkg`, cargo-component; containerd, Spin, wasmCloud) [V-live 2026-12-12]
@@ -2320,25 +2337,59 @@ what current tools write and read (`wkg`, cargo-component; containerd, Spin, was
 
 | Written by | Config | Layer |
 |---|---|---|
-| `wkg oci push` (wkg v0.16.3), cargo-component | `application/vnd.wasm.config.v0+json`: `created`, `author`, `architecture` `wasm`, `os` `wasip1` or `wasip2`, `layerDigests`, `component` (`exports`, `imports`, `target`) | `application/wasm` |
+| `wkg oci push` (wkg v0.16.3), cargo-component | `application/vnd.wasm.config.v0+json`: `created`, `author`, `architecture` `wasm`, `os` `wasip1` or `wasip2`, `layerDigests`, `component` (`exports`, `imports`, `target`); wkg v0.16.3 writes `os` `wasip2` and an empty `component` for a core module too, `author` and `target` `null` unless given [V, the recording below] | `application/wasm`, titled by the file's name |
 | `wasm-to-oci push` (oras-go v0.4.0) | `application/vnd.wasm.config.v1+json`, oras-go's empty document [I] | `application/vnd.wasm.content.layer.v1+wasm` |
 
-- **What it is.** An image manifest with either config: kind `wasm`, the word "WebAssembly component" when the config names a `component`
-  or `os` `wasip2`, else "WebAssembly module". It is no image already (`IsImage`: neither config nor layer is a runtime's [V]).
+- **What it is.** An image manifest with either config: kind `wasm`, the word "WebAssembly" in a list's mark, and on the version page
+  "WebAssembly component" when the config names a target world, an export or an import, else "WebAssembly module"
+  ([Q-OCI-327](#q-oci-327--a-component-is-told-by-its-world-and-interfaces-not-by-os)). It is no image (`IsImage`: neither config nor layer is a
+  runtime's [V]).
 - **Its facts**, of the v0 config, as configuration content (Q-OCI-273) by R-OCI-040's reader and bounds (a string 1 KiB, at most 256 exports
-  and 256 imports): the created time, the author, `os`, the target world, the exports and the imports as lists. The layer's file is named by
-  its title annotation (R-OCI-049), else `module.wasm`.
+  and 256 imports, what is left out counted): the created time, the author, `os` and `architecture`, the target world, the exports and the
+  imports as lists, in the tab Details. The layer's file is named by its title annotation (R-OCI-049), which `wkg` always writes; a layer
+  without one is named as an image's.
 - **Its client** is `wkg`: `install` `wkg oci pull <image prefix>/<name>:<tag> -o component.wasm`, `publish` `wkg oci push
-  <image prefix>/<name>:<tag> component.wasm`, `configure` Docker's sign-in, whose credential store `wkg` reads [I: to be read in the pinned
-  release by OC-3]. The version page offers `wkg` and `oras`. `wasm-to-oci` is no registered client: its artifacts are known, the tool is
-  not offered.
+  <image prefix>/<name>:<tag> component.wasm`, `configure` the two variables `wkg` reads, `WKG_OCI_USERNAME` and `WKG_OCI_PASSWORD`, the
+  token by reference ([Q-OCI-326](#q-oci-326--wkg-signs-in-through-its-two-variables)); without them `wkg` reads Docker's configuration and
+  credential store [V, `wkg oci push --help` of v0.16.3]. The version page offers `wkg` and `oras`. `wasm-to-oci` is no registered client: its
+  artifacts are known, the tool is not offered.
 - **Its tests** ([Q-OCI-313](#q-oci-313--wkgs-requests-are-recorded-once-and-no-client-of-it-runs-in-the-e2e-set)): `wkg`'s requests for a
   push and a pull of a module of a few hundred bytes are recorded once against a local stack and written down; a difference from what the
   integration area already shows becomes one replayed case there; no client runs in the e2e set (H-3342).
 
-Acceptance criteria: unit (`internal/formats/oci`, milliseconds): fixtures of both layouts give kind `wasm`, the right word and the v0
-facts; a config above the bounds is cut and marked. Unit `TestR_OCI_050_…`'s table gains `wkg`'s snippets on a host, a bound host and a
-Bastion. Web unit (`clients.spec.ts`): the kind offers `wkg` and `oras`.
+The recording [V, 2026-12-12; `wkg` v0.16.3 `aarch64-apple-darwin`, its SHA-256 checked against the release's published digest; against a local
+stack of this tree; a component of 1,935 bytes and a core module of 529 bytes built with `wasm-tools` 1.264.0]:
+
+```mermaid
+sequenceDiagram
+    participant W as wkg
+    participant Q as Quader
+    W->>Q: GET /v2/ (401, Bearer challenge)
+    W->>Q: GET realm, Basic WKG_OCI_USERNAME:WKG_OCI_PASSWORD (200)
+    loop the layer, then the config
+        W->>Q: POST …/blobs/uploads/ (202)
+        W->>Q: PATCH the whole blob, Content-Range 0-(n-1) (202)
+        W->>Q: PUT …?digest= (201)
+    end
+    W->>Q: PUT …/manifests/<tag> (201)
+    Note over W,Q: pull: GET /v2/, the realm, the manifest by tag, the config blob, the layer blob
+```
+
+| Act | Requests | Time (wkg's own) | Quader |
+|---|---|---|---|
+| `wkg oci push` of the component, of the module | 8 each; no `HEAD` of a blob, no mount, one `PATCH` per blob | 0.39 s, 0.43 s | 201 for each; kind `wasm`, the facts read, the layer named by its title |
+| `wkg oci pull` of each | 5 each; the config blob is read | 0.07 s, 0.08 s | 200 for each; the files' SHA-256 equal the pushed ones |
+
+Nothing differed from what the area `oci` already shows (the upload in one `PATCH` with a bare `Content-Range` is kit's case and
+`TestProtocol`'s), so no case was added. The instance's realm names its base URL, which no server answered during the recording: a logging
+proxy on the loopback served `wkg` over plain HTTP (`WKG_OCI_INSECURE`) and pointed the realm and the upload `Location` at itself; the
+requests are otherwise `wkg`'s own. The two configs and manifests are the fixtures of `internal/formats/oci/testdata/wasm`.
+
+Acceptance criteria: unit (`internal/formats/oci` and its `manifest`, milliseconds): the recorded manifests and wasm-to-oci's give kind
+`wasm` and no image (`TestR_OCI_054_BothWasmLayoutsAreKindWasm`); the recorded configs give the facts, a core module no component, and a
+config above the bounds is cut and marked (`TestR_OCI_054_ReadsAWasmConfig`); `wkg`'s snippets on a host, a bound host and a Bastion
+(`TestR_OCI_054_TheWkgSnippets`). Web unit (`clients.spec.ts`, `wasm-facts.spec.ts`): the kind offers `wkg` and `oras`, the facts and the word.
+Renders `package-version-oci-wasm` (the head's commands), `package-version-oci-wasm-facts` (Details) and `setup-oci-wkg`.
 
 ### R-OCI-055 · An attachment tag that only grows moves with deploy
 Priority: **P1** · Covers: quader-only
@@ -2456,9 +2507,10 @@ the row with it. Web unit and renders: both schemes, wide and narrow, with 0, 3 
 ### R-OCI-059 · An image copied to another repository takes its whole closure along
 Priority: **P1** · Covers: PKG-DOCKER-032, PKG-OCI-012
 
-Status: **Not built** (package OC-8), on the copy of a version of [storage.md](../storage.md) R-STOR-119, which waits for the owner's answer
-(oci-plan.md, open question 1). Until then the guide's part "Promote an image" names the copies a client makes through a mount (R-OCI-012):
-`oras cp -r <source> <target>` (with referrers) and `docker buildx imagetools create --tag <target> <source>`.
+Status: **Not built** (package OC-8), on the copy of a version of [storage.md](../storage.md) R-STOR-119, which the owner placed in M8
+(2026-12-12). Until then the guide's part "Promote an image" ([guide/promote.md](../../../internal/formats/oci/guide/promote.md), OC-3) names
+the copies a client makes through a mount (R-OCI-012): `oras cp -r <source> <target>` (with referrers) and
+`docker buildx imagetools create --tag <target> <source>`.
 
 - **The closure** of a tag ([Q-OCI-323](#q-oci-323--a-copied-tag-takes-its-manifests-blobs-referrers-and-attachment-tags)): its manifest; an
   index's children at every depth; the config and the layers of each; the referrers of each copied digest with their closures; the attachment
@@ -5736,6 +5788,37 @@ Status: **Decided by the development agent on 2026-12-12** — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-OCI-059.
 
+### Q-OCI-326 · wkg signs in through its two variables
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context [V, `wkg oci push --help` of v0.16.3]: `wkg` has no login command. It takes `-u` and `-p`, reads `WKG_OCI_USERNAME` and
+`WKG_OCI_PASSWORD`, and without them Docker's configuration and credential store.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `export WKG_OCI_USERNAME=quader` and `WKG_OCI_PASSWORD="${QUADER_TOKEN}"`; without a credential `read -rs` (chosen) | No other client needed; the token by reference, on no command line and in no file; the recording ran so | The variables live as long as the shell |
+| (b) `docker login`, whose store `wkg` reads | One sign-in for Docker and `wkg` | Needs the Docker CLI on a machine that builds components |
+| (c) `-u` and `-p` on the command line | Explicit | The token in the process list and the shell's history |
+
+**Choice:** (a). **Rationale:** the plain path needs the one client; the snippets keep every token off a command line as the others do.
+**Applied in the spec:** R-OCI-054.
+
+### Q-OCI-327 · A component is told by its world and interfaces, not by os
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context [V, the recording of R-OCI-054]: `wkg` v0.16.3 writes `os` `wasip2` and a `component` member with empty lists for a core module, so
+R-OCI-054's first rule ("a `component` or `os` `wasip2`") named every artifact `wkg` pushes a component.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A component when its config names a target world, an export or an import (chosen) | A core module is named a module; read of the config alone | A component that exports and imports nothing and names no world is named a module |
+| (b) Read the layer's preamble (the version field tells a component from a module) | Exact | A read of the layer's bytes, which the facts never read |
+| (c) Keep the rule | Nothing to change | Wrong for every core module `wkg` pushes |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-054.
+
 ### Q-OCI-328 · A growing move's commit replaces only the content it was decided for
 
 Status: **Decided by the development agent on 2026-12-12** in building package OC-2 — selected from the options below; it stands until the
@@ -5911,8 +5994,8 @@ endpoint with rules. The first request after a push pays the walk.
 ### H-3342 · wkg's requests are a recording, not a client run in CI
 
 The WebAssembly client `wkg` is proven by a recording of its push and pull taken once (R-OCI-054, Q-OCI-313), not by the client in a CI run:
-a later `wkg` release that changes its requests is not noticed until a user reports it. Dormant until R-OCI-054 is built; real at the first
-`wkg` release that changes its upload or its sign-in.
+a later `wkg` release that changes its requests is not noticed until a user reports it. Live since R-OCI-054 is built (OC-3, the recording of
+v0.16.3); real at the first `wkg` release that changes its upload or its sign-in.
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
 

@@ -57,7 +57,18 @@ describe('Snippet words', () => {
     expect(ids('image')).toEqual(['docker', 'podman']);
     expect(ids(null)).toEqual(['docker', 'podman']);
     // The client setup of a repository offers every client, as the server registers them.
-    expect(clientsOf('oci').map((c) => c.id)).toEqual(['docker', 'podman', 'helm', 'docker-model', 'modctl', 'kit', 'oras']);
+    expect(clientsOf('oci').map((c) => c.id)).toEqual(['docker', 'podman', 'helm', 'docker-model', 'modctl', 'kit', 'wkg', 'oras']);
+  });
+
+  it("R-OCI-053 R-OCI-054 a build cache's commands are Buildx's, a WebAssembly component's wkg's and ORAS's", () => {
+    const ids = (kind: string) => clientsOfKind('oci', kind).map((c) => c.id);
+    expect(ids('build-cache')).toEqual(['docker']);
+    expect(ids('wasm')).toEqual(['wkg', 'oras']);
+    // A cache is read by one build and written back by the next: two forms of the Docker CLI's install, each named in the select Form.
+    expect(installFormLabel('docker.install.cache-from')).toBe('Read the cache');
+    expect(installFormLabel('docker.install.cache-to')).toBe('Read and write the cache');
+    expect(snippetText('wkg.configure.shell')?.caption).toBe('Run in the shell that runs wkg. The token stays in the shell, off every command line.');
+    expect(snippetText('wkg.configure.shell', { anonymous: true })?.caption).toBe('Not needed to pull: this repository can be read without signing in.');
   });
 
   it('R-UI-121 a sentence says only what the window does not: none for an install, a short one for a file', () => {

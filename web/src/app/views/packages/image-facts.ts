@@ -115,6 +115,10 @@ export function kindWord(kind: string): string {
       return $localize`:@@pkg.image.kind.sbom:SBOM`;
     case 'attestation':
       return $localize`:@@pkg.image.kind.attestation:Attestation`;
+    case 'build-cache':
+      return $localize`:@@pkg.image.kind.build-cache:Build cache`;
+    case 'wasm':
+      return $localize`:@@pkg.image.kind.wasm:WebAssembly`;
     case '':
       return '';
   }

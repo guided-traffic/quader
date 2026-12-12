@@ -21,6 +21,7 @@ import { edge, root, stateDir } from './paths';
 import { hubUrl, model, seedModels } from './models';
 import { ollamaRepos, seedOllama } from './ollama';
 import { helmRepos, seedHelm } from './helm';
+import { seedOciKinds } from './oci-kinds';
 import { pypiRepos, seedPypi } from './pypi';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 
@@ -897,6 +898,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   }
   for (const image of images) await pushImage(ctx, edge, token, image);
   await seedImageFacts(ctx, edge, token);
+  await seedOciKinds(ctx, edge, token);
   await seedRemoteImages(ctx, edge, token);
   await seedModels(ctx, otherProject, token);
   await seedOllama(ctx, otherProject, token);

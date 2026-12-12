@@ -256,9 +256,12 @@ func chartUnreadable(err error) string {
 	return rows.UnreadableInvalid
 }
 
-// The kind of a model (R-OCI-047) and the member of the version's metadata that names its packaging.
+// The kinds of a model (R-OCI-047), of BuildKit's registry cache (R-OCI-053) and of a WebAssembly module (R-OCI-054), and the member of
+// the version's metadata that names a model's packaging.
 const (
 	kindModel            = "model"
+	kindBuildCache       = "build-cache"
+	kindWasm             = "wasm"
 	memberModelPackaging = "modelPackaging"
 )
 
@@ -270,9 +273,10 @@ func setKind(md map[string]any, mediaType, artifactType, configMediaType string)
 	}
 }
 
-// artifactKind is the word for what a manifest holds (R-OCI-041, R-OCI-047): an image, a Helm chart, a model, a signature, an SBOM, an
-// attestation, or another artifact. It reads the media type, the artifact type (the manifest's own, else its config's) and the config's
-// media type ("" for an index and where it is not known): a model is known by either (Q-OCI-300).
+// artifactKind is the word for what a manifest holds (R-OCI-041, R-OCI-047, R-OCI-053, R-OCI-054): an image, a Helm chart, a model, a
+// build cache, a WebAssembly module, a signature, an SBOM, an attestation, or another artifact. It reads the media type, the artifact
+// type (the manifest's own, else its config's; a build cache's index records its cache config's, manifest.RowArtifactType) and the
+// config's media type ("" for an index and where it is not known): a model is known by either (Q-OCI-300).
 func artifactKind(mediaType, artifactType, configMediaType string) string {
 	if manifest.PackagingOf(artifactType, configMediaType) != "" {
 		return kindModel
@@ -288,6 +292,10 @@ func artifactKind(mediaType, artifactType, configMediaType string) string {
 		return "image"
 	case artifactType == "application/vnd.cncf.helm.config.v1+json":
 		return "helm-chart"
+	case artifactType == manifest.MediaTypeBuildCacheConfig:
+		return kindBuildCache
+	case manifest.IsWasm(artifactType):
+		return kindWasm
 	case artifactType == "application/vnd.dev.cosign.simplesigning.v1+json", artifactType == "application/vnd.cncf.notary.signature",
 		artifactType == "application/vnd.dev.cosign.artifact.sig.v1+json":
 		return "signature"
