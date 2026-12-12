@@ -132,7 +132,9 @@ func matcherOf(p publisher) (m matcher, known bool) {
 func (p publisher) github(ext certificate.Extensions, _ []string) string {
 	iss := p.issuer(IssuerGitHub)
 	host := "github.com"
-	if iss != IssuerGitHub {
+	// GitHub Enterprise Cloud's issuer of an enterprise is the default's with the enterprise's slug as its path
+	// (token.actions.githubusercontent.com/<slug>), and its repositories are github.com's.
+	if iss != IssuerGitHub && !strings.HasPrefix(iss, IssuerGitHub+"/") {
 		host = hostOf(iss)
 	}
 	repo := "https://" + host + "/" + p.Repository
