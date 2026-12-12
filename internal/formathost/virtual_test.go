@@ -191,6 +191,8 @@ type fakeItems struct {
 	formats.ItemStore
 	statRepo formats.RepoRef
 	served   formats.ServeMode
+	// servedFor is the repository of the request the last item was served with.
+	servedFor string
 }
 
 func (f *fakeItems) Stat(_ context.Context, repo formats.RepoRef, p formats.Path) (formats.Item, bool, error) {
@@ -198,8 +200,8 @@ func (f *fakeItems) Stat(_ context.Context, repo formats.RepoRef, p formats.Path
 	return formats.Item{Ref: formats.ItemRef{Repo: repo, Path: p.Path}}, true, nil
 }
 
-func (f *fakeItems) Serve(_ context.Context, _ *formats.Request, w http.ResponseWriter, it formats.Item, mode formats.ServeMode) error {
-	f.served = mode
+func (f *fakeItems) Serve(_ context.Context, rq *formats.Request, w http.ResponseWriter, it formats.Item, mode formats.ServeMode) error {
+	f.served, f.servedFor = mode, rq.Repo.Name.String()
 	_, err := io.WriteString(w, "item "+it.Ref.Repo.Name.String())
 	return err
 }

@@ -35,17 +35,19 @@ type Router struct {
 	Refused map[string]bool
 	// Away lists "<member key>/<term>" pairs KeepsAway answers true for.
 	Away map[string]bool
-	// Routes counts the calls of Route.
-	Routes int
+	// Routes counts the calls of Route; Requests records what they asked.
+	Routes   int
+	Requests []repository.RouteRequest
 }
 
 var _ virtual.Router = (*Router)(nil)
 
 // Route implements virtual.Router.
-func (r *Router) Route(_ context.Context, v repository.Repository, _ repository.RouteRequest) (repository.Route, error) {
+func (r *Router) Route(_ context.Context, v repository.Repository, req repository.RouteRequest) (repository.Route, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.Routes++
+	r.Requests = append(r.Requests, req)
 	out := repository.Route{Admitted: !r.NotAdmitted, Dropped: map[qname.Repo]string{}, Decision: r.Decision}
 	for _, m := range v.Members() {
 		why, ok := r.Dropped[m.Name.Key]

@@ -30,6 +30,14 @@ type Descriptor struct {
 	RoutingName string
 	// Variant is the stored variant of a metadata request ("" for a format with one).
 	Variant string
+	// Members are the descriptors the members' formats give the path, by format ID, for a virtual repository that takes members of
+	// every format (repository.AnyFormatMembers, Q-REPO-543): each member is routed, decided and served with its own format's
+	// descriptor, and a member whose format gave none takes no part. Nil for a virtual repository whose members are of its own
+	// format, each decided with this descriptor.
+	Members map[string]Descriptor
+	// StoredOnly marks a member's descriptor whose format's protocol is not /files/: the path means nothing to an upstream of that
+	// format, so a remote member of it gives its stored files and its upstream is not asked (formats/generic.md Q-GENERIC-29).
+	StoredOnly bool
 }
 
 // Name is the name routing works on: the package, else the routing name.
@@ -38,6 +46,46 @@ func (d Descriptor) Name() string {
 		return d.Package
 	}
 	return d.RoutingName
+}
+
+// member is the descriptor a member of the format is decided and served with: the format's own in Members, else d itself. ok is
+// false for a format Members lacks.
+func (d Descriptor) member(format string) (Descriptor, bool) {
+	if d.Members == nil {
+		return d, true
+	}
+	md, ok := d.Members[format]
+	return md, ok
+}
+
+// routeRequest is what routing needs of d (repository.RouteRequest), with the members' own descriptions.
+func (d Descriptor) routeRequest() repository.RouteRequest {
+	req := repository.RouteRequest{Name: d.Name(), Path: d.Path}
+	if d.Members != nil {
+		req.Members = make(map[string]repository.RouteRequest, len(d.Members))
+		for f, md := range d.Members {
+			req.Members[f] = repository.RouteRequest{Name: md.Name(), Path: md.Path}
+		}
+	}
+	return req
+}
+
+// ForMembers completes the descriptor of a request to a virtual repository that takes members of every format (Q-REPO-543) with
+// the descriptor each member's format gives the path. classify describes the path as a format does, with StoredOnly set for a
+// format whose protocol is not /files/; ok false for a format the replica does not know, whose members then take no part. The
+// virtual repository's own format describes it as d does.
+func ForMembers(d Descriptor, v repository.Repository, classify func(format string) (Descriptor, bool)) Descriptor {
+	d.Members = map[string]Descriptor{v.Format: d}
+	for _, m := range v.Members() {
+		if _, done := d.Members[m.Format]; done {
+			continue
+		}
+		if md, ok := classify(m.Format); ok {
+			md.Members = nil
+			d.Members[m.Format] = md
+		}
+	}
+	return d
 }
 
 // Caller is who asks, as resolution needs it: the subject (which carries the endpoint and
@@ -117,6 +165,13 @@ type Plan struct {
 }
 
 type usable struct{ read, fill bool }
+
+// descriptor is the descriptor a member of the plan is looked up and served with: its own format's (Descriptor.Members), else the
+// request's. Every member of the plan has one: one without takes no part (Plan).
+func (p *Plan) descriptor(m Member) Descriptor {
+	d, _ := p.Descriptor.member(m.Repo.Format)
+	return d
+}
 
 // Local lists the local members of the plan in order.
 func (p *Plan) Local() []Member { return p.byClass(repository.Local) }

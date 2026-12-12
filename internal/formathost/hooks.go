@@ -277,10 +277,6 @@ func (s *FilesSeam) Classify(repo repository.Repository, p repository.Cleaned) f
 	}
 }
 
-// rawProtocol is the protocol base path of a format whose protocol is /files/
-// itself (the generic format, R-GENERIC-002).
-const rawProtocol = "/files/{project}/{key}/"
-
 // RawDeploy implements [files.Formats]: /files/ deploys into a repository whose
 // format has /files/ as its protocol. A format with a protocol of its own builds
 // its documents from what that protocol receives, so a raw file or folder beside
@@ -293,7 +289,7 @@ const rawProtocol = "/files/{project}/{key}/"
 // replica does not know takes nothing either.
 func (s *FilesSeam) RawDeploy(repo repository.Repository) error {
 	f, ok := s.d.lookup(repo.Format)
-	if ok && f.Descriptor().ProtocolBasePath == rawProtocol {
+	if ok && f.Descriptor().ProtocolBasePath == qname.FilesProtocol {
 		return nil
 	}
 	way, here := "the protocol of its format "+repo.Format, "/files/ does not deploy into it"

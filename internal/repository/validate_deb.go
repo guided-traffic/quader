@@ -190,9 +190,16 @@ func (s *Service) checkDebKeysKept(ctx context.Context, qs *q.Queries, v *valida
 	if err != nil {
 		return err
 	}
-	if len(refs) > 0 {
+	if refs = debSigners(refs); len(refs) > 0 {
 		v.add(debKeysPointer, errs.CodeDebMemberUnverified,
 			"the remote is a member of the virtual repository "+refs[0].Key+", which signs what it merges with its own key; it keeps deb.upstreamKeys while it is a member")
 	}
 	return nil
+}
+
+// debSigners keeps the Debian virtual repositories of the virtual repositories that list a remote Debian repository: only they sign
+// what they merge (R-DEB-020). A virtual repository of a format whose protocol is /files/ lists it as a member of any format and
+// serves its stored files as they are (Q-REPO-543).
+func debSigners(refs []q.ListReferencingVirtualsRow) []q.ListReferencingVirtualsRow {
+	return slices.DeleteFunc(refs, func(r q.ListReferencingVirtualsRow) bool { return r.Format != debFormat })
 }

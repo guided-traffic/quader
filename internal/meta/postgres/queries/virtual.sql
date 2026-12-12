@@ -93,8 +93,10 @@ VALUES (sqlc.arg(virtual_id)::bigint, sqlc.arg(position)::int, sqlc.arg(member_i
 
 -- name: ListReferencingVirtuals :many
 -- The virtual repositories that list a repository as a member, a deploy target
--- or a pin-rule member (R-REPO-013). The rows are locked: a detach rewrites them.
-SELECT r.id, r.key
+-- or a pin-rule member (R-REPO-013), with their formats (the Debian check of a
+-- member's upstream keys is a Debian virtual repository's, Q-REPO-543). The rows
+-- are locked: a detach rewrites them.
+SELECT r.id, r.key, r.format
   FROM repositories r
  WHERE r.id IN (SELECT virtual_id FROM virtual_members WHERE member_id = sqlc.arg(id)::bigint
                 UNION SELECT virtual_id FROM virtual_deploy_targets WHERE target_id = sqlc.arg(id)::bigint

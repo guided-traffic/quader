@@ -1,12 +1,14 @@
 package repository
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -28,6 +30,11 @@ const (
 	warningUnscopedOnly = "pattern_unscoped_only"
 )
 
+// AnyFormatMembers reports whether a virtual repository of the format takes local and remote members of every format: a format
+// whose protocol is /files/ (generic). Each member is then decided by its own format, and the virtual repository has no pin rules
+// and no claim acts in it (Q-REPO-543, formats/generic.md Q-GENERIC-33).
+func AnyFormatMembers(info catalog.Facts) bool { return info.ProtocolBasePath == qname.FilesProtocol }
+
 // validateVirtual checks the virtual section of a document of class virtual and
 // puts its names into the folded form that is stored. A document without the
 // section is a virtual repository with no members.
@@ -37,6 +44,12 @@ func validateVirtual(v *validation, cat *catalog.Registry, d *Document) {
 	}
 	d.Virtual.normalize()
 	vs := d.Virtual
+	if info, ok := cat.Lookup(d.Format); ok && AnyFormatMembers(info.Facts) && len(vs.Pinning.Rules) > 0 {
+		// A pin rule names packages of the virtual repository's format (R-REPO-023); a request to a virtual repository of members of
+		// every format names none, so a rule would be accepted and never act (Q-GENERIC-33).
+		v.add("/virtual/pinning", errs.CodeNotApplicable, fmt.Sprintf("a %s virtual repository takes members of every format and has no pin rules: the member order decides", d.Format))
+		vs.Pinning.Rules = nil
+	}
 	if ttl := *vs.MergedMetadataTTLSeconds; ttl < 0 || ttl > MaxMergedMetadataTTLSeconds {
 		v.add("/virtual/mergedMetadataTtlSeconds", codeOutOfRange, "0 to "+strconv.Itoa(MaxMergedMetadataTTLSeconds))
 	}

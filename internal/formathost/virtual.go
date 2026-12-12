@@ -69,15 +69,52 @@ func (r *resolver) adapter(rq *formats.Request) (formats.Format, formats.Virtual
 	return f, f.Virtual(), nil
 }
 
+// format returns the format of the request's repository: the walk of an artifact's tiers needs no virtual adapter, which only a
+// merge of documents does, so a format whose virtual repository serves stored files alone (one whose protocol is /files/) walks
+// them without one.
+func (r *resolver) format(rq *formats.Request) (formats.Format, error) {
+	f, ok := r.find(rq.Repo.Format)
+	if !ok {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The format of the repository is not registered.")
+	}
+	return f, nil
+}
+
 func callerOf(rq *formats.Request) virtual.Caller {
 	return virtual.Caller{Subject: rq.Subject, Index: rq.Index, Rules: rq.Endpoint.Rules}
 }
 
-func descriptorOf(rq *formats.Request, p formats.Path, info formats.PathInfo, variant string) virtual.Descriptor {
-	return virtual.Descriptor{
+func (r *resolver) descriptorOf(rq *formats.Request, p formats.Path, info formats.PathInfo, variant string) virtual.Descriptor {
+	d := virtual.Descriptor{
 		Format: rq.Repo.Format, Path: p.Path, Kind: info.Kind.RequestKind(),
 		Package: info.Package, Version: info.Version, RoutingName: info.RoutingName, Variant: variant,
 	}
+	return MemberDescriptors(r.find, *rq.Repo, p, d)
+}
+
+// MemberDescriptors completes the descriptor of a request to a virtual repository whose format's protocol is /files/, which takes
+// members of every format (repositories-and-proxy.md Q-REPO-543), with the descriptor each member's format gives the path: each
+// member is routed, decided and served as its own format decides a read of the path (formats/generic.md R-GENERIC-027). A member of
+// a format whose protocol is another gives its stored files only (StoredOnly, Q-GENERIC-29). Any other request's descriptor is d.
+// find is nil for formats.Lookup.
+func MemberDescriptors(find func(id string) (formats.Format, bool), v repository.Repository, p formats.Path, d virtual.Descriptor) virtual.Descriptor {
+	if find == nil {
+		find = formats.Lookup
+	}
+	if f, ok := find(v.Format); !ok || v.Class != repository.Virtual || !repository.AnyFormatMembers(f.Descriptor().Facts) {
+		return d
+	}
+	return virtual.ForMembers(d, v, func(format string) (virtual.Descriptor, bool) {
+		f, ok := find(format)
+		if !ok {
+			return virtual.Descriptor{}, false
+		}
+		info := f.Classify(p)
+		return virtual.Descriptor{
+			Format: format, Path: p.Path, Kind: info.Kind.RequestKind(), Package: info.Package, Version: info.Version,
+			RoutingName: info.RoutingName, Variant: d.Variant, StoredOnly: !repository.AnyFormatMembers(f.Descriptor().Facts),
+		}, true
+	})
 }
 
 func memberRef(m virtual.Member) formats.RepoRef {
@@ -86,31 +123,31 @@ func memberRef(m virtual.Member) formats.RepoRef {
 
 // Artifact implements [formats.Resolver].
 func (r *resolver) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, info formats.PathInfo, w http.ResponseWriter) error {
-	f, _, err := r.adapter(rq)
+	f, err := r.format(rq)
 	if err != nil {
 		return err
 	}
 	c := callerOf(rq)
-	plan, err := r.e.Plan(ctx, c, *rq.Repo, descriptorOf(rq, p, info, ""))
+	plan, err := r.e.Plan(ctx, c, *rq.Repo, r.descriptorOf(rq, p, info, ""))
 	if err != nil {
 		return err
 	}
-	return r.e.Artifact(ctx, c, plan, tiers{rq: rq, p: p, f: f}, w)
+	return r.e.Artifact(ctx, c, plan, tiers{rq: rq, p: p, f: f, find: r.find}, w)
 }
 
 // Check implements [formats.Resolver]: the engine's walk of the stored tiers, whose first hit is checked as its download would be and not
 // served (Q-SIG-241).
 func (r *resolver) Check(ctx context.Context, rq *formats.Request, p formats.Path, info formats.PathInfo) error {
-	f, _, err := r.adapter(rq)
+	f, err := r.format(rq)
 	if err != nil {
 		return err
 	}
 	c := callerOf(rq)
-	plan, err := r.e.Plan(ctx, c, *rq.Repo, descriptorOf(rq, p, info, ""))
+	plan, err := r.e.Plan(ctx, c, *rq.Repo, r.descriptorOf(rq, p, info, ""))
 	if err != nil {
 		return err
 	}
-	hit, ok, err := r.e.Stored(ctx, plan, tiers{rq: rq, p: p, f: f, check: true})
+	hit, ok, err := r.e.Stored(ctx, plan, tiers{rq: rq, p: p, f: f, find: r.find, check: true})
 	if err != nil || !ok {
 		return err
 	}
@@ -124,7 +161,7 @@ func (r *resolver) Metadata(ctx context.Context, rq *formats.Request, p formats.
 		return nil, err
 	}
 	c := callerOf(rq)
-	plan, err := r.e.Plan(ctx, c, *rq.Repo, descriptorOf(rq, p, info, variant))
+	plan, err := r.e.Plan(ctx, c, *rq.Repo, r.descriptorOf(rq, p, info, variant))
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +174,7 @@ func (r *resolver) Metadata(ctx context.Context, rq *formats.Request, p formats.
 
 // Plan implements [formats.Resolver]: the engine's plan, without the engine's types.
 func (r *resolver) Plan(ctx context.Context, rq *formats.Request, p formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
-	plan, err := r.e.Plan(ctx, callerOf(rq), *rq.Repo, descriptorOf(rq, p, info, ""))
+	plan, err := r.e.Plan(ctx, callerOf(rq), *rq.Repo, r.descriptorOf(rq, p, info, ""))
 	if err != nil {
 		return nil, err
 	}
@@ -290,6 +327,8 @@ type tiers struct {
 	rq *formats.Request
 	p  formats.Path
 	f  formats.Format
+	// find looks up the format of a member of another format (a virtual repository whose protocol is /files/, Q-REPO-543).
+	find func(id string) (formats.Format, bool)
 	// check makes a hit decide the checks of the item's download instead of serving it (resolver.Check).
 	check bool
 }
@@ -302,14 +341,43 @@ func (t tiers) forMember(m virtual.Member) (*formats.Request, error) {
 	return t.rq.Member(&m.Repo)
 }
 
-func (t tiers) serve(ctx context.Context, m virtual.Member, it formats.Item) virtual.Hit {
+// ownFormat reports whether the member is decided with the format of the virtual repository: d is the descriptor the engine hands
+// for the member, the member's own format's in a virtual repository that takes members of every format (Q-REPO-543).
+func (t tiers) ownFormat(d virtual.Descriptor) bool {
+	return d.Format == "" || d.Format == t.rq.Repo.Format
+}
+
+// formatOf is the format a member is decided with: the virtual repository's, or the member's own when it is of another format.
+// ok is false for a format the replica does not know.
+func (t tiers) formatOf(d virtual.Descriptor) (formats.Format, bool) {
+	if t.ownFormat(d) || t.find == nil {
+		return t.f, true
+	}
+	return t.find(d.Format)
+}
+
+// servedBy is the request a member's stored item is checked and served with: the request of the virtual repository, or for a member
+// of another format the request made for the member, so that the item store asks the member's format (its ServeCheck, its unit of a
+// download) as a read addressed to the member would; the decisions stay the addressed repository's (Q-AUTHZ-165).
+func (t tiers) servedBy(m virtual.Member, d virtual.Descriptor) (*formats.Request, error) {
+	if t.ownFormat(d) {
+		return t.rq, nil
+	}
+	return t.forMember(m)
+}
+
+func (t tiers) serve(ctx context.Context, m virtual.Member, d virtual.Descriptor, it formats.Item) (virtual.Hit, error) {
+	rq, err := t.servedBy(m, d)
+	if err != nil {
+		return nil, err
+	}
 	if t.check {
-		return func(http.ResponseWriter) error { return t.rq.Host.Items().Check(ctx, t.rq, it) }
+		return func(http.ResponseWriter) error { return t.rq.Host.Items().Check(ctx, rq, it) }, nil
 	}
 	return func(w http.ResponseWriter) error {
 		t.through(ctx, m)
-		return t.rq.Host.Items().Serve(ctx, t.rq, w, it, formats.ServeStored)
-	}
+		return t.rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeStored)
+	}, nil
 }
 
 // through records, for the usage store, that a member of the project upstream serves a request of a virtual repository of
@@ -326,29 +394,40 @@ func (t tiers) through(ctx context.Context, m virtual.Member) (undo func()) {
 	return func() { charge.Served(before) }
 }
 
-// servable asks the format whether it serves the stored item of a member: a refusal that is a
+// servable asks the member's format whether it serves the stored item of a member: a refusal that is a
 // missing resource (a tombstoned or withdrawn version) is a miss of the tier, so that the walk goes
-// on to the next member that has the file (R-REPO-019, R-NPM-047). Any other refusal ends it.
-func (t tiers) servable(ctx context.Context, it formats.Item) (bool, error) {
-	err := t.f.ServeCheck(ctx, t.rq.Host, it.Ref.Repo, it.Ref, formats.ServeStored)
+// on to the next member that has the file (R-REPO-019, R-NPM-047). Any other refusal ends it. A member
+// of a format the replica does not know serves nothing.
+func (t tiers) servable(ctx context.Context, d virtual.Descriptor, it formats.Item) (bool, error) {
+	f, known := t.formatOf(d)
+	if !known {
+		return false, nil
+	}
+	err := f.ServeCheck(ctx, t.rq.Host, it.Ref.Repo, it.Ref, formats.ServeStored)
 	if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-func (t tiers) Local(ctx context.Context, m virtual.Member, _ virtual.Descriptor) (virtual.Hit, bool, error) {
+// hit is a member's stored item once its format serves it: no hit for a withheld item (servable).
+func (t tiers) hit(ctx context.Context, m virtual.Member, d virtual.Descriptor, it formats.Item) (virtual.Hit, bool, error) {
+	if ok, err := t.servable(ctx, d, it); !ok || err != nil {
+		return nil, false, err
+	}
+	h, err := t.serve(ctx, m, d, it)
+	return h, err == nil, err
+}
+
+func (t tiers) Local(ctx context.Context, m virtual.Member, d virtual.Descriptor) (virtual.Hit, bool, error) {
 	it, ok, err := t.rq.Host.Items().Stat(ctx, memberRef(m), t.p)
 	if err != nil || !ok || it.Folder {
 		return nil, false, err
 	}
-	if ok, err := t.servable(ctx, it); !ok || err != nil {
-		return nil, false, err
-	}
-	return t.serve(ctx, m, it), true, nil
+	return t.hit(ctx, m, d, it)
 }
 
-func (t tiers) RemoteCached(ctx context.Context, m virtual.Member, _ virtual.Descriptor) (virtual.Hit, bool, error) {
+func (t tiers) RemoteCached(ctx context.Context, m virtual.Member, d virtual.Descriptor) (virtual.Hit, bool, error) {
 	member, err := t.forMember(m)
 	if err != nil {
 		return nil, false, err
@@ -372,10 +451,7 @@ func (t tiers) RemoteCached(ctx context.Context, m virtual.Member, _ virtual.Des
 	} else {
 		it.Ref.Facts = facts // the serve check below decides on the facts the gate used
 	}
-	if ok, err := t.servable(ctx, it); !ok || err != nil {
-		return nil, false, err
-	}
-	return t.serve(ctx, m, it), true, nil
+	return t.hit(ctx, m, d, it)
 }
 
 func (t tiers) RemoteFetch(ctx context.Context, m virtual.Member, _ virtual.Descriptor, w http.ResponseWriter) (bool, error) {

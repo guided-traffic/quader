@@ -94,7 +94,14 @@ func (r *Resolver) Explain(ctx context.Context, c Caller, v repository.Repositor
 		if m.Placeholder() {
 			line.UpstreamState = string(m.Upstream.State)
 		}
-		if !p.usable[m.Name.String()].read {
+		if _, described := d.member(m.Format); !described {
+			// A member of a format the replica does not know takes no part; its read was never asked, so only a holder of
+			// repositories:read-config learns of it.
+			if !readConfig {
+				continue
+			}
+			line.Decision = DecisionNotAdmitted
+		} else if !p.usable[m.Name.String()].read {
 			// A member of the project upstream is named to every caller: its key is the same in every installation.
 			if !readConfig && m.Upstream == nil {
 				continue
@@ -125,7 +132,7 @@ func (r *Resolver) decidedBy(ctx context.Context, c Caller, p *Plan, readConfig 
 	return nil
 }
 
-// decide is the line of a member the caller can read.
+// decide is the line of a member the caller can read, decided with the descriptor of the member's own format (Descriptor.Members).
 func (r *Resolver) decide(ctx context.Context, c Caller, p *Plan, m repository.Repository) (string, error) {
 	switch {
 	case p.Virtual.Disabled:
@@ -136,7 +143,10 @@ func (r *Resolver) decide(ctx context.Context, c Caller, p *Plan, m repository.R
 	if why, dropped := p.Route.Dropped[m.Name]; dropped {
 		return why, nil
 	}
-	d := p.Descriptor
+	d, described := p.Descriptor.member(m.Format)
+	if !described {
+		return DecisionNotAdmitted, nil
+	}
 	if m.Class == repository.Local {
 		held, err := r.o.Locals.Holds(ctx, m, d)
 		if err != nil {
@@ -164,6 +174,9 @@ func (r *Resolver) decide(ctx context.Context, c Caller, p *Plan, m repository.R
 	}
 	if cached {
 		return DecisionHit, nil
+	}
+	if d.StoredOnly {
+		return DecisionMiss, nil // its upstream is not asked for the path (Q-GENERIC-29)
 	}
 	if !mem.MayFill {
 		return DecisionNoCacheFill, nil

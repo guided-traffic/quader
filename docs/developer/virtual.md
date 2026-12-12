@@ -25,14 +25,14 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
 | File | Responsibility |
 |---|---|
 | [virtual.go](../../internal/repository/virtual.go) | `VirtualSettings`, `Pinning`, `PinRule`; the rows of a virtual repository (`virtualRel`) and how they are read (`loadVirtualRels`), rendered into the document and linked into the snapshot (`linkVirtual`); `Repository.Virtual`, `Members`, `DeployTarget` |
-| [members.go](../../internal/repository/members.go) | the checks that need PostgreSQL (`resolveVirtual`: member exists, same format, not being deleted, not virtual; a member of `upstream` is a preset repository that is not retired, `checkMember`, `memberFacts`; deploy target local; the warnings `dependency_confusion_unprotected` and `member_inactive`), the replace of the rows (`writeVirtual`), the detach of a deleted repository (`detachReferences`) |
-| [validate_virtual.go](../../internal/repository/validate_virtual.go) | the rules a document decides alone (`validateVirtual`: duplicates, a bare key or `upstream/<key>` and no other qualified name, not a key twice across the two projects, the deploy target among the members, pin-rule shape) and the warning `pattern_unscoped_only` (`warnUnscopedOnly`) |
+| [members.go](../../internal/repository/members.go) | the checks that need PostgreSQL (`resolveVirtual`: member exists, of the virtual repository's format (any format where `AnyFormatMembers`), not being deleted, not virtual; a member of `upstream` is a preset repository that is not retired, `checkMember`, `memberFacts`; the Debian key check of a Debian virtual repository; deploy target local; the warnings `dependency_confusion_unprotected` and `member_inactive`), the replace of the rows (`writeVirtual`), the detach of a deleted repository (`detachReferences`) |
+| [validate_virtual.go](../../internal/repository/validate_virtual.go) | `AnyFormatMembers` (a format whose protocol is `/files/`, Q-REPO-543); the rules a document decides alone (`validateVirtual`: duplicates, a bare key or `upstream/<key>` and no other qualified name, not a key twice across the two projects, the deploy target among the members, pin-rule shape, no pin rule where `AnyFormatMembers`) and the warning `pattern_unscoped_only` (`warnUnscopedOnly`) |
 | [placeholder.go](../../internal/repository/placeholder.go) | members of the built-in project `upstream` (R-REPO-071, R-REPO-072): `MemberRef` (how a member is written), `Repository.Placeholder`, the sentences of a placeholder's 404 (`PlaceholderSentence`, `PlaceholderNotFound`) |
 | [pins.go](../../internal/repository/pins.go) | the prefix trie of claim and pin-rule patterns (`patTrie`) and the pin index of one virtual repository (`pinIndex.best`) |
 | [claims.go](../../internal/repository/claims.go) | `ClaimPattern` (the two admitted forms, specificity, overlap), the claim index (`claimIndex`), and the API service: `Service.Claims`, `Service.PutClaims`, the audit event |
 | [reservations.go](../../internal/repository/reservations.go) | A claim's reservation (R-AUTHZ-018 rule 1): its owners (`ClaimOwner`, `namespace_claim_owners`), their resolution through the caller's `OwnerResolver` (authz's `ResolveReservationOwner`) with each 422 at its owner's pointer, the difference of a replace (`diffReservations`), its event and journal parts, and the warnings `reservation_names_owned` and `reservations_inert`. The claim index does not hold reservations: the ownership check reads them in the writer's transaction |
 | [journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go) | The replay of a reservation created and an owner removed (R-AUTHZ-031): only onto a claim that is no reservation in the restored database, only owners it holds |
-| [routing.go](../../internal/repository/routing.go) | `Routing`: `Route`, `RemoteRefused`, `CoveredByOwnClaim`, `ClaimsFor`, `ExposureSet`, `AutoClaim` |
+| [routing.go](../../internal/repository/routing.go) | `Routing`: `Route` (`routeAnyFormat` where `AnyFormatMembers`), `RemoteRefused`, `CoveredByOwnClaim`, `ClaimsFor`, `ExposureSet`, `AutoClaim` |
 | [claims_api.go](../../internal/api/v1/claims_api.go) | `GET` and `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` |
 | [app/wire_virtual.go](../../internal/app/wire_virtual.go) | `wireVirtual`, the step after `wireRepository`: builds `Routing` on the repository area's snapshot reader; the result is `virtualArea.routing` |
 
@@ -265,6 +265,7 @@ last transaction notifies `claims` when the repository had any, so every replica
 | Test | Covers |
 |---|---|
 | [claims_test.go](../../internal/repository/claims_test.go), [routing_test.go](../../internal/repository/routing_test.go), [validate_virtual_test.go](../../internal/repository/validate_virtual_test.go) | pattern forms, total order, claim and pin lookup, routing (claims, pins, priority, admission, the R-AUTHZ-005 matcher table through `routeOf`), remote refusal, validation, the stored form |
+| [anyformat_test.go](../../internal/repository/anyformat_test.go), [virtual/anyformat_test.go](../../internal/virtual/anyformat_test.go), [formathost/virtual_anyformat_test.go](../../internal/formathost/virtual_anyformat_test.go) | a virtual repository of members of every format (Q-REPO-543), rows and fakes, no database, under 1 s together: `checkMember`, no pin rule, `routeAnyFormat`, the Debian signers; the engine's route request, coordinates, tiers and explanation per member format; the bridge's `MemberDescriptors` and the serve check of the member's format |
 | [placeholder_test.go](../../internal/repository/placeholder_test.go) | R-REPO-071 and R-REPO-072 as tables, no database, under 1 s: how a member is written, the document rules of `upstream/<key>`, `checkMember` per state, kind and format, the placeholders of a route under patterns, pin rules and claims, a pin rule naming `upstream/npmjs`, the sentences, the journal's qualified name |
 | [virtual_members_test.go](../../test/integration/upstream/virtual_members_test.go) | the integration area `upstream` (shard b), one test of about 3 s with the test upstream of `test/npmstub` and the issuer double of `test/oidcstub`, documents of the corpus (about 1 KiB): a create with `member_inactive`, the refused qualified names, the guard AI006, the 404 with the sentence and the explanation, the switch-on, the rows 1, 3, 5, 7 and 8 of R-AUTHZ-041 with a CI token, also one whose job requested the scope `read:web/npm-all`, a service account's token and an external user's token, the journal replay of a removed member, a move with the member |
 | [virtual_test.go](../../test/integration/repository/virtual_test.go) | members and deploy target against PostgreSQL, order change on two replicas within 2 s without Valkey, detach, pin rules, warnings |
@@ -332,6 +333,20 @@ request.
 On an endpoint with rules (`Caller.Rules`) no answer names a member (R-EP-018, Q-EP-56): `Artifact` and `Metadata` pass every error through
 `Caller.asAddressed`, which keeps kind, code, `Retry-After` and headers, writes a detail that names the virtual repository, keeps the
 member's error as the logged cause, and turns a `NotFound` into the engine's one `404`.
+
+**Members of every format.** A virtual repository of a format whose protocol is `/files/` (`repository.AnyFormatMembers`) lists
+members of every format, and each is decided as its own format decides a read of the path ([Q-REPO-543](../spec/repositories-and-proxy.md#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own)).
+The bridge (`formathost.MemberDescriptors`, also the explanation's descriptor) puts the descriptor each member's format gives the path
+into `Descriptor.Members`; the engine uses a member's own everywhere:
+
+| Step | What decides a member of another format |
+|---|---|
+| 2, 3 | its own patterns on its own name or path (`routeAnyFormat`); no pin rule, no claim (Q-GENERIC-33) |
+| 4 | `MemberUsableOn` with its own format, package and version (`memberCoordinate`) |
+| 6 (a), (b) | its own format's `ServeCheck`, served with the request made for the member (`tiers.servedBy`); a remote member's gate and global claims as at the member |
+| 6 (c) | only a remote member whose format's protocol is `/files/`; any other is `StoredOnly` (Q-GENERIC-29) |
+
+A member whose format the replica does not know takes no part and is not counted.
 
 `Metadata(ctx, caller, plan, merger)`: by `merger.Strategy`. `FirstMatch` serves the document of the first member that has it (local members,
 then remote members) and caches nothing. `Merge` collects one document per member concurrently and calls `merger.Merge`. The contract has no `Newest` (Merge with the remote

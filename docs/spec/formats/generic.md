@@ -803,7 +803,8 @@ Acceptance criteria:
 ### R-GENERIC-010 · A generic virtual repository resolves a path over members of any format
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Not built** (packages GN-P2 and GN-2).
+Status: **Partly built**: the platform's part (GN-P2): members of every format, each decided by its own, and `virtual.pinning` refused
+([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-543). Not built: the format's virtual class and its handler (GN-2).
 
 A generic virtual repository puts local and remote repositories of every format behind one address
 ([Q-GENERIC-5](#q-generic-5--a-generic-virtual-repository-accepts-members-of-every-format); the platform's rule
@@ -838,7 +839,9 @@ Acceptance criteria:
 ### R-GENERIC-027 · Virtual: a member of another format gives its stored files, under its own checks
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Not built** (package GN-P2, the platform's tiers; GN-2).
+Status: **Partly built**: the platform's tiers (GN-P2): the route, the read, the serve check and the upstream tier per member format
+(`MemberDescriptors` and `tiers` of [formathost/virtual.go](../../../internal/formathost/virtual.go), `Descriptor.Members` of
+[internal/virtual](../../../internal/virtual/types.go)). Not built: the format's route through them and its acceptance criteria (GN-2).
 
 What a member of another format contributes is what `/files/` serves of it directly
 ([Q-GENERIC-29](#q-generic-29--a-member-of-another-format-gives-its-stored-files-only)):
@@ -1746,7 +1749,8 @@ it real: a remote whose clients fetch a path the upstream overwrites in place.
 
 ### H-3232 · A generic virtual repository serves a member's file that the member's own virtual repository would keep away
 
-Component: the generic virtual's tiers (R-GENERIC-027, Q-GENERIC-33). Subject: a file cached by a remote of another format under a
+Component: the generic virtual's tiers (R-GENERIC-027, Q-GENERIC-33; `routeAnyFormat` of
+[routing.go](../../../internal/repository/routing.go)). Subject: a file cached by a remote of another format under a
 package name that a `members` claim or a pin rule of that format's virtual repository routes to another member (R-REPO-023), for
 instance a public `@acme/util` an npm remote cached before `@acme/*` was claimed. Dormant until GN-2 lands. A claim and a pin rule are
 the configuration of a virtual repository of their format, so they do not act in a generic one; a `global` claim acts at the remote itself

@@ -134,6 +134,18 @@ func coordinate(v repository.Repository, d Descriptor) authz.Coordinate {
 	}
 }
 
+// memberCoordinate is the coordinate a member is asked with: the request's, with the path as the member's own format describes it
+// for a virtual repository that takes members of every format (Q-REPO-543), so that a grant on the member's package names decides
+// it as at the member. ok is false for a member whose format gave no descriptor: it takes no part.
+func memberCoordinate(coord authz.Coordinate, d Descriptor, m repository.Repository) (authz.Coordinate, bool) {
+	md, ok := d.member(m.Format)
+	if !ok || d.Members == nil {
+		return coord, ok
+	}
+	coord.Format, coord.Kind, coord.Path, coord.Package, coord.Version = md.Format, md.Kind, md.Path, md.Package, md.Version
+	return coord, true
+}
+
 // Plan is R-REPO-019 steps 1 to 5 for one caller: the route, which depends on the stored
 // configuration only, then the per-member read and populate check (R-AUTHZ-009 rules 2 and 3).
 // It does not repeat the gate of step 1 on the virtual repository itself (rule 1) nor the rule for
@@ -147,7 +159,7 @@ func (r *Resolver) plan(ctx context.Context, c Caller, v repository.Repository, 
 	if v.Class != repository.Virtual {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "Resolution was asked for a repository that is not virtual.")
 	}
-	route, err := r.o.Router.Route(ctx, v, repository.RouteRequest{Name: d.Name(), Path: d.Path})
+	route, err := r.o.Router.Route(ctx, v, d.routeRequest())
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +172,11 @@ func (r *Resolver) plan(ctx context.Context, c Caller, v repository.Repository, 
 	}
 	coord := coordinate(v, d)
 	for _, m := range candidates {
-		read, fill := r.o.Decider.MemberUsableOn(ctx, c.Index, c.Subject, m.Name, coord)
+		mc, described := memberCoordinate(coord, d, m)
+		if !described {
+			continue // a member of a format the replica does not know takes no part
+		}
+		read, fill := r.o.Decider.MemberUsableOn(ctx, c.Index, c.Subject, m.Name, mc)
 		p.usable[m.Name.String()] = usable{read: read, fill: fill}
 		// A member of the project upstream is named to every caller: its key is the same in every installation (R-REPO-019).
 		if !read && m.Upstream == nil {
@@ -264,7 +280,11 @@ func notFound() error { return authz.NotFound() }
 // external is not told about an internal one. The others the caller would read are counted.
 func (r *Resolver) waitingFor(ctx context.Context, c Caller, p *Plan, coord authz.Coordinate) {
 	for _, m := range p.Route.Placeholders {
-		if read, _ := r.o.Decider.MemberUsableOn(ctx, c.Index, c.Subject, m.Name, coord); !read {
+		mc, described := memberCoordinate(coord, p.Descriptor, m)
+		if !described {
+			continue
+		}
+		if read, _ := r.o.Decider.MemberUsableOn(ctx, c.Index, c.Subject, m.Name, mc); !read {
 			continue
 		}
 		if p.waiting == nil {

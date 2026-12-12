@@ -1142,8 +1142,9 @@ Priority: **MVP** · Covers: REPO-033
 - Members MUST be of the virtual repository's format, except in a virtual repository of a format whose `protocolBasePath` is
   `/files/{project}/{key}/` (generic), which takes local and remote members of every format, each decided by its own format
   ([Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own);
-  not built, package GN-P2 of [generic-plan.md](../projektplan/plans/generic-plan.md)). The Debian check of a remote member's upstream
-  keys applies to the members of a Debian virtual repository alone. In the MVP they are local or remote
+  built: `AnyFormatMembers` and `checkMember` of [members.go](../../internal/repository/members.go)). Such a virtual repository has no pin
+  rules: `virtual.pinning` with a rule answers 422 `validation_failed` with `not_applicable` at `/virtual/pinning`. The Debian check of a
+  remote member's upstream keys applies to the members of a Debian virtual repository alone. In the MVP they are local or remote
   repositories; virtual members arrive with R-REPO-018 and are refused with 422 `validation_failed` with `invalid_member` in `errors[]`
   until then.
 - Members and their order can change without touching client configuration; a change takes effect
@@ -1286,7 +1287,10 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   [Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own)):
   steps 2 to 4 and the tiers decide the member with the descriptor its own format gives the path, and with its own format's checks
   (`ServeCheck`, the gates, a remote's delivery rules and global claims); tier (c) asks only the upstreams of remote members whose format's
-  protocol is `/files/`. The virtual repository's own pin rules and claims do not exist for such a format. Not built (GN-P2).
+  protocol is `/files/`. The virtual repository's own pin rules and claims do not exist for such a format. Built: `routeAnyFormat` of
+  [routing.go](../../internal/repository/routing.go), `Descriptor.Members` of [internal/virtual](../../internal/virtual/types.go) and
+  `MemberDescriptors` of [formathost/virtual.go](../../internal/formathost/virtual.go); a member of a format the replica does not know
+  takes no part.
 - Artifact responses MUST carry `Quader-Resolved-From: <member key>`, a member of the project `upstream` as `upstream/<key>`;
   the member is one the caller can read, so the header discloses nothing new. On an endpoint with exposure rules the header is
   never sent, because members are not exposed there ([endpoints.md](endpoints.md) R-EP-018).
@@ -1751,8 +1755,9 @@ Later versions of a name L already holds or claims are never checked, so a publi
 someone registers after an internal name's first publish cannot block the internal team's
 releases. With `autoClaim: true` the check therefore runs once per name and repository.
 
-**Exposure set.** The pairs (V, R) where V is an active virtual repository whose effective member
-list contains L (R-REPO-018) and R is a remote member of V that R-REPO-019 steps 2 and 3, evaluated
+**Exposure set.** The pairs (V, R) where V is an active virtual repository of L's format whose effective member
+list contains L (R-REPO-018; a virtual repository that lists L as a member of another format merges no document and routes by no
+name, Q-REPO-543) and R is a remote member of V that R-REPO-019 steps 2 and 3, evaluated
 for n on stored configuration only, would keep together with L: L and R are enabled and admitted by
 their own patterns and by those of every virtual repository on their chains; if a pin rule of V
 selects n, it names both L and R; and no claim in effect in V covers n (where one does, remote
@@ -11938,8 +11943,8 @@ the first publishes of the integration area `terraformvirtual`.
 
 ### Q-REPO-543 · A virtual repository of a format whose protocol is `/files/` takes members of every format, each decided by its own
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package GN-P2 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(package GN-P2).
 
 Context: [formats/generic.md](formats/generic.md) Q-GENERIC-5 lets a generic virtual repository list members of every format.
 `checkMember` of [members.go](../../internal/repository/members.go) refuses another format [V]; the tiers of
@@ -11955,8 +11960,11 @@ Context: [formats/generic.md](formats/generic.md) Q-GENERIC-5 lets a generic vir
 
 **Choice:** (a). The virtual repository's own pin rules and claims do not exist for such a format (Q-GENERIC-33); tier (c) asks only the
 upstreams of remote members whose format's protocol is `/files/` (Q-GENERIC-29); the Debian check of a member's upstream keys
-(R-DEB-020, R-DEB-025) applies to a Debian virtual repository alone, since only it signs what it merges. **Applied in the spec:** R-REPO-017,
-R-REPO-019; [formats/generic.md](formats/generic.md) R-GENERIC-010, R-GENERIC-027.
+(R-DEB-020, R-DEB-025) applies to a Debian virtual repository alone, since only it signs what it merges; the shadowing check of a first
+publish counts only the virtual repositories of the publishing repository's format (R-REPO-048). **Applied in the spec:** R-REPO-017,
+R-REPO-019, R-REPO-048; [formats/generic.md](formats/generic.md) R-GENERIC-010, R-GENERIC-027. Code: `AnyFormatMembers`, `checkMember`,
+`debSigners` and `routeAnyFormat` of [internal/repository](../../internal/repository/); `ForMembers` and the per-member descriptor of
+[internal/virtual](../../internal/virtual/); `MemberDescriptors` and `tiers.servedBy` of [formathost/virtual.go](../../internal/formathost/virtual.go).
 
 ### Q-REPO-544 · A write through `/files/` to a virtual repository is its deploy target's write, answered with the target's address
 

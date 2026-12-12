@@ -21,9 +21,10 @@ import (
 // resolveVirtual checks the references of a virtual document against the other
 // repositories and returns them as rows to write. It adds the violations of
 // R-REPO-008 that only the database can decide to v: a member that is missing,
-// being deleted, of another format or itself virtual (nesting is R-REPO-018,
-// P1), a member of the project upstream that is no preset repository of the format
-// or is retired (R-REPO-071), and a deploy target that is not local. The members
+// being deleted, of another format (unless the virtual repository's format takes
+// members of every format, AnyFormatMembers) or itself virtual (nesting is
+// R-REPO-018, P1), a member of the project upstream that is no preset repository of
+// its format or is retired (R-REPO-071), and a deploy target that is not local. The members
 // are locked FOR SHARE in id order, both projects in one statement, so a
 // concurrent deletion of a member, or a switch of a member of upstream, waits for
 // this transaction instead of changing the repository after it was checked
@@ -48,6 +49,8 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 	if cur != nil && cur.Virtual != nil {
 		listed = cur.Virtual.Members
 	}
+	info, _ := s.cat.Lookup(d.Format)
+	anyFormat := AnyFormatMembers(info.Facts)
 	rel := &virtualRel{}
 	ref := func(k string) relRef { return relRef{id: byRef[k].ID, key: k} }
 	for i, k := range vs.Members {
@@ -56,7 +59,7 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 			continue // reported with the document rules
 		}
 		row, found := byRef[k]
-		c := s.checkMember(memberCheck{format: d.Format, ref: k, row: row, found: found, listed: slices.Contains(listed, k)})
+		c := s.checkMember(memberCheck{format: d.Format, anyFormat: anyFormat, ref: k, row: row, found: found, listed: slices.Contains(listed, k)})
 		if c.code != "" {
 			v.add(ptr, c.code, c.detail)
 			continue
@@ -84,6 +87,10 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 			}
 		}
 		rel.pins = append(rel.pins, pin)
+	}
+	if anyFormat {
+		// Neither a pin rule nor a claim acts in such a virtual repository (Q-GENERIC-33): the warning would name remedies it has not.
+		return rel, nil
 	}
 	return rel, s.warnUnprotected(ctx, qs, v, rel, byRef)
 }
@@ -142,14 +149,16 @@ func isUpstreamRef(k string) bool {
 	return ok
 }
 
-// memberCheck is what checkMember decides one member on: the virtual repository's format, the member as written, its row (when
-// found) and whether the stored document of an update lists it already.
+// memberCheck is what checkMember decides one member on: the virtual repository's format and whether it takes members of every
+// format (AnyFormatMembers), the member as written, its row (when found) and whether the stored document of an update lists it
+// already.
 type memberCheck struct {
-	format string
-	ref    string
-	row    q.LockRepositoriesByKeysRow
-	found  bool
-	listed bool
+	format    string
+	anyFormat bool
+	ref       string
+	row       q.LockRepositoriesByKeysRow
+	found     bool
+	listed    bool
 }
 
 // memberVerdict is the outcome of checkMember: a violation (code and detail), or the detail of the warning member_inactive of
@@ -162,9 +171,13 @@ type memberVerdict struct {
 // checkMember applies the rules of R-REPO-008 and R-REPO-071 that need the member's row. A member of the project upstream is a
 // preset repository of the virtual repository's format that is not retired; a retired one the document listed before stays
 // (R-REPO-071), and one that is not active is accepted with member_inactive, which names it and its state, so a team lists it
-// before an administrator switches it on (Q-REPO-372).
+// before an administrator switches it on (Q-REPO-372). A virtual repository that takes members of every format accepts a member
+// of any format; the Debian check of a remote member's upstream keys is a Debian virtual repository's alone, the one that signs
+// what it merges (Q-REPO-543).
 func (s *Service) checkMember(c memberCheck) memberVerdict {
 	row := c.row
+	otherFormat := row.Format != c.format && !c.anyFormat
+	unverified := c.format == debFormat && debMemberUnverified(row.Format, row.Class, row.Config)
 	if isUpstreamRef(c.ref) {
 		facts := s.memberFacts(row)
 		switch {
@@ -172,11 +185,11 @@ func (s *Service) checkMember(c memberCheck) memberVerdict {
 			return memberVerdict{code: errs.CodeInvalidMember, detail: c.ref + " is no repository of the project upstream"}
 		case facts.System():
 			return memberVerdict{code: errs.CodeInvalidMember, detail: c.ref + " is used by Quader only and is never a member of a virtual repository"}
-		case row.Format != c.format:
+		case otherFormat:
 			return memberVerdict{code: errs.CodeInvalidMember, detail: c.ref + " is of another format: " + row.Format + ", not " + c.format}
 		case facts.Retired() && !c.listed:
 			return memberVerdict{code: errs.CodeInvalidMember, detail: c.ref + " is no longer offered by Quader"}
-		case debMemberUnverified(row.Format, row.Class, row.Config):
+		case unverified:
 			return memberVerdict{code: errs.CodeDebMemberUnverified, detail: c.ref + " carries no deb.upstreamKeys, so it cannot be a member: the virtual repository signs what it merges with its own key and would hand on content nobody checked"}
 		}
 		if facts.State != wellknown.StateActive {
@@ -189,11 +202,11 @@ func (s *Service) checkMember(c memberCheck) memberVerdict {
 		return memberVerdict{code: errs.CodeInvalidMember, detail: "the project has no repository with the key " + strconv.Quote(c.ref)}
 	case Lifecycle(row.Lifecycle) == Deleting:
 		return memberVerdict{code: errs.CodeInvalidMember, detail: "the repository is being deleted"}
-	case row.Format != c.format:
+	case otherFormat:
 		return memberVerdict{code: errs.CodeInvalidMember, detail: "the repository has the format " + row.Format + ", not " + c.format}
 	case Class(row.Class) == Virtual:
 		return memberVerdict{code: errs.CodeInvalidMember, detail: "a virtual repository takes local and remote members; nesting arrives with R-REPO-018"}
-	case debMemberUnverified(row.Format, row.Class, row.Config):
+	case unverified:
 		return memberVerdict{code: errs.CodeDebMemberUnverified, detail: "a remote Debian repository without deb.upstreamKeys cannot be a member: the virtual repository signs what it merges with its own key and would hand on content nobody checked"}
 	}
 	return memberVerdict{}

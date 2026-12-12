@@ -19,7 +19,9 @@ const ResolvedFromHeader = "Quader-Resolved-From"
 
 // Artifact walks the three tiers of R-REPO-019 step 6 and serves the first hit: the local members
 // in order, the caches of the remote members without contacting an upstream, then the upstreams of
-// the remote members on which the caller passes the cache-fill check. When nothing was found it
+// the remote members on which the caller passes the cache-fill check. Each member is looked up with
+// the descriptor of its own format (Descriptor.Members), and a member whose descriptor is StoredOnly
+// gives its stored files only: its upstream is not asked (Q-GENERIC-29). When nothing was found it
 // answers 404 if every consulted member said "not found" and otherwise with the failure of the first
 // member that failed transiently, because "not found" would be a false statement about an item that
 // may exist (step 7).
@@ -27,7 +29,7 @@ func (r *Resolver) Artifact(ctx context.Context, c Caller, p *Plan, t Tiers, w h
 	// >>> WP2.9 exposure
 	defer func() { err = c.asAddressed(p, err) }()
 	// <<< WP2.9 exposure
-	repo, d := p.Virtual.Name, p.Descriptor
+	repo := p.Virtual.Name
 	if !p.Admitted {
 		r.m.resolved(repo.String(), sourceNone)
 		return notFound()
@@ -40,7 +42,7 @@ func (r *Resolver) Artifact(ctx context.Context, c Caller, p *Plan, t Tiers, w h
 		return hit(w)
 	}
 	for _, m := range p.Local() {
-		hit, ok, err := t.Local(ctx, m, d)
+		hit, ok, err := t.Local(ctx, m, p.descriptor(m))
 		if err != nil && !errs.IsMemberMiss(err) {
 			return err
 		}
@@ -57,6 +59,10 @@ func (r *Resolver) Artifact(ctx context.Context, c Caller, p *Plan, t Tiers, w h
 	}
 	failure, refusal := miss.failure, miss.refusal
 	for _, m := range remotes {
+		d := p.descriptor(m)
+		if d.StoredOnly {
+			continue // the path means nothing to the member's upstream: its stored files were the cache tier's
+		}
 		if !m.MayFill {
 			// A member the caller may not fill counts as a miss (R-AUTHZ-009 rule 3).
 			// >>> WP2.9 exposure
@@ -113,7 +119,7 @@ func (r *Resolver) Stored(ctx context.Context, p *Plan, t Tiers) (Hit, bool, err
 		return nil, false, nil
 	}
 	for _, m := range p.Local() {
-		hit, ok, err := t.Local(ctx, m, p.Descriptor)
+		hit, ok, err := t.Local(ctx, m, p.descriptor(m))
 		if errs.IsMemberMiss(err) {
 			continue
 		}
@@ -122,7 +128,7 @@ func (r *Resolver) Stored(ctx context.Context, p *Plan, t Tiers) (Hit, bool, err
 		}
 	}
 	for _, m := range p.Remote() {
-		hit, ok, err := t.RemoteCached(ctx, m, p.Descriptor)
+		hit, ok, err := t.RemoteCached(ctx, m, p.descriptor(m))
 		switch {
 		case errs.IsMemberMiss(err):
 		case err != nil && !contentLost(err):
@@ -201,9 +207,9 @@ type walkMisses struct{ failure, refusal error }
 // the walk ends with err (a member served the item, or an answer the walk does not name); otherwise ms holds what the next tier and the
 // end of the walk need.
 func (r *Resolver) cacheTier(ctx context.Context, c Caller, p *Plan, t Tiers, w http.ResponseWriter, ms *walkMisses) (done bool, err error) {
-	repo, d := p.Virtual.Name, p.Descriptor
+	repo := p.Virtual.Name
 	for _, m := range p.Remote() {
-		hit, ok, err := t.RemoteCached(ctx, m, d)
+		hit, ok, err := t.RemoteCached(ctx, m, p.descriptor(m))
 		if errs.IsMemberMiss(err) {
 			if ms.refusal == nil && errs.IsRuleRefusal(err) {
 				ms.refusal = err

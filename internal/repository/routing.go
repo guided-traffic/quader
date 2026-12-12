@@ -137,6 +137,10 @@ type RouteRequest struct {
 	Name string
 	// Path is the canonical path, for formats whose patterns match paths.
 	Path string
+	// Members are the request as the formats of the members describe it, by format, for a virtual repository that takes members
+	// of every format (AnyFormatMembers, Q-REPO-543): each member's patterns are matched on what its own format makes of the path.
+	// A member whose format is missing here is matched on the path alone.
+	Members map[string]RouteRequest
 }
 
 // RouteDecision says what narrowed the members of a request.
@@ -200,6 +204,9 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, nameOf func(int64) qname.Re
 	if !known || virtual.virt == nil {
 		return out
 	}
+	if AnyFormatMembers(info.Facts) {
+		return routeAnyFormat(cat, info, virtual, req)
+	}
 	name := req.Name
 	// A name the format cannot fold is no name of the format. Looking up the spelling as
 	// written would miss a claim or a pin rule on its folded form, so such a name takes no
@@ -240,17 +247,7 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, nameOf func(int64) qname.Re
 		case claimed != nil && !claimedBy(claimed, m.rid):
 			why = DropClaimedElsewhere
 		}
-		switch {
-		case m.takesNoPart():
-			out.Dropped[m.Name] = DropDisabled
-			if why == "" && m.Placeholder() {
-				out.Placeholders = append(out.Placeholders, m)
-			}
-		case why != "":
-			out.Dropped[m.Name] = why
-		default:
-			out.Members = append(out.Members, m)
-		}
+		out.place(m, why)
 	}
 	if info.PriorityMembers {
 		// Stable: within the priority members and within the others the list order
@@ -258,6 +255,59 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, nameOf func(int64) qname.Re
 		sort.SliceStable(out.Members, func(i, j int) bool { return out.Members[i].PriorityMember && !out.Members[j].PriorityMember })
 	}
 	return out
+}
+
+// place puts a member into the route: dropped as disabled when it takes no part, and then a placeholder when why is empty, the
+// member that would have been asked (R-REPO-072); dropped for why; or taking part.
+func (out *Route) place(m Repository, why string) {
+	switch {
+	case m.takesNoPart():
+		out.Dropped[m.Name] = DropDisabled
+		if why == "" && m.Placeholder() {
+			out.Placeholders = append(out.Placeholders, m)
+		}
+	case why != "":
+		out.Dropped[m.Name] = why
+	default:
+		out.Members = append(out.Members, m)
+	}
+}
+
+// routeAnyFormat is routeOf for a virtual repository that takes members of every format (Q-REPO-543): its own patterns decide the
+// request as its format describes it, and each member's patterns decide it as the member's format does (req.Members). No pin rule
+// and no claim acts in it (formats/generic.md Q-GENERIC-33); a member's global claims hold at the member itself (RemoteRefused).
+func routeAnyFormat(cat *catalog.Registry, info catalog.Entry, virtual Repository, req RouteRequest) Route {
+	out := Route{Dropped: map[qname.Repo]string{}, Admitted: admits(virtual, info, req)}
+	for _, m := range virtual.virt.members {
+		why := ""
+		if !memberAdmits(cat, m, req) {
+			why = DropNotAdmitted
+		}
+		out.place(m, why)
+	}
+	return out
+}
+
+// memberAdmits applies a member's patterns to the request as the member's format describes it. A member of a format the catalog
+// does not know, or under a name its format cannot fold, is not asked (fail closed, as routeOf is for a name of the virtual
+// repository's own format).
+func memberAdmits(cat *catalog.Registry, m Repository, req RouteRequest) bool {
+	info, ok := cat.Lookup(m.Format)
+	if !ok {
+		return false
+	}
+	mreq, described := req.Members[m.Format]
+	if !described {
+		mreq = RouteRequest{Path: req.Path}
+	}
+	if mreq.Name != "" {
+		n, ok := cat.NormalizeName(m.Format, mreq.Name)
+		if !ok {
+			return false
+		}
+		mreq.Name = n
+	}
+	return admits(m, info, mreq)
 }
 
 // inEffect keeps the claims that are in effect in a virtual repository: a
@@ -646,7 +696,9 @@ func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name strin
 	idx := all.without(deletingIn(snap))
 	var out []Exposure
 	for _, v := range snap.containing[local.rid] {
-		if v.Disabled || v.Lifecycle != Active {
+		// A virtual repository of another format lists the repository as a member of any format (Q-REPO-543): it merges no
+		// document and routes by no name of the repository's format, so a remote member of it shadows nothing there.
+		if v.Disabled || v.Lifecycle != Active || v.Format != local.Format {
 			continue
 		}
 		route := routeOf(rt.cat, idx, snap.nameOf, v, RouteRequest{Name: name})

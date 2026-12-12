@@ -159,5 +159,10 @@ func ProtocolBase(tmpl string, r Repo) string {
 	return strings.NewReplacer("{project}", url.PathEscape(r.Project), "{key}", url.PathEscape(r.Key)).Replace(tmpl)
 }
 
+// FilesProtocol is the protocol base path template of the raw files ("/files/{project}/{key}/"): the protocol of a format whose
+// clients read and write a repository's files by their paths (generic). A virtual repository of such a format takes members of
+// every format (repositories-and-proxy.md Q-REPO-543).
+const FilesProtocol = "/files/{project}/{key}/"
+
 // FilesBase is the base path of the raw files of a repository, "/files/<project>/<key>/".
-func FilesBase(r Repo) string { return ProtocolBase("/files/{project}/{key}/", r) }
+func FilesBase(r Repo) string { return ProtocolBase(FilesProtocol, r) }

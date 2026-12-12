@@ -961,7 +961,7 @@ func (r *replayer) debUpstreamKeysRemoved(remove []string) error {
 	if err != nil {
 		return err
 	}
-	if remoteMode(mirror) == ModeMirror || len(member) > 0 {
+	if remoteMode(mirror) == ModeMirror || len(debSigners(member)) > 0 {
 		r.suspend(partDebUpstreamKeysRemoved)
 	}
 	return nil

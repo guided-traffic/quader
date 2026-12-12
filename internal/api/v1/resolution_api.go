@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -75,7 +76,8 @@ func (s *Server) explainer() (ResolutionExplainer, error) {
 }
 
 // resolutionDescriptor gives a client path the R-REPO-003 descriptor of the format of the
-// repository.
+// repository, with each member's own for a virtual repository that takes members of every
+// format (formathost.MemberDescriptors, Q-REPO-543), as a request through it is decided.
 func resolutionDescriptor(v repository.Repository, path string) (virtual.Descriptor, error) {
 	cleaned, err := repository.CleanPath(path)
 	if err != nil {
@@ -86,8 +88,9 @@ func resolutionDescriptor(v repository.Repository, path string) (virtual.Descrip
 		return virtual.Descriptor{}, errs.E(errs.Internal, errs.CodeInternal, "The format of the repository is not registered.")
 	}
 	info := f.Classify(cleaned)
-	return virtual.Descriptor{
+	d := virtual.Descriptor{
 		Format: v.Format, Path: cleaned.Path, Kind: info.Kind.RequestKind(),
 		Package: info.Package, Version: info.Version, RoutingName: info.RoutingName,
-	}, nil
+	}
+	return formathost.MemberDescriptors(formats.Lookup, v, cleaned, d), nil
 }
