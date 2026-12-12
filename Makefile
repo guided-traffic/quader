@@ -580,12 +580,21 @@ UNIT_ENV := env -u AWS_REGION -u AWS_DEFAULT_REGION -u AWS_PROFILE -u AWS_ACCESS
 # before the first package ends and the kit's plain run and the uploads about 1 minute after the last, so a package that
 # hangs is ended by this bound with its goroutines printed, not by the runner without them.
 UNIT_TIMEOUT ?= 20m
+# The slowest packages of the unit job, given to go test first: it starts the packages in the order it is given them, so a
+# package of minutes given late in ./... ran alone at the end (internal/tools/coverage started at 455 s and ran the run's last
+# 137 s by itself, the job's other seven slots idle; Test and Release 48964953064). Longest first, measured in that run; a package
+# missing from the list costs time and nothing else, and one that no longer exists fails go test by name. Only for the whole
+# module: `make test PKGS=...` runs what it names.
+UNIT_FIRST = ./internal/formats/formattest ./internal/tools/coverage ./internal/archtest ./internal/formats/formattest/testformat \
+  ./internal/api/v1 ./internal/authz ./cmd/quader ./internal/app ./internal/formats/nuget ./internal/formats/ansible/collection \
+  ./internal/cluster ./test/osvstub ./test/npmstub/corpus ./test/debstub
+UNIT_PKGS = $(if $(filter ./...,$(PKGS)),$(UNIT_FIRST)) $(PKGS)
 
 .PHONY: test
 test: ## Unit tests with the race detector, without the host's AWS configuration; .out/test-unit.json for the coverage generator, .out/coverage/unit.out for the report
 	@mkdir -p .out $(COVERAGE_DIR)
 	@set -o pipefail; $(UNIT_ENV) go test -race -count=1 -timeout $(UNIT_TIMEOUT) -covermode=atomic -coverpkg=./... \
-	  -coverprofile=$(COVERAGE_DIR)/unit.out -json $(PKGS) | tee .out/test-unit.json | $(TESTLOG); status=$$?; \
+	  -coverprofile=$(COVERAGE_DIR)/unit.out -json $(UNIT_PKGS) | tee .out/test-unit.json | $(TESTLOG); status=$$?; \
 	  if [ -s $(COVERAGE_DIR)/unit.out ]; then $(COVERMERGE) -o $(COVERAGE_DIR)/unit.out $(COVERAGE_DIR)/unit.out || exit 1; fi; \
 	  exit $$status
 	@# The time bounds of the conformance kit (R-ARCH-028: a crafted input is rejected within 5 s) hold for the code as it

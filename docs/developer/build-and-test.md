@@ -351,6 +351,20 @@ caller where the caller is part of the setup (`authn`). A table of cases runs ag
 the server holds. The package's tests do not run in parallel (`t.Parallel`), because many share fakes and counters by design:
 running them in parallel is a change of its own, test by test.
 
+**The order of the packages.** `go test` starts the packages in the order it is given them, eight at a time. Given `./...` alone,
+the slowest packages started where the alphabet put them. In Test and Release 48964953064 (2026-12-12), the tests ran from 78 s to
+770 s of `make test`. `internal/tools/coverage` (237 s) started at 455 s of that window and ran its last 137 s alone, seven slots idle:
+
+| Running test binaries | Seconds of the 692 |
+|---|---|
+| 8 | 207 |
+| 4 to 7 | 300 |
+| 2 or 3 | 48 |
+| 1 | 137 |
+
+`UNIT_FIRST` in the [Makefile](../../Makefile) gives the slowest packages first, longest first, so the short ones fill the slots
+at the end. The list holds no rule. A package missing from it costs time, and one that no longer exists fails `go test` by name.
+
 ### Architecture test
 
 [internal/archtest](../../internal/archtest) turns the structural rules of the specification into tests.
