@@ -15,12 +15,14 @@ import (
 // format-huggingface's 9 are the longest of format-terraform's green push legs on main on 2026-12-11 (7.1 to 8.7 minutes), the leg of
 // the same shape (a fresh cluster, two client pods, a stub, a set of seconds), until a nightly writes its own: locally the leg took
 // 3.8 to 4.7 minutes on 2026-12-11 (dev-up 2.85, the step 1.0 to 1.8 with the images built). format-ollama's 9 are format-huggingface's,
-// the leg of the same shape (a fresh cluster, one client pod, a stub, a set of seconds), until a nightly writes its own.
+// the leg of the same shape (a fresh cluster, one client pod, a stub, a set of seconds), until a nightly writes its own. format-pypi's 9
+// are format-ollama's, the leg of the same shape (a fresh cluster, one client pod, a stub, a set of half a minute), until a nightly writes
+// its own.
 var nightlyMinutes = map[string]int{
 	"e2e-npm": 150, "e2e-nuget": 110,
 	"e2e": 38, "npm-ha-soak": 40, "e2e-edge": 28, "e2e-drain-pooler": 24,
 	"e2e-vuln": 34, "e2e-backup": 28, "e2e-oci": 19, "format-oci": 20, "format-deb": 11, "format-ansible": 15, "format-npm": 24,
-	"format-terraform": 11, "format-huggingface": 9, "format-ollama": 9,
+	"format-terraform": 11, "format-huggingface": 9, "format-ollama": 9, "format-pypi": 9,
 }
 
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).

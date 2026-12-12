@@ -18,7 +18,7 @@
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
-# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface and ollama (each format's own leg), bastion and vuln. The legs push,
+# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama and pypi (each format's own leg), bastion and vuln. The legs push,
 # access-long and ci run on every change and are not decided here.
 #
 # 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
@@ -42,8 +42,8 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, and pypi
-#    until its clients' set exists) render theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic and clamav) render
+#    theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
 # the bash 3.2 of macOS (no associative arrays, no mapfile); the fail-open on an error inside a command substitution needs
@@ -51,7 +51,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-FORMATS="npm nuget oci deb ansible terraform huggingface ollama"
+FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
@@ -173,6 +173,17 @@ EOF
 ^deploy/dev/(ollamastub|ollama-clients)\.yaml$
 ^test/e2e/ollama_
 ^test/e2e/ollamaclients/
+EOF
+      ;;
+    pypi)
+      cat <<'EOF'
+^internal/formats/pypi/
+^internal/formatdata/pypi/
+^(internal|cmd)/(.*[/_.])?pypi([/_.]|$)
+^test/pypistub/
+^deploy/dev/(pypistub|pypi-clients)\.yaml$
+^test/e2e/pypi_
+^test/e2e/pypiclients/
 EOF
       ;;
   esac
@@ -309,6 +320,7 @@ workflow_job_owner() {
     e2e-terraform) echo terraform ;;
     e2e-huggingface) echo huggingface ;;
     e2e-ollama) echo ollama ;;
+    e2e-pypi) echo pypi ;;
     e2e-bastion) echo bastion ;;
     e2e-vuln) echo vuln ;;
     header|image|e2e-scope) echo shared ;;
@@ -333,6 +345,7 @@ pin_owner() {
     E2E_TERRAFORMCLIENTS_*|TERRAFORM_*|TOFU_*) echo terraform ;;
     E2E_HUGGINGFACECLIENTS_*) echo huggingface ;;
     E2E_OLLAMACLIENTS_*) echo ollama ;;
+    E2E_PYPICLIENTS_*) echo pypi ;;
     *) echo shared ;;
   esac
 }
@@ -346,6 +359,7 @@ L_ansible=$(format_paths ansible)
 L_terraform=$(format_paths terraform)
 L_huggingface=$(format_paths huggingface)
 L_ollama=$(format_paths ollama)
+L_pypi=$(format_paths pypi)
 L_shared_inside=$(shared_inside_format)
 L_none=$(no_format_leg)
 L_none_except=$(no_format_leg_except)
@@ -376,6 +390,7 @@ format_list() {
     terraform) LIST=$L_terraform ;;
     huggingface) LIST=$L_huggingface ;;
     ollama) LIST=$L_ollama ;;
+    pypi) LIST=$L_pypi ;;
   esac
 }
 
@@ -475,8 +490,6 @@ screen_format_paths() {
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
-^internal/formats/pypi/
-^internal/formatdata/pypi/
 EOF
 }
 L_screen_only=$(screen_format_paths)
@@ -500,7 +513,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav pypi; do
+    for f in generic clamav; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0

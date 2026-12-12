@@ -126,7 +126,15 @@
 #   e2e.sh ollama-clients  the smoke test of the Ollama client pod (it runs the release its pin names); builds the image and starts the pod,
 #                       which stays up
 #   e2e.sh ollama-clients-down  removes the Ollama client pod and its namespace
-#   e2e.sh backup       the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
+#   e2e.sh pypi         the PyPI acceptance tests (every TestR_PYPI_019_...): the counting Python package index test upstream and one client pod
+#                       (pip, uv, Poetry and Twine in the namespace quader-e2e-pypi); the default profile; a local, a remote of the stub
+#                       and a virtual repository over both; twine upload and --skip-existing, poetry publish through the virtual repository
+#                       and poetry install from it, uv publish with its check URL and uv pip install over the remote, pip install
+#                       --require-hashes with the credential in .netrc and without one; CI: job e2e-pypi
+#   e2e.sh pypi-clients  the smoke test of the PyPI client pod (every client is the release its pin names, the CA is trusted, the edge
+#                       answers); builds the image and starts the pod, which stays up
+#   e2e.sh pypi-clients-down  removes the PyPI client pod and its namespace
+#   e2e.sh backup     the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
 #   e2e.sh backup-pitr  the point-in-time restore drill (R-HA-025, E5.1): the platform layer of R-HA-023 (QUADER_PITR=1) recovered into a new PostgreSQL
@@ -150,10 +158,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM and HUGGINGFACE, and for OLLAMA the CONNECT proxy its
-# server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE and PYPI, and for OLLAMA the CONNECT
+# proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF and OLLAMA.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA and PYPI.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -322,6 +330,14 @@ case "$set_name" in
   ollama-clients-down) OLLAMA_CLIENTS=down ;;
   ollama) run='^TestR_OLL_021_'; OLLAMA_CLIENTS=1; export QUADER_E2E_OLLAMASTUB=1 ;;
   # <<< OL-6 ollama
+  # >>> PY-9 pypi
+  # The PyPI acceptance tests (formats/pypi.md R-PYPI-019, R-PYPI-025, docs/developer/e2e.md#the-pypi-tests): the counting Python package
+  # index test upstream, one client pod (pip, uv, Poetry and Twine in the namespace quader-e2e-pypi), the default profile. CI runs `pypi` as
+  # the job e2e-pypi.
+  pypi-clients) run='^TestR_PYPI_019_PyPIClients$'; PYPI_CLIENTS=1 ;;
+  pypi-clients-down) PYPI_CLIENTS=down ;;
+  pypi) run='^TestR_PYPI_019_'; PYPI_CLIENTS=1; export QUADER_E2E_PYPISTUB=1 ;;
+  # <<< PY-9 pypi
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -877,7 +893,7 @@ fi
 
 # ── the client pods of a format with one image per release ──────────────────
 # named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
-# (deb's apt, ansible's, terraform's, huggingface's, ollama's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# (deb's apt, ansible's, terraform's, huggingface's, ollama's, pypi's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
 # waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
 # built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
 # The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
@@ -1055,6 +1071,31 @@ if [ "${OLLAMA_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_OLLAMA_CLIENTS_POD_PREFIX="quader-e2e-ollama-" QUADER_E2E_OLLAMA_CLIENTS_NAMESPACE="quader-e2e-ollama"
 fi
 # <<< OL-6 ollama
+
+# >>> PY-9 pypi
+# ── the counting Python package index test upstream ─────────────────────────
+# QUADER_E2E_PYPISTUB=1 builds the image of test/pypistub (make pypi-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/pypistub.yaml: Service pypistub.<ns>.svc (the index) and Service pypistub-files.<ns>.svc (the host its pages name the files on)
+# on 443 in front of one pod, TLS from the dev CA, control token in Secret quader-pypistub. The tests read QUADER_E2E_PYPISTUB_HOST (the
+# upstream URL of a remote repository is https://$QUADER_E2E_PYPISTUB_HOST/simple/) and QUADER_E2E_PYPISTUB_FILES_HOST (the remote's extra
+# host). quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
+if [ "${QUADER_E2E_PYPISTUB:-0}" = "1" ]; then
+  stub_up pypistub "Python package index test upstream"
+  export QUADER_E2E_PYPISTUB_HOST="pypistub.$NS.svc" QUADER_E2E_PYPISTUB_FILES_HOST="pypistub-files.$NS.svc"
+fi
+
+# ── the PyPI client pod ──────────────────────────────────────────────────────
+# The client pod of the PyPI acceptance tests (formats/pypi.md R-PYPI-019, docs/developer/e2e.md#the-pypi-clients): pip, uv, Poetry and Twine
+# of their pinned releases in the namespace quader-e2e-pypi (Pod Security level baseline, deploy/dev/pypi-clients.yaml). Its forwarder listens
+# on 127.0.0.1:<edge port> and relays to the in-cluster edge, so `https://localhost:<edge port>/api/pypi/...` is the repository URL of the
+# setup snippets and the certificate is verified for `localhost`; the dev CA is mounted from a ConfigMap, never baked into the image. The tests
+# run the clients through `kubectl -n quader-e2e-pypi exec <pod> -- ...`.
+if [ "${PYPI_CLIENTS:-}" = down ]; then named_clients_down pypi; log "PyPI client pod removed"; exit 0; fi
+if [ "${PYPI_CLIENTS:-}" = 1 ]; then
+  named_clients_up pypi PyPI python
+  export QUADER_E2E_PYPI_CLIENTS_POD_PREFIX="quader-e2e-pypi-" QUADER_E2E_PYPI_CLIENTS_NAMESPACE="quader-e2e-pypi"
+fi
+# <<< PY-9 pypi
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

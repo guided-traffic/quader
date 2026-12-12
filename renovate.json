@@ -333,7 +333,7 @@
       ]
     },
     {
-      "description": "The four APT clients of the Debian e2e set (E2E_APTCLIENTS_*_IMAGE in tools/versions.env) are four releases, Debian 13 and 12 and Ubuntu 24.04 and 22.04, and each stays on its release; the two Ansible clients (E2E_ANSIBLECLIENTS_*_IMAGE) stay on the Python their ansible-core release runs on; the bases of the Terraform clients and of the Ollama client (E2E_TERRAFORMCLIENTS_BASE_IMAGE, E2E_OLLAMACLIENTS_BASE_IMAGE) stay on Debian 13; the hf client (E2E_HUGGINGFACECLIENTS_HF_IMAGE) stays on the Python its constraints were resolved on: only the digest of a tag moves; make versions-check (test/e2e/aptclients/check-pins.mjs, test/e2e/ansibleclients/check-pins.mjs, test/e2e/terraformclients/check-pins.mjs, test/e2e/huggingfaceclients/check-pins.mjs, test/e2e/ollamaclients/check-pins.mjs) fails when a tag leaves it",
+      "description": "The four APT clients of the Debian e2e set (E2E_APTCLIENTS_*_IMAGE in tools/versions.env) are four releases, Debian 13 and 12 and Ubuntu 24.04 and 22.04, and each stays on its release; the two Ansible clients (E2E_ANSIBLECLIENTS_*_IMAGE) stay on the Python their ansible-core release runs on; the bases of the Terraform clients and of the Ollama client (E2E_TERRAFORMCLIENTS_BASE_IMAGE, E2E_OLLAMACLIENTS_BASE_IMAGE) stay on Debian 13; the hf client (E2E_HUGGINGFACECLIENTS_HF_IMAGE) and the PyPI clients (E2E_PYPICLIENTS_IMAGE) stay on the Python their constraints were resolved on: only the digest of a tag moves; make versions-check (test/e2e/aptclients/check-pins.mjs, test/e2e/ansibleclients/check-pins.mjs, test/e2e/terraformclients/check-pins.mjs, test/e2e/huggingfaceclients/check-pins.mjs, test/e2e/ollamaclients/check-pins.mjs, test/e2e/pypiclients/check-pins.mjs) fails when a tag leaves it",
       "matchFileNames": [
         "tools/versions.env"
       ],
@@ -348,6 +348,25 @@
         "patch"
       ],
       "enabled": false
+    },
+    {
+      "description": "The four clients of the PyPI e2e set (E2E_PYPICLIENTS_PIP_VERSION, _UV_VERSION, _POETRY_VERSION and _TWINE_VERSION in tools/versions.env, R-PYPI-019) move to their newest releases, read as PEP 440 versions, in one pull request that waits for review: their dependencies are pinned in test/e2e/pypiclients/constraints.txt, which a new release can outgrow (the file's header gives the command that resolves it again)",
+      "matchFileNames": [
+        "tools/versions.env"
+      ],
+      "matchDatasources": [
+        "pypi"
+      ],
+      "matchDepNames": [
+        "pip",
+        "uv",
+        "poetry",
+        "twine"
+      ],
+      "versioning": "pep440",
+      "groupName": "PyPI clients",
+      "groupSlug": "pypi-clients",
+      "automerge": false
     },
     {
       "description": ".NET SDK of the NuGet tests: NUGETVECTORS_SDK_IMAGE (the golden vectors) and E2E_NUGETCLIENTS_SDK_IMAGE (the clients image) are one SDK in tools/versions.env; make versions-check (test/e2e/nugetclients/check-pins.mjs) fails when they differ, so one pull request moves both",

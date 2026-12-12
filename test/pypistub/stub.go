@@ -1,11 +1,14 @@
-// Package pypistub is a counting test upstream of a Python package index (formats/pypi.md R-PYPI-013 to R-PYPI-015) for the integration
-// area pypiremote: an index host that answers the simple API's project pages in PEP 691's JSON or PEP 503's HTML, as pypi.org does, and a
-// files host that serves the files the pages name at addresses only the page tells (/packages/<2>/<2>/<60 hex>/<file>), as
-// files.pythonhosted.org does. Every request is counted by host, path and authorization scheme (test/stubkit), so a test asserts what
-// the remote asked and with what credential. It runs in the test process on TLS; it is no image, and no e2e set starts it.
+// Package pypistub is a counting test upstream of a Python package index (formats/pypi.md R-PYPI-013 to R-PYPI-015): an index host that
+// answers the simple API's project pages in PEP 691's JSON or PEP 503's HTML, as pypi.org does, and a files host that serves the files the
+// pages name at addresses only the page tells (/packages/<2>/<2>/<60 hex>/<file>), as files.pythonhosted.org does. Every request is
+// counted by host, path and authorization scheme (test/stubkit), so a test asserts what the remote asked and with what credential. It
+// runs on TLS in the test process of the integration areas pypiremote and pypivirtual, and as a process of its own (cmd/pypistub, the
+// image of `make pypi-stub-image`) in the e2e set pypi (R-PYPI-025), there with the host names of its Services, the projects of
+// [Corpus] and the control API.
 //
 //	GET https://pypi.localhost/simple/<project>/        ─▶ JSON (Accept names it) or HTML, an ETag, max-age=600; 304 on If-None-Match
 //	GET https://files.pypi.localhost/packages/…/<file>   ─▶ the file's bytes, or the core metadata at <file>.metadata
+//	GET https://<any host>/-/stub/counts                ─▶ the counters, with the control token (control.go); never counted
 package pypistub
 
 import (
@@ -68,17 +71,45 @@ type File struct {
 	Tampered bool
 }
 
-// Server is the stub. Its zero value is not usable; call [New].
-type Server struct {
-	mu       sync.Mutex
-	projects map[string][]File
-	htmlOnly bool
-	port     string
-	counts   stubkit.Counter
+// Config names the hosts of a stub that runs as a process of its own (cmd/pypistub, the e2e set pypi). Its zero value is the stub of the
+// integration areas: IndexHost and FilesHost on the listener's port, no control API.
+type Config struct {
+	// IndexHost and FilesHost are the host names of the index and of the files; empty is IndexHost and FilesHost.
+	IndexHost, FilesHost string
+	// Port is the port the pages name the files host with: empty is the listener's, "443" names none (a Service on 443 in front of the
+	// pod's listener).
+	Port string
+	// ControlToken is the bearer token of the control API below /-/stub/; empty turns the API off.
+	ControlToken string
 }
 
-// New creates a stub without projects.
-func New() *Server { return &Server{projects: map[string][]File{}} }
+// Server is the stub. Its zero value is not usable; call [New] or [NewWith].
+type Server struct {
+	mu        sync.Mutex
+	projects  map[string][]File
+	htmlOnly  bool
+	port      string
+	counts    stubkit.Counter
+	indexHost string
+	filesHost string
+	advertise string
+	control   string
+}
+
+// New creates a stub of the integration areas without projects.
+func New() *Server { return NewWith(Config{}) }
+
+// NewWith creates a stub of the configuration without projects.
+func NewWith(cfg Config) *Server {
+	s := &Server{projects: map[string][]File{}, indexHost: IndexHost, filesHost: FilesHost, advertise: cfg.Port, control: cfg.ControlToken}
+	if cfg.IndexHost != "" {
+		s.indexHost = strings.ToLower(cfg.IndexHost)
+	}
+	if cfg.FilesHost != "" {
+		s.filesHost = strings.ToLower(cfg.FilesHost)
+	}
+	return s
+}
 
 // SetProject sets a project's files, in the order its page lists them; no files removes the project.
 func (s *Server) SetProject(project string, files ...File) {
@@ -107,9 +138,10 @@ type Running struct {
 	// IndexURL is the upstream URL of a remote: "https://pypi.localhost:<port>/simple/".
 	IndexURL string
 	// Addr is the listener's address.
-	Addr string
-	srv  *http.Server
-	port string
+	Addr  string
+	srv   *http.Server
+	port  string
+	hosts []string
 }
 
 // Start listens on addr with the TLS configuration; a client reaches the stub's hosts through DialOverride.
@@ -124,16 +156,22 @@ func (s *Server) Start(addr string, cfg *tls.Config) (*Running, error) {
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	s.mu.Lock()
 	s.port = port
+	if s.advertise != "" {
+		s.port = s.advertise
+	}
 	s.mu.Unlock()
 	srv := &http.Server{Handler: s, TLSConfig: cfg.Clone(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	return &Running{IndexURL: "https://" + net.JoinHostPort(IndexHost, port) + "/simple/", Addr: ln.Addr().String(), srv: srv, port: port}, nil
+	return &Running{
+		IndexURL: "https://" + net.JoinHostPort(s.indexHost, port) + "/simple/", Addr: ln.Addr().String(), srv: srv, port: port,
+		hosts: []string{s.indexHost, s.filesHost, OtherHost},
+	}, nil
 }
 
 // DialOverride maps each of the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
 func (r *Running) DialOverride() map[string]string {
 	out := map[string]string{}
-	for _, h := range []string{IndexHost, FilesHost, OtherHost} {
+	for _, h := range r.hosts {
 		out[net.JoinHostPort(h, r.port)] = r.Addr
 	}
 	return out
@@ -156,11 +194,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	host := stubkit.HostName(r.Host)
 	p := r.URL.Path
 	switch {
-	case host == IndexHost && p == "/simple/":
+	case strings.HasPrefix(p, controlPrefix):
+		s.serveControl(w, r)
+	case host == s.indexHost && p == "/simple/":
 		w, done := s.counts.Record(w, r, KindList)
 		defer done()
 		s.list(w, r)
-	case host == IndexHost && strings.HasPrefix(p, "/simple/"):
+	case host == s.indexHost && strings.HasPrefix(p, "/simple/"):
 		w, done := s.counts.Record(w, r, KindPage)
 		defer done()
 		s.page(w, r, strings.TrimSuffix(strings.TrimPrefix(p, "/simple/"), "/"))
@@ -210,9 +250,9 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, project string) {
 	var body []byte
 	ctype := MediaHTML
 	if asJSON {
-		body, ctype = jsonPage(project, files, port), MediaJSON
+		body, ctype = jsonPage(project, files, s.filesHost, port), MediaJSON
 	} else {
-		body = htmlPage(project, files, port)
+		body = htmlPage(project, files, s.filesHost, port)
 	}
 	sum := sha256.Sum256(body)
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
@@ -228,16 +268,19 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, project string) {
 	_, _ = w.Write(body)
 }
 
-// address is a file's absolute address on its host.
-func address(f File, port string) string {
+// address is a file's absolute address on its host, the files host when the file names none; port 443 is not written.
+func address(f File, filesHost, port string) string {
 	host := f.Host
 	if host == "" {
-		host = FilesHost
+		host = filesHost
 	}
-	return "https://" + net.JoinHostPort(host, port) + FilePath(f)
+	if port != "443" {
+		host = net.JoinHostPort(host, port)
+	}
+	return "https://" + host + FilePath(f)
 }
 
-func jsonPage(project string, files []File, port string) []byte {
+func jsonPage(project string, files []File, filesHost, port string) []byte {
 	type entry struct {
 		Filename     string            `json:"filename"`
 		URL          string            `json:"url"`
@@ -252,7 +295,7 @@ func jsonPage(project string, files []File, port string) []byte {
 	for _, f := range files {
 		sum := sha256.Sum256(f.Body)
 		e := entry{
-			Filename: f.Name, URL: address(f, port), Hashes: map[string]string{"sha256": hex.EncodeToString(sum[:])}, Size: len(f.Body),
+			Filename: f.Name, URL: address(f, filesHost, port), Hashes: map[string]string{"sha256": hex.EncodeToString(sum[:])}, Size: len(f.Body),
 			UploadTime: "2026-10-01T10:00:00.000000Z", Yanked: false, CoreMetadata: false,
 		}
 		if f.Yanked {
@@ -275,7 +318,7 @@ func jsonPage(project string, files []File, port string) []byte {
 	return b
 }
 
-func htmlPage(project string, files []File, port string) []byte {
+func htmlPage(project string, files []File, filesHost, port string) []byte {
 	var b strings.Builder
 	b.WriteString("<!DOCTYPE html>\n<html><head><meta name=\"pypi:repository-version\" content=\"1.4\"><title>Links for " + html.EscapeString(project) + "</title></head><body>\n")
 	for _, f := range files {
@@ -288,7 +331,7 @@ func htmlPage(project string, files []File, port string) []byte {
 		if f.Yanked {
 			attrs += ` data-yanked="` + html.EscapeString(f.YankReason) + `"`
 		}
-		fmt.Fprintf(&b, "<a href=\"%s#sha256=%s\"%s>%s</a><br />\n", address(f, port), hex.EncodeToString(sum[:]), attrs, html.EscapeString(f.Name))
+		fmt.Fprintf(&b, "<a href=\"%s#sha256=%s\"%s>%s</a><br />\n", address(f, filesHost, port), hex.EncodeToString(sum[:]), attrs, html.EscapeString(f.Name))
 	}
 	b.WriteString("</body></html>\n")
 	return []byte(b.String())
@@ -301,7 +344,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, host, p string) {
 		for _, f := range files {
 			fh := f.Host
 			if fh == "" {
-				fh = FilesHost
+				fh = s.filesHost
 			}
 			if fh != host {
 				continue
