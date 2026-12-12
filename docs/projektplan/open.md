@@ -68,16 +68,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      F2 frees, HELM-P2 and HELM-1 first (they depend on nothing); HELM-1 (chart names, Helm's versions and constraints, `Chart.yaml`
      read as Helm reads it, the index's streaming writer) and HELM-P2 (the chart archive's reader shared with OCI, `Chart.yaml` and
      `requirements.yaml` read) landed on 2026-12-12; HELM-2 (the format with the class local, ChartMuseum's upload API, an archive
-     served) landed on 2026-12-12; HELM-3 (the local index, `.prov`, the delete and its cascade) and HELM-P1 (the proxy reads the document that names an
-     artifact's address, which HELM-4's remote needs) and HELM-7 (a chart's view, its runtimes and dependencies) **in work** since
-     2026-12-12.
+     served) landed on 2026-12-12; HELM-P1 (the proxy reads the document that names an artifact's address, which HELM-4's remote needs; the format contract at
+     version 24) landed on 2026-12-12; HELM-3 (the local index, `.prov`, the delete and its cascade) and HELM-7 (a chart's view, its
+     runtimes and dependencies) **in work** since 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
    by its runner's CPUs, so the order of its packages changed nothing and only less work shortens it. UT-1 landed on 2026-12-12: nine of the heaviest unit tests and packages cost about 1,067 → 274 CPU-s on the development
    machine in the job's mode, no assertion weakened, each change held by a mutation that still fails ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time));
-   what the unit job gains in CI is derived (at most about 100 s of its window) until the next push's job measures it. Next levers,
-   not started: the coverage generator's one load shared across its subtests. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   what the unit job gains in CI is derived (at most about 100 s of its window) until the next push's job measures it. Next levers:
+   the coverage generator's one load shared across its subtests, the next heaviest unit tests, and the two render screens of about
+   1.5 minutes (§3), **in work** since 2026-12-12 (UT-2). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
 
