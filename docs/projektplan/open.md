@@ -30,8 +30,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages);
      GN-P2 (a virtual repository of the files protocol takes members of every format, each decided by its own) landed on
      2026-12-12; GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) landed on 2026-12-12;
-     GN-P5 (the merged folder), GN-1 (the remote class), GN-P3 (the write through a virtual) and GN-P4 (path rules) **in work**
-     since 2026-12-12; GN-P6 follows GN-P4's `openapi.yaml`, GN-2 follows GN-1, GN-P3 and GN-P5. The owner chose on 2026-12-12 that a generic
+     GN-P5 (a virtual's folder lists its members' folders merged) landed on 2026-12-12; GN-1 (the remote class), GN-P3 (the write
+     through a virtual), GN-P4 (path rules) and GN-P6 (private addresses only with an administrator's flag) **in work** since
+     2026-12-12; GN-2 follows GN-1 and GN-P3. The owner chose on 2026-12-12 that a generic
      remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6), and that GitHub's release downloads
      are the format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42, in GN-1).
    - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); its builders
