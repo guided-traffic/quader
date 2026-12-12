@@ -900,7 +900,7 @@ func uploadsNotBuilt() error {
 	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "Upload sessions are not supported by this host.")
 }
 
-func (unsupportedUploads) Start(context.Context, *formats.Request, formats.RepoRef, string) (formats.UploadSession, error) {
+func (unsupportedUploads) Start(context.Context, *formats.Request, formats.RepoRef, string, int64) (formats.UploadSession, error) {
 	return formats.UploadSession{}, uploadsNotBuilt()
 }
 

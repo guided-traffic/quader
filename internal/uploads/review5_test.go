@@ -12,7 +12,7 @@ import (
 func TestR_STOR_011_AnAbortThatRacesTheFirstPartAbortsTheUploadThePartCreated(t *testing.T) {
 	f := newFixture(t)
 	aborter, writer := f.replica(), f.replica()
-	sess, _ := aborter.Start(context.Background(), 3, f.sc)
+	sess, _ := aborter.Start(context.Background(), 3, f.sc, 0, 0)
 	reached, resume := make(chan struct{}), make(chan struct{})
 	aborter.Fault = func(p string) error {
 		if p == "abort.read" {
@@ -45,7 +45,7 @@ func TestR_STOR_011_AContinuationThatEndsOnTheRecordedItemCleansUpWhatItPut(t *t
 	f := newFixture(t)
 	a, b := f.replica(), f.replica()
 	data := random(9)
-	sess, _ := a.Start(context.Background(), 3, f.sc)
+	sess, _ := a.Start(context.Background(), 3, f.sc, 0, 0)
 	for i := 0; i < 3; i++ {
 		if _, err := f.append(a, sess.ID, int64(i*3), data[i*3:i*3+3]); err != nil {
 			t.Fatal(err)

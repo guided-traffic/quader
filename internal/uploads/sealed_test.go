@@ -219,7 +219,7 @@ func (x *sealedSessions) session(t *testing.T, s *Service, sizes ...int) ([]byte
 		total += n
 	}
 	data := random(total)
-	sess, err := s.Start(context.Background(), 3, x.sc)
+	sess, err := s.Start(context.Background(), 3, x.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestR_STOR_081_UploadSessionsOnAnEncryptedConnection(t *testing.T) {
 	t.Run("R-STOR-081 three requests (64 KiB; 64 KiB and 10 KiB; 20 KiB) finalize with the digest, the content object carries the record and reads back, and nothing staged holds a run of the input", func(t *testing.T) {
 		x := newSealedSessions(t, blob.Capabilities{Metadata: true, CopyReplacesMetadata: true})
 		s := x.service()
-		sess, err := s.Start(ctx, 3, x.sc)
+		sess, err := s.Start(ctx, 3, x.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -320,7 +320,7 @@ func TestR_STOR_081_UploadSessionsOnAnEncryptedConnection(t *testing.T) {
 	t.Run("R-STOR-081 a tail changed behind the session's back fails the session when it is read", func(t *testing.T) {
 		x := newSealedSessions(t, blob.Capabilities{Metadata: true, CopyReplacesMetadata: true})
 		s := x.service()
-		sess, err := s.Start(ctx, 3, x.sc)
+		sess, err := s.Start(ctx, 3, x.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -345,7 +345,7 @@ func TestR_STOR_081_UploadSessionsOnAnEncryptedConnection(t *testing.T) {
 	t.Run("R-STOR-081 a request whose session's counter would pass the bound answers 409 session_exhausted and aborts the session", func(t *testing.T) {
 		x := newSealedSessions(t, blob.Capabilities{Metadata: true, CopyReplacesMetadata: true})
 		s := x.service()
-		sess, err := s.Start(ctx, 3, x.sc)
+		sess, err := s.Start(ctx, 3, x.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -359,7 +359,7 @@ func TestR_STOR_081_UploadSessionsOnAnEncryptedConnection(t *testing.T) {
 			t.Errorf("the session is %s, want aborted", st)
 		}
 		// below the bound the claim takes the session and reserves one part's segments
-		sess2, _ := s.Start(ctx, 3, x.sc)
+		sess2, _ := s.Start(ctx, 3, x.sc, 0, 0)
 		if _, err := x.append(s, sess2.ID, 0, random(1000)); err != nil {
 			t.Fatal(err)
 		}
@@ -370,7 +370,7 @@ func TestR_STOR_081_UploadSessionsOnAnEncryptedConnection(t *testing.T) {
 	t.Run("R-STOR-081 every segment the session seals under its one data key carries a nonce of its own, also when a request is sent again at the same offset", func(t *testing.T) {
 		x := newSealedSessions(t, blob.Capabilities{Metadata: true, CopyReplacesMetadata: true})
 		s := x.service()
-		sess, err := s.Start(ctx, 3, x.sc)
+		sess, err := s.Start(ctx, 3, x.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

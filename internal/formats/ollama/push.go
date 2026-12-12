@@ -123,9 +123,28 @@ func bodyless(rq *formats.Request) bool {
 	return rq.ContentLength == 0 || rq.Body == nil || rq.Body == http.NoBody
 }
 
+// declaredLength is the blob's length the tensor path's POST announces in X-Content-Length, 0 when the request carries none. A value
+// that is no decimal length is 400 BLOB_UPLOAD_INVALID.
+func declaredLength(rq *formats.Request) (int64, error) {
+	v := rq.Header.Get("X-Content-Length")
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		return 0, uploadInvalid("X-Content-Length is the length of the blob in decimal.")
+	}
+	return n, nil
+}
+
 // startSession opens a session of the name and answers 202. A session has no blob yet: deploy and the ownership are decided on the
-// name's document path.
+// name's document path. The length the request declares is the session's: a length above the session's bound is refused 413 before
+// the session exists, and the session takes no byte beyond it (R-OLL-010, R-STOR-117).
 func (f *Format) startSession(ctx context.Context, addr *formats.Request, w http.ResponseWriter, name string) error {
+	declared, err := declaredLength(addr)
+	if err != nil {
+		return err
+	}
 	rq, err := writeRequest(ctx, addr)
 	if err != nil {
 		return err
@@ -133,7 +152,7 @@ func (f *Format) startSession(ctx context.Context, addr *formats.Request, w http
 	if err := mayDeploy(ctx, rq, name, TagsPath(name)); err != nil {
 		return err
 	}
-	sess, err := addr.Host.Uploads().Start(ctx, addr, rq.RepoRef(), name)
+	sess, err := addr.Host.Uploads().Start(ctx, addr, rq.RepoRef(), name, declared)
 	if err != nil {
 		return err
 	}
@@ -145,7 +164,7 @@ func (f *Format) startSession(ctx context.Context, addr *formats.Request, w http
 
 // handleHeld is the tensor path's POST ?digest=<d> without a body (Q-OLL-7): 201 when the name already holds the blob and the caller may
 // read it, nothing read; a session (202) otherwise, so that the answer tells a caller who may not read the name nothing about it.
-// X-Content-Length is not offered a bound here: the bound of a session is R-OLL-010's. Through a virtual repository a blob the deploy
+// X-Content-Length declares the session's length (startSession). Through a virtual repository a blob the deploy
 // target lacks is linked in from the member that holds it for the caller, as a mount from the virtual repository (R-OLL-015).
 func (f *Format) handleHeld(ctx context.Context, addr *formats.Request, w http.ResponseWriter, name, digest string) error {
 	if _, err := blobDigest(digest); err != nil {

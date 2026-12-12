@@ -32,16 +32,16 @@ const (
 )
 
 // codeOf maps the codes a handler names (internal/errs, CodeOllama…) onto the registry's codes; ok is false for a code that is none.
-// The platform's upload sessions (internal/uploads) name the codes the OCI format answers with, which are the same registry codes.
+// The platform's upload sessions (internal/uploads) name their refusals with the CodeUpload… codes, which every format with sessions maps.
 func codeOf(code string) (string, bool) {
 	switch code {
-	case errs.CodeOCIBlobUploadUnknown:
+	case errs.CodeUploadUnknown:
 		return codeBlobUploadUnknown, true
-	case errs.CodeOCIBlobUploadInvalid:
+	case errs.CodeUploadInvalid:
 		return codeBlobUploadInvalid, true
-	case errs.CodeOCIDigestInvalid:
+	case errs.CodeUploadDigestInvalid:
 		return codeDigestInvalid, true
-	case errs.CodeOCISizeInvalid:
+	case errs.CodeUploadTooLarge:
 		return codeSizeInvalid, true
 	case errs.CodeOllamaNameUnknown, errs.CodeInvalidPath:
 		// A path with an empty or dotted segment names no model either.

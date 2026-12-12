@@ -684,9 +684,11 @@ Acceptance criteria:
 ### R-STOR-117 · An upload session is bounded by a size of its own
 Priority: **P2** · Covers: quader-only
 
-Built (package OM-P1 of the OCI model artifacts): `StorageUploads.MaxSize` and `Validate` of
-[storage.go](../../internal/config/storage.go); `bound` and `admitDeclared` of [append.go](../../internal/uploads/append.go), asked by
-`Append` and `Finalize`, which take the request's declared length from the host ([uploads.go](../../internal/formathost/uploads.go)). Needed by
+Built (package OM-P1 of the OCI model artifacts; the declared length at the start and the refusal that names its key by package LF-1):
+`StorageUploads.MaxSize` and `Validate` of [storage.go](../../internal/config/storage.go); `bound` and `refusal` of
+[bound.go](../../internal/uploads/bound.go), asked by `Start`, `Append` and `Finalize`, which take the declared lengths and the repository's
+limit from the host ([uploads.go](../../internal/formathost/uploads.go)); the column `declared_size` of `upload_sessions`
+([00244](../../internal/meta/postgres/migrations/00244_upload_sessions_declared.sql)). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, whose model layers run to 150 GiB, by [formats/ollama.md](formats/ollama.md) R-OLL-010, whose
 blobs do too, and by every format that receives blobs through sessions.
 
@@ -695,11 +697,24 @@ what it holds ([Q-STOR-710](#q-stor-710--a-session-is-bounded-by-a-key-of-its-ow
 
 | Upload | Bounded by | Default | Checked at the start |
 |---|---|---|---|
-| A single request (R-STOR-004) | `storage.upload.max_size` and the repository's `config.storage.maxUploadSize` | 10GiB | at most `storage.spool.max_bytes` |
-| An upload session (R-STOR-011) | `storage.uploads.max_size` and the repository's `config.storage.maxUploadSize` | 150GiB | at most 10,000 × `storage.uploads.part_size`; `storage.uploads.max_staged_bytes` at least this |
+| A single request (R-STOR-004) | `storage.upload.max_size` and the repository's `storage.maxUploadSize` | 10GiB | at most `storage.spool.max_bytes` |
+| An upload session (R-STOR-011) | `storage.uploads.max_size` and the repository's `storage.maxUploadSize` | 150GiB | at most 10,000 × `storage.uploads.part_size`; `storage.uploads.max_staged_bytes` at least this |
 
 - A session's request that would raise `received` above its bound answers `413` and aborts the session (R-STOR-011 step 5); a request
   whose `Content-Length` would, a closing `PUT` included, answers `413` and aborts it before its body is read.
+- **A declared length** ([Q-STOR-712](#q-stor-712--a-sessions-start-reads-a-declared-length-and-the-session-keeps-it)). A start may
+  declare the blob's length (Ollama's `X-Content-Length`, R-OLL-008; OCI's `POST` declares none). One above the bound answers `413` before
+  the session exists, so nothing is sent or staged. The session keeps the declaration and takes no byte beyond it: a claim only narrows
+  the bound, and the bytes are counted as before.
+- **The refusal names what raises the bound** (`upload_too_large`, the protocol's `SIZE_INVALID`):
+
+| The bound is set by | The 413 says |
+|---|---|
+| `storage.uploads.max_size` | the bytes and that an operator raises `storage.uploads.max_size` |
+| the repository's `storage.maxUploadSize`, when smaller | the bytes and that the repository's setting `storage.maxUploadSize` raises it |
+| 10,000 parts of `storage.uploads.part_size`, when smaller | the bytes and that an operator raises `storage.uploads.part_size` |
+| the start's declaration, when smaller | the declared bytes |
+
 - The spool, the caller's share of it and the staged bytes per caller are unchanged: a session's chunk holds at most one part, and
   256 GiB of staged bytes hold one session of the largest blob beside smaller ones.
 - The closing request waits for the finalize's server-side copy, at most 2 minutes plus 1 second per 64 MiB (`copyBound` of
@@ -724,6 +739,13 @@ Acceptance criteria:
 - Unit (`internal/uploads`, milliseconds, `TestR_STOR_117_ASessionIsBoundedByUploadsMaxSize`): with `upload.max_size` 1 KiB and
   `uploads.max_size` 64 KiB a session takes 8 KiB in two chunks; a closing `PUT` declaring 128 KiB answers `413` before its body and aborts
   the session.
+- Unit (`internal/uploads`, milliseconds, `TestR_STOR_117_ADeclaredLengthIsReadAtTheStart`): with `uploads.max_size` 1 KiB a start declaring
+  1 KiB and a byte answers `413` naming `storage.uploads.max_size`, one above a repository's limit naming `storage.maxUploadSize`, and
+  neither leaves a session; a start declaring 64 bytes takes them; one declaring 40 refuses a body of 48 and is aborted with nothing staged.
+- Unit (`internal/formathost`): the declared length and the repository's limit reach the service; (`internal/formats/ollama`) the tensor
+  `POST` passes `X-Content-Length` and refuses one that is no number.
+- Integration (area `uploads`, about a second, `TestR_STOR_117_ADeclaredLengthHoldsOnEveryReplica`): with `uploads.max_size` 1 MiB a start
+  declaring a byte more leaves no row; a session declaring 40 bytes records `declared_size` and another replica refuses 48 bytes.
 
 ### R-STOR-118 · A fill larger than one part is staged in the object store, not in the spool
 Priority: **P2** · Covers: quader-only
@@ -1218,8 +1240,9 @@ part hold:
    unknown whether it committed deletes nothing; it deletes its own segment only when the failure
    is certain, the claim being lost. The response reports the
    received range (OCI `Range: 0-<received − 1>`).
-5. **Limits.** A request that would raise `received` above the session's bound (`storage.uploads.max_size` and the repository's
-   `config.storage.maxUploadSize`, R-STOR-117) answers `413` and aborts the session; one whose declared length would, before its body. A request occupies in the spool at most the part it
+5. **Limits.** A request that would raise `received` above the session's bound (`storage.uploads.max_size`, the repository's
+   `storage.maxUploadSize` and the length the start declared, R-STOR-117) answers `413` and aborts the session; one whose declared length
+   would, before its body. A request occupies in the spool at most the part it
    completes (the tail joined with its own bytes) and the segment its own bytes made, and a request
    that completes no part occupies its own bytes only, whatever the chunk size.
 
@@ -13023,6 +13046,44 @@ object is no blob until its finalize. The development agent would revisit it if 
 `storage.upload.commit_deadline` allows.
 
 **Applied in the spec:** R-STOR-118, R-STOR-114, H-2926, H-3144.
+
+### Q-STOR-712 · A session's start reads a declared length, and the session keeps it
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: Ollama's tensor push announces each blob's length in `X-Content-Length` on the `POST` that opens the session (R-OLL-008). Without
+reading it, a blob above the bound was refused at the first `PATCH` that crossed it, after the parts below the bound were sent and staged.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Ignore the declaration | As before | Nothing to build | Up to the bound sent and staged for nothing |
+| (b) Check it at the start only | The start refuses a declaration above the bound | No schema change | A client may declare less and send more; the declaration says nothing afterwards |
+| (c) Check it at the start and keep it as the session's bound (chosen) | `UploadSessions.Start` takes the length; the row keeps it (`declared_size`) | The refusal comes before a byte; a declaration is a claim that only narrows; every replica holds the session to it | A column and a change of the format contract ([ADR-407](../decisions.md#adr-407--an-upload-sessions-start-takes-the-length-the-client-declared)) |
+
+**Choice:** (c). **Rationale:** the declaration costs the client nothing to send and spares it and the store a transfer that is refused
+anyway; kept as a bound, a declaration cannot be used to pass a start and send more. A blob shorter than declared is not refused for that:
+its digest decides, as for any session.
+
+**Applied in the spec:** R-STOR-117, R-STOR-011 step 5; [formats/ollama.md](formats/ollama.md) R-OLL-008, R-OLL-010.
+
+### Q-STOR-713 · The refusals of an upload session carry codes of the platform, not of the OCI format
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: the session service named its refusals with the OCI format's codes (`oci_blob_upload_unknown`, `oci_blob_upload_invalid`,
+`oci_digest_invalid`, `oci_size_invalid`), and Ollama mapped them to its own registry codes. A code is what logs and the problem catalogue
+show; the registry codes a client reads are each protocol's.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Keep the OCI codes | — | Nothing changes | An Ollama session's refusal is logged as OCI's |
+| (b) Rename the Go identifiers only | `CodeUpload…` with the values `oci_…` | No value changes | A name that says one thing and a value that says another |
+| (c) Codes of the platform (chosen) | `upload_unknown`, `upload_invalid`, `upload_digest_invalid`, `upload_too_large`; OCI keeps `oci_digest_invalid` and `oci_size_invalid` for its manifests | The code names the mechanism that refused; a new format with sessions maps four codes | The problem catalogue changes (pre-alpha: no compatibility owed) |
+
+**Choice:** (c). **Rationale:** the sessions are the platform's, so their codes are. A client of OCI or Ollama sees no change: each format
+renders the four as `BLOB_UPLOAD_UNKNOWN`, `BLOB_UPLOAD_INVALID`, `DIGEST_INVALID` and `SIZE_INVALID`, as before.
+
+**Applied in the spec:** R-STOR-011, R-STOR-117.
 
 ## What this does not cover
 

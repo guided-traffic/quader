@@ -118,7 +118,7 @@ func TestR_STOR_054_AnUploadSessionStaysOnItsConnection(t *testing.T) {
 	t.Run("R-STOR-054 a session records the first connection, stages only there, and its finalize writes the content object there and queues the second", func(t *testing.T) {
 		x := newTwoConns(t)
 		s := x.service()
-		sess, err := s.Start(ctx, 3, x.sc)
+		sess, err := s.Start(ctx, 3, x.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +152,7 @@ func TestR_STOR_054_AnUploadSessionStaysOnItsConnection(t *testing.T) {
 	t.Run("R-STOR-054 with its connection failing after the first part a PATCH answers 503 with Retry-After, and the session continues there once it is back", func(t *testing.T) {
 		x := newTwoConns(t)
 		s := x.service()
-		sess, err := s.Start(ctx, 3, x.sc)
+		sess, err := s.Start(ctx, 3, x.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -188,7 +188,7 @@ func TestR_STOR_054_AnUploadSessionStaysOnItsConnection(t *testing.T) {
 	t.Run("R-STOR-054 a session whose connection is not writable before its first object moves to the second and lies there", func(t *testing.T) {
 		x := newTwoConns(t)
 		s := x.service()
-		sess, err := s.Start(ctx, 3, x.sc)
+		sess, err := s.Start(ctx, 3, x.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +218,7 @@ func TestR_STOR_054_AnUploadSessionStaysOnItsConnection(t *testing.T) {
 			t.Fatalf("copies %v, queue %v", x.blobs.copyKeys(), x.blobs.queueKeys())
 		}
 		// a session started while primary's circuit is open starts on secondary
-		next, err := s.Start(ctx, 3, x.sc)
+		next, err := s.Start(ctx, 3, x.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

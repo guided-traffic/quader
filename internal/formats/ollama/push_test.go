@@ -88,7 +88,8 @@ func TestR_OLL_008_TheGGUFPathUploadsInPartsAndFinishesWithoutABody(t *testing.T
 }
 
 // TestR_OLL_008_TheTensorPathAsksForEachBlobByItsDigest: a POST ?digest= without a body answers 201 for a blob the name holds, reading
-// nothing, and 202 with a session for one it does not; with a body it is a monolithic upload.
+// nothing, and 202 with a session for one it does not, which X-Content-Length declares the length of (R-OLL-010); with a body it is a
+// monolithic upload.
 func TestR_OLL_008_TheTensorPathAsksForEachBlobByItsDigest(t *testing.T) {
 	fx := newFixture(t)
 	held := []byte("held tensor")
@@ -98,9 +99,13 @@ func TestR_OLL_008_TheTensorPathAsksForEachBlobByItsDigest(t *testing.T) {
 		t.Fatalf("a held blob: %d %v, %d sessions", r.Code, r.Header(), fx.up.started)
 	}
 	fresh := []byte("new tensor")
-	r = fx.serve(http.MethodPost, "v2/team/llama/blobs/uploads/?digest="+digest(fresh), nil, nil)
-	if r.Code != http.StatusAccepted || fx.up.started != 1 {
-		t.Fatalf("a new blob: %d %v", r.Code, r.Header())
+	r = fx.serve(http.MethodPost, "v2/team/llama/blobs/uploads/?digest="+digest(fresh), nil, map[string]string{"X-Content-Length": "x"})
+	if r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), codeBlobUploadInvalid) || fx.up.started != 0 {
+		t.Fatalf("a length that is no number: %d %s", r.Code, r.Body)
+	}
+	r = fx.serve(http.MethodPost, "v2/team/llama/blobs/uploads/?digest="+digest(fresh), nil, map[string]string{"X-Content-Length": "10"})
+	if r.Code != http.StatusAccepted || fx.up.started != 1 || fx.up.declared != int64(len(fresh)) {
+		t.Fatalf("a new blob: %d %v, declared %d", r.Code, r.Header(), fx.up.declared)
 	}
 	r = fx.serve(http.MethodPut, fx.relative(r.Header().Get("Location"))+"?digest="+digest(fresh), fresh, nil)
 	if r.Code != http.StatusCreated {

@@ -26,7 +26,7 @@ func TestR_STOR_011_ACommitThatLandedWhileTheRequestSawAnErrorKeepsTheRecordedTa
 		f := newFixture(t)
 		s := f.replica()
 		data := random(40)
-		sess, _ := s.Start(context.Background(), 3, f.sc)
+		sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 		if _, err := f.append(s, sess.ID, 0, data[:5]); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func TestR_STOR_011_ACommitThatLandedWhileTheRequestSawAnErrorKeepsTheRecordedTa
 		f := newFixture(t)
 		s := f.replica()
 		data := random(10)
-		sess, _ := s.Start(context.Background(), 3, f.sc)
+		sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 		f.rows.afterRecordEnd = errors.New("connection reset by peer")
 		if err := f.finalize(s, sess.ID, data, data); err == nil {
 			t.Fatal("the error was swallowed")
@@ -74,7 +74,7 @@ func TestR_STOR_011_SmallChunksAreWrittenOnceAndReadOnceByTheRequestThatComplete
 	f.obj.MinPartSize = 200
 	s := f.replica()
 	data := random(450)
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	// 150 one-byte requests: nothing is read back until a part is complete
 	for i := 0; i < 150; i++ {
 		if _, err := f.append(s, sess.ID, int64(i), data[i:i+1]); err != nil {
@@ -106,7 +106,7 @@ func TestR_STOR_011_SmallChunksAreWrittenOnceAndReadOnceByTheRequestThatComplete
 func TestR_STOR_011_ASessionCostsNoObjectBeforeItsFirstPart(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, err := s.Start(context.Background(), 3, f.sc)
+	sess, err := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestR_STOR_011_APartUploadCannotOutliveItsClaim(t *testing.T) {
 	var w *waitingParts
 	f.wrap = func(m *blobtest.Store) ObjectStore { w = &waitingParts{Store: m}; return w }
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	_, err := f.append(s, sess.ID, 0, random(3*testPart))
 	if err == nil {
 		t.Fatal("a part upload that never ends succeeded")
@@ -182,7 +182,7 @@ func TestR_STOR_011_AStaleWriterSendsNoPartAfterTheRecordedOne(t *testing.T) {
 	f := newFixture(t)
 	stale, other := f.replica(), f.replica()
 	data := random(2 * testPart)
-	sess, _ := stale.Start(context.Background(), 3, f.sc)
+	sess, _ := stale.Start(context.Background(), 3, f.sc, 0, 0)
 	reached, resume := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	stale.Fault = func(point string) error {
@@ -220,7 +220,7 @@ func TestR_STOR_011_AStaleWriterSendsNoPartAfterTheRecordedOne(t *testing.T) {
 func TestR_STOR_011_ARequestOnASessionAbortedUnderItIsNotFound(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	reached, resume := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	s.Fault = func(point string) error {
@@ -248,7 +248,7 @@ func TestR_STOR_011_ARepeatedClosingRequestIsAnsweredFromTheRecord(t *testing.T)
 	f := newFixture(t)
 	s := f.replica()
 	data := random(20)
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	var commits atomic.Int32
 	commit := func(ctx context.Context, st *blob.Spooled, md func(context.Context, meta.Tx, int64) error) error {
 		commits.Add(1)
@@ -268,7 +268,7 @@ func TestR_STOR_011_ACommitThatFailsAfterTheSessionWasMarkedLeavesItAssembled(t 
 	f := newFixture(t)
 	s := f.replica()
 	data := random(20)
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	f.failAfterMarkDone = errors.New("the storage hook failed")
 	if err := f.finalize(s, sess.ID, data, data); err == nil {
 		t.Fatal("the hook failure was swallowed")
@@ -288,7 +288,7 @@ func TestR_STOR_011_ACommitThatFailsAfterTheSessionWasMarkedLeavesItAssembled(t 
 func TestR_STOR_011_ATailObjectLongerThanRecordedFailsAtOnce(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := f.append(s, sess.ID, 0, random(5)); err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ func TestR_STOR_011_ATailObjectLongerThanRecordedFailsAtOnce(t *testing.T) {
 func TestR_STOR_011_ABodyBeyondWhatThePartsCanHoldIsRefused(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	// 10,000 parts of testPart bytes: the session cannot take more, whatever the configured maximum size says
 	_, err := s.Append(context.Background(), sess.ID, f.sc, 0, io.LimitReader(zeros{}, testPart*maxParts+1), 0, 0)
 	if errKind(err) != errs.TooLarge {
@@ -326,21 +326,21 @@ func TestR_STOR_011_SessionsAreCountedByHowTheyEnded(t *testing.T) {
 	s := newService(f.rows, Options{Connections: oneConnection(t, cfg, f.obj), Spool: sp, Storage: cfg, Metrics: m})
 	count := func(outcome string) float64 { return metricValue(t, m, outcome) }
 
-	done, _ := s.Start(context.Background(), 3, f.sc)
+	done, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	data := random(30)
 	if _, err := s.Finalize(context.Background(), done.ID, f.sc, -1, sumOf(data), bytes.NewReader(data), 0, 0, f.commit); err != nil {
 		t.Fatal(err)
 	}
-	gone, _ := s.Start(context.Background(), 3, f.sc)
+	gone, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if err := s.Abort(context.Background(), gone.ID, f.sc); err != nil {
 		t.Fatal(err)
 	}
-	old, _ := s.Start(context.Background(), 3, f.sc)
+	old, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	f.rows.advance(cfg.Uploads.SessionMaxAge + time.Minute)
 	if _, err := s.Get(context.Background(), old.ID, f.sc); errKind(err) != errs.NotFound {
 		t.Fatal(err)
 	}
-	big, _ := s.Start(context.Background(), 3, f.sc)
+	big, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := s.Append(context.Background(), big.ID, f.sc, 0, bytes.NewReader(random(50)), 0, 20); errKind(err) != errs.TooLarge {
 		t.Fatal(err)
 	}

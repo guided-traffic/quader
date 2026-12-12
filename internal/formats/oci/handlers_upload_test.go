@@ -41,12 +41,12 @@ func (m *memSessions) find(ref formats.SessionRef) (*memSession, error) {
 	m.bindings = append(m.bindings, ref.Binding)
 	s, ok := m.sessions[ref.ID]
 	if !ok || s.binding != ref.Binding {
-		return nil, errs.E(errs.NotFound, errs.CodeOCIBlobUploadUnknown, "The upload does not exist.")
+		return nil, errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist.")
 	}
 	return s, nil
 }
 
-func (m *memSessions) Start(_ context.Context, rq *formats.Request, target formats.RepoRef, binding string) (formats.UploadSession, error) {
+func (m *memSessions) Start(_ context.Context, rq *formats.Request, target formats.RepoRef, binding string, _ int64) (formats.UploadSession, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if target.ID != rq.RepoRef().ID {
@@ -76,7 +76,7 @@ func (m *memSessions) Append(_ context.Context, _ *formats.Request, ref formats.
 		return 0, err
 	}
 	if offset >= 0 && offset != int64(len(s.data)) {
-		return int64(len(s.data)), errs.E(errs.RangeNotSatisfiable, errs.CodeOCIBlobUploadInvalid, "The chunk does not start at the received count.")
+		return int64(len(s.data)), errs.E(errs.RangeNotSatisfiable, errs.CodeUploadInvalid, "The chunk does not start at the received count.")
 	}
 	if body != nil {
 		b, _ := io.ReadAll(body)
@@ -93,7 +93,7 @@ func (m *memSessions) Finalize(_ context.Context, _ *formats.Request, ref format
 		return formats.Committed{}, err
 	}
 	if offset >= 0 && offset != int64(len(s.data)) {
-		return formats.Committed{Received: int64(len(s.data))}, errs.E(errs.RangeNotSatisfiable, errs.CodeOCIBlobUploadInvalid, "The chunk does not start at the received count.")
+		return formats.Committed{Received: int64(len(s.data))}, errs.E(errs.RangeNotSatisfiable, errs.CodeUploadInvalid, "The chunk does not start at the received count.")
 	}
 	var b []byte
 	if last != nil { // a request of the test host with no body has none; a server's request always has one
@@ -101,7 +101,7 @@ func (m *memSessions) Finalize(_ context.Context, _ *formats.Request, ref format
 	}
 	all := append(append([]byte(nil), s.data...), b...)
 	if sha256.Sum256(all) != sum {
-		return formats.Committed{}, errs.E(errs.Invalid, errs.CodeOCIDigestInvalid, "The digest of the content differs from the digest the request names.")
+		return formats.Committed{}, errs.E(errs.Invalid, errs.CodeUploadDigestInvalid, "The digest of the content differs from the digest the request names.")
 	}
 	m.h.PutItem(c.Path.Path, c.MediaType, all)
 	delete(m.sessions, ref.ID)

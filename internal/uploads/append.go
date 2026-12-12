@@ -27,39 +27,15 @@ const maxTailSegments = 32
 // recordTimeout bounds a record transaction that runs under a context of its own (see recordCtx).
 const recordTimeout = 30 * time.Second
 
-// errTooLarge says that a request would raise the received count above the effective maximum upload size.
-var errTooLarge = errors.New("the upload exceeds the maximum size")
-
-func tooLarge(limit int64) error {
-	return errs.E(errs.TooLarge, errs.CodeOCISizeInvalid, fmt.Sprintf("The upload exceeds the maximum size of %d bytes.", limit), errs.WithCause(errTooLarge))
-}
-
-// bound is the most bytes the session may receive: storage.uploads.max_size, the repository's limit when it is smaller, and never more
-// than the session's parts can hold, whatever the configuration was when the session started (R-STOR-117). A remote's fill is bounded by
-// its remote's limit, which its fetch holds it to, and the parts alone (R-STOR-114, R-STOR-118).
-func (s *Service) bound(r row, limit int64) int64 {
-	effective := s.maxSize
-	if r.Fill {
-		effective = 0
-	}
-	if limit > 0 && (effective == 0 || limit < effective) {
-		effective = limit
-	}
-	if ceiling := r.PartSize * maxParts; effective == 0 || effective > ceiling {
-		effective = ceiling
-	}
-	return effective
-}
-
 // admitDeclared refuses a request whose declared length would raise the received count above the session's bound before a byte of its
 // body is read, and aborts the session as a body that crosses the bound does (R-STOR-117).
 func (s *Service) admitDeclared(ctx context.Context, r row, declared, limit int64) error {
 	if declared <= 0 {
 		return nil
 	}
-	if effective := s.bound(r, limit); declared > effective-r.Received {
+	if b := s.bound(r, limit); declared > b.bytes-r.Received {
 		s.abortAndClean(ctx, r, blob.SessionAborted)
-		return tooLarge(effective)
+		return b.refusal()
 	}
 	return nil
 }
@@ -254,10 +230,10 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 	}
 
 	// A body larger than the limit is refused as soon as the byte that crosses it arrives.
-	effective := s.bound(r, limit)
+	b := s.bound(r, limit)
 	tee := func(p []byte) error {
-		if h.n+int64(len(p)) > effective {
-			return tooLarge(effective)
+		if h.n+int64(len(p)) > b.bytes {
+			return b.refusal()
 		}
 		h.write(p)
 		return nil
@@ -286,7 +262,7 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 		// the segment completes a part
 		if number > maxParts {
 			_ = seg.Close()
-			return streamed{}, tooLarge(r.PartSize * maxParts)
+			return streamed{}, sizeBound{bytes: r.PartSize * maxParts, by: byParts}.refusal()
 		}
 		part := seg
 		if len(tails) > 0 {

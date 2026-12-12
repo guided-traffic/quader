@@ -19,11 +19,11 @@ import (
 
 // uploadGone is the answer for a session id that names no session of this request.
 func uploadGone() error {
-	return errs.E(errs.NotFound, errs.CodeOCIBlobUploadUnknown, "The upload does not exist.")
+	return errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist.")
 }
 
 func uploadInvalid(detail string) error {
-	return errs.E(errs.Invalid, errs.CodeOCIBlobUploadInvalid, detail)
+	return errs.E(errs.Invalid, errs.CodeUploadInvalid, detail)
 }
 
 // sessionRefOf is the session of the path under the image name of the path. An id that is no UUID names no session.
@@ -105,7 +105,8 @@ func (f *Format) startSession(ctx context.Context, addr *formats.Request, w http
 	if err := checkOwnership(ctx, rq, name, doc); err != nil {
 		return err
 	}
-	sess, err := addr.Host.Uploads().Start(ctx, addr, rq.RepoRef(), name)
+	// The distribution specification's POST announces no length of the blob: each chunk's Content-Length is checked as it comes.
+	sess, err := addr.Host.Uploads().Start(ctx, addr, rq.RepoRef(), name, 0)
 	if err != nil {
 		return err
 	}

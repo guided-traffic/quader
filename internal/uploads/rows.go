@@ -61,6 +61,9 @@ type row struct {
 	// Fill says that the row is a remote's fill staged above one part (upload_sessions.origin fill, R-STOR-118): no request continues it,
 	// and it is no caller's.
 	Fill bool
+	// Declared is the blob's length the session's start declared (upload_sessions.declared_size, R-STOR-117), 0 for none: the session
+	// receives no byte beyond it.
+	Declared int64
 }
 
 // uploader is whose share of the spool the row's segments count against: the principal's, all anonymous callers' for none, and nobody's
@@ -198,7 +201,7 @@ func (p pgRows) insert(ctx context.Context, r row, maxOpen int) (started bool, e
 		n, err := qs.UploadInsertSession(ctx, q.UploadInsertSessionParams{
 			ID: r.ID.String(), RepoID: r.RepoID, AddressedRepoID: r.AddressedID, Binding: r.Binding, PrincipalID: r.Principal,
 			HashState: r.HashState, PartSize: r.PartSize, S3UploadID: r.UploadID, MaxOpen: int64(maxOpen), ConnectionID: r.Conn,
-			SealedDataKey: r.SealedKey,
+			SealedDataKey: r.SealedKey, DeclaredSize: r.Declared,
 		})
 		started = n > 0
 		return err
@@ -232,7 +235,7 @@ func fromRow(g q.UploadGetSessionRow) (row, error) {
 		ID: id, RepoID: g.RepoID, AddressedID: g.AddressedRepoID, Binding: g.Binding, Principal: g.PrincipalID, Received: g.Received,
 		HashState: g.HashState, PartSize: g.PartSize, UploadID: g.S3UploadID, TailSize: g.TailSize, Writer: g.Writer, ItemID: g.ItemID,
 		Claimed: g.Claimed, Digest: g.Digest, State: State(g.State), TooOld: g.TooOld, Parts: int(g.Parts), Conn: g.ConnectionID,
-		SealedKey: g.SealedDataKey, SealedSegments: g.SealedSegments, Fill: g.Origin == "fill",
+		SealedKey: g.SealedDataKey, SealedSegments: g.SealedSegments, Fill: g.Origin == "fill", Declared: g.DeclaredSize,
 	}, nil
 }
 

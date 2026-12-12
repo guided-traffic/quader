@@ -276,15 +276,16 @@ and Q-STOR-170 to Q-STOR-172.
 
 How a format's handler uses the port (the handlers are [handlers_upload.go](../../internal/formats/oci/handlers_upload.go)):
 
-1. `POST …/blobs/uploads/`: `Uploads().Start(ctx, rq, target, imageName)` returns the session. `UploadSession.PartSize` is the value of the
+1. `POST …/blobs/uploads/`: `Uploads().Start(ctx, rq, target, imageName, 0)` returns the session (OCI's `POST` declares no length; Ollama
+   passes its `X-Content-Length`, R-STOR-117). `UploadSession.PartSize` is the value of the
    header `OCI-Chunk-Min-Length`; the id goes into the `Location` and `Docker-Upload-UUID`. For a virtual repository `target` is the deployment
    target (`Resolver().DeployTarget`); the host refuses any other repository.
 2. `PATCH <location>`: `Append(ctx, rq, SessionRef{ID, imageName}, offset, body)` with `offset < 0` for a request without `Content-Range`. The returned
    `received` is the `Range: 0-<received-1>` of the 202 and of a 416, the error of which is an `*errs.Error` of kind `RangeNotSatisfiable`
-   with code `oci_blob_upload_invalid`.
+   with code `upload_invalid`.
 3. `PUT <location>?digest=<d>`: `Finalize(ctx, rq, ref, sha256, lastBytes, commit)` with the item `<name>/_blobs/<digest>` in `commit`; the host decides `deploy` on that path as well. A digest that
-   differs is `oci_digest_invalid` and keeps the session open; a repeated request after a cut continues at the recorded state and does not read its body; one on a session that is done answers from the record (`Committed.Identical`, the recorded item id) and commits nothing.
-4. `GET <location>` is `Get`, `DELETE <location>` is `Abort`. Every refusal of a session is `errs.NotFound` with the code `oci_blob_upload_unknown`:
+   differs is `upload_digest_invalid` and keeps the session open; a repeated request after a cut continues at the recorded state and does not read its body; one on a session that is done answers from the record (`Committed.Identical`, the recorded item id) and commits nothing.
+4. `GET <location>` is `Get`, `DELETE <location>` is `Abort`. Every refusal of a session is `errs.NotFound` with the code `upload_unknown`:
    a session of another principal, repository or image name, a finished or expired one, and a `deploy` that is no longer allowed.
 
 The fault points of `Service.Fault` (a test sets the field; a returned error ends the request as a killed process would, with no release of the
@@ -630,7 +631,7 @@ read it, the message is the sentence that names it and its state (R-REPO-072, `d
 
 **Writes.** The write routes serve the class virtual (ADR-180). A handler that writes starts with `writeRequest`: the request itself for a local repository, a request made for the deployment
 target (`Request.WriteTarget`) for a virtual one. Decisions, the ownership rule, the package rows and the commit act on that request; the upload sessions are called with the addressed
-request (`rq.Host.Uploads().Start(ctx, addr, target, name)`), and every `Location` is built for the addressed one. A new write route must do the same. The DELETE handlers answer 405 for the class.
+request (`rq.Host.Uploads().Start(ctx, addr, target, name, 0)`), and every `Location` is built for the addressed one. A new write route must do the same. The DELETE handlers answer 405 for the class.
 
 **The link step** ([virtual_write.go](../../internal/formats/oci/virtual_write.go) `linkFromMembers`) runs in `handleManifestPut` before the reference check when the addressed repository is
 virtual: `Ingestor.Link` with the virtual repository as the source, by name, for each blob and manifest the target lacks; an index's child is read with `memberManifest` (a `GET` of the manifest
@@ -650,7 +651,7 @@ the test asks (`autoClaim`). The security view is [oci-virtual.md](../security/o
 | `oci.token_lifetime` | `300s` | 60 s to 3600 s (R-OCI-005); the token service never issues a token beyond the expiry of the Quader token that requested it |
 | `oci.unreferenced_blob_grace` | `24h` | at least 1 m and above `storage.uploads.session_max_age` (R-OCI-019); `validateOCICoupling` in [oci.go](../../internal/config/oci.go) |
 | `oci.untagged_manifest_retention` | `0s` | `0s` declares nothing and the administrator's setting applies (`PUT /api/v1/settings/oci`, 90 days until changed, kept in `system_state`); else a whole number of days, 24h to 87600h, read-only in the UI and the API (R-OCI-018); the repository's `oci.untaggedManifestRetentionDays` wins over both |
-| `storage.uploads.max_size` | `150GiB` | the largest blob of a session, at most 10,000 parts of `part_size`; a chunk or a closing `PUT` whose `Content-Length` would cross it answers 413 `SIZE_INVALID` before its body (R-STOR-117); `storage.upload.max_size` bounds the single-request `POST …?digest=` only |
+| `storage.uploads.max_size` | `150GiB` | the largest blob of a session, at most 10,000 parts of `part_size`; a chunk or a closing `PUT` whose `Content-Length` would cross it answers 413 `SIZE_INVALID` before its body, naming this key (R-STOR-117); `storage.upload.max_size` bounds the single-request `POST …?digest=` only |
 | `storage.uploads.part_size`, `writer_lease`, `session_ttl`, `session_max_age`, `max_open_sessions` | `16MiB` (5MiB to 5GiB), `60s`, `4h`, `20h`, `100` | `max_open_sessions` is the cap per principal and repository (429 at `Start`, Q-STOR-176); `writer_lease` stays below `session_ttl` and above the time a part takes (a part must be sendable at 32 MiB/s within three quarters of it); `session_max_age` must stay below `storage.orphans.multipart_max_age` (R-STOR-011) |
 | `storage.uploads.max_staged_bytes` | `256GiB` | the bytes the live sessions of one principal stage across every repository; at or above it a start and a `PATCH` answer 429 `upload_staging_limit` (`TOOMANYREQUESTS`), a finalize never (R-STOR-011, Q-STOR-561); at least `storage.uploads.max_size` |
 

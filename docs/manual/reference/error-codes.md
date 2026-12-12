@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>112 codes</summary>
+<summary>113 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -118,6 +118,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `unprotected_write` | **Unprotected write.** A mapping that grants deploy, overwrite or delete needs the issuer's protection claim (ref\_protected for GitLab and GitHub) equals true in its top-level all, or options.allowUnprotectedRefs. |
 | `unsupported_class` | **Unsupported class.** The class is unknown, or the format does not support it. |
 | `unsupported_layout` | **Unsupported layout.** A repository has the one layout of its format; it cannot be set to another. |
+| `upload_digest_invalid` | **Upload digest invalid.** The received bytes do not hash to the digest the closing request names. The session stays open. |
 | `username_invalid` | **Invalid username.** The username does not match the name rule or is reserved. |
 | `validation_failed` | **Validation failed.** The request parsed but one or more fields are invalid; see errors. |
 | `virtual_action_not_applicable` | **Action not applicable to a virtual repository.** A key selector that names a virtual repository accepts only read and manage. |
@@ -207,7 +208,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `not_found` | **Not found.** The resource does not exist or is not visible to the caller. |
 | `nuget_v2_unsupported` | **NuGet path not served.** The path is no NuGet v3 resource of the repository. NuGet v2 (OData) is not served; the message names the repository's v3 service index, which a client uses as its source URL. |
 | `oci_blob_unknown` | **OCI blob unknown.** No blob with this digest is stored under this image name of the repository. |
-| `oci_blob_upload_unknown` | **OCI blob upload unknown.** The upload session does not exist, has expired, is finished, or belongs to another principal, repository or image name. |
 | `oci_manifest_unknown` | **OCI manifest unknown.** No manifest or tag of this name and reference is stored in the repository. |
 | `oci_name_unknown` | **OCI repository or image name unknown.** The repository does not exist, is not an OCI repository, or the caller may not see it; the answer is the same for all three. |
 | `ollama_blob_unknown` | **Ollama blob unknown.** No blob with this digest is stored under this model, or the digest is not sha256: followed by 64 lower-case hexadecimal digits. |
@@ -216,6 +216,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ollama_name_unknown` | **Ollama model unknown.** The path names no model of an Ollama repository: the name is outside Ollama's grammar (a namespace of letters, digits, \_ and -, a model of those and ., each at most 80 characters), the path is none of the registry's routes, or the repository does not exist or is not visible to the caller. |
 | `repository_disabled` | **Repository disabled.** The repository is disabled and takes no part in resolution, download or deploy; the management API still works. |
 | `repository_not_found` | **Repository not found.** No repository has the requested key. |
+| `upload_unknown` | **Upload unknown.** The upload session does not exist, has expired, is finished, or belongs to another principal, repository or name. |
 
 </details>
 
@@ -359,14 +360,15 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 413 Request Entity Too Large
 
 <details>
-<summary>4 codes</summary>
+<summary>5 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `npm_too_large` | **npm request too large.** A limit of the publish is exceeded (the body, the tarball, the unpacked size, the entry count, the package.json or the compression ratio), or one of an audit body (npm.audit.maxBodySize as sent, ten times that decompressed, the number of names). |
-| `oci_size_invalid` | **OCI content too large.** The manifest, the blob or the repository's quota exceeds a size limit. |
+| `oci_size_invalid` | **OCI content too large.** The manifest exceeds a size limit of the registry. |
 | `ollama_size_invalid` | **Ollama content too large.** The manifest is larger than 4 MiB, or the blob or the repository's quota exceeds a size limit. |
 | `payload_too_large` | **Payload too large.** The request body exceeds the permitted size. |
+| `upload_too_large` | **Upload too large.** The upload session would receive more than its bound or than the length its start declared; the message names the bound and the setting that raises it. The session is aborted. |
 
 </details>
 
@@ -388,9 +390,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 
 | Code | Title and meaning |
 |---|---|
-| `oci_blob_upload_invalid` | **OCI blob upload out of order.** The chunk does not start at the number of bytes the session has received, or another request holds the session; the Range header names the bytes received. |
 | `ollama_blob_upload_invalid` | **Ollama blob upload out of order.** The part does not start at the number of bytes the session has received, or its Content-Range is not \<start\>-\<end\> covering the body. |
 | `range_not_satisfiable` | **Range not satisfiable.** The Range header asks for bytes beyond the end of the file; Content-Range: bytes \*/\<size\> says how long it is. |
+| `upload_invalid` | **Upload out of order.** The chunk does not start at the number of bytes the session has received, or another request holds the session; the Range header names the bytes received. A chunk whose range the format cannot read is refused with 400. |
 
 </details>
 

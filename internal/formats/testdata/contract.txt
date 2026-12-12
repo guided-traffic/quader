@@ -1,4 +1,4 @@
-contract version 21
+contract version 22
 formats.Action: alias authz.Action
 formats.AttestationItem: field Blob [32]byte
 formats.AttestationItem: field Path string
@@ -706,7 +706,7 @@ formats.UploadSessions: method Abort(context.Context, *Request, SessionRef) erro
 formats.UploadSessions: method Append(context.Context, *Request, SessionRef, int64, io.Reader) (int64, error)
 formats.UploadSessions: method Finalize(context.Context, *Request, SessionRef, int64, [32]byte, io.Reader, Commit) (Committed, error)
 formats.UploadSessions: method Get(context.Context, *Request, SessionRef) (UploadSession, error)
-formats.UploadSessions: method Start(context.Context, *Request, RepoRef, string) (UploadSession, error)
+formats.UploadSessions: method Start(context.Context, *Request, RepoRef, string, int64) (UploadSession, error)
 formats.UpstreamRefusal: field Err *errs.Error
 formats.UpstreamRefusal: field Missing bool
 formats.VersionFetch: method String() string
@@ -838,7 +838,7 @@ formats.ActionRead: value = authz.Read
 formats.Admin: value = (repeated, place 5 of its group)
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 21
+formats.ContractVersion: value = 22
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

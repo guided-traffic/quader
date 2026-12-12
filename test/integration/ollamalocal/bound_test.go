@@ -160,7 +160,7 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 			"Content-Type": {"application/octet-stream"}, "Content-Range": {"0-" + strconv.FormatInt(declared-1, 10)},
 		}, true)
 		if a.Status != http.StatusRequestEntityTooLarge || !strings.Contains(string(a.Body), `"SIZE_INVALID"`) ||
-			!strings.Contains(string(a.Body), strconv.Itoa(sessionBound)) {
+			!strings.Contains(string(a.Body), strconv.Itoa(sessionBound)) || !strings.Contains(string(a.Body), "storage.uploads.max_size") {
 			t.Fatalf("a part declaring %d bytes: %d %s", declared, a.Status, a.Body)
 		}
 	})

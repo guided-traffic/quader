@@ -13,7 +13,7 @@ func TestR_STOR_011_AnAbortThatRemovedTheObjectsDeletesTheRowAndOneThatDidNotLea
 	t.Run("the objects are removed", func(t *testing.T) {
 		f := newFixture(t)
 		s := f.replica()
-		sess, _ := s.Start(ctx, 3, f.sc)
+		sess, _ := s.Start(ctx, 3, f.sc, 0, 0)
 		if _, err := f.append(s, sess.ID, 0, random(40)); err != nil {
 			t.Fatal(err)
 		}
@@ -26,7 +26,7 @@ func TestR_STOR_011_AnAbortThatRemovedTheObjectsDeletesTheRowAndOneThatDidNotLea
 		f.nothingStaged()
 		// a start and a cancel repeated by one principal leaves no row behind
 		for range 150 {
-			x, err := s.Start(ctx, 3, f.sc)
+			x, err := s.Start(ctx, 3, f.sc, 0, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -41,7 +41,7 @@ func TestR_STOR_011_AnAbortThatRemovedTheObjectsDeletesTheRowAndOneThatDidNotLea
 	t.Run("the store fails", func(t *testing.T) {
 		f := newFixture(t)
 		s := f.replica()
-		sess, _ := s.Start(ctx, 3, f.sc)
+		sess, _ := s.Start(ctx, 3, f.sc, 0, 0)
 		if _, err := f.append(s, sess.ID, 0, random(40)); err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +67,7 @@ func TestR_STOR_011_AFinishedSessionIsMarkedCleanedWhenItsRequestRemovedTheObjec
 	f := newFixture(t)
 	s := f.replica()
 	data := random(30)
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if err := f.finalize(s, sess.ID, data, data); err != nil {
 		t.Fatal(err)
 	}

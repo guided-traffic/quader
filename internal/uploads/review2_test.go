@@ -16,7 +16,7 @@ func TestR_STOR_011_ARequestThatLostItsClaimMustNotAbortTheLiveSessionWhenTheSeg
 	f.cfg.Uploads.WriterLease = time.Second
 	zombie, other := f.replica(), f.replica()
 	data := random(3*testPart + 4)
-	sess, _ := zombie.Start(context.Background(), 3, f.sc)
+	sess, _ := zombie.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := f.append(zombie, sess.ID, 0, data[:5]); err != nil { // one tail segment
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestR_STOR_011_AMergeByARequestThatLostItsClaimMustNotAbortTheLiveSession(t
 	f.cfg.Uploads.WriterLease = time.Second
 	zombie, other := f.replica(), f.replica()
 	data := random(450)
-	sess, _ := zombie.Start(context.Background(), 3, f.sc)
+	sess, _ := zombie.Start(context.Background(), 3, f.sc, 0, 0)
 	for i := 0; i < maxTailSegments; i++ {
 		if _, err := f.append(other, sess.ID, int64(i), data[i:i+1]); err != nil {
 			t.Fatal(err)
@@ -104,7 +104,7 @@ func TestR_STOR_011_AnOverlappingFinalizeOfASmallBlobWithSeveralSegmentsAnswersT
 	f := newFixture(t)
 	a, b := f.replica(), f.replica()
 	data := random(9)
-	sess, _ := a.Start(context.Background(), 3, f.sc)
+	sess, _ := a.Start(context.Background(), 3, f.sc, 0, 0)
 	for i := 0; i < 3; i++ {
 		if _, err := f.append(a, sess.ID, int64(i*3), data[i*3:i*3+3]); err != nil {
 			t.Fatal(err)
@@ -135,7 +135,7 @@ func TestR_STOR_011_ARequestThatLostItsClaimCreatesNoMultipartUpload(t *testing.
 	f := newFixture(t)
 	f.cfg.Uploads.WriterLease = time.Second
 	zombie, other := f.replica(), f.replica()
-	sess, _ := zombie.Start(context.Background(), 3, f.sc)
+	sess, _ := zombie.Start(context.Background(), 3, f.sc, 0, 0)
 	reached, resume := make(chan struct{}), make(chan struct{})
 	zombie.Fault = func(p string) error {
 		if p == "append.claimed" {

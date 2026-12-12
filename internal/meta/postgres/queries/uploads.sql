@@ -9,12 +9,14 @@
 -- count and the insert are one statement, and the caller holds the lock of the repository row (UploadLockRepository), so that two starts at
 -- once cannot both count below the cap: the second one waits for the lock and then sees the first insert (READ COMMITTED takes a new
 -- snapshot per statement). A principal that is none counts as the all-zero uuid, which the expression index on the count shares. A
--- session on an encrypted connection carries its data key sealed under its id (R-STOR-081); empty is NULL.
+-- session on an encrypted connection carries its data key sealed under its id (R-STOR-081); empty is NULL. A declared size of zero is a
+-- start that declared none, NULL (R-STOR-117).
 INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
-                             sealed_data_key)
+                             sealed_data_key, declared_size)
 SELECT sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(addressed_repo_id)::bigint, sqlc.arg(binding)::text,
         NULLIF(sqlc.arg(principal_id)::text, '')::uuid, sqlc.arg(hash_state)::bytea, sqlc.arg(part_size)::bigint,
-        sqlc.arg(s3_upload_id)::text, 'open', sqlc.arg(connection_id)::text, NULLIF(sqlc.arg(sealed_data_key)::text, '')
+        sqlc.arg(s3_upload_id)::text, 'open', sqlc.arg(connection_id)::text, NULLIF(sqlc.arg(sealed_data_key)::text, ''),
+        NULLIF(sqlc.arg(declared_size)::bigint, 0)
 WHERE (SELECT count(*) FROM upload_sessions o
         WHERE o.repo_id = sqlc.arg(repo_id)::bigint AND COALESCE(o.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
           AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < sqlc.arg(max_open)::bigint;
@@ -49,7 +51,8 @@ SELECT id::text AS id, repo_id, addressed_repo_id, COALESCE(binding, '')::text A
        (writer IS NOT NULL AND writer_until > now())::bool AS claimed, digest, state,
        (created_at < now() - make_interval(secs => sqlc.arg(max_age_seconds)::float8))::bool AS too_old,
        (SELECT count(*) FROM upload_session_parts p WHERE p.session_id = s.id)::bigint AS parts, connection_id,
-       COALESCE(sealed_data_key, '')::text AS sealed_data_key, sealed_segments, origin
+       COALESCE(sealed_data_key, '')::text AS sealed_data_key, sealed_segments, origin,
+       COALESCE(declared_size, 0)::bigint AS declared_size
 FROM upload_sessions s
 WHERE id = sqlc.arg(id)::text::uuid;
 

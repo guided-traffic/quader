@@ -19,7 +19,7 @@ import (
 // SessionService is the part of the upload session service (internal/uploads) the host uses; *uploads.Service implements it. The
 // service decides nothing about who may do what: the host does, on every call, before it asks the service.
 type SessionService interface {
-	Start(ctx context.Context, target int64, sc uploads.Scope) (uploads.Session, error)
+	Start(ctx context.Context, target int64, sc uploads.Scope, declared, limit int64) (uploads.Session, error)
 	Lookup(ctx context.Context, id uuid.UUID, sc uploads.Scope) (uploads.Session, error)
 	Get(ctx context.Context, id uuid.UUID, sc uploads.Scope) (uploads.Session, error)
 	Append(ctx context.Context, id uuid.UUID, sc uploads.Scope, offset int64, body io.Reader, declared, limit int64) (int64, error)
@@ -39,7 +39,7 @@ func uploadsNotBuilt() error {
 	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "Upload sessions are not available on this host.")
 }
 
-func (unsupportedUploads) Start(context.Context, *formats.Request, formats.RepoRef, string) (formats.UploadSession, error) {
+func (unsupportedUploads) Start(context.Context, *formats.Request, formats.RepoRef, string, int64) (formats.UploadSession, error) {
 	return formats.UploadSession{}, uploadsNotBuilt()
 }
 
@@ -73,7 +73,7 @@ var _ formats.UploadSessions = sessions{}
 
 // uploadGone is the answer for a session the request may not continue.
 func uploadGone() error {
-	return errs.E(errs.NotFound, errs.CodeOCIBlobUploadUnknown, "The upload does not exist.")
+	return errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist.")
 }
 
 // uploadTarget is the repository a session of the addressed repository writes to: the repository itself for a local one, its
@@ -170,7 +170,7 @@ func sessionOf(target repository.Repository, s uploads.Session) formats.UploadSe
 }
 
 // Start implements [formats.UploadSessions].
-func (u sessions) Start(ctx context.Context, rq *formats.Request, target formats.RepoRef, binding string) (formats.UploadSession, error) {
+func (u sessions) Start(ctx context.Context, rq *formats.Request, target formats.RepoRef, binding string, declared int64) (formats.UploadSession, error) {
 	want, err := uploadTarget(rq)
 	if err != nil {
 		return formats.UploadSession{}, err
@@ -181,11 +181,19 @@ func (u sessions) Start(ctx context.Context, rq *formats.Request, target formats
 	if _, err := u.decide(ctx, rq, want, binding); err != nil {
 		return formats.UploadSession{}, err
 	}
-	// A session has no length yet: it is refused only at the quota (R-STOR-029).
-	if err := u.h.admitQuota(ctx, rq, want, -1); err != nil {
+	limit, err := files.MaxUpload(want)
+	if err != nil {
 		return formats.UploadSession{}, err
 	}
-	sess, err := u.svc.Start(ctx, target.ID, scopeOf(rq, binding))
+	// A session whose start declares no length is refused only at the quota (R-STOR-029); one that declares a length is admitted for it,
+	// and the service refuses a length above the session's bound before the session exists (R-STOR-117).
+	if declared <= 0 {
+		declared = -1
+	}
+	if err := u.h.admitQuota(ctx, rq, want, declared); err != nil {
+		return formats.UploadSession{}, err
+	}
+	sess, err := u.svc.Start(ctx, target.ID, scopeOf(rq, binding), declared, limit)
 	if err != nil {
 		return formats.UploadSession{}, err
 	}

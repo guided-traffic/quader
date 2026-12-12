@@ -246,7 +246,8 @@ SELECT id::text AS id, repo_id, addressed_repo_id, COALESCE(binding, '')::text A
        (writer IS NOT NULL AND writer_until > now())::bool AS claimed, digest, state,
        (created_at < now() - make_interval(secs => $1::float8))::bool AS too_old,
        (SELECT count(*) FROM upload_session_parts p WHERE p.session_id = s.id)::bigint AS parts, connection_id,
-       COALESCE(sealed_data_key, '')::text AS sealed_data_key, sealed_segments, origin
+       COALESCE(sealed_data_key, '')::text AS sealed_data_key, sealed_segments, origin,
+       COALESCE(declared_size, 0)::bigint AS declared_size
 FROM upload_sessions s
 WHERE id = $2::text::uuid
 `
@@ -278,6 +279,7 @@ type UploadGetSessionRow struct {
 	SealedDataKey   string
 	SealedSegments  int64
 	Origin          string
+	DeclaredSize    int64
 }
 
 // The row of a session as a request judges it: the scope columns, the recorded state and whether another request holds an
@@ -307,6 +309,7 @@ func (q *Queries) UploadGetSession(ctx context.Context, arg UploadGetSessionPara
 		&i.SealedDataKey,
 		&i.SealedSegments,
 		&i.Origin,
+		&i.DeclaredSize,
 	)
 	return i, err
 }
@@ -384,13 +387,14 @@ func (q *Queries) UploadInsertPart(ctx context.Context, arg UploadInsertPartPara
 const uploadInsertSession = `-- name: UploadInsertSession :execrows
 
 INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
-                             sealed_data_key)
+                             sealed_data_key, declared_size)
 SELECT $1::text::uuid, $2::bigint, $3::bigint, $4::text,
         NULLIF($5::text, '')::uuid, $6::bytea, $7::bigint,
-        $8::text, 'open', $9::text, NULLIF($10::text, '')
+        $8::text, 'open', $9::text, NULLIF($10::text, ''),
+        NULLIF($11::bigint, 0)
 WHERE (SELECT count(*) FROM upload_sessions o
         WHERE o.repo_id = $2::bigint AND COALESCE(o.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF($5::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-          AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < $11::bigint
+          AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < $12::bigint
 `
 
 type UploadInsertSessionParams struct {
@@ -404,6 +408,7 @@ type UploadInsertSessionParams struct {
 	S3UploadID      string
 	ConnectionID    string
 	SealedDataKey   string
+	DeclaredSize    int64
 	MaxOpen         int64
 }
 
@@ -416,7 +421,8 @@ type UploadInsertSessionParams struct {
 // count and the insert are one statement, and the caller holds the lock of the repository row (UploadLockRepository), so that two starts at
 // once cannot both count below the cap: the second one waits for the lock and then sees the first insert (READ COMMITTED takes a new
 // snapshot per statement). A principal that is none counts as the all-zero uuid, which the expression index on the count shares. A
-// session on an encrypted connection carries its data key sealed under its id (R-STOR-081); empty is NULL.
+// session on an encrypted connection carries its data key sealed under its id (R-STOR-081); empty is NULL. A declared size of zero is a
+// start that declared none, NULL (R-STOR-117).
 func (q *Queries) UploadInsertSession(ctx context.Context, arg UploadInsertSessionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, uploadInsertSession,
 		arg.ID,
@@ -429,6 +435,7 @@ func (q *Queries) UploadInsertSession(ctx context.Context, arg UploadInsertSessi
 		arg.S3UploadID,
 		arg.ConnectionID,
 		arg.SealedDataKey,
+		arg.DeclaredSize,
 		arg.MaxOpen,
 	)
 	if err != nil {

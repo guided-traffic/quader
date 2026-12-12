@@ -227,16 +227,16 @@ func (s *Service) PartSize() int64 { return int64(s.cfg.PartSize) }
 // unknown is the answer for a session that does not exist for the request: absent, over, of another principal, repository or
 // binding (OCI BLOB_UPLOAD_UNKNOWN). The cases are not told apart, so a session id tells a caller nothing.
 func unknown() error {
-	return errs.E(errs.NotFound, errs.CodeOCIBlobUploadUnknown, "The upload does not exist.")
+	return errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist.")
 }
 
 // outOfOrder is the 416 of a chunk that is not at the received count or of a session another request holds.
 func outOfOrder(detail string) error {
-	return errs.E(errs.RangeNotSatisfiable, errs.CodeOCIBlobUploadInvalid, detail)
+	return errs.E(errs.RangeNotSatisfiable, errs.CodeUploadInvalid, detail)
 }
 
 func digestInvalid() error {
-	return errs.E(errs.Invalid, errs.CodeOCIDigestInvalid, "The digest of the content differs from the digest the request names.")
+	return errs.E(errs.Invalid, errs.CodeUploadDigestInvalid, "The digest of the content differs from the digest the request names.")
 }
 
 func (s *Service) fault(point string) error {
@@ -267,14 +267,21 @@ func (r row) matches(sc Scope, principal string) bool {
 }
 
 // Start opens a session that writes to the repository target for the scope: it records the session (R-STOR-011 State) and nothing
-// else; the multipart upload of the staging object is created with the first part. The decisions of who may start it are the host's.
-func (s *Service) Start(ctx context.Context, target int64, sc Scope) (Session, error) {
+// else; the multipart upload of the staging object is created with the first part. declared is the blob's length the client announced,
+// 0 or less when it announced none; limit is the repository's maximum upload size, 0 for none. A declared length above the session's
+// bound is refused before the session exists, and the session receives no byte beyond it (R-STOR-117). The decisions of who may start
+// it are the host's.
+func (s *Service) Start(ctx context.Context, target int64, sc Scope, declared, limit int64) (Session, error) {
 	principal, err := canonicalPrincipal(sc.Principal)
 	if err != nil {
 		return Session{}, err
 	}
 	if len(sc.Binding) > maxBinding {
 		return Session{}, errs.E(errs.Invalid, errs.CodeInvalid, "The binding of an upload is at most "+strconv.Itoa(maxBinding)+" bytes.")
+	}
+	declared = max(declared, 0)
+	if b := s.bound(row{PartSize: s.PartSize()}, limit); declared > b.bytes {
+		return Session{}, b.refusal()
 	}
 	if err := s.admitStaged(ctx, principal); err != nil {
 		return Session{}, err
@@ -287,7 +294,7 @@ func (s *Service) Start(ctx context.Context, target int64, sc Scope) (Session, e
 	// is started and never continued leaves nothing for the store to keep (Q-STOR-174).
 	r := row{
 		ID: uuid.New(), RepoID: target, AddressedID: sc.Addressed, Binding: sc.Binding, Principal: principal, HashState: hs,
-		PartSize: s.PartSize(), State: StateOpen, Conn: s.startConnection(),
+		PartSize: s.PartSize(), State: StateOpen, Conn: s.startConnection(), Declared: declared,
 	}
 	if c, ok := s.conns.Get(r.Conn); ok && c.Encrypted() {
 		// the data key is drawn when the session starts and sealed into its row (R-STOR-081)

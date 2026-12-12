@@ -35,15 +35,15 @@ const (
 	codeUnknown             = "UNKNOWN"
 )
 
-// codeOf maps the codes a handler names (internal/errs, CodeOCI…) onto the distribution specification's codes; ok is false for a
-// code that is none of them.
+// codeOf maps the codes a handler names (internal/errs, CodeOCI…, and the upload sessions' CodeUpload…) onto the distribution
+// specification's codes; ok is false for a code that is none of them.
 func codeOf(code string) (string, bool) {
 	switch code {
 	case errs.CodeOCINameInvalid:
 		return codeNameInvalid, true
 	case errs.CodeOCITagInvalid:
 		return codeTagInvalid, true
-	case errs.CodeOCIDigestInvalid:
+	case errs.CodeOCIDigestInvalid, errs.CodeUploadDigestInvalid:
 		return codeDigestInvalid, true
 	case errs.CodeOCINameUnknown:
 		return codeNameUnknown, true
@@ -51,15 +51,15 @@ func codeOf(code string) (string, bool) {
 		return codeManifestUnknown, true
 	case errs.CodeOCIBlobUnknown:
 		return codeBlobUnknown, true
-	case errs.CodeOCIBlobUploadUnknown:
+	case errs.CodeUploadUnknown:
 		return codeBlobUploadUnknown, true
-	case errs.CodeOCIBlobUploadInvalid:
+	case errs.CodeUploadInvalid:
 		return codeBlobUploadInvalid, true
 	case errs.CodeOCIManifestInvalid:
 		return codeManifestInvalid, true
 	case errs.CodeOCIManifestBlobUnknown:
 		return codeManifestBlobUnknown, true
-	case errs.CodeOCISizeInvalid:
+	case errs.CodeOCISizeInvalid, errs.CodeUploadTooLarge:
 		return codeSizeInvalid, true
 	case errs.CodeOCIReferenced:
 		return codeDenied, true

@@ -341,8 +341,8 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (OL-1) by path: [push.go](../../../internal/formats/ollama/push.go); unit
 `TestR_OLL_008_TheGGUFPathUploadsInPartsAndFinishesWithoutABody`, `TestR_OLL_008_TheTensorPathAsksForEachBlobByItsDigest`,
 `TestR_OLL_008_AMountLinksABlobOfAnotherNameOrOpensASession`, `TestR_OLL_008_AWrongDigestStoresNothing`; the bound host's case by OL-2
-(integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`, whose session URLs are the bound host's `/v2/`). `X-Content-Length`
-is not read: the session's bound refuses the first `PATCH` whose `Content-Length` crosses it, not the `POST` (H-3206).
+(integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`, whose session URLs are the bound host's `/v2/`); `X-Content-Length`
+read at the start by LF-1 (`declaredLength`, [storage.md](../storage.md) R-STOR-117, Q-STOR-712).
 
 Every blob upload is an upload session of the platform (R-STOR-011, `Host.Uploads()`), so it holds one part in the spool, whatever the
 blob's size (R-OLL-010).
@@ -353,8 +353,9 @@ blob's size (R-OLL-010).
   answers 307. `PUT …?digest=<d>` with no body finalizes; `etag` is ignored. The answer is 201 with `Location` naming the blob and
   `Docker-Content-Digest`.
 - **The tensor path** [V-code `transfer/upload.go`] (Q-OLL-7). `POST <name>/blobs/uploads/?digest=<d>` with no body: 201 when the name
-  already holds the blob (nothing is read), else 202 opening a session as above. `X-Content-Length` is ignored; a blob above the
-  session's bound is refused at its first `PATCH` that crosses it (H-3206). No `X-Direct-Upload-URL` is offered. A `POST ?digest=` **with** a
+  already holds the blob (nothing is read), else 202 opening a session as above. `X-Content-Length` is the session's declared length: a
+  blob above the session's bound answers 413 `SIZE_INVALID` on the `POST`, before a part is sent, and the session takes no byte beyond it;
+  a value that is no decimal length answers 400 `BLOB_UPLOAD_INVALID`. No `X-Direct-Upload-URL` is offered. A `POST ?digest=` **with** a
   body is a monolithic upload as R-OCI-011 has it.
 - **Mounts.** `POST …/uploads/?mount=<d>&from=<ns>/<model>` links the blob when `<from>` is a name of the same repository that holds it
   and the caller may read it (201); otherwise it opens a session (202), as R-OCI-012 does. A `from` that names no name (Ollama copies a
@@ -364,7 +365,7 @@ blob's size (R-OLL-010).
 Acceptance criteria:
 
 - Unit (kit memory host): the GGUF sequence with three `PATCH`es and a bodyless `PUT`; the tensor `POST ?digest=` for a held blob (201)
-  and a new one (202); a mount from a name of the repository (201) and from a path (202); a wrong digest (400).
+  and a new one (202), whose `X-Content-Length` reaches the session's start, and one whose `X-Content-Length` is no number (400); a mount from a name of the repository (201) and from a path (202); a wrong digest (400).
 
 ### R-OLL-009 · Pushing manifests, tags and model lists
 Priority: **P2** · Covers: quader-only
@@ -395,12 +396,13 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built in part** (2026-12-12, package OL-2): a push's bound, the session bound of
 [storage.md](../storage.md#r-stor-117--an-upload-session-is-bounded-by-a-size-of-its-own), tested for Ollama in
-`TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` (subtest `R-OLL-010`). The refusal names the bound in bytes, not the key to
-raise: that text is R-STOR-117's. A fill's bound is R-STOR-118's, built with the remote (OL-3).
+`TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` (subtest `R-OLL-010`). The refusal names the bound in bytes and the key that raises
+it, and a tensor push declaring more is refused at its `POST` (LF-1, R-STOR-117). A fill's bound is R-STOR-118's, built with the remote
+(OL-3).
 
 | Ingest | Bounded by | With the defaults |
 |---|---|---|
-| A push of a blob (a session) | `storage.uploads.max_size` and the repository's `config.storage.maxUploadSize` ([storage.md](../storage.md) R-STOR-117) | 150 GiB: a push of `qwen3:235b`'s blob (132 GiB) is admitted, of `llama3.1:405b`'s (226 GiB) refused |
+| A push of a blob (a session) | `storage.uploads.max_size` and the repository's `storage.maxUploadSize` ([storage.md](../storage.md) R-STOR-117) | 150 GiB: a push of `qwen3:235b`'s blob (132 GiB) is admitted, of `llama3.1:405b`'s (226 GiB) refused |
 | A remote's fill of a blob | the remote's `limits.maxArtifactBytes` (150 GiB, Q-OLL-11); a fill above one part is staged in the object store, not in the spool ([storage.md](../storage.md) R-STOR-118) | `qwen3:235b`'s blob is fetched on the chart's spools of 18 GiB (`packages`) and 3 GiB (worker) |
 
 - A push never holds a whole blob anywhere: a session stages its parts in the object store (R-STOR-011).
@@ -415,7 +417,8 @@ Acceptance criteria:
 - Integration (`ollamalocal`, OL-2; the session's bound itself is tested once in OM-P1): with the configuration's smallest values,
   `storage.upload.max_size` 1 MiB, `storage.uploads.part_size` 5 MiB and `storage.uploads.max_size` 6 MiB, an Ollama push of a blob of
   5 MiB and 8 KiB (one session above one part) is stored, and a `PATCH` that declares 7 MiB is refused 413 `SIZE_INVALID` naming the
-  bound before its body is read.
+  bound and `storage.uploads.max_size` before its body is read. The refusal at the start is tested once, for every format, in
+  [storage.md](../storage.md) R-STOR-117.
 - A fill's staging is tested once in OM-P2, for every format; Ollama's remote adds no case of its own.
 
 ### R-OLL-011 · Remote repository: upstreams, presets and the remote's own key
@@ -1223,14 +1226,6 @@ Component: the signed token request (R-OLL-011, ADR-401). Subject: a remote whos
 token request before each request to an upstream whose challenge it remembers, and the format signs it then, so each such request reads the
 key's row and opens it once, although the token is asked for once and reused. What makes it real: an upstream that challenges every
 request, such as another Quader with private models; it costs a database read per upstream request, not a token request.
-
-### H-3206 · A tensor push's declared length is not read at its start
-
-Component: the tensor path's `POST ?digest=` (R-OLL-008). Subject: a user pushing a tensor model with a blob above
-`storage.uploads.max_size` or the repository's `maxUploadSize`. Live. Ollama sends the blob's length as `X-Content-Length`; a session
-takes no declared length at its start (`UploadSessions`), so the refusal comes at the first `PATCH` whose `Content-Length` crosses the
-bound, 413 before that body is read (R-STOR-117). What makes it real: the parts below the bound are sent and staged before the refusal,
-up to the bound's size in transfer and in the object store until the session is aborted or expires.
 
 ### H-3214 · The shadowing check does not see a remote's model without `latest`
 

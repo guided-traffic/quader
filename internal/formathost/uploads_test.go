@@ -2,6 +2,7 @@ package formathost
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"strings"
@@ -35,7 +36,7 @@ func TestTheUploadSessionPortAnswersNotImplementedWithoutAService(t *testing.T) 
 			t.Errorf("%s: %v", what, err)
 		}
 	}
-	_, err := u.Start(ctx, rq, formats.RepoRef{}, "app")
+	_, err := u.Start(ctx, rq, formats.RepoRef{}, "app", 0)
 	check("Start", err)
 	_, err = u.Get(ctx, rq, id)
 	check("Get", err)
@@ -53,6 +54,8 @@ type fakeSessions struct {
 	calls    []string
 	appendTo int64
 	limit    int64
+	// declared is what the last start declared.
+	declared int64
 	err      error
 	// finalize, when set, is called with the commit function the host handed in.
 	finalize func(commit uploads.CommitFunc) (uploads.Result, error)
@@ -63,8 +66,9 @@ func (f *fakeSessions) note(call string, sc uploads.Scope) {
 	f.calls, f.scope = append(f.calls, call), sc
 }
 
-func (f *fakeSessions) Start(_ context.Context, target int64, sc uploads.Scope) (uploads.Session, error) {
+func (f *fakeSessions) Start(_ context.Context, target int64, sc uploads.Scope, declared, limit int64) (uploads.Session, error) {
 	f.note("start", sc)
+	f.declared, f.limit = declared, limit
 	s := f.session
 	s.Target = target
 	return s, f.err
@@ -182,7 +186,7 @@ func TestR_STOR_011_TheHostDecidesDeployOnTheTargetBeforeEveryCall(t *testing.T)
 			f.d.decision = authz.Decision{Outcome: authz.DenyVisible}
 			err := call(f)
 			var e *errs.Error
-			if !errors.As(err, &e) || e.Kind != errs.NotFound || e.Code != errs.CodeOCIBlobUploadUnknown {
+			if !errors.As(err, &e) || e.Kind != errs.NotFound || e.Code != errs.CodeUploadUnknown {
 				t.Fatalf("err = %v", err)
 			}
 			if got := f.svc.calls; len(got) != 1 || (got[0] != "lookup" && got[0] != "get") {
@@ -220,7 +224,7 @@ func TestR_STOR_011_AServiceRefusalPassesThroughAndTheReceivedCountIsReturned(t 
 	f := newSessionFixture(t, localRepo())
 	f.svc.session = uploads.Session{Target: 42}
 	f.svc.appendTo = 4096
-	f.svc.err = errs.E(errs.RangeNotSatisfiable, errs.CodeOCIBlobUploadInvalid, "out of order")
+	f.svc.err = errs.E(errs.RangeNotSatisfiable, errs.CodeUploadInvalid, "out of order")
 	// Lookup fails with the same error; the service's answer is the host's
 	got, err := f.h.Uploads().Append(t.Context(), f.rq, formats.SessionRef{ID: uuid.New(), Binding: "app"}, 0, strings.NewReader("x"))
 	if errs.KindOf(err) != errs.RangeNotSatisfiable || got != 0 {
@@ -238,7 +242,7 @@ func TestR_STOR_011_StartChecksTheTargetAndDecidesDeploy(t *testing.T) {
 	t.Run("a local repository is its own target", func(t *testing.T) {
 		f := newSessionFixture(t, target)
 		f.svc.session = uploads.Session{ID: uuid.New(), Binding: "app", PartSize: 16 << 20}
-		got, err := f.h.Uploads().Start(t.Context(), f.rq, f.rq.RepoRef(), "app")
+		got, err := f.h.Uploads().Start(t.Context(), f.rq, f.rq.RepoRef(), "app", 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -249,9 +253,20 @@ func TestR_STOR_011_StartChecksTheTargetAndDecidesDeploy(t *testing.T) {
 			t.Fatalf("scope = %+v", f.svc.scope)
 		}
 	})
+	t.Run("R-STOR-117 the declared length and the repository's limit reach the service", func(t *testing.T) {
+		limited := localRepo()
+		limited.Config = json.RawMessage(`{"storage":{"maxUploadSize":1048576}}`)
+		f := newSessionFixture(t, limited)
+		if _, err := f.h.Uploads().Start(t.Context(), f.rq, f.rq.RepoRef(), "app", 4096); err != nil {
+			t.Fatal(err)
+		}
+		if f.svc.declared != 4096 || f.svc.limit != 1<<20 {
+			t.Fatalf("the service was asked with declared %d and limit %d", f.svc.declared, f.svc.limit)
+		}
+	})
 	t.Run("another repository as the target is refused", func(t *testing.T) {
 		f := newSessionFixture(t, target)
-		_, err := f.h.Uploads().Start(t.Context(), f.rq, formats.RepoRef{ID: 43, Name: target.Name}, "app")
+		_, err := f.h.Uploads().Start(t.Context(), f.rq, formats.RepoRef{ID: 43, Name: target.Name}, "app", 0)
 		if errs.KindOf(err) != errs.Internal || len(f.svc.calls) != 0 {
 			t.Fatalf("err = %v, calls %v", err, f.svc.calls)
 		}
@@ -259,14 +274,14 @@ func TestR_STOR_011_StartChecksTheTargetAndDecidesDeploy(t *testing.T) {
 	t.Run("a denied deploy is the decision's error and starts nothing", func(t *testing.T) {
 		f := newSessionFixture(t, target)
 		f.d.decision = authz.Decision{Outcome: authz.DenyVisible}
-		_, err := f.h.Uploads().Start(t.Context(), f.rq, f.rq.RepoRef(), "app")
+		_, err := f.h.Uploads().Start(t.Context(), f.rq, f.rq.RepoRef(), "app", 0)
 		if errs.KindOf(err) != errs.Forbidden || len(f.svc.calls) != 0 {
 			t.Fatalf("err = %v, calls %v", err, f.svc.calls)
 		}
 	})
 	t.Run("a remote repository takes no upload", func(t *testing.T) {
 		f := newSessionFixture(t, vt.RemoteRepo(5, "hub"))
-		_, err := f.h.Uploads().Start(t.Context(), f.rq, f.rq.RepoRef(), "app")
+		_, err := f.h.Uploads().Start(t.Context(), f.rq, f.rq.RepoRef(), "app", 0)
 		if errs.KindOf(err) != errs.Internal || len(f.svc.calls) != 0 {
 			t.Fatalf("err = %v, calls %v", err, f.svc.calls)
 		}
@@ -278,7 +293,7 @@ func TestR_OCI_028_AVirtualRepositoryUploadsToItsDeploymentTarget(t *testing.T) 
 	virt := vt.VirtualRepo(7, "docker", 60, &local, local)
 	f := newSessionFixture(t, virt)
 	f.svc.session = uploads.Session{ID: uuid.New(), Binding: "app"}
-	got, err := f.h.Uploads().Start(t.Context(), f.rq, formats.RepoRef{ID: 42, Name: local.Name, Class: formats.Local, Format: formats.ID(local.Format)}, "app")
+	got, err := f.h.Uploads().Start(t.Context(), f.rq, formats.RepoRef{ID: 42, Name: local.Name, Class: formats.Local, Format: formats.ID(local.Format)}, "app", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +312,7 @@ func TestR_OCI_028_AVirtualRepositoryUploadsToItsDeploymentTarget(t *testing.T) 
 
 	t.Run("a virtual repository without a deployment target takes none", func(t *testing.T) {
 		f := newSessionFixture(t, vt.VirtualRepo(8, "docker2", 60, nil, local))
-		_, err := f.h.Uploads().Start(t.Context(), f.rq, formats.RepoRef{ID: 42, Name: local.Name}, "app")
+		_, err := f.h.Uploads().Start(t.Context(), f.rq, formats.RepoRef{ID: 42, Name: local.Name}, "app", 0)
 		if errs.KindOf(err) != errs.Internal {
 			t.Fatalf("err = %v", err)
 		}
@@ -393,7 +408,7 @@ func TestR_STOR_011_ACallerThatIsNoLongerAuthenticatedFindsNoSession(t *testing.
 	f.d.decision = authz.Decision{Outcome: authz.DenyUnauthenticated}
 	_, err := f.h.Uploads().Get(t.Context(), f.rq, formats.SessionRef{ID: uuid.New(), Binding: "app"})
 	var e *errs.Error
-	if !errors.As(err, &e) || e.Kind != errs.NotFound || e.Code != errs.CodeOCIBlobUploadUnknown {
+	if !errors.As(err, &e) || e.Kind != errs.NotFound || e.Code != errs.CodeUploadUnknown {
 		t.Fatalf("err = %v", err)
 	}
 }

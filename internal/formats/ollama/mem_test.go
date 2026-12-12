@@ -312,6 +312,8 @@ type memSessions struct {
 	mu       sync.Mutex
 	sessions map[uuid.UUID]*memSession
 	started  int
+	// declared is the length the last start declared.
+	declared int64
 }
 
 type memSession struct {
@@ -324,15 +326,16 @@ func newSessions() *memSessions { return &memSessions{sessions: map[uuid.UUID]*m
 func (m *memSessions) find(ref formats.SessionRef) (*memSession, error) {
 	s, ok := m.sessions[ref.ID]
 	if !ok || s.binding != ref.Binding {
-		return nil, errs.E(errs.NotFound, errs.CodeOCIBlobUploadUnknown, "The upload does not exist.")
+		return nil, errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist.")
 	}
 	return s, nil
 }
 
-func (m *memSessions) Start(_ context.Context, _ *formats.Request, target formats.RepoRef, binding string) (formats.UploadSession, error) {
+func (m *memSessions) Start(_ context.Context, _ *formats.Request, target formats.RepoRef, binding string, declared int64) (formats.UploadSession, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.started++
+	m.declared = declared
 	id := uuid.New()
 	m.sessions[id] = &memSession{binding: binding}
 	return formats.UploadSession{ID: id, Target: target, Binding: binding, PartSize: 5 << 20}, nil
@@ -356,7 +359,7 @@ func (m *memSessions) Append(_ context.Context, _ *formats.Request, ref formats.
 		return 0, err
 	}
 	if offset >= 0 && offset != int64(len(s.data)) {
-		return int64(len(s.data)), errs.E(errs.RangeNotSatisfiable, errs.CodeOCIBlobUploadInvalid, "The chunk does not start at the received count.")
+		return int64(len(s.data)), errs.E(errs.RangeNotSatisfiable, errs.CodeUploadInvalid, "The chunk does not start at the received count.")
 	}
 	if body != nil {
 		b, _ := io.ReadAll(body)
@@ -373,7 +376,7 @@ func (m *memSessions) Finalize(_ context.Context, _ *formats.Request, ref format
 		return formats.Committed{}, err
 	}
 	if offset >= 0 && offset != int64(len(s.data)) {
-		return formats.Committed{Received: int64(len(s.data))}, errs.E(errs.RangeNotSatisfiable, errs.CodeOCIBlobUploadInvalid, "The chunk does not start at the received count.")
+		return formats.Committed{Received: int64(len(s.data))}, errs.E(errs.RangeNotSatisfiable, errs.CodeUploadInvalid, "The chunk does not start at the received count.")
 	}
 	var b []byte
 	if last != nil {
@@ -381,7 +384,7 @@ func (m *memSessions) Finalize(_ context.Context, _ *formats.Request, ref format
 	}
 	all := append(append([]byte(nil), s.data...), b...)
 	if sha256.Sum256(all) != sum {
-		return formats.Committed{}, errs.E(errs.Invalid, errs.CodeOCIDigestInvalid, "The digest of the content differs from the digest the request names.")
+		return formats.Committed{}, errs.E(errs.Invalid, errs.CodeUploadDigestInvalid, "The digest of the content differs from the digest the request names.")
 	}
 	m.h.PutItem(c.Path.Path, c.MediaType, all)
 	delete(m.sessions, ref.ID)

@@ -48,7 +48,7 @@ func TestR_STOR_011_AStartThroughAVirtualRepositoryDoesNotDeadlockWithItsConfigu
 		}()
 		go func() { // a start through the virtual repository, writing to its deployment target
 			defer wg.Done()
-			_, err := r.svc.Start(ctx, w.p.repo, sc)
+			_, err := r.svc.Start(ctx, w.p.repo, sc, 0, 0)
 			errs <- err
 		}()
 	}

@@ -22,7 +22,7 @@ func TestR_STOR_011_TheBytesAPrincipalStagesAreBoundedAcrossRepositories(t *test
 	ctx := context.Background()
 	data := random(25)
 
-	one, err := s.Start(ctx, 3, f.sc)
+	one, err := s.Start(ctx, 3, f.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestR_STOR_011_TheBytesAPrincipalStagesAreBoundedAcrossRepositories(t *test
 	}
 	other := f.sc
 	other.Addressed = 8 // a session of the same principal on another repository
-	two, err := s.Start(ctx, 4, other)
+	two, err := s.Start(ctx, 4, other, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,20 +49,20 @@ func TestR_STOR_011_TheBytesAPrincipalStagesAreBoundedAcrossRepositories(t *test
 			t.Fatalf("%s: the members %v", what, e.Extensions)
 		}
 	}
-	_, err = s.Start(ctx, 3, f.sc)
+	_, err = s.Start(ctx, 3, f.sc, 0, 0)
 	refused("a start", err)
 	_, err = f.append(s, one.ID, -1, data[20:])
 	refused("a chunk", err)
 
 	stranger := Scope{Addressed: f.sc.Addressed, Binding: f.sc.Binding, Principal: uuid.NewString()}
-	if _, err := s.Start(ctx, 3, stranger); err != nil {
+	if _, err := s.Start(ctx, 3, stranger, 0, 0); err != nil {
 		t.Fatalf("another principal: %v", err)
 	}
 
 	if _, err := s.Finalize(ctx, one.ID, f.sc, -1, sha256.Sum256(data[:20]), nil, 0, 0, f.commit); err != nil {
 		t.Fatalf("a finalize at the bound: %v", err)
 	}
-	if _, err := s.Start(ctx, 3, f.sc); err != nil {
+	if _, err := s.Start(ctx, 3, f.sc, 0, 0); err != nil {
 		t.Fatalf("a start once a session ended: %v", err)
 	}
 }

@@ -7,7 +7,7 @@ Status: built in T-16 work package 1 (R-STOR-011, [Q-OCI-12](../spec/formats/oci
 One blob that a client sends over several requests is a session: a row in PostgreSQL and, from its first full part, one S3 multipart
 upload, continued by any replica. This page says who can continue a session, what stands between a session and the blob, what is staged
 in the bucket and what checks it, and what the collection run removes. It describes [internal/uploads](../../internal/uploads/)
-([service.go](../../internal/uploads/service.go), [append.go](../../internal/uploads/append.go),
+([service.go](../../internal/uploads/service.go), [append.go](../../internal/uploads/append.go), [bound.go](../../internal/uploads/bound.go),
 [finalize.go](../../internal/uploads/finalize.go), [rows.go](../../internal/uploads/rows.go)), the host's port
 ([internal/formathost/uploads.go](../../internal/formathost/uploads.go)), the session step of the collection run
 ([internal/blob/gc_uploads.go](../../internal/blob/gc_uploads.go)), the tables
@@ -120,6 +120,22 @@ is aborted or removed, and the sweep deletes and aborts nothing either. Every re
 ([config/storage.go](../../internal/config/storage.go)); it refuses `writer_lease` at or above `session_ttl` as well, which would let the
 run abort a session whose claim is valid. Keeping the bucket's lifecycle rule for incomplete multipart uploads at one day or longer is the
 operator's part: the permissions of R-STOR-031 do not let Quader read the rule.
+
+## How much a session takes
+
+A session takes at most the smallest of its bounds ([bound.go](../../internal/uploads/bound.go), storage.md R-STOR-117); the byte that
+crosses it ends the request with 413 `upload_too_large` (the protocol's `SIZE_INVALID`) and aborts the session, and a request whose
+`Content-Length` would cross it is refused before its body.
+
+| Bound | Set by | Checked |
+|---|---|---|
+| `storage.uploads.max_size` | the operator | at the start against a declared length, on every request |
+| the repository's `storage.maxUploadSize` | the repository's settings | the same |
+| 10,000 parts of `storage.uploads.part_size` | the part size the session started with | the same |
+| the length the start declared (`declared_size`, [00244](../../internal/meta/postgres/migrations/00244_upload_sessions_declared.sql)) | the client: Ollama's `X-Content-Length` | at the start, and on every request of every replica, since the row keeps it |
+
+A declaration only narrows: a client that declares less than it sends is refused at the byte past it, and one that declares nothing is held
+to the other bounds. A start above a bound leaves no row, so nothing is sent or staged for a blob that would be refused.
 
 ## What it costs a replica
 

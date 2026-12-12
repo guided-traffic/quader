@@ -140,7 +140,7 @@ func TestR_STOR_011_ThreeChunksThroughThreeReplicasYieldTheBlob(t *testing.T) {
 	a, b, c := newReplica(t, w.e, w.p, nil), newReplica(t, w.e, w.p, nil), newReplica(t, w.e, w.p, nil)
 	data := random(13*mib + 12345)
 	ctx := context.Background()
-	sess, err := a.svc.Start(ctx, w.p.repo, w.sc)
+	sess, err := a.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestR_STOR_011_HundredChunksMakeWholeParts(t *testing.T) {
 	chunk := 300 * 1024
 	data := random(100 * chunk) // 30,000 KiB: five parts of 5 MiB and a tail of 4,400 KiB
 	ctx := context.Background()
-	sess, err := r.svc.Start(ctx, w.p.repo, w.sc)
+	sess, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestR_STOR_011_ConcurrentPatchesOneIsRecordedTheOtherAnswers416(t *testing.
 	a, b := newReplica(t, w.e, w.p, nil), newReplica(t, w.e, w.p, nil)
 	data := random(12 * mib)
 	ctx := context.Background()
-	sess, err := a.svc.Start(ctx, w.p.repo, w.sc)
+	sess, err := a.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +246,7 @@ func TestR_STOR_011_AZombieWriterFailsItsRecordAndLeavesTheRecordedTailAlone(t *
 	zombie, other := newReplica(t, w.e, w.p, nil), newReplica(t, w.e, w.p, nil)
 	data := random(8 * mib)
 	ctx := context.Background()
-	sess, err := zombie.svc.Start(ctx, w.p.repo, w.sc)
+	sess, err := zombie.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestR_STOR_011_AZombieFinalizeIsRefusedWithTheReceivedCountOfTheSession(t *
 	zombie, other := newReplica(t, w.e, w.p, nil), newReplica(t, w.e, w.p, nil)
 	data := random(8 * mib)
 	ctx := context.Background()
-	sess, err := zombie.svc.Start(ctx, w.p.repo, w.sc)
+	sess, err := zombie.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestR_STOR_011_ACutFinalizeIsCompletedByTheRetryOnAnotherReplica(t *testing
 			a, b := newReplica(t, w.e, w.p, nil), newReplica(t, w.e, w.p, nil)
 			data := random(11*mib + 99)
 			ctx := context.Background()
-			sess, err := a.svc.Start(ctx, w.p.repo, w.sc)
+			sess, err := a.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -391,14 +391,14 @@ func TestR_STOR_011_ADigestThatDiffersKeepsTheSessionOpenInPostgres(t *testing.T
 	w := newWorld(t)
 	r := newReplica(t, w.e, w.p, nil)
 	data := random(6*mib + 1)
-	sess, err := r.svc.Start(context.Background(), w.p.repo, w.sc)
+	sess, err := r.svc.Start(context.Background(), w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	wrong := sha256.Sum256([]byte("wrong"))
 	_, err = r.svc.Finalize(context.Background(), sess.ID, w.sc, -1, wrong, bytes.NewReader(data), 0, 0, r.commit("team/app/_blobs/x"))
 	var e *errs.Error
-	if !errors.As(err, &e) || e.Code != errs.CodeOCIDigestInvalid {
+	if !errors.As(err, &e) || e.Code != errs.CodeUploadDigestInvalid {
 		t.Fatalf("err = %v", err)
 	}
 	if got := w.p.sessionState(t, sess.ID.String()); got != "open" {
@@ -414,7 +414,7 @@ func TestR_STOR_011_ARequestOfAnotherPrincipalRepositoryOrBindingAnswers404(t *t
 	w := newWorld(t)
 	r := newReplica(t, w.e, w.p, nil)
 	ctx := context.Background()
-	sess, err := r.svc.Start(ctx, w.p.repo, w.sc)
+	sess, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -454,7 +454,7 @@ func TestR_STOR_011_TheCollectionRunExpiresAbandonedSessions(t *testing.T) {
 	ctx := context.Background()
 	idle, old, live := uuid.UUID{}, uuid.UUID{}, uuid.UUID{}
 	for _, dst := range []*uuid.UUID{&idle, &old, &live} {
-		s, err := r.svc.Start(ctx, w.p.repo, w.sc)
+		s, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -522,7 +522,7 @@ func TestR_STOR_026_TheSweepRemovesWhatNoSessionStandsForInTheBucket(t *testing.
 	if err := w.e.raw.Put(ctx, foreign, bytes.NewReader([]byte("x")), 1, object.Checksum{}, nil); err != nil {
 		t.Fatal(err)
 	}
-	live, err := r.svc.Start(ctx, w.p.repo, w.sc)
+	live, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -617,7 +617,7 @@ func TestR_STOR_011_ASessionPastItsAgeIsRefusedWhileTheDeletionPauseKeepsTheRunF
 	w := newWorld(t)
 	r := newReplica(t, w.e, w.p, nil)
 	ctx := context.Background()
-	s, err := r.svc.Start(ctx, w.p.repo, w.sc)
+	s, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

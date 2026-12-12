@@ -150,7 +150,7 @@ func TestR_STOR_011_ChunksSentThroughThreeReplicasYieldTheBlob(t *testing.T) {
 	f := newFixture(t)
 	a, b, c := f.replica(), f.replica(), f.replica()
 	data := random(5*testPart + 5)
-	sess, err := a.Start(context.Background(), 3, f.sc)
+	sess, err := a.Start(context.Background(), 3, f.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestR_STOR_011_PartsAreExactlyThePartSize(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
 	data := random(100) // one byte per request: 6 parts of 16 and a tail of 4
-	sess, err := s.Start(context.Background(), 3, f.sc)
+	sess, err := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestR_STOR_011_BlobShapes(t *testing.T) {
 			f := newFixture(t)
 			s := f.replica()
 			data := random(size)
-			sess, err := s.Start(context.Background(), 3, f.sc)
+			sess, err := s.Start(context.Background(), 3, f.sc, 0, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -242,7 +242,7 @@ func TestR_STOR_011_BlobShapes(t *testing.T) {
 func TestR_STOR_011_AnOffsetOtherThanReceivedAnswers416WithTheCount(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	got, err := f.append(s, sess.ID, 10, random(10))
 	if errKind(err) != errs.RangeNotSatisfiable || got != 0 {
 		t.Fatalf("on an empty session: received %d, err %v", got, err)
@@ -255,7 +255,7 @@ func TestR_STOR_011_AnOffsetOtherThanReceivedAnswers416WithTheCount(t *testing.T
 		t.Fatalf("after 20 bytes: received %d, err %v", got, err)
 	}
 	var e *errs.Error
-	if !errors.As(err, &e) || e.Code != errs.CodeOCIBlobUploadInvalid {
+	if !errors.As(err, &e) || e.Code != errs.CodeUploadInvalid {
 		t.Fatalf("code = %v", err)
 	}
 }
@@ -264,7 +264,7 @@ func TestR_STOR_011_ConcurrentPatchesOneIsRecordedTheOther416(t *testing.T) {
 	f := newFixture(t)
 	first, second := f.replica(), f.replica()
 	data := random(2*testPart + 3)
-	sess, _ := first.Start(context.Background(), 3, f.sc)
+	sess, _ := first.Start(context.Background(), 3, f.sc, 0, 0)
 
 	inside, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
@@ -301,7 +301,7 @@ func TestR_STOR_011_ARequestThatLostItsClaimWritesATailAndFailsItsRecord(t *test
 	f := newFixture(t)
 	zombie, other := f.replica(), f.replica()
 	data := random(2*testPart + 3)
-	sess, _ := zombie.Start(context.Background(), 3, f.sc)
+	sess, _ := zombie.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := f.append(zombie, sess.ID, 0, data[:5]); err != nil {
 		t.Fatal(err)
 	}
@@ -360,11 +360,11 @@ func TestR_STOR_011_ADigestThatDiffersKeepsTheSessionOpen(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
 	data := random(40)
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	wrong := sha256.Sum256([]byte("not the data"))
 	_, err := s.Finalize(context.Background(), sess.ID, f.sc, -1, wrong, bytes.NewReader(data), 0, 0, f.commit)
 	var e *errs.Error
-	if !errors.As(err, &e) || e.Code != errs.CodeOCIDigestInvalid {
+	if !errors.As(err, &e) || e.Code != errs.CodeUploadDigestInvalid {
 		t.Fatalf("err = %v", err)
 	}
 	got, err := s.Get(context.Background(), sess.ID, f.sc)
@@ -389,7 +389,7 @@ func TestR_STOR_011_ACutFinalizeIsRepeatedOnAnotherReplicaAtTheRecordedState(t *
 			f := newFixture(t)
 			a, b := f.replica(), f.replica()
 			data := random(3*testPart + 5)
-			sess, _ := a.Start(context.Background(), 3, f.sc)
+			sess, _ := a.Start(context.Background(), 3, f.sc, 0, 0)
 			if _, err := f.append(a, sess.ID, 0, data[:30]); err != nil {
 				t.Fatal(err)
 			}
@@ -425,7 +425,7 @@ func TestR_STOR_011_ARetriedFinalizeNeedsTheRecordedDigest(t *testing.T) {
 	f := newFixture(t)
 	a := f.replica()
 	data := random(20)
-	sess, _ := a.Start(context.Background(), 3, f.sc)
+	sess, _ := a.Start(context.Background(), 3, f.sc, 0, 0)
 	a.Fault = func(p string) error {
 		if p == "finalize.after_complete" {
 			return errors.New("process killed")
@@ -436,7 +436,7 @@ func TestR_STOR_011_ARetriedFinalizeNeedsTheRecordedDigest(t *testing.T) {
 	other := sha256.Sum256([]byte("x"))
 	_, err := f.replica().Finalize(context.Background(), sess.ID, f.sc, -1, other, nil, 0, 0, f.commit)
 	var e *errs.Error
-	if !errors.As(err, &e) || e.Code != errs.CodeOCIDigestInvalid {
+	if !errors.As(err, &e) || e.Code != errs.CodeUploadDigestInvalid {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -445,7 +445,7 @@ func TestR_STOR_011_TwoFinalizesOfOneSessionStoreOneBlob(t *testing.T) {
 	f := newFixture(t)
 	a, b := f.replica(), f.replica()
 	data := random(3*testPart + 7)
-	sess, _ := a.Start(context.Background(), 3, f.sc)
+	sess, _ := a.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := f.append(a, sess.ID, 0, data); err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +477,7 @@ func TestR_STOR_011_TwoFinalizesOfOneSessionStoreOneBlob(t *testing.T) {
 func TestR_STOR_011_ASessionOfAnotherScopeDoesNotExist(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	for name, sc := range map[string]Scope{
 		"another principal":  {Addressed: f.sc.Addressed, Binding: f.sc.Binding, Principal: uuid.NewString()},
 		"anonymous":          {Addressed: f.sc.Addressed, Binding: f.sc.Binding},
@@ -513,7 +513,7 @@ func TestR_STOR_011_ASessionOfAnotherScopeDoesNotExist(t *testing.T) {
 func TestR_STOR_011_ASessionPastItsMaximumAgeIsAbortedByTheRequest(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := f.append(s, sess.ID, 0, random(40)); err != nil {
 		t.Fatal(err)
 	}
@@ -532,7 +532,7 @@ func TestR_STOR_011_ASessionPastItsMaximumAgeIsAbortedByTheRequest(t *testing.T)
 func TestR_STOR_011_ARequestThatCrossesTheMaximumSizeAbortsTheSession(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	got, err := s.Append(context.Background(), sess.ID, f.sc, 0, bytes.NewReader(random(50)), 0, 40)
 	if errKind(err) != errs.TooLarge {
 		t.Fatalf("err = %v", err)
@@ -549,7 +549,7 @@ func TestR_STOR_011_ARequestThatCrossesTheMaximumSizeAbortsTheSession(t *testing
 func TestR_STOR_011_AbortRemovesWhatTheSessionStaged(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := f.append(s, sess.ID, 0, random(40)); err != nil {
 		t.Fatal(err)
 	}
@@ -565,7 +565,7 @@ func TestR_STOR_011_AbortRemovesWhatTheSessionStaged(t *testing.T) {
 func TestR_STOR_011_ATailThatIsNotTheRecordedOneFailsTheSession(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := f.append(s, sess.ID, 0, random(5)); err != nil {
 		t.Fatal(err)
 	}
@@ -582,7 +582,7 @@ func TestR_STOR_011_ATailThatIsNotTheRecordedOneFailsTheSession(t *testing.T) {
 func TestR_STOR_011_ARequestWithoutBytesChangesNothing(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	if _, err := f.append(s, sess.ID, 0, random(5)); err != nil {
 		t.Fatal(err)
 	}
@@ -603,7 +603,7 @@ func TestR_STOR_011_ARequestWithoutBytesChangesNothing(t *testing.T) {
 func TestR_STOR_011_ADrainReleasesTheClaimAtOnce(t *testing.T) {
 	f := newFixture(t)
 	s := f.replica()
-	sess, _ := s.Start(context.Background(), 3, f.sc)
+	sess, _ := s.Start(context.Background(), 3, f.sc, 0, 0)
 	ctx, cancel := context.WithCancel(context.Background())
 	body := io.MultiReader(bytes.NewReader(random(3*testPart)), &cancelThenFail{cancel: cancel})
 	if _, err := s.Append(ctx, sess.ID, f.sc, 0, body, 0, 0); err == nil {
@@ -658,7 +658,7 @@ func TestR_STOR_011_AFinalizeWithAnOffsetIsHeldToTheReceivedCount(t *testing.T) 
 	f := newFixture(t)
 	a, b := f.replica(), f.replica()
 	data := random(1000)
-	sess, err := a.Start(context.Background(), 3, f.sc)
+	sess, err := a.Start(context.Background(), 3, f.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -102,7 +102,7 @@ func TestR_STOR_081_ASessionOnAnEncryptedConnectionInPostgres(t *testing.T) {
 	r := &replica{store: store, svc: svc, pg: w.p, cfg: cfg}
 
 	t.Run("R-STOR-081 a session seals its data key into its row, records its part as stored, counts its segments and finalizes", func(t *testing.T) {
-		sess, err := svc.Start(ctx, w.p.repo, w.sc)
+		sess, err := svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +149,7 @@ func TestR_STOR_081_ASessionOnAnEncryptedConnectionInPostgres(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-081 the claim refuses a session whose counter would pass the bound, and the request answers 409 session_exhausted", func(t *testing.T) {
-		sess, err := svc.Start(ctx, w.p.repo, w.sc)
+		sess, err := svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

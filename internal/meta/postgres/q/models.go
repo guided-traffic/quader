@@ -2561,6 +2561,7 @@ type UploadSession struct {
 	SealedDataKey   pgtype.Text
 	SealedSegments  int64
 	Origin          string
+	DeclaredSize    pgtype.Int8
 }
 
 type UploadSessionPart struct {

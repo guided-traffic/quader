@@ -576,7 +576,7 @@ func TestR_ARCH_009_InMemoryHostLinkAndUploads(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 		bound := formattest.NewHost(testformat.New(), formattest.HostOptions{Data: &testformat.MemStore{}, Uploads: fakeUploads{}})
-		if s, err := bound.Uploads().Start(ctx, rq, formats.RepoRef{}, "app"); err != nil || s.Binding != "app" {
+		if s, err := bound.Uploads().Start(ctx, rq, formats.RepoRef{}, "app", 0); err != nil || s.Binding != "app" {
 			t.Fatalf("%+v %v", s, err)
 		}
 	})
@@ -584,7 +584,7 @@ func TestR_ARCH_009_InMemoryHostLinkAndUploads(t *testing.T) {
 
 type fakeUploads struct{ formats.UploadSessions }
 
-func (fakeUploads) Start(_ context.Context, _ *formats.Request, target formats.RepoRef, binding string) (formats.UploadSession, error) {
+func (fakeUploads) Start(_ context.Context, _ *formats.Request, target formats.RepoRef, binding string, _ int64) (formats.UploadSession, error) {
 	return formats.UploadSession{ID: uuid.New(), Target: target, Binding: binding}, nil
 }
 

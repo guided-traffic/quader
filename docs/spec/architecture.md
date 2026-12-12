@@ -1509,9 +1509,11 @@ package formats
 // vulnerability-scanning.md R-VULN-010, Q-VULN-301): VulnerabilityData.InternalNames and PageKey take the audited repository. Version 18
 // is the withheld image's blobs' (ADR-150, formats/oci.md R-OCI-033, Q-OCI-278): ServeFactsKeyer.ServeFactsKey takes the data ports, so
 // a key may depend on what a format's port keeps in memory. Version 19 is the cache that keeps what the upstream deleted (ADR-324,
-// repositories-and-proxy.md R-REPO-029, Q-REPO-494): RemoteAdapter.TracksVersionRemoval goes. A format declares
-// the literal it was written against.
-const ContractVersion = 19
+// repositories-and-proxy.md R-REPO-029, Q-REPO-494): RemoteAdapter.TracksVersionRemoval goes. Version 20 is the partial merge's
+// (ADR-325), version 21 the checksum sidecars' (ADR-336). Version 22 is the declared length of an upload session (ADR-407, storage.md
+// R-STOR-117): UploadSessions.Start takes the length the client announced at the start. A format declares the literal it was written
+// against.
+const ContractVersion = 22
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -3140,9 +3142,11 @@ type SessionRef struct {
 // UploadSessions is the port of R-STOR-011 as a format reaches it. The host decides on every call that the principal is the session's,
 // that the binding is the one the session was started with, and that deploy is still allowed on the session's Target; whatever is wrong
 // (another principal or binding, an unknown, expired or finished session, a permission that is gone) is errs.NotFound (OCI
-// BLOB_UPLOAD_UNKNOWN). Start validates target: rq.Repo for a local repository, the deployment target of rq.Repo for a virtual one.
+// BLOB_UPLOAD_UNKNOWN). Start validates target: rq.Repo for a local repository, the deployment target of rq.Repo for a virtual one;
+// declared is the length the client announced at the start, 0 for none, and a length above the session's bound is refused before the
+// session exists (storage.md R-STOR-117).
 type UploadSessions interface {
-	Start(ctx context.Context, rq *Request, target RepoRef, binding string) (UploadSession, error)
+	Start(ctx context.Context, rq *Request, target RepoRef, binding string, declared int64) (UploadSession, error)
 	Get(ctx context.Context, rq *Request, ref SessionRef) (UploadSession, error)
 	// Append: an offset below zero appends at the received count; an offset other than the received count, and a claim another request
 	// holds, is an *errs.Error of kind RangeNotSatisfiable (416). received is the recorded count after the call, also on that error, so

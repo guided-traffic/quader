@@ -44,6 +44,17 @@ const (
 	// CodeUploadStagingLimit refuses a start or a chunk of an upload session while the caller's open sessions stage
 	// storage.uploads.max_staged_bytes across every repository and replica (storage.md R-STOR-011, H-590).
 	CodeUploadStagingLimit = "upload_staging_limit"
+	// The refusals of an upload session (storage.md R-STOR-011, R-STOR-117), answered by every format that takes sessions; each format
+	// renders them in its protocol's shape (OCI's and Ollama's BLOB_UPLOAD_UNKNOWN, BLOB_UPLOAD_INVALID, DIGEST_INVALID, SIZE_INVALID).
+	// CodeUploadUnknown: the session does not exist for the request.
+	CodeUploadUnknown = "upload_unknown"
+	// CodeUploadInvalid: a chunk not at the received count or of a session another request holds (416), or a chunk whose range the
+	// format cannot read (400).
+	CodeUploadInvalid = "upload_invalid"
+	// CodeUploadDigestInvalid: the received bytes do not hash to the digest the closing request names; the session stays open.
+	CodeUploadDigestInvalid = "upload_digest_invalid"
+	// CodeUploadTooLarge: the session would receive more than its bound or than its start declared; the session is aborted.
+	CodeUploadTooLarge = "upload_too_large"
 )
 
 // Codes of the M1 areas. Each area adds its constants only inside its own
@@ -841,10 +852,6 @@ const (
 	CodeOCIManifestUnknown = "oci_manifest_unknown"
 	// CodeOCIBlobUnknown: BLOB_UNKNOWN.
 	CodeOCIBlobUnknown = "oci_blob_unknown"
-	// CodeOCIBlobUploadUnknown: BLOB_UPLOAD_UNKNOWN.
-	CodeOCIBlobUploadUnknown = "oci_blob_upload_unknown"
-	// CodeOCIBlobUploadInvalid: BLOB_UPLOAD_INVALID.
-	CodeOCIBlobUploadInvalid = "oci_blob_upload_invalid"
 	// CodeSessionExhausted: an upload session on an encrypted connection would seal more segments under its data key than one key
 	// may (storage.md R-STOR-081, Q-STOR-318); the session is aborted (409).
 	CodeSessionExhausted = "session_exhausted"
@@ -1066,6 +1073,10 @@ var registry = []CodeInfo{
 	{CodeKeyRingIncompatible, Conflict, "Key ring incompatible", "A live replica lacks a key that is active elsewhere or referenced by a sealed value."},
 	{CodeObjectStoreUnavail, Unavailable, "Object store unavailable", "The S3-compatible object store cannot be reached."},
 	{CodeUploadStagingLimit, RateLimited, "Upload staging limit", "The caller's open upload sessions stage the most bytes one caller may stage across every repository (storage.uploads.max_staged_bytes); finish or cancel an upload, or retry after the Retry-After period."},
+	{CodeUploadUnknown, NotFound, "Upload unknown", "The upload session does not exist, has expired, is finished, or belongs to another principal, repository or name."},
+	{CodeUploadInvalid, RangeNotSatisfiable, "Upload out of order", "The chunk does not start at the number of bytes the session has received, or another request holds the session; the Range header names the bytes received. A chunk whose range the format cannot read is refused with 400."},
+	{CodeUploadDigestInvalid, Invalid, "Upload digest invalid", "The received bytes do not hash to the digest the closing request names. The session stays open."},
+	{CodeUploadTooLarge, TooLarge, "Upload too large", "The upload session would receive more than its bound or than the length its start declared; the message names the bound and the setting that raises it. The session is aborted."},
 	{CodeShuttingDown, Unavailable, "Shutting down", "The replica is draining; retry on another replica."},
 	{CodeServerBusy, Unavailable, "Server busy", "The replica is at server.max_in_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica."},
 	{CodeDatabaseTimeout, Unavailable, "Database timeout", "A statement exceeded its time limit (statement_timeout or lock_timeout); retry after the Retry-After period."},
@@ -1436,12 +1447,10 @@ var registry = []CodeInfo{
 	{CodeOCINameUnknown, NotFound, "OCI repository or image name unknown", "The repository does not exist, is not an OCI repository, or the caller may not see it; the answer is the same for all three."},
 	{CodeOCIManifestUnknown, NotFound, "OCI manifest unknown", "No manifest or tag of this name and reference is stored in the repository."},
 	{CodeOCIBlobUnknown, NotFound, "OCI blob unknown", "No blob with this digest is stored under this image name of the repository."},
-	{CodeOCIBlobUploadUnknown, NotFound, "OCI blob upload unknown", "The upload session does not exist, has expired, is finished, or belongs to another principal, repository or image name."},
-	{CodeOCIBlobUploadInvalid, RangeNotSatisfiable, "OCI blob upload out of order", "The chunk does not start at the number of bytes the session has received, or another request holds the session; the Range header names the bytes received."},
 	{CodeSessionExhausted, Conflict, "Upload session exhausted", "The upload session sealed as many segments under its data key as one key may; it is aborted. Start the upload again."},
 	{CodeOCIManifestInvalid, Invalid, "OCI manifest invalid", "The manifest is not one Quader accepts: it is not valid JSON of a supported media type, it is larger than 4 MiB, it uses a digest algorithm other than sha256, or its references break the rules of the repository."},
 	{CodeOCIManifestBlobUnknown, Invalid, "OCI manifest references an unknown blob", "The manifest names a config, a layer or a manifest that the repository does not hold under this image name."},
-	{CodeOCISizeInvalid, TooLarge, "OCI content too large", "The manifest, the blob or the repository's quota exceeds a size limit."},
+	{CodeOCISizeInvalid, TooLarge, "OCI content too large", "The manifest exceeds a size limit of the registry."},
 	{CodeOCIUnsupported, Invalid, "OCI operation not offered", "The repository does not offer the operation: a write to a remote repository or to a virtual repository without a deployment target, or a parameter Quader does not support."},
 	{CodeOCIInsufficientScope, Unauthenticated, "OCI registry token lacks the scope", "The registry token does not grant what the request needs on this image name; the challenge names the scope to ask the token service for."},
 	{CodeDebDistributionRequired, Invalid, "Debian distribution required", "An upload to a Debian repository names at least one distribution (suite) with the distribution parameter."},

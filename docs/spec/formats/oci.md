@@ -2194,6 +2194,9 @@ staged fill of R-STOR-118, and `DefaultMaxArtifactBytes` of [format.go](../../..
 | A remote's fill (Docker Hub's `ai/`) | the engine's fetch of the blob | the remote's `limits.maxArtifactBytes`: a new OCI remote holds 150 GiB ([Q-OCI-305](#q-oci-305--a-models-layer-is-bounded-at-150-gib-on-the-way-in-and-through-a-remote)); a fill above one part is staged in the object store, not in the spool ([storage.md](../storage.md) R-STOR-118) |
 | A pull's resume (Model Runner) | `Range: bytes=<offset>-`, a 206 required with a `Content-Range` from that offset, a redirect followed with the header kept | a stored blob answers 206 (R-OCI-010, R-STOR-012); a blob a remote has not stored waits for the whole fill ([repositories-and-proxy.md](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928) |
 
+The distribution specification's `POST` declares no length of the blob, so an OCI session starts without one; each chunk's and the
+closing `PUT`'s `Content-Length` is checked against the bound before its body ([storage.md](../storage.md) R-STOR-117).
+
 A push of 150 GiB at 50 MB/s takes about 54 minutes [I], longer than a registry token's 300 s: a request is decided when it starts, and
 `kit` asks for a new token when a chunk answers 401. The commit deadline (`storage.upload.commit_deadline`) runs from the object write,
 which for a session is the server-side copy of its finalize (R-STOR-011), not from the upload's start.

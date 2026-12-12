@@ -159,7 +159,10 @@ type UploadSessions interface {
 	// Start opens a session for binding (a string of the format: the OCI image name) that writes to target. The host validates
 	// target against the request: it is rq.Repo for a local repository and the deployment target of rq.Repo for a virtual one
 	// (R-OCI-028), and any other repository is refused with an internal error. The decision of `deploy` on it is the host's.
-	Start(ctx context.Context, rq *Request, target RepoRef, binding string) (UploadSession, error)
+	// declared is the blob's length the client announced at the start (Ollama's X-Content-Length), 0 when its protocol announces
+	// none: a length above the session's bound or the quota is refused before the session exists, and the session receives no byte
+	// beyond it (storage.md R-STOR-117).
+	Start(ctx context.Context, rq *Request, target RepoRef, binding string, declared int64) (UploadSession, error)
 	// Get reads a session.
 	Get(ctx context.Context, rq *Request, ref SessionRef) (UploadSession, error)
 	// Append writes body at offset; an offset below zero appends at the received count. An offset other than the received

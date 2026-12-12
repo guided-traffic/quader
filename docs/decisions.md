@@ -7190,6 +7190,33 @@ not complete does not exist.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-118, H-3170; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-407 · An upload session's start takes the length the client declared
+
+**Status:** Decided by the development agent on 2026-12-12 in building
+[Q-STOR-712](spec/storage.md#q-stor-712--a-sessions-start-reads-a-declared-length-and-the-session-keeps-it) — it stands until the owner
+objects. It changes the frozen format contract and raises `ContractVersion` to 22.
+
+**Context.** Ollama's tensor push declares each blob's length on the `POST` that opens its session; the port of the sessions took none, so
+a blob above the session's bound was refused only after the parts below it were sent and staged.
+
+**Decision.**
+- `formats.UploadSessions.Start` takes `declared int64`, the length the client announced, 0 for none (a changed signature:
+  `ContractVersion` 22; every format declares `formats.ContractVersion`, so only the two that call `Start` change). Ollama passes
+  `X-Content-Length`; OCI passes 0, since its `POST` declares nothing.
+- The host passes the length and the repository's limit to the session service and asks the quota for the length; the service refuses a
+  length above the session's bound before the row exists and records it in `upload_sessions.declared_size`, past which the session takes
+  no byte.
+- `internal/formats/testdata/contract.txt` changes in the same change.
+
+**Consequences.** A push above the bound ends at its start with a 413 that names the key to raise, nothing sent or staged. A format whose
+protocol declares a length at the start passes it; one that declares none behaves as before.
+
+**Alternatives considered.** The length as a field of `formats.Request` that the host reads: a value every request carries for one call.
+A second method beside `Start`: two ways to open a session.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-117, Q-STOR-712; [formats/ollama.md](spec/formats/ollama.md) R-OLL-008, R-OLL-010;
+[spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ### ADR-401 · A format's handshake may sign the token request with a key of the repository's own
 
 **Status:** Decided by the development agent on 2026-12-12 while building
@@ -15426,10 +15453,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-299 questions on [spec/storage.md](spec/storage.md).
+301 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 299 questions</summary>
+<summary>Q-STOR: 301 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15732,6 +15759,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-701](spec/storage.md#q-stor-701--an-ingest-the-spool-can-never-hold-is-refused-at-once-the-charts-spool-sizes-stay) | An ingest the spool can never hold is refused at once; the chart's spool sizes stay | Decided by the development agent | (b); (d) is the way out if the spool's sizing proves a burden. | [ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store) |
 | [Q-STOR-710](spec/storage.md#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests) | A session is bounded by a key of its own, not by the single request's | Decided by the development agent on 2026-12-11 | (a) `storage.uploads.max_size`, 150 GiB, for sessions; `storage.upload.max_size` for single requests | — |
 | [Q-STOR-711](spec/storage.md#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is) | A fill larger than one part is staged as an upload session is | Decided by the development agent on 2026-12-11 | (c) Above one part, the session's staging: parts through the spool into a multipart upload, verified, then finalized as a session | [ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store) |
+| [Q-STOR-712](spec/storage.md#q-stor-712--a-sessions-start-reads-a-declared-length-and-the-session-keeps-it) | A session's start reads a declared length, and the session keeps it | Decided by the development agent on 2026-12-12 | (c) Check it at the start and keep it as the session's bound | [ADR-407](#adr-407--an-upload-sessions-start-takes-the-length-the-client-declared) |
+| [Q-STOR-713](spec/storage.md#q-stor-713--the-refusals-of-an-upload-session-carry-codes-of-the-platform-not-of-the-oci-format) | The refusals of an upload session carry codes of the platform, not of the OCI format | Decided by the development agent on 2026-12-12 | (c) Codes of the platform | — |
 
 </details>
 

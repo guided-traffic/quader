@@ -22,7 +22,7 @@ func TestR_STOR_011_AStartAboveTheCapIsRefusedByTheDatabase(t *testing.T) {
 	ctx := context.Background()
 	var first uploads.Session
 	for i := range 2 {
-		s, err := r.svc.Start(ctx, w.p.repo, w.sc)
+		s, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 		if err != nil {
 			t.Fatalf("start %d: %v", i, err)
 		}
@@ -30,28 +30,28 @@ func TestR_STOR_011_AStartAboveTheCapIsRefusedByTheDatabase(t *testing.T) {
 			first = s
 		}
 	}
-	if _, err := r.svc.Start(ctx, w.p.repo, w.sc); kind(err) != errs.RateLimited {
+	if _, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0); kind(err) != errs.RateLimited {
 		t.Fatalf("the third start: %v", err)
 	}
 	other := w.sc
 	other.Principal = uuid.NewString()
-	if _, err := r.svc.Start(ctx, w.p.repo, other); err != nil {
+	if _, err := r.svc.Start(ctx, w.p.repo, other, 0, 0); err != nil {
 		t.Fatalf("another principal: %v", err)
 	}
 	anon := w.sc
 	anon.Principal = ""
 	for i := range 2 {
-		if _, err := r.svc.Start(ctx, w.p.repo, anon); err != nil {
+		if _, err := r.svc.Start(ctx, w.p.repo, anon, 0, 0); err != nil {
 			t.Fatalf("anonymous start %d: %v", i, err)
 		}
 	}
-	if _, err := r.svc.Start(ctx, w.p.repo, anon); kind(err) != errs.RateLimited {
+	if _, err := r.svc.Start(ctx, w.p.repo, anon, 0, 0); kind(err) != errs.RateLimited {
 		t.Fatalf("the third anonymous start: %v", err)
 	}
 	if err := r.svc.Abort(ctx, first.ID, w.sc); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.svc.Start(ctx, w.p.repo, w.sc); err != nil {
+	if _, err := r.svc.Start(ctx, w.p.repo, w.sc, 0, 0); err != nil {
 		t.Fatalf("after an abort: %v", err)
 	}
 }
@@ -69,7 +69,7 @@ func TestR_STOR_011_ConcurrentStartsNeverExceedTheCapOfOpenSessions(t *testing.T
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, results[i] = r.svc.Start(ctx, w.p.repo, w.sc)
+			_, results[i] = r.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 		}()
 	}
 	wg.Wait()
@@ -149,14 +149,14 @@ func TestR_STOR_011_TheStagedBytesOfAPrincipalAreBoundedAcrossRepositoriesAndRep
 	ctx := context.Background()
 	other := w.sc
 	other.Addressed = w.p.other
-	one, err := a.svc.Start(ctx, w.p.repo, w.sc)
+	one, err := a.svc.Start(ctx, w.p.repo, w.sc, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.append(w.sc, one.ID, -1, random(1024)); err != nil {
 		t.Fatal(err)
 	}
-	two, err := b.svc.Start(ctx, w.p.other, other)
+	two, err := b.svc.Start(ctx, w.p.other, other, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestR_STOR_011_TheStagedBytesOfAPrincipalAreBoundedAcrossRepositoriesAndRep
 		e, ok := errs.As(err)
 		return ok && e.Kind == errs.RateLimited && e.Code == errs.CodeUploadStagingLimit
 	}
-	if _, err := b.svc.Start(ctx, w.p.repo, w.sc); !staged(err) {
+	if _, err := b.svc.Start(ctx, w.p.repo, w.sc, 0, 0); !staged(err) {
 		t.Fatalf("a start at the bound: %v", err)
 	}
 	if _, err := a.append(w.sc, one.ID, -1, random(16)); !staged(err) {
@@ -175,7 +175,7 @@ func TestR_STOR_011_TheStagedBytesOfAPrincipalAreBoundedAcrossRepositoriesAndRep
 	}
 	stranger := w.sc
 	stranger.Principal = uuid.NewString()
-	if _, err := a.svc.Start(ctx, w.p.repo, stranger); err != nil {
+	if _, err := a.svc.Start(ctx, w.p.repo, stranger, 0, 0); err != nil {
 		t.Fatalf("another principal: %v", err)
 	}
 	if err := b.svc.Abort(ctx, two.ID, other); err != nil {
