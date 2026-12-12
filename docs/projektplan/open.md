@@ -34,15 +34,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      remote class, the preset `github`, a name that moves), GN-P6 (private addresses only with an administrator's flag) and GN-P7
      (every format answers `405 no_deploy_target` for a virtual without a target), GN-P4 (a remote without package names is
      narrowed by path sections, the upstream test tries one file), GN-2 (the virtual class over members of every format) and GN-P4b
-     (a remote without package names refuses an examination's settings and a mirror's scope). GN-3 (screens, the last package)
-     **in work** since 2026-12-12. The owner chose on 2026-12-12 that a generic remote
+     (a remote without package names refuses an examination's settings and a mirror's scope) and GN-3 (the screens, the setup and
+     the guide per class, the manual): F1 is built whole. GN-4 (what GN-3's report left: the member picker grows the page,
+     `packageNames` in the API, a path remote's Downloads tab) **in work** since 2026-12-12. The owner chose on 2026-12-12 that a generic remote
      reaches private addresses only with an administrator's flag (Q-GENERIC-40), and that GitHub's release downloads are the
      format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42).
    - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); PY-1 (PEP 440
      and PEP 503, the leaves), PY-P1 (a file named by its package's document is fetched after that document), PY-2 (a local
-     repository takes uploads from Twine and through `/files/`) and PY-P2 (a version is yanked with a reason through the API)
-     landed on 2026-12-12; PY-P3 (the yank's screens) and PY-3 (the index pages and the reads) **in work** since 2026-12-12, the
-     others take the slots F1 frees.
+     repository takes uploads from Twine and through `/files/`), PY-P2 (a version is yanked with a reason through the API) and
+     PY-P3 (the yank's mark, banner, dialog and act on the version's page) and PY-3 (a local repository's index pages in HTML and
+     JSON, the reads and PyPI's yank) landed on 2026-12-12; PY-4 (the remote) and PY-6 (the version's view and the scans) **in
+     work** since 2026-12-12, the others take the slots F1 frees.
      One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
@@ -161,6 +163,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
+  (`internal/formats/nuget/handlers_publish.go`) and R-STOR-018 refuses a subtree that holds one; PyPI's `.metadata` met the same and
+  became an ordinary item guarded by the format's removal hook (Q-PYPI-27). Derived from the code by the builder of PY-3, 2026-12-12, not
+  measured: one integration case measures it, then the same fix or the platform's folder delete taking a generated item with its source.
 - **`TestProtocol` of the area `oci` answered 503 "the database is not available"** once under a machine load of about 40 (the builder of
   OM-5, 2026-12-12; it passed on the next run): watched in CI.
 - **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which

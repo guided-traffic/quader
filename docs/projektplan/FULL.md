@@ -146,13 +146,13 @@ this block (owner, 2026-11-28). The other orders follow the
 
 ### F1 · Generic files: remote and virtual
 - 🟢 Spec page [formats/generic.md](../spec/formats/generic.md) extended (2026-12-12), the plan in [plans/generic-plan.md](plans/generic-plan.md)
-- 🟡 Remote: proxy any HTTP file source; Virtual: one path over several repositories, members of every format (builders in work since 2026-12-12)
-- ⚪ Integration tests
+- 🟢 Remote: proxy any HTTP file source; Virtual: one path over several repositories, members of every format (built on 2026-12-12; GN-4's follow-ups in work)
+- 🟢 Integration tests: the areas `genericremote` and `genericvirtual`, the platform's cases in `files`, `virtual` and `repository`
 - 🟢 No e2e leg, decided on 2026-12-12 (Q-GENERIC-34): curl shows nothing on kind that the integration areas do not; a fill shared by many clients is the remote engine's, tested once for every format
 
 ### F2 · PyPI (Python)
 - 🟢 Spec page [formats/pypi.md](../spec/formats/pypi.md) (2026-12-12), the plan in [plans/pypi-plan.md](plans/pypi-plan.md)
-- ⚪ Local, remote (pypi.org), virtual; simple index (HTML and JSON)
+- 🟡 Local, remote (pypi.org), virtual; simple index (HTML and JSON) (builders in work since 2026-12-12)
 - ⚪ Clients: pip, Twine, Poetry, uv
 - ⚪ Integration tests
 - ⚪ E2E tests: install and publish with pip, Twine, Poetry and uv through local, remote and virtual repositories
