@@ -2,7 +2,6 @@ package pypi
 
 import (
 	"context"
-	"encoding/hex"
 	"net/http"
 	"slices"
 	"strconv"
@@ -29,21 +28,23 @@ const pathsChunk = 4096
 
 // handlePages answers the project list `simple/` and a project's page `simple/<project>/` in the form the request accepts (R-PYPI-006,
 // Q-PYPI-4): a local repository's computed from the rows at each request, a remote's page from the upstream's it stored and its list from
-// the files it stored (Q-PYPI-14). A page names only the files the caller may read, carries a strong ETag of its bytes and Vary: Accept,
-// and answers 304 to its ETag.
+// the files it stored (Q-PYPI-14), a virtual's from the merge of its members (handlers_virtual.go, R-PYPI-017). A page names only the
+// files the caller may read, carries a strong ETag of its bytes and Vary: Accept, and answers 304 to its ETag.
 func (f *Format) handlePages(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.Repo.Class != formats.Local && rq.Repo.Class != formats.Remote {
-		return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The pages of a "+string(rq.Repo.Class)+" PyPI repository are not served by this build of Quader yet.")
-	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err
 	}
 	var model interface{ Render(index.Form) []byte }
 	cacheStatus := ""
+	virtual := rq.Repo.Class == formats.Virtual
 	switch {
+	case rq.Route.Name == routeIndexGet && virtual:
+		model, err = virtualList(ctx, rq, st)
 	case rq.Route.Name == routeIndexGet:
 		model, err = projectList(ctx, rq, st)
+	case virtual:
+		model, cacheStatus, err = f.virtualPage(ctx, rq, rq.Params.Get(paramProject))
 	case rq.Repo.Class == formats.Remote:
 		model, cacheStatus, err = remotePage(ctx, rq, st, rq.Params.Get(paramProject))
 	default:
@@ -130,7 +131,7 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 	if len(files) == 0 {
 		return index.Page{}, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no project "+project+".")
 	}
-	yanks, display, err := versionFacts(ctx, rq, st, project)
+	yanks, display, err := versionFacts(ctx, rq, repo, st, project)
 	if err != nil {
 		return index.Page{}, err
 	}
@@ -142,13 +143,7 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 	})
 	p := index.Page{Name: project, Files: make([]index.File, len(files))}
 	for i, r := range files {
-		e := index.File{
-			Filename: r.Filename, URL: index.FileURL(project, r.Filename), SHA256: hex.EncodeToString(r.SHA256[:]), Size: r.Size,
-			UploadTime: r.UploadedAt, RequiresPython: r.RequiresPython,
-		}
-		if r.CoreMetadata != nil {
-			e.CoreMetadata = hex.EncodeToString(r.CoreMetadata[:])
-		}
+		e := rowEntry(project, r)
 		e.YankReason, e.Yanked = yanks[r.Version]
 		p.Files[i] = e
 		v := display[r.Version]
@@ -162,9 +157,9 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 	return p, nil
 }
 
-// versionFacts reads, by canonical version, the yanks of a project's versions and the spelling each version is shown by.
-func versionFacts(ctx context.Context, rq *formats.Request, st Store, project string) (yanks, display map[string]string, err error) {
-	versions, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), project)
+// versionFacts reads, by canonical version, the yanks of a project's versions in a repository and the spelling each version is shown by.
+func versionFacts(ctx context.Context, rq *formats.Request, repo formats.RepoRef, st Store, project string) (yanks, display map[string]string, err error) {
+	versions, _, err := rq.Host.Packages().Versions(ctx, repo, project)
 	if err != nil {
 		return nil, nil, err
 	}

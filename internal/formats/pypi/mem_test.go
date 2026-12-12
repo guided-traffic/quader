@@ -123,12 +123,12 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	return nil
 }
 
-func (t *twin) ProjectFiles(_ context.Context, _ int64, project string) ([]rows.File, error) {
+func (t *twin) ProjectFiles(_ context.Context, repoID int64, project string) ([]rows.File, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.File
 	for _, f := range t.files {
-		if f.Project == project && f.State == rows.StateLive {
+		if f.RepoID == repoID && f.Project == project && f.State == rows.StateLive {
 			out = append(out, f)
 		}
 	}
@@ -136,12 +136,12 @@ func (t *twin) ProjectFiles(_ context.Context, _ int64, project string) ([]rows.
 	return out, nil
 }
 
-func (t *twin) LiveFilesOfRepo(_ context.Context, _ int64) ([]rows.LiveFile, error) {
+func (t *twin) LiveFilesOfRepo(_ context.Context, repoID int64) ([]rows.LiveFile, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.LiveFile
 	for _, f := range t.files {
-		if f.State == rows.StateLive {
+		if f.RepoID == repoID && f.State == rows.StateLive {
 			out = append(out, rows.LiveFile{Project: f.Project, Filename: f.Filename})
 		}
 	}

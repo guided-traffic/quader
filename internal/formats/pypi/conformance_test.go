@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 const (
@@ -16,7 +17,7 @@ const (
 
 // conformance is the fixture of the kit over the local class (R-PYPI-001, R-PYPI-002): an upload goes through the upload route into the
 // in-memory twin of the data port, the pages of the simple index are computed from it (R-PYPI-006), and the yank of check 9 is the
-// format's (R-PYPI-012); the checks of the remote and the virtual class are skipped until those classes join (R-PYPI-013, R-PYPI-017).
+// format's (R-PYPI-012); the remote class's fixtures are in remote_conformance_test.go, the virtual class's merge in virtual_test.go.
 func conformance() formattest.Fixture {
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
@@ -46,7 +47,12 @@ func conformance() formattest.Fixture {
 		return h.Remove(context.Background(), nil, "trash", FilePath("six", sixWheel))
 	})
 	return formattest.Fixture{
-		Host: hostOptions,
+		Host: func() formattest.HostOptions {
+			// The members of the merge cases, so that a virtual repository's page is read per member as in production (R-PYPI-018).
+			o := hostOptions()
+			o.Members = []repository.Repository{repoOf(vLocal), repoOf(vRemote), repoOf(vMirror)}
+			return o
+		},
 		Rejects: []string{
 			"simple/six//", "simple/-six/", "packages/six/seven-1.0.tar.gz", "packages/Six/six-1.0.tar.gz", "packages/six/six-1.0.egg",
 			"packages/six/six-1.0.tar.gz.metadata", "packages/six/sub/six-1.0.tar.gz", "pypi/six/json", "simple/six/extra",
@@ -130,8 +136,9 @@ func conformance() formattest.Fixture {
 		Catalogue: catalogueFixture(),
 		Delivery:  remoteDelivery(),
 		Probes:    remoteProbes(),
+		// The virtual class (R-PYPI-017): virtual_test.go.
+		Merge: mergeFixture(),
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "local and remote class only: the virtual class joins with R-PYPI-017",
 			formattest.CheckWiki:  "no wiki content: a project's description is metadata of its version",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of pip, uv, Poetry and Twine are R-PYPI-020's",
 		},

@@ -9,9 +9,9 @@
 //
 // The leaves names, pep440 and dist read a project's name, a version and a distribution file as the packaging standards define them;
 // this package holds the routes, the upload, the pages (handlers_local.go over the leaf index), the yank and the storage hooks over the
-// data port (store.go) that internal/formatdata/pypi implements. The local and the remote class are built; the remote asks an upstream
-// index for a project's page (JSON first, PEP 691), serves it rewritten to its own addresses and stores the files the page names
-// (remote.go, handlers_remote.go). The virtual class is not built yet.
+// data port (store.go) that internal/formatdata/pypi implements. The remote asks an upstream index for a project's page (JSON first,
+// PEP 691), serves it rewritten to its own addresses and stores the files the page names (remote.go, handlers_remote.go); the virtual
+// merges its members' pages by file name and takes uploads into its deploy target (virtual.go, handlers_virtual.go).
 package pypi
 
 import (
@@ -46,7 +46,7 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-PYPI-001 with the classes local and remote; the virtual class (R-PYPI-017) is not built yet.
+// Descriptor returns the catalog entry of R-PYPI-001 with the classes local, remote and virtual.
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -71,6 +71,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
+	// The virtual class (R-PYPI-017, R-PYPI-018; virtual.go).
+	virtualFacts(&d)
 	return d
 }
 
