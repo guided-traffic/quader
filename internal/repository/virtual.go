@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -146,6 +147,28 @@ func (r Repository) DeployTarget() (Repository, bool) {
 		return Repository{}, false
 	}
 	return *r.virt.target, true
+}
+
+// WriteTarget is the repository a write addressed to the virtual repository goes to (R-REPO-021, authorization.md R-AUTHZ-009
+// rule 5): its deployment target, 405 no_deploy_target when there is none, and 404 repository_disabled when the target is disabled
+// or being deleted, like any request to it. The virtual engine and the files service answer a write through a virtual repository
+// with it.
+func (r Repository) WriteTarget() (Repository, error) {
+	t, ok := r.DeployTarget()
+	if !ok {
+		return Repository{}, NoDeployTarget()
+	}
+	if t.Disabled || t.Lifecycle == Deleting {
+		return Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryDisabled, "The deployment target of the virtual repository is not available.")
+	}
+	return t, nil
+}
+
+// NoDeployTarget is the answer to a write addressed to a virtual repository without a deploy target (R-REPO-021): 405
+// no_deploy_target with the methods such a repository serves.
+func NoDeployTarget() error {
+	return errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget,
+		"The virtual repository has no default deployment target, so it takes no deploys.", errs.WithAllow(FilesMethods(Virtual)...))
 }
 
 // relRef is a repository named by a row of the virtual tables.

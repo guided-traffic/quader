@@ -259,15 +259,7 @@ func (r *Resolver) KeepsAway(ctx context.Context, v *repository.Repository, memb
 // R-AUTHZ-009 rule 5): 405 no_deploy_target when there is none, and 404 when the target is
 // disabled or being deleted, like any request to it.
 func (r *Resolver) DeployTarget(v repository.Repository) (repository.Repository, error) {
-	t, ok := v.DeployTarget()
-	if !ok {
-		return repository.Repository{}, errs.E(errs.MethodNotAllowed, errs.CodeNoDeployTarget,
-			"The virtual repository has no default deployment target, so it takes no deploys.", errs.WithAllow("GET", "HEAD"))
-	}
-	if t.Disabled || t.Lifecycle == repository.Deleting {
-		return repository.Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryDisabled, "The deployment target of the virtual repository is not available.")
-	}
-	return t, nil
+	return v.WriteTarget()
 }
 
 // notFound is the 404 of a resolution that found nothing. It is the same error for a package that

@@ -875,7 +875,12 @@ Acceptance criteria:
 ### R-GENERIC-028 · Virtual: a write goes to the deploy target
 Priority: **P1** · Covers: PKG-GENERIC-008
 
-Status: **Not built** (package GN-P3, the platform's: `files.Deploy` answers `405` for every repository that is not local [V]).
+Status: **Partly built**: the platform's write is built (GN-P3), for a virtual repository of every format: `writtenTo` of
+[deploy.go](../../../internal/files/deploy.go), the target's format's hand-over in `writeFormat` of
+[dispatch/files.go](../../../internal/api/dispatch/files.go), `Location` from `DeployResult.Repo` in
+[handler.go](../../../internal/api/rawfiles/handler.go); shown with the fixture format `testformat.Files` and an npm target
+(`TestR_REPO_021_AWriteThroughAFilesVirtualRepositoryIsItsTargetsPublish` of the area `npm`). The acceptance case below needs a generic
+virtual repository (GN-2).
 
 R-REPO-021 and storage.md R-STOR-007 already say it, for every format ([Q-GENERIC-30](#q-generic-30--a-write-through-the-virtual-is-the-deploy-targets-write)):
 
@@ -1609,8 +1614,8 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-GENERIC-30 · A write through the virtual is the deploy target's write
 
-Status: **Decided by the development agent** on 2026-12-12 — R-REPO-021 and R-STOR-007 decide it; the code answers `405` for every
-repository that is not local (`Deploy` of [deploy.go](../../../internal/files/deploy.go) [V]).
+Status: **Decided by the development agent** on 2026-12-12 — R-REPO-021 and R-STOR-007 decide it. Built (package GN-P3, `writtenTo` of
+[deploy.go](../../../internal/files/deploy.go)).
 
 The target may be a local repository of any format among the members, and the write is its `/files/` write in full. **Applied in the spec:**
 R-GENERIC-028; Q-REPO-544.

@@ -1001,17 +1001,17 @@ Acceptance criteria:
 Priority: **MVP** · Covers: ART-002
 
 `PUT /files/{projectKey}/{repoKey}/{path}` deploys one file into a local repository, or into the default
-deployment target of a virtual repository ([repositories-and-proxy.md](repositories-and-proxy.md)). The latter is not built: `Deploy` of
-[deploy.go](../../internal/files/deploy.go) answers `405` for every repository that is not local [V, 2026-12-12]; package GN-P3 of
-[generic-plan.md](../projektplan/plans/generic-plan.md) builds it
-([Q-REPO-544](repositories-and-proxy.md#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address)).
+deployment target of a virtual repository ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-021), as that target's write with
+`Location` naming the file in the target
+([Q-REPO-544](repositories-and-proxy.md#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address);
+built, package GN-P3: `writtenTo` of [deploy.go](../../internal/files/deploy.go)).
 
 | | |
 |---|---|
 | Request | Body: the content. Optional `Repr-Digest` (sha-256, sha-512); optional `Content-Type` (stored as media type); optional properties (R-STOR-009); `Authorization` per INV-8. |
 | Response | `201 Created` with `Location` (the `/files` URL) and the item description below; `200` for an identical re-upload (R-STOR-005). |
 | Permission | `deploy` on the path; additionally `overwrite` when replacing different content. |
-| Errors | `400` invalid path or length mismatch; `401`; `403`; `404` unknown repository; `405` repository class does not accept deploys (remote, virtual without deployment target), with `Allow` naming the methods `/files/` serves in that class (remote `GET, HEAD, DELETE`, virtual `GET, HEAD`), the same for a format's deploy (R-NPM-036); `409` digest mismatch, or a format rule refuses the path, or a path conflict (`path_conflict`); an existing item with other content and no `overwrite` permission answers `403` (Q-STOR-17); `413` too large; `503` spool or object store unavailable; `507` quota exceeded. Bodies are problem details per [api-and-ui.md](api-and-ui.md). |
+| Errors | `400` invalid path or length mismatch; `401`; `403`; `404` unknown repository; `405` repository class does not accept deploys (remote; a virtual repository without deployment target answers `no_deploy_target` to a caller its gate lets through), with `Allow` naming the methods `/files/` serves in that class (remote `GET, HEAD, DELETE`, virtual `GET, HEAD`), the same for a format's deploy (R-NPM-036); `409` digest mismatch, or a format rule refuses the path, or a path conflict (`path_conflict`); an existing item with other content and no `overwrite` permission answers `403` (Q-STOR-17); `413` too large; `503` spool or object store unavailable; `507` quota exceeded. Bodies are problem details per [api-and-ui.md](api-and-ui.md). |
 
 `PUT /files/{projectKey}/{repoKey}/{path}/` (trailing slash, empty body) creates an explicit folder and its
 missing parents and answers `201`; an existing folder answers `200`.

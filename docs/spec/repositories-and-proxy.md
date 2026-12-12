@@ -1433,10 +1433,12 @@ Priority: **MVP** · Covers: REPO-038
   dist-tag changes or NuGet delete, unlist and relist are routed to the target as the format pages
   define.
 - A raw `DELETE /files/<projectKey>/<virtual>/<path>` answers 405 ([storage.md](storage.md)).
-- Not built through `/files/`: `Deploy` of [deploy.go](../../internal/files/deploy.go) answers 405 for every repository that is not
-  local [V, 2026-12-12]; package GN-P3 of [generic-plan.md](../projektplan/plans/generic-plan.md) builds the write as this requirement
-  says, for every format
-  ([Q-REPO-544](#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address)).
+- Built through `/files/` for every format (package GN-P3,
+  [Q-REPO-544](#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address)):
+  `Deploy` of [deploy.go](../../internal/files/deploy.go) writes to `Repository.WriteTarget`
+  ([virtual.go](../../internal/repository/virtual.go)), and a target whose format publishes the file itself gets it through
+  `ServeDeploy` of [dispatch/files.go](../../internal/api/dispatch/files.go) (`writeFormat`). Without a target `/files/` answers 405
+  `no_deploy_target` to a caller the gate let through (`authz.Decision.NoDeployTarget`).
 - An update that removes the target from the members without changing the target answers 422
   `invalid_deploy_target`.
 
@@ -11978,7 +11980,7 @@ R-REPO-019, R-REPO-048; [formats/generic.md](formats/generic.md) R-GENERIC-010, 
 ### Q-REPO-544 · A write through `/files/` to a virtual repository is its deploy target's write, answered with the target's address
 
 Status: **Decided by the development agent** on 2026-12-12 — R-REPO-021 and [storage.md](storage.md) R-STOR-007 require the write;
-the choices here are how it answers. Not built (package GN-P3 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+the choices here are how it answers. Built (package GN-P3).
 
 | Option | For | Against |
 |---|---|---|
@@ -11986,7 +11988,19 @@ the choices here are how it answers. Not built (package GN-P3 of [generic-plan.m
 | (b) `Location` names the virtual address | One address for the client | The item lives in the target; a `DELETE` of that address answers `405` |
 
 **Choice:** (a), for a virtual repository of every format. The decision point already decides the write on the target (R-AUTHZ-009
-rule 5) [V]. **Applied in the spec:** R-REPO-021; [formats/generic.md](formats/generic.md) R-GENERIC-028.
+rule 5) [V]; the path is classified by the target's format for it. **Applied in the spec:** R-REPO-021; [storage.md](storage.md)
+R-STOR-007; [formats/generic.md](formats/generic.md) R-GENERIC-028. Code: `locateWrite` and `writtenTo` of
+[deploy.go](../../internal/files/deploy.go), `DeployResult.Repo` for `Location` in `put` of
+[handler.go](../../internal/api/rawfiles/handler.go), `writeFormat` of [dispatch/files.go](../../internal/api/dispatch/files.go).
+
+```mermaid
+flowchart LR
+  P["PUT /files/p/virtual/path"] --> F{"the target's format<br/>publishes the file itself?"}
+  F -- "yes (npm)" --> D["dispatcher: coarse check on the virtual key,<br/>redirectClass to the target, RawDeploy"]
+  F -- "no, or no target" --> S["files.Deploy: decided on the virtual key,<br/>written to WriteTarget"]
+  D & S --> A["201 or 200, Location: /files/p/target/path"]
+  S -- "no target, gate passed" --> N["405 no_deploy_target"]
+```
 
 ### Q-REPO-545 · A remote of a format without package names delivers by path sections and has no catalogue
 

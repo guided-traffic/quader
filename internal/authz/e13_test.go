@@ -281,6 +281,22 @@ func TestE1_3_AuthorizationCases(t *testing.T) {
 			{"manage on the virtual repository itself is decided on it", bobSub, write("npm-all", "", "", Manage), Allow, "", ""},
 			{"trace 6 anonymous through npm-all is challenged", anonSub, read("npm-all", "left-pad", ""), DenyUnauthenticated, ReasonUnauthenticated, ""},
 		}, &n)
+		t.Run("R-REPO-021 a refusal says when the virtual repository has no deploy target, and only then", func(t *testing.T) {
+			for _, c := range []struct {
+				name string
+				sub  Subject
+				repo string
+				want bool
+			}{
+				{"no target, past the gate", aliceSub, "npm-nodeploy", true},
+				{"no target, short of the gate", carolSub, "npm-nodeploy", false},
+				{"a target and no deploy on it", bobSub, "npm-all", false},
+			} {
+				if d := e.Decide(t.Context(), c.sub, write(c.repo, "@web/button", "", Deploy)); d.Allowed() || d.NoDeployTarget() != c.want {
+					t.Errorf("%s: %+v, NoDeployTarget %v, want %v", c.name, d, d.NoDeployTarget(), c.want)
+				}
+			}
+		})
 	})
 
 	t.Run("R-AUTHZ-010 R-AUTHZ-013 system roles and capabilities", func(t *testing.T) {

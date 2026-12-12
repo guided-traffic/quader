@@ -43,7 +43,7 @@ quotas are P1.
 |---|---|
 | [files/files.go](../../internal/files/files.go) | `Service`, `Options`, `Caller` (`Access`, `Subject`, `Actor`, `Source`, `Recheck`), the `Access` and `Items` interfaces, `decide` and `coordinate` (with the format's package and version), `recorder` (the `Extra` that records the allowed write), `locate` and `target.resolved` |
 | [files/formats.go](../../internal/files/formats.go) | the seam to the formats: `PathClass`, `Removal`, `Formats` (`Classify`, `ServeCheck`, `RawDeploy`, `ChecksumSidecars`, `CheckRemoval`); `classify`, `classifier` (the `authz.Classifier` of a listing), `admits` (the patterns on the package for a format whose patterns match names), `Classified` (the coordinate of the items operations' shared step) |
-| [files/deploy.go](../../internal/files/deploy.go) | `Deploy`: the coarse check, admission, spool, the fine check (`overwrite`), the commit through `items.Store.Commit`, folder creation |
+| [files/deploy.go](../../internal/files/deploy.go) | `Deploy`: the coarse check, a virtual repository's deploy target (`locateWrite`, `writtenTo`), admission, spool, the fine check (`overwrite`), the commit through `items.Store.Commit`, folder creation |
 | [files/download.go](../../internal/files/download.go) | `Stat` (PostgreSQL only), `Open`, `Served` |
 | [files/sidecars.go](../../internal/files/sidecars.go), [sidecar](../../internal/sidecar/sidecar.go), [items/sidecars.go](../../internal/items/sidecars.go), [rawfiles/sidecar.go](../../internal/api/rawfiles/sidecar.go) | the checksum files beside a file (R-STOR-010): `sidecarRead` (a read `Stat` resolves where no item lives), `deploySidecar` and `applySidecars` (the pending declarations checked in a file's commit); the leaf `sidecar` (`Split`, `Body`, `Parse`, `Mismatch`, `MaxPending`); the store's `DeclareSidecar`, `ApplyPendingSidecars`, `SweepPendingSidecars` (the task `sidecar-sweep`, [wire_sidecars.go](../../internal/app/wire_sidecars.go)); the answers `serveSidecar` and `writeSidecar` |
 | [files/children.go](../../internal/files/children.go) | `ItemInfo`, `Stats`, `Children` (the per-entry decision is the store's `Visibility` callback) |
@@ -116,7 +116,12 @@ leading slash; the stored media type is the request's `Content-Type` parsed with
 `Deploy` is [R-ARCH-014](../spec/architecture.md) in code:
 
 1. `deploy` on the path is decided before the body is read (a refused PUT reads nothing and sends no `100 Continue`).
-2. The repository must be a local one (else 405), not disabled (404), of a format whose protocol is `/files/` itself (else 409
+2. A virtual repository's write is its deploy target's (`writtenTo`, `Repository.WriteTarget`, R-REPO-021): the path is classified by the
+   target's format before step 1 (`locateWrite`), every decision stays on the addressed key, which the decision point decides on the
+   target behind the gate (R-AUTHZ-009 rule 5), and `DeployResult.Repo` names the target for `Location`. Without a target 405
+   `no_deploy_target` (`Decision.NoDeployTarget`), a disabled target 404. A target whose format publishes the file itself never gets
+   here: the handler hands the `PUT` to the dispatcher first (`writeFormat` of [dispatch/files.go](../../internal/api/dispatch/files.go)).
+   The repository written to must be a local one (else 405), not disabled (404), of a format whose protocol is `/files/` itself (else 409
    `conflict` naming the format's protocol address, `Formats.RawDeploy`, Q-ARCH-223: an npm repository takes neither a file nor a
    folder here), and its patterns must admit the path (403 `not_admitted`, for every caller).
 3. `Store.Spool` spools the body (declared length, `storage.upload.max_size` and the repository's `storage.maxUploadSize`, the digests of

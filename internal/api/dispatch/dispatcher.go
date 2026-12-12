@@ -342,6 +342,9 @@ type routed struct {
 	// marked is the route the raw handler marked a request of /files/ as for a Bastion before it handed it over
 	// ([Dispatcher.ServeFiles]); nil for a request the dispatcher marks itself.
 	marked *bastionmain.RouteMatch
+	// toTarget says that the route is the deploy target's format's and the addressed repository may be a virtual repository of
+	// another format whose deploy target it is ([Dispatcher.ServeDeploy], R-REPO-021).
+	toTarget bool
 }
 
 // serveRoute is the request path of R-ARCH-011 from the label of the matched route on: the Bastion's marking, the coarse
@@ -402,7 +405,7 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 			return
 		}
 	}
-	repo, err := d.resolve(ctx, f, key)
+	repo, err := d.resolve(ctx, f, key, m.toTarget)
 	if err != nil {
 		// A repository that does not exist, asked for with a credential, is a refused request (R-LIM-008).
 		if e, ok := errs.As(err); ok && e.Code == errs.CodeRepositoryNotFound && !caller.PrincipalFrom(ctx).Anonymous {
@@ -445,8 +448,9 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 // served. A repository of another format is a 404 repository_not_found like a missing
 // one, whose message says that the repository is not of this format: the decision
 // allowed the caller a request on the key, so the key is one the caller may name
-// (Q-ARCH-263).
-func (d *Dispatcher) resolve(ctx context.Context, f formats.Format, key qname.Repo) (repository.Repository, error) {
+// (Q-ARCH-263). toTarget accepts a virtual repository of another format whose deploy
+// target is of this format: a write through /files/ is its target's ([Dispatcher.ServeDeploy]).
+func (d *Dispatcher) resolve(ctx context.Context, f formats.Format, key qname.Repo, toTarget bool) (repository.Repository, error) {
 	repo, err := d.o.Repos.ByName(ctx, key)
 	if err != nil {
 		return repository.Repository{}, err
@@ -459,7 +463,7 @@ func (d *Dispatcher) resolve(ctx context.Context, f formats.Format, key qname.Re
 		// reads it, in process (R-REPO-070, Q-REPO-380). It answers as a repository that does not exist. upstream/clamav answers
 		// clients at its level while an administrator has switched its clients on (R-REPO-075).
 		return repository.Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key.")
-	case repo.Format != string(f.Descriptor().ID):
+	case repo.Format != string(f.Descriptor().ID) && (!toTarget || writeFormat(repo) != string(f.Descriptor().ID)):
 		name := f.Descriptor().DisplayName
 		if name == "" {
 			name = string(f.Descriptor().ID)

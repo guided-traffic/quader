@@ -54,6 +54,9 @@ type DeployResult struct {
 	// Overwritten says that different content replaced an existing file.
 	Overwritten bool
 	Item        items.Item
+	// Repo is the repository the deploy wrote to: the addressed one, or a virtual repository's deploy target (R-REPO-021), which
+	// the answer's Location names (Q-REPO-544).
+	Repo qname.Repo
 	// Sidecar is set when the deploy was the upload of a checksum file (storage.md R-STOR-010), which stores no item: Item is the
 	// file it was checked against, the zero item while it waits for that file.
 	Sidecar *SidecarOutcome
@@ -65,13 +68,19 @@ type DeployResult struct {
 // the path, the spool and the single hashing pass, the fine check (`overwrite`
 // when different content replaces a file) before anything reaches the object
 // store, and the commit of the item store (R-STOR-005) with the item rows, the
-// event and the audit of the allowed write in one transaction.
+// event and the audit of the allowed write in one transaction. A deploy addressed to a virtual repository is its deploy target's
+// (R-REPO-021).
 func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (DeployResult, error) {
 	if req.Path.Path == "" {
 		return DeployResult{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "The repository root is neither a file nor a folder that can be created.")
 	}
-	t := s.locate(ctx, req.Repo, req.Path.Path, req.Path.Folder)
+	t := s.locateWrite(ctx, req.Repo, req.Path.Path, req.Path.Folder)
 	dec, err := c.decide(ctx, req.Repo, req.Path.Path, t.class, authz.KindWrite, req.actions()...)
+	if dec.NoDeployTarget() {
+		// A virtual repository without a deploy target is read-only, which /files/ answers as such to a caller its gate let through
+		// (R-REPO-021, R-STOR-007).
+		return DeployResult{}, repository.NoDeployTarget()
+	}
 	if err != nil {
 		return DeployResult{}, err
 	}
@@ -82,17 +91,54 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 	if err != nil {
 		return DeployResult{}, err
 	}
+	if repo, err = writtenTo(repo); err != nil {
+		return DeployResult{}, err
+	}
+	res, err := s.deployInto(ctx, c, repo, req, t.class, dec)
+	res.Repo = repo.Name
+	return res, err
+}
+
+// locateWrite is [Service.locate] for a deploy: a path of a virtual repository is classified as its deploy target's format gives it,
+// because the decision point decides the write on the target with that coordinate (R-AUTHZ-009 rule 5, R-EP-014), whatever the virtual
+// repository's own format (a virtual repository of a format served at /files/ takes a target of every format, Q-REPO-543).
+func (s *Service) locateWrite(ctx context.Context, key qname.Repo, path string, folder bool) target {
+	t := s.locate(ctx, key, path, folder)
+	if t.err == nil && t.repo.Class == repository.Virtual {
+		if dt, ok := t.repo.DeployTarget(); ok {
+			t.class = s.classify(dt, path, folder)
+		}
+	}
+	return t
+}
+
+// writtenTo is the repository a deploy addressed to repo writes to: a local repository itself, a virtual repository's deploy target
+// (R-REPO-021, Q-REPO-544), whose write it is in full from here on (its format's answer, its patterns, its checksum files, its items),
+// and 405 for a remote repository, with the methods /files/ serves there.
+func writtenTo(repo repository.Repository) (repository.Repository, error) {
+	if repo.Class == repository.Virtual {
+		t, err := repo.WriteTarget()
+		if err != nil {
+			return repository.Repository{}, err
+		}
+		repo = t
+	}
 	if repo.Class != repository.Local {
-		return DeployResult{}, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
+		return repository.Repository{}, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
 			"A "+string(repo.Class)+" repository does not accept deploys.", errs.WithAllow(repository.FilesMethods(repo.Class)...))
 	}
+	return repo, nil
+}
+
+// deployInto is the deploy into the local repository repo, decided with dec on the path class pc.
+func (s *Service) deployInto(ctx context.Context, c Caller, repo repository.Repository, req DeployRequest, pc PathClass, dec authz.Decision) (DeployResult, error) {
 	// Before the body is read, so a refused upload spools nothing and sends no
 	// 100 Continue; a folder is refused as a file is, because an empty folder at a
 	// path the format writes would block its next write there.
 	if err := s.rawDeploy(repo); err != nil {
 		return DeployResult{}, err
 	}
-	if !admits(repo, req.Path.Path, req.Path.Folder, t.class) {
+	if !admits(repo, req.Path.Path, req.Path.Folder, pc) {
 		return DeployResult{}, errs.E(errs.Forbidden, errs.CodeNotAdmitted, "The path is not admitted by the include and exclude patterns of the repository.")
 	}
 	if len(req.Properties) > 0 {
@@ -110,9 +156,9 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 		return s.deploySidecar(ctx, c, repo, req, file, alg)
 	}
 	if req.Path.Folder {
-		return s.deployFolder(ctx, c, repo, req, t.class, dec)
+		return s.deployFolder(ctx, c, repo, req, pc, dec)
 	}
-	return s.deployFile(ctx, c, repo, req, t.class, dec)
+	return s.deployFile(ctx, c, repo, req, pc, dec)
 }
 
 // maxUpload reads the repository's own upload limit, storage.maxUploadSize of its document

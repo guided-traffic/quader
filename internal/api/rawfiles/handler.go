@@ -470,16 +470,18 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 		httpserver.Problem(w, r, err)
 		return
 	}
+	// Location names the file where the deploy wrote it: the addressed repository, or a virtual repository's deploy target
+	// (R-REPO-021, Q-REPO-544).
 	l := h.links(r)
 	if res.Sidecar != nil {
-		writeSidecar(w, r, l, key, p, res)
+		writeSidecar(w, r, l, res.Repo, p, res)
 		return
 	}
 	status := http.StatusOK
 	if res.Created {
 		status = http.StatusCreated
 	}
-	w.Header().Set("Location", l.File(key, res.Item.Path, res.Item.Kind == items.KindFolder))
+	w.Header().Set("Location", l.File(res.Repo, res.Item.Path, res.Item.Kind == items.KindFolder))
 	if res.Item.Kind == items.KindFile {
 		w.Header().Set("ETag", res.Item.ETag())
 	}

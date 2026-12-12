@@ -103,7 +103,10 @@ the package ownership of R-AUTHZ-018 is asked for each package under its row loc
 A `PUT` is checked in this order, and each step refuses before the next one costs anything:
 
 1. the path (400), then `deploy` on it, before the body is read: a refused request sends no `100 Continue` and reads nothing;
-2. class and patterns; the declared length and `storage.upload.max_size` (413) before the spool takes a byte; the replica's spool
+2. class and patterns: a write to a virtual repository is its deploy target's, decided on the virtual address, so the target's grants,
+   classified by the target's format, and the virtual repository's gate both hold (R-AUTHZ-009 rule 5, R-REPO-021); `405
+   no_deploy_target` is told only to a caller the gate let through (`Decision.NoDeployTarget`), every other caller gets the decision's
+   refusal; the declared length and `storage.upload.max_size` (413) before the spool takes a byte; the replica's spool
    budget and the caller's share of it (503 with `Retry-After`, R-STOR-004), at the declared length and again as a chunked body grows;
 3. after the body: length (400) and the digests the client announced (409; nothing is stored);
 4. the credential authenticated again and the write decided again on the index the replica holds now, after the body and before

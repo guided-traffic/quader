@@ -260,7 +260,16 @@ type Decision struct {
 	// reserved is the reservation that refused an ownership check (R-AUTHZ-018 rule 1): the 403 is name_reserved and names its
 	// pattern. Nil for every other decision.
 	reserved *reservedBy
+	// noTarget says that the write was refused because the virtual repository it was addressed to has no deploy target
+	// ([Decision.NoDeployTarget]).
+	noTarget bool
 }
+
+// NoDeployTarget reports that the decision refused a write because the virtual repository it was addressed to has no deploy target
+// (R-AUTHZ-009 rule 5): the repository is read-only, not the caller short of a grant. Only a caller the virtual repository's gate let
+// through gets such a refusal, so an entry point that answers it as 405 no_deploy_target (R-REPO-021; /files/, storage.md R-STOR-007)
+// tells nothing the caller could not read. The decision's own error stays the 403 a format answers.
+func (d Decision) NoDeployTarget() bool { return d.noTarget }
 
 // Decider is the decision point as a request uses it (R-AUTHZ-015
 // `index.ForRequest`): a request takes its index once with Begin and asks every
