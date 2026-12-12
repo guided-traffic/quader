@@ -1,0 +1,42 @@
+- region "Upstream":
+  - heading "Upstream" [level=2]
+  - paragraph: The server this repository fetches files from.
+  - group "Well-known registries":
+    - text: Well-known registries
+    - button "GitHub releases" [pressed]
+  - text: Upstream URL
+  - textbox "Upstream URL": https://github.com/
+  - paragraph: Choose a well-known registry or enter the address of another.
+  - text: Authentication
+  - combobox "Authentication":
+    - option "None" [selected]
+    - option "Username and password"
+    - option "Bearer token"
+  - button "Test connection"
+  - status:
+    - paragraph:
+      - strong: The upstream answered with an error.
+    - paragraph: Many file servers refuse the address of a folder. Name a file below it to test that file instead.
+    - text: File below the address
+    - textbox "File below the address":
+      - /placeholder: v1.2/tool.tar.gz
+    - button "Try a file" [disabled]
+    - term: Address asked
+    - definition:
+      - code: https://github.com/
+    - term: HTTP status
+    - definition:
+      - code: 404 Not Found
+      - text: ", the upstream has nothing at this address: check the address and the format"
+    - term: Credential sent
+    - definition: None
+    - term: Duration
+    - definition: 212 ms
+    - term: Certificate
+    - definition:
+      - code: CN=github.com
+      - text: ", valid until <time>"
+    - term: Time
+    - definition: <time>
+    - button "Copy report"
+  - button "Upstream details"

@@ -153,6 +153,9 @@ export interface DocPages {
     | 'share-a-file-by-link'
     | 'upload-create-and-delete-in-the-browser'
     | 'with-curl-wget-or-powershell';
+  'formats/files-remote-and-virtual':
+    | 'a-remote-of-an-http-server'
+    | 'a-virtual-repository-over-every-format';
   'security/vulnerabilities':
     | 'a-versions-tab-vulnerabilities'
     | 'grades'

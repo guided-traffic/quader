@@ -697,7 +697,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 
 | Path | Answer |
 |---|---|
-| `upstream` | the capabilities (R-CUR-007) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"` |
+| `upstream` | the capabilities (R-CUR-007) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
 | `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165) |
 | `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `404 catalogue_not_found` when the upstream does not have it |

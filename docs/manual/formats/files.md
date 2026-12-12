@@ -2,11 +2,14 @@
 
 Browse, upload, download and delete files of any kind in a generic repository, in the browser or with curl, wget and PowerShell.
 
+A remote caches the files of an HTTP server and a virtual repository serves repositories of every format: see
+[Generic remote and virtual repositories](files-remote-and-virtual.md).
+
 ![Set up client of a generic repository: the client, the token and the step Configure with the function quader_curl](../shots/setup-generic.light.png)
 
 ## Browse
 
-A generic repository is local only and holds files in folders. Its page lists the files of its root with **Name**, **Size** and **Last change**; select a folder to open it, and the path above the list to go back up. Every folder and file has its own address in the browser. A folder loads 200 entries at a time with **Load more**; **Filter files** searches the entries loaded. Files you may not read are not listed.
+A generic repository holds files in folders. Its page lists the files of its root with **Name**, **Size** and **Last change**; select a folder to open it, and the path above the list to go back up. Every folder and file has its own address in the browser. A folder loads 200 entries at a time with **Load more**; **Filter files** searches the entries loaded. Files you may not read are not listed.
 
 A repository of a package format lists its packages instead; its raw files, as Quader stores them, are behind **More actions** › **Files**.
 
@@ -127,4 +130,4 @@ The link's random part is the secret, so it also works for a private repository,
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A generic repository has one setting of its own, **Unlisted** (above); the settings every repository has are on [Managing repositories](../administer/repositories.md). On an endpoint with exposure rules, a file outside the exposed paths answers `404`, and uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.
+A generic local repository has one setting of its own, **Unlisted** (above); a remote has **Reach private addresses** ([Generic remote and virtual repositories](files-remote-and-virtual.md#a-remote-of-an-http-server)); the settings every repository has are on [Managing repositories](../administer/repositories.md). On an endpoint with exposure rules, a file outside the exposed paths answers `404`, and uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.

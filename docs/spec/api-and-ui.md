@@ -5815,8 +5815,7 @@ Priority: **MVP** · Covers: UI-032
   form (R-UI-081).
 - Two lists: available (repositories of the virtual repository's own project and the same format (of every format for a format whose
   protocol is `/files/`, each marked by its format's icon and name,
-  [Q-UI-2010](#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name); not built,
-  GN-3), excluding the
+  [Q-UI-2010](#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name)), excluding the
   repository itself and anything that would create a cycle, then, in a group **Upstream registries**, the well-known repositories of
   the format that are not retired, each with its state where it is not `active` (R-UI-189); a virtual repository lists no repository
   of any other project, [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared),
@@ -7931,8 +7930,8 @@ Priority: **MVP** · Covers: UI-031, RMT-004
   reads "Choose a registry of this installation or enter the address of another."
 - **A format without package names** (generic): when the test's verdict is `upstream_error` with `403` or `404`, the result offers **Try
   a file**, a path field and a button that runs the test on that file below the URL
-  ([Q-UI-2009](#q-ui-2009--a-generic-remotes-form-is-the-url-the-account-and-the-test-a-folders-refusal-offers-to-try-a-file); not built,
-  package GN-3 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+  ([Q-UI-2009](#q-ui-2009--a-generic-remotes-form-is-the-url-the-account-and-the-test-a-folders-refusal-offers-to-try-a-file)).
+  Its **Upstream details** hold **Reach private addresses** ([Q-UI-2013](#q-ui-2013--reach-private-addresses-sits-in-upstream-details-beside-the-further-hosts)).
 - The URL field starts with the default preset's URL. **Authentication** (None, Username and password, Bearer token), **Username**
   and **Password or token** follow (write-only, Q-UI-123). Under the password one muted line names where the credential goes: the
   URL's host and every further host that receives it ("The credential is sent to registry.gitlab.com and gitlab.com.").
@@ -38688,8 +38687,8 @@ Status: **Decided by the development agent on 2026-12-12** (OL-5) — selected f
 
 ### Q-UI-2009 · A generic remote's form is the URL, the account and the test; a folder's refusal offers to try a file
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package GN-3 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(GN-3): `tryFile` of [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
 
 | Option | For | Against |
 |---|---|---|
@@ -38703,8 +38702,8 @@ the group is R-UI-082's of a format with a preset: the URL field starts with `ht
 
 ### Q-UI-2010 · The member picker of a generic virtual repository offers every format, marked by its icon and name
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package GN-3).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(GN-3): the search and the format of each option in [member-picker.ts](../../web/src/app/features/repositories/member-picker.ts).
 
 | Option | For | Against |
 |---|---|---|
@@ -38716,8 +38715,8 @@ built (package GN-3).
 
 ### Q-UI-2011 · The files view of a generic virtual repository names each entry's member under its name
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package GN-3).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(GN-3): `from-member` of [folder-view.ts](../../web/src/app/views/files/folder-view.ts).
 
 | Option | For | Against |
 |---|---|---|
@@ -38729,8 +38728,9 @@ Q-STOR-719.
 
 ### Q-UI-2012 · The tab Upstream of a remote without package names holds the delivery mode and the path rules alone
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package GN-3).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(GN-3): `byPath` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts) and of
+[delivery-rules-dialog.ts](../../web/src/app/features/repositories/upstream/delivery-rules-dialog.ts).
 
 | Option | For | Against |
 |---|---|---|
@@ -38739,6 +38739,63 @@ built (package GN-3).
 
 **Choice:** (a). **Applied in the spec:** [formats/generic.md](formats/generic.md) R-GENERIC-031; [remote-curation.md](remote-curation.md)
 R-CUR-001.
+
+### Q-UI-2013 · Reach private addresses sits in Upstream details, beside the further hosts
+
+Status: **Decided by the development agent** on 2026-12-12 (GN-3) — selected from the options below; it stands until the owner objects.
+Built: [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
+
+Context: R-GENERIC-033 placed the flag "behind the advanced settings". `privateAddresses` is a member of `remote`, written with the URL
+and the further hosts it governs; the form's **Advanced settings** hold the repository's own members (notes, access, limits).
+
+| Option | For | Against |
+|---|---|---|
+| (a) In **Upstream details**, after the further hosts, off; disabled with the sentence who sets it for a caller without `repositories:write-config` (chosen) | Beside the hosts it lets reach a private network; saved with the upstream section it belongs to; still a detail behind a disclosure | Not where R-GENERIC-033's first wording put it |
+| (b) In **Advanced settings** | R-GENERIC-033's first wording | A `remote` member apart from the URL and hosts it decides about, saved by another section |
+
+**Choice:** (a). **Applied in the spec:** R-UI-082; [formats/generic.md](formats/generic.md) R-GENERIC-031, R-GENERIC-033.
+
+### Q-UI-2014 · The tab Upstream of a remote without package names reads its mode and rules from the capabilities, which ask no upstream
+
+Status: **Decided by the development agent** on 2026-12-12 (GN-3) — selected from the options below; it stands until the owner objects.
+Built: `catalogueCaps` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), unit
+`TestR_CUR_009_ARemoteWithoutPackageNamesHasNoCatalogue`.
+
+Context: the tab's mode line and **Rules (n)** come from `GET …/upstream` (R-CUR-009), which every reader may ask. A format without
+package names has no catalogue (Q-REPO-545), so the engine answered `400 catalogue_not_offered`, and the tab showed an error in place of
+the mode.
+
+```mermaid
+flowchart LR
+  tab[Tab Upstream] -->|GET …/upstream| api[GetUpstreamCatalogue]
+  api -->|format with names| engine[Catalogue engine asks the upstream]
+  api -->|format without names| none["search none, no levels: no upstream call"]
+  api --> mode[mode, rules, queue]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET …/upstream` answers such a remote with `search: none`, no levels and their reason, without asking the upstream; the mode, the rules and the queue as for any remote (chosen) | Every reader sees the mode and the rule count, as on every remote; no new API; no upstream request | The capabilities of a remote that has no catalogue |
+| (b) The tab reads the repository document and the rules summary | No change of the server | The summary needs `manage` or `repositories:read-config`: a plain reader would see no mode |
+
+**Choice:** (a). **Applied in the spec:** [formats/generic.md](formats/generic.md) R-GENERIC-031; [remote-curation.md](remote-curation.md)
+R-CUR-009.
+
+### Q-UI-2015 · A screen knows a format without package names by its descriptor's pattern subject and remote class
+
+Status: **Decided by the development agent** on 2026-12-12 (GN-3) — selected from the options below; it stands until the owner objects.
+Built: `withoutPackageNames` of [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts).
+
+Context: the server's catalog has `PackageNames` (Q-REPO-545); the API's `FormatDescriptor` does not carry it. The screens of a remote
+without package names (the test's **Try a file**, the delivery section, the tab Upstream, the flag of R-GENERIC-033) need to know it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Derived: `patternSubject` `path` and the class `remote` (chosen) | No API change while `api/openapi.yaml` is in other work; true of every format today (generic; ClamAV's definitions have no remote) | Two facts standing in for a third; a future format with path patterns and package names would need (b) |
+| (b) A field `packageNames` of `FormatDescriptor` | The server's fact itself | A change of the API's schema in this package |
+
+**Choice:** (a) now; (b) is the better end and replaces it when the API's schema is next changed. **Applied in the spec:**
+[formats/generic.md](formats/generic.md) R-GENERIC-031.
 
 ### Q-UI-2016 · A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu
 

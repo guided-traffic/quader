@@ -4,10 +4,9 @@ Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, 
 remote class is built (GN-1: R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023, R-GENERIC-025, the preset of R-GENERIC-026; GN-P4b: its
 delivery rules by path, R-GENERIC-024; the format registers the classes `local`, `remote` and `virtual`,
 [generic.go](../../../internal/formats/generic/generic.go)); the virtual class is built (GN-2: R-GENERIC-010, R-GENERIC-027 to
-R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)). Specified on 2026-12-12 for block B's F1 and partly built: the
-remote's connection test of a file (R-GENERIC-026) and the private addresses (R-GENERIC-033); not built: the screens (R-GENERIC-031) and
-tests (R-GENERIC-032), in the package GN-3 of
-[generic-plan.md](../../projektplan/plans/generic-plan.md); of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
+R-GENERIC-030, [virtual.go](../../../internal/formats/generic/virtual.go)); block B's F1 is built whole, with the screens, the setup and
+the guide of each class (GN-3: R-GENERIC-031, the screens of R-GENERIC-026, R-GENERIC-029 and R-GENERIC-033) and the test suites
+(R-GENERIC-032). Not built: of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
 first rule, that a generic repository refuses nothing on format grounds, is R-GENERIC-004's and built; R-GENERIC-012, which waits for a
 second layout and until then has only the value `generic`; R-GENERIC-013, which needs the remote class; and the search by pattern and
 property, the copy, move and delete by pattern of R-GENERIC-015. R-GENERIC-014 asks for nothing beyond the local class's `PUT` and `GET`
@@ -776,10 +775,13 @@ Acceptance criteria:
 ### R-GENERIC-026 · Remote: the connection test, the account and the upstreams offered
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Partly built**: the preset `github` and its well-known repository (GN-1, [generic.go](../../../internal/formats/generic/generic.go),
+Status: **Built**: the preset `github` and its well-known repository (GN-1, [generic.go](../../../internal/formats/generic/generic.go),
 `TestR_GENERIC_026_TheGitHubPreset`), the public-address rule's addition (GN-P6, R-GENERIC-033) and the test's file (GN-P4,
 `TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL` of [upstream_path_test.go](../../../test/integration/repository/upstream_path_test.go),
-on a fixture format without package names). Not built: the screens (GN-3).
+on a fixture format without package names), and the screens (GN-3): GitHub releases pressed in the form and **Try a file** in the test's
+result (`tryFile` of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts), `upstreamTestBody` of
+[upstream-model.ts](../../../web/src/app/features/repositories/upstream-model.ts); web unit `R-GENERIC-031 Q-UI-2009` of
+[repository-create.spec.ts](../../../web/src/app/features/repositories/repository-create.spec.ts)).
 
 - **The test** (R-REPO-024's `upstream-test` and `upstream-tests`) asks the URL itself: the format declares no probe resource, and no
   `hint`, since any folder is a valid address. Many file servers answer `403` or `404` to a folder; so the test of a format without
@@ -807,11 +809,13 @@ Acceptance criteria:
 ### R-GENERIC-033 · Remote: private addresses only with an administrator's flag
 Priority: **P1** · Covers: quader-only
 
-Status: **Partly built** (GN-P6): the member and its default in `privateAddresses` of
+Status: **Built** (GN-P6, GN-3): the member and its default in `privateAddresses` of
 [validate_remote.go](../../../internal/repository/validate_remote.go), the Owner's rule in `checkDelegatedRemote` of
 [delegated.go](../../../internal/repository/delegated.go), the check `WithoutPrivateAddresses` and `checkPrivate` of
 [policy.go](../../../internal/outbound/policy.go) on every connection of the remote's client (`build` of
-[clients.go](../../../internal/proxy/upstream/clients.go)); unit tests of the three packages. Not built: the flag on the screen (GN-3).
+[clients.go](../../../internal/proxy/upstream/clients.go)); unit tests of the three packages; the flag on the screen (GN-3, **Reach private
+addresses** of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts), web unit `R-GENERIC-033 Q-UI-2013` of
+[upstream-settings.spec.ts](../../../web/src/app/features/repositories/upstream-settings.spec.ts)).
 
 A remote of a format without package names (Q-REPO-545; today the generic format) reads any path a reader names and keeps the raw
 answer, so it reaches the private ranges only when an administrator allows it for that repository
@@ -832,8 +836,9 @@ answer, so it reaches the private ranges only when an administrator allows it fo
   a create.
 - **A remote of another format** is unchanged: its format asks only its protocol's paths and parses the answer, and the private ranges
   stay reachable as R-REPO-038 says.
-- **The screen:** the flag sits behind the advanced settings of a generic remote (R-GENERIC-031), read-only with the sentence who may set
-  it for a caller who may not.
+- **The screen:** the flag **Reach private addresses** sits in **Upstream details** of a generic remote, beside the further hosts it
+  governs ([api-and-ui.md](../api-and-ui.md) Q-UI-2013), off by default; read-only for a caller without `repositories:write-config`, with
+  the sentence who may set it.
 
 Acceptance criteria:
 
@@ -953,7 +958,8 @@ Status: **Built**: the platform's merged listing (GN-P5): `mergedChildren` of
 listing; a generic virtual repository to list and the redirect of a folder asked without its slash (GN-2, `Folder` of
 [download.go](../../../internal/files/download.go), the `folder` hand-back of `ServeFiles` in
 [files_read.go](../../../internal/api/dispatch/files_read.go)); unit `TestR_GENERIC_029_AFolderAskedWithoutItsSlash` and
-`TestR_GENERIC_029_AFolderAskedWithoutItsSlashIsRedirectedAfterTheRoutesMiss`, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`. Its files view is GN-3's.
+`TestR_GENERIC_029_AFolderAskedWithoutItsSlashIsRedirectedAfterTheRoutesMiss`, integration `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat`; the files view's member line under each name (GN-3,
+[folder-view.ts](../../../web/src/app/views/files/folder-view.ts), Q-UI-2011).
 
 A folder of a generic virtual repository (`GET …/files/<p>/<virtual>/<folder>/`, the JSON and the HTML index, the files view) lists
 the union of the same folder of each member the caller may read ([Q-GENERIC-31](#q-generic-31--a-folder-of-the-virtual-lists-its-members-folders-merged),
@@ -999,13 +1005,22 @@ Acceptance criteria:
 ### R-GENERIC-031 · The creation flows, the details, the setup and the guide of each class
 Priority: **P1** · Covers: PKG-GENERIC-006, PKG-GENERIC-008
 
-Status: **Not built** (package GN-3).
+Status: **Built** (GN-3): the remote's form ([upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts)), the
+member picker of every format ([member-picker.ts](../../../web/src/app/features/repositories/member-picker.ts), `ofEvery` of
+[well-known-members.ts](../../../web/src/app/features/repositories/well-known-members.ts)), the delivery section and the tab Upstream of a
+remote without package names ([repository-delivery.ts](../../../web/src/app/features/repositories/repository-delivery.ts),
+[remote-upstream.ts](../../../web/src/app/features/repositories/upstream/remote-upstream.ts), whose capabilities answer `none` without asking
+the upstream, `catalogueCaps` of [upstream_catalogue_api.go](../../../internal/api/v1/upstream_catalogue_api.go), Q-UI-2014), the member
+line of the files view ([folder-view.ts](../../../web/src/app/views/files/folder-view.ts)), the guide per class
+([guide.go](../../../internal/formats/generic/guide.go)); the setup per class is the platform's `publishTarget` of
+[packages_api.go](../../../internal/api/v1/packages_api.go). A screen knows a format without package names by its descriptor
+(Q-UI-2015).
 
 By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
 
 | Screen | Plain path | Details on demand |
 |---|---|---|
-| **New generic repository**, class Remote | the key, **Upstream URL** (`https://github.com/`, the format's default, in the field; GitHub releases and the installation's registry presets as one-click choices, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
+| **New generic repository**, class Remote | the key, **Upstream URL** (`https://github.com/`, the format's default, in the field; GitHub releases and the installation's registry presets as one-click choices, R-UI-082), **Authentication** at None, **Test connection**; when the folder answered `403` or `404`, the result offers **Try a file** with a path field that runs the test on that file ([api-and-ui.md](../api-and-ui.md) Q-UI-2009) | **Upstream details**: further hosts, **Reach private addresses** (R-GENERIC-033, [api-and-ui.md](../api-and-ui.md) Q-UI-2013), the negative cache period (1800), the background download on a `HEAD`; **Advanced settings**: notes, access details, the artifact limit in a field for twelve digits |
 | **New generic repository**, class Virtual | the key, **Members**: repositories of every format of the project and of `upstream`, each with its format's icon and name, in an order the person sets ([api-and-ui.md](../api-and-ui.md) Q-UI-2010); **Deploy target** among the local members, "none: read-only" by default | **Advanced settings**: notes, paths, access details |
 | The remote's tab **Upstream** | the delivery mode and the path rules (`section` only, a path pattern), no catalogue, no search, no requests panel ([api-and-ui.md](../api-and-ui.md) Q-UI-2012) | — |
 | The virtual's files view | the merged folder (R-GENERIC-029); each row names its member as a muted line under the name ([api-and-ui.md](../api-and-ui.md) Q-UI-2011); a file's page names its member and shows its properties read-only (Q-STOR-626) | the resolution explanation of a path |
@@ -1018,7 +1033,8 @@ By the owner's "simple by default, details on demand" (api-and-ui.md R-UI-067):
     reaches the upstream, that a changed upstream file is fetched again after its cached copy is deleted, and the codes `403
     not_allowed_in_repository`, `502 upstream_content_type_blocked`, `502 upstream_item_too_large`, `503 upstream_assumed_offline`;
   - virtual: Install, and Publish only with a deploy target and for a caller with `deploy` on it; the guide says which member answered
-    (`Quader-Resolved-From`) and that a member of another format gives its stored files only.
+    (`Quader-Resolved-From`) and that a member of another format gives its stored files only, and its troubleshooting has `405
+    no_deploy_target`.
 - Rendered before landing (hard rule 11): both schemes, wide and narrow, a remote with a stored folder of three files, a virtual over a
   generic local, an npm local and a generic remote.
 
@@ -1032,7 +1048,8 @@ Acceptance criteria:
 ### R-GENERIC-032 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Built**: the unit and kit cases of GN-P1 to GN-P6 and GN-1, the integration sets `genericremote` and `genericvirtual`
+(GN-1, GN-2), the web unit cases and the Go unit `TestR_GENERIC_031_TheClientSetupPerClass` of GN-3.
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 

@@ -1,0 +1,65 @@
+# Generic remote and virtual repositories
+
+Cache the files of an HTTP server in a generic remote, and serve repositories of every format behind one generic virtual address.
+
+## A remote of an HTTP server
+
+**Who creates it:** the project's Owner, and holders of `repositories:write-config`
+
+A generic remote fetches a file from the HTTP folder its **Upstream URL** names the first time someone asks for it, stores it, and serves
+it from then on without asking the server again.
+
+![A new generic remote: GitHub releases pressed, the test of the folder refused with 404 and the field to try a file below it](../shots/new-generic-remote.light.png)
+
+1. **New repository** › **Generic** › **Remote**. **GitHub releases** (`https://github.com/`) is in the field; type another server's
+   folder, such as `https://downloads.example.com/tools/` *(example)*.
+2. Set **Authentication** if the server asks for a login, then **Test connection**. Many servers refuse a folder's address with `403` or
+   `404`: name a file below it under **File below the address** and select **Try a file**.
+3. **Create repository**. The files' address is `<base URL>/files/<project>/<repository>/<path>`; the path is appended to the upstream URL.
+
+| What | Behaviour |
+|---|---|
+| A stored file | Never changes. When the server changes a file at the same path, delete the stored file; the next download fetches it again |
+| A name that redirects | A path the server redirects within its own host, such as `releases/latest/download/<file>`, is asked again after the metadata period, one hour by default |
+| A missing file | Remembered for half an hour: asking again answers `404` without asking the server |
+| A folder | Lists what the repository has stored, never the server's folder |
+| `<file>.sha256` and the others | The server's checksum file where it has one, else the digest Quader computed |
+| An upload | `405 method_not_allowed`: a remote takes no files |
+| A query string | Never sent to the server |
+
+- **What it delivers:** the tab **Upstream** shows the mode and **Rules**; a rule allows or blocks a path pattern such as `nightly/**`
+  (`*` within a folder or file name, `**` across folders). **Only what is allowed** fetches nothing no rule allows. There is no search, no
+  request and no download ahead: a remote of files knows no packages. See
+  [delivery rules](../administer/remote-repositories.md#delivery-of-a-remote-repository).
+- **A server in your network:** a generic remote refuses private addresses (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and the
+  others) unless **Upstream details** › **Reach private addresses** is on. Only a holder of `repositories:write-config` sets it, since
+  the remote then reads any path a reader names below its URL.
+
+| Status | Code | Meaning |
+|---|---|---|
+| 403 | `not_allowed_in_repository` | The delivery rules do not deliver the path |
+| 404 | `not_cached_offline` | The repository is offline and has not stored the file |
+| 502 | `upstream_error`, `upstream_content_type_blocked`, `upstream_item_too_large` | The server answered with an error, a refused content type, or a file larger than the limit |
+| 502 | `egress_denied` | The address is in a range the remote may not reach |
+| 503 | `upstream_assumed_offline` | The server failed repeatedly; `Retry-After` says when it is asked again |
+
+## A virtual repository over every format
+
+**Who creates it:** the project's Owner, and holders of `repositories:write-config`
+
+A generic virtual repository puts local and remote repositories of **any** format behind one `/files/` address.
+
+1. **New repository** › **Generic** › **Virtual**. **Members** lists the project's repositories of every format, each with its format;
+   the search field narrows the list. Add them and put them in order.
+2. **Deployment target** starts at **None**, which makes the repository read-only. Choose a local generic member to take uploads.
+
+| Asked | Answer |
+|---|---|
+| A file | The first member that has it: the local members in their order, then what the remote members stored, then the servers of the generic remote members you may fill. The header `Quader-Resolved-From` names the member |
+| A file of a member of another format | Its stored files only, such as an npm tarball, under that format's checks; its upstream is never asked |
+| `<file>.sha256` and the others | From the member that serves the file |
+| A folder | The same folder of every member you may read, each name once; the page shows "from `<member>`" under each name |
+| An upload | Goes to the deploy target and answers as it would; without one, `405 no_deploy_target` |
+| A delete | `405 method_not_allowed`: delete in the member |
+
+Browsing, the clients and the status codes they share with a local repository are on [Generic files](files.md).

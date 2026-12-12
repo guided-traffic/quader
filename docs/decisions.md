@@ -16014,10 +16014,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1002 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1005 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1002 questions</summary>
+<summary>Q-UI: 1005 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17021,6 +17021,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2010](spec/api-and-ui.md#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name) | The member picker of a generic virtual repository offers every format, marked by its icon and name | Decided by the development agent on 2026-12-12 | (a) The available list holds the project's local and remote repositories of every format and the well-known repositories of `upstream` that are not system repositories, each with its format's icon and display name beside the key, filtered by one search field | — |
 | [Q-UI-2011](spec/api-and-ui.md#q-ui-2011--the-files-view-of-a-generic-virtual-repository-names-each-entrys-member-under-its-name) | The files view of a generic virtual repository names each entry's member under its name | Decided by the development agent on 2026-12-12 | (a) A muted line under the name, "from generic-local", linking to the member's folder | — |
 | [Q-UI-2012](spec/api-and-ui.md#q-ui-2012--the-tab-upstream-of-a-remote-without-package-names-holds-the-delivery-mode-and-the-path-rules-alone) | The tab Upstream of a remote without package names holds the delivery mode and the path rules alone | Decided by the development agent on 2026-12-12 | (a) The mode and the rule list, whose add offers a path pattern alone with the pattern syntax's hint; no catalogue, no search, no requests panel, no download ahead | — |
+| [Q-UI-2013](spec/api-and-ui.md#q-ui-2013--reach-private-addresses-sits-in-upstream-details-beside-the-further-hosts) | Reach private addresses sits in Upstream details, beside the further hosts | Decided by the development agent on 2026-12-12 (GN-3) | (a) In **Upstream details**, after the further hosts, off; disabled with the sentence who sets it for a caller without `repositories:write-config` | — |
+| [Q-UI-2014](spec/api-and-ui.md#q-ui-2014--the-tab-upstream-of-a-remote-without-package-names-reads-its-mode-and-rules-from-the-capabilities-which-ask-no-upstream) | The tab Upstream of a remote without package names reads its mode and rules from the capabilities, which ask no upstream | Decided by the development agent on 2026-12-12 (GN-3) | (a) `GET …/upstream` answers such a remote with `search: none`, no levels and their reason, without asking the upstream; the mode, the rules and the queue as for any remote | — |
+| [Q-UI-2015](spec/api-and-ui.md#q-ui-2015--a-screen-knows-a-format-without-package-names-by-its-descriptors-pattern-subject-and-remote-class) | A screen knows a format without package names by its descriptor's pattern subject and remote class | Decided by the development agent on 2026-12-12 (GN-3) | (a) now; (b) is the better end and replaces it when the API's schema is next changed. | — |
 | [Q-UI-2016](spec/api-and-ui.md#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu) | A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu | Decided by the development agent on 2026-12-12 | (a) A third state `yanked` with a reason, one operation and one act beside the deprecation's, a mark **Yanked** | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 | [Q-UI-2017](spec/api-and-ui.md#q-ui-2017--a-pypi-versions-files-are-a-table-of-what-each-runs-on-the-hash-in-a-rows-details) | A PyPI version's files are a table of what each runs on, the hash in a row's details | Decided by the development agent on 2026-12-12 | (a) **Files** on the version's page: kind, the Python and the platform in words from the tags, size, upload time, **Download**; the SHA-256 in the row's details | — |
 

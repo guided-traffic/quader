@@ -41,6 +41,7 @@ sections:
       - { id: hugging-face, kind: format }
       - { id: ollama, kind: format }
       - { id: files, kind: format }
+      - { id: files-remote-and-virtual, kind: task }
 
   - id: security
     title: Security and compliance
