@@ -75,8 +75,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      served) landed on 2026-12-12; HELM-P1 (the proxy reads the document that names an artifact's address, which HELM-4's remote needs; the format contract at
      version 24) landed on 2026-12-12; HELM-3 (the local index, `.prov`, the delete and its cascade) landed on 2026-12-12; HELM-7 (a chart's
      view, its runtimes and dependencies) landed on 2026-12-12; HELM-4 (the remote) landed on 2026-12-12; HELM-5 (the presets, the shadowing check, the mirror; the hint and the search
-     built, switched on with HELM-8's sentences) landed on 2026-12-12; HELM-6 (the virtual) landed on 2026-12-12; HELM-8 (the screens and
-     the setup) and HELM-9 (the e2e set) **in work** since 2026-12-12.
+     built, switched on with HELM-8's sentences) landed on 2026-12-12; HELM-6 (the virtual) landed on 2026-12-12; HELM-9 (the e2e set
+     `helm`: `helm`, the push plugin and `helm template` against the three classes, the leg `e2e (helm)`, the nightly's `format-helm`)
+     landed on 2026-12-12; HELM-8 (the screens, the setup, the guide, the screen's upload, the remote's hint and search) landed on
+     2026-12-12: F3 is built whole. HELM-10 (from HELM-9's and HELM-8's reports: a virtual's first push over an unread remote,
+     `internal/openpgp` as shared code in the legs, Helm's logo by its terms, the signed version's "Archive size") **in work** since
+     2026-12-12.
+   - **F4 · OCI and Docker, with F5 (Helm charts as OCI artifacts):** the format `oci` is built (FULL.md F4 🟢); what FULL.md leaves
+     open (the clients BuildKit caches, ORAS and Cosign beyond referrers; WebAssembly modules; tag caps and kept tag revisions,
+     promotion, foreign layers, tag resolution by push time, labels and layer history; F5's chart artifact type and `helm push`/`helm
+     install oci://` through a virtual) is being specified and planned since 2026-12-12 (`plans/oci-plan.md`, packages `OC-…`).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -212,6 +220,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The Helm leg's and nightly set's minutes are derived** (8 for the leg, from `format-pypi`'s leg less its client images; 9 in
+  lane 2 of the nightly; the step measured 33 to 38 s and a whole leg 4 min 9 s on the builder's kind cluster, 2026-12-12): the first
+  green `e2e (helm)` and `format-helm` replace them in test-cost.md §17 and §38; the set ran on kind before HELM-9's rebase, not after
+  it, so that first run is also its check on the landed tree. `helmvirtual`'s "about 4 s" of the spec still wants a quiet measurement.
 - **The PyPI leg's and nightly set's minutes are borrowed** (9, from `format-ollama`; the step measured 79 to 83 s on the builder's kind
   cluster, `make dev-up` 4 min 36 s): the first green `e2e (pypi)` and `format-pypi` on `main` replace them in `nightlyMinutes` and
   test-cost.md §17 and §36 (the builder of PY-9, 2026-12-12).
@@ -235,6 +247,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
+- **The render screen `admin-upstream-registry-cache` recorded "GET /api/v1/system/jobs/…c0de answered 404"** (run 49022972770,
+  part 1 of 6, 2026-12-12): its walk (`registryCacheWalk`) removes the route of the fake job while `quader-job-progress` on the open page
+  still polls it, and a poll in that window reaches the server (read, not reproduced): given to UT-3 with the same pattern in the other
+  walks. In the same run the four integration shards passed under the cut of Q-ARCH-1198.
+- **Code Linting passed its 25-minute limit under the same load** (run 49022972770, 2026-12-12: golangci-lint ran 17.5 minutes,
+  `go vet` was cut at its end; the green runs of that evening took 14 to 20 minutes, test-cost.md's basis is 235 to 251 s): the release
+  of that push was skipped; the next push releases both. Overload, not code; the job's limit stays, since raising it would only hide
+  the load.
 - **Four runs of `main` at once overran the runners on the evening of 2026-12-12** (the runs of four landings started between 17:01 and 18:51 and
   the nightly set, on two thirds of the runner capacity while delta is lost): in run 49012529735 the integration shards b and c and two
   screen parts were stopped by their 45-minute limit, two parts failed (an npm publish of the seed, `web/e2e/renders/used-by.ts:62`,

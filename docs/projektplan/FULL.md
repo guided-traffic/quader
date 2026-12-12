@@ -152,16 +152,19 @@ this block (owner, 2026-11-28). The other orders follow the
 
 ### F2 · PyPI (Python)
 - 🟢 Spec page [formats/pypi.md](../spec/formats/pypi.md) (2026-12-12), the plan in [plans/pypi-plan.md](plans/pypi-plan.md)
-- 🟡 Local, remote (pypi.org), virtual; simple index (HTML and JSON) (builders in work since 2026-12-12)
-- ⚪ Clients: pip, Twine, Poetry, uv
-- ⚪ Integration tests
-- ⚪ E2E tests: install and publish with pip, Twine, Poetry and uv through local, remote and virtual repositories
+- 🟢 Local, remote (pypi.org), virtual; simple index (HTML and JSON); attestations kept and served as provenance (PEP 740), npm's
+  provenance held to its repository (built 2026-12-12; the attestation screens and guide, PY-P6, in work)
+- 🟢 Clients: pip, Twine, Poetry, uv (`TestR_PYPI_019_FourClients`)
+- 🟢 Integration tests (`pypilocal`, `pypiremote`, `pypivirtual`)
+- 🟢 E2E tests: install and publish with pip, Twine, Poetry and uv through local, remote and virtual repositories (the set `pypi`)
 
 ### F3 · Helm charts (index-based repositories)
 - 🟢 Spec page `formats/helm.md` (specified on 2026-12-12, [helm-plan.md](plans/helm-plan.md))
-- ⚪ Local, remote, virtual; merged `index.yaml`
-- ⚪ Integration tests
-- ⚪ E2E tests: `helm repo add`, `helm push`, `helm install` through local, remote and virtual repositories
+- 🟢 Local, remote, virtual; merged `index.yaml`; provenance files; the screens, the setup and the guide (built 2026-12-12; HELM-10
+  open: a virtual's first push over an unread remote)
+- 🟢 Integration tests (`helmlocal`, `helmremote`, `helmvirtual`)
+- 🟢 E2E tests: `helm repo add`, `helm cm-push`, `helm pull --verify` and `helm template` through local, remote and virtual repositories
+  (the set `helm`; `helm push` of Helm itself speaks only OCI, which is F5's, and the install is `helm template`, Q-HELM-37)
 
 ### F4 · OCI and Docker (container images)
 - 🟢 Spec page `formats/oci.md` (one format `oci` for Docker and OCI content, Q-OCI-1 and Q-OCI-2), with the contracts, schema and format of WP0
