@@ -237,6 +237,10 @@ func conformance(f *Format) formattest.Fixture {
 			{Spellings: []string{"Newtonsoft.Json", "newtonsoft.json"}},
 		},
 		// The arrival order is not the version order, so a Stored that sorts by version fails.
+		Exposure: &formattest.ExposureFixture{
+			Ranges:  []formattest.ExposureRange{{Range: "[1.0,2.0)", In: []string{"1.0", "1.9.9", "1.5.0-beta.1"}, Out: []string{"2.0", "0.9"}}},
+			Refused: []string{"", "[1.0,2.0", "1.*"},
+		},
 		View: &formattest.ViewFixture{
 			Versions:    []string{"1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"},
 			Package:     "view.sample",

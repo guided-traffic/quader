@@ -37,10 +37,13 @@ type ExposureAdapter interface {
 
 // versioning is the catalog's [catalog.Versioning] of a format whose exposure rules narrow versions: the range syntax of its exposure
 // adapter and the pre-release answer of its view adapter, so that the decision point and the screens cannot disagree on a version
-// (Q-API-433). A string the view adapter does not rank is no version of the format.
+// (Q-API-433). A string the view adapter ranks is a version; one it does not rank is a version of the format when the format's
+// [catalog.VersionCanon] takes it (an image tag that is no version, `latest`, formats/oci.md Q-OCI-331): no pre-release, in no range, so
+// only a rule's globs admit it. Every other string is no version of the format.
 type versioning struct {
-	x ExposureAdapter
-	v ViewAdapter
+	x     ExposureAdapter
+	v     ViewAdapter
+	canon catalog.VersionCanon
 }
 
 var _ catalog.Versioning = versioning{}
@@ -50,8 +53,13 @@ func (s versioning) ValidateRange(expr string) error { return s.x.ValidateRange(
 func (s versioning) InRange(version, expr string) bool { return s.x.InRange(version, expr) }
 
 func (s versioning) Prerelease(version string) (pre, ok bool) {
-	if k := s.v.SortKey(version); len(k) == 0 || k[0] != versionkey.Version {
-		return false, false
+	if k := s.v.SortKey(version); len(k) > 0 && k[0] == versionkey.Version {
+		return s.v.Prerelease(version), true
 	}
-	return s.v.Prerelease(version), true
+	if s.canon != nil {
+		if _, ok := s.canon.Canonical(version); ok {
+			return false, true
+		}
+	}
+	return false, false
 }

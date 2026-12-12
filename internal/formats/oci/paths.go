@@ -74,10 +74,11 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 		info.Kind = formats.Content
 	case dirTags:
 		info.Kind, info.Version = formats.PathMetadata, tail
-		// A tag of the referrers tag schema (`sha256-<hex of the subject>`, the tag Docker with the containerd image store asks for when
-		// the referrers API answers 404) is no version of the image: it names its subject's attachments, which follow the subject, as a
-		// manifest by digest does (R-OCI-038, Q-CUR-160). The tag's handler decides it by its subject.
-		if !ValidTag(tail) || referrersTag(tail) {
+		// An attachment tag (the referrers tag schema's `sha256-<hex of the subject>`, the tag Docker with the containerd image store asks
+		// for when the referrers API answers 404, and cosign's `.sig`, `.att` and `.sbom` after it) is no version of the image: it names
+		// its subject's attachments, which follow the subject, as a manifest by digest does (R-OCI-038, Q-CUR-160, signatures.md
+		// R-SIG-024). The tag's handler decides it by its subject, and so does the exposure of an endpoint (R-OCI-057).
+		if !ValidTag(tail) || IsAttachmentTag(tail) {
 			info.Version = ""
 		}
 	default:

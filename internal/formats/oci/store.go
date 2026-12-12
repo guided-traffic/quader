@@ -107,6 +107,10 @@ type Store interface {
 	// Holds reports whether the repository holds any live item below the image name: a tag, a manifest or a blob. A tags list of
 	// a name it holds nothing of answers 404 NAME_UNKNOWN (R-OCI-015).
 	Holds(ctx context.Context, repoID int64, name string) (bool, error)
+	// ExposureGraph reads the manifest graph of an image name that the exposure of an endpoint decides a digest over (R-OCI-057): the
+	// recorded manifests with their subjects, the references they name, and the tags with the digest each holds (a remote repository's
+	// stored tag documents with remote, a local one's tag items otherwise). Each read stops at limit rows and says so (H-3341).
+	ExposureGraph(ctx context.Context, repoID int64, name string, remote bool, limit int) (rows.Graph, error)
 	// CatalogNames lists the image names of the repository that hold a manifest, in byte order after the cursor name, at most
 	// limit: the page of one repository that the catalog of the registry root merges (R-OCI-017).
 	CatalogNames(ctx context.Context, repoID int64, after string, limit int) ([]string, error)

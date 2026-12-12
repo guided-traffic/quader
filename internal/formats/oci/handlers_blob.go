@@ -1,6 +1,7 @@
 package oci
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 
@@ -33,6 +34,9 @@ func (f *Format) handleBlobGet(ctx context.Context, rq *formats.Request, w http.
 	path := BlobPath(name, digest)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
+	}
+	if hidden, err := hiddenDigest(ctx, rq, name, digest); err != nil || hidden {
+		return cmp.Or(err, errBlobUnknown())
 	}
 	return serveStored(ctx, rq, w, path, blobContentType, errBlobUnknown)
 }

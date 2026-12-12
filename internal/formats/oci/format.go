@@ -67,14 +67,15 @@ const MaxDocumentBytes = MaxManifestBytes
 // Format implements formats.Format for OCI.
 type Format struct {
 	formats.Base
-	routes []formats.Route
+	routes   []formats.Route
+	exposure *exposure
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{}
+	f := &Format{exposure: newExposure()}
 	f.routes = f.buildRoutes()
 	return f
 }

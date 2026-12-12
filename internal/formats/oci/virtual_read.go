@@ -212,8 +212,8 @@ func (f *Format) virtualManifestGet(ctx context.Context, rq *formats.Request, w 
 		return errManifestUnknown()
 	}
 	path := TagPath(name, ref)
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Version: ref, Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
-		return err
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Version: tagVersion(ref), Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return unexposedTag(ctx, rq, name, tagVersion(ref), err)
 	}
 	locals, remotes, plan, err := f.members(ctx, rq, path)
 	if err != nil {
@@ -305,6 +305,9 @@ func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.R
 	if !allowed[0] {
 		return l.unknown()
 	}
+	if hidden, err := hiddenDigest(ctx, mrq, remoteName(mrq, client), digest); err != nil || hidden {
+		return cmp.Or(err, l.unknown())
+	}
 	it, ok, err := mrq.Host.Remote().Cached(ctx, mrq, formats.Path{Path: l.pathOf(remoteName(mrq, client), digest)})
 	if err != nil {
 		return err
@@ -351,6 +354,9 @@ func (f *Format) localMemberTags(ctx context.Context, st Store, mrq *formats.Req
 		}
 		allowed, err := mrq.Host.PathsAllowed(ctx, mrq, formats.ActionRead, paths)
 		if err != nil {
+			return out, err
+		}
+		if err := exposedMask(ctx, mrq, name, page.Tags, allowed); err != nil {
 			return out, err
 		}
 		for i, t := range page.Tags {
@@ -570,6 +576,13 @@ type unionDesc struct {
 // the member's listing decision, and whether a member has more or cut its page.
 func localReferrers(ctx context.Context, st Store, locals []vmember, name string, subject [32]byte, artifactType string, after *[32]byte) (union []unionDesc, more, cut bool, err error) {
 	for _, m := range locals {
+		// A subject the endpoint does not expose in the member has no referrer there (R-OCI-057).
+		if hidden, err := hiddenDigest(ctx, m.rq, name, digestText(subject)); err != nil || hidden {
+			if err != nil {
+				return nil, false, false, err
+			}
+			continue
+		}
 		pg, err := readReferrers(ctx, st, m.rq.RepoRef().ID, name, subject, artifactType, after, func(ms []rows.Manifest) ([]bool, error) {
 			paths := make([]string, len(ms))
 			for i, x := range ms {

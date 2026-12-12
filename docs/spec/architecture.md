@@ -3717,6 +3717,14 @@ Check 28 is specified with the download ahead, the mirror pass and the probes ([
     version the format cannot tell (an OCI manifest by digest). Every declared probe of the class remote is sent, or
     `Fixture.UnsentProbes` says why not. In process, bytes, milliseconds.
 
+Check 29 is specified with the exposure adapters ([endpoints.md](endpoints.md) R-EP-012, R-EP-018, built in `checks_exposure.go`):
+
+29. Exposure rules, for a format whose exposure adapter narrows versions, over `Fixture.Exposure`: `ValidateRange` accepts each range of
+    the fixture and refuses each refused text; `InRange` places each version of a range inside or outside it as the fixture says and admits
+    nothing by a refused text; every version a range admits is a version to the catalog's versioning (`Prerelease` answers ok), which the
+    decision point asks before a rule's range. A format whose adapter narrows no versions passes with no fixture and fails with one. In
+    process, bytes, microseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -3725,7 +3733,7 @@ virtual adapter that merges a path of the format's (its `Strategy` answers `Merg
 answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
-`ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`. Checks 2 and 18 are never
+`ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`. Checks 2, 18 and 29 are never
 skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.
@@ -3793,6 +3801,9 @@ Acceptance criteria:
   version, or whose GET of a file hands the host a probe fails kit check 28 and no other check; an `UnsentProbes` entry for a request
   the format does not declare as a probe, a `Probes` request that matches no route and a `Download` request the plans did not store fail
   it (`TestR_CUR_011_KitCheck28`).
+- An exposure adapter whose `InRange` ignores the range, whose `ValidateRange` accepts every text, or whose range admits what the
+  catalog's versioning calls no version fails kit check 29, and so does a fixture missing for an adapter that narrows versions or given for a
+  format without one (`TestR_EP_018_KitCheck29`).
 
 ## Request paths
 

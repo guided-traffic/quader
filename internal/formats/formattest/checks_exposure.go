@@ -1,0 +1,77 @@
+package formattest
+
+import (
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// CheckExposure is check 29 (endpoints.md R-EP-012, R-EP-018): a format whose exposure adapter narrows versions accepts every range of
+// the fixture and refuses every refused text (ValidateRange), places each version of a range inside or outside it as the fixture says
+// (InRange), admits nothing by a refused text, and every version a range admits is a version of the format to the catalog's versioning,
+// whose pre-release answer the decision point asks: a version it calls none would be refused by every rule whatever its range says. A
+// format whose adapter narrows no versions gives no fixture. In process, bytes, microseconds.
+const CheckExposure Check = 29
+
+// ExposureFixture is the fixture of check 29: ranges of the format's syntax with versions inside and outside each, and texts the
+// syntax refuses.
+type ExposureFixture struct {
+	Ranges []ExposureRange
+	// Refused are texts ValidateRange refuses.
+	Refused []string
+}
+
+// ExposureRange is one range of check 29 and versions of the format inside and outside it.
+type ExposureRange struct {
+	Range   string
+	In, Out []string
+}
+
+// exposure is check 29.
+func (r *run) exposure() {
+	x := r.f.Exposure()
+	narrows := x != nil && x.Dimensions().Versions
+	fx := r.fx.Exposure
+	switch {
+	case !narrows && fx != nil:
+		r.failf("the fixture has an exposure fixture and the format's exposure adapter narrows no versions: drop it, or declare Versions")
+		return
+	case !narrows:
+		return
+	case fx == nil || len(fx.Ranges) == 0 || len(fx.Refused) == 0:
+		r.failf("the format's exposure rules narrow versions and the fixture names no ranges with versions and no refused texts (Fixture.Exposure)")
+		return
+	}
+	versioning := formats.CatalogEntry(r.f).Exposure.Versioning
+	for _, c := range fx.Ranges {
+		if err := x.ValidateRange(c.Range); err != nil {
+			r.failf("ValidateRange(%q) refuses a range of the fixture: %v", c.Range, err)
+		}
+		if len(c.In) == 0 || len(c.Out) == 0 {
+			r.failf("the range %q names no version inside it or none outside it", c.Range)
+		}
+		for _, v := range c.In {
+			if !x.InRange(v, c.Range) {
+				r.failf("InRange(%q, %q) is false; the fixture places the version inside the range", v, c.Range)
+			}
+			if versioning != nil {
+				if _, ok := versioning.Prerelease(v); !ok {
+					r.failf("the range %q admits %q, which the catalog's versioning calls no version of the format: the decision point refuses it whatever a rule says", c.Range, v)
+				}
+			}
+			for _, bad := range fx.Refused {
+				if x.InRange(v, bad) {
+					r.failf("InRange(%q, %q) is true for a text ValidateRange refuses; a range that does not parse admits nothing", v, bad)
+				}
+			}
+		}
+		for _, v := range c.Out {
+			if x.InRange(v, c.Range) {
+				r.failf("InRange(%q, %q) is true; the fixture places the version outside the range", v, c.Range)
+			}
+		}
+	}
+	for _, bad := range fx.Refused {
+		if x.ValidateRange(bad) == nil {
+			r.failf("ValidateRange(%q) accepts a text the fixture says the format's syntax refuses", bad)
+		}
+	}
+}

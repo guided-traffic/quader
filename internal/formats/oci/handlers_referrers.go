@@ -86,15 +86,24 @@ func (f *Format) handleReferrers(ctx context.Context, rq *formats.Request, w htt
 	if err != nil {
 		return err
 	}
-	pg, err := readReferrers(ctx, st, rq.RepoRef().ID, name, subject, artifactType, after, func(ms []rows.Manifest) ([]bool, error) {
-		paths := make([]string, len(ms))
-		for i, m := range ms {
-			paths[i] = ManifestPath(name, digestText(m.Digest))
-		}
-		return rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
-	})
+	// A subject the endpoint does not expose has no referrer there, as one the repository does not hold (R-OCI-057); the referrers of
+	// one it exposes are exposed with it.
+	hidden, err := hiddenDigest(ctx, rq, name, digestText(subject))
 	if err != nil {
 		return err
+	}
+	pg := referrersPage{descs: []referrerDescriptor{}}
+	if !hidden {
+		pg, err = readReferrers(ctx, st, rq.RepoRef().ID, name, subject, artifactType, after, func(ms []rows.Manifest) ([]bool, error) {
+			paths := make([]string, len(ms))
+			for i, m := range ms {
+				paths[i] = ManifestPath(name, digestText(m.Digest))
+			}
+			return rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
+		})
+		if err != nil {
+			return err
+		}
 	}
 	doc := referrersIndex{SchemaVersion: 2, MediaType: mediaTypeImageIndex, Manifests: pg.descs}
 	h := w.Header()

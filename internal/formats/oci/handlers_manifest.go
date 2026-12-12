@@ -2,6 +2,7 @@ package oci
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -153,15 +154,18 @@ func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w h
 		if !ValidTag(ref) {
 			return errManifestUnknown()
 		}
-		version = ref
+		version = tagVersion(ref)
 		path = TagPath(name, ref)
 	}
 	// The coordinate is the item the request reads: the path decides the grants and the repository's patterns that are scoped by path
-	// (R-AUTHZ-005), the name the grants scoped by package. A pull by digest names no version: the exposure rules that narrow by
-	// tag do not apply to it, and the format has no exposure adapter yet (Deferred).
+	// (R-AUTHZ-005), the name the grants scoped by package. A pull by digest and an attachment tag name no version: the exposure of an
+	// endpoint decides them by what its exposed tags reach (R-OCI-057), and one that none reaches answers as what does not exist.
 	target := formats.Target{Package: name, Version: version, Path: path, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-		return err
+		return unexposedTag(ctx, rq, name, version, err)
+	}
+	if hidden, err := hiddenReference(ctx, rq, name, ref); err != nil || hidden {
+		return cmp.Or(err, errManifestUnknown())
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
 	if err != nil {

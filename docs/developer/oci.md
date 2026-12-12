@@ -71,6 +71,7 @@ names what is missing.
 | [../formatdata/oci](../../internal/formatdata/oci/store.go), further files | `store_lists.go`: tags, referrers, holds, catalog names, the reads of the removal hook and the deletion event; `store_removal.go`: `RemoveManifest` (with the manifest's row of `signature_fetches`, Q-SIG-106), `ReferencedBy` and `SharedBlob`; `store_signatures.go`: `TagTargets` and `EnqueueSignatureFetch`; `store_sweep.go`: the sweep's statements; `withheld.go`: the replica's set of image names with a mark (`NameWithheld`, `BlobServed`); `sweep.go`: the job `oci-sweep`; `untagged.go`, `sweep_untagged.go`: its manifest phase; `store_settings.go`: the installation's retention of untagged manifests; `store_leftovers.go`: what an examination alone fetched; `journal_replay.go`: the replay handler; `reinstate.go`: the administrator's command |
 | [oci_lists.sql](../../internal/meta/postgres/queries/oci_lists.sql) | The statements of the lists, the cascade, the sweep and the replay (sqlc) |
 | [admin_oci.go](../../cmd/quader/admin_oci.go) | `quader admin oci reinstate <projectKey>/<repoKey> <name>@<digest>` |
+| [exposure.go](../../internal/formats/oci/exposure.go), [../formatdata/oci/exposed.go](../../internal/formatdata/oci/exposed.go), [oci_exposure.sql](../../internal/meta/postgres/queries/oci_exposure.sql) | The exposure adapter and what an endpoint with rules exposes of a name; see [exposure rules](#exposure-rules-r-oci-057) |
 
 ## The contract additions
 
@@ -954,6 +955,35 @@ version's page (`formats.ViewFacts`). The members `configs` and `labeled` are co
 `ContentPaths`): `Service.Version` drops them unless `authz.PathReader.MayReadPath` allows the read of every config blob's path. The
 security view is [oci-image-facts.md](../security/oci-image-facts.md).
 
+## Exposure rules (R-OCI-057)
+
+A tag is a version: the decision point decides it by the rules' globs, the adapter's range (`parseRange`, `InRange` over
+[tagorder](../../internal/formats/oci/tagorder/tagorder.go)) and the pre-release; a tag that is no version (`latest`) passes the
+pre-release stage through the catalog's `VersionCanon` (Q-OCI-331) and is matched by globs alone. Everything that names no version is
+decided by reach:
+
+| What | Decided by |
+|---|---|
+| Tag that is a version (`1.0`, `latest`) | `Host.Authorize`; a refusal of the tag alone in an exposed name becomes `MANIFEST_UNKNOWN` (`unexposedTag`) |
+| Manifest by digest, blob, referrer | `hiddenDigest`: in the reach of the name? |
+| Attachment tag (`sha256-<hex>`, `.sig`, `.att`, `.sbom`) | `Classify` gives no version; `hiddenTag`: its subject reached? |
+| Tags list, referrers list | `exposedMask` after `PathsAllowed`; a hidden subject lists no referrer |
+| Catalog | the core's catalog, names a rule admits (Q-OCI-332) |
+
+```mermaid
+flowchart LR
+  RQ["request on an endpoint with rules"] --> RI["reachIn"]
+  RI -->|"key: repo, name, rev_seq, addressed repo, endpoint, fingerprint"| RC{"rendition cache"}
+  RC -->|miss| EG["Store.ExposureGraph<br/>3 reads, 100,000 rows each"] --> RO["reachOf: BFS from the exposed tags"] --> RC
+  RC -->|hit| HAS["reach.has(digest)"]
+```
+
+`reachOf` walks from the tags the view admits along the references (children, configs, layers), the referrers by subject and the
+attachment tags by subject; the result is a sorted list of digests with a flag for a cut read. A member of a virtual repository is asked
+with the virtual repository's rules (the variant names the addressed repository). The bound and its measurement are H-3341; a remote's
+referrer not stored yet is H-3371. Tests: `TestR_OCI_057_*` (unit), kit check 29, `TestProtocol/R-OCI-057_…` (integration,
+[exposure_test.go](../../test/integration/oci/exposure_test.go), the endpoint `customers` of `proto_env_test.go`).
+
 ## What is built and what is not
 
 Built: the contract additions and their production host; the three migrations, the key grammar of every format and the configuration
@@ -967,8 +997,7 @@ discovery through a virtual one), the counting stub registry, and the end-to-end
 (`docker`, `podman`, Buildx, Kubernetes with an image pull secret, the Docker Engine mirror on a bound host, the drain during a push;
 [e2e.md](e2e.md#the-oci-tests)).
 
-Not built: an exposure adapter
-of the format (an endpoint with exposure rules serves no container images, Q-OCI-23). The
+Built since OC-6: the exposure rules ([above](#exposure-rules-r-oci-057)). The
 redirect of a blob download to a signed link of the object store is built at the core's serve point ([download-links.md](download-links.md)).
 
 ## What this page does not cover

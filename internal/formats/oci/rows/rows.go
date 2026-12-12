@@ -157,3 +157,34 @@ type Tombstone struct {
 	// DeletedBy is the principal id behind the journaled deletion, "" for none (a retention run).
 	DeletedBy string
 }
+
+// Graph is the manifest graph of one image name in one repository as the exposure of an endpoint reads it (formats/oci.md R-OCI-057):
+// what an exposed tag reaches is decided over it. Each list holds at most the store's bound of rows; Cut says a list was cut there.
+type Graph struct {
+	// Manifests are the recorded manifests of the name with their subject (a referrer's), nil for none.
+	Manifests []GraphManifest
+	// Edges are the references the manifests name: an index's children (KindManifest), an image's config and layers (KindBlob).
+	Edges []GraphEdge
+	// Tags are the tags of the name with the digest of the manifest each holds: a local repository's tag items, a remote's stored tag
+	// documents; attachment tags included.
+	Tags []GraphTag
+	Cut  bool
+}
+
+// GraphManifest is a manifest of a Graph.
+type GraphManifest struct {
+	Digest  [32]byte
+	Subject *[32]byte
+}
+
+// GraphEdge is a reference of a Graph: From names To, of kind KindManifest or KindBlob.
+type GraphEdge struct {
+	From, To [32]byte
+	Kind     string
+}
+
+// GraphTag is a tag of a Graph.
+type GraphTag struct {
+	Tag    string
+	Digest [32]byte
+}

@@ -14856,10 +14856,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-161 questions on [spec/formats/oci.md](spec/formats/oci.md).
+163 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 161 questions</summary>
+<summary>Q-OCI: 163 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15024,6 +15024,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-326](spec/formats/oci.md#q-oci-326--wkg-signs-in-through-its-two-variables) | wkg signs in through its two variables | Decided by the development agent on 2026-12-12 | (a) `export WKG_OCI_USERNAME=quader` and `WKG_OCI_PASSWORD="${QUADER_TOKEN}"`; without a credential `read -rs` | — |
 | [Q-OCI-327](spec/formats/oci.md#q-oci-327--a-component-is-told-by-its-world-and-interfaces-not-by-os) | A component is told by its world and interfaces, not by os | Decided by the development agent on 2026-12-12 | (a) A component when its config names a target world, an export or an import | — |
 | [Q-OCI-328](spec/formats/oci.md#q-oci-328--a-growing-moves-commit-replaces-only-the-content-it-was-decided-for) | A growing move's commit replaces only the content it was decided for | Decided by the development agent on 2026-12-12 in building package OC-2 | (a), recorded as [ADR-455](#adr-455--a-commit-names-the-one-content-it-may-replace). | [ADR-455](#adr-455--a-commit-names-the-one-content-it-may-replace) |
+| [Q-OCI-331](spec/formats/oci.md#q-oci-331--a-tag-that-is-no-version-is-matched-by-globs-alone) | A tag that is no version is matched by globs alone | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The catalog's versioning calls a string its view adapter does not rank a version without pre-release when the format's `VersionCanon` takes it; it lies in no range | — |
+| [Q-OCI-332](spec/formats/oci.md#q-oci-332--the-catalog-names-the-names-a-rule-admits) | The catalog names the names a rule admits | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The names a rule admits by `packages` | — |
 
 </details>
 

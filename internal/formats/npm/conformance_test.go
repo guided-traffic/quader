@@ -276,6 +276,10 @@ func conformance(t *testing.T) formattest.Fixture {
 			{Spellings: []string{"lodash"}}, {Spellings: []string{"@acme/ui"}}, {Spellings: []string{"JSONStream"}},
 		},
 		// The arrival order is not the SemVer order, so a Stored that sorts by version fails.
+		Exposure: &formattest.ExposureFixture{
+			Ranges:  []formattest.ExposureRange{{Range: ">=1.0.0 <2.0.0", In: []string{"1.0.0", "1.9.9", "1.5.0-beta.1"}, Out: []string{"2.0.0", "0.9.9"}}},
+			Refused: []string{">=1.0.0 <", "one point oh"},
+		},
 		View: &formattest.ViewFixture{
 			Versions:    []string{"1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"},
 			Package:     "view-sample",

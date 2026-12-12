@@ -196,6 +196,13 @@ func conformance() formattest.Fixture {
 		// The virtual handlers decide a tags list for the caller in every member and answer a manifest from the first member that
 		// holds it; none asks the core's merged document (Q-OCI-160).
 		NoLocalDocument: "the virtual handlers never ask Resolver.Metadata, so the merged-metadata cache keeps no OCI document (Q-OCI-160)",
+		Exposure: &formattest.ExposureFixture{
+			Ranges: []formattest.ExposureRange{
+				{Range: ">=1.0 <2", In: []string{"1.0", "v1.5", "1.9.9-alpine", "1.5-rc1"}, Out: []string{"2.0", "0.9", "latest"}},
+				{Range: "=1.0", In: []string{"1.0"}, Out: []string{"1.00", "v1.0"}},
+			},
+			Refused: []string{"", "1.0", ">=latest", ">=1.0  <2", "~1.0"},
+		},
 		View: &formattest.ViewFixture{
 			// A variant (1.0-alpine) is no pre-release, a tag whose suffix is a pre-release marker is (Q-OCI-270).
 			Versions: []string{"1.0", "1.0-alpine", "2.0-rc.1", "2.0", "3.0"}, Package: "app", Prereleases: []string{"2.0-rc.1"},

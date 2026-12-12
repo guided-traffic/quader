@@ -1,6 +1,7 @@
 package oci
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -158,6 +159,9 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 		if err := gateRemote(ctx, rq, formats.Target{Package: name, Path: path, Actions: read}, delivered); err != nil {
 			return err
 		}
+		if hidden, err := hiddenDigest(ctx, rq, name, ref); err != nil || hidden {
+			return cmp.Or(err, errManifestUnknown())
+		}
 		if sum, ok := manifest.ParseDigest(ref); ok {
 			if err := refuseBlockedImage(ctx, rq, name, sum); err != nil {
 				return err
@@ -181,8 +185,11 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 		subject := "sha256:" + strings.TrimPrefix(ref, "sha256-")
 		delivered = func() error { return manifestUndelivered(ctx, rq, name, subject, rules.KindDocument) }
 	}
-	if err := gateRemote(ctx, rq, formats.Target{Package: name, Version: ref, Path: path, Actions: read}, delivered); err != nil {
-		return err
+	if err := gateRemote(ctx, rq, formats.Target{Package: name, Version: tagVersion(ref), Path: path, Actions: read}, delivered); err != nil {
+		return unexposedTag(ctx, rq, name, tagVersion(ref), err)
+	}
+	if hidden, err := hiddenTag(ctx, rq, name, ref); err != nil || hidden {
+		return cmp.Or(err, errManifestUnknown())
 	}
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: path}, "")
 	if err != nil {
@@ -313,6 +320,9 @@ func (f *Format) remoteBlobGet(ctx context.Context, rq *formats.Request, w http.
 	delivered := func() error { return formats.Undelivered(rq, name, "", rules.KindArtifact) }
 	if err := gateRemote(ctx, rq, target, delivered); err != nil {
 		return err
+	}
+	if hidden, err := hiddenDigest(ctx, rq, name, digest); err != nil || hidden {
+		return cmp.Or(err, errBlobUnknown())
 	}
 	vw := validatorWriter{ResponseWriter: w, digest: digest, contentType: blobContentType}
 	if err := rq.Host.Remote().Artifact(ctx, storedValidators(rq), formats.Path{Path: path}, formats.Digests{}, vw); err != nil {
@@ -572,7 +582,7 @@ func readableMask(ctx context.Context, rq *formats.Request, name string, tags []
 		return nil, err
 	}
 	deliveredMask(rq, remoteName(rq, name), tags, out)
-	return out, nil
+	return out, exposedMask(ctx, rq, remoteName(rq, name), tags, out)
 }
 
 // readable decides the read of one entry per element with one listing-form check, on the paths of the image's canonical spelling
@@ -626,6 +636,10 @@ func (f *Format) remoteReferrers(ctx context.Context, rq *formats.Request, w htt
 // of); each descriptor is decided here, on its own path in the canonical spelling of the name.
 func (f *Format) remoteReferrerList(ctx context.Context, rq *formats.Request, client, dgst, artifactType string) ([]json.RawMessage, error) {
 	name := remoteName(rq, client)
+	// A subject the endpoint does not expose has no referrer there (R-OCI-057): the upstream is not asked.
+	if hidden, err := hiddenDigest(ctx, rq, name, dgst); err != nil || hidden {
+		return []json.RawMessage{}, err
+	}
 	params := url.Values{}
 	if artifactType != "" {
 		params.Set("artifactType", artifactType)

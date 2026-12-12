@@ -106,6 +106,10 @@ The credential goes to the upstream origin and to `extraHosts` entries with `sen
 
 ## What this does not cover
 
+- [H-3371](../spec/formats/oci.md#h-3371--a-remotes-referrer-is-not-exposed-until-it-is-stored): on an endpoint with exposure rules, a
+  referrer the remote has not stored is not exposed until it is stored, and a tag refreshed without a new revision of its name is decided
+  with the set computed before; both expose less, never more.
+
 ### H-666 · A cut tags list is assumed to be in byte order
 
 A window beyond the stored part of a tags list the upstream cut is passed through, and a window inside it is answered from the stored document, which

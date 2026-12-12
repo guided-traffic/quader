@@ -26,9 +26,11 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   move decided against content another push has replaced meanwhile is refused and decided again.
 - A registry token is a ceiling only: each request is decided again by the decision point, which audits the write decisions
   (`authz.write.allowed` with `deploy` or `overwrite`, R-OCI-034).
-- A pull by digest names no tag, so a rule that narrows by version does not see it; the format has no exposure adapter, so an endpoint
-  with exposure rules does not serve it ([H-642](../spec/formats/oci.md#h-642--a-pull-by-digest-names-no-version-so-the-exposure-rules-that-narrow-by-tag-would-not-apply-to-it),
-  linked from [oci-content.md](oci-content.md)).
+- On an endpoint with exposure rules (R-OCI-057, [exposure.go](../../internal/formats/oci/exposure.go)) the decision point decides a tag
+  that is a version by the rules; a pull by digest, a blob, a referrer and an attachment tag name no version and are served only when an
+  exposed tag of the name reaches them in the repository that serves them (`hiddenReference`, `hiddenDigest`), else answered 404 as what
+  does not exist. The tags list, the referrers and the catalog drop what is not exposed. The set is computed from the name's rows, kept per
+  name revision and exposure fingerprint, and bounded, so a name beyond the bound exposes less, never more.
 
 ## The order of the checks of a push
 
@@ -112,6 +114,9 @@ repository adds are [oci-remote.md](oci-remote.md) and [oci-virtual.md](oci-virt
   push by digest claims an unclaimed name for a holder of `deploy` that never pushes a tag.
 - [H-604](../spec/formats/oci.md#h-604--the-shadowing-check-is-asked-once-per-push-until-the-name-has-a-tag): each child push of a fresh
   multi-platform image asks the shadowing check again until the first tag exists.
+- [H-3341](../spec/formats/oci.md#h-3341--the-exposure-of-a-digest-is-computed-over-a-bounded-part-of-a-names-references): on an endpoint
+  with rules, a digest beyond the first 100,000 rows of a name is not exposed. H-642 (a pull by digest escaped the rules that narrow by tag)
+  is closed by R-OCI-057.
 
 This page does not cover the uploads that put the blobs a manifest names ([oci-uploads.md](oci-uploads.md)), the removal and the sweep
 ([oci-content.md](oci-content.md)), or the fill of a remote and the resolution of a virtual repository, which serve manifests from other

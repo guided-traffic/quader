@@ -1668,7 +1668,8 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-OCI-053 (kind), R-OCI-054 | `TestR_OCI_053_…` and `TestR_OCI_054_…` of `internal/formats/oci` and its `manifest`: both cache forms no image and never the latest, Buildx's and `wkg`'s snippets, the recorded `wkg` configs and manifests (`testdata/wasm`); web unit `clients.spec.ts`, `version-command.spec.ts`, `wasm-facts.spec.ts` | `TestR_OCI_053_ABuildCacheIsNeverTheLatestOfItsImage` (area `oci`, about 1 s); for `wkg` none: its recording showed nothing the area does not (R-OCI-054) | — | — |
 | R-OCI-055 | `TestR_OCI_055_…` of `internal/formats/oci` and its `manifest`: a growing move with `deploy`, decided again after a race, `Extends` | `TestProtocol`: a second signature with `deploy`; `files`: the item store refuses content the commit did not name | — | — |
 | R-OCI-060 (Helm's case) | the readers of `internal/formats/chartarchive` | — | — | `oci`: `TestOCI_R_OCI_060_…`, login, two pushes, `install --verify` without `--version` through a virtual repository, about 2 s |
-| R-OCI-057, R-OCI-058, R-OCI-060's screens (not built) | the exposure range and walk; a tag's earlier images; a chart's images and provenance | the area `oci`, about 8 s in all | — | — |
+| R-OCI-057 | `TestR_OCI_057_…` of `internal/formats/oci`: the range grammar, `InRange` and `Prerelease`, the reach of a fixture graph; the kit's check 29 | `TestProtocol`: an endpoint's range over `app:1.0` and `app:2.0`, a referrer, the catalog, a push refused | — | — |
+| R-OCI-058, R-OCI-060's screens (not built) | a tag's earlier images; a chart's images and provenance | the area `oci`, about 4 s in all | — | — |
 
 ## Catalog coverage
 
@@ -1785,7 +1786,7 @@ R-ARCH-009 by `TestR_ARCH_008_TheWrittenContractEqualsTheCode`):
 | [api-and-ui.md](../api-and-ui.md) | R-API-036: the reserved `images/promote` route is R-STOR-119's copy of a version (made on 2026-12-12) | Q-STOR-740 |
 | [architecture.md](../architecture.md) | Q-ARCH-1210: Helm's image and provenance readers move into the leaf `internal/formats/chartarchive` (OC-P1) | Q-OCI-320 |
 | [signatures.md](../signatures.md) | R-SIG-002: the OCI row names a chart's provenance layer (made on 2026-12-12; built by OC-4) | Q-SIG-470 |
-| [endpoints.md](../endpoints.md) | R-EP-018: OCI implements the exposure adapter (made by OC-6) | Q-OCI-319 |
+| [endpoints.md](../endpoints.md) | R-EP-018: OCI implements the exposure adapter (made and built by OC-6) | Q-OCI-319 |
 
 ## Curation of a remote
 
@@ -2275,7 +2276,7 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 | `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind `wasm` with its facts, `wkg` and `oras` (OC-3) | R-OCI-054 |
 | `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind `wasm`, no facts (OC-3) | R-OCI-054 |
 | Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Not required to be stored, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
-| Endpoints with exposure rules | — | Not served: no exposure adapter (Q-OCI-23, H-642) | R-OCI-057 |
+| Endpoints with exposure rules | — | Served: tags by globs and a range over the tag order, digests by what an exposed tag reaches (Q-OCI-319) | R-OCI-057 |
 | A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; no screen names it | R-OCI-058 |
 | Promotion | — | Client-side only, through a mount (R-OCI-012); the guide's part "Promote an image" names the two copies (OC-3) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
 | Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042); the provenance not read; no image list; login, push and `install --verify` through a virtual repository in the set `oci` | R-OCI-060 |
@@ -2460,29 +2461,50 @@ URL names records no request. The plan and the probe of a remote leave the forei
 ### R-OCI-057 · The exposure rules of the format
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package OC-6). Closes H-642 and supersedes Q-OCI-23's statement about exposure rules when built
+Status: **Built** (OC-6, 2026-12-13): [exposure.go](../../../internal/formats/oci/exposure.go), the graph read
+[exposed.go](../../../internal/formatdata/oci/exposed.go). Closes H-642 and supersedes Q-OCI-23's statement about exposure rules
 ([Q-OCI-319](#q-oci-319--exposure-the-tags-are-the-versions-a-digest-is-exposed-by-what-reaches-it)).
 
 | Dimension ([endpoints.md](../endpoints.md) R-EP-012) | For OCI |
 |---|---|
 | `packages` | image names |
 | `paths` | the image name is the package's path; a pattern inside a name (`app/_manifests/*`) is refused 422 `invalid_pattern` |
-| `versions` | globs over tags; `range`: comparators `>`, `>=`, `<`, `<=`, `=` with versions of the tag order, joined by spaces (`>=1.25 <1.27`); a tag that is no version (`latest`) is matched by globs only |
+| `versions` | globs over tags; `range`: comparators `>`, `>=`, `<`, `<=`, `=` with versions of the tag order, joined by single spaces (`>=1.25 <1.27`), at most 256 bytes; a tag that is no version (`latest`) lies in no range and is no pre-release, so only globs match it ([Q-OCI-331](#q-oci-331--a-tag-that-is-no-version-is-matched-by-globs-alone)) |
 | `prereleases` | the tag order's pre-release (Q-OCI-270) |
 | `distTags` | not offered: a tag is a version |
 
+- **A tag** that is a version is decided by the decision point. An attachment tag (`sha256-<hex>`, `.sig`, `.att`, `.sbom`) names no
+  version (`Classify`) and follows its subject, as a digest does.
 - **A digest** (a manifest by digest, a blob, a referrer) is exposed when an exposed tag reaches it in the repository that serves it: the
   tag's manifest, an index's children, their configs and layers, the referrers of a reached manifest, the attachment tags of a reached digest.
-  The set is computed from the reference rows (`nameGraph` of [untagged.go](../../../internal/formatdata/oci/untagged.go)) once per name,
-  package revision and exposure fingerprint and kept as a rendition; it is bounded (H-3341). A remote's digest counts once the manifest of an
-  exposed tag that names it is stored.
-- **Filtered**: the tags list, the referrers list, the catalog (names with an exposed tag) and the package screens. What is not exposed answers
-  404 as what does not exist (`MANIFEST_UNKNOWN`, `BLOB_UNKNOWN`, R-EP-013); a write answers 403 `DENIED` (`endpoint_read_only`).
+  The set is computed from the name's manifest, reference and tag rows once per name, package revision and exposure fingerprint, and kept as
+  a rendition (`reachIn`); each of the three reads stops at 100,000 rows (H-3341). A target a stored manifest names counts whether it is
+  stored or not, so a remote fetches a reached layer; a remote's referrer counts once it is stored (H-3371).
+- **Filtered**: the tags list, the referrers list (a subject that is not exposed lists none), the catalog (names a rule admits,
+  [Q-OCI-332](#q-oci-332--the-catalog-names-the-names-a-rule-admits)) and the package screens (their read scope decides each tag as a
+  version). A virtual repository filters each member's part with its own rules.
+- **Answers.** What is not exposed answers 404 as what does not exist: `MANIFEST_UNKNOWN`, `BLOB_UNKNOWN` (R-EP-013). A tag the rules
+  refuse in a name they expose answers `MANIFEST_UNKNOWN` to a caller who reads the name's manifests (`unexposedTag`); every other refusal
+  stays the decision point's, so a repository the caller cannot read answers as on every endpoint. A write answers 403 `DENIED`
+  (`endpoint_read_only`).
+
+```mermaid
+flowchart LR
+  T1["tag 1.0<br/>in the range"] --> IX["index"]
+  IX --> P1["platform manifests"] --> B1["configs, layers"]
+  RF["referrer"] -- subject --> IX
+  SG["sha256-…sig"] -- subject --> IX
+  T2["tag 2.0<br/>outside"] --> M2["manifest, layers:<br/>404 on this endpoint"]
+```
 
 Acceptance criteria: unit (`internal/formats/oci`, milliseconds): the range grammar, `InRange` and `Prerelease` over a table of tags; the
-exposed set of a fixture graph (an index of two platforms, a referrer, a `.sig` tag). The kit's exposure check. Integration (area `oci`, about
-4 s): an endpoint whose rule on `docker-local` sets `versions.range` `>=1.0 <2`, with `app:1.0`, `app:2.0` and a signature of `1.0`: the tags
-list names `1.0`; `2.0`'s manifest by digest answers 404; `1.0`'s referrer is listed; `_catalog` names `app`; a push answers 403.
+exposed set of a fixture graph (an index of two platforms, a referrer, a `.sig` tag) and its rendition
+(`TestR_OCI_057_RangeGrammar`, `TestR_OCI_057_InRangeAndPrerelease`, `TestR_OCI_057_ReachOfAFixtureGraph`). The kit's exposure check
+([architecture.md](../architecture.md) R-ARCH-010 check 29) over OCI's fixture. Integration (area `oci`, under a second): an endpoint whose
+rule on `oci-local` sets `versions.range` `>=1.0 <2`, with `expo/app:1.0`, `2.0`, a referrer of `1.0` and a `.sig` tag of `2.0`: the tags
+list names `1.0` alone; `2.0` by tag and by digest, its `.sig` tag and its layer answer 404 `MANIFEST_UNKNOWN` and `BLOB_UNKNOWN`; `1.0`,
+its layer and its referrer answer 200 and the referrer is listed, `2.0`'s referrers list is empty; `_catalog` names `expo/app`; a push answers
+403 `DENIED`; the default endpoint serves `2.0` (`TestProtocol/R-OCI-057_…`).
 
 ### R-OCI-058 · The earlier images of a tag
 Priority: **P1** · Covers: PKG-DOCKER-029
@@ -2622,7 +2644,7 @@ Acceptance criteria:
 | PKG-DOCKER-030 | P2 | Download statistics shared across the tags of a digest. |
 | PKG-DOCKER-045 (Kaniko, OpenShift) | P2 | Further producers, no registry behaviour of their own. |
 | PKG-OCI-006 (extra tags in the query) | P2 | `PUT …/manifests/<digest>?tag=…`; answered 400 `UNSUPPORTED` until then. |
-| A build cache's kind, WebAssembly, attachment tags, exposure rules, a tag's earlier images, promotion, Helm charts | P1, P2 | Specified in [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060), not built (a cache's index form and foreign layers are); tag resolution by push time and labels as properties are not offered (Q-OCI-316, Q-OCI-317). |
+| A build cache's kind, WebAssembly, attachment tags, a tag's earlier images, promotion, Helm charts | P1, P2 | Specified in [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060), not built (a cache's index form, foreign layers and exposure rules, R-OCI-057, are); tag resolution by push time and labels as properties are not offered (Q-OCI-316, Q-OCI-317). |
 | Cosign beyond referrers | — | *Built:* Notation, Sigstore and the older cosign layout are stage 1 of [signatures.md](../signatures.md) (R-SIG-023 to R-SIG-027), a policy that refuses stage 3; a second signature by the tag scheme moves the `.sig` tag with `deploy` (R-OCI-055). |
 | OCI through the Bastion | — | *Superseded on 2026-11-22:* a Bastion serves the registry root and its token flow ([bastion.md](../bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051 to R-BAS-054, MVP; built). |
 
@@ -3448,8 +3470,11 @@ revisit it when a customer endpoint needs images.
 liefern wie die Hauptinstanz"). A Bastion connects to the default endpoint, which serves everything a caller may read (Q-BAS-4), so the
 reason above, the exposure rules of tags, never applied to it. A Bastion serves `/v2/` at its own host root, its token flow through the
 main installation's token service ([bastion.md](../bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051 to R-BAS-054,
-Q-BAS-165 to Q-BAS-168; built). The statement about exposure rules stands until R-OCI-057 is built
-([Q-OCI-319](#q-oci-319--exposure-the-tags-are-the-versions-a-digest-is-exposed-by-what-reaches-it), 2026-12-12).
+Q-BAS-165 to Q-BAS-168; built).
+
+**Superseded on 2026-12-13.** The statement about exposure rules is superseded by
+[Q-OCI-319](#q-oci-319--exposure-the-tags-are-the-versions-a-digest-is-exposed-by-what-reaches-it): R-OCI-057 is built, and an endpoint
+with exposure rules serves the format.
 
 **Applied in the spec:** [Deferred](#deferred).
 
@@ -5742,7 +5767,8 @@ Status: **Decided by the development agent on 2026-12-12** — selected from the
 | (b) Names only | Small | A rule cannot hand out `1.x` without `2.x` |
 | (c) Tags, and digests unchecked | No walk | A digest of an unexposed tag pulls (H-642 stays) |
 
-**Choice:** (a). **Rationale:** R-EP-018 requires that what a document does not list is not downloadable. **Applied in the spec:** R-OCI-057.
+**Choice:** (a). **Rationale:** R-EP-018 requires that what a document does not list is not downloadable. **Applied in the spec:** R-OCI-057
+(built 2026-12-13), Q-OCI-23, H-642.
 
 ### Q-OCI-320 · An OCI chart shows its images and its provenance as a Helm repository's chart does
 
@@ -5840,6 +5866,34 @@ whatever another push put there meanwhile.
 
 **Choice:** (a), recorded as [ADR-455](../../decisions.md#adr-455--a-commit-names-the-one-content-it-may-replace). **Applied in the spec:** R-OCI-055.
 
+### Q-OCI-331 · A tag that is no version is matched by globs alone
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-6 — selected from the options below; it stands until the
+owner objects.
+
+The decision point asks the catalog's versioning whether a version is a pre-release and refuses what it calls no version. The view adapter
+calls `latest` no version (Q-OCI-269), so every rule would refuse `latest`, whatever its globs say.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The catalog's versioning calls a string its view adapter does not rank a version without pre-release when the format's `VersionCanon` takes it; it lies in no range (chosen) | `versions.include: ["latest"]` hands out `latest`; no change of the format contract; npm and NuGet are unchanged (their canon and view parse alike) | A range never admits `latest` |
+| (b) The view adapter ranks every tag | One answer | The screens would order `latest` among the versions, against Q-OCI-269 |
+| (c) `latest` is never exposed | Nothing to build | The most pulled tag cannot be handed out |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-057; code: `versioning` of [exposure.go](../../../internal/formats/exposure.go).
+
+### Q-OCI-332 · The catalog names the names a rule admits
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-6 — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The names a rule admits by `packages` (chosen) | The catalog decides each name on `<name>/_taglist` as it does on every endpoint (R-OCI-016); no read per name | A name whose every tag is outside the range is listed, with an empty tags list |
+| (b) Names with an exposed tag | Lists only what pulls | A tags read and a walk per name of every catalog page (500 names), in the core's catalog, which knows no tag |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-057.
+
 ## What this does not cover
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
@@ -5897,10 +5951,9 @@ measured: how often a retry happens under load.
 ### H-642 · A pull by digest names no version, so the exposure rules that narrow by tag would not apply to it
 
 A pull by digest reads `<name>/_manifests/<digest>`, which names no tag, so an exposure rule that narrows by version or tag would not
-hide it. The format has no exposure adapter, so no rule exists and an endpoint with `exposure: rules` does not serve the format
-(Deferred, Q-OCI-23). The tags list decides each tag by its path and the name, as a pull by tag does (a grant that excludes a tag path hides
-it from both), so the two stay consistent. Dormant until the format gets an exposure adapter; real the day an adapter filters tags and
-not digests. R-OCI-057 (not built) closes it: a digest is exposed only when an exposed tag reaches it.
+hide it. **Closed on 2026-12-13** by OC-6 (R-OCI-057, Q-OCI-319): on an endpoint with rules a digest, a blob, a referrer and an
+attachment tag are exposed only when an exposed tag reaches them, and answer 404 as what does not exist otherwise. What remains: the reach
+is computed over a bounded part of a name's rows (H-3341), and a remote's referrer counts once it is stored (H-3371).
 
 ### H-645 · A list with more than 10,000 consecutive tags or names the caller may not read is refused
 
@@ -5990,17 +6043,39 @@ base layers are foreign; images that no longer use the deprecated media types ar
 
 ### H-3341 · The exposure of a digest is computed over a bounded part of a name's references
 
-R-OCI-057 exposes a digest when an exposed tag reaches it through the name's reference rows. The walk is cached per name, package revision
-and exposure fingerprint, and stops at 100,000 references (# example; the builder of OC-6 sets the bound from a measurement): a digest beyond
-the bound is not exposed, so an image name with more references than that serves part of its exposed tags' content at an endpoint with rules,
-answered 404 like what does not exist. Dormant until R-OCI-057 is built; real only for a name with tens of thousands of manifests behind one
-endpoint with rules. The first request after a push pays the walk.
+R-OCI-057 exposes a digest when an exposed tag reaches it through the name's rows. The walk is cached per name, package revision and
+exposure fingerprint; each of its three reads (manifests, references, tags) stops at 100,000 rows (`MaxExposureRows`): a digest beyond the
+bound is not exposed, so an image name with more rows than that serves part of its exposed tags' content at an endpoint with rules, answered
+404 like what does not exist. It never exposes more. Live since OC-6; real only for a name with about 9,000 tagged multi-platform images
+behind one endpoint with rules. The first request after a push pays the reads and the walk.
+
+Measured on 2026-12-13 (an Apple M1 Ultra, the integration stack's PostgreSQL, a name of T tags, each an index of two platform images of a
+config and three layers with one referrer: 4 manifests, 11 references and 1 tag per tag; a scratch test and benchmark, not kept):
+
+| T | Rows read | The three reads (min / median of 7) | The walk | Allocated by the walk | Rendition |
+|---|---|---|---|---|---|
+| 1,000 | 16,000 | 20 ms / 80 ms | 4 ms | 4 MB | 0.4 MB |
+| 10,000 | 160,000 | 103–151 ms / 121–207 ms | 49 ms | 38 MB | 4.2 MB |
+| 30,000 | 480,000 | 323–613 ms / 954–987 ms | 180 ms | 111 MB | 12.5 MB |
+
+The bound keeps the first request after a push at about a fifth of a second and under 40 MB, and the rendition (at most 300,000 digests,
+9.6 MB) below an eighth of the default `cache.rendition_bytes` (256 MiB), the size above which the cache does not keep it; with a budget
+below about 74 MiB a name at the bound is walked again on every request.
 
 ### H-3342 · wkg's requests are a recording, not a client run in CI
 
 The WebAssembly client `wkg` is proven by a recording of its push and pull taken once (R-OCI-054, Q-OCI-313), not by the client in a CI run:
 a later `wkg` release that changes its requests is not noticed until a user reports it. Live since R-OCI-054 is built (OC-3, the recording of
 v0.16.3); real at the first `wkg` release that changes its upload or its sign-in.
+
+### H-3371 · A remote's referrer is not exposed until it is stored
+
+Component: R-OCI-057 on a remote repository. A referrer of an exposed image that the remote has not stored yet is not in the name's rows,
+so it is not reached: a pull of it by digest and the referrers list answer as for what does not exist until a client's pull or the
+background signature fetch (R-SIG-026) stores it, and the next revision of the name counts it. A child or a layer a stored manifest names is
+reached whether stored or not. A tag document the remote refreshes without a new revision is decided with the set computed before it,
+which can hide the refreshed tag's new content until the name's next revision; it never exposes more. Live since OC-6; real for a client
+that verifies a signature through an endpoint with rules before any pull through the default endpoint stored it.
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
 

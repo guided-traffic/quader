@@ -52,7 +52,7 @@ var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
-	CheckWriteRefusals, CheckVersionPlan,
+	CheckWriteRefusals, CheckVersionPlan, CheckExposure,
 }
 
 // name is the short name of the check.
@@ -112,6 +112,8 @@ func (c Check) name() string {
 		return "write refusals"
 	case CheckVersionPlan:
 		return "version plan"
+	case CheckExposure:
+		return "exposure rules"
 	}
 	return "unknown"
 }
@@ -251,6 +253,9 @@ type Fixture struct {
 	// classification, each with the kind and the covering items it expects. A format that declares signature kinds names at least
 	// one; a format without signatures needs none, and the kit holds it to GateNone over every content case.
 	GateCases []GateCase
+	// Exposure is the fixture of check 29 (endpoints.md R-EP-012): ranges of the format's syntax and texts it refuses, for a format whose
+	// exposure adapter narrows versions; a format whose adapter narrows none gives none.
+	Exposure *ExposureFixture
 	// Skip lists the checks that do not apply to the format, each with the reason.
 	// A skip without a reason fails the check, and so does a skip the format
 	// contradicts (a skipped check 1 on a format that has routes).
@@ -634,6 +639,8 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		r.writeRefusals()
 	case CheckVersionPlan:
 		r.versionPlan()
+	case CheckExposure:
+		r.exposure()
 	}
 	return res
 }
@@ -739,6 +746,8 @@ func alwaysApplies(c Check) string {
 		return fmt.Sprintf("%s always applies, to a format without routes as well: Match must refuse every traversal input", c)
 	case CheckSignatures:
 		return fmt.Sprintf("%s always applies: every format declares its signatures or why it has none (R-SIG-022)", c)
+	case CheckExposure:
+		return fmt.Sprintf("%s always applies: a format whose exposure adapter narrows no versions passes it with no fixture", c)
 	}
 	return ""
 }

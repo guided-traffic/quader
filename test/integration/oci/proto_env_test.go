@@ -77,6 +77,8 @@ type protoOptions struct {
 	// baseURL, when set, is the base URL and listen address of the first replica (the conformance run, whose realm must be
 	// reachable from outside the process).
 	baseURL, listen string
+	// endpoints is the JSON of the further endpoints every replica serves beside the default one (QUADER_SERVER_ENDPOINTS).
+	endpoints string
 }
 
 func newProto(t *testing.T, o protoOptions) *proto {
@@ -109,7 +111,7 @@ func newProto(t *testing.T, o protoOptions) *proto {
 		o.setup(p)
 	}
 	for i := 0; i < o.replicas; i++ {
-		ro := testenv.ReplicaOptions{Name: fmt.Sprintf("ocip-%d", i)}
+		ro := testenv.ReplicaOptions{Name: fmt.Sprintf("ocip-%d", i), Endpoints: o.endpoints}
 		if i == 0 && o.baseURL != "" {
 			ro.Env = []string{"QUADER_SERVER_BASE_URL=" + o.baseURL, "QUADER_SERVER_LISTEN=" + o.listen}
 		}
