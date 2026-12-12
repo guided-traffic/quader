@@ -193,7 +193,15 @@ type helmHome struct {
 	env []string
 }
 
+// home is a home of the set helm: the push plugin of its pin.
 func (e *helmEnv) home(t *testing.T) *helmHome {
+	t.Helper()
+	return newHelmHome(t, "HELM_PLUGINS="+e.plugins)
+}
+
+// newHelmHome is a home of helm's own in a directory of the test, with the variables of extra (`NAME=value`) set: the Helm set's homes
+// and the Helm case of the set oci (oci_helm_test.go) start from it.
+func newHelmHome(t *testing.T, extra ...string) *helmHome {
 	t.Helper()
 	dir := t.TempDir()
 	env := []string{}
@@ -203,8 +211,8 @@ func (e *helmEnv) home(t *testing.T) *helmHome {
 		}
 	}
 	env = append(env, "HELM_CONFIG_HOME="+filepath.Join(dir, "config"), "HELM_CACHE_HOME="+filepath.Join(dir, "cache"),
-		"HELM_DATA_HOME="+filepath.Join(dir, "data"), "HELM_PLUGINS="+e.plugins)
-	return &helmHome{dir: dir, env: env}
+		"HELM_DATA_HOME="+filepath.Join(dir, "data"))
+	return &helmHome{dir: dir, env: append(env, extra...)}
 }
 
 // try runs helm with the arguments and stdin ("" for none) and returns its output (both streams) and the error of a non-zero exit.

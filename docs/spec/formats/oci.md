@@ -1757,7 +1757,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-OCI-015 BuildKit and registry caches | Built: both forms stored and pulled, kind `build-cache`, not scanned, never the latest; Buildx's commands | R-OCI-053, Q-OCI-311 |
 | PKG-OCI-016 WebAssembly modules | Built with `wkg`: kind `wasm`, the config's facts, `wkg`'s snippets; `wasm-to-oci`'s artifacts known, the tool not offered | R-OCI-054, Q-OCI-312, Q-OCI-326, Q-OCI-327 |
 | PKG-OCI-017 ORAS | Built: a client of the format with its snippets, offered for an artifact that is no image, chart or model; not run in the e2e set (Q-OCI-304) | R-OCI-050, Q-OCI-306 |
-| PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands; its images, its provenance and Helm's e2e case specified (not built); the index-based flavor is the format `helm` | R-OCI-042, R-OCI-060 |
+| PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands, and Helm's e2e case; its images and its provenance specified (not built); the index-based flavor is the format `helm` | R-OCI-042, R-OCI-060 |
 | PKG-OCI-019 Setup instructions | Built for Docker (with Buildx's cache commands), Podman, Helm, the four model clients and `wkg` | R-OCI-030, R-OCI-050, R-OCI-053, R-OCI-054 |
 | PKG-OCI-020 Scanning limited to images | [vulnerability-scanning.md](../vulnerability-scanning.md#images) R-VULN-033 | Built |
 
@@ -2278,7 +2278,7 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 | Endpoints with exposure rules | — | Not served: no exposure adapter (Q-OCI-23, H-642) | R-OCI-057 |
 | A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; no screen names it | R-OCI-058 |
 | Promotion | — | Client-side only, through a mount (R-OCI-012); the guide's part "Promote an image" names the two copies (OC-3) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
-| Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042); the provenance not read; no image list; no e2e case | R-OCI-060 |
+| Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042); the provenance not read; no image list; login, push and `install --verify` through a virtual repository in the set `oci` | R-OCI-060 |
 | Tag resolution by push time; labels as properties | — | Member order (Q-OCI-18); labels on the version page (R-OCI-040) | not offered: Q-OCI-316, Q-OCI-317 |
 
 ### R-OCI-053 · BuildKit's registry cache
@@ -2531,9 +2531,10 @@ are listed; the object store counts no request; a dry run without `deploy` on th
 ### R-OCI-060 · A Helm chart's images and provenance, and Helm's case
 Priority: **P1** · Covers: PKG-OCI-018
 
-Status: **Partly built** (OC-P1): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
-([chartarchive](../../../internal/formats/chartarchive/chartarchive.go), Q-ARCH-1210). Not built: the images and the provenance of an OCI
-chart (package OC-4) and Helm's case (package OC-5).
+Status: **Partly built** (OC-P1, OC-5): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
+([chartarchive](../../../internal/formats/chartarchive/chartarchive.go), Q-ARCH-1210); Helm's case in the set `oci`
+([oci_helm_test.go](../../../test/e2e/oci_helm_test.go)), which needed no change of Quader. Not built: the images and the provenance of an
+OCI chart (package OC-4).
 
 What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`, `pkg/registry/client.go`]:
 
@@ -2561,11 +2562,11 @@ Acceptance criteria:
   list; a provenance whose digest names another layer is invalid.
 - Integration (area `oci`, about 1 s): a chart pushed with its provenance layer lists the publisher's OpenPGP signature, verified against a
   key the repository trusts.
-- e2e (set `oci`, `test/e2e/oci_helm_test.go`, about 10 s, the runner's helm, no client image,
+- e2e (set `oci`, `TestOCI_R_OCI_060_…` of `test/e2e/oci_helm_test.go`, about 2 s, the runner's helm, no client image,
   [Q-OCI-322](#q-oci-322--helms-case-runs-in-the-set-oci-with-the-runners-helm-through-a-virtual-repository)): `helm registry login` with a
-  token on standard input; `helm push` of `app` 0.1.0, and of 0.2.0+b.1 with its `.prov`, to `oci://<host>/web/docker` lands in
-  `docker-local`; `helm install --dry-run=client --verify --keyring <key> r oci://<host>/web/docker/app` without `--version` takes
-  0.2.0+b.1 and verifies it.
+  token on standard input; `helm push` of a chart at 0.1.0, and at 0.2.0+b.1 with its `.prov`, to a virtual repository of the set lands in
+  its local member, the deploy target, the second as the tag `0.2.0_b.1` with its provenance layer; `helm install --dry-run=client --verify
+  --keyring <key> rel oci://<host>/<virtual>/<chart>` without `--version` takes 0.2.0+b.1 and verifies it.
 
 ## Cleanup rules
 

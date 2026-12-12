@@ -284,6 +284,13 @@ Run 2 split of the 1341 s: set-up steps 419, `make e2e` outside the listed tests
 
 Run 2 split of the 961 s: set-up steps 454, `make e2e` outside the listed tests 155 (inferred: step time minus the sum of the top-level tests), teardown and uploads 14, test classes client 100 / repeated 185 / infra-test 1 / once 0, in-test set-up 52.
 
+Added after the measurement (OC-5, 2026-12-13): `TestOCI_R_OCI_060_HelmPushesAndInstallsAChartThroughAVirtualRepository`, class client,
+1.91 and 2.29 s in two runs on a local kind cluster after the set's fixture, which `TestOCIKubernetes` paid before it (80.5 and 87.0 s)
+[V]. Of the 1.91 s: the three repositories of `upstreamRepos` and the test's key 0.76, `helm registry login` and the first push 0.55, the
+signed push 0.30, the manifest's read and `helm install --dry-run=client --verify` 0.30 [V]. Data: archives of 339 and 341 bytes and a
+`.prov` of 597 bytes. No client image (the leg installs helm). `e2e (oci)` gains about 2 s, on a push that changes OCI's own paths and in the
+nightly's `format-oci`; no other leg gains anything, and with 25 formats it stays one case of the set `oci` [I].
+
 #### e2e (deb): run 2 job 136146450821 (739 s), run 1 job 135994995998 (765 s)
 
 | top-level test | run 2 s | run 1 s | owner | class | seconds in the test outside its subtests | note |
