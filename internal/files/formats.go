@@ -77,7 +77,7 @@ type Formats interface {
 	CheckRemoval(ctx context.Context, tx meta.Tx, rm Removal) error
 }
 
-// MaxUpload reads the repository's own upload limit, config.storage.maxUploadSize
+// MaxUpload reads the repository's own upload limit, storage.maxUploadSize of its document
 // in bytes (R-STOR-004 admission); zero means none. A format's upload is spooled
 // under the same limit.
 func MaxUpload(repo repository.Repository) (int64, error) { return maxUpload(repo) }

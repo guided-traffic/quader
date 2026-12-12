@@ -118,7 +118,7 @@ leading slash; the stored media type is the request's `Content-Type` parsed with
 2. The repository must be a local one (else 405), not disabled (404), of a format whose protocol is `/files/` itself (else 409
    `conflict` naming the format's protocol address, `Formats.RawDeploy`, Q-ARCH-223: an npm repository takes neither a file nor a
    folder here), and its patterns must admit the path (403 `not_admitted`, for every caller).
-3. `Store.Spool` spools the body (declared length, `storage.upload.max_size` and `config.storage.maxUploadSize`, the digests of
+3. `Store.Spool` spools the body (declared length, `storage.upload.max_size` and the repository's `storage.maxUploadSize`, the digests of
    `Repr-Digest`: 400 for a length mismatch, 409 for a digest mismatch, nothing stored). The repository's own limit is validated
    as a non-negative integer when the configuration is written (`validByteLimit`, 422 at `/storage/maxUploadSize`); a stored value
    that is none (`maxUpload` returns an error) refuses the upload with 500 instead of reading as "no limit" (Q-STOR-145).

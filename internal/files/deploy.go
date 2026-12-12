@@ -115,7 +115,7 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 	return s.deployFile(ctx, c, repo, req, t.class, dec)
 }
 
-// maxUpload reads the repository's own upload limit, config.storage.maxUploadSize
+// maxUpload reads the repository's own upload limit, storage.maxUploadSize of its document
 // in bytes (R-STOR-004 admission); zero means none. A value that is not a
 // non-negative integer cannot be a limit someone meant to lift: the repository
 // refuses the upload (fails closed) instead of reading it as "none". The
@@ -145,7 +145,7 @@ func maxUpload(repo repository.Repository) (int64, error) {
 }
 
 func invalidUploadLimit() error {
-	return errs.E(errs.Internal, errs.CodeInternal, "The repository's upload limit (config.storage.maxUploadSize) is not a non-negative integer; uploads are refused until it is corrected.")
+	return errs.E(errs.Internal, errs.CodeInternal, "The repository's upload limit (storage.maxUploadSize) is not a non-negative integer; uploads are refused until it is corrected.")
 }
 
 func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repository, req DeployRequest, pc PathClass, dec authz.Decision) (DeployResult, error) {

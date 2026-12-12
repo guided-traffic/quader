@@ -265,7 +265,7 @@ bytes and records the time here; padding the first answer was weighed and not ch
 Component: admission of a deploy (R-STOR-004, R-STOR-029). Subject: the storage a principal with `deploy` can consume. Narrowed on
 2026-12-06 (#68): a repository's quota (`storage.quota`, set by the project's Owner) and its project's (set by an instance administrator)
 refuse an upload with `507` before its body is read, in every format. What stays live: a quota is opt-in and none is set by default, so a
-repository and a project without one are bounded by `storage.upload.max_size` (and `config.storage.maxUploadSize` of the repository), by
+repository and a project without one are bounded by `storage.upload.max_size` (and the repository's `storage.maxUploadSize`), by
 the spool budget of the replica and by nothing else; a body of unknown length (chunked, an upload session) is refused only once the quota
 is reached, so the bodies in flight at that moment overshoot it; the staged bytes of open upload sessions count toward no quota until a
 finalize commits them; and a remote's cache fills are never refused (the owner's choice, storage.md Q-STOR-575), so a client who may read
