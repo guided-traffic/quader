@@ -42,6 +42,18 @@ export interface DocsShot {
  *  is not masked. */
 const SCRUB_STATE: readonly [RegExp, string] = [/\bIntegrity (?:Checking|Verified)\b/g, 'Integrity <scrub>'];
 
+/**
+ * How many repositories the shared render seed holds, which every format that seeds one more repository changes: the count of a
+ * project's repositories, the count a grant to every repository reads, and the buttons a policy editor offers for the repositories of
+ * its project. A shot that shows them would turn stale with every new format's seed (three retakes of ci-view in a row), so they are
+ * masked; what the shot documents is the screen, not the seed's size.
+ */
+const REPOSITORY_COUNT: readonly [RegExp, string] = [/\b(Repositories|read) \d+\b/g, '$1 <count>'];
+const PROJECT_REPOSITORY_BUTTONS: readonly [RegExp, string] = [
+  /^( *)- button "Add selector [^"]+"\n(?:\1- button "Add selector [^"]+"\n)*/gm,
+  '$1- button "Add selector <repository>"\n',
+];
+
 /** How long the check waits for a shot's region to show; the screens refresh themselves (R-UI-213), so no reload is needed. */
 export const REGION_TIMEOUT = 90_000;
 
@@ -76,7 +88,7 @@ export const docsShots: readonly DocsShot[] = [
   // Get started and Use (docs/manual/get-started/, docs/manual/use/).
   { id: 'sign-in', screen: 'login', kind: 'anonymous', state: '', region: 'main', height: 548 },
   { id: 'shell-project', screen: 'repository-npm-local', kind: 'plain', state: '', region: 'body' },
-  { id: 'search-open', screen: 'search-field', kind: 'power', state: 'search-empty', region: 'body', height: 520 },
+  { id: 'search-open', screen: 'search-field', kind: 'power', state: 'search-empty', region: 'body', height: 520, masks: [REPOSITORY_COUNT] },
   // The tab Files for `setup` (R-UI-015): the seed's files of search-files.ts on every rung of the ladder; sizes and ages masked.
   // Bounded to its first rows: the manual's shots share 6 MiB (internal/manual).
   { id: 'search-files', screen: 'search-results-files', kind: 'plain', state: '', region: 'main quader-search-files', maskNumbers: true, height: 250 },
@@ -151,6 +163,7 @@ export const docsShots: readonly DocsShot[] = [
     region: 'main quader-policy-editor',
     height: 476,
     ready: 'Repositories covered now',
+    masks: [PROJECT_REPOSITORY_BUTTONS],
   },
   { id: 'admin-user', screen: 'admin-user', kind: 'admin', state: '', region: 'main quader-user-detail', height: 530 },
   { id: 'admin-group-external', screen: 'admin-group-external', kind: 'admin', state: '', region: 'main quader-group-detail', height: 560 },
@@ -171,7 +184,7 @@ export const docsShots: readonly DocsShot[] = [
   // mappings with the note that the CI system does not confirm a protected branch.
   { id: 'ci-issuers', screen: 'admin-ci-issuers', kind: 'admin', state: '', region: 'main quader-ci-issuer-list', height: 420 },
   // The CI view (docs/manual/administer/ci-systems.md): the pipelines with the first row opened.
-  { id: 'ci-view', screen: 'admin-ci-states', kind: 'admin', state: 'expanded', region: 'main quader-ci-pipeline-list', height: 560 },
+  { id: 'ci-view', screen: 'admin-ci-states', kind: 'admin', state: 'expanded', region: 'main quader-ci-pipeline-list', height: 560, masks: [REPOSITORY_COUNT] },
   // The provisioning pipelines (docs/manual/administer/provisioning-pipelines.md): the choices with what each administers.
   { id: 'ci-provisioning', screen: 'admin-ci-provisioning-rows', kind: 'admin', state: 'rows', region: 'main quader-ci-provisioning-list', height: 520 },
   { id: 'ci-issuer-new', screen: 'admin-ci-new-systems', kind: 'admin', state: 'github', region: 'main quader-ci-issuer-form', height: 520 },

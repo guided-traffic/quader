@@ -149,18 +149,7 @@
 - status: "Repositories covered <time>: 4"
 - group "Repositories of the project":
   - text: "Repositories of the project:"
-  - button "Add selector assets"
-  - button "Add selector deb-docs-cache"
-  - button "Add selector downloads-cache"
-  - button "Add selector files"
-  - button "Add selector images"
-  - button "Add selector npm"
-  - button "Add selector npm-docs-cache"
-  - button "Add selector npm-internal"
-  - button "Add selector npm-vendor"
-  - button "Add selector npmjs"
-  - button "Add selector release-candidates-for-the-customer-portal-frontend"
-  - button "Add selector scratch"
+  - button "Add selector <repository>"
 - paragraph: A project policy covers the repositories of its project only; its selectors are bare keys, never project/key.
 - heading "Limit to package names or paths" [level=2]:
   - button "Limit to package names or paths"

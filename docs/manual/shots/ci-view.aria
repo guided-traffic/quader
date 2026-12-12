@@ -20,14 +20,14 @@
         - columnheader "Last exchange"
         - columnheader "Actions"
     - rowgroup:
-      - 'row "Grants of acme/portal-cli acme/portal-cli ID {<id>} · ref main portal-cli-main-branch-publishes Unconfirmed About Unconfirmed deploy, read 1 repository <time> Actions for acme/portal-cli"':
+      - 'row "Grants of acme/portal-cli acme/portal-cli ID {<id>} · ref main portal-cli-main-branch-publishes Unconfirmed About Unconfirmed deploy, read <count> repository <time> Actions for acme/portal-cli"':
         - 'rowheader "Grants of acme/portal-cli acme/portal-cli ID {<id>} · ref main"':
           - button "Grants of acme/portal-cli" [expanded]
           - text: "acme/portal-cli ID {<id>} · ref main"
         - cell "portal-cli-main-branch-publishes Unconfirmed About Unconfirmed":
           - text: portal-cli-main-branch-publishes Unconfirmed
           - button "About Unconfirmed"
-        - cell "deploy, read 1 repository"
+        - cell "deploy, read <count> repository"
         - cell "<time>":
           - time: <time>
         - cell "Actions for acme/portal-cli":
@@ -43,12 +43,12 @@
                 - button "Actions for Inline grant 1 of portal-cli-main-branch-publishes"
           - link "The repository of this pipeline":
             - /url: /ui/admin/ci?tab=repositories&pipeline=bitbucket-acme%7Crepository%7CrepositoryUuid%7C%7B0e9c8b7a-6d5f-4e3d-a2c1-<digest>%7D%7Cmain%7C
-      - 'row "Grants of {<id>} {<id>} ref develop portal-docs-develop-reads read 1 repository None Actions for {<id>}"':
+      - 'row "Grants of {<id>} {<id>} ref develop portal-docs-develop-reads read <count> repository None Actions for {<id>}"':
         - 'rowheader "Grants of {<id>} {<id>} ref develop"':
           - 'button "Grants of {<id>}"'
           - text: "{<id>} ref develop"
         - cell "portal-docs-develop-reads"
-        - cell "read 1 repository"
+        - cell "read <count> repository"
         - cell "None"
         - 'cell "Actions for {<id>}"':
           - 'button "Actions for {<id>}"'
@@ -73,36 +73,36 @@
         - columnheader "Last exchange"
         - columnheader "Actions"
     - rowgroup:
-      - row "Grants of acme/portal-cli acme/portal-cli ID 901234 · ref refs/heads/main · environment release portal-cli-release deploy, read 1 repository <time> Actions for acme/portal-cli":
+      - row "Grants of acme/portal-cli acme/portal-cli ID 901234 · ref refs/heads/main · environment release portal-cli-release deploy, read <count> repository <time> Actions for acme/portal-cli":
         - rowheader "Grants of acme/portal-cli acme/portal-cli ID 901234 · ref refs/heads/main · environment release":
           - button "Grants of acme/portal-cli"
           - text: acme/portal-cli ID 901234 · ref refs/heads/main · environment release
         - cell "portal-cli-release"
-        - cell "deploy, read 1 repository"
+        - cell "deploy, read <count> repository"
         - cell "<time>":
           - time: <time>
         - cell "Actions for acme/portal-cli":
           - button "Actions for acme/portal-cli"
       - row:
         - cell
-      - row "Grants of acme/web-components acme/web-components ID 901777 web-components-pull-requests read 2 repositories <time> Actions for acme/web-components":
+      - row "Grants of acme/web-components acme/web-components ID 901777 web-components-pull-requests read <count> repositories <time> Actions for acme/web-components":
         - rowheader "Grants of acme/web-components acme/web-components ID 901777":
           - button "Grants of acme/web-components"
           - text: acme/web-components ID 901777
         - cell "web-components-pull-requests"
-        - cell "read 2 repositories"
+        - cell "read <count> repositories"
         - cell "<time>":
           - time: <time>
         - cell "Actions for acme/web-components":
           - button "Actions for acme/web-components"
       - row:
         - cell
-      - row "Grants of Every repository of organization 4400112 Every repository of organization 4400112 acme-organization-audit-reads read 62 repositories None Actions for Every repository of organization 4400112":
+      - row "Grants of Every repository of organization 4400112 Every repository of organization 4400112 acme-organization-audit-reads read <count> repositories None Actions for Every repository of organization 4400112":
         - rowheader "Grants of Every repository of organization 4400112 Every repository of organization 4400112":
           - button "Grants of Every repository of organization 4400112"
           - text: Every repository of organization 4400112
         - cell "acme-organization-audit-reads"
-        - cell "read 62 repositories"
+        - cell "read <count> repositories"
         - cell "None"
         - cell "Actions for Every repository of organization 4400112":
           - button "Actions for Every repository of organization 4400112"
@@ -127,36 +127,36 @@
         - columnheader "Last exchange"
         - columnheader "Actions"
     - rowgroup:
-      - row "Grants of acme/billing/invoice-api acme/billing/invoice-api ID 5301 invoice-api-release-tags deploy, overwrite, read 1 repository <time> Actions for acme/billing/invoice-api":
+      - row "Grants of acme/billing/invoice-api acme/billing/invoice-api ID 5301 invoice-api-release-tags deploy, overwrite, read <count> repository <time> Actions for acme/billing/invoice-api":
         - rowheader "Grants of acme/billing/invoice-api acme/billing/invoice-api ID 5301":
           - button "Grants of acme/billing/invoice-api"
           - text: acme/billing/invoice-api ID 5301
         - cell "invoice-api-release-tags"
-        - cell "deploy, overwrite, read 1 repository"
+        - cell "deploy, overwrite, read <count> repository"
         - cell "<time>":
           - time: <time>
         - cell "Actions for acme/billing/invoice-api":
           - button "Actions for acme/billing/invoice-api"
       - row:
         - cell
-      - row "Grants of acme/docs-site acme/docs-site ID 5120 · ref main docs-site-main-publishes deploy, read 1 repository <time> Actions for acme/docs-site":
+      - row "Grants of acme/docs-site acme/docs-site ID 5120 · ref main docs-site-main-publishes deploy, read <count> repository <time> Actions for acme/docs-site":
         - rowheader "Grants of acme/docs-site acme/docs-site ID 5120 · ref main":
           - button "Grants of acme/docs-site"
           - text: acme/docs-site ID 5120 · ref main
         - cell "docs-site-main-publishes"
-        - cell "deploy, read 1 repository"
+        - cell "deploy, read <count> repository"
         - cell "<time>":
           - time: <time>
         - cell "Actions for acme/docs-site":
           - button "Actions for acme/docs-site"
       - row:
         - cell
-      - row "Grants of Every project of group 88 Every project of group 88 acme-group-reads-internal-packages read 1 repository None Actions for Every project of group 88":
+      - row "Grants of Every project of group 88 Every project of group 88 acme-group-reads-internal-packages read <count> repository None Actions for Every project of group 88":
         - rowheader "Grants of Every project of group 88 Every project of group 88":
           - button "Grants of Every project of group 88"
           - text: Every project of group 88
         - cell "acme-group-reads-internal-packages"
-        - cell "read 1 repository"
+        - cell "read <count> repository"
         - cell "None"
         - cell "Actions for Every project of group 88":
           - button "Actions for Every project of group 88"
@@ -181,24 +181,24 @@
         - columnheader "Last exchange"
         - columnheader "Actions"
     - rowgroup:
-      - row "Grants of 4711, 4712, 4713 4711, 4712, 4713 protected-release-branches-of-every-project read 62 repositories <time> Actions for 4711, 4712, 4713":
+      - row "Grants of 4711, 4712, 4713 4711, 4712, 4713 protected-release-branches-of-every-project read <count> repositories <time> Actions for 4711, 4712, 4713":
         - rowheader "Grants of 4711, 4712, 4713 4711, 4712, 4713":
           - button "Grants of 4711, 4712, 4713"
           - text: 4711, 4712, 4713
         - cell "protected-release-branches-of-every-project"
-        - cell "read 62 repositories"
+        - cell "read <count> repositories"
         - cell "<time>":
           - time: <time>
         - cell "Actions for 4711, 4712, 4713":
           - button "Actions for 4711, 4712, 4713"
       - row:
         - cell
-      - row "Grants of 4712 4712 design-tokens-read-assets read 1 repository None Actions for 4712":
+      - row "Grants of 4712 4712 design-tokens-read-assets read <count> repository None Actions for 4712":
         - rowheader "Grants of 4712 4712":
           - button "Grants of 4712"
           - text: "4712"
         - cell "design-tokens-read-assets"
-        - cell "read 1 repository"
+        - cell "read <count> repository"
         - cell "None"
         - cell "Actions for 4712":
           - button "Actions for 4712"
@@ -215,12 +215,12 @@
           - button "Actions for 4790"
       - row:
         - cell
-      - row "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711 web-frontend-publishes-npm web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish deploy, read 4 repositories <time> Actions for acme/customer-portal/web-frontend":
+      - row "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711 web-frontend-publishes-npm web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish deploy, read <count> repositories <time> Actions for acme/customer-portal/web-frontend":
         - rowheader "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711":
           - button "Grants of acme/customer-portal/web-frontend"
           - text: acme/customer-portal/web-frontend ID 4711
         - cell "web-frontend-publishes-npm web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish"
-        - cell "deploy, read 4 repositories"
+        - cell "deploy, read <count> repositories"
         - cell "<time>":
           - time: <time>
         - cell "Actions for acme/customer-portal/web-frontend":
@@ -246,12 +246,12 @@
         - columnheader "Last exchange"
         - columnheader "Actions"
     - rowgroup:
-      - row "Grants of Every job Every job and every internal repository every-job read 25 repositories None Actions for Every job":
+      - row "Grants of Every job Every job and every internal repository every-job read <count> repositories None Actions for Every job":
         - rowheader "Grants of Every job Every job and every internal repository":
           - button "Grants of Every job"
           - text: Every job and every internal repository
         - cell "every-job"
-        - cell "read 25 repositories"
+        - cell "read <count> repositories"
         - cell "None"
         - cell "Actions for Every job":
           - button "Actions for Every job"
