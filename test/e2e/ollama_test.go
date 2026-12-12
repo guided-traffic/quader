@@ -387,11 +387,13 @@ func TestR_OLL_021_PullPushPull(t *testing.T) {
 		olMust(t, "ollama push "+olLocalHost+"/"+olPushed+":"+tag)
 		tunnels, fetches := olTunnels(olCountsOf(t, e.stub))
 		olOnlyTunnelsTo(t, tunnels, olLocalHost)
-		// The one request upstream is the shadowing check's probe of the first push of a name to a local member of a virtual repository
-		// over a remote (R-REPO-048): the remote asks for the name's latest, which the upstream does not have.
+		// The requests upstream are the shadowing check's probes of the first push of a name to a local member of a virtual repository
+		// over a remote (R-REPO-048, Q-OLL-51): the remote asks for the pushed tag, then for the name's latest, neither of which the
+		// upstream has.
+		probes := map[string]bool{"/v2/" + olPushed + "/manifests/" + tag: true, "/v2/" + olPushed + "/manifests/latest": true}
 		for _, f := range fetches {
-			if f.Kind != ollamastub.KindManifest || f.Path != "/v2/"+olPushed+"/manifests/latest" || f.Statuses["404"] != f.Count {
-				t.Errorf("a push to the local repository reached the upstream with %+v, want only the shadowing check's probe of %s:latest", f, olPushed)
+			if f.Kind != ollamastub.KindManifest || !probes[f.Path] || f.Statuses["404"] != f.Count {
+				t.Errorf("a push to the local repository reached the upstream with %+v, want only the shadowing check's probes of %s:%s and %s:latest", f, olPushed, tag, olPushed)
 			}
 		}
 		// The tag is alice's: the key registered as hers signed the handshake, and only she may deploy. Ollama pushes the manifest it

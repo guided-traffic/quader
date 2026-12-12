@@ -47,7 +47,8 @@ External references, normative wherever this page does not say otherwise: Ollama
 | `<name>` | A model's name in the repository, `<namespace>/<model>` (`library/llama3.2`, `bartowski/smollm2-135m-instruct-gguf`) |
 
 Tags: [V-code] read in Ollama's source at the commit above; [V-live] one request to the public endpoint on 2026-12-11; [V-doc] read in
-Ollama's documentation at the commit above; [I] inferred; [NV] not verified.
+Ollama's documentation at the commit above; [V-e2e] seen by the e2e set (R-OLL-021) with the release v0.40.22; [I] inferred; [NV] not
+verified.
 
 ## Client behaviour this page relies on
 
@@ -63,6 +64,7 @@ Ollama's documentation at the commit above; [I] inferred; [NV] not verified.
 | A tensor model's blob (and a model list's child and the config of a `requires` check) goes through `transfer`: a `GET` that drains a 200's body and keeps the URL, or follows a same-host 3xx, then a `GET` with `Bearer` (same host only) and `Range: bytes=n-` to resume; a target on another host passes the public-address rule | [V-code] `transfer/download.go` `resolve` | R-OLL-007, [H-3111](#h-3111--a-tensor-models-blob-is-read-twice) |
 | A model list `application/vnd.ollama.manifest.list.v2+json` names children `{mediaType, digest, runner, format}` without `size` (runners `mlx`, `llamacpp`, `ggml`); the client picks one and fetches it **as a blob** (`HEAD` then `GET` of `/blobs/<digest>`) | [V-code] `manifest/manifest.go`, `pullSelectedManifest` | R-OLL-004 |
 | A GGUF push: `HEAD` of each blob (404 uploads); `POST /blobs/uploads/` (with `?mount=<digest>&from=<ns>/<model>` when the layer has `from`), 201 mounted, else `Docker-Upload-Location` or `Location`; `PATCH` parts of 100 MB to 1 GB with `Content-Range: <start>-<end>` (no `bytes=`) and `X-Redirect-Uploads: 1`, serial unless the server answers 307; `PUT ?digest=<d>&etag=<md5>-<n>` with no body; then `PUT /manifests/<tag>` | [V-code] `server/upload.go` | R-OLL-008, R-OLL-009 |
+| `ollama pull` keeps the manifest it was served, its original bytes, as a blob under their own digest and lists that blob as one more layer in the manifest file it writes for the model; `ollama push` sends the original bytes back unchanged, so a pushed tag is the pulled manifest | [V-e2e] `olWrote` of the set | R-OLL-009, R-OLL-021 |
 | A tensor push: `POST /blobs/uploads/?digest=<d>` with no body, `X-Redirect-Uploads: 2` and `X-Content-Length`; 201 means stored, 202 with a location opens a session; an optional `X-Direct-Upload-URL`; `PATCH` parts, a bodyless `PUT ?digest=`; a list is pushed after its children, which go up as blobs, with `Content-Type: application/vnd.ollama.manifest.list.v2+json` | [V-code] `transfer/upload.go` | R-OLL-008, R-OLL-009 |
 | A manifest is `application/vnd.docker.distribution.manifest.v2+json` with a config `application/vnd.docker.container.image.v1+json` and layers `application/vnd.ollama.image.{model, projector, adapter, embed, template, system, license, params, messages, tensor, json, draft}` (and the older `prompt`), each layer with optional `from` and `name`, the manifest with optional `runner` and `format`. The config holds `model_format`, `model_family`, `model_families`, `model_type` (shown as the parameter size), `file_type` (the quantisation), `capabilities`, `context_length`, `requires`, `renderer`, `parser` and others | [V-code] `manifest/`, `types/model/config.go` | R-OLL-004, R-OLL-018 |
 | `registry.ollama.ai` answers a manifest to a client that is not Ollama with 200, `application/vnd.docker.distribution.manifest.v2+json`, no `Docker-Content-Digest`, `Vary: Accept, User-Agent`; to an Ollama `User-Agent` with 401 `Bearer realm="https://registry.ollama.ai/v2/token",service="ollama",scope="-"`. `/v2/`, `tags/list` and `_catalog` answer 404; an unknown model or tag 404 `{"errors":[{"code":"MANIFEST_UNKNOWN",…}]}`; a blob `HEAD` 200 with `Content-Length`, its `GET` 307 to Cloudflare R2 with `X-Amz-Expires=86400`. The largest single blobs read: `deepseek-r1:671b` 404,430,186,848 bytes, `llama3.1:405b` 243,069,610,720, `gpt-oss:120b` 65,369,800,832, `llama3.3:70b` 42,520,398,528, `qwen3:32b` 20,201,240,160; all six manifests read were plain manifests, none a list | [V-live] | R-OLL-011 to R-OLL-013 |
@@ -545,8 +547,9 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (2026-12-12, package OL-4): [virtual.go](../../../internal/formats/ollama/virtual.go), the write routes of
 [format.go](../../../internal/formats/ollama/format.go) with the classes `local` and `virtual`, the deploy target in
 [push.go](../../../internal/formats/ollama/push.go) and [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go); the
-shadowing probe of a remote member (Q-OLL-51); unit `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`,
-`TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest`, the kit's checks over the virtual adapter; integration
+shadowing probe of a remote member (Q-OLL-51, the pushed tag since LF-3); unit `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`,
+`TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForTheReferenceThePushNames`, `TestR_REPO_048_AModelWithoutLatestIsSeenByThePushedTag`,
+the kit's checks over the virtual adapter; integration
 `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` ([virtual_test.go](../../../test/integration/ollamavirtual/virtual_test.go)).
 
 ```mermaid
@@ -567,7 +570,8 @@ flowchart LR
   `401 UNAUTHORIZED` naming the scope it lacks. A manifest whose blobs the deploy target lacks links them from the member that holds
   them before it is checked, so `ollama push` of a model it pulled through the virtual repository sends only the manifest: its `HEAD` of
   each blob is answered by the member (R-OCI-028's link step). The first version of a name is the shadowing check's (R-REPO-048), whose
-  probe of a remote member asks for the name's `latest` (Q-OLL-51).
+  probe of a remote member asks for the tag or digest the push names and, while that is not served, for `latest` (Q-OLL-51); a
+  configuration change's check names no tag and asks for `latest`.
 - One host bound to a virtual repository that holds a local repository and the remotes gives a team one address for every model it
   pulls and pushes (Q-OLL-4).
 - The `Location` of a blob names the virtual repository's URL; its grant is bound to the caller's credential and decided at use on the
@@ -781,10 +785,8 @@ Every behaviour is tested once at the cheapest tier: the protocol sequences that
 the parts after a revocation) are recorded sequences in the integration tier; the e2e set is the one place the real client meets the
 handshake, the grant and the public-address rule.
 
-What the set showed of Ollama 0.40.22 [V-e2e]: the server keeps a pulled manifest's bytes as a blob of their digest, names that blob in
-the manifest it writes for the model, and pushes those bytes unchanged, so a pushed model's tag is the pulled manifest; a push of six
-blobs signs twelve token requests, one of the scope `pull` and one of `push` per blob; and the first push of a name to a local member of a
-virtual repository over a remote sends the shadowing check's probe of the name's `latest` upstream (R-REPO-048).
+What the set showed of Ollama 0.40.22 [V-e2e], beside the manifest's row of the client facts: a push of six blobs signs twelve token
+requests, one of the scope `pull` and one of `push` per blob.
 
 ## Test plan
 
@@ -1156,22 +1158,25 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 **Choice:** (a). A host that does not resolve answers false. **Applied in the spec:** R-OLL-019.
 
-### Q-OLL-51 · The shadowing check asks a remote for the name's `latest`
+### Q-OLL-51 · The shadowing check asks a remote for the pushed tag, then for `latest`
 
-Status: **Decided by the development agent** on 2026-12-12, building OL-4 — selected from the options below; it stands until the owner
-objects.
+Status: **Decided by the development agent** on 2026-12-12, building OL-4; revised the same day building LF-3, because the first choice,
+option (b), left a model without `latest` unseen — selected from the options below; it stands until the owner objects.
 
 Context: the shadowing check of R-REPO-048 probes a remote member for the name's package document, `<name>/_tags`. No upstream answers a
-tags list (H-3114), so the format named no upstream address for it, and the engine read that as "not served": a writer could shadow every
-model of a remote, live from the first virtual repository.
+tags list (H-3114). The first push of a name claims it (R-REPO-023), so the question is the name's, not the tag's: once claimed, the
+virtual repository asks no remote for any tag of it.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The package document is the manifest of `latest` (chosen) | One request; the tag Ollama pulls when none is named, as the lookup of Q-OLL-30 asks | A model without `latest` is not seen (H-3214) |
-| (b) The tag being pushed | The very tag | The check is asked for a name, not a tag; a new tag of a served model would pass |
-| (c) Every first version undetermined, so only a holder of `manage` pushes it | Nothing passes unseen | A team's first push of every model of its own needs `manage` |
+| (a) The tag or digest the push names, then `latest` while that is not served (chosen) | Sees a model without `latest` by the tag a push names, and every model with `latest` whatever tag is pushed | Two probes for a name no remote serves; a model without `latest` is still missed when the first push names a tag the upstream lacks (H-3226) |
+| (b) The manifest of `latest` alone | One request; the tag Ollama pulls when none is named, as the lookup of Q-OLL-30 asks | A model without `latest` is not seen |
+| (c) The pushed tag alone | The very tag | A first push of a tag the upstream lacks claims a served name and hides its tags |
+| (d) Every first version undetermined, so only a holder of `manage` pushes it | Nothing passes unseen | A team's first push of every model of its own needs `manage` |
 
-**Choice:** (a). **Applied in the spec:** R-OLL-015; `UpstreamRequest` of [remote.go](../../../internal/formats/ollama/remote.go).
+**Choice:** (a). A check that names no tag (a configuration change's, Q-REPO-502) asks for `latest`. **Applied in the spec:** R-OLL-015;
+`shadowCheck` of [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go), `documentTarget` of
+[remote.go](../../../internal/formats/ollama/remote.go).
 
 ## What this does not cover
 
@@ -1227,10 +1232,11 @@ token request before each request to an upstream whose challenge it remembers, a
 key's row and opens it once, although the token is asked for once and reused. What makes it real: an upstream that challenges every
 request, such as another Quader with private models; it costs a database read per upstream request, not a token request.
 
-### H-3214 · The shadowing check does not see a remote's model without `latest`
+### H-3226 · A model without `latest` is seen only by the tag a push names
 
 Component: the shadowing check's probe of a remote member (R-OLL-015, Q-OLL-51). Subject: a writer without `manage` who pushes the first
-version of a name through a local repository that a virtual repository holds beside a remote. Live. The probe asks the upstream for the
-name's `latest` and reads nothing the remote stores under another tag: a model the upstream serves only under tags such as `8b` passes
-as not served, and the local tag then answers first in the virtual repository's order. What makes it real: an upstream model without
-`latest`; the Hub's GGUF view and the library's models have one.
+version of a name through a local repository that a virtual repository holds beside a remote; an administrator whose configuration
+change the check reads (Q-REPO-502). Live. No upstream lists tags, so the probe asks the upstream for the pushed tag and for `latest` and
+reads no tag the remote stores: a first push of a tag the upstream lacks, of a model it serves only under other tags (`8b`), passes as
+not served and claims the name, which then hides the remote's tags in the virtual repository; a configuration change asks for `latest`
+alone. What makes it real: an upstream model without `latest`; the library's models and the Hub's GGUF view have one.

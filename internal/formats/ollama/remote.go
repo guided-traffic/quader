@@ -115,14 +115,35 @@ func registryURL(up *url.URL, name, rest string) *url.URL {
 	return &u
 }
 
+// shadowRefKey carries the reference a push names to the shadowing check's probe of the package document (Q-OLL-51).
+type shadowRefKey struct{}
+
+// withShadowRef makes the probe of a name's package document ask the upstream for ref, a tag or a digest.
+func withShadowRef(ctx context.Context, ref string) context.Context {
+	return context.WithValue(ctx, shadowRefKey{}, ref)
+}
+
+// documentTarget is the upstream resource the package document "<name>/_tags" stands for in the shadowing check's probe (R-REPO-048,
+// Q-OLL-51): the manifest of the tag or the digest the push's check names (withShadowRef), and of `latest`, the tag Ollama pulls when
+// none is named, for a check that names none (a configuration change's, Q-REPO-502). No upstream lists a name's tags (H-3114).
+func documentTarget(ctx context.Context, name string) target {
+	ref, _ := ctx.Value(shadowRefKey{}).(string)
+	if ValidDigest(ref) {
+		return target{name: name, kind: dirManifests, tail: ref}
+	}
+	if tag, ok := FoldTag(ref); ok {
+		return target{name: name, kind: dirTags, tail: tag}
+	}
+	return target{name: name, kind: dirTags, tail: lookedUpTag}
+}
+
 // UpstreamRequest maps a canonical path to the upstream request (R-OLL-011): the address is derived from the repository's URL, the name
 // and the tag or digest, never from a host a client named. The package document "<name>/_tags", which only the shadowing check's probe
-// asks for (R-REPO-048), is the manifest of `latest`: no upstream lists a name's tags (H-3114), and `latest` is the tag Ollama pulls when
-// none is named (Q-OLL-51).
+// asks for (R-REPO-048), is the manifest documentTarget names.
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	t, err := parseTarget(p)
 	if name, kind, tail, ok := splitLayout(p.Path); err != nil && ok && kind == dirTags && tail == "" {
-		t, err = target{name: name, kind: dirTags, tail: lookedUpTag}, nil
+		t, err = documentTarget(ctx, name), nil
 	}
 	if err != nil {
 		return nil, err

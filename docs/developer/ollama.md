@@ -119,7 +119,7 @@ sequenceDiagram
     R-->>C: 200
     C->>V: PUT /v2/<name>/manifests/<tag>
     V->>L: link each blob the target lacks from the member that holds it
-    V->>V: shadowing check of a first version (probe: the name's latest)
+    V->>V: shadowing check of a first version (probes: the pushed tag, then latest)
     V->>L: commit the manifest and the tag
     V-->>C: 201
 ```
@@ -161,7 +161,7 @@ replay marks each such manifest the snapshot brought back:
 | web unit: "An Ollama tag's page", "Ollama keys", "An Ollama remote's key", `OllamaKeysOffer`, the setup's Ollama case | unit (`web/`, fakes of [fakes-ollama.ts](../../web/src/app/api/testing/fakes-ollama.ts)) | fixtures of bytes |
 | renders `*ollama*` ([ollama.ts](../../web/e2e/renders/ollama.ts)) | the UI profile, 14 screens, 6 of them in a push's selection | a model of 8.8 KiB, its MLX child of about 6.5 KiB, an embedding model; three Ollama keys |
 | `TestR_MAL_045_AnOllamaModelIsGatedByItsBlobs` | integration `ollamalocal`, the clamd stand-in and the model check in process | a GGUF of 2 KiB, the EICAR stand-in as template |
-| `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`, `TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest` | unit ([probe_test.go](../../internal/formats/ollama/probe_test.go), [virtual_test.go](../../internal/formats/ollama/virtual_test.go)) | recorded manifests of `test/ollamastub` |
+| `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`, `TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForTheReferenceThePushNames`, `TestR_REPO_048_AModelWithoutLatestIsSeenByThePushedTag` | unit ([probe_test.go](../../internal/formats/ollama/probe_test.go), [virtual_test.go](../../internal/formats/ollama/virtual_test.go)); the last on the kit's memory host with a resolver that builds the probe through the remote adapter | recorded manifests of `test/ollamastub`; models of bytes |
 | `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` | integration `ollamavirtual`, one replica, `test/ollamastub` in process, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | a model of 1 KiB, one of 256 B, the stub's model of 128 B |
 | `TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand` | integration `ollamalocal`, the same client, the replay handler and the data port in process | three models of 256 B GGUFs, two sharing config and GGUF |
 | `TestR_OLL_021_OllamaClient`, `TestR_OLL_021_PullPushPull` | e2e, set `ollama` ([ollama_test.go](../../test/e2e/ollama_test.go)): the real `ollama serve` of the pinned release behind the test upstream's CONNECT proxy, a remote, a local and a virtual repository on bound hosts ([e2e.md](e2e.md#the-ollama-tests)) | the stub's `library/smollm2:135m`: a GGUF of 128 B, four text layers and a config |

@@ -1,17 +1,23 @@
 package ollama
 
 import (
+	"context"
+	"net/http"
 	"net/url"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
-// TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest: the package document of a name, which only the shadowing check's probe
-// asks a remote for, is the upstream's manifest of `latest`, so that a push through a virtual repository of a name a remote member's
-// upstream serves is seen; a path outside the layout still names no upstream address. Microseconds.
-func TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest(t *testing.T) {
+// TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForTheReferenceThePushNames: the package document of a name, which only the
+// shadowing check's probe asks a remote for, is the upstream's manifest of the tag or the digest the push's check names, and of `latest`
+// for a check that names none (a configuration change's); a path outside the layout still names no upstream address. Microseconds.
+func TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForTheReferenceThePushNames(t *testing.T) {
 	up, _ := url.Parse("https://registry.ollama.ai/")
 	rc := formats.RemoteContext{Upstream: up}
 	f := New()
@@ -19,19 +25,101 @@ func TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest(t *testing.T)
 	if !ok {
 		t.Fatal("no package document")
 	}
-	req, err := remoteAdapter{f: f}.UpstreamRequest(t.Context(), rc, doc, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := req.URL.String(), "https://registry.ollama.ai/v2/library/llama3.2/manifests/latest"; got != want || req.Method != "GET" {
-		t.Errorf("probe %s %s, want GET %s", req.Method, got, want)
-	}
-	if req.Header.Get("Accept") != acceptManifests {
-		t.Errorf("Accept %q", req.Header.Get("Accept"))
+	d := digest([]byte("a manifest"))
+	for _, c := range []struct {
+		ctx  context.Context
+		want string
+	}{
+		{withShadowRef(t.Context(), "8B-Instruct"), "https://registry.ollama.ai/v2/library/llama3.2/manifests/8b-instruct"},
+		{withShadowRef(t.Context(), d), "https://registry.ollama.ai/v2/library/llama3.2/manifests/" + d},
+		{t.Context(), "https://registry.ollama.ai/v2/library/llama3.2/manifests/latest"},
+	} {
+		req, err := remoteAdapter{f: f}.UpstreamRequest(c.ctx, rc, doc, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := req.URL.String(); got != c.want || req.Method != http.MethodGet {
+			t.Errorf("probe %s %s, want GET %s", req.Method, got, c.want)
+		}
+		if req.Header.Get("Accept") != acceptManifests {
+			t.Errorf("Accept %q", req.Header.Get("Accept"))
+		}
 	}
 	for _, p := range []string{"library/llama3.2", "library/llama3.2/_blobs", "Library/llama3.2/_tags"} {
 		if _, err := (remoteAdapter{f: f}).UpstreamRequest(t.Context(), rc, formats.Path{Path: p}, ""); errs.KindOf(err) != errs.NotFound {
 			t.Errorf("%s: %v, want not found", p, err)
+		}
+	}
+}
+
+// probingResolver answers the shadowing check as the virtual engine does for one remote member that holds nothing: it builds the probe
+// of the name's package document through the format's remote adapter and calls the name served when the upstream serves that URL.
+type probingResolver struct {
+	proceedResolver
+	served map[string]bool
+
+	mu    sync.Mutex
+	asked []string
+}
+
+func (r *probingResolver) ShadowCheck(ctx context.Context, _ *formats.Request, name string) (formats.ShadowOutcome, error) {
+	f := New()
+	doc, _ := f.PackageDocumentPath(name)
+	up, _ := url.Parse("https://registry.ollama.ai/")
+	req, err := remoteAdapter{f: f}.UpstreamRequest(ctx, formats.RemoteContext{Upstream: up}, doc, "")
+	if err != nil {
+		return formats.ShadowOutcome{}, err
+	}
+	u := strings.TrimPrefix(req.URL.String(), "https://registry.ollama.ai/v2/")
+	r.mu.Lock()
+	r.asked = append(r.asked, u)
+	r.mu.Unlock()
+	if r.served[u] {
+		return formats.ShadowOutcome{Code: errs.CodeShadowsRemotePackage,
+			Refusal: errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "The name is served by a remote member.")}, nil
+	}
+	return formats.ShadowOutcome{Proceed: true}, nil
+}
+
+// TestR_REPO_048_AModelWithoutLatestIsSeenByThePushedTag: the first push of a name asks the remote member for the tag it names and then
+// for `latest`, so a push of a tag the upstream serves of a model without `latest` is refused, as is a new tag of a model with `latest`,
+// and a name the upstream serves under neither is taken. A later tag of a held name asks nothing. Bytes of data, milliseconds.
+func TestR_REPO_048_AModelWithoutLatestIsSeenByThePushedTag(t *testing.T) {
+	rs := &probingResolver{served: map[string]bool{
+		"library/qwen/manifests/8b":         true, // a model without `latest`
+		"library/llama3.2/manifests/latest": true,
+	}}
+	o := hostOptions()
+	o.Resolver = rs
+	h := formattest.NewHost(New(), o)
+	bind(h)
+	push := func(name, tag string) int {
+		t.Helper()
+		cfg, layers := model(name + tag)
+		putBlobs(h, name, append([]blob{cfg}, layers...)...)
+		r, err := pushManifest(h, name, tag, TypeModel, manifestOf(cfg, layers))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Code
+	}
+	for _, c := range []struct {
+		name, tag string
+		code      int
+		asked     []string
+	}{
+		{"library/qwen", "8B", http.StatusForbidden, []string{"library/qwen/manifests/8b"}},
+		{"library/llama3.2", "mine", http.StatusForbidden, []string{"library/llama3.2/manifests/mine", "library/llama3.2/manifests/latest"}},
+		{"library/llama3.2", "latest", http.StatusForbidden, []string{"library/llama3.2/manifests/latest"}},
+		{"team/qwen", "8b", http.StatusCreated, []string{"team/qwen/manifests/8b", "team/qwen/manifests/latest"}},
+		{"team/qwen", "1b", http.StatusCreated, nil},
+	} {
+		rs.asked = nil
+		if got := push(c.name, c.tag); got != c.code {
+			t.Errorf("push %s:%s: %d, want %d", c.name, c.tag, got, c.code)
+		}
+		if !slices.Equal(rs.asked, c.asked) {
+			t.Errorf("push %s:%s asked %v, want %v", c.name, c.tag, rs.asked, c.asked)
 		}
 	}
 }

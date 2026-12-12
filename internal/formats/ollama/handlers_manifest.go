@@ -241,7 +241,11 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	if err := checkReferences(ctx, st, nil, repo.ID, name, m, children); err != nil {
 		return err
 	}
-	skipped, shadow, err := shadowCheck(ctx, rq, name, len(live))
+	probed := tag
+	if byDigest {
+		probed = ref
+	}
+	skipped, shadow, err := shadowCheck(ctx, rq, name, probed, len(live))
 	if err != nil {
 		return err
 	}
@@ -424,22 +428,33 @@ func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64,
 	return nil
 }
 
-// shadowCheck is the shadowing check of the first version of a name (R-REPO-048), with no transaction open. skipped says that the
-// repository held a live version, so nothing was asked.
-func shadowCheck(ctx context.Context, rq *formats.Request, name string, live int) (skipped bool, out formats.ShadowOutcome, err error) {
+// shadowCheck is the shadowing check of the first version of a name (R-REPO-048), with no transaction open. No upstream lists a name's
+// tags (H-3114), so a remote member is asked for the tag or the digest the push names (ref) and, while that is not served, for `latest`
+// (Q-OLL-51): the name is served when either is. A check that a holder of manage passes on a served or undetermined name decides. skipped
+// says that the repository held a live version, so nothing was asked.
+func shadowCheck(ctx context.Context, rq *formats.Request, name, ref string, live int) (skipped bool, out formats.ShadowOutcome, err error) {
 	if live > 0 {
 		return true, formats.ShadowOutcome{}, nil
 	}
-	out, err = rq.Host.Resolver().ShadowCheck(ctx, rq, name)
-	if err != nil {
-		return false, formats.ShadowOutcome{}, err
+	refs := []string{ref}
+	if ref != lookedUpTag {
+		refs = append(refs, lookedUpTag)
 	}
-	if !out.Proceed {
-		if out.Refusal != nil {
-			return false, out, out.Refusal
+	for _, r := range refs {
+		out, err = rq.Host.Resolver().ShadowCheck(withShadowRef(ctx, r), rq, name)
+		if err != nil {
+			return false, formats.ShadowOutcome{}, err
 		}
-		return false, out, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
-			"Whether the model is served by a remote repository could not be determined; try again.", errs.WithRetryAfter(out.RetryAfter))
+		if !out.Proceed {
+			if out.Refusal != nil {
+				return false, out, out.Refusal
+			}
+			return false, out, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+				"Whether the model is served by a remote repository could not be determined; try again.", errs.WithRetryAfter(out.RetryAfter))
+		}
+		if out.Undetermined || len(out.Shadowed) > 0 {
+			break
+		}
 	}
 	return false, out, nil
 }
