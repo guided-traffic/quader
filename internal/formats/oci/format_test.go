@@ -47,6 +47,15 @@ func TestR_REPO_062_TheOCIPresetsAreTheFourRegistriesTheOwnerNamed(t *testing.T)
 	}
 }
 
+// TestR_OCI_051_ANewRemoteHoldsALayerOf150GiB: a new remote of the format stores 150 GiB as its artifact limit, the bound of an upload
+// session, so a model's layer pushed to one Quader is fetched by another's remote.
+func TestR_OCI_051_ANewRemoteHoldsALayerOf150GiB(t *testing.T) {
+	l := New().Descriptor().DefaultMaxArtifactBytes
+	if l == nil || *l != 161_061_273_600 {
+		t.Fatalf("default artifact limit = %v, want 150 GiB", l)
+	}
+}
+
 func TestDescriptorDeclaresTheRegistryRoot(t *testing.T) {
 	d := New().Descriptor()
 	if d.ID != "oci" || !d.RegistryRoot || d.ProtocolBasePath != "/v2/{project}/{key}/" {

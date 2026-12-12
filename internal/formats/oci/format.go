@@ -24,6 +24,11 @@ import (
 // ID is the format name.
 const ID formats.ID = "oci"
 
+// DefaultMaxArtifactBytes is the artifact limit of a new remote (R-OCI-051, Q-OCI-305): 150 GiB, the bound of an upload session
+// (storage.uploads.max_size), so a model's layer that one Quader takes, another's remote of it fetches. It stands in the field of the
+// remote's settings, where an operator lowers it for a remote of images.
+const DefaultMaxArtifactBytes int64 = 150 << 30
+
 // Layout is the name of the one layout of the format (R-OCI-007): manifests, tags and blobs live on the canonical paths of its
 // storage layout and nowhere else.
 const Layout = "oci"
@@ -79,7 +84,7 @@ func New() *Format {
 // The format registers the classes local, remote and virtual. The facts that only a remote repository reads (the upstream, the extra
 // hosts, the periods) were declared from the start, so the catalog answers for the whole format.
 func (f *Format) Descriptor() formats.Descriptor {
-	metadataTTL, notFoundTTL := 300, 300
+	metadataTTL, notFoundTTL, maxArtifact := 300, 300, DefaultMaxArtifactBytes
 	return formats.Descriptor{
 		Facts: catalog.Facts{
 			ID:               ID,
@@ -95,6 +100,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			ProbeChallengeReachable:   true,
 			DefaultMetadataTTLSeconds: &metadataTTL,
 			DefaultNotFoundTTLSeconds: &notFoundTTL,
+			DefaultMaxArtifactBytes:   &maxArtifact,
 			ChecksumAlwaysVerified:    true,
 			PatternSubject:            formats.SubjectName,
 			PackageNames:              true,

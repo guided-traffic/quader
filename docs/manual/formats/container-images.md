@@ -86,7 +86,7 @@ A manifest an index lists, or a layer still referenced, answers `409 DENIED`. A 
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-The key appears in every image reference, so choose one that reads well there (`docker-local`, `docker-hub`). Registry clients sign in with HTTP Basic, so [`auth.clients.basic.enabled`](../reference/configuration.md#auth) stays on. A local or virtual OCI repository has no settings of its format. A remote offers **Docker Hub** (the default), **Quay**, **GitHub (ghcr.io)** and **GitLab**, with a metadata period and a remembered "not found" of 300 seconds each.
+The key appears in every image reference, so choose one that reads well there (`docker-local`, `docker-hub`). Registry clients sign in with HTTP Basic, so [`auth.clients.basic.enabled`](../reference/configuration.md#auth) stays on. A local or virtual OCI repository has no settings of its format. A remote offers **Docker Hub** (the default), **Quay**, **GitHub (ghcr.io)** and **GitLab**, with a metadata period and a remembered "not found" of 300 seconds each and a **Largest file in bytes** of `161061273600` (150 GiB), room for a model's layer.
 
 - **Docker Hub** gets `auth.docker.io` as a further host that receives the credential. It limits pulls per address, and every client behind Quader shares one: give the remote a Docker Hub account and access token whenever more than a few pulls an hour go through it, always for a mirror. A stale tag is checked with a `HEAD`, which costs no pull.
 - **Another registry** whose token service lives on another host: **Test connection** names that host and offers **Allow**; without it pulls fail with `foreign_host_denied`.

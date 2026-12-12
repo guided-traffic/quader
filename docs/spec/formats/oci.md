@@ -2172,7 +2172,8 @@ challenge's realm authority equals the request's for an endpoint and a bound hos
 ### R-OCI-051 · Large layers
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages OM-P1, OM-P2, OM-6).
+Built (packages OM-P1, OM-P2 and OM-6 of the OCI model artifacts): the session's bound of [storage.md](../storage.md) R-STOR-117, the
+staged fill of R-STOR-118, and `DefaultMaxArtifactBytes` of [format.go](../../../internal/formats/oci/format.go) for a new remote.
 
 | Way in | What it is on the wire [V] | Bounded by |
 |---|---|---|
@@ -2187,8 +2188,10 @@ A push of 150 GiB at 50 MB/s takes about 54 minutes [I], longer than a registry 
 which for a session is the server-side copy of its finalize (R-STOR-011), not from the upload's start.
 
 Acceptance criteria: those of R-STOR-117 and R-STOR-118; integration (area `oci`, `TestR_OCI_051_KitsChunkedPushIsAnswered`, about
-1 s, three chunks of 1 KiB with `kit`'s headers): every answer's `Range` is `0-<end>`, a chunk after a token's expiry answers 401 and the
-same chunk with a new token is accepted; unit (`internal/formats/oci`) the default limit of a new remote.
+5 s on one replica, three chunks of 1 KiB with `kit`'s headers): every answer's `Range` is `0-<end>`, a chunk after a token's expiry answers
+401 and the same chunk with a new token is accepted, and the closing `PUT` stores the blob. The registry token expires with its Quader
+token, set two seconds ahead, since `oci.token_lifetime` is at least 60 s; the wait for it is most of the run. Unit (`internal/formats/oci`,
+`TestR_OCI_051_ANewRemoteHoldsALayerOf150GiB`) the default limit of a new remote.
 
 ### R-OCI-052 · The model clients' tests
 Priority: **P2** · Covers: quader-only
