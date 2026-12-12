@@ -318,6 +318,10 @@ const (
 	// IgnoresAutoClaimError stores a first version when the namespace auto claim fails. Check 27 (R-REPO-023). It implies
 	// ChecksShadowing.
 	IgnoresAutoClaimError Defect = "ignores-auto-claim-error"
+	// NamesEveryPathByDocument lets the remote adapter name every path an artifact named by its package's document, the package's
+	// document included: the engine would fill a document to find the address of that same document, and answer it 404. Check 3
+	// (repositories-and-proxy.md Q-REPO-552).
+	NamesEveryPathByDocument Defect = "names-every-path-by-document"
 )
 
 // UndeclaredHeader is the protocol header the defect UndeclaredReplayHeader puts on the package document.
@@ -362,6 +366,11 @@ const TagReadsToo Option = "tag-reads-too"
 // ask Resolver.ShadowCheck before it stores the first version of a name, returning a refusal as it is (repositories-and-proxy.md
 // R-REPO-048), so the variant passes check 27. Its fixture's resolver lets every write proceed.
 const ChecksShadowing Option = "checks-shadowing"
+
+// NamesFilesByDocument lets the remote adapter name a tarball as an artifact whose upstream address only its package's document gives
+// (formats.DocumentNamedArtifacts, repositories-and-proxy.md Q-REPO-552), as PyPI's are. A tarball is content of a package with a
+// document, so the variant passes check 3.
+const NamesFilesByDocument Option = "names-files-by-document"
 
 // ReadmeSample is the README text the format of WithWiki puts into the package document; its fixture lists it as a wiki sample.
 const ReadmeSample = "tf wiki sample: the README of this package"
@@ -1573,6 +1582,17 @@ func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (for
 
 // ExpectsType and BeforeArtifact are the defaults of the contract.
 func (remoteAdapter) ExpectsType(formats.Path, string) bool { return false }
+
+var _ formats.DocumentNamedArtifacts = remoteAdapter{}
+
+// NamedByDocument implements formats.DocumentNamedArtifacts: with NamesFilesByDocument a tarball, with NamesEveryPathByDocument every
+// path, and without either none.
+func (a remoteAdapter) NamedByDocument(p formats.Path) bool {
+	if a.f.has(string(NamesEveryPathByDocument)) {
+		return true
+	}
+	return a.f.has(string(NamesFilesByDocument)) && strings.HasSuffix(p.Path, ".tgz") && strings.Contains(p.Path, "/-/")
+}
 
 func (remoteAdapter) BeforeArtifact(context.Context, formats.Host, *formats.Request, formats.Path) (formats.Digests, error) {
 	return formats.Digests{}, nil

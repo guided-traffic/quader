@@ -880,6 +880,14 @@ func (a *adapter) NamesByRedirect(path, variant string) bool {
 	return a.caps.Redirects != nil && a.caps.Redirects.NamesByRedirect(formats.Path{Path: path}, variant)
 }
 
+var _ proxy.DocumentNamedArtifacts = (*adapter)(nil)
+
+// NamedByDocument implements [proxy.DocumentNamedArtifacts] over the format's [formats.DocumentNamedArtifacts]; a format without one
+// derives every artifact's address.
+func (a *adapter) NamedByDocument(path string) bool {
+	return a.caps.DocumentNamed != nil && a.caps.DocumentNamed.NamedByDocument(formats.Path{Path: path})
+}
+
 var _ proxy.Revalidator = (*adapter)(nil)
 
 // RevalidationRequest implements [proxy.Revalidator] over the format's [formats.Revalidator]; a format without one answers ok

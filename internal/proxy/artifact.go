@@ -121,6 +121,10 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 		return err
 	}
 	e.m.lookup(rem.Repo.Name.String(), Artifact, resultMiss)
+	// An artifact named by its package's document is asked at the address the document gives, never at a derived one (Q-REPO-552).
+	if err := e.documentFirst(ctx, rq); err != nil {
+		return err
+	}
 	if r.Method == http.MethodHead {
 		return e.head(ctx, rq, w)
 	}

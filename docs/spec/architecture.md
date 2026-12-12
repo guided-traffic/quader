@@ -1974,6 +1974,14 @@ type RedirectNamer interface {
 	NamesByRedirect(p Path, variant string) bool
 }
 
+// DocumentNamedArtifacts: the artifact at p has no upstream address but the URL map's row its package's document records (Q-REPO-552;
+// PyPI's files.pythonhosted.org/packages/<hash>/<file>). With no row the engine fills the package's document (PackageDocumentPath, the
+// variant "") first, under the document's own period, negative cache and flight, and reads the map again; still none answers 404 before
+// UpstreamRequest is called. With a row, UpstreamRequest builds the request and the row's URL takes its place.
+type DocumentNamedArtifacts interface {
+	NamedByDocument(p Path) bool
+}
+
 // NameServer: an optional interface of a RemoteAdapter whose upstream has no document per package (an APT archive): the shadowing
 // check of repositories-and-proxy.md R-REPO-048 asks it instead of probing a package document (ADR-172, Q-REPO-270, Q-DEB-37). It reads
 // the rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check
@@ -2009,6 +2017,7 @@ type RemoteCaps struct {
 	Exchange   CredentialExchanger  // the exchange of the stored credential at a single-sign-on realm; nil for none
 	Revalidate Revalidator   // the format's own revalidation request; nil for the engine's conditional GET
 	Redirects  RedirectNamer // the documents that are the name a redirect within the upstream's origin gives a path; nil for none
+	DocumentNamed DocumentNamedArtifacts // the artifacts whose upstream address only their package's document gives (Q-REPO-552); nil for none
 	Names      NameServer    // the shadowing check from the rows of the remote's indexes, for a format without a package document; nil otherwise
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
@@ -2965,7 +2974,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 43: 22 on the format and 21 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 44: 22 on the format and 22 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3012,6 +3021,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `CredentialExchanger` | `Exchange` | the stored credential exchanged at a single-sign-on realm for a short-lived token | R-ANS-019, [ADR-191](../decisions.md#adr-191--the-format-contract-gains-the-route-flag-for-the-galaxy-token-scheme-and-the-hub-token-exchange-is-an-optional-interface-of-the-remote-adapter) |
 | `Revalidator` | `Revalidate` | an expired document revalidated by a request of the format's own (a `HEAD`) | R-OCI-022, ADR-161 |
 | `RedirectNamer` | `Redirects` | a document that is the name a redirect within the upstream's origin gives a path | R-GENERIC-021, [Q-ARCH-1176](#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) |
+| `DocumentNamedArtifacts` | `DocumentNamed` | an artifact whose upstream address only its package's document gives, filled after that document | R-REPO-043, [Q-REPO-552](repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document) |
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote) |
 | `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
 | `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
@@ -15281,25 +15291,26 @@ block and table; [formats/generic.md](formats/generic.md) R-GENERIC-021.
 
 ### Q-ARCH-1178 · The format contract gains a yank and artifacts named by their document
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (packages PY-P1 and PY-P2 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)); each package adds its row to R-ARCH-008's table
-in the change that builds it, since `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the tables to
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+`DocumentNamedArtifacts` is built (PY-P1: `formats.DocumentNamedArtifacts`, `RemoteCaps.DocumentNamed`, `proxy.DocumentNamedArtifacts`,
+R-ARCH-008's row); `Yanker` is not built (package PY-P2 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)), which adds its row in the
+change that builds it, since `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the tables to
 `CapabilitiesOf` [V].
 
 Context: PyPI (block B's F2) needs two behaviours no format has: a version yanked through the management API
 ([api-and-ui.md](api-and-ui.md) R-API-085, Q-UI-2016), and a remote artifact whose upstream address only its package's document names
 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-043, Q-REPO-552). The contract is frozen at version 23
 (`ContractVersion` of [formats.go](../../internal/formats/formats.go)) [V]; an optional interface is how a behaviour of some formats
-enters it (R-ARCH-025).
+enters it, and an addition keeps the version (R-ARCH-025, as Q-ARCH-1176's `RedirectNamer` did).
 
 | Option | For | Against |
 |---|---|---|
-| (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each a rise of `ContractVersion` (24 and 25, in the order the packages land) (chosen) | A format without them changes nothing; the kit and the tables name them as every other; Cargo and RubyGems get the yank when they come | Two rows in the tables, two rises of the version |
+| (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each an addition that keeps `ContractVersion` (chosen) | A format without them changes nothing; the kit and the tables name them as every other; Cargo and RubyGems get the yank when they come | Two rows in the tables |
 | (b) Yank as a variant of `Deprecator` | No new interface | A deprecation is chosen by a range and a yank is not; one operation would carry two meanings |
 | (c) Each behaviour inside the PyPI format | No contract change | The yank's operation and mark are the platform's (R-API-085), and the document-first fill is the engine's |
 
-**Choice:** (a). `internal/formats/testdata/contract.txt` changes with each package. **Applied in the spec:** R-ARCH-008 (the rows, with
-PY-P1 and PY-P2); [ADR-416](../decisions.md#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document).
+**Choice:** (a). Neither changes the meaning of a method of the contract, so `ContractVersion` stays 23 (R-ARCH-025);
+`internal/formats/testdata/contract.txt` changes with each package. **Applied in the spec:** R-ARCH-008 (the rows, with PY-P1 and PY-P2); [ADR-416](../decisions.md#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document).
 
 ## What this does not cover
 

@@ -69,6 +69,9 @@ type Adapter struct {
 	ScopeOf func(orig *http.Request, path string) string
 	// HeadRevalidation revalidates an expired document with a HEAD that answers its digest in DigestHeader.
 	HeadRevalidation bool
+	// ByDocument names every artifact one whose upstream address only its package's document gives (proxy.DocumentNamedArtifacts):
+	// its URL is the document's `map` line, and the address below the upstream URL is never asked.
+	ByDocument bool
 
 	requests, accepts, prepares, fills, inspects, discovers, tokenRequests, revalidations atomic.Int64
 
@@ -79,8 +82,9 @@ type Adapter struct {
 }
 
 var (
-	_ proxy.Adapter       = (*Adapter)(nil)
-	_ proxy.ExpectedTypes = (*Adapter)(nil)
+	_ proxy.Adapter                = (*Adapter)(nil)
+	_ proxy.ExpectedTypes          = (*Adapter)(nil)
+	_ proxy.DocumentNamedArtifacts = (*Adapter)(nil)
 )
 
 // UpstreamRequest is a GET of the path below the upstream URL.
@@ -145,6 +149,11 @@ func (a *Adapter) PackageDocumentPath(name string) (string, bool) { return Doc(n
 
 // OwnPath is true for the package's document and its artifacts.
 func (a *Adapter) OwnPath(pkg, path string) bool { return pkg != "" && Package(path) == pkg }
+
+// NamedByDocument is ByDocument for an artifact of a package.
+func (a *Adapter) NamedByDocument(path string) bool {
+	return a.ByDocument && strings.Contains(path, "/-/") && Package(path) != ""
+}
 
 // ExpectsType declares the media types of Expected.
 func (a *Adapter) ExpectsType(path, mediaType string) bool { return a.Expected[path+" "+mediaType] }

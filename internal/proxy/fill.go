@@ -77,6 +77,10 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	if left, ok := e.backedOff(rq); lost && ok {
 		return FillOutcome{}, unrepairedError(left) // the last fill could not restore it (Q-REPO-205)
 	}
+	// An artifact named by its package's document: the document first, and no derived address (Q-REPO-552).
+	if err := e.documentFirst(ctx, rq); err != nil {
+		return FillOutcome{}, err
+	}
 	// The slot comes first: a background request that may not run yet holds neither the flight nor a client's wait (Q-REPO-179).
 	rq, sctx, release, err := e.holdBackground(ctx, rq)
 	if err != nil {

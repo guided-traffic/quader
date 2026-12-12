@@ -381,6 +381,18 @@ type RedirectNamer interface {
 	NamesByRedirect(p Path, variant string) bool
 }
 
+// DocumentNamedArtifacts is an optional interface of a [RemoteAdapter]: the upstream keeps the artifact at p at an address that no rule
+// derives from the package's name and version and that only the package's document names (PyPI's
+// files.pythonhosted.org/packages/<hash>/<file>; repositories-and-proxy.md R-REPO-043, Q-REPO-552). The URL map's row is then the only
+// address of p: with none, the engine fills the document of p's package ([Format.PackageDocumentPath], the variant "") first, under the
+// document's own period, negative cache and flight, and reads the map again; still none answers 404 before UpstreamRequest is called, so
+// no derived address is ever asked. With a row, UpstreamRequest builds the request (its method and headers) and the engine puts the row's
+// URL in its place. Only an artifact's path is named, of a package that has a document. Register reads it off the adapter into
+// RemoteCaps.DocumentNamed.
+type DocumentNamedArtifacts interface {
+	NamedByDocument(p Path) bool
+}
+
 // NameServer is the optional interface of a [RemoteAdapter] whose upstream has no document per package: the shadowing check of
 // repositories-and-proxy.md R-REPO-048 asks it instead of probing a package document (ADR-172, Q-REPO-270, Q-DEB-37). It reads the
 // rows of the indexes the remote repository holds through h, in the scope of the virtual repository whose exposure the check decides.
@@ -435,6 +447,9 @@ type RemoteCaps struct {
 	// Redirects names the documents that are the name a redirect of the upstream gives a path (Q-GENERIC-42); nil for an adapter that
 	// has none.
 	Redirects RedirectNamer
+	// DocumentNamed names the artifacts whose upstream address only their package's document gives (Q-REPO-552); nil for an adapter
+	// whose artifacts have an address the format derives.
+	DocumentNamed DocumentNamedArtifacts
 	// Names answers the shadowing check of a format without a package document from the rows of the remote's indexes (Q-DEB-37);
 	// nil for a format whose upstream has a document per package.
 	Names NameServer

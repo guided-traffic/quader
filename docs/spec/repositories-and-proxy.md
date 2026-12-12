@@ -4592,13 +4592,15 @@ Priority: **MVP** · Covers: quader-only
   package. A document of package A can therefore neither create nor replace the mapping of an
   artifact of package B.
 - **An artifact whose address only its package's document names**
-  ([Q-REPO-552](#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document); not
-  built, package PY-P1 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)): a format whose upstream keeps files at paths no rule derives
-  from the package identity (PyPI's `files.pythonhosted.org/packages/<hash>/<file>`) says so for such a path
-  (`DocumentNamedArtifacts`, [architecture.md](architecture.md) R-ARCH-008). Its URL map row is then the only address: when the map holds
-  none, the engine fills the package's document (`PackageDocumentPath`) first, under the document's own period, negative cache and
-  flight, and reads the map again; still none answers `404` without an upstream request. The address the format derives from `url` is
-  never asked for such a path.
+  ([Q-REPO-552](#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document)): a
+  format whose upstream keeps files at paths no rule derives from the package identity (PyPI's
+  `files.pythonhosted.org/packages/<hash>/<file>`) says so for such a path (`DocumentNamedArtifacts`, [architecture.md](architecture.md)
+  R-ARCH-008). Its URL map row is then the only address: when the map holds none, the engine fills the package's document
+  (`PackageDocumentPath`) first, under the document's own period, negative cache and flight, and reads the map again; still none answers
+  `404` without an upstream request. The address the format derives from `url` is never asked for such a path.
+  Built (package PY-P1): `documentFirst` of [engine.go](../../internal/proxy/engine.go), before a client's fetch, a lost item's
+  refill and a mirror pass's fill; `buildRequest` of [fetch.go](../../internal/proxy/fetch.go) refuses such a path without a row before
+  the format derives a request.
 - A recorded URL on a host that is neither the upstream origin nor in `extraHosts` MUST be refused
   with 502 `foreign_host_denied` without a request. A recorded URL that leaves an `https` upstream
   for `http` is refused with 502 `insecure_redirect`, as a redirect to `http` is (R-REPO-039,
@@ -12093,8 +12095,18 @@ Q-OCI-166, and the 403 of Q-NPM-36 and Q-DEB-67. Code: `evaluateWith` of [decide
 
 ### Q-REPO-552 · An artifact whose upstream address only its package's document names is fetched after that document
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package PY-P1 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(package PY-P1).
+
+```mermaid
+flowchart LR
+  A["GET of a named artifact"] --> M{"URL map row?"}
+  M -- yes --> F["the row's URL"]
+  M -- no --> D["fill the package's document<br/>(its period, negative cache, flight)"]
+  D --> M2{"row now?"}
+  M2 -- yes --> F
+  M2 -- no --> N["404, no upstream request"]
+```
 
 Context: the engine asks the format for an artifact's upstream request and replaces its URL by the URL map's row when there is one
 (`buildRequest` of [fetch.go](../../internal/proxy/fetch.go), `upstreamURL` of [store.go](../../internal/proxy/store.go)) [V]. npm's and

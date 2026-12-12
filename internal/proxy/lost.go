@@ -181,6 +181,12 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	if left, ok := e.backedOff(rq); ok {
 		return unrepairedError(left) // the last fill could not restore it (Q-REPO-205)
 	}
+	if err := e.documentFirst(ctx, rq); err != nil {
+		if errs.KindOf(err) == errs.NotFound {
+			return lostContent("the upstream's document of the package no longer names it", nil)
+		}
+		return lostContent("the upstream could not serve it again", err)
+	}
 	if r.Method == http.MethodHead {
 		if err := e.head(ctx, rq, w); err != nil {
 			return lostContent("the upstream could not serve it again", err)

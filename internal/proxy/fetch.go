@@ -334,14 +334,19 @@ func (f *fetcher) plainRequest(ctx context.Context) (*http.Request, error) {
 func (f *fetcher) buildRequest(ctx context.Context) (*http.Request, error) {
 	rq := f.rq
 	rem := rq.Remote
-	req, err := rq.Adapter.UpstreamRequest(ctx, UpstreamBase{URL: f.cl.Origin()}, rq.Path, rq.Variant)
-	if err != nil {
-		return nil, err
-	}
 	// The URL map holds the upstream URL a document named for a path of the same package
 	// (R-REPO-043): an artifact's, and a metadata document's, such as a page of a listing
 	// that the index does not inline (WP3.0b). The foreign-host check below applies to it.
 	mapped, err := f.e.upstreamURL(ctx, rem.id, rq.Path)
+	if err != nil {
+		return nil, err
+	}
+	if mapped == "" && namedByDocument(rq) {
+		// The row is the only address of an artifact named by its document (Q-REPO-552): one that a refresh of the document removed
+		// since [Engine.documentFirst] read it is not asked at an address the format derives.
+		return nil, notNamedByDocument()
+	}
+	req, err := rq.Adapter.UpstreamRequest(ctx, UpstreamBase{URL: f.cl.Origin()}, rq.Path, rq.Variant)
 	if err != nil {
 		return nil, err
 	}

@@ -414,7 +414,7 @@ Acceptance criteria:
 ### R-PYPI-013 · A remote reads a simple index and serves its files from Quader
 Priority: **P1** · Covers: PKG-PYPI-017, PKG-PYPI-018
 
-Status: **Not built** (package PY-4; the document-first fill PY-P1).
+Status: **Not built** (package PY-4); the engine's document-first fill it relies on is built (PY-P1, Q-REPO-552).
 
 ```mermaid
 sequenceDiagram

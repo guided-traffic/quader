@@ -6657,7 +6657,8 @@ R-CUR-006, R-CUR-007.
 
 **Status:** Decided by the development agent on 2026-12-12 in specifying block B's F2
 ([Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document)) — it stands
-until the owner objects. Not built (packages PY-P1 and PY-P2 of [pypi-plan.md](projektplan/plans/pypi-plan.md)).
+until the owner objects. `DocumentNamedArtifacts` is built (PY-P1); `Yanker` is not built (package PY-P2 of
+[pypi-plan.md](projektplan/plans/pypi-plan.md)). Both are additions to the frozen contract: `ContractVersion` stays 23.
 
 **Context.** PyPI yanks versions (PEP 592), which neither a deprecation nor NuGet's unlist expresses, and its upstream keeps files at
 hashed paths that only a project's page names, which no format's remote had: the engine asked a derived address when the URL map held no
@@ -6669,8 +6670,8 @@ row.
 - **`DocumentNamedArtifacts`** (on the remote adapter, PY-P1): names the artifact paths whose upstream address only the package's
   document gives. For such a path with no URL map row the engine fills `PackageDocumentPath` of its package first and reads the map again;
   still none answers `404` without an upstream request (R-REPO-043).
-- Each package raises `ContractVersion` by one, adds its row to R-ARCH-008's table and changes `internal/formats/testdata/contract.txt` in
-  the same change.
+- Each package adds its row to R-ARCH-008's table and changes `internal/formats/testdata/contract.txt` in the same change. Neither changes
+  the meaning of an existing method, so `ContractVersion` stays (R-ARCH-025).
 
 **Consequences.** A format without them changes nothing. PyPI's lock-file installs work on a remote whose pages were cleaned up; Cargo and
 RubyGems get the yank's operation, mark and act when they come.
@@ -12317,7 +12318,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1166](spec/architecture.md#q-arch-1166--the-scanners-reaper-spares-grypes-detectors) | The scanner's reaper spares Grype's detectors | Decided by the development agent | (a) The reaper spares the process groups of the detectors the scanner started | [ADR-371](#adr-371--grypes-detector-keeps-its-database-open-and-answers-one-detection-per-line) |
 | [Q-ARCH-1172](spec/architecture.md#q-arch-1172--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-classes-through-routes-the-raw-handler-hands-over) | A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over | Decided by the development agent on 2026-12-12 | (a) The raw handler hands a file's `GET` and `HEAD` of a remote or virtual repository of such a format to the dispatcher, which serves the format's route | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
 | [Q-ARCH-1176](spec/architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) | A format may keep a redirect within the upstream's origin as a document | Decided by the development agent on 2026-12-12 | (a) An optional interface names the variant; the engine follows redirects within the origin alone for it and takes a foreign redirect as the answer | — |
-| [Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) | The format contract gains a yank and artifacts named by their document | Decided by the development agent on 2026-12-12 | (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each a rise of `ContractVersion` (24 and 25, in the order the packages land) | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
+| [Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) | The format contract gains a yank and artifacts named by their document | Decided by the development agent on 2026-12-12 | (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each an addition that keeps `ContractVersion` | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 
 </details>
 

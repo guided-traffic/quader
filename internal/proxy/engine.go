@@ -533,10 +533,7 @@ func (e *Engine) goneGate(ctx context.Context, rq Request) (*errs.Error, error) 
 	if _, hit := e.neg.lookup(ctx, rem, docPath, variant); hit {
 		return notFound, nil
 	}
-	doc := rq
-	doc.Path, doc.Variant, doc.Kind, doc.Mode = docPath, variant, Metadata, Normal
-	doc.Expected, doc.Serve = Digests{}, nil
-	d, err := e.metadata(ctx, doc, time.Time{})
+	d, err := e.metadata(ctx, documentRequest(rq, docPath, variant), time.Time{})
 	if err != nil && backgroundOutcome(err) {
 		return nil, err // a pass that has to wait or yield is not told the package is gone
 	}
@@ -544,6 +541,51 @@ func (e *Engine) goneGate(ctx context.Context, rq Request) (*errs.Error, error) 
 		return notFound, nil
 	}
 	return nil, nil
+}
+
+// documentRequest is the request of the package document at docPath for the artifact request rq: the same repository, caller, populate
+// check and priority, without what belongs to the artifact alone.
+func documentRequest(rq Request, docPath, variant string) Request {
+	doc := rq
+	doc.Path, doc.Variant, doc.Kind, doc.Mode, doc.Version = docPath, variant, Metadata, Normal, ""
+	doc.Expected, doc.Serve, doc.Hit, doc.Headers, doc.Streamed, doc.HoldFill, doc.Unstored = Digests{}, nil, nil, nil, nil, false, nil
+	return doc
+}
+
+// documentFirst applies the rule of artifacts named by their document (R-REPO-043, Q-REPO-552) to a fetch the engine is about to make:
+// for a path the adapter names ([DocumentNamedArtifacts]) and the URL map holds no row for, the package's document is filled first,
+// under its own period, negative cache and flight, and the map read again. It returns the 404 to answer when the map still holds
+// none, a failure of the document's read as the answer, and nil when the fetch goes on; [fetcher.buildRequest] then reads the row. A
+// fresh document costs no upstream request, so a path the document does not name is answered without one.
+func (e *Engine) documentFirst(ctx context.Context, rq Request) error {
+	if !namedByDocument(rq) {
+		return nil
+	}
+	if mapped, err := e.upstreamURL(ctx, rq.Remote.id, rq.Path); err != nil || mapped != "" {
+		return err
+	}
+	docPath, ok := rq.Adapter.PackageDocumentPath(rq.Package)
+	if !ok || rq.Package == "" || docPath == rq.Path {
+		return notNamedByDocument()
+	}
+	if _, err := e.metadata(ctx, documentRequest(rq, docPath, ""), time.Time{}); err != nil && errs.KindOf(err) != errs.NotFound {
+		return err // the document could not be read: its failure is the answer (a pass waits or yields as for any request)
+	}
+	if mapped, err := e.upstreamURL(ctx, rq.Remote.id, rq.Path); err != nil || mapped != "" {
+		return err
+	}
+	return notNamedByDocument()
+}
+
+// namedByDocument says that the artifact of rq has no upstream address but the URL map's row ([DocumentNamedArtifacts]).
+func namedByDocument(rq Request) bool {
+	dn, ok := rq.Adapter.(DocumentNamedArtifacts)
+	return ok && rq.Kind == Artifact && dn.NamedByDocument(rq.Path)
+}
+
+// notNamedByDocument is the 404 of an artifact named by its document that the document does not name (Q-REPO-552).
+func notNamedByDocument() error {
+	return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The upstream's document of the package does not name the file."), CacheStatus{})
 }
 
 // goneDocument finds the package document of the request's package in the gone set
