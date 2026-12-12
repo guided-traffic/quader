@@ -97,9 +97,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      2026-12-12: an index entry is what its media type says (BuildKit's older cache form is stored, its size is its entries'), a layer is
      foreign by its media type only and its `urls` are never fetched (H-672 closed). OC-2 landed on 2026-12-12: an attachment tag whose
      new manifest keeps the old one's layers moves with `deploy` (a second `cosign sign`), and its commit replaces only the content it
-     was decided for (ADR-455). OC-3 (the kinds `build-cache` and `wasm`: a cache is no image and is not scanned) **in work** since
-     2026-12-12, OC-5 with OC-P1 (Helm's case in the e2e set `oci`; Helm's chart readers into `chartarchive`) **in work** since
-     2026-12-12, OC-6 (OCI's exposure adapter, R-OCI-057) **in work** since 2026-12-12; then OC-4, OC-7; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     was decided for (ADR-455). OC-3 landed on 2026-12-12: a build cache of either form is kind `build-cache`, no image, never scanned
+     and never its package's latest, with Buildx's two commands; a WebAssembly artifact is kind `wasm` with its config's facts and
+     `wkg`'s snippets (Q-OCI-326, Q-OCI-327); the guide names how a client promotes an image. OC-5 with OC-P1 (Helm's case in the e2e
+     set `oci`; Helm's chart readers into `chartarchive`) **in work** since 2026-12-12, OC-6 (OCI's exposure adapter, R-OCI-057) and
+     OC-7 (a tag's earlier images, R-OCI-058) **in work** since 2026-12-13; then OC-4 after OC-P1; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -258,7 +260,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   2026-12-12, each at a machine load of about 40** and each passing alone on the same tree: `TestProtocol` of `oci` (the builder of
   OM-5), `TestR_DEB_027_…` of `debvirtual` in the gate of HELM-10 (the replica's readiness checks of the database, the schema and the
   object store timed out together; the area took 575 s against 127 s; alone 34 s) and `TestR_ARCH_024_…` of `files` in the gate of OC-2
-  (its setup's policy; alone 28 s): load, not code; watched in CI, where the runners carry no such load.
+  (its setup's policy; alone 28 s), and once a statement timeout of `OCIBuildCacheLatest` (EXPLAIN about 1 ms) in a render run of
+  the builder of OC-3 at load 87: load, not code; watched in CI, where the runners carry no such load.
 - **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which
   did not end in time once in the landing gate of OM-4/OM-5 at a load of about 100 (the area `oci` took 537 s against 100 s; the test
   passed alone in 37 s on the same tree, 2026-12-12): watched in CI; if it recurs, the wait follows the job's own state, not a clock.

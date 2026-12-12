@@ -1,6 +1,6 @@
 # OCI F4's rest and F5 · build caches, WebAssembly, exposure, a tag's earlier images, promotion, Helm charts as OCI artifacts
 
-> **State (2026-12-12):** specified; OC-1 and OC-2 landed on 2026-12-12; OC-3, OC-5, OC-P1 and OC-6 in work since 2026-12-12; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
+> **State (2026-12-13):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12; OC-5 and OC-P1 in work since 2026-12-12, OC-6 and OC-7 since 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
 > change: [formats/oci.md](../../spec/formats/oci.md) (R-OCI-053 to R-OCI-060, Q-OCI-310 to Q-OCI-323, H-3340 to H-3342, and the notes on
 > R-OCI-013, R-OCI-023, R-OCI-027, Q-OCI-10, Q-OCI-23, H-600, H-642, H-672, the Deferred table and the catalog coverage) and the platform work
 > on the owning pages: R-STOR-119 and Q-STOR-740 ([storage.md](../../spec/storage.md)); Q-ARCH-1210 ([architecture.md](../../spec/architecture.md));
@@ -30,7 +30,7 @@ flowchart TB
   TAG -- "any other tag" --> OVR["overwrite; the earlier image recorded (R-OCI-058, OC-7)"]
   PUT --> KIND["kind: Build cache · WebAssembly · Helm chart (OC-3, OC-4)"]
   KIND --> PAGE["version page: Images, Provenance, Earlier images of this tag"]
-  PAGE --> COPY["Copy to… (R-STOR-119, OC-P2 and OC-8: waits for the owner)"]
+  PAGE --> COPY["Copy to… (R-STOR-119, OC-P2 and OC-8: with M8)"]
   HI["helm install oci://…/web/docker/app (no --version)"] --> TL["tags list: the members' union; helm picks the highest (OC-5)"]
   EP["an endpoint with exposure rules"] --> EXP["tags by range, digests by what reaches them (R-OCI-057, OC-6)"]
 ```
@@ -39,10 +39,10 @@ flowchart TB
 
 | FULL.md says | True today [V] | What is left |
 |---|---|---|
-| F4 🟡 Clients: BuildKit registry caches stay | BuildKit's default cache (an image manifest, config `application/vnd.buildkit.cacheconfig.v0` [V-live]) is stored but is kind "other" (`artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go)) and an image to `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go) (its layers are image layers), so it is scanned and its findings can block its pull; the older index form is refused, because `References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go) makes every index entry a manifest | R-OCI-053 (OC-1, OC-3) |
+| F4 🟢 Clients: BuildKit registry caches | none: both forms are stored (OC-1) and kind `build-cache`, no image, never scanned, never the latest (OC-3, `view_latest.go`) | R-OCI-053 |
 | F4 🟡 ORAS stays | Built: a registered client (R-OCI-050, `clients` of [setup.go](../../../internal/formats/oci/setup.go)), proven by fixtures (Q-OCI-304); OCI 1.1 artifacts accepted (R-OCI-013) | nothing: FULL.md may mark ORAS 🟢 |
 | F4 🟢 Cosign beyond referrers | Built: the tag scheme `.sig`, `.att`, `.sbom` and BuildKit's attestations read (signatures.md R-SIG-023 to R-SIG-027, `Declaration` of [signatures.go](../../../internal/formats/oci/signatures.go)); e2e `cosign sign` ([oci_gate_test.go](../../../test/e2e/oci_gate_test.go)) and `cosign verify-attestation` ([oci_attestation_test.go](../../../test/e2e/oci_attestation_test.go)) | none: a second signature by the tag scheme moves the `.sig` tag with `deploy` since OC-2 (R-OCI-055, `moveDecision` of [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go)) |
-| F4 ⚪ WebAssembly modules (`wasm-to-oci`) | Stored as any artifact, kind "other" | R-OCI-054 (OC-3), with `wkg` rather than the unmaintained `wasm-to-oci` (Q-OCI-312) |
+| F4 🟢 WebAssembly modules | none: kind `wasm` with the v0 config's facts, `wkg` registered (OC-3, `manifest/wasm.go`); `wasm-to-oci`'s layout recognised | R-OCI-054 |
 | F4 ⚪ Tag caps (with the repository caps) | Decided by the owner on 2026-12-06: no caps, a cleanup rule's `keepNewest` ([storage.md](../../spec/storage.md) Q-STOR-643; `VersionLine` of [cleanup.go](../../../internal/formats/oci/cleanup.go)) | nothing: done by his decision |
 | F4 ⚪ Kept tag revisions | An overwritten tag's manifest is kept for the untagged retention, 90 days by default (migration [00206](../../../internal/meta/postgres/migrations/00206_oci_untagged_manifests.sql), [sweep_untagged.go](../../../internal/formatdata/oci/sweep_untagged.go)), pullable by digest; no screen names it | R-OCI-058 (OC-7) |
 | F4 ⚪ Promotion | R-STOR-019's copy is specified, not built; R-API-036 reserved an OCI route; a client copies through a mount (R-OCI-012) | R-STOR-119 and R-OCI-059 (OC-P2, OC-8); the owner's question |
@@ -78,16 +78,16 @@ flowchart TB
 | OC-6 | OCI's exposure adapter: the range grammar, the reach of a digest cached per revision and fingerprint, the filters of tags, referrers, catalog, manifests and blobs; R-EP-018's sentence | R-OCI-057 | new `internal/formats/oci/exposure.go`, the read handlers (`handlers_manifest.go`'s `GET`, `handlers_blob.go`, the tags and referrers handlers), new `internal/formatdata/oci/exposed.go` beside `untagged.go`, `test/integration/oci/exposure_test.go` | unit 0.2 s; kit's exposure check; integration `oci` about 4 s | 3 | OC-2 (`handlers_manifest.go`) |
 | OC-7 | A tag's earlier images: the table and its hook, the view data, the block, the guide's part "Set a tag back", renders | R-OCI-058 | new migration, new `internal/formatdata/oci/store_tag_history.go`, `internal/formats/oci/hooks.go`, `view.go`, a new web component and its line in the version view | unit 0.1 s; integration `oci` about 2 s (a fake clock); renders about 4 tests | 2.5 | OC-1 landed (rebase only) |
 | OC-P2 | R-STOR-019's copy engine, R-STOR-119's route, `VersionCopier`, the kit's check, **Copy to…** | R-STOR-119 (and R-STOR-019) | `internal/items/`, `internal/api/`, `internal/formats/` (contract), `internal/formats/formattest/`, the web's dialog (R-UI-013) | integration (generic) about 1 s; kit milliseconds per format; renders | 5 | the owner's answer |
-| OC-8 | OCI's `VersionCopier`: the closure | R-OCI-059 | new `internal/formats/oci/copy.go`, `test/integration/oci/copy_test.go` | integration `oci` about 2 s | 1.5 | OC-P2 |
+| OC-8 | OCI's `VersionCopier`: the closure; `oras cp -r` against Quader, so the guide's page "Promote an image" (OC-3) drops its "not verified" | R-OCI-059 | new `internal/formats/oci/copy.go`, `test/integration/oci/copy_test.go` | integration `oci` about 2 s | 1.5 | OC-P2 |
 | OC-P3 | The other formats' closures where a version's items are not all its own | — | per format | the kit's check | sized after the answer | OC-P2 |
 
 Without promotion: 14.5 builder-days [I]; with OC-P2 and OC-8: 21, OC-P3 not counted. At most four builders, no two in one file at once:
 
 | Builder | First | Then |
 |---|---|---|
-| 1 | OC-1 (days 0 to 2, landed on 2026-12-12) | OC-2 (2 to 3, in work since 2026-12-12), OC-6 (3 to 6) |
-| 2 | OC-3 (0 to 2.5, in work since 2026-12-12) | OC-4 (2.5 to 4.5, after OC-P1) |
-| 3 | OC-5 (0 to 1), OC-P1 (1 to 1.5) | OC-7 (2 to 4.5, after OC-1) |
+| 1 | OC-1 (days 0 to 2, landed on 2026-12-12) | OC-2 (2 to 3, landed on 2026-12-12), OC-6 (3 to 6, in work since 2026-12-13) |
+| 2 | OC-3 (0 to 2.5, landed on 2026-12-12) | OC-4 (2.5 to 4.5, after OC-P1) |
+| 3 | OC-5 (0 to 1), OC-P1 (1 to 1.5), in work since 2026-12-12 | OC-7 (2 to 4.5, after OC-1; in work since 2026-12-13) |
 | 4 | — | OC-P2 (5 days), OC-8 (1.5), on the owner's answer |
 
 The longest chain is OC-1 → OC-2 → OC-6, about 6 days. OC-3 and OC-4 share `view_facts.go` and run in one builder; OC-6 and OC-7 touch

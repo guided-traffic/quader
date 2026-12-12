@@ -170,11 +170,10 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 Spec page `formats/oci.md` (one format `oci` for Docker and OCI content, Q-OCI-1 and Q-OCI-2), with the contracts, schema and format of WP0
 - 🟢 Registry API under `/v2/` (all four categories of the distribution specification, conformance suite v1.1.1), token service, chunked uploads across replicas
 - 🟢 Local, remote (Docker Hub and other registries; `pullThrough` and `mirror`), virtual; multi-architecture images; referrers; deletion and the sweep of unreferenced blobs; the Docker Engine mirror of a bound host
-- 🟡 Clients: Docker CLI with Buildx multi-platform push, Podman and Kubernetes pulls built; ORAS built (R-OCI-050); Cosign built
-  beyond referrers (R-SIG-023 to R-SIG-027), a second signature by the tag scheme with `deploy` (R-OCI-055, OC-2); BuildKit
-  registry caches stay (R-OCI-053, R-OCI-054: the older index form stored since OC-1; the kind, OC-3: today the default cache is
-  scanned as an image)
-- ⚪ WebAssembly modules as OCI artifacts (the CNCF layout with `wkg`, wasm-to-oci's artifacts recognised: R-OCI-056, OC-3)
+- 🟢 Clients: Docker CLI with Buildx multi-platform push, Podman and Kubernetes pulls; ORAS (R-OCI-050); Cosign beyond referrers
+  (R-SIG-023 to R-SIG-027), a second signature by the tag scheme with `deploy` (R-OCI-055, OC-2); BuildKit registry caches of both
+  forms, kind `build-cache`, never scanned (R-OCI-053, OC-1 and OC-3)
+- 🟢 WebAssembly modules as OCI artifacts (the CNCF layout with `wkg`, wasm-to-oci's artifacts recognised: R-OCI-054, OC-3)
 - 🟢 Image vulnerability scanning: operating-system and language packages inside images (Trivy in client mode in a worker job), with the findings, report and blocking of beta phase 6 ([vulnerability-scanning.md](../spec/vulnerability-scanning.md#images))
 - 🟢 Integration tests (protocol over HTTP across three replicas, the counting stub registry, the conformance suite)
 - 🟢 E2E tests: push and pull with Docker and Podman through local, remote (both modes) and virtual repositories on several replicas, an upload interrupted by a drain (nightly set `oci-long`), a mirror pass on n replicas, the closing set `oci-closing` (Valkey stopped, Docker Hub read-only)
