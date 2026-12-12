@@ -153,7 +153,7 @@ this block (owner, 2026-11-28). The other orders follow the
 ### F2 · PyPI (Python)
 - 🟢 Spec page [formats/pypi.md](../spec/formats/pypi.md) (2026-12-12), the plan in [plans/pypi-plan.md](plans/pypi-plan.md)
 - 🟢 Local, remote (pypi.org), virtual; simple index (HTML and JSON); attestations kept and served as provenance (PEP 740), npm's
-  provenance held to its repository (built 2026-12-12; the attestation screens and guide, PY-P6, in work)
+  provenance held to its repository (built 2026-12-12, with **Published from** in the signature details)
 - 🟢 Clients: pip, Twine, Poetry, uv (`TestR_PYPI_019_FourClients`)
 - 🟢 Integration tests (`pypilocal`, `pypiremote`, `pypivirtual`)
 - 🟢 E2E tests: install and publish with pip, Twine, Poetry and uv through local, remote and virtual repositories (the set `pypi`)

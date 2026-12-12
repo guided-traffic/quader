@@ -65,7 +65,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      landed on 2026-12-12; PY-17 (a remote's npm provenance held to its `repository`, H-3318 closed) landed on 2026-12-12; PY-12 (a
      remote's provenance; a provenance under the signature gate is served once verified) landed on 2026-12-12; PY-13 (a virtual's
      provenance) landed on 2026-12-12; PY-18 (a stored signature document detected again once its file arrives, npm's attestations
-     document with it) landed on 2026-12-12; PY-P6 (the screens and the guide) **in work** since 2026-12-12.
+     document with it) landed on 2026-12-12; PY-P6 (**Published from** in every format's signature details, a PyPI file's
+     attestation badge, the guide) landed on 2026-12-12: F2 is built whole. PY-19 (npm's guide on what it serves of attestations, the
+     schemes' German words) **in work** since 2026-12-12.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
