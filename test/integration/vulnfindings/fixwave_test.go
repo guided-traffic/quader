@@ -342,14 +342,16 @@ func TestR_VULN_012_ARedetectionKeepsTheTriageCommentUnlessTheFindingLeavesDismi
 }
 
 // R-VULN-011, Q-VULN-65 (C13): queued advisories of an ecosystem this build has no adapter for stay queued; the others are
-// worked off.
+// worked off. The ecosystem is one no registered format reads (crates.io): the stack's replica runs the build's own evaluator
+// beside the test's, and it would work off the rows of an ecosystem the build has an adapter for, as it did with PyPI once PyPI
+// had its adapter.
 func TestR_VULN_011_QueuedAdvisoriesOfAnUnknownEcosystemStayQueued(t *testing.T) {
 	e := newEnv(t)
-	e.queue("PyPI", "PYSEC-2026-1")
+	e.queue("crates.io", "RUSTSEC-2026-0001")
 	e.queue("npm", "GHSA-aaaa-aaaa-6001")
 	e.evaluate()
-	if got := e.st.Number(`SELECT count(*) FROM vuln_pending_evaluation WHERE ecosystem = 'PyPI'`); got != 1 {
-		t.Errorf("%d queued rows of PyPI, want 1", got)
+	if got := e.st.Number(`SELECT count(*) FROM vuln_pending_evaluation WHERE ecosystem = 'crates.io'`); got != 1 {
+		t.Errorf("%d queued rows of crates.io, want 1", got)
 	}
 	if got := e.st.Number(`SELECT count(*) FROM vuln_pending_evaluation WHERE ecosystem = 'npm'`); got != 0 {
 		t.Errorf("%d queued rows of npm, want 0", got)
