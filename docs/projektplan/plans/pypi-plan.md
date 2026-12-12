@@ -1,10 +1,10 @@
 # PyPI F2 · the local, remote and virtual class
 
-> **State (2026-12-12):** specified, not built. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
+> **State (2026-12-12):** in work since 2026-12-12: PY-1, PY-P1. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
 > R-PYPI-025, Q-PYPI-1 to Q-PYPI-21, H-3250 to H-3253) and the platform work F2 needs on the owning pages: Q-REPO-552 and R-REPO-043, the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)); Q-ARCH-1178
 > ([architecture.md](../../spec/architecture.md)); Q-UI-2016, Q-UI-2017 and R-API-085 ([api-and-ui.md](../../spec/api-and-ui.md));
-> ADR-416 ([decisions.md](../../decisions.md)). Twelve packages, none in work. One question for the owner is open. A package that lands is
+> ADR-416 ([decisions.md](../../decisions.md)). Twelve packages, two in work. One question for the owner is open. A package that lands is
 > deleted here in the same commit.
 
 Written by the development agent on 2026-12-12 against `main` at `b476004d3`. Marks: **[V]** read in this repository's code or a test's

@@ -27,18 +27,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 2. **Block B**, in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each format is a phase:
    its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
-   - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages);
-     GN-P2 (a virtual repository of the files protocol takes members of every format, each decided by its own) landed on
-     2026-12-12; GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) landed on 2026-12-12;
-     GN-P5 (a virtual's folder lists its members' folders merged), GN-P3 (a write through a virtual's `/files/` address is its
-     deploy target's write), GN-1 (the remote class, the preset `github`, a name that moves) and GN-P6 (private addresses only with
-     an administrator's flag) landed on 2026-12-12; GN-P4 (path rules), GN-P7 (every format answers `405 no_deploy_target` for a
-     virtual without a target) and GN-2 (the virtual class) **in work** since 2026-12-12; GN-3 (screens) follows GN-2 and GN-P4.
-   - **F2 · PyPI:** the spec page and the plan **in work** since 2026-12-12 (a planner). The owner chose on 2026-12-12 that a generic
-     remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6), and that GitHub's release downloads
-     are the format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42, in GN-1).
-   - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); its builders
-     take the slots F1 frees. One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
+   - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages and
+     GN-P7). Landed on 2026-12-12: GN-P2 (a virtual repository of the files protocol takes members of every format, each decided by
+     its own), GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23), GN-P5 (a virtual's folder lists
+     its members' folders merged), GN-P3 (a write through a virtual's `/files/` address is its deploy target's write), GN-1 (the
+     remote class, the preset `github`, a name that moves), GN-P6 (private addresses only with an administrator's flag) and GN-P7
+     (every format answers `405 no_deploy_target` for a virtual without a target). GN-P4 (path rules) and GN-2 (the virtual class)
+     **in work** since 2026-12-12; GN-3 (screens) follows GN-2 and GN-P4. The owner chose on 2026-12-12 that a generic remote
+     reaches private addresses only with an administrator's flag (Q-GENERIC-40), and that GitHub's release downloads are the
+     format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42).
+   - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); PY-1 (PEP 440
+     and PEP 503) and PY-P1 (artifacts named by their document) **in work** since 2026-12-12, the others take the slots F1 frees.
+     One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
 
 ## 2 · Open work
 
