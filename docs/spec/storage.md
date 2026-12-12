@@ -1,6 +1,6 @@
 # Storage
 
-Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-043 (build cleanup) and
+Status: built, except R-STOR-019 (copy and move), R-STOR-119 (the copy of a version, specified on 2026-12-12), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-043 (build cleanup) and
 R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
@@ -2656,6 +2656,40 @@ Acceptance criteria:
   the version stays in `nuget-release`.
 - After a copy of `@acme/ui@1.4.0` into `npm-release`, the next
   `npm view @acme/ui versions --registry …/api/npm/web/npm-release/` lists 1.4.0 on every replica.
+
+### R-STOR-119 · Copy a version to another repository
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package OC-P2 of [oci-plan.md](../projektplan/plans/oci-plan.md), on R-STOR-019's copy); when it is built waits for the
+owner's answer (the plan's open question 1). The plain path of a promotion, for every format
+([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
+
+```http
+POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{name}/versions/{version}/copy
+Content-Type: application/json
+
+{ "target": "web/docker-release", "package": "app", "version": "1.4.0", "dryRun": false }
+```
+
+- **What is copied** is the version's closure, which the format names: `VersionCopier`, an optional interface of the format contract
+  ([architecture.md](architecture.md) R-ARCH-008), answers the source items the version needs to be whole in the target and each one's target
+  path (for OCI: R-OCI-059). A format without it copies the items whose `version_id` is the version.
+- **How**: as R-STOR-019 copies, in one operation: metadata only, no byte moves; `read` on each source item, `deploy` on each target path,
+  `overwrite` where a target item holds other content; the target's patterns, the format's per-item refusals, the shadowing check and the
+  target's hooks in the transaction; `dryRun`; the per-item codes; above `storage.delete.max_sync_items` items a job (`202`).
+- `package` and `version` default to the source's; another name or version only where the format can rename (OCI can: digests do not change);
+  elsewhere `422 rename_not_supported`.
+- Sources: a local repository, a remote's cache (what it holds), a virtual's member that serves the version. Targets: a local repository of
+  the same format, or a virtual's deploy target. A copy, never a move: the source keeps what was tested.
+- **The screen**: a version's page offers **Copy to…** to a holder of `read`; the dialog chooses the target among the repositories the caller
+  may deploy to, with the name and the version under **Advanced**, a **Dry run**, then **Copy**. Its title names the thing ("Copy app 1.4.0").
+- The audit records what R-STOR-019's copy records. The route replaces the one [api-and-ui.md](api-and-ui.md) R-API-036 reserved for
+  images.
+
+Acceptance criteria (when built): integration (generic, about 1 s): a version of two files copied to another repository is listed and
+downloadable there with the same SHA-256, and the object store counts no request; a dry run without `deploy` on the target lists `forbidden`
+per item and changes nothing. The format contract's kit: a format with `VersionCopier` names a closure of its seeded version that the target
+then serves (milliseconds per format). OCI's case is R-OCI-059's.
 
 ### R-STOR-020 · Item properties
 Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
@@ -13191,6 +13225,25 @@ merges the subtrees alike. A member's page that ended at the scan limit on a row
 cursor must not name: the page ends there and the cursor is that member's sealed position, which the next page opens through the member
 and continues every member after. **Applied in the spec:** R-STOR-017; [formats/generic.md](formats/generic.md) R-GENERIC-029,
 Q-GENERIC-31. Code: `mergedChildren`, `mergePages` and `openMergedCursor` of [children_merged.go](../../internal/files/children_merged.go).
+
+### Q-STOR-740 · A promotion is the copy of a version, whose closure the format names
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. When it is
+built is the owner's ([oci-plan.md](../projektplan/plans/oci-plan.md), open question 1).
+
+Context: the catalog's promotion (PKG-DOCKER-032) copies an image with its tags between repositories; [api-and-ui.md](api-and-ui.md)
+R-API-036 reserved an OCI route for it. R-STOR-019 copies paths and is not built. An OCI tag's only item is its tag item [V,
+`internal/formats/oci/cleanup.go`]; its manifests and blobs belong to no version, so a path copy of the tag leaves the image behind. A
+decision at one format holds for every format (rules.md §5).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform copies a version; the format names its closure (`VersionCopier`); copy only (chosen) | One act for every format, on R-STOR-019's engine; a plain user copies what the page shows, never a storage path | One more optional interface |
+| (b) The reserved OCI route `images/promote` | The catalog's shape | One format's act; the next format asks again |
+| (c) Only R-STOR-019's path copy | Nothing new | A person must know `_manifests/` and `_blobs/`; the closure is the user's problem |
+| (d) Copy and move | The catalog's move | A move deletes what was tested from where it was tested; a copy and a removal are two acts already |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-119; [api-and-ui.md](api-and-ui.md) R-API-036; [formats/oci.md](formats/oci.md) R-OCI-059.
 
 ## What this does not cover
 

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 880 specified, 1,359 open. 1,635 spec requirements:
-913 cover catalog features, 722 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 885 specified, 1,354 open. 1,644 spec requirements:
+919 cover catalog features, 725 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -49,8 +49,8 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Package formats: matrix and cross-format behavior](#package-formats-matrix-and-cross-format-behavior-fmt) | `FMT` | 14 | 8 of 8 | 9 | 5 |
 | [npm package format](#npm-package-format-pkg-npm) | `PKG-NPM` | 62 | 37 of 37 | 54 | 8 |
 | [NuGet](#nuget-pkg-nuget) | `PKG-NUGET` | 56 | 35 of 35 | 42 | 14 |
-| [Docker image format](#docker-image-format-pkg-docker) | `PKG-DOCKER` | 52 | – | 33 | 19 |
-| [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 17 | 3 |
+| [Docker image format](#docker-image-format-pkg-docker) | `PKG-DOCKER` | 52 | – | 36 | 16 |
+| [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 19 | 1 |
 | [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 17 | 8 |
 | [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 0 | 39 |
 | [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 27 | 2 |
@@ -1903,10 +1903,10 @@ Catalog page: [formats/nuget.md](../features/formats/nuget.md) · specified by p
 
 ## Docker image format (PKG-DOCKER)
 
-Catalog page: [formats/docker.md](../features/formats/docker.md) · specified by priority: P1 28 of 34 · P2 5 of 13 · Later 0 of 3 · Out of scope 0 of 2
+Catalog page: [formats/docker.md](../features/formats/docker.md) · specified by priority: P1 30 of 34 · P2 6 of 13 · Later 0 of 3 · Out of scope 0 of 2
 
 <details>
-<summary>52 features: 33 specified, 19 open</summary>
+<summary>52 features: 36 specified, 16 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -1938,14 +1938,14 @@ Catalog page: [formats/docker.md](../features/formats/docker.md) · specified by
 | PKG-DOCKER-026 | Tag syntax validation | P1 | specified | [R-OCI-002](../spec/formats/oci.md), [R-OCI-013](../spec/formats/oci.md) |
 | PKG-DOCKER-027 | Overwrite permission for existing tags | P1 | specified | [R-OCI-006](../spec/formats/oci.md), [R-OCI-013](../spec/formats/oci.md) |
 | PKG-DOCKER-028 | Maximum unique tags per image | P1 | open | – |
-| PKG-DOCKER-029 | Retention of overwritten tag revisions | P1 | open | – |
+| PKG-DOCKER-029 | Retention of overwritten tag revisions | P1 | specified | [R-OCI-058](../spec/formats/oci.md) |
 | PKG-DOCKER-030 | Download statistics shared across tags of one digest | P2 | open | – |
 | PKG-DOCKER-031 | Deleting images and tags | P1 | specified | [R-OCI-006](../spec/formats/oci.md), [R-OCI-018](../spec/formats/oci.md), [R-OCI-019](../spec/formats/oci.md) |
-| PKG-DOCKER-032 | Promote an image between repositories | P1 | open | – |
+| PKG-DOCKER-032 | Promote an image between repositories | P1 | specified | [R-OCI-059](../spec/formats/oci.md) |
 | PKG-DOCKER-033 | Proxying Docker Hub and other registries | P1 | specified | [R-OCI-021](../spec/formats/oci.md) |
 | PKG-DOCKER-034 | Docker Hub rate limits | P1 | specified | [R-OCI-022](../spec/formats/oci.md), [R-OCI-025](../spec/formats/oci.md) |
 | PKG-DOCKER-035 | Official-image namespace on Docker Hub | P1 | specified | [R-OCI-025](../spec/formats/oci.md) |
-| PKG-DOCKER-036 | Foreign layers | P2 | open | – |
+| PKG-DOCKER-036 | Foreign layers | P2 | specified | [R-OCI-056](../spec/formats/oci.md) |
 | PKG-DOCKER-037 | Project scope for Google registries | P2 | open | – |
 | PKG-DOCKER-038 | Chaining to another instance | P2 | specified | [R-OCI-021](../spec/formats/oci.md) |
 | PKG-DOCKER-039 | Virtual Docker registry | P1 | specified | [R-OCI-027](../spec/formats/oci.md), [R-OCI-028](../spec/formats/oci.md) |
@@ -1967,10 +1967,10 @@ Catalog page: [formats/docker.md](../features/formats/docker.md) · specified by
 
 ## OCI images and artifacts (PKG-OCI)
 
-Catalog page: [formats/oci.md](../features/formats/oci.md) · specified by priority: P1 14 of 15 · P2 2 of 4 · Later 1 of 1
+Catalog page: [formats/oci.md](../features/formats/oci.md) · specified by priority: P1 14 of 15 · P2 4 of 4 · Later 1 of 1
 
 <details>
-<summary>20 features: 17 specified, 3 open</summary>
+<summary>20 features: 19 specified, 1 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -1985,13 +1985,13 @@ Catalog page: [formats/oci.md](../features/formats/oci.md) · specified by prior
 | PKG-OCI-009 | Referrers API | P1 | specified | [R-OCI-016](../spec/formats/oci.md), [R-OCI-024](../spec/formats/oci.md) |
 | PKG-OCI-010 | Referrer storage and the referrers index | P1 | specified | [R-OCI-007](../spec/formats/oci.md), [R-OCI-016](../spec/formats/oci.md) |
 | PKG-OCI-011 | Referrers tag schema | P2 | specified | [R-OCI-016](../spec/formats/oci.md) |
-| PKG-OCI-012 | Moving referrers with their subject | P2 | specified | [R-OCI-018](../spec/formats/oci.md) |
+| PKG-OCI-012 | Moving referrers with their subject | P2 | specified | [R-OCI-018](../spec/formats/oci.md), [R-OCI-059](../spec/formats/oci.md) |
 | PKG-OCI-013 | Podman | P1 | specified | [R-OCI-030](../spec/formats/oci.md) |
-| PKG-OCI-014 | Docker Buildx | P1 | specified | [R-OCI-030](../spec/formats/oci.md) |
-| PKG-OCI-015 | BuildKit and registry build caches | P2 | open | – |
-| PKG-OCI-016 | WebAssembly modules | P2 | open | – |
+| PKG-OCI-014 | Docker Buildx | P1 | specified | [R-OCI-030](../spec/formats/oci.md), [R-OCI-053](../spec/formats/oci.md) |
+| PKG-OCI-015 | BuildKit and registry build caches | P2 | specified | [R-OCI-053](../spec/formats/oci.md) |
+| PKG-OCI-016 | WebAssembly modules | P2 | specified | [R-OCI-054](../spec/formats/oci.md) |
 | PKG-OCI-017 | ORAS | P1 | specified | [R-OCI-050](../spec/formats/oci.md) |
-| PKG-OCI-018 | Helm charts in OCI repositories | P1 | specified | [R-OCI-042](../spec/formats/oci.md) |
+| PKG-OCI-018 | Helm charts in OCI repositories | P1 | specified | [R-OCI-042](../spec/formats/oci.md), [R-OCI-060](../spec/formats/oci.md) |
 | PKG-OCI-019 | Client setup instructions | P1 | specified | [R-OCI-030](../spec/formats/oci.md) |
 | PKG-OCI-020 | Scanning limited to container images | Later | specified | [R-MAL-017](../spec/malware-scanning.md), [R-VULN-033](../spec/vulnerability-scanning.md), [R-VULN-059](../spec/vulnerability-scanning.md) |
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>722 requirements</summary>
+<summary>725 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3408,6 +3408,8 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-OCI-049 | A model's files are named by their path or their role | P2 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-051 | Large layers | P2 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-052 | The model clients' tests | P2 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OCI-055 | An attachment tag that only grows moves with deploy | P1 | [formats/oci.md](../spec/formats/oci.md) |
+| R-OCI-057 | The exposure rules of the format | P1 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OCI-043 | The registry root's services for the format bound to a host | P2 | [formats/oci.md](../spec/formats/oci.md) |
 | R-OLL-001 | The format `ollama`, its classes and where a client reaches a repository | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
 | R-OLL-002 | Names, tags and digests | P2 | [formats/ollama.md](../spec/formats/ollama.md) |
@@ -3633,6 +3635,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-STOR-073 | What a link counts and records | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-095 | The handover to a Bastion at the serve point | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-096 | The connection a handover names, its link check and the trace of a data key | P1 | [storage.md](../spec/storage.md) |
+| R-STOR-119 | Copy a version to another repository | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-027 | Integrity scrub | P1 | [storage.md](../spec/storage.md) |
 | R-STOR-049 | The storage of a project | MVP | [storage.md](../spec/storage.md) |
 | R-STOR-036 | Behavior during an object-store outage | MVP | [storage.md](../spec/storage.md) |

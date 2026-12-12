@@ -1451,7 +1451,8 @@ type ExposureView interface {
   R-EP-013, the order of Q-EP-21
   ([Q-EP-57](#q-ep-57--a-write-to-a-format-that-cannot-be-exposed)), and rules for its repositories
   are refused with `422` `format_not_exposable` (fail closed). npm and NuGet implement it
-  ([formats/npm.md](formats/npm.md) R-NPM-048, [formats/nuget.md](formats/nuget.md) R-NUGET-034);
+  ([formats/npm.md](formats/npm.md) R-NPM-048, [formats/nuget.md](formats/nuget.md) R-NUGET-034); OCI's is specified, not built
+  ([formats/oci.md](formats/oci.md) R-OCI-057);
   a later format page states its filter before its repositories can be exposed.
 - **What is filtered.** Every document that lists versions, files or tags: package documents,
   version lists, registrations, single-version and tag documents, search and autocomplete results.

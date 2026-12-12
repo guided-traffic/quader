@@ -15431,6 +15431,26 @@ c or d passes 43.5 minutes green.
 
 **Applied:** [Makefile](../../Makefile) (`INTEGRATION_SHARD_C`, `INTEGRATION_SHARD_D`).
 
+### Q-ARCH-1210 · A chart's image list and provenance readers join the chart leaf both formats import
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Not built
+(package OC-P1 of [oci-plan.md](../projektplan/plans/oci-plan.md)).
+
+Context: the format `oci` shows a chart's images and provenance as the format `helm` does ([formats/oci.md](formats/oci.md) R-OCI-060,
+[api-and-ui.md](api-and-ui.md) Q-UI-2030). The readers are Helm's: `ImagesOf` of `internal/formats/helm/chart/images.go` and `Parse` of
+`internal/formats/helm/provenance` [V]; a format imports no sibling ([imports.go](../../internal/archtest/imports.go) [V]). The leaf
+`internal/formats/chartarchive` holds the archive reader both import ([Q-ARCH-1195](#q-arch-1195--the-reader-of-a-chart-archive-is-one-leaf-that-the-oci-and-helm-formats-import));
+`internal/openpgp`, which the provenance reader imports, is a leaf allowed to every format [V, `layers.go`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both readers move into `internal/formats/chartarchive` (chosen) | One leaf for what both formats read of a chart; no new entry in `formatAllowed()` | The leaf's name says archive; its package comment names the three readers |
+| (b) A second leaf `internal/formats/chartmeta` | A name per subject | Two leaves for one ecosystem, two lines in the import rules |
+| (c) Copies in `oci` | No move | Two parsers of the same untrusted text that drift apart |
+
+**Choice:** (a). **Applied in the spec:** [formats/oci.md](formats/oci.md) R-OCI-060; [formats/helm.md](formats/helm.md) R-HELM-022 and
+R-HELM-023 keep their behaviour, their readers' path moves.
+
 ## What this does not cover
 
 

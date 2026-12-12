@@ -5,6 +5,23 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-12 · Promotion is built with M8's copy and move
+
+Shown, when F4's rest was planned ([oci-plan.md](plans/oci-plan.md#questions-for-the-owner)): build promotion, the platform's copy of a
+version with **Copy to…** for every format ([Q-STOR-740](../spec/storage.md)), now in F4 (OC-P2, OC-8, about 6.5 builder-days before
+Go and Maven), with M8's copy and move, or for OCI alone on the reserved route `images/promote`. The owner chose M8 ("Mit M8"): block
+B's order stands, the copy engine is built once for every format in M8, OC-P2 and OC-8 wait for it, and until then OC-3's guide names
+the client-side copy (`oras cp -r`, `docker buildx imagetools create`). With it he heard the plan's two deferrals: tag resolution by
+push time (PKG-DOCKER-040, Q-OCI-316) and labels as properties (PKG-DOCKER-042, Q-OCI-317) are not offered.
+
+## 2026-12-12 · The German versions tables stay blocks at 1024 px
+
+Shown, when VT-1 found three German versions tables that stand as blocks at 1024 px while the column Repositories shows
+(`deprecation-nuget-versions`, `yank-npm-versions`, `package-nuget-widest-row`): leave them as the table's designed fallback, take
+option (c) of [Q-UI-2057](../spec/api-and-ui.md#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side) (the
+repositories as a line under the version), or hide the column under 64 rem. The owner chose to leave them ("So lassen"): the blocks
+stay, his column of Q-UI-450 is unchanged, and nothing is built.
+
 ## 2026-12-12 · The follow-ups of L2 and L4 first, then block B
 
 Shown, when L2 and L4 were built, the three ways on: (1) block B, generic remote and virtual and then PyPI, (2) L3, Hugging Face local

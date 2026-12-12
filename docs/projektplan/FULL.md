@@ -170,17 +170,22 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 Spec page `formats/oci.md` (one format `oci` for Docker and OCI content, Q-OCI-1 and Q-OCI-2), with the contracts, schema and format of WP0
 - 🟢 Registry API under `/v2/` (all four categories of the distribution specification, conformance suite v1.1.1), token service, chunked uploads across replicas
 - 🟢 Local, remote (Docker Hub and other registries; `pullThrough` and `mirror`), virtual; multi-architecture images; referrers; deletion and the sweep of unreferenced blobs; the Docker Engine mirror of a bound host
-- 🟡 Clients: Docker CLI with Buildx multi-platform push, Podman and Kubernetes pulls built; BuildKit registry caches, ORAS and Cosign beyond referrers stay
-- ⚪ WebAssembly modules as OCI artifacts (`wasm-to-oci`)
+- 🟡 Clients: Docker CLI with Buildx multi-platform push, Podman and Kubernetes pulls built; ORAS built (R-OCI-050); Cosign built
+  beyond referrers (R-SIG-023 to R-SIG-027) but a second signature by the tag scheme (R-OCI-055, OC-2); BuildKit registry caches stay
+  (R-OCI-053, R-OCI-054: OC-1, OC-3; today the default cache is scanned as an image and the older form refused)
+- ⚪ WebAssembly modules as OCI artifacts (the CNCF layout with `wkg`, wasm-to-oci's artifacts recognised: R-OCI-056, OC-3)
 - 🟢 Image vulnerability scanning: operating-system and language packages inside images (Trivy in client mode in a worker job), with the findings, report and blocking of beta phase 6 ([vulnerability-scanning.md](../spec/vulnerability-scanning.md#images))
 - 🟢 Integration tests (protocol over HTTP across three replicas, the counting stub registry, the conformance suite)
 - 🟢 E2E tests: push and pull with Docker and Podman through local, remote (both modes) and virtual repositories on several replicas, an upload interrupted by a drain (nightly set `oci-long`), a mirror pass on n replicas, the closing set `oci-closing` (Valkey stopped, Docker Hub read-only)
-- ⚪ Tag caps and kept tag revisions (with the repository caps), promotion, foreign layers, tag resolution by push time, labels and layer history, exposure rules for the format (a Bastion serves the format since 2026-11-22, by the owner's decision that a Bastion serves every format)
+- 🟢 Labels and layer history (R-OCI-040); tag caps settled by the owner's Q-STOR-643 (none; a cleanup rule's `keepNewest`)
+- ⚪ A tag's earlier images (R-OCI-058, OC-7), foreign layers by media type only (Q-OCI-315, OC-1), the exposure adapter (R-OCI-057,
+  OC-6; a Bastion serves the format since 2026-11-22), promotion as the platform's copy of a version (R-STOR-119, OC-P2, OC-8: with M8's
+  copy and move, the owner's answer of 2026-12-12); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
 
 ### F5 · Helm charts stored as OCI artifacts
-- ⚪ Chart artifact type on top of F4
-- ⚪ Integration tests
-- ⚪ E2E tests: `helm push` and `helm install oci://…` through a virtual repository
+- 🟡 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042); its **Images** and **Provenance** (R-OCI-060, OC-P1, OC-4)
+- 🟢 Integration tests (the area `oci`)
+- ⚪ E2E tests: `helm push` and `helm install oci://…` through a virtual repository (one case in the set `oci`, OC-5)
 
 ### F6 · Go modules
 - ⚪ Spec page `formats/go.md`

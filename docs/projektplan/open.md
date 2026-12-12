@@ -67,7 +67,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      provenance) landed on 2026-12-12; PY-18 (a stored signature document detected again once its file arrives, npm's attestations
      document with it) landed on 2026-12-12; PY-P6 (**Published from** in every format's signature details, a PyPI file's
      attestation badge, the guide) landed on 2026-12-12: F2 is built whole. PY-19 (npm's guide on what it serves of attestations, the
-     schemes' German words) **in work** since 2026-12-12.
+     signature kinds' German words) landed on 2026-12-12. PY-20 (a local npm document names `dist.attestations` now that stage 2 is
+     built, Q-SIG-103 revisited; the signatures screen's German render; one term for PyPI's publish attestation) open.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
@@ -86,7 +87,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - **F4 · OCI and Docker, with F5 (Helm charts as OCI artifacts):** the format `oci` is built (FULL.md F4 🟢); what FULL.md leaves
      open (the clients BuildKit caches, ORAS and Cosign beyond referrers; WebAssembly modules; tag caps and kept tag revisions,
      promotion, foreign layers, tag resolution by push time, labels and layer history; F5's chart artifact type and `helm push`/`helm
-     install oci://` through a virtual) is being specified and planned since 2026-12-12 (`plans/oci-plan.md`, packages `OC-…`).
+     install oci://` through a virtual) is specified and planned since 2026-12-12 ([oci-plan.md](plans/oci-plan.md), eleven packages,
+     14.5 builder-days without promotion): ORAS, labels and layer history, Cosign beyond referrers are built, tag caps settled by
+     Q-STOR-643. Found live: BuildKit's default cache is scanned as an image (its findings can block a `--cache-from` pull), its
+     older form answers `400 MANIFEST_BLOB_UNKNOWN`, a second Cosign signature by the tag scheme needs `overwrite`. OC-1 (an index
+     entry typed by its media type, foreign layers by media type only) **in work** since 2026-12-12; then OC-3, OC-5 and OC-P1, OC-2,
+     OC-4, OC-6, OC-7; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -229,12 +235,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The PyPI leg's and nightly set's minutes are borrowed** (9, from `format-ollama`; the step measured 79 to 83 s on the builder's kind
   cluster, `make dev-up` 4 min 36 s): the first green `e2e (pypi)` and `format-pypi` on `main` replace them in `nightlyMinutes` and
   test-cost.md §17 and §36 (the builder of PY-9, 2026-12-12).
-- **Three German versions tables still stand as blocks at 1024 px when the column Repositories shows** (VT-1, 2026-12-12, with the
-  column forced on in one render pass; the seed shows it only for PyPI, whose table now holds at 695 of 697 px): `deprecation-nuget-versions`
-  (the mark "Ungültige Signatur"), `yank-npm-versions` (`0.5.0-next.20261118.1`) and `package-nuget-widest-row` (both languages). The
-  blocks are the table's designed fallback, not a broken layout. The next step would be option (c) of
-  [Q-UI-2057](../spec/api-and-ui.md#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side) (the repositories as a line under the version where there is no room), which changes the owner's
-  column of [Q-UI-450](../spec/api-and-ui.md#q-ui-450--a-row-of-the-versions-table-is-the-version-its-size-its-vulnerabilities-and-two-times) and therefore waits for his word.
 - **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
   2026-12-12; older layout, not GN-4's change): a field is as wide as its expected input (CLAUDE.md).
 - **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
@@ -249,6 +249,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
+- **The layout checks on their fixture pages passed their step's 5-minute bound twice under load** (Test and Release 49001166612 and
+  49027831456, 2026-12-12; the green runs of that day took 2 min 48 s to 3 min 26 s; every check passed, the step was cut while WebKit's
+  last ones ran at 1 to 2 s each): the next lever of the test time after UT-3 (the three browsers' fixture checks, not the bound).
 - **The render screen `admin-upstream-registry-cache` recorded "GET /api/v1/system/jobs/…c0de answered 404"** (run 49022972770,
   part 1 of 6, 2026-12-12): its walk (`registryCacheWalk`) removes the route of the fake job while `quader-job-progress` on the open page
   still polls it, and a poll in that window reaches the server (read, not reproduced): given to UT-3 with the same pattern in the other
@@ -309,7 +312,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)): none open since his answers
-of 2026-12-11.
+of 2026-12-12 (the German versions tables stay blocks; promotion is built with M8).
 
 Acts only he can do:
 

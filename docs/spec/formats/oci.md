@@ -4,7 +4,9 @@ Status: built, R-OCI-038 (the upstream catalogue and the delivery rules of a rem
 local, remote (modes `pullThrough` and `mirror`) and virtual repositories for container images and other OCI content, Docker CLI and
 Podman as tested clients; what stays is in [Deferred](#deferred) and in [What this does not cover](#what-this-does-not-cover).
 The part [Model artifacts](#model-artifacts) (FULL.md block L4) is built: Docker models, ModelPacks, KitOps ModelKits and ORAS
-artifacts known as what they are, a model's facts, files and clients, and its layers up to 150 GiB
+artifacts known as what they are, a model's facts, files and clients, and its layers up to 150 GiB. The part
+[F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060: build caches, WebAssembly, attachment tags, foreign layers, exposure rules,
+a tag's earlier images, copying an image, and Helm charts as OCI artifacts) is specified, not built
 
 This page specifies how Quader serves container images: the OCI distribution API under `/v2/` for local, remote and virtual
 repositories of the format `oci`, which serves Docker image manifests and OCI manifests alike; the registry's token service and
@@ -644,7 +646,8 @@ Priority: **P1** · Covers: PKG-DOCKER-020, PKG-DOCKER-021, PKG-DOCKER-026, PKG-
    `data` of a descriptor must be the standard base64 of exactly the content its size and digest name, `urls` must be absolute
    `http` or `https` URLs, and the `platform` of an index entry names an `os` and an `architecture` in a short plain form.
 4. **References.** Every config, layer and index entry must be stored under the name (`MANIFEST_BLOB_UNKNOWN` otherwise), with
-   two exceptions: a layer with `urls` or a non-distributable media type is not required (foreign layers, Q-OCI-10), and the
+   two exceptions: a layer with `urls` or a non-distributable media type is not required (foreign layers, Q-OCI-10; R-OCI-056, not
+   built, narrows it to the media type), and the
    `subject` may name a manifest that does not exist (yet). An index entry whose manifest the journal replay withheld is refused
    the same way. The check runs before anything is stored and again in the commit transaction, on rows held against a removal
    (Q-OCI-61). A stored target must have the size its descriptor declares (`MANIFEST_INVALID` naming the digest otherwise), so the
@@ -1006,7 +1009,7 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-019
   gate them (Q-OCI-125). Credentials never go to a redirect target that is not a `sendCredentials` host, and a token goes to the origin only.
 - `HEAD` of a blob that is not cached is answered from the upstream's `HEAD` without a fill.
 - A foreign layer (a digest the upstream does not serve) answers what the upstream answers; Quader does not fetch `urls`
-  (Deferred, PKG-DOCKER-036).
+  (R-OCI-056, [Q-OCI-315](#q-oci-315--foreign-by-media-type-only-and-no-url-is-ever-fetched)).
 
 Acceptance criteria:
 
@@ -1125,7 +1128,8 @@ Virtual resolution follows R-REPO-019 with these format rules (Q-OCI-18):
   confusion for images). A remote member applies its own `library/` mapping (R-OCI-025) after the claim decision.
 - `Quader-Resolved-From` names the member that answered (R-REPO-019); an endpoint with exposure rules sends none and words a member's failure as the
   addressed repository's (R-EP-018).
-- Tag resolution by push time across members (PKG-DOCKER-040) is not offered in this phase (Deferred).
+- Tag resolution by push time across members (PKG-DOCKER-040) is not offered
+  ([Q-OCI-316](#q-oci-316--no-tag-resolution-by-push-time)).
 - **How the walk answers** ([Q-OCI-160](#q-oci-160--the-virtual-class-walks-the-members-itself-and-merges-one-document-the-tags-list),
   [Q-OCI-162](#q-oci-162--a-miss-goes-on-to-the-next-member-a-failure-is-the-answer-only-when-nothing-serves)). The request is decided on the virtual
   repository first (grants, the endpoint's exposure, the repository's patterns), then planned for the image name as the client typed it; every
@@ -1597,7 +1601,8 @@ named (Q-OCI-16).
      planned as a manifest only. A child that several entries name, in the tag's index or in a nested one, is read and walked
      once per tag. An index names at most 1,000 manifests; one with more fails its plan (`too_many_children`);
   3. the items: the selected child manifests and, of every selected image manifest, its config and its layers, each with the
-     `Size` its descriptor announces, so that `maxBytes` (R-REPO-052) is checked before a fetch. Layers with `urls` are skipped.
+     `Size` its descriptor announces, so that `maxBytes` (R-REPO-052) is checked before a fetch. Layers with `urls` are skipped
+     (R-OCI-056, not built: only a foreign media type is).
 
   Every item of a tag carries the tag as its `Version`; the engine counts versions, not items, for `maxVersionsPerPackage`
   (a correction of `SelectItems` that changes nothing for npm and NuGet, whose plans have one item per version). A
@@ -1659,6 +1664,7 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-OCI-030, R-OCI-031 (setup, screens) | templates render | view API | — | `oci` (rendered snippets), browser journey of the package screen |
 | R-OCI-036 (tags of a remote on the screens) | content page component | `test/integration/ociremote`: list and versions through the API, a moved tag, a gone tag, read scope | — | — |
 | R-OCI-032 to R-OCI-034 (replicas, backups, metrics) | — | Valkey stopped, metrics | — | `oci` in `scatter`; closing run with Valkey stopped; restore drill (R-BAK-029) |
+| R-OCI-053 to R-OCI-060 (F4's rest and F5, not built) | fixtures of Buildx, `wkg`, `wasm-to-oci`, `helm push`; the attachment rule; the exposure range and walk | the area `oci`, about 12 s in all | — | `oci`: Helm's case only, about 10 s |
 
 ## Catalog coverage
 
@@ -1689,7 +1695,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-DOCKER-017 Pulling | Built | R-OCI-009, R-OCI-010 |
 | PKG-DOCKER-018 Pushing layers | Built | R-OCI-011, R-OCI-028 |
 | PKG-DOCKER-019 Deduplication, mount | Built | R-OCI-007, R-OCI-012 |
-| PKG-DOCKER-020 Pushing manifests | Built; labels as properties F4 | R-OCI-013 |
+| PKG-DOCKER-020 Pushing manifests | Built; labels as properties not offered | R-OCI-013, Q-OCI-317 |
 | PKG-DOCKER-021 Schema 1 blocking | Built as a fixed refusal | R-OCI-013, Q-OCI-8 |
 | PKG-DOCKER-022 Catalog and tags | Built; the system-level remote catalog cache is not offered | R-OCI-015, R-OCI-017, R-OCI-024 |
 | PKG-DOCKER-023 Indexes | Built; the nested-manifest table as package metadata | R-OCI-014, R-OCI-031 |
@@ -1698,20 +1704,20 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-DOCKER-026 Tag syntax | Built | R-OCI-002 |
 | PKG-DOCKER-027 Overwrite permission | Built through `overwrite` | R-OCI-006, R-OCI-013 |
 | PKG-DOCKER-028 Maximum unique tags | A cleanup rule's `keepNewest` bounds the tags of each image; there are no repository caps | [storage.md](../storage.md) R-STOR-038, Q-STOR-643 |
-| PKG-DOCKER-029 Retention of overwritten tags | The manifest an overwritten tag pointed at is kept for the untagged retention; no count of kept revisions | R-OCI-018, [storage.md](../storage.md) Q-STOR-643 |
+| PKG-DOCKER-029 Retention of overwritten tags | The manifest an overwritten tag pointed at is kept for the untagged retention; no count of kept revisions; the tag's earlier images shown (not built) | R-OCI-018, R-OCI-058, [storage.md](../storage.md) Q-STOR-643, Q-OCI-318 |
 | PKG-DOCKER-030 Shared download statistics | F4 | Deferred |
 | PKG-DOCKER-031 Deleting images and tags | Built | R-OCI-018, R-OCI-019 |
-| PKG-DOCKER-032 Promotion | F4, with copy and move (R-STOR-019) | Deferred |
+| PKG-DOCKER-032 Promotion | Specified as the copy of a version (not built) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
 | PKG-DOCKER-033 Proxying registries | Built | R-OCI-021 to R-OCI-024 |
 | PKG-DOCKER-034 Docker Hub rate limits | Built | R-OCI-022, R-OCI-025 |
 | PKG-DOCKER-035 `library/` | Built | R-OCI-025 |
-| PKG-DOCKER-036 Foreign layers | F4 | Deferred |
+| PKG-DOCKER-036 Foreign layers | Accepted and served by media type; their URLs never fetched (not built) | R-OCI-056, Q-OCI-315 |
 | PKG-DOCKER-037 Project scope for a cloud registry | Not offered: the namespace prefix of the URL covers it | R-OCI-021 |
 | PKG-DOCKER-038 Chaining to another instance | Built as a plain remote with a namespace prefix | R-OCI-021 |
 | PKG-DOCKER-039 Virtual registry | Built | R-OCI-027, R-OCI-028 |
-| PKG-DOCKER-040 Tags by latest timestamp | F4 | Deferred |
+| PKG-DOCKER-040 Tags by latest timestamp | Not offered: member order | R-OCI-027, Q-OCI-316 |
 | PKG-DOCKER-041 Tag details | Built: the layers, the configuration and the history per platform | R-OCI-031, R-OCI-040 |
-| PKG-DOCKER-042 Labels as properties | F4: the labels are shown on the version page (R-OCI-040); as properties a search finds, deferred | Deferred |
+| PKG-DOCKER-042 Labels as properties | Not offered: the labels are shown on the version page | R-OCI-040, Q-OCI-317 |
 | PKG-DOCKER-043 Storage layout | Built (Quader's layout) | R-OCI-007 |
 | PKG-DOCKER-044 Docker Content Trust | Built by nature: signatures live on a separate server | — |
 | PKG-DOCKER-045 Supported clients | Built: Docker CLI with Buildx, Podman, Kubernetes; Kaniko and OpenShift F4 | R-OCI-035 |
@@ -1737,17 +1743,17 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-OCI-005 Addressing | Built | R-OCI-001 |
 | PKG-OCI-006 Distribution endpoints | Built: pull, push, discovery and management; extra tags in the query F4 | R-OCI-003, R-OCI-009 to R-OCI-018 |
 | PKG-OCI-007 Manifest kinds, negotiation | Built: no conversion | R-OCI-009, R-OCI-013, Q-OCI-8 |
-| PKG-OCI-008 Non-image artifacts | Built on the registry side (content-agnostic); ORAS, wasm-to-oci and BuildKit as tested clients F4 | R-OCI-013 |
+| PKG-OCI-008 Non-image artifacts | Built on the registry side (content-agnostic); ORAS built; build caches and WebAssembly specified (not built) | R-OCI-013, R-OCI-050, R-OCI-053, R-OCI-054 |
 | PKG-OCI-009 Referrers API | Built | R-OCI-016, R-OCI-024 |
 | PKG-OCI-010 Referrer storage | Built (rows, no index item) | R-OCI-007, R-OCI-016 |
 | PKG-OCI-011 Referrers tag schema | Built by not needing it; remotes pass the upstream's 404 | R-OCI-016, R-OCI-024 |
-| PKG-OCI-012 Moving referrers with their subject | F4, with copy and promotion | Deferred |
+| PKG-OCI-012 Moving referrers with their subject | A copied image takes its referrers (not built) | R-OCI-059, Q-OCI-323 |
 | PKG-OCI-013 Podman | Built | R-OCI-030, R-OCI-035 |
-| PKG-OCI-014 Docker Buildx | Built for multi-platform push; registry build caches F4 | R-OCI-014, R-OCI-035 |
-| PKG-OCI-015 BuildKit and registry caches | F4 | Deferred |
-| PKG-OCI-016 WebAssembly modules | F4 | Deferred |
+| PKG-OCI-014 Docker Buildx | Built for multi-platform push; registry build caches specified (not built) | R-OCI-014, R-OCI-035, R-OCI-053 |
+| PKG-OCI-015 BuildKit and registry caches | Specified (not built) | R-OCI-053 |
+| PKG-OCI-016 WebAssembly modules | Specified with `wkg`; `wasm-to-oci` not offered (not built) | R-OCI-054, Q-OCI-312 |
 | PKG-OCI-017 ORAS | Built: a client of the format with its snippets, offered for an artifact that is no image, chart or model; not run in the e2e set (Q-OCI-304) | R-OCI-050, Q-OCI-306 |
-| PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands; a Helm repository format (`index.yaml`) is not offered | R-OCI-042 |
+| PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands; its images, its provenance and Helm's e2e case specified (not built); the index-based flavor is the format `helm` | R-OCI-042, R-OCI-060 |
 | PKG-OCI-019 Setup instructions | Built for Docker, Podman, Helm and the four model clients | R-OCI-030, R-OCI-050 |
 | PKG-OCI-020 Scanning limited to images | [vulnerability-scanning.md](../vulnerability-scanning.md#images) R-VULN-033 | Built |
 
@@ -1771,6 +1777,11 @@ R-ARCH-009 by `TestR_ARCH_008_TheWrittenContractEqualsTheCode`):
 | [endpoints.md](../endpoints.md) | R-EP-007: the Docker Engine mirror points at R-OCI-029 | — |
 | [ha-and-helm.md](../ha-and-helm.md) | R-HA-041: the acceptance criterion points at the e2e set `oci` | — |
 | [vulnerability-scanning.md](../vulnerability-scanning.md) | [Images](../vulnerability-scanning.md#images) (R-VULN-033 to R-VULN-037): each image manifest is scanned, an image's findings carry its digest, and a blocked pull answers `DENIED` | Q-OCI-2, Q-VULN-134 |
+| [storage.md](../storage.md) | R-STOR-119: the copy of a version, with a format's closure (made on 2026-12-12; built by OC-P2) | Q-STOR-740 |
+| [api-and-ui.md](../api-and-ui.md) | R-API-036: the reserved `images/promote` route is R-STOR-119's copy of a version (made on 2026-12-12) | Q-STOR-740 |
+| [architecture.md](../architecture.md) | Q-ARCH-1210: Helm's image and provenance readers move into the leaf `internal/formats/chartarchive` (OC-P1) | Q-OCI-320 |
+| [signatures.md](../signatures.md) | R-SIG-002: the OCI row names a chart's provenance layer (made on 2026-12-12; built by OC-4) | Q-SIG-470 |
+| [endpoints.md](../endpoints.md) | R-EP-018: OCI implements the exposure adapter (made by OC-6) | Q-OCI-319 |
 
 ## Curation of a remote
 
@@ -2244,6 +2255,226 @@ As few clients as show a difference on the wire, each at the cheapest tier that 
 Acceptance criteria: the e2e case `TestOCI_R_OCI_052_ModelRunnerPushesAndPullsAModel` passes in the set `oci`; the closing run's case
 passes once on its dispatch.
 
+## F4's rest and F5
+
+Status: specified on 2026-12-12, **not built**: the packages of [oci-plan.md](../../projektplan/plans/oci-plan.md). What FULL.md's F4 and F5
+still name, read on 2026-12-12 from each client's sources [V-live] and against the code [V]:
+
+| Client or topic | What it does on the wire | What Quader does today | Requirement |
+|---|---|---|---|
+| BuildKit's registry cache, `image-manifest=true` (BuildKit's default since v0.21, with `oci-mediatypes=true`) | An image manifest: config `application/vnd.buildkit.cacheconfig.v0`, the build's layers, under a tag such as `buildcache` | Stored; kind "other" with `oras`; `IsImage` true, so the image scanning scans it and its findings can block its pull; a tag that is no version, so it can be the latest | R-OCI-053 |
+| The same, `image-manifest=false` or `oci-mediatypes=false` | An index (or Docker list) whose entries are the layer blobs and the cache config | `400 MANIFEST_BLOB_UNKNOWN`: every index entry must be a stored manifest (`References` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go), `checkReferences` of [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go)) | R-OCI-053 |
+| ORAS v1.4.0 | The empty config, `artifactType`, `subject` | Answered, proven by fixtures (R-OCI-013, R-OCI-050) | none |
+| Cosign v3, referrers (its default) | Sigstore bundles as referrers | Read (signatures.md R-SIG-023 to R-SIG-027); e2e `cosign sign` and `verify-attestation` | none |
+| Cosign, the tag scheme (`--registry-referrers-mode=legacy`, older releases) | A second signature appends a layer to `sha256-<hex>.sig` and moves the tag [I] | The move needs `overwrite` (`commitTag`), so a signer that holds `deploy` alone fails | R-OCI-055 |
+| `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind "other" with `oras` | R-OCI-054 |
+| `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind "other" | R-OCI-054 |
+| Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Not required to be stored, nor is any layer or index entry with `urls` (`Descriptor.Foreign`) | R-OCI-056 |
+| Endpoints with exposure rules | — | Not served: no exposure adapter (Q-OCI-23, H-642) | R-OCI-057 |
+| A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; no screen names it | R-OCI-058 |
+| Promotion | — | Client-side only, through a mount (R-OCI-012) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
+| Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042); the provenance not read; no image list; no e2e case | R-OCI-060 |
+| Tag resolution by push time; labels as properties | — | Member order (Q-OCI-18); labels on the version page (R-OCI-040) | not offered: Q-OCI-316, Q-OCI-317 |
+
+### R-OCI-053 · BuildKit's registry cache
+Priority: **P1** · Covers: PKG-OCI-014, PKG-OCI-015
+
+Status: **Not built** (package OC-1: the index form; package OC-3: the kind and its commands).
+
+- **An index entry that is no manifest** (its media type none of the OCI manifest and index, the Docker manifest and list) is a blob
+  ([Q-OCI-310](#q-oci-310--an-index-entry-that-is-no-manifest-is-a-blob-the-index-needs)): it must be stored at `<name>/_blobs/<digest>` at its
+  declared size (`MANIFEST_BLOB_UNKNOWN` otherwise), has no platform, and is held by the index as a config or a layer is: the reference rows,
+  the untagged sweep, a remote's fill, the mirror plan and the probe read it as a blob.
+- **A build cache** is an image manifest whose config, or an index one of whose blob entries, has the media type
+  `application/vnd.buildkit.cacheconfig.v0` ([Q-OCI-311](#q-oci-311--a-build-cache-is-a-kind-of-its-own-no-image-and-never-the-latest)). Its kind
+  (R-OCI-041) is `build-cache`, the word "Build cache". It is no image (`IsImage` false): not scanned (R-VULN-033), so no finding blocks a
+  `--cache-from`. Its tag is never the image's latest while another tag is (the format's `ViewLatestNamer`, R-API-029).
+- **Its commands** are Buildx's: `docker buildx build --cache-from type=registry,ref=<image prefix>/<name>:<tag> .`, and the same with
+  `--cache-to type=registry,ref=<image prefix>/<name>:<tag>,mode=max`; no `docker pull`. The guide gains a part "Build caches". No facts are read
+  of the cache config: it is BuildKit's record of a build graph, not a person's.
+
+Acceptance criteria:
+
+- Unit (`internal/formats/oci/manifest` and `internal/formats/oci`, milliseconds, fixtures of both forms recorded once with Buildx):
+  `References` lists a cache index's entries as blobs without a platform; `checkReferences` refuses one unstored blob entry with
+  `MANIFEST_BLOB_UNKNOWN`; both forms are kind `build-cache` and no image; `ViewLatest` passes over a cache tag.
+- Integration (area `oci`, about 2 s, payloads of a few hundred bytes): both forms are pushed and pulled back by tag; the sweep keeps a
+  cache index's blobs; a remote's fill of the index form stores its blobs (the counting stub).
+- Web unit (`clients.spec.ts`, `version-command.spec.ts`): the kind offers Buildx's two commands.
+
+### R-OCI-054 · WebAssembly components and modules
+Priority: **P2** · Covers: PKG-OCI-016
+
+Status: **Not built** (package OC-3).
+
+The CNCF layout ([wasm-oci-artifact](https://github.com/cncf/tag-runtime/blob/main/wgs/wasm/deliverables/wasm-oci-artifact/index.md)) is
+what current tools write and read (`wkg`, cargo-component; containerd, Spin, wasmCloud) [V-live 2026-12-12]
+([Q-OCI-312](#q-oci-312--webassembly-follows-the-cncf-layout-with-wkg-as-its-client)):
+
+| Written by | Config | Layer |
+|---|---|---|
+| `wkg oci push` (wkg v0.16.3), cargo-component | `application/vnd.wasm.config.v0+json`: `created`, `author`, `architecture` `wasm`, `os` `wasip1` or `wasip2`, `layerDigests`, `component` (`exports`, `imports`, `target`) | `application/wasm` |
+| `wasm-to-oci push` (oras-go v0.4.0) | `application/vnd.wasm.config.v1+json`, oras-go's empty document [I] | `application/vnd.wasm.content.layer.v1+wasm` |
+
+- **What it is.** An image manifest with either config: kind `wasm`, the word "WebAssembly component" when the config names a `component`
+  or `os` `wasip2`, else "WebAssembly module". It is no image already (`IsImage`: neither config nor layer is a runtime's [V]).
+- **Its facts**, of the v0 config, as configuration content (Q-OCI-273) by R-OCI-040's reader and bounds (a string 1 KiB, at most 256 exports
+  and 256 imports): the created time, the author, `os`, the target world, the exports and the imports as lists. The layer's file is named by
+  its title annotation (R-OCI-049), else `module.wasm`.
+- **Its client** is `wkg`: `install` `wkg oci pull <image prefix>/<name>:<tag> -o component.wasm`, `publish` `wkg oci push
+  <image prefix>/<name>:<tag> component.wasm`, `configure` Docker's sign-in, whose credential store `wkg` reads [I: to be read in the pinned
+  release by OC-3]. The version page offers `wkg` and `oras`. `wasm-to-oci` is no registered client: its artifacts are known, the tool is
+  not offered.
+- **Its tests** ([Q-OCI-313](#q-oci-313--wkgs-requests-are-recorded-once-and-no-client-of-it-runs-in-the-e2e-set)): `wkg`'s requests for a
+  push and a pull of a module of a few hundred bytes are recorded once against a local stack and written down; a difference from what the
+  integration area already shows becomes one replayed case there; no client runs in the e2e set (H-3342).
+
+Acceptance criteria: unit (`internal/formats/oci`, milliseconds): fixtures of both layouts give kind `wasm`, the right word and the v0
+facts; a config above the bounds is cut and marked. Unit `TestR_OCI_050_…`'s table gains `wkg`'s snippets on a host, a bound host and a
+Bastion. Web unit (`clients.spec.ts`): the kind offers `wkg` and `oras`.
+
+### R-OCI-055 · An attachment tag that only grows moves with deploy
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package OC-2).
+
+- A push that moves an attachment tag (`sha256-<hex>`, `sha256-<hex>.sig`, `.att`, `.sbom`; [signatures.md](../signatures.md) R-SIG-024) to a
+  manifest that keeps every layer (an image manifest) or every entry (an index) of the manifest it named needs `deploy` only
+  ([Q-OCI-314](#q-oci-314--an-attachment-tag-that-keeps-everything-it-held-moves-with-deploy)). Any other move needs `overwrite`, as for every
+  tag (R-OCI-006). The audit event is `artifact.deployed` with `overwritten` set and the decision `deploy`.
+- Why: Cosign's tag scheme, and a client that keeps the referrers tag `sha256-<hex>`, add a signature by appending to the document the tag
+  names; refusing the second signer `deploy` would make every signer an overwriter. What was attached stays attached.
+
+Acceptance criteria: unit (`internal/formats/oci`, milliseconds, a fake host): a `.sig` tag moved to a manifest with one more layer is
+decided `deploy`; one with a layer fewer, or a layer replaced, `deploy` and `overwrite`; the same for a referrers tag's index.
+
+### R-OCI-056 · A layer is foreign by its media type, and its URLs are never fetched
+Priority: **P2** · Covers: PKG-DOCKER-036
+
+Status: **Not built** (package OC-1). Changes R-OCI-013 step 4, R-OCI-023 and the mirror plan's step 3 when built.
+
+- **Foreign** is a layer of the media type `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` or
+  `application/vnd.oci.image.layer.nondistributable.v1.tar` (also `+gzip`, `+zstd`): it need not be stored. `urls` alone make nothing foreign:
+  a layer, a config or an index entry with `urls` and another media type must be stored as every other
+  ([Q-OCI-315](#q-oci-315--foreign-by-media-type-only-and-no-url-is-ever-fetched)). The image specification says so [V-live, image-spec v1.1.1
+  `layer.md`: "the presence of the `urls` field SHOULD NOT be used to determine whether or not a layer is non-distributable"].
+- **No URL is ever fetched** by Quader: not on a push, not in a remote's fill, a mirror plan or a probe. The client fetches a foreign layer
+  from its `urls`; a remote answers a foreign digest with what the upstream answers (R-OCI-023). Such an image does not pull where the URL is
+  out of reach (H-3340).
+- The version page names a foreign layer "Not held by a registry" with its URLs as text (built).
+
+Acceptance criteria: unit (`internal/formats/oci/manifest`, milliseconds): `Foreign` by media type only; `References` marks a layer and an
+index entry with `urls` and a distributable type required. Integration (area `oci`, about 1 s): a manifest whose distributable layer carries
+`urls` and was not uploaded answers `400 MANIFEST_BLOB_UNKNOWN`; a Docker foreign layer's manifest is accepted; the counting stub records no
+request to a descriptor's URL in a remote's fill.
+
+### R-OCI-057 · The exposure rules of the format
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package OC-6). Closes H-642 and supersedes Q-OCI-23's statement about exposure rules when built
+([Q-OCI-319](#q-oci-319--exposure-the-tags-are-the-versions-a-digest-is-exposed-by-what-reaches-it)).
+
+| Dimension ([endpoints.md](../endpoints.md) R-EP-012) | For OCI |
+|---|---|
+| `packages` | image names |
+| `paths` | the image name is the package's path; a pattern inside a name (`app/_manifests/*`) is refused 422 `invalid_pattern` |
+| `versions` | globs over tags; `range`: comparators `>`, `>=`, `<`, `<=`, `=` with versions of the tag order, joined by spaces (`>=1.25 <1.27`); a tag that is no version (`latest`) is matched by globs only |
+| `prereleases` | the tag order's pre-release (Q-OCI-270) |
+| `distTags` | not offered: a tag is a version |
+
+- **A digest** (a manifest by digest, a blob, a referrer) is exposed when an exposed tag reaches it in the repository that serves it: the
+  tag's manifest, an index's children, their configs and layers, the referrers of a reached manifest, the attachment tags of a reached digest.
+  The set is computed from the reference rows (`nameGraph` of [untagged.go](../../../internal/formatdata/oci/untagged.go)) once per name,
+  package revision and exposure fingerprint and kept as a rendition; it is bounded (H-3341). A remote's digest counts once the manifest of an
+  exposed tag that names it is stored.
+- **Filtered**: the tags list, the referrers list, the catalog (names with an exposed tag) and the package screens. What is not exposed answers
+  404 as what does not exist (`MANIFEST_UNKNOWN`, `BLOB_UNKNOWN`, R-EP-013); a write answers 403 `DENIED` (`endpoint_read_only`).
+
+Acceptance criteria: unit (`internal/formats/oci`, milliseconds): the range grammar, `InRange` and `Prerelease` over a table of tags; the
+exposed set of a fixture graph (an index of two platforms, a referrer, a `.sig` tag). The kit's exposure check. Integration (area `oci`, about
+4 s): an endpoint whose rule on `docker-local` sets `versions.range` `>=1.0 <2`, with `app:1.0`, `app:2.0` and a signature of `1.0`: the tags
+list names `1.0`; `2.0`'s manifest by digest answers 404; `1.0`'s referrer is listed; `_catalog` names `app`; a push answers 403.
+
+### R-OCI-058 · The earlier images of a tag
+Priority: **P1** · Covers: PKG-DOCKER-029
+
+Status: **Not built** (package OC-7). No count of kept revisions
+([Q-OCI-318](#q-oci-318--no-count-of-kept-revisions-a-tags-earlier-images-are-shown-while-they-are-held), [storage.md](../storage.md) Q-STOR-643).
+
+- **Recorded.** A push that moves a tag of a local repository, and a removal of a tag, record the manifest it named as an earlier image of the
+  tag: name, tag, digest, time, principal. A table `oci_tag_history` written by the storage hook in the commit's transaction, one row per tag
+  and digest (a tag that returns to a digest renews its row), with a foreign key to `oci_manifests` that removes the row with its manifest: the
+  untagged retention (R-OCI-018, Q-OCI-281) bounds what is kept. No blob reference. A remote records none.
+- **Shown** on the tag's version page, below its content: **Earlier images of this tag**, newest first, each row named by when it was replaced
+  and by whom, with its size, its platforms and "Kept until <date>" (or "Kept while another tag names it"); its digest, with a copy action, and
+  `docker pull <image prefix>/<name>@<digest>` stand in the row's details (R-UI-283). Ten rows, **Show all** grows the page in place
+  (R-UI-215); the block reads again with its page (R-UI-213) and shows the spinner while it loads (R-UI-217). A tag never moved shows no block.
+- **API**: the version's view data gain `metadata.earlier` (at most the 100 newest: `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`,
+  `keptUntil`) and `earlierCount`. No act of its own: a tag is set back by a push (`oras tag`, `docker buildx imagetools create`), which the
+  guide's part "Set a tag back" names.
+
+Acceptance criteria: unit (the hook, a fake host): a moved tag writes one row, a tag that returns renews it. Integration (area `oci`, about
+2 s): `app:1` pushed twice lists the first digest with its pusher; the sweep with a fake clock removes the manifest after the retention and
+the row with it. Web unit and renders: both schemes, wide and narrow, with 0, 3 and 150 earlier images.
+
+### R-OCI-059 · An image copied to another repository takes its whole closure along
+Priority: **P1** · Covers: PKG-DOCKER-032, PKG-OCI-012
+
+Status: **Not built** (package OC-8), on the copy of a version of [storage.md](../storage.md) R-STOR-119, which waits for the owner's answer
+(oci-plan.md, open question 1). Until then the guide's part "Promote an image" names the copies a client makes through a mount (R-OCI-012):
+`oras cp -r <source> <target>` (with referrers) and `docker buildx imagetools create --tag <target> <source>`.
+
+- **The closure** of a tag ([Q-OCI-323](#q-oci-323--a-copied-tag-takes-its-manifests-blobs-referrers-and-attachment-tags)): its manifest; an
+  index's children at every depth; the config and the layers of each; the referrers of each copied digest with their closures; the attachment
+  tags of each copied digest with their manifests. A foreign layer is not copied (none is stored). The format names it through R-STOR-119's
+  `VersionCopier`; the platform links every item, no byte moves.
+- **Renaming**: the target name and tag may differ (`docker-staging/app:1.4.0-rc.2` → `docker-release/app:1.4.0`). Digests stay, so every
+  signature still holds.
+- **In the target** the copy is decided as a push: `deploy` on each target path, `overwrite` for a tag that names another digest, the
+  shadowing check of a fresh name, the target's patterns. A remote source copies only what it holds: a closure with an item the cache does not
+  hold is refused per item (`oci_not_cached`).
+
+Acceptance criteria: integration (area `oci`, about 2 s): `app:1.0`, an index of two platforms with a Cosign signature by referrer and by
+`.sig` tag, copied from `docker-local` to `docker-release` as `app:1.0`: a pull through the target returns the same digest; both signatures
+are listed; the object store counts no request; a dry run without `deploy` on the target lists `forbidden` per item and changes nothing.
+
+### R-OCI-060 · A Helm chart's images and provenance, and Helm's case
+Priority: **P1** · Covers: PKG-OCI-018
+
+Status: **Not built** (packages OC-P1, OC-4 and OC-5).
+
+What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`, `pkg/registry/client.go`]:
+
+| Act | On the wire | Quader today [V] |
+|---|---|---|
+| `helm registry login <host> --password-stdin` | An OAuth2 password grant `POST` to the realm first (`ForceAttemptOAuth2`), then the `GET` with Basic | The token service answers both (Q-OCI-52, Q-OCI-57) |
+| `helm push app-0.2.0+b.1.tgz oci://<host>/web/docker` | The chart layer and, when `app-0.2.0+b.1.tgz.prov` lies beside it, a provenance layer; the tag `0.2.0_b.1` (`+` written `_`) | A push through a virtual lands in its deploy target (R-OCI-028) |
+| `helm pull`/`install oci://<host>/web/docker/app` without `--version` | `GET …/tags/list`; each tag read as SemVer with `_` as `+`; the highest taken | The virtual's tags list is the members' union (R-OCI-027) |
+| `--verify --keyring <file>` | The provenance layer fetched and checked | Stored and served as a blob |
+
+- **Images.** The chart's `artifacthub.io/images` annotation (in its Chart.yaml, read with its facts, R-OCI-042) is shown as the block
+  **Images** of [api-and-ui.md](../api-and-ui.md) Q-UI-2030, by the reader Helm's format uses ([helm.md](helm.md) R-HELM-022), moved into the leaf
+  `internal/formats/chartarchive` ([architecture.md](../architecture.md) Q-ARCH-1210).
+- **Provenance.** A chart's layer of the media type `application/vnd.cncf.helm.chart.provenance.v1.prov` is read by the reader of
+  [helm.md](helm.md) R-HELM-023 (the same leaf): an OpenPGP signature, role `publisher`, whose subject is the chart's manifest, valid only when its
+  signed text names the SHA-256 of the manifest's chart layer ([signatures.md](../signatures.md) Q-SIG-470). It is verified, shown in the block
+  **Provenance** of Q-UI-2030, and judged by a signature gate as Helm's `.prov` is
+  ([Q-OCI-320](#q-oci-320--an-oci-chart-shows-its-images-and-its-provenance-as-a-helm-repositorys-chart-does)).
+- Nothing else changes: the chart's tags keep the format's tag order
+  ([Q-OCI-321](#q-oci-321--a-charts-tags-keep-the-formats-tag-order)); a chart is no image.
+
+Acceptance criteria:
+
+- Unit (`internal/formats/oci`, milliseconds, fixtures of `helm push`: a chart of about 400 bytes, a `.prov` of about 600 bytes): the image
+  list; a provenance whose digest names another layer is invalid.
+- Integration (area `oci`, about 1 s): a chart pushed with its provenance layer lists the publisher's OpenPGP signature, verified against a
+  key the repository trusts.
+- e2e (set `oci`, `test/e2e/oci_helm_test.go`, about 10 s, the runner's helm, no client image,
+  [Q-OCI-322](#q-oci-322--helms-case-runs-in-the-set-oci-with-the-runners-helm-through-a-virtual-repository)): `helm registry login` with a
+  token on standard input; `helm push` of `app` 0.1.0, and of 0.2.0+b.1 with its `.prov`, to `oci://<host>/web/docker` lands in
+  `docker-local`; `helm install --dry-run=client --verify --keyring <key> r oci://<host>/web/docker/app` without `--version` takes
+  0.2.0+b.1 and verifies it.
+
 ## Cleanup rules
 
 A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) selects tags. A tag is in a version line when it looks like a semantic version: two or three numbers with an
@@ -2296,16 +2527,10 @@ Acceptance criteria:
 |---|---|---|
 | PKG-DOCKER-014 | P2 | Docker login through a browser session (a credential helper); tokens from the UI cover it. |
 | PKG-DOCKER-030 | P2 | Download statistics shared across the tags of a digest. |
-| PKG-DOCKER-032, PKG-OCI-012 | P1 | Promotion and moving referrers with their subject arrive with copy and move (R-STOR-019). |
-| PKG-DOCKER-036 | P2 | Fetching and caching foreign layers; their manifests are accepted and served (R-OCI-013). |
-| PKG-DOCKER-040 | P1 | Tag resolution by push time across virtual members. |
-| PKG-DOCKER-042 | P1 | Labels as properties a search finds: the version page shows them (R-OCI-040), a list and a search read none of a config blob (Q-OCI-273). |
 | PKG-DOCKER-045 (Kaniko, OpenShift) | P2 | Further producers, no registry behaviour of their own. |
 | PKG-OCI-006 (extra tags in the query) | P2 | `PUT …/manifests/<digest>?tag=…`; answered 400 `UNSUPPORTED` until then. |
-| PKG-OCI-014 (build caches), PKG-OCI-015 | P1 | BuildKit registry caches as a tested client. |
-| PKG-OCI-016 | P1 | wasm-to-oci as a tested client; the registry side is content-agnostic already. ORAS is a client of models (R-OCI-050). |
-| Cosign beyond referrers | P1 | Verification and display of Notation, Sigstore and the older cosign layout are stage 1 of [signatures.md](../signatures.md) (R-SIG-023 to R-SIG-027), built; a policy that refuses is stage 3, built too. |
-| OCI on endpoints with exposure rules | P1 | The format has no exposure adapter yet, so an endpoint with `exposure: rules` does not serve it (R-EP-018, Q-OCI-23). |
+| Build caches, WebAssembly, attachment tags, foreign layers, exposure rules, a tag's earlier images, promotion, Helm charts | P1, P2 | Specified in [F4's rest and F5](#f4s-rest-and-f5) (R-OCI-053 to R-OCI-060), not built; tag resolution by push time and labels as properties are not offered (Q-OCI-316, Q-OCI-317). |
+| Cosign beyond referrers | — | *Built:* Notation, Sigstore and the older cosign layout are stage 1 of [signatures.md](../signatures.md) (R-SIG-023 to R-SIG-027), a policy that refuses stage 3; a second signature by the tag scheme is R-OCI-055. |
 | OCI through the Bastion | — | *Superseded on 2026-11-22:* a Bastion serves the registry root and its token flow ([bastion.md](../bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051 to R-BAS-054, MVP; built). |
 
 ## Security notes
@@ -2514,7 +2739,8 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a).
 
 **Rationale:** the referrers rule needs the `subject` exception, Windows images the foreign-layer one. The development agent would
-revisit it if a supported producer pushes in another order.
+revisit it if a supported producer pushes in another order. **Revised on 2026-12-12** by
+[Q-OCI-315](#q-oci-315--foreign-by-media-type-only-and-no-url-is-ever-fetched): `urls` alone make no layer foreign (R-OCI-056, not built).
 
 **Applied in the spec:** R-OCI-013.
 
@@ -3129,7 +3355,8 @@ revisit it when a customer endpoint needs images.
 liefern wie die Hauptinstanz"). A Bastion connects to the default endpoint, which serves everything a caller may read (Q-BAS-4), so the
 reason above, the exposure rules of tags, never applied to it. A Bastion serves `/v2/` at its own host root, its token flow through the
 main installation's token service ([bastion.md](../bastion.md#r-bas-051--the-registry-root-at-a-bastion) R-BAS-051 to R-BAS-054,
-Q-BAS-165 to Q-BAS-168; built). The statement about exposure rules stands.
+Q-BAS-165 to Q-BAS-168; built). The statement about exposure rules stands until R-OCI-057 is built
+([Q-OCI-319](#q-oci-319--exposure-the-tags-are-the-versions-a-digest-is-exposed-by-what-reaches-it), 2026-12-12).
 
 **Applied in the spec:** [Deferred](#deferred).
 
@@ -5284,6 +5511,194 @@ into it fails. Its `--authfile <file>` reads `{"auths":{"<host>":{"username":…
 **Choice:** (a). **Rationale:** R-OCI-030 keeps the token in no argument list, as its image pull secret does with the same `printf`, a
 builtin of the shells the snippets name, so the token reaches the pipe without a process of its own. **Applied in the spec:** R-OCI-050.
 
+### Q-OCI-310 · An index entry that is no manifest is a blob the index needs
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: BuildKit's cache in the form `image-manifest=false`, or with Docker media types, is an index whose entries are layer blobs and the
+cache config [V-live, BuildKit `cache/remotecache/export.go`: "an Index (or Manifest List) of blobs"]. Quader requires every index entry
+at `<name>/_manifests/<digest>` [V], so the push answers `400 MANIFEST_BLOB_UNKNOWN`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An entry is what its media type says: a manifest type is a child manifest, any other a required blob (chosen) | One switch in `References`; the check, sweep, fill and plan read the kind they already know | BuildKit's both forms work; nothing is stored that nothing holds | An index of blobs has no platforms to show |
+| (b) Accept such entries unchecked | Store the index, skip its blob entries | No new reference kind | A pullable index whose blobs the sweep may remove |
+| (c) Refuse, and document `image-manifest=true` | Nothing to build | BuildKit's default is already that form | Older BuildKit and Docker media types fail with a misleading error |
+
+**Choice:** (a). **Rationale:** the distribution specification lets a registry require the targets of a manifest it stores; the media type
+is the one fact that says what a target is. **Applied in the spec:** R-OCI-053.
+
+### Q-OCI-311 · A build cache is a kind of its own, no image and never the latest
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: a cache's image manifest has image layers, so `IsImage` holds it an image [V, `signatures_gate.go`]: it is scanned, its findings can block its pull, and its
+tag `buildcache` can be the latest of an image whose tags are no versions.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Kind `build-cache` known by the config `application/vnd.buildkit.cacheconfig.v0`; no image; never the latest; Buildx's commands (chosen) | A person sees what it is and how to use it; no scan of a build's intermediate layers; no finding blocks a `--cache-from` | One more kind and the `ViewLatestNamer` hook |
+| (b) Leave it "other" | Nothing to build | Scanned as an image; offered `oras`, which no one uses for a cache; can stand as the latest |
+
+**Choice:** (a). **Rationale:** a cache is BuildKit's input, not a runtime's; R-VULN-033 scans what a runtime runs. **Applied in the spec:** R-OCI-053.
+
+### Q-OCI-312 · WebAssembly follows the CNCF layout, with wkg as its client
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context [V-live 2026-12-12]: `wasm-to-oci` (the catalog's PKG-OCI-016) is unchanged since 2023-02-07 and built on oras-go v0.4.0; the CNCF
+TAG Runtime's layout is implemented by `wkg` (v0.16.3 of 2026-11-26), cargo-component, containerd, Spin and wasmCloud.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Know both layouts; `wkg` the registered client; `wasm-to-oci` not offered (chosen) | What runtimes read today; an old artifact is still named | The catalog names the older tool |
+| (b) Register `wasm-to-oci` too | The catalog's wording | A snippet for an unmaintained tool |
+| (c) Only "other" with `oras` | Nothing to build | A module looks like any file |
+
+**Choice:** (a). **Rationale:** the plain user needs the client the runtimes agree on; the registry side is content-agnostic already.
+**Applied in the spec:** R-OCI-054.
+
+### Q-OCI-313 · wkg's requests are recorded once, and no client of it runs in the e2e set
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+| Option | Cost | For | Against |
+|---|---|---|---|
+| (a) Record `wkg`'s push and pull once against a local stack; replay only a difference in integration (chosen) | Once; seconds in the area `oci` if any | "Once, at the cheapest tier"; a format adds a constant | A later `wkg` release is not run (H-3342) |
+| (b) A `wkg` case in the set `oci` | A client image or binary to pin and fetch; about 15 s per run [I] | The real client | Adds a client to the leg for a wire that oras-go and containerd already show [I] |
+
+**Choice:** (a). **Rationale:** CLAUDE.md's test rules; Q-OCI-304 settled the model clients the same way. **Applied in the spec:** R-OCI-054.
+
+### Q-OCI-314 · An attachment tag that keeps everything it held moves with deploy
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A move that keeps every layer or entry needs `deploy`; any other `overwrite` (chosen) | A second signer needs no right to remove signatures; nothing attached is lost without `overwrite` | A comparison of two manifests on the push |
+| (b) Every move of an attachment tag needs `deploy` only | Simple | A `deploy` holder could replace a signature |
+| (c) Unchanged: `overwrite` | Nothing to build | Every CI signer must be granted `overwrite` on images too |
+
+**Choice:** (a). **Rationale:** append-only is what Cosign's tag scheme does; the right that guards removal stays where it is.
+**Applied in the spec:** R-OCI-055.
+
+### Q-OCI-315 · Foreign by media type only, and no URL is ever fetched
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Revises
+[Q-OCI-10](#q-oci-10--references-must-exist-except-a-subject-and-foreign-layers)'s "layers with `urls`".
+
+| Option | For | Against |
+|---|---|---|
+| (a) Foreign by the four non-distributable media types; `urls` a hint; Quader never fetches them (chosen) | The image specification's rule; a distributable layer is always held; no request to an address a pusher chose | An image with foreign layers does not pull offline (H-3340) |
+| (b) Fetch and cache foreign layers (the catalog's PKG-DOCKER-036) | Offline pulls | A request to any address a manifest names; Windows base layers' licences; non-distributable layers are deprecated |
+| (c) Unchanged: `urls` make a layer foreign | Nothing to build | A pusher skips the upload of any layer by naming a URL; sizes unchecked (H-600) |
+
+**Choice:** (a). **Rationale:** image-spec v1.1.1 `layer.md` deprecates non-distributable layers and says `urls` do not make one; fetching
+an address a pusher wrote is a server-side request Quader avoids everywhere. **Applied in the spec:** R-OCI-056; H-600 narrows, H-672 closes.
+
+### Q-OCI-316 · No tag resolution by push time
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Not offered: a virtual resolves a tag by member order, locals first (chosen) | One rule for every format's virtual (repositories-and-proxy.md); deterministic; no request to every member | The newest push in a later member does not win |
+| (b) The newest push across members wins (PKG-DOCKER-040) | A tag pushed to two locals resolves to the newer | A remote's time is its fetch time, not the upstream's push; a request per member per pull; only OCI would resolve so (rules.md §5) |
+
+**Choice:** (a). **Rationale:** the use case, one tag kept current in several places, is replication's (FULL.md block E); member order is the
+platform's. **Applied in the spec:** R-OCI-027; [Catalog coverage](#catalog-coverage).
+
+### Q-OCI-317 · Labels stay content of the configuration, not properties
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Labels shown on the version page (built), never copied into properties (chosen) | One copy of a fact; a property stays what a person set (storage.md R-STOR-020) | No search by label |
+| (b) Labels written as properties at the push (PKG-DOCKER-042) | A search by label | The pusher's unchecked claim looks like a curated property; the search's `property` filter is not built (M8) |
+
+**Choice:** (a). **Rationale:** [Q-OCI-273](#q-oci-273--an-images-configuration-and-labels-go-to-a-caller-who-may-read-its-config-blob); the
+development agent would revisit it when M8's property filter is built and a search by label is asked for. **Applied in the spec:**
+[Catalog coverage](#catalog-coverage).
+
+### Q-OCI-318 · No count of kept revisions; a tag's earlier images are shown while they are held
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: the owner chose no caps ([storage.md](../storage.md) Q-STOR-643, 2026-12-06). An overwritten tag's manifest stays pullable by digest
+for the untagged retention (90 days by default) [V], but no screen names it, so a person cannot find the image to go back to.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Record each tag move; show the earlier images while the retention holds them (chosen) | What is kept becomes findable; no new setting; Q-STOR-643 stands | A table and a block |
+| (b) A count of kept revisions per tag (PKG-DOCKER-029) | The catalog's setting | A second bound beside the retention and the cleanup rules, which the owner declined |
+| (c) Nothing | — | Kept bytes nobody can name |
+
+**Choice:** (a). **Rationale:** the retention already decides how long; only the way to the kept image was missing. **Applied in the spec:**
+R-OCI-058.
+
+### Q-OCI-319 · Exposure: the tags are the versions, a digest is exposed by what reaches it
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Supersedes
+[Q-OCI-23](#q-oci-23--no-exposure-rules-and-no-bastion-for-the-format-in-this-phase)'s statement about exposure rules once R-OCI-057 is built.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Tags as versions with a comparator range over the tag order; a digest exposed when an exposed tag reaches it (chosen) | A pull by digest, a blob and a referrer follow the tag a rule admits; closes H-642 | A walk of the name's references, cached per revision (H-3341) |
+| (b) Names only | Small | A rule cannot hand out `1.x` without `2.x` |
+| (c) Tags, and digests unchecked | No walk | A digest of an unexposed tag pulls (H-642 stays) |
+
+**Choice:** (a). **Rationale:** R-EP-018 requires that what a document does not list is not downloadable. **Applied in the spec:** R-OCI-057.
+
+### Q-OCI-320 · An OCI chart shows its images and its provenance as a Helm repository's chart does
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The blocks Images and Provenance of Q-UI-2030, read by Helm's readers moved into the shared leaf (chosen) | One chart page whichever format stores it (Q-UI-2030); the provenance `helm push` stores is checked | The readers move (Q-ARCH-1210) |
+| (b) Images only | No signature work | A `.prov` stored and never read |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-060; [signatures.md](../signatures.md) Q-SIG-470.
+
+### Q-OCI-321 · A chart's tags keep the format's tag order
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+Context: Helm writes `+` as `_` in a tag and sorts the tags itself [V-live, `pkg/registry/client.go` `Tags`]; the tag order reads `0.2.0_b.1` as
+no version [V, `tagorder.Parse`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) One tag order for every OCI tag (chosen) | A sort key is a function of the tag alone, as the remote's keys in PostgreSQL are | A chart version with build metadata is listed by its time below the versions |
+| (b) A chart's `_` read as `+` | SemVer order for such charts | A key that depends on the kind; the stored keys of remotes change |
+
+**Choice:** (a). **Rationale:** Helm picks a version on the client, so the order changes only a screen, for a rare tag [I].
+**Applied in the spec:** R-OCI-060.
+
+### Q-OCI-322 · Helm's case runs in the set oci with the runner's helm, through a virtual repository
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+| Option | Cost | For | Against |
+|---|---|---|---|
+| (a) One case in the set `oci`, helm as every leg installs it [V, `e2e-leg.yml`], through `web/docker` (chosen) | About 10 s, no image | The OAuth2 sign-in, the `.prov` layer, the `_` tag and the union of tags in one run | — |
+| (b) In the set `helm` | The same | Helm's leg has helm | A format's behaviour belongs to that format's set (CLAUDE.md) |
+| (c) Integration only, requests replayed | About 1 s | Cheaper | The client's choice of the highest tag is the client's code |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-060.
+
+### Q-OCI-323 · A copied tag takes its manifests, blobs, referrers and attachment tags
+
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The whole closure: children, blobs, referrers and attachment tags of each copied digest (chosen) | A signature gate in the target finds the signatures; PKG-OCI-012 | A larger copy (rows only, no bytes) |
+| (b) The image without referrers | Smaller | A promoted image is unsigned in the target |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-059.
+
 ## What this does not cover
 
 ### H-579 · A holder of the stored-secret key ring can mint registry tokens
@@ -5309,7 +5724,7 @@ only, and for a blob token on a listener with TLS the malware scanner's client c
 A push refuses a manifest whose stored targets have other sizes than its descriptors declare (R-OCI-013 step 4). A foreign layer (`urls`
 or a non-distributable media type) is not stored, so its declared size goes unchecked into the summed size of the screens (R-OCI-031,
 Q-OCI-130), saturating at the largest `int64`. Live; real for a pusher who wants a misleading size on the screen and names a foreign layer
-for it. Pulls are unaffected.
+for it. Pulls are unaffected. R-OCI-056 (not built) narrows it to the two foreign media types: `urls` alone no longer spare an upload.
 
 ### H-672 · An index of indexes leaves out a foreign grandchild pushed after the inner index
 
@@ -5317,7 +5732,7 @@ The screens add up an index's children at every read (`imageSize` of [view.go](.
 foreign child (a descriptor with `urls`, not required to be stored, R-OCI-013 step 4) counts once it is pushed. A child that is itself an
 index counts with the size its push stored (Q-OCI-130), and nothing rewrites that row when one of its own foreign children is pushed
 afterwards: the outer index's size then leaves that grandchild out. Live; real only for an index of indexes with a foreign grandchild and
-that push order.
+that push order. Closed once R-OCI-056 is built: an index entry with `urls` must then be stored before the index.
 
 ### H-602 · The first push of a name by digest can claim the name for a caller that never pushes a tag
 
@@ -5351,7 +5766,7 @@ A pull by digest reads `<name>/_manifests/<digest>`, which names no tag, so an e
 hide it. The format has no exposure adapter, so no rule exists and an endpoint with `exposure: rules` does not serve the format
 (Deferred, Q-OCI-23). The tags list decides each tag by its path and the name, as a pull by tag does (a grant that excludes a tag path hides
 it from both), so the two stay consistent. Dormant until the format gets an exposure adapter; real the day an adapter filters tags and
-not digests.
+not digests. R-OCI-057 (not built) closes it: a digest is exposed only when an exposed tag reaches it.
 
 ### H-645 · A list with more than 10,000 consecutive tags or names the caller may not read is refused
 
@@ -5431,6 +5846,27 @@ those two, with no switch to HTTPS [V, `Scheme` of `pkg/distribution/oci/referen
 (the e2e set `oci` saw `EOF` on 2026-12-12). Live from L4 on. What makes it real: an HTTPS Quader under such a name. The user names the
 installation by another of its names (its base URL's host or an additional base URL, [endpoints.md](../endpoints.md) R-EP-003), as the set does with
 `oci-models.quader.localhost`; Quader's realm follows that name (R-OCI-003).
+
+### H-3340 · An image with a foreign layer does not pull where the layer's URL cannot be reached
+
+Quader never fetches a URL a descriptor names (R-OCI-056, Q-OCI-315): a client pulls a foreign layer (a Docker foreign or an OCI
+non-distributable media type) from the `urls` of its descriptor, so an air-gapped cluster or one whose egress blocks the URL's host cannot
+pull such an image through Quader, from a local repository or a remote. Live today and after R-OCI-056; real for an older Windows image whose
+base layers are foreign; images that no longer use the deprecated media types are not affected.
+
+### H-3341 · The exposure of a digest is computed over a bounded part of a name's references
+
+R-OCI-057 exposes a digest when an exposed tag reaches it through the name's reference rows. The walk is cached per name, package revision
+and exposure fingerprint, and stops at 100,000 references (# example; the builder of OC-6 sets the bound from a measurement): a digest beyond
+the bound is not exposed, so an image name with more references than that serves part of its exposed tags' content at an endpoint with rules,
+answered 404 like what does not exist. Dormant until R-OCI-057 is built; real only for a name with tens of thousands of manifests behind one
+endpoint with rules. The first request after a push pays the walk.
+
+### H-3342 · wkg's requests are a recording, not a client run in CI
+
+The WebAssembly client `wkg` is proven by a recording of its push and pull taken once (R-OCI-054, Q-OCI-313), not by the client in a CI run:
+a later `wkg` release that changes its requests is not noticed until a user reports it. Dormant until R-OCI-054 is built; real at the first
+`wkg` release that changes its upload or its sign-in.
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
 

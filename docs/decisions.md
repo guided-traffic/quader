@@ -12089,10 +12089,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-331 questions on [spec/architecture.md](spec/architecture.md).
+332 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 331 questions</summary>
+<summary>Q-ARCH: 332 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12427,6 +12427,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1178](spec/architecture.md#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) | The format contract gains a yank and artifacts named by their document | Decided by the development agent on 2026-12-12 | (a) Two optional interfaces, `Yanker` on the format (`ViewData.Yanked` for the read) and `DocumentNamedArtifacts` on the remote adapter, each an addition that keeps `ContractVersion` | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 | [Q-ARCH-1195](spec/architecture.md#q-arch-1195--the-reader-of-a-chart-archive-is-one-leaf-that-the-oci-and-helm-formats-import) | The reader of a chart archive is one leaf that the OCI and Helm formats import | Decided by the development agent on 2026-12-12 | (a) The walk moves to a leaf `internal/formats/chartarchive`, listed in `formatAllowed()` and `layers.go`, extended to return `Chart.yaml` and `requirements.yaml`; both formats import it | — |
 | [Q-ARCH-1198](spec/architecture.md#q-arch-1198--the-bastions-integration-areas-run-in-shard-d) | The Bastion's integration areas run in shard d | Decided by the development agent | (a) The Bastion's areas (`bastion*`) to d | — |
+| [Q-ARCH-1210](spec/architecture.md#q-arch-1210--a-charts-image-list-and-provenance-readers-join-the-chart-leaf-both-formats-import) | A chart's image list and provenance readers join the chart leaf both formats import | Decided by the development agent on 2026-12-12 | (a) Both readers move into `internal/formats/chartarchive` | — |
 
 </details>
 
@@ -14813,10 +14814,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-144 questions on [spec/formats/oci.md](spec/formats/oci.md).
+158 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 144 questions</summary>
+<summary>Q-OCI: 158 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14964,6 +14965,20 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-305](spec/formats/oci.md#q-oci-305--a-models-layer-is-bounded-at-150-gib-on-the-way-in-and-through-a-remote) | A model's layer is bounded at 150 GiB on the way in and through a remote | Decided by the development agent on 2026-12-11 | (a) 150 GiB for an upload session (`storage.uploads.max_size`) and as the format's `DefaultMaxArtifactBytes` of a new remote | — |
 | [Q-OCI-306](spec/formats/oci.md#q-oci-306--an-artifact-that-is-no-image-chart-or-model-is-offered-oras) | An artifact that is no image, chart or model is offered ORAS | Decided by the development agent on 2026-12-12 | (a) `oras` for every kind that is no image, chart or model: `other`, `signature`, `sbom`, `attestation` | — |
 | [Q-OCI-307](spec/formats/oci.md#q-oci-307--modctl-signs-in-with-a-credentials-document-on-standard-input) | modctl signs in with a credentials document on standard input | Decided by the development agent on 2026-12-12 | (a) `printf '{"auths":…"%s"…}' <host> "${QUADER_TOKEN}" \| modctl login --authfile /dev/stdin <host>` | — |
+| [Q-OCI-310](spec/formats/oci.md#q-oci-310--an-index-entry-that-is-no-manifest-is-a-blob-the-index-needs) | An index entry that is no manifest is a blob the index needs | Decided by the development agent on 2026-12-12 | (a) An entry is what its media type says: a manifest type is a child manifest, any other a required blob | — |
+| [Q-OCI-311](spec/formats/oci.md#q-oci-311--a-build-cache-is-a-kind-of-its-own-no-image-and-never-the-latest) | A build cache is a kind of its own, no image and never the latest | Decided by the development agent on 2026-12-12 | (a) Kind `build-cache` known by the config `application/vnd.buildkit.cacheconfig.v0`; no image; never the latest; Buildx's commands | — |
+| [Q-OCI-312](spec/formats/oci.md#q-oci-312--webassembly-follows-the-cncf-layout-with-wkg-as-its-client) | WebAssembly follows the CNCF layout, with wkg as its client | Decided by the development agent on 2026-12-12 | (a) Know both layouts; `wkg` the registered client; `wasm-to-oci` not offered | — |
+| [Q-OCI-313](spec/formats/oci.md#q-oci-313--wkgs-requests-are-recorded-once-and-no-client-of-it-runs-in-the-e2e-set) | wkg's requests are recorded once, and no client of it runs in the e2e set | Decided by the development agent on 2026-12-12 | (a) Record `wkg`'s push and pull once against a local stack; replay only a difference in integration | — |
+| [Q-OCI-314](spec/formats/oci.md#q-oci-314--an-attachment-tag-that-keeps-everything-it-held-moves-with-deploy) | An attachment tag that keeps everything it held moves with deploy | Decided by the development agent on 2026-12-12 | (a) A move that keeps every layer or entry needs `deploy`; any other `overwrite` | — |
+| [Q-OCI-315](spec/formats/oci.md#q-oci-315--foreign-by-media-type-only-and-no-url-is-ever-fetched) | Foreign by media type only, and no URL is ever fetched | Decided by the development agent on 2026-12-12 | (a) Foreign by the four non-distributable media types; `urls` a hint; Quader never fetches them | — |
+| [Q-OCI-316](spec/formats/oci.md#q-oci-316--no-tag-resolution-by-push-time) | No tag resolution by push time | Decided by the development agent on 2026-12-12 | (a) Not offered: a virtual resolves a tag by member order, locals first | — |
+| [Q-OCI-317](spec/formats/oci.md#q-oci-317--labels-stay-content-of-the-configuration-not-properties) | Labels stay content of the configuration, not properties | Decided by the development agent on 2026-12-12 | (a) Labels shown on the version page (built), never copied into properties | — |
+| [Q-OCI-318](spec/formats/oci.md#q-oci-318--no-count-of-kept-revisions-a-tags-earlier-images-are-shown-while-they-are-held) | No count of kept revisions; a tag's earlier images are shown while they are held | Decided by the development agent on 2026-12-12 | (a) Record each tag move; show the earlier images while the retention holds them | — |
+| [Q-OCI-319](spec/formats/oci.md#q-oci-319--exposure-the-tags-are-the-versions-a-digest-is-exposed-by-what-reaches-it) | Exposure: the tags are the versions, a digest is exposed by what reaches it | Decided by the development agent on 2026-12-12 | (a) Tags as versions with a comparator range over the tag order; a digest exposed when an exposed tag reaches it | — |
+| [Q-OCI-320](spec/formats/oci.md#q-oci-320--an-oci-chart-shows-its-images-and-its-provenance-as-a-helm-repositorys-chart-does) | An OCI chart shows its images and its provenance as a Helm repository's chart does | Decided by the development agent on 2026-12-12 | (a) The blocks Images and Provenance of Q-UI-2030, read by Helm's readers moved into the shared leaf | — |
+| [Q-OCI-321](spec/formats/oci.md#q-oci-321--a-charts-tags-keep-the-formats-tag-order) | A chart's tags keep the format's tag order | Decided by the development agent on 2026-12-12 | (a) One tag order for every OCI tag | — |
+| [Q-OCI-322](spec/formats/oci.md#q-oci-322--helms-case-runs-in-the-set-oci-with-the-runners-helm-through-a-virtual-repository) | Helm's case runs in the set oci with the runner's helm, through a virtual repository | Decided by the development agent on 2026-12-12 | (a) One case in the set `oci`, helm as every leg installs it [V, `e2e-leg.yml`], through `web/docker` | — |
+| [Q-OCI-323](spec/formats/oci.md#q-oci-323--a-copied-tag-takes-its-manifests-blobs-referrers-and-attachment-tags) | A copied tag takes its manifests, blobs, referrers and attachment tags | Decided by the development agent on 2026-12-12 | (a) The whole closure: children, blobs, referrers and attachment tags of each copied digest | — |
 
 </details>
 
@@ -15514,10 +15529,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-241 questions on [spec/signatures.md](spec/signatures.md).
+242 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 241 questions</summary>
+<summary>Q-SIG: 242 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15762,15 +15777,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-459](spec/signatures.md#q-sig-459--with-signatures-switched-off-an-uploads-attestations-are-not-checked) | With signatures switched off, an upload's attestations are not checked | Decided by the development agent on 2026-12-12 | (a) The host answers `Checked` false; the format accepts the upload, reads the attestations past and keeps none | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-460](spec/signatures.md#q-sig-460--a-signature-document-stored-before-its-file-is-detected-again-by-the-run-its-fill-queues) | A signature document stored before its file is detected again by the run its fill queues | Decided by the development agent on 2026-12-12 | (a) The run detects again a document it reads and did not store | — |
 | [Q-SIG-463](spec/signatures.md#q-sig-463--the-sentence-of-a-statements-verdict-names-what-the-statement-names) | The sentence of a statement's verdict names what the statement names | Decided by the development agent on 2026-12-12 | (a) A held sentence per what the kind names (workflow, account, a workflow of the repository), then whether an anchor knows the signer; `publisher_unknown` says the publisher is not compared, also as the artifact's state | — |
+| [Q-SIG-470](spec/signatures.md#q-sig-470--an-oci-charts-provenance-layer-is-a-publishers-signature-of-its-manifest) | An OCI chart's provenance layer is a publisher's signature of its manifest | Decided by the development agent on 2026-12-12 | (a) An OpenPGP signature, role `publisher`, subject the chart's manifest, valid only when its signed digest is the manifest's chart layer | — |
 
 </details>
 
 ### Q-STOR
 
-303 questions on [spec/storage.md](spec/storage.md).
+304 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 303 questions</summary>
+<summary>Q-STOR: 304 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16077,6 +16093,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-713](spec/storage.md#q-stor-713--the-refusals-of-an-upload-session-carry-codes-of-the-platform-not-of-the-oci-format) | The refusals of an upload session carry codes of the platform, not of the OCI format | Decided by the development agent on 2026-12-12 | (c) Codes of the platform | — |
 | [Q-STOR-716](spec/storage.md#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller) | A replica's staged fills are bounded by their bytes, in total and per caller | Decided by the development agent on 2026-12-12 | (a) Announced bytes per replica, a share per caller, reserved before the first byte, in memory | — |
 | [Q-STOR-719](spec/storage.md#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged) | A folder of a virtual repository of a format whose protocol is `/files/` lists its members' folders merged | Decided by the development agent on 2026-12-12 | (a) The merged view for a virtual repository of a format whose protocol is `/files/` | — |
+| [Q-STOR-740](spec/storage.md#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names) | A promotion is the copy of a version, whose closure the format names | Decided by the development agent on 2026-12-12 | (a) The platform copies a version; the format names its closure (`VersionCopier`); copy only | — |
 
 </details>
 

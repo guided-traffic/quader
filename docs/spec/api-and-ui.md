@@ -3590,10 +3590,10 @@ Priority: **P1** · Covers: API-046, API-166
 - PyPI JSON project metadata (API-046) is served by the PyPI protocol handler on its protocol path
   (`/api/pypi/{projectKey}/{repoKey}/…`, INV-6) in the shape of the [PyPI JSON API](https://docs.pypi.org/api/json/),
   not under `/api/v1/`; owned by the future PyPI format page.
-- Container image promotion (API-166) is reserved as
-  `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/images/promote` with
-  `{"image", "tag", "targetRepository", "targetImage", "targetTag", "copy"}` (`tag: null` = all
-  tags; permissions as copy and move in R-API-027); owned by the future Docker/OCI format page.
+- Container image promotion (API-166) is the copy of a version of every format,
+  `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{name}/versions/{version}/copy`
+  ([storage.md](storage.md) R-STOR-119, not built; [Q-STOR-740](storage.md#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)),
+  with OCI's closure of [formats/oci.md](formats/oci.md) R-OCI-059.
 - Maven metadata calculation (API-043) and Helm index recalculation (API-050) are `reindex`
   (R-API-024).
 
