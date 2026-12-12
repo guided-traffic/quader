@@ -1352,8 +1352,10 @@ carry the tarball's SHA-512.
 - **Built** ([handlers_signatures.go](../../internal/formats/npm/handlers_signatures.go)): the two routes (`npm.keys.get`,
   `npm.attestations.get`, `Metadata`, every class) with the answers above; the remote stores both documents through the engine and the
   fill of a package document queues the fetch of the keys once a day; the rewrite of `dist.attestations.url`
-  ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). A local version's document carries no `dist.attestations` in stage 1
-  ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1)).
+  ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). A local version's document carries no `dist.attestations`, also since stage 2
+  ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1)); the publish guide
+  ([publish.md](../../internal/formats/npm/guide/publish.md)) says so: what is kept, what is served and when, and that `npm audit signatures`
+  therefore checks no provenance of a local package.
 - **Held to the package's repository** (R-SIG-084, built): a provenance whose certificate names another source repository than the
   version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
 - **Through a virtual repository with a remote member, a local package reads as missing a registry signature** to `npm audit signatures`

@@ -1315,7 +1315,8 @@ the published packages:
   (mapping, CI issuer, global ceiling, remaining ID-token lifetime).
 - Quader MUST NOT set `_npmUser.trustedPublisher` on such publishes: pnpm's trust policy treats that field together with
   provenance as the strongest trust level, and the field would be Quader's claim about the publisher, which stage 1 of
-  [signatures.md](../signatures.md) does not make (Q-SIG-12); the provenance itself is served from stage 1 on (R-SIG-028).
+  [signatures.md](../signatures.md) does not make (Q-SIG-12); the provenance itself is served at the attestations endpoint from stage 1 on, which a
+  local document does not name yet (R-SIG-028, Q-SIG-103).
 - Clients without a native exchange (npm 10, pnpm 10 on top of npm 10, Yarn 1) publish from GitLab
   CI through the generic exchange as a pipeline step (R-NPM-041).
 
@@ -2433,7 +2434,7 @@ described.
 | `npm.configure` (configure snippets) | all | Per client: where the snippet goes (`.npmrc`, `~/.npmrc` for pnpm 11 and 12, `.yarnrc.yml`), the keyed credential line, `${QUADER_TOKEN}` expanded by the client, `npmAlwaysAuth` and `always-auth` and why, how to print the address in use, Yarn's `npmMinimalAgeGate`; the scoped registry (`@your-scope:registry=`, `npmScopes`) |
 | `npm.authenticate` | all | Personal and service-account tokens and their scope; Bearer or Basic with any user name; `QUADER_TOKEN` and never committing a token; CI with a masked variable, the GitLab CI exchange as coming; `whoami` and `ping`; no one-time password; the client's login command not supported yet. For an anonymous reader only that no credential is needed and that writes need one |
 | `npm.install` (install snippets) | all | The install and lockfile commands per client, what the class serves, `EINTEGRITY` |
-| `npm.publish` | local, virtual | Per client: the publish command (`--no-git-checks`, pnpm 10 handing the upload to npm, `yarn install` first, `--new-version`), `publishConfig`, scoped packages, the deployment target, the limits (defaults 256 MiB, 2 GiB, 100,000 files, 1 MiB) and `npm_too_large`, the acknowledged retry and its notice, `--provenance` and `--stage`; or why the reader cannot publish. Left out for an anonymous reader |
+| `npm.publish` | local, virtual | Per client: the publish command (`--no-git-checks`, pnpm 10 handing the upload to npm, `yarn install` first, `--new-version`), `publishConfig`, scoped packages, the deployment target, the limits (defaults 256 MiB, 2 GiB, 100,000 files, 1 MiB) and `npm_too_large`, the acknowledged retry and its notice, `--provenance` (`--access public`, what Quader keeps and serves of it, R-SIG-028) and `--stage`; or why the reader cannot publish. Left out for an anonymous reader |
 | `npm.maintain` | local, virtual | Dist-tag commands per client, the permissions, `latest` (movable, not removable, moved on unpublish), tag names that are ranges; unpublish per client (none in Yarn), `delete` and ownership, no time window; pnpm 11 and 12 through a virtual repository (Q-NPM-49, Q-NPM-68); deprecate per client (none in Yarn), deploy and ownership, the 1,024-character bound. Left out for an anonymous reader |
 | `npm.audit` | all | A local repository's `501`; the forward of a remote or the first forwarding member of a virtual repository; the forwarded and the withheld names and npm's notice, which pnpm and Yarn Berry do not show; `501` and `502`; pnpm 10 not served; `yarn audit` never reaches Quader |
 | `npm.lockfiles` | all | What each client's lockfile records; moving a `package-lock.json` by replacing the address; Yarn Berry's address-free lockfile (R-NPM-042); valid integrity values; withdrawn versions fail lockfile installs |

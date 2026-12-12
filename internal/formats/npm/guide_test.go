@@ -225,6 +225,25 @@ func TestR_NPM_021_TheGuideSaysHowEachClientLogsIn(t *testing.T) {
 	}
 }
 
+// TestR_SIG_028_ThePublishGuideSaysWhereAProvenanceIsServed: the publish section names the attestations endpoint a local and a
+// virtual repository serve a provenance at (AttestationsPrefix below the repository's registry URL, handleAttestations), and that the
+// package document names no dist.attestations (Q-SIG-103, manifest.Stored drops a client's), so npm audit signatures checks no
+// provenance of an own package. Milliseconds.
+func TestR_SIG_028_ThePublishGuideSaysWhereAProvenanceIsServed(t *testing.T) {
+	for _, class := range []formats.Class{formats.Local, formats.Virtual} {
+		d := guideData(class, "npm", false, false)
+		got := renderGuide(t, d)["npm.publish"]
+		for _, s := range []string{"`npm publish --provenance` needs `--access public`", "`" + d.RegistryURL + AttestationsPrefix + "<name>@<version>`", "one of a private Sigstore is not", "not their provenance"} {
+			if !strings.Contains(got, s) {
+				t.Errorf("%s: %q is missing:\n%s", class, s, got)
+			}
+		}
+		if strings.Contains(got, "serves no attestations") {
+			t.Errorf("%s: the guide says Quader serves no attestations:\n%s", class, got)
+		}
+	}
+}
+
 // TestR_UI_049_TheEndpointSectionIsForEndpointsWithRules: the note on exposure rules
 // appears only on such an endpoint.
 func TestR_UI_049_TheEndpointSectionIsForEndpointsWithRules(t *testing.T) {

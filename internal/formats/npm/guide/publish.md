@@ -15,6 +15,8 @@ A tarball may hold at most 256 MiB, unpack to at most 2 GiB in at most 100,000 f
 
 When the connection breaks after Quader stored the version, npm sends the publish again. Quader recognises an identical retry by the same publisher within ten minutes (the default), changes nothing and answers success with the notice `<name>@<version> was already published by you at <time>; nothing changed`.
 
-`npm publish --provenance` needs `--access public`: Quader stores the provenance bundle with the version, and serves no attestations yet. Staged publishing (`npm publish --stage`) answers `501`.
+`npm publish --provenance` needs `--access public`: npm first asks whether the package is public, and Quader's answer reads as private. Quader keeps the provenance with the version and checks it; the version's page shows the repository and workflow that built it, and reads **Invalid signature** when that is not the repository `package.json` names. A provenance the public Sigstore verifies is served at `{{.RegistryURL}}-/npm/v1/attestations/<name>@<version>`, one of a private Sigstore is not. The package document does not point npm there yet, so `npm audit signatures` checks your own packages' registry signature, not their provenance.
+
+Staged publishing (`npm publish --stage`) answers `501`.
 {{else}}You cannot publish through `{{.Repository}}`: {{if eq .Class "virtual"}}it has no deployment target, or you do not hold the deploy permission on it{{else}}you do not hold the deploy permission on it{{end}}. Ask whoever manages the repository for the permission, or publish to another repository.
 {{end}}{{end}}
