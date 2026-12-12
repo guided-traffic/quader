@@ -1,11 +1,13 @@
 # The PyPI format
 
-The format `pypi` ([formats/pypi.md](../spec/formats/pypi.md)) is registered with the classes `local` and `remote`: a local repository
+The format `pypi` ([formats/pypi.md](../spec/formats/pypi.md)) is registered with the classes `local`, `remote` and `virtual`: a local repository
 takes Twine's upload at its URL and a deploy through `/files/`, stores the file at `packages/<project>/<file>` with a wheel's core
 metadata beside it, and serves both, and its simple index in HTML or JSON as `Accept` asks; a version is yanked through the management
 API. A remote reads an upstream index's project pages (JSON first, PEP 691), serves them rewritten to its own addresses, and stores the
 files the pages name, from wherever the page says they live; in mode mirror it lists the upstream's projects and stores their files
-ahead (R-PYPI-016). The virtual class, the clients' setup and the screens come later. Three leaves read a name, a version and a file name one way for the format, its data port and the grading of
+ahead (R-PYPI-016). A virtual repository merges its members' pages by file name and takes an upload into its deploy target. The
+clients' setup and the screens come later. Three leaves read a name, a version and a file name one way for the format, its data port
+and the grading of
 `Requires-Python` (R-ARCH-003).
 
 ```mermaid
@@ -43,6 +45,21 @@ A mirror's pass (R-REPO-051) lends the lister an upstream; [mirror.go](../../int
 | `MirrorNames` `names` | nothing | the include patterns without a wildcard |
 | `MirrorPlan` | `Document` of `simple/<project>` (the remote's stored page) | every wheel and sdist, newest version first; no `.metadata` (Q-PYPI-56) |
 
+The virtual class runs on the virtual engine; the format adds each member's document and the merge, and decides the caller's read per
+member on the merged files. An upload and a `/files/` deploy are write routes of the class local: the platform's dispatch sends them to the
+deploy target, and the format has no code for it.
+
+```mermaid
+flowchart LR
+  G["GET simple/&lt;project&gt;/<br/>(virtual)"] --> PL["engine: the plan (claims, pins,<br/>patterns, read), the merged cache"]
+  PL --> LD["virtual.go LocalDocument:<br/>a local member's rows and yanks"]
+  PL --> RD["engine: a remote member's<br/>stored page"]
+  LD & RD --> MG["virtual.go Merge: by file name,<br/>first member wins, member's key kept"]
+  MG --> RB["handlers_virtual.go readable:<br/>PathsAllowed per member"]
+  RB --> I3["index: one model, HTML or JSON"]
+  F["GET packages/&lt;project&gt;/&lt;file&gt;<br/>(virtual)"] --> AR["engine: local item, remote cache,<br/>remote fetch, per member"]
+```
+
 ## Files
 
 | File | Responsibility |
@@ -54,6 +71,8 @@ A mirror's pass (R-REPO-051) lends the lister an upstream; [mirror.go](../../int
 | [hooks_remote.go](../../internal/formats/pypi/hooks_remote.go) | `commitFill`: a cached file's version row with its facts and its rows of the runtime and the dependencies (`PutVersionFacts`), its properties and its `pypi_files` row; no claim |
 | [catalogue.go](../../internal/formats/pypi/catalogue.go) | The upstream catalogue: the lookup by exact name over the project page, no search, no levels; `VersionProbe` (R-PYPI-014) |
 | [mirror.go](../../internal/formats/pypi/mirror.go) | `discover.Lister`: the methods, the listing over the project list, the exact names, the plan of a project's page (R-PYPI-016) |
+| [virtual.go](../../internal/formats/pypi/virtual.go) | The virtual adapter (R-PYPI-017): `virtualFacts` (the class, `priorityMembers`), `Strategy` (a page merges, a file is the first member's), `LocalDocument` (a local member's files with their yanks as a document with its revision), `Merge` (Q-PYPI-18; a remote member's page and held files, its delivery rules, a restricted member's cached versions, a member left out with what it holds) |
+| [handlers_virtual.go](../../internal/formats/pypi/handlers_virtual.go) | A virtual's `simple/` (the union of the members' own lists, less what claims and delivery rules keep away), `simple/<project>/` (the merged document, the caller's read per member, 404 when nothing is left), a file through the engine and the probe of a `HEAD` with the serving member's files of the version |
 | [routes.go](../../internal/formats/pypi/routes.go) | The route table and its matchers (R-PYPI-002), the canonical paths `FilePath` and `MetadataPath`, `Classify`, `PackageDocumentPath` (`simple/<project>/`), the redirect of a page's spelling, the read of a file `immutable` |
 | [handlers_local.go](../../internal/formats/pypi/handlers_local.go) | A local repository's `simple/` and `simple/<project>/`: the model from the rows, filtered by the read decision, the yanks; `ETag`, `Vary`, `304`, `406`; the files' `Cache-Control` (R-PYPI-006, R-PYPI-008, Q-PYPI-28) |
 | [index/](../../internal/formats/pypi/index/index.go) | The page model and its two renderings, PEP 503 HTML and PEP 691 JSON at api-version 1.1; `Negotiate` by q-value (R-PYPI-006, R-PYPI-007); `Parse` of an upstream's page in either form into the model ([parse.go](../../internal/formats/pypi/index/parse.go), R-PYPI-013);
@@ -137,6 +156,8 @@ Measured on the development machine (`darwin/arm64`), package seconds of `go tes
 | Unit | `pypi`: `TestR_PYPI_021_*` (the view over an uploaded wheel), `TestR_PYPI_023_*` (the advisories' name and version), `TestR_PYPI_004_AnEpochIsALineOfItsOwn`, the kit's lines and ranges; `pypi/dist`: `TestR_PYPI_023_*` (PEP 508); `formatdata/pypi`: `TestR_VULN_038_*`, `TestR_API_086_*` | a core metadata file of about 700 bytes; strings | within the rows above |
 | Integration | [test/integration/pypilocal](../../test/integration/pypilocal/): the upload as Twine sends it, once per file name across a delete, one project per normalized name, the core metadata, the deploy through `/files/`; the pages, the yank and the deletes ([pages_test.go](../../test/integration/pypilocal/pages_test.go), one installation, about 5 s) | the same, six installations | about 14 |
 | Unit | `pypi`: `TestR_PYPI_016_*`, the list in both forms paged by the scope and what it refuses, the plan of a page, over a fake upstream ([mirror_test.go](../../internal/formats/pypi/mirror_test.go)) | lists of seven names, a page of seven entries | under 0.01 |
+| Unit | `pypi`: `TestR_PYPI_017_*` (the merge over fakes in shuffled order, a restricted member, yanks; the pages of a virtual over a fake engine), `TestR_REPO_065_WhatAProbeOfPyPIIsThroughAVirtualRepository`, the kit's check 5 with the merge fixture of [virtual_test.go](../../internal/formats/pypi/virtual_test.go) | pages and rows of a few hundred bytes | within the rows above |
+| Integration | [test/integration/pypivirtual](../../test/integration/pypivirtual/): an upload in Twine's form and through `/files/` via the virtual into its target, `405` without one, the merged page in both forms, a claimed project served from its claimant alone with no stub request, files and `.metadata` through their members, the list's union, a path pattern of a grant per member; against the counting stub | two projects, three local files and six of the stub of about 300 bytes, one installation | 4.4 |
 | Integration | [test/integration/pypiremote](../../test/integration/pypiremote/): the page once per period, a file once, the digest and the extra hosts, a file before its page, an HTML-only index, a remembered 404, the delivery rules and the account, a yank's `409`, the purger, a mirror's pass ([mirror_test.go](../../test/integration/pypiremote/mirror_test.go), 0.27 s); against the counting stub [test/pypistub](../../test/pypistub/stub.go) | six projects of one to five files of about 300 bytes, one installation | about 4.6 |
 
 Agreement with the packaging project was measured once (formats/pypi.md Q-PYPI-23); it is no test. The format has no e2e leg until the

@@ -2,7 +2,7 @@
 
 Status: specified on 2026-12-12 for block B's F2; the rules of names, versions and file names are built (PY-1), the format with the class
 local and its upload (PY-2), a local repository's index, yank and signature declaration (PY-3), the class remote without the connection
-test's hint (PY-4), the rest not. Every requirement names the package of
+test's hint (PY-4), the class virtual (PY-5), the rest not. Every requirement names the package of
 [pypi-plan.md](../../projektplan/plans/pypi-plan.md) that builds it (`PY-<n>` the format's, `PY-P<n>` the platform's). Facts marked [V]
 were read in the code at `b476004d3` (2026-12-12).
 
@@ -68,15 +68,15 @@ references above on 2026-12-12; [I] inferred, proven by the test the requirement
 ### R-PYPI-001 · The PyPI format and its descriptor
 Priority: **P1** · Covers: PKG-PYPI-001
 
-Status: **Partly built** (PY-2, PY-3, PY-4, PY-6, PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
-the classes `local` and `remote` and the rows `name`, `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`,
+Status: **Partly built** (PY-2, PY-3, PY-4, PY-5, PY-6, PY-8): [format.go](../../../internal/formats/pypi/format.go) registers the format with
+the classes `local`, `remote` and `virtual` (`virtualFacts`, with `priorityMembers`, PY-5) and the rows `name`, `protocolBasePath`, `upstreamPresets`, `probePath`, the periods, `patternSubject`,
 `packageNames`, `pinsAndClaims`, `ownershipDefault`, `checksumAlwaysVerified`, `VerifyAnnouncedDigests`, `PropertyPrefix`,
 `VersionCanon`, `VersionFetch`, `DownloadUnit`, `Probes`, `Catalogue`, the Bastion's facts, `DataPort` and `NotifyAreas` of the table
 below (`remoteFacts`); it implements `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Yanker` (PY-3), `VulnerabilityAdapter`,
 `VersionLiner` and `DependencyRanges` (R-PYPI-023), and on its remote adapter `Catalogue`, `VersionProber`, `FillInspector` and
-`DocumentNamedArtifacts` (PY-4) and `MirrorLister` (PY-8). Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`.
-Not built: the class `virtual` with `priorityMembers` (PY-5); `clients` (PY-7); the remote adapter's `ProbeHinter` (R-PYPI-014); and of
-the optional interfaces `RemovalLocker`.
+`DocumentNamedArtifacts` (PY-4), `MirrorLister` (PY-8), and the `VirtualAdapter` of [virtual.go](../../../internal/formats/pypi/virtual.go)
+(PY-5). Kit `TestR_PYPI_001_Conformance`; `TestR_API_079_…` holds `FetchAnyFile`. Not built: `clients` (PY-7); the remote adapter's
+`ProbeHinter` (R-PYPI-014); and of the optional interfaces `RemovalLocker`.
 
 The format `pypi` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `ollama`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -119,12 +119,14 @@ Acceptance criteria:
 ### R-PYPI-002 · The repository URL, the index and the files
 Priority: **P1** · Covers: PKG-PYPI-002, PKG-PYPI-004
 
-Status: **Built** for the classes local and remote (PY-2, PY-3, PY-4): [routes.go](../../../internal/formats/pypi/routes.go) declares
+Status: **Built** (PY-2, PY-3, PY-4, PY-5): [routes.go](../../../internal/formats/pypi/routes.go) declares
 the routes of the table and the redirect `pypi.project.redirect` (Volatile); the upload, the redirects, the pages
 ([handlers_local.go](../../../internal/formats/pypi/handlers_local.go), a remote's in
-[handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)) and the reads of a file and of a core metadata file from their
-items or, on a remote, through the remote engine. A virtual's pages answer `501 not_implemented` until PY-5. Integration `pypiremote`
-(`TestR_PYPI_013_ARemoteServesAnUpstreamIndex`) for the remote. Unit
+[handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go), a virtual's in
+[handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)) and the reads of a file and of a core metadata file from their
+items, on a remote through the remote engine, on a virtual through the virtual engine. A write route of a virtual repository goes to its
+deploy target by the platform's dispatch (R-REPO-021). Integration `pypiremote` (`TestR_PYPI_013_ARemoteServesAnUpstreamIndex`) for the
+remote, `pypivirtual` (`TestR_PYPI_017_AVirtualRepositoryMergesItsMembers`) for the virtual. Unit
 `TestR_PYPI_002_TheRoutesMatchTheirPaths`, `TestR_PYPI_002_ASpellingIsRedirectedToThePageOfTheProject`; integration `pypilocal`
 (`TestR_PYPI_009_TheUploadAPI`, `TestR_PYPI_003_OneProjectPerNormalizedName`, `TestR_PYPI_006_TheReadsTheDeleteAndTheYank`).
 
@@ -259,13 +261,15 @@ Acceptance criteria:
 ### R-PYPI-006 · The project list and the project pages, in HTML and in JSON
 Priority: **P1** · Covers: PKG-PYPI-011, PKG-PYPI-012, PKG-PYPI-013, PKG-PYPI-014, PKG-PYPI-028
 
-Status: **Partly built** (PY-3, PY-4): a local repository's list and pages, from the model and the negotiation of
+Status: **Built** (PY-3, PY-4, PY-5): a local repository's list and pages, from the model and the negotiation of
 [index/](../../../internal/formats/pypi/index/index.go) and [handlers_local.go](../../../internal/formats/pypi/handlers_local.go); a
 remote's list from the rows of the files it stored and its pages from its stored upstream page
-([handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)); unit `TestR_PYPI_006_TheFormFollowsAccept`,
-`TestR_PYPI_006_PagesMatchTheirGoldenForms`, `TestR_PYPI_006_ThePagesOfALocalRepository`; the kit's checks 4, 21, 23 and 24 over a
-remote; integration `TestR_PYPI_006_TheReadsTheDeleteAndTheYank`, `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. Not built: a virtual's
-(PY-5). A remote's page carries the engine's `Cache-Status` and no `Cache-Control` of its own.
+([handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)); a virtual's list and pages from its members (R-PYPI-017,
+[handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); unit `TestR_PYPI_006_TheFormFollowsAccept`,
+`TestR_PYPI_006_PagesMatchTheirGoldenForms`, `TestR_PYPI_006_ThePagesOfALocalRepository`, `TestR_PYPI_017_ThePagesOfAVirtualRepository`;
+the kit's checks 4, 21, 23 and 24 over a remote and 5 over the merge; integration `TestR_PYPI_006_TheReadsTheDeleteAndTheYank`,
+`TestR_PYPI_013_ARemoteServesAnUpstreamIndex`, `TestR_PYPI_017_AVirtualRepositoryMergesItsMembers`. A remote's and a virtual's page carry
+the engine's `Cache-Status`; every page carries the `Cache-Control` of Q-PYPI-28, not the upstream's.
 
 ```mermaid
 flowchart LR
@@ -339,7 +343,9 @@ their items `immutable`, a delete of the wheel takes the companion and a delete 
 the companion through `ItemsRestorer` and the cascade, which only the kit's change case and the unit test drive while the platform has no
 trash. A remote fetches a `.metadata` its upstream's page announced, checked against the announced SHA-256, and stores it as an item no
 version links (PY-4); integration `TestR_PYPI_013_ARemoteServesAnUpstreamIndex`. A remote's `.metadata` is cached on its own: it neither
-holds nor follows its wheel. The download count of a `.metadata` read is held by the unit test's check that the companion is linked to
+holds nor follows its wheel. A virtual serves a file and a `.metadata` through the member that holds them, by the engine's walk of the
+tiers (PY-5, `virtualFile` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); integration
+`TestR_PYPI_017_AVirtualRepositoryMergesItsMembers`. The download count of a `.metadata` read is held by the unit test's check that the companion is linked to
 no version, not by an integration case.
 
 - **A file** is served from its item (R-STOR-015): `Content-Type: application/octet-stream`, `Content-Length`, a strong `ETag`,
@@ -367,10 +373,11 @@ Acceptance criteria:
 ### R-PYPI-009 · Upload through PyPI's upload API
 Priority: **P1** · Covers: PKG-PYPI-005, PKG-PYPI-006, PKG-PYPI-029
 
-Status: **Built** for the class local (PY-2): [upload.go](../../../internal/formats/pypi/upload.go) and
+Status: **Built** (PY-2, PY-5): [upload.go](../../../internal/formats/pypi/upload.go) and
 [hooks.go](../../../internal/formats/pypi/hooks.go) over the table `pypi_files` (migration 00246, the data port
 [internal/formatdata/pypi](../../../internal/formatdata/pypi/store.go)); unit `TestR_PYPI_009_AWheelAndAnSdistAreStored`,
-`TestR_PYPI_009_TheFormIsChecked`; integration `TestR_PYPI_009_TheUploadAPI`. The virtual's deploy target is not built (PY-5).
+`TestR_PYPI_009_TheFormIsChecked`; integration `TestR_PYPI_009_TheUploadAPI`. Through a virtual repository the upload goes to its
+deploy target (PY-5, R-PYPI-018).
 
 ```mermaid
 sequenceDiagram
@@ -551,7 +558,10 @@ Status: **Partly built** (PY-4): the preset and its well-known repository (`remo
 [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)), the catalogue and `VersionProbe`
 ([catalogue.go](../../../internal/formats/pypi/catalogue.go)), the download unit; unit `TestR_REPO_065_WhatAProbeOfPyPIIs`, the kit's
 checks 22 and 28, the tables of `internal/formats/all`. A probe names every file of its version the page lists, as `VersionProbe` does:
-the version is the download (the kit's check 28). Not built: the hint, `ProbeHinter`: its code is an enum value of the API
+the version is the download (the kit's check 28). Through a virtual repository (PY-5) a probe names the files of the version the merged
+page takes from the probed file's member, the member the host decides the probe on (`virtualVersionFiles` of
+[handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)); unit
+`TestR_REPO_065_WhatAProbeOfPyPIIsThroughAVirtualRepository`. Not built: the hint, `ProbeHinter`: its code is an enum value of the API
 (`UpstreamTestResult.hint.code`), which the screens' generated types and their words in both languages must carry in the same change, and
 those are the web's (PY-7). The test asks the project list without a hint meanwhile; its verdict is the status's, as with the hint.
 
@@ -641,7 +651,21 @@ Acceptance criteria:
 ### R-PYPI-017 · Virtual: the project list and the project pages merged
 Priority: **P1** · Covers: PKG-PYPI-019
 
-Status: **Not built** (package PY-5).
+Status: **Built** (PY-5): the adapter of [virtual.go](../../../internal/formats/pypi/virtual.go) (`Strategy`, `LocalDocument`,
+`Merge`, `ArtifactPrefix`) under the platform's virtual engine, the list, the page and the file of
+[handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go); unit
+`TestR_PYPI_017_APageTakesEachFileFromTheFirstMemberThatHasIt`, `TestR_PYPI_017_ThePagesOfAVirtualRepository`, the kit's check 5 over a
+local and a remote member; integration `pypivirtual` (`TestR_PYPI_017_AVirtualRepositoryMergesItsMembers`).
+
+```mermaid
+flowchart LR
+  C["GET simple/six/ on the virtual"] --> P{"the engine's plan<br/>claims, pins, patterns, read"}
+  P --> L["local member<br/>LocalDocument: its rows"]
+  P --> R["remote member<br/>its stored page + the files it holds"]
+  L & R --> M["Merge: by file name,<br/>first member wins (tier, position)"]
+  M --> F["the caller's read<br/>per member (PathsAllowed)"]
+  F --> O["HTML or JSON, relative URLs"]
+```
 
 - **Strategy `Merge`** (R-REPO-019): a project page is the union of the members' files, each file name taken from the first member that
   has it in the resolution order (tier, position) (Q-PYPI-18). Its facts (hash, yank, Requires-Python, core metadata) are that member's.
@@ -652,6 +676,13 @@ Status: **Not built** (package PY-5).
 - A member that cannot answer (an upstream failing, the circuit open) leaves its files out and the page says nothing of it; a member
   whose page is stale is merged with what it stored (R-REPO-019).
 - Files are served from the member that has them; their URLs are the virtual repository's own (R-PYPI-006, relative).
+- **As built** (PY-5): the merged document is the caller-independent merge of the members the plan admits, cached by the engine; each
+  file carries its member's key, and the caller's read is decided per member on the merged files at each request, so a path pattern of a
+  grant on one member does not hide another member's file. A yank, Requires-Python and the core metadata's hash are the serving member's
+  entry. A remote member that the caller may not fill contributes only versions it holds (`CachedVersions`, R-AUTHZ-008), and a remote
+  member's delivery rules decide its files (R-CUR-001). A member that cannot answer contributes the files it holds (Q-REPO-500). The
+  project list takes each member's own list (a remote's is what it stored, Q-PYPI-14), less a name its delivery rules do not deliver and a
+  name the claims, pins and patterns keep away from that member; a nested virtual member is not asked for the list.
 
 Acceptance criteria:
 
@@ -661,7 +692,12 @@ Acceptance criteria:
 ### R-PYPI-018 · Virtual: uploads go to the deploy target
 Priority: **P1** · Covers: PKG-PYPI-019
 
-Status: **Not built** (package PY-5).
+Status: **Built** (PY-5): the upload route and `/files/` are write routes of the class local, which the platform's dispatch sends from a
+virtual repository to its deploy target (R-REPO-021) with the target's checks; the format adds no code for it. The read per member is
+`readable` and `virtualList` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go). Integration `pypivirtual`
+(`TestR_PYPI_017_AVirtualRepositoryMergesItsMembers`: Twine's form and `/files/` through the virtual land in its target and are on the
+merged page; without a target `405 no_deploy_target`; a grant whose path pattern excludes `packages/acme-tools/**` reads `404` for its page
+and a list without it).
 
 - The virtual repository's URL is an upload URL: a `POST` goes to its deploy target as an upload to that local repository, with the
   target's checks, and answers `405` without a target (R-REPO-021). Twine, uv and Poetry need one URL to install and publish.
@@ -837,7 +873,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | names, PEP 440, file names and metadata, the pages and the negotiation, the hint, the snippets, the extractors; the kit's checks | strings and archives of a few hundred bytes built in the test | about 3 |
 | Integration `pypilocal` | R-PYPI-002, R-PYPI-003, R-PYPI-006, R-PYPI-008 to R-PYPI-012 | wheels and sdists of 300 to 600 bytes built in the test | about 15 (14.4 measured with PY-3) |
 | Integration `pypiremote` | R-PYPI-013 to R-PYPI-016 | the counting stub `test/pypistub` (JSON and HTML, three host names), files of about 300 bytes | about 5 (4.6 measured with PY-8, one installation; the mirror's pass 0.27) |
-| Integration `pypivirtual` | R-PYPI-017, R-PYPI-018 | the same | about 5 |
+| Integration `pypivirtual` | R-PYPI-017, R-PYPI-018 | the same | about 5 (4.4 measured with PY-5, one installation) |
 | e2e `e2e (pypi)` | four cases, one per client's difference (R-PYPI-019) | one image with pip, uv, Poetry and Twine; two wheels and an sdist of a few hundred bytes built in the image; the stub as upstream | the step about 60 s; the leg about 9 runner-minutes |
 
 - **The e2e cases**, each one thing no cheaper tier shows (Q-PYPI-21): (1) Twine uploads a wheel and an sdist to the local repository
@@ -1591,8 +1627,9 @@ those kinds. What makes it real: a team that signs in one job and uploads from a
 ### H-3252 · A project no claim covers is merged from every member
 
 Component: the virtual merge (R-PYPI-017). Subject: an internal project in a local repository whose claim is missing, because it was
-deleted or `autoClaim` is off, while a public project of the same name exists upstream. Dormant until PY-5 lands. The merged page lists
-the public versions too, and pip installs the highest. What makes it real: a virtual repository over that local and a remote, and a
+deleted or `autoClaim` is off, while a public project of the same name exists upstream. Live since PY-5 (`Merge` of
+[virtual.go](../../../internal/formats/pypi/virtual.go); integration `pypivirtual` merges `six` of a local without `autoClaim` with the
+stub's). The merged page lists the public versions too, and pip installs the highest. What makes it real: a virtual repository over that local and a remote, and a
 project name someone registered upstream. A manual claim of the name (R-REPO-023) closes it.
 
 ### H-3253 · Quader builds no source distribution and reads no build script
@@ -1612,10 +1649,10 @@ the version row.
 
 ### H-3261 · The project list of a local repository reads every live file's row
 
-Component: `simple/` of a local repository, and since PY-4 of a remote, whose list is the rows of the files it cached (R-PYPI-006,
-`projectList` of [handlers_local.go](../../../internal/formats/pypi/handlers_local.go)). Subject: a repository of many files. Live since
-PY-3. Each request
-reads every live file's row and asks the read decision for their paths in chunks of 4,096, so its cost grows with the files, not the
+Component: `simple/` of a local repository, since PY-4 of a remote, whose list is the rows of the files it cached (R-PYPI-006,
+`projectList` of [handlers_local.go](../../../internal/formats/pypi/handlers_local.go)), and since PY-5 of a virtual, which reads each
+member's list so (`virtualList` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)) and decides the claims per
+name and member from the replica's claim index, with no query. Subject: a repository of many files. Live since PY-3. Each request reads every live file's row and asks the read decision for their paths in chunks of 4,096, so its cost grows with the files, not the
 projects; a caller with `read` can ask it again and again. No installer reads the list (Q-PYPI-14). What makes it real: a repository of
 hundreds of thousands of files and a client that polls the list.
 
