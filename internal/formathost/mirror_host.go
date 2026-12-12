@@ -558,24 +558,17 @@ func (u *passUpstream) Head(ctx context.Context, target *url.URL, accept string)
 // change (a client may have pulled the document minutes before). Such a document is revalidated once per attempt, one conditional
 // request; an artifact that is stored costs none (R-REPO-051).
 func (u *passUpstream) Document(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	_, b, found, err := u.document(ctx, path, variant)
+	return b, found, err
+}
+
+// document is Document with the facts of the stored document: its digest, its media type and whether this call stored it.
+func (u *passUpstream) document(ctx context.Context, path, variant string) (*formats.RemoteDocument, []byte, bool, error) {
 	ctx = withBackground(ctx, u.facts())
 	p := formats.Path{Path: path}
 	rq := u.m.request(ctx, u.repo, p)
 	doc, err := (&remote{h: u.m.h, e: u.m.e}).metadataSince(ctx, rq, p, variant, u.since)
-	if err != nil {
-		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeNotFound {
-			return nil, false, nil
-		}
-		return nil, false, mapBackground(err)
-	}
-	if doc == nil || doc.Status.Negative || doc.Bytes == nil || !doc.GoneAt.IsZero() {
-		return nil, false, nil
-	}
-	b, err := doc.Bytes(ctx)
-	if err != nil {
-		return nil, false, mapBackground(err)
-	}
-	return b, true, nil
+	return readDocument(ctx, doc, err, false)
 }
 
 // stored is the metadata document of the repository as the cache holds it, however old, with no request to the upstream (the cache
@@ -583,24 +576,36 @@ func (u *passUpstream) Document(ctx context.Context, path, variant string) ([]by
 // upstream deleted is stored and served, so it is found (R-REPO-029, Q-REPO-494). A job
 // that judges what is stored (the Debian remote's re-verification of its releases after a change of keys, R-DEB-020) reads it so.
 func (u *passUpstream) stored(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	_, b, found, err := u.storedDocument(ctx, path, variant)
+	return b, found, err
+}
+
+// storedDocument is stored with the facts of the stored document.
+func (u *passUpstream) storedDocument(ctx context.Context, path, variant string) (*formats.RemoteDocument, []byte, bool, error) {
 	p := formats.Path{Path: path}
 	rq := u.m.request(ctx, u.repo, p)
 	rq.CacheView = true
 	doc, err := (&remote{h: u.m.h, e: u.m.e}).metadataSince(ctx, rq, p, variant, time.Time{})
+	return readDocument(ctx, doc, err, true)
+}
+
+// readDocument reads the bytes of a document the engine answered: a not_found, a negative entry and, unless gone counts, a document
+// the upstream deleted are found=false.
+func readDocument(ctx context.Context, doc *formats.RemoteDocument, err error, gone bool) (*formats.RemoteDocument, []byte, bool, error) {
 	if err != nil {
 		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeNotFound {
-			return nil, false, nil
+			return nil, nil, false, nil
 		}
-		return nil, false, mapBackground(err)
+		return nil, nil, false, mapBackground(err)
 	}
-	if doc == nil || doc.Status.Negative || doc.Bytes == nil {
-		return nil, false, nil
+	if doc == nil || doc.Status.Negative || doc.Bytes == nil || (!gone && !doc.GoneAt.IsZero()) {
+		return nil, nil, false, nil
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {
-		return nil, false, mapBackground(err)
+		return nil, nil, false, mapBackground(err)
 	}
-	return b, true, nil
+	return doc, b, true, nil
 }
 
 // Artifact implements [discover.Upstream]: the artifact at path is filled as Fill fills a plan item (the format's gate, the remote

@@ -95,6 +95,10 @@ The formats' wire behaviour, R-SIG-023 to R-SIG-033; the decisions are Q-SIG-97 
   with the format and `ok` or `error`; package 2 registers the metric and wires the observer (wired, below).
 - **Who wakes the job `signature-verify`:** what the fetch stores passes through the commit hook and `proxy.DocumentHook`, so
   `store.Options.Wake` wakes it as for a client's fill; the posted Ansible signature records through `store.Record` with priority 0.
+- **A document stored before its file** (Q-SIG-460): the run's upstream (`limited`) reads every document through `DetectedDocument` of
+  the background upstream, which detects again one the read did not store (`proxy.CacheStatus.Stored` false), and with
+  `signatures.fetch: false` through `DetectStored` with no request. A format's fetch needs nothing for it: it reads its document with
+  `u.Document`.
 - **Debian's coverage** is asked by the API of R-SIG-034 through `formats.CapabilitiesFor(id).SignatureCoverage` (wired, below).
 ## Package 2 (built)
 

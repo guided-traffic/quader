@@ -1214,6 +1214,27 @@ signatures along.
 - **Refresh:** a top-level manifest's signatures are asked for again when a client's revalidation of its tag finds the tag unchanged and the
   last fetch is older than `signatures.remote.refresh_after` (default 24 h), so a signature added upstream after the image was cached
   arrives within a day of use.
+- **A document stored before its file** ([Q-SIG-460](#q-sig-460--a-signature-document-stored-before-its-file-is-detected-again-by-the-run-its-fill-queues)):
+  a document that names its file by path (PyPI's provenance, npm's attestations) and that a client read before the file is detected
+  against no file and attaches nothing. The run the file's fill queues detects again every document it reads and did not store (current,
+  or a `304`), so its signatures attach before the run ends and a gate judges them; with `signatures.fetch: false` the run asks nothing and
+  detects the stored document. Built: `DetectedDocument` and `DetectStored` of
+  [background_upstream.go](../../internal/formathost/background_upstream.go), read through by the run's upstream in
+  [fetch.go](../../internal/signatures/fetch/fetch.go).
+
+  ```mermaid
+  sequenceDiagram
+    participant C as client
+    participant R as remote
+    participant J as job signature-fetch
+    C->>R: GET f.provenance
+    R->>R: stored, detected: no f, nothing attached
+    C->>R: GET f
+    R->>J: the fill of f queues the run
+    J->>R: the provenance: current or 304, not stored by the run
+    R->>R: detected again: f is stored, attached
+    J-->>C: the run ends, the gate judges f
+  ```
 - **Built** ([signatures_fetch.go](../../internal/formats/oci/signatures_fetch.go), [npm](../../internal/formats/npm/handlers_signatures.go),
   [internal/signatures/fetch](../../internal/signatures/fetch/fetch.go)): the format's data port queues the job `signature-fetch` in the
   transaction that stored the manifest or the tarball; the worker runs it with the upstream of the repository for one run
@@ -1262,6 +1283,11 @@ Acceptance criteria:
   a version read from a local repository and held by a remote whose tag is a document asks the remote's attachments for the manifest and
   its platforms, a virtual repository over both shows the remote's signature, the holders' documents are read in one call, and a remote's
   tag that names another manifest asks for that one. Built.
+- A document stored before its file: unit (`internal/formathost`, `internal/signatures/fetch`, milliseconds,
+  `TestR_SIG_026_ARunDetectsAgainADocumentItDidNotStore`, `TestR_SIG_026_ARunDetectsTheDocumentsItReads`): a run detects again a
+  document its read did not store and not one it stored; without the fetch it detects the stored one, asks nothing and takes no budget.
+  Integration (`pypiremote`, a step of R-PYPI-029's case, about 1 s): the provenance read first, then the wheel under the gate is served
+  and its attestation attached valid. Built.
 
 ### R-SIG-027 · OCI virtual repositories
 Priority: **P1** · Covers: BEYOND-015
@@ -1310,7 +1336,8 @@ carry the tarball's SHA-512.
 - **The attestations endpoint** `GET <registry URL>-/npm/v1/attestations/<name>@<version>` (`Metadata`, decided as a read of the version's
   document; [Q-SIG-35](#q-sig-35--npm-attestations-are-served-below-the-registry-url-and-a-local-bundle-only-when-npm-can-verify-it)):
   - a **remote** answers the upstream's attestations for the version, fetched as a document (on a client's request or by the background
-    fetch) and kept;
+    fetch) and kept; a document a client read before the tarball is detected again by the fetch the tarball's fill queues (R-SIG-026,
+    Q-SIG-460);
   - a **local** repository answers `{"attestations": [{"predicateType": <the statement's>, "bundle": <the stored bundle>}]}` for a version
     whose provenance bundle verified against the public Sigstore (`valid` under `sigstore-public`), and 404 otherwise: npm verifies
     provenance only against the public Sigstore, so a bundle of the private Sigstore is stored, checked and shown by Quader and not offered
@@ -3410,8 +3437,8 @@ line and waits a bounded time.
   remote and the subject's digest (one subject can have rows under several image names): **fetched** when a row has `fetched_at`, also while
   a refresh has queued it again; **due or running** when no row has `fetched_at` and one has `queued_at`; **failed** when no row has either
   and one has `failed_at`, which reads `not_checked` until the next fill or refresh queues it again; **not fetched** when there is no row or
-  only a row with none of the three (the remote's `signatures.fetch` was switched off before the run), so its gate judges what clients
-  brought: an image whose signatures no client pulled reads `missing`, and the section of R-SIG-074 says so. "Fetched, nothing found" is a
+  only a row with none of the three (the remote's `signatures.fetch` was switched off before the run, which then only detects the stored
+  documents again), so its gate judges what clients brought: an image whose signatures no client pulled reads `missing`, and the section of R-SIG-074 says so. "Fetched, nothing found" is a
   row with `fetched_at` and no attachment of the subject's signatures. An OCI row goes with its manifest's row (the data port's
   `RemoveManifest`), so a manifest stored again is fetched again; an npm row stays when the cache loses the tarball, and the fill that
   stores it again queues it again whatever it reads and forgets its `fetched_at` (`Queue.EnqueueAgain`), so the gate waits for the new run.
@@ -7567,6 +7594,23 @@ off.
 | (c) The attestations are kept unchecked | Stored as uploaded | Nothing lost | An index serves provenance it never checked, which a client takes as checked |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-081.
+
+### Q-SIG-460 · A signature document stored before its file is detected again by the run its fill queues
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-18); it stands until the owner objects.
+
+Context: a remote's document is detected when it is stored, and a candidate that names its file by path is kept only when that file is
+stored (`candidateOf`). A client that reads a PyPI provenance or npm's attestations before the file stored the document with nothing
+attached; the run the file's fill queued found the document current (or got a `304`), stored nothing and detected nothing, and under a gate
+the file was refused `missing` until the upstream's bytes changed. Every fill of such a file queues the run (`EnqueueAgain`), and the gate
+waits for it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The run detects again a document it reads and did not store (chosen) | The run's upstream (`Host.BackgroundUpstream`) offers `DetectedDocument` and `DetectStored`; the job reads documents through them | No migration, no format contract change; the bytes are read already, so it costs the detection and one transaction; it ends before the run's signal, so the gate judges the attachments; outside the fill's transaction | Waits for the run (seconds); a document a run stored itself is not detected twice, one it reads current is detected again even when it attached already, which attaches nothing new (R-SIG-004) |
+| (b) The commit of a file detects again the stored documents that name it | A format capability naming a file's documents, or a table of documents waiting for a path | Immediate, without the job | A contract change or a migration; a read of the document's blob from the object store inside the fill's transaction, on every remote file's commit |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-026, R-PYPI-029.
 
 ## What this does not cover
 

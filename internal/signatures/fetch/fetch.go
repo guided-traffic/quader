@@ -7,7 +7,9 @@
 // the worker: it reads the repository's detail setting signatures.fetch, takes the upstream of the repository for one run (the
 // background requests of a mirror's pass: the token handshake, the circuit, the background slots, the egress rules), bounds the
 // requests by signatures.remote.requests_per_hour per remote and replica, and hands the upstream and the target to the format's
-// [Fetcher]. What the format stores through the upstream is detected by the commit hook as a client's fill is (R-SIG-011).
+// [Fetcher]. What the format stores through the upstream is detected by the commit hook as a client's fill is (R-SIG-011); a document
+// the run reads and does not store is detected again, since a client may have stored it before the file it names arrived. With the
+// fetch switched off the run asks nothing and only detects the stored documents again.
 //
 // The package names no format: a format's remote adapter implements formats.SignatureFetcher, which satisfies [Fetcher].
 package fetch
@@ -209,15 +211,15 @@ func Handler(o HandlerOptions) jobs.Handler {
 		if err != nil {
 			return err
 		}
-		if len(repos) == 0 || !repos[0].Fetch {
-			return done(false) // gone, no remote any more, or the fetch is switched off for its upstream (R-SIG-026)
+		if len(repos) == 0 {
+			return done(false) // gone, or no remote any more
 		}
 		format := repos[0].Format
 		f, ok := fetcherOf(o, format)
 		if !ok || o.Background == nil {
 			return done(false)
 		}
-		lim := &limited{take: func() error { return budgets.take(a.RepoID) }, observe: observer(o.Observe, format)}
+		lim := &limited{take: func() error { return budgets.take(a.RepoID) }, observe: observer(o.Observe, format), off: !repos[0].Fetch}
 		lim.Upstream, err = o.Background.Upstream(ctx, a.RepoID, run.ID)
 		if err == nil {
 			fctx := ctx
@@ -225,6 +227,15 @@ func Handler(o HandlerOptions) jobs.Handler {
 				fctx = o.RunContext(ctx)
 			}
 			err = f.FetchSignatures(fctx, lim, a.Target)
+		}
+		if lim.off {
+			// The fetch is switched off for the upstream (R-SIG-026): the run asked nothing and detected again what the store holds, and
+			// the target is not fetched. The fetch's error answers a request the switch refused, whatever the format made of it; only a
+			// failed detection is tried again.
+			if lim.detectErr != nil {
+				return failed(ctx, qs, run, a, lim.detectErr, o.Signal)
+			}
+			return done(false)
 		}
 		var spent errBudget
 		switch {
@@ -300,18 +311,39 @@ func RegisterKind(r *jobs.Registry, h jobs.Handler) {
 	})
 }
 
+// errFetchOff answers a request of a run whose remote has the fetch switched off.
+var errFetchOff = errors.New("signatures: the background fetch is switched off for this remote")
+
+// detecting is the optional capability of a run's upstream that detects the signature documents it reads again (Host.BackgroundUpstream):
+// a document a client read before the file it names was detected against no file, and the run the file's fill queued attaches what it
+// carries (R-SIG-026, formats/pypi.md R-PYPI-029's Order).
+type detecting interface {
+	// DetectedDocument is Document, and a document the call did not store detected again.
+	DetectedDocument(ctx context.Context, path, variant string) ([]byte, bool, error)
+	// DetectStored reads the stored document with no request and detects it again.
+	DetectStored(ctx context.Context, path, variant string) ([]byte, bool, error)
+}
+
 // limited is the upstream of a run: every request takes one of the hour's budget first and is told to the observer. An artifact the
-// cache holds costs no upstream request and still takes one: the bound errs to the safe side.
+// cache holds costs no upstream request and still takes one: the bound errs to the safe side. A document is read through the detecting
+// capability where the upstream has it. With off (the repository's signatures.fetch false) a run asks nothing: a document is the stored
+// one, detected again, and every request answers errFetchOff.
 type limited struct {
 	discover.Upstream
 	take    func() error
 	observe func(error)
+	off     bool
 	sent    int
+	// detectErr is the first failed detection of a run with off.
+	detectErr error
 }
 
 var _ discover.Header = (*limited)(nil)
 
 func (l *limited) before() error {
+	if l.off {
+		return errFetchOff
+	}
 	if err := l.take(); err != nil {
 		return err
 	}
@@ -338,10 +370,25 @@ func (l *limited) Head(ctx context.Context, u *url.URL, accept string) (*discove
 }
 
 func (l *limited) Document(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	d, detects := l.Upstream.(detecting)
+	if l.off {
+		if !detects {
+			return nil, false, nil
+		}
+		doc, found, err := d.DetectStored(ctx, path, variant)
+		if err != nil && l.detectErr == nil {
+			l.detectErr = err
+		}
+		return doc, found, err
+	}
 	if err := l.before(); err != nil {
 		return nil, false, err
 	}
-	doc, found, err := l.Upstream.Document(ctx, path, variant)
+	read := l.Upstream.Document
+	if detects {
+		read = d.DetectedDocument
+	}
+	doc, found, err := read(ctx, path, variant)
 	l.observe(err)
 	return doc, found, err
 }

@@ -1,11 +1,15 @@
 package formathost
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"io"
 	"net/url"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -121,3 +125,71 @@ func (m *MirrorHost) Background(ctx context.Context, repoID int64) (discover.Ups
 func (b *backgroundUpstream) StoredDocument(ctx context.Context, path, variant string) ([]byte, bool, error) {
 	return b.stored(ctx, path, variant)
 }
+
+// The run of the job signature-fetch detects the documents it reads again (signatures.md R-SIG-026, formats/pypi.md R-PYPI-029's
+// Order): a signature document a client read before the file it names (a PyPI provenance before its wheel, npm's attestations before
+// the tarball) was detected while no file was there to attach its signatures to, and the run the file's fill queued attaches them. Both
+// are optional capabilities of the upstream of a background run, which the job's upstream asserts.
+//
+//	client: GET f.provenance ──▶ stored, detected: no f, nothing attached
+//	fill of f ──▶ queue the run ──▶ DetectedDocument(f.provenance): current or 304, stored by no fill of this run ──▶ detected again ──▶ attached
+
+// DetectedDocument is Document, and a document this call did not store (current, or answered 304) detected again in a transaction of
+// its own, as its fill detected it; one the call stored was detected by its fill.
+func (b *backgroundUpstream) DetectedDocument(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	var (
+		doc   *formats.RemoteDocument
+		body  []byte
+		found bool
+	)
+	err := b.win.Do(ctx, func(c context.Context) (e error) {
+		doc, body, found, e = b.document(c, path, variant)
+		return e
+	})
+	if err != nil || !found || doc.Status.Stored {
+		return body, found, err
+	}
+	return body, true, b.detectAgain(ctx, path, variant, doc, body)
+}
+
+// DetectStored reads the stored document with no request and outside the run's window, and detects it again: the run of a remote
+// whose fetch is switched off asks the upstream nothing and still attaches what a client's read stored.
+func (b *backgroundUpstream) DetectStored(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	doc, body, found, err := b.storedDocument(ctx, path, variant)
+	if err != nil || !found {
+		return nil, false, err
+	}
+	return body, true, b.detectAgain(ctx, path, variant, doc, body)
+}
+
+// detectAgain records what a stored document carries, as its fill's hook did (adapter.DocumentStored), in a transaction of its own: a
+// batch replaces the document's attachments, so a document detected twice attaches its signatures once (R-SIG-004).
+func (u *passUpstream) detectAgain(ctx context.Context, path, variant string, doc *formats.RemoteDocument, body []byte) error {
+	h := u.m.h
+	if h == nil || h.o.Signatures == nil || h.o.Runner == nil {
+		return nil
+	}
+	f, ok := h.o.lookup(u.repo.Format)
+	if !ok {
+		return nil
+	}
+	ev := formats.SignatureEvent{
+		Origin: formats.OriginFill, Repo: (&formats.Request{Repo: &u.repo}).RepoRef(), Path: formats.Path{Path: path}, Variant: variant,
+		MediaType: doc.MediaType, Digests: formats.Digests{SHA256: doc.Digest[:]}, Content: documentContent(body),
+	}
+	return h.o.Runner.InTx(ctx, func(tx meta.Tx) error { return h.o.recordSignatures(ctx, tx, f, ev, false) })
+}
+
+// documentContent is a document's bytes, read already, as a detector reads them.
+type documentContent []byte
+
+func (c documentContent) Size() int64 { return int64(len(c)) }
+
+func (c documentContent) Bytes(max int64) ([]byte, error) {
+	if int64(len(c)) > max {
+		return nil, fmt.Errorf("signatures: the content is %d bytes, more than %d", len(c), max)
+	}
+	return c, nil
+}
+
+func (c documentContent) ReaderAt() (io.ReaderAt, error) { return bytes.NewReader(c), nil }

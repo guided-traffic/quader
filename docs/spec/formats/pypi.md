@@ -1080,7 +1080,7 @@ Acceptance criteria:
 ### R-PYPI-029 · A remote fetches its upstream's provenance and checks it; a virtual serves its member's
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Built** (PY-12: the remote; PY-13: the virtual): the address and the fetch in
+Status: **Built** (PY-12: the remote; PY-13: the virtual; PY-18: the order): the address and the fetch in
 [remote.go](../../../internal/formats/pypi/remote.go) (`PrepareFill`, `prepareProvenance`, `upstreamPage`), the client's read in
 [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go) (`handleRemoteProvenance`), the background fetch in
 [signatures_fetch.go](../../../internal/formats/pypi/signatures_fetch.go) queued by `commitFill` of
@@ -1090,7 +1090,9 @@ Status: **Built** (PY-12: the remote; PY-13: the virtual): the address and the f
 [remote_provenance_test.go](../../../internal/formats/pypi/remote_provenance_test.go) and
 [virtual_test.go](../../../internal/formats/pypi/virtual_test.go), the integration cases
 [provenance_test.go](../../../test/integration/pypiremote/provenance_test.go) and
-[virtual_test.go](../../../test/integration/pypivirtual/virtual_test.go). Not built: the **Order** below (PY-18).
+[virtual_test.go](../../../test/integration/pypivirtual/virtual_test.go); the order by the run's detection of
+[signatures.md](../signatures.md) R-SIG-026 (Q-SIG-460), the last step of the integration case of
+[provenance_test.go](../../../test/integration/pypiremote/provenance_test.go).
 
 - **The address.** `PrepareFill` records `packages/<project>/<file>.provenance` → the URL of the upstream entry's `provenance` or
   `data-provenance`, resolved against the page's URL, beside the file's row; an entry that names none records none, and the path answers
@@ -1107,10 +1109,9 @@ Status: **Built** (PY-12: the remote; PY-13: the virtual): the address and the f
   (R-SIG-004). A `404` stores nothing; a `403`, a `5xx` and a timeout are tried again by the job's attempts. The file is served meanwhile:
   its provenance is no condition of it. A remote's provenance is a document, not a file, so the signature gate does not judge it; under a
   gate the file waits for its fetch (R-SIG-067) and is judged by the attestations the fetch stored.
-- **Order** (not built): a provenance is detected when it is stored, and its candidates need the file stored. A client that reads the
-  provenance before it downloads the file stores it with no attestation recorded, and the job after the file's fill finds the document
-  fresh and stores nothing anew, so the attestations are recorded once the document is refilled with other bytes, not before; under a gate
-  the file is refused meanwhile. npm's remote attestations document has the same order (R-SIG-028).
+- **Order**: a provenance a client reads before the file is stored with no attestation attached, since its candidates need the file
+  stored; the fetch the file's fill queues detects it again, so the attestations attach before the run ends and a gate judges the file by
+  them ([signatures.md](../signatures.md) R-SIG-026, Q-SIG-460). npm's remote attestations document is detected so too (R-SIG-028).
 - **The check** is the worker's once the provenance is stored (R-SIG-011): `Detect` names its attestations as for a local file
   (R-PYPI-027), each held to the bundle's `publisher` as the upstream wrote it (R-SIG-080). A client gets the provenance as stored whatever
   its verdict, as npm's remote attestations (R-SIG-028); **Invalid signature** shows at the file, records its event, and under a gate
@@ -1137,7 +1138,7 @@ Acceptance criteria:
   request; after a client's fetch of the wheel the job stores it without a client asking and the worker in process reads it `valid` under
   the release's public root, and a client's `GET` is answered from the store; a copy whose `publisher` names `pypa/other` reads `invalid`
   (`publisher_mismatch`); an entry with `null` asks nothing and its `.provenance` answers `404`; under a signature gate the wheel's
-  first download waits for the fetch and the check and is served.
+  first download waits for the fetch and the check and is served, also when a client read its provenance first (the order, about 1 s).
 - Integration (`pypivirtual`, in R-PYPI-017's case): through the virtual repository the page names the remote member's provenance at
   the virtual's address and a `GET` serves the remote's bytes; the local member's wheel, whose upstream twin names one, names none and
   its `.provenance` answers `404` with no request to the upstream.

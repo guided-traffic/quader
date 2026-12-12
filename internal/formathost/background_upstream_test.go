@@ -2,14 +2,18 @@ package formathost
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/packages"
@@ -164,4 +168,85 @@ func (f *flakyEngine) Get(ctx context.Context, in proxy.Get) (*proxy.GetResult, 
 		return nil, f.failFirst
 	}
 	return f.getEngine.Get(ctx, in)
+}
+
+// docEngine answers every read of a document with one stored document, stored by the call or not.
+type docEngine struct {
+	getEngine
+	body   []byte
+	stored bool
+}
+
+func (d *docEngine) EnsureCurrent(context.Context, proxy.Request, time.Time) (*proxy.Document, proxy.Currency, error) {
+	return &proxy.Document{
+		Digest: sha256.Sum256(d.body), Size: int64(len(d.body)), MediaType: "application/json",
+		Bytes: func(context.Context) ([]byte, error) { return d.body, nil }, Status: proxy.CacheStatus{Stored: d.stored},
+	}, proxy.Current, nil
+}
+
+// txRunner runs a transaction's function without a database.
+type txRunner struct{}
+
+func (txRunner) InTx(_ context.Context, fn func(meta.Tx) error) error { return fn(nil) }
+
+// detector is the capability of a run's upstream the job signature-fetch asserts.
+type detector interface {
+	DetectedDocument(ctx context.Context, path, variant string) ([]byte, bool, error)
+	DetectStored(ctx context.Context, path, variant string) ([]byte, bool, error)
+}
+
+// TestR_SIG_026_ARunDetectsAgainADocumentItDidNotStore: the upstream of the job signature-fetch detects a signature document again when
+// the run's read did not store it (current, or a 304), since a client may have stored it before the file it names (formats/pypi.md
+// R-PYPI-029's Order, npm's attestations alike); one the read stored was detected by its fill and is not detected twice; a run with the
+// fetch switched off detects the stored document with no request. Unit, milliseconds, a document of a few bytes.
+func TestR_SIG_026_ARunDetectsAgainADocumentItDidNotStore(t *testing.T) {
+	const path = "acme/-/acme-1.0.0" + testformat.SignatureSuffix
+	for _, tc := range []struct {
+		name    string
+		stored  bool
+		without bool // the fetch switched off: the stored document, read with no request
+		want    int
+	}{
+		{"a document the read did not store is detected again", false, false, 1},
+		{"a document the read stored is not detected twice", true, false, 0},
+		{"a run without the fetch detects the stored document", false, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := &batchRecorder{}
+			pk, err := packages.NewStore(nopRunner{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			h, err := New(Options{
+				Runner: txRunner{}, Decider: &recordingDecider{}, Items: (*items.Store)(nil), Packages: pk,
+				Engine: &docEngine{body: []byte("a signature"), stored: tc.stored}, Repos: byIDReader{repo: backgroundTestRepo(t, "16", "4")},
+				Deps: Deps{Signatures: rec, Formats: func(string) (formats.Format, bool) { return testformat.New(), true }},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			u, err := h.BackgroundUpstream(t.Context(), formats.RepoRef{ID: 7})
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, ok := u.(detector)
+			if !ok {
+				t.Fatal("the upstream of a background run does not detect the documents it reads")
+			}
+			read := d.DetectedDocument
+			if tc.without {
+				read = d.DetectStored
+			}
+			body, found, err := read(t.Context(), path, "")
+			if err != nil || !found || string(body) != "a signature" {
+				t.Fatalf("%q %v %v", body, found, err)
+			}
+			if len(rec.got) != tc.want {
+				t.Fatalf("%d batches, want %d", len(rec.got), tc.want)
+			}
+			if tc.want > 0 && (rec.got[0].Document != path || rec.got[0].RepoID != 7) {
+				t.Errorf("the batch %+v, want the document %s of repository 7", rec.got[0], path)
+			}
+		})
+	}
 }

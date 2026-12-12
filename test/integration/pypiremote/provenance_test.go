@@ -50,7 +50,8 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 	e.repo("py-prov", false)
 	e.repo("py-other", false)
 	e.repo("py-gated", false)
-	e.st.Exec(`UPDATE repositories SET config = config || '{"signatures": {"onlyVerified": true}}'::jsonb WHERE key = 'py-gated'`)
+	e.repo("py-order", false)
+	e.st.Exec(`UPDATE repositories SET config = config || '{"signatures": {"onlyVerified": true}}'::jsonb WHERE key IN ('py-gated', 'py-order')`)
 	// The release's shipped anchors, which quader migrate writes and the stack does not: the gate's trust in the attestation rests on
 	// sigstore-public.
 	if err := e.st.DeclareWith(func(*config.Config) {}); err != nil {
@@ -155,6 +156,24 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 		})
 		if got != "invalid:publisher_mismatch" {
 			t.Errorf("the verdicts %q, want one invalid by publisher_mismatch", got)
+		}
+	})
+
+	t.Run("a provenance read before its wheel is detected again once the wheel arrives", func(t *testing.T) {
+		// The Order of R-PYPI-029: the client's read stores the provenance while no wheel is there to attach its attestation to; the
+		// wheel's fill queues the fetch, whose run finds the provenance current and detects it again, and the gate passes the wheel.
+		e.stub.SetProject("sampleproject", pypistub.File{Name: sampleWheel, Body: whl, Provenance: prov}, pypistub.File{Name: sampleSdist, Body: sd})
+		if a := e.get("py-order", "packages/sampleproject/"+sampleWheel+".provenance"); a.Status != http.StatusOK || !bytes.Equal(a.Body, prov) {
+			t.Fatalf("the provenance before the wheel: %d %.300s", a.Status, a.Body)
+		}
+		if got := verdicts("py-order"); got != "" {
+			t.Fatalf("the provenance attached %q before its wheel", got)
+		}
+		if a := e.get("py-order", "packages/sampleproject/"+sampleWheel); a.Status != http.StatusOK || !bytes.Equal(a.Body, whl) {
+			t.Fatalf("the wheel under the gate after its provenance: %d %.300s", a.Status, a.Body)
+		}
+		if got := verdicts("py-order"); got != "valid:" {
+			t.Errorf("the verdicts %q, want one valid", got)
 		}
 	})
 }

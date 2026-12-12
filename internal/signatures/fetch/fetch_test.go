@@ -92,6 +92,48 @@ func TestR_SIG_026_EveryRequestOfARunTakesFromTheBudget(t *testing.T) {
 	}
 }
 
+// detectingUpstream is an upstream of a run that detects the documents it reads (formathost's backgroundUpstream).
+type detectingUpstream struct {
+	countingUpstream
+	detected, stored int
+}
+
+func (d *detectingUpstream) DetectedDocument(context.Context, string, string) ([]byte, bool, error) {
+	d.n++
+	d.detected++
+	return []byte("{}"), true, nil
+}
+
+func (d *detectingUpstream) DetectStored(context.Context, string, string) ([]byte, bool, error) {
+	d.stored++
+	return []byte("{}"), true, nil
+}
+
+// TestR_SIG_026_ARunDetectsTheDocumentsItReads: a run reads a document through the upstream's detection, so that a signature document a
+// client stored before the file it names attaches once the file's fill queued the run (formats/pypi.md R-PYPI-029's Order); with the
+// fetch switched off the run asks nothing and takes nothing of the budget: a document is the stored one, detected again, and a request
+// answers errFetchOff. Unit, microseconds.
+func TestR_SIG_026_ARunDetectsTheDocumentsItReads(t *testing.T) {
+	ctx := context.Background()
+	u, _ := url.Parse("https://pypi.example.org/integrity/p/1.0/p-1.0.tar.gz/provenance")
+	for _, off := range []bool{false, true} {
+		up := &detectingUpstream{}
+		taken := 0
+		l := &limited{Upstream: up, take: func() error { taken++; return nil }, observe: observer(nil, "pypi"), off: off}
+		if doc, found, err := l.Document(ctx, "packages/p/p-1.0.tar.gz.provenance", ""); err != nil || !found || string(doc) != "{}" {
+			t.Fatalf("off %v: %q %v %v", off, doc, found, err)
+		}
+		_, getErr := l.Get(ctx, u, "", 0)
+		_, _, artErr := l.Artifact(ctx, "packages/p/p-1.0.tar.gz", 1)
+		switch {
+		case !off && (up.detected != 1 || up.stored != 0 || taken != 3 || getErr != nil || artErr != nil):
+			t.Errorf("a run: %d detected reads, %d stored reads, %d of the budget, %v %v", up.detected, up.stored, taken, getErr, artErr)
+		case off && (up.stored != 1 || up.n != 0 || taken != 0 || !errors.Is(getErr, errFetchOff) || !errors.Is(artErr, errFetchOff)):
+			t.Errorf("a run without the fetch: %d stored reads, %d requests, %d of the budget, %v %v", up.stored, up.n, taken, getErr, artErr)
+		}
+	}
+}
+
 // TestR_SIG_026_AQueueWithoutJobsQueuesNothing: a replica that has not wired the fetch queues nothing and fails no commit; the job's
 // arguments carry the repository and the target. Unit, microseconds.
 func TestR_SIG_026_AQueueWithoutJobsQueuesNothing(t *testing.T) {
