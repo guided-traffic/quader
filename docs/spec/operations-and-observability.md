@@ -3568,7 +3568,7 @@ In `read_only` mode:
   - downloads and metadata reads;
   - logins, sessions and CI token exchange (INV-10);
   - just-in-time user creation;
-  - token creation and revocation;
+  - token creation and revocation, an Ollama key's registration and revocation included;
   - this endpoint, log-level overrides, support bundles, remote cache invalidation (R-OPS-021) and
     the cache flush (R-OPS-047);
   - audit writes and webhook delivery state.

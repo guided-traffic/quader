@@ -2957,6 +2957,7 @@ func (e EncryptionReplicaRole) Valid() bool {
 const (
 	EndpointConfigurationAuthTokenTypesCit EndpointConfigurationAuthTokenTypes = "cit"
 	EndpointConfigurationAuthTokenTypesLnk EndpointConfigurationAuthTokenTypes = "lnk"
+	EndpointConfigurationAuthTokenTypesOlk EndpointConfigurationAuthTokenTypes = "olk"
 	EndpointConfigurationAuthTokenTypesPat EndpointConfigurationAuthTokenTypes = "pat"
 	EndpointConfigurationAuthTokenTypesSat EndpointConfigurationAuthTokenTypes = "sat"
 )
@@ -2967,6 +2968,8 @@ func (e EndpointConfigurationAuthTokenTypes) Valid() bool {
 	case EndpointConfigurationAuthTokenTypesCit:
 		return true
 	case EndpointConfigurationAuthTokenTypesLnk:
+		return true
+	case EndpointConfigurationAuthTokenTypesOlk:
 		return true
 	case EndpointConfigurationAuthTokenTypesPat:
 		return true
@@ -5005,6 +5008,27 @@ func (e NugetSettingsVulnerabilityInfo) Valid() bool {
 	case NugetSettingsVulnerabilityInfoLocal:
 		return true
 	case NugetSettingsVulnerabilityInfoOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OllamaKeyState.
+const (
+	OllamaKeyStateActive  OllamaKeyState = "active"
+	OllamaKeyStateExpired OllamaKeyState = "expired"
+	OllamaKeyStateRevoked OllamaKeyState = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the OllamaKeyState enum.
+func (e OllamaKeyState) Valid() bool {
+	switch e {
+	case OllamaKeyStateActive:
+		return true
+	case OllamaKeyStateExpired:
+		return true
+	case OllamaKeyStateRevoked:
 		return true
 	default:
 		return false
@@ -8581,6 +8605,7 @@ func (e TokenState) Valid() bool {
 // Defines values for TokenType.
 const (
 	TokenTypeCit TokenType = "cit"
+	TokenTypeOlk TokenType = "olk"
 	TokenTypePat TokenType = "pat"
 	TokenTypeSat TokenType = "sat"
 )
@@ -8589,6 +8614,8 @@ const (
 func (e TokenType) Valid() bool {
 	switch e {
 	case TokenTypeCit:
+		return true
+	case TokenTypeOlk:
 		return true
 	case TokenTypePat:
 		return true
@@ -10945,6 +10972,30 @@ func (e SuggestLimitSubjectsParamsKinds) Valid() bool {
 	}
 }
 
+// Defines values for ListOllamaKeysParamsState.
+const (
+	ListOllamaKeysParamsStateActive  ListOllamaKeysParamsState = "active"
+	ListOllamaKeysParamsStateAll     ListOllamaKeysParamsState = "all"
+	ListOllamaKeysParamsStateExpired ListOllamaKeysParamsState = "expired"
+	ListOllamaKeysParamsStateRevoked ListOllamaKeysParamsState = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the ListOllamaKeysParamsState enum.
+func (e ListOllamaKeysParamsState) Valid() bool {
+	switch e {
+	case ListOllamaKeysParamsStateActive:
+		return true
+	case ListOllamaKeysParamsStateAll:
+		return true
+	case ListOllamaKeysParamsStateExpired:
+		return true
+	case ListOllamaKeysParamsStateRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListPackagesParamsInclude.
 const (
 	ListPackagesParamsIncludeVulnerabilities ListPackagesParamsInclude = "vulnerabilities"
@@ -12166,6 +12217,7 @@ func (e ListJobsParamsSort) Valid() bool {
 // Defines values for ListTokensParamsType.
 const (
 	ListTokensParamsTypeCit ListTokensParamsType = "cit"
+	ListTokensParamsTypeOlk ListTokensParamsType = "olk"
 	ListTokensParamsTypePat ListTokensParamsType = "pat"
 	ListTokensParamsTypeSat ListTokensParamsType = "sat"
 )
@@ -12174,6 +12226,8 @@ const (
 func (e ListTokensParamsType) Valid() bool {
 	switch e {
 	case ListTokensParamsTypeCit:
+		return true
+	case ListTokensParamsTypeOlk:
 		return true
 	case ListTokensParamsTypePat:
 		return true
@@ -16309,6 +16363,21 @@ type ConnectedAccountPaste struct {
 	Token *string `json:"token,omitempty"`
 }
 
+// CreateOllamaKeyRequest defines model for CreateOllamaKeyRequest.
+type CreateOllamaKeyRequest struct {
+	Description string     `json:"description"`
+	ExpiresAt   *time.Time `json:"expiresAt,omitempty"`
+
+	// PublicKey The line of the Ollama server's `~/.ollama/id_ed25519.pub`, `ssh-ed25519 AAAA… [comment]`.
+	PublicKey string `json:"publicKey"`
+
+	// Scope The ceiling a token puts on its owner's rights (R-AUTH-024). It never grants anything.
+	Scope *TokenScope `json:"scope,omitempty"`
+
+	// TtlSeconds The lifetime, within `auth.tokens.pat.max_ttl`. Exclusive with `expiresAt`; neither gives the default of a personal token.
+	TtlSeconds *int `json:"ttlSeconds,omitempty"`
+}
+
 // CreateTokenRequest defines model for CreateTokenRequest.
 type CreateTokenRequest struct {
 	Description string     `json:"description"`
@@ -20424,6 +20493,47 @@ type OciSettings struct {
 	// (`GET /api/v1/settings/oci`, 90 days until an administrator changes it). A CI repository can keep 14 days, a release
 	// repository 180.
 	UntaggedManifestRetentionDays *int `json:"untaggedManifestRetentionDays,omitempty"`
+}
+
+// OllamaKey An Ollama key as its owner sees it (R-AUTH-049). The fingerprint is what `ssh-keygen -lf` prints for the key.
+type OllamaKey struct {
+	// Comment The key line's comment, often the server's user and host name; empty for none.
+	Comment   string    `json:"comment"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedVia `ui` or `api`.
+	CreatedVia  string     `json:"createdVia"`
+	Description string     `json:"description"`
+	ExpiresAt   *time.Time `json:"expiresAt"`
+
+	// Fingerprint The OpenSSH fingerprint, `SHA256:<base64>`.
+	Fingerprint  string             `json:"fingerprint"`
+	Id           openapi_types.UUID `json:"id"`
+	LastUsedAddr *string            `json:"lastUsedAddr"`
+	LastUsedAt   *time.Time         `json:"lastUsedAt"`
+
+	// PublicKey The public key line as registered.
+	PublicKey        string     `json:"publicKey"`
+	RevocationReason *string    `json:"revocationReason"`
+	RevokedAt        *time.Time `json:"revokedAt"`
+
+	// Scope The ceiling a token puts on its owner's rights (R-AUTH-024). It never grants anything.
+	Scope TokenScope     `json:"scope"`
+	State OllamaKeyState `json:"state"`
+
+	// UnknownEndpoints The endpoint names in `scope.endpoints` that no configured endpoint carries (R-EP-011).
+	UnknownEndpoints []string `json:"unknownEndpoints"`
+}
+
+// OllamaKeyState defines model for OllamaKey.State.
+type OllamaKeyState string
+
+// OllamaKeyList defines model for OllamaKeyList.
+type OllamaKeyList struct {
+	Items []OllamaKey `json:"items"`
+
+	// NextCursor Opaque; `null` on the last page.
+	NextCursor *string `json:"nextCursor"`
 }
 
 // OwnedPackage One name an identity owns.
@@ -26145,7 +26255,7 @@ type Token struct {
 	Description string     `json:"description"`
 	ExpiresAt   *time.Time `json:"expiresAt"`
 
-	// Hint The prefix and the first characters of the value, for recognising a token.
+	// Hint The prefix and the first characters of the value, for recognising a token; the fingerprint of an Ollama key.
 	Hint         string             `json:"hint"`
 	Id           openapi_types.UUID `json:"id"`
 	LastUsedAddr *string            `json:"lastUsedAddr"`
@@ -26172,7 +26282,9 @@ type Token struct {
 
 	// TechnicalToken The technical token a service-account token is a secret of (R-AUTH-045), `null` for every other type.
 	TechnicalToken *TechnicalTokenRef `json:"technicalToken"`
-	Type           TokenType          `json:"type"`
+
+	// Type `olk` is an Ollama key (R-AUTH-049), which `/api/v1/ollama-keys` registers and lists.
+	Type TokenType `json:"type"`
 
 	// UnknownEndpoints The endpoint names in `scope.endpoints` that no configured endpoint carries. An endpoint removed from the
 	// configuration leaves its bound tokens unchanged; they are valid on no endpoint that no longer exists
@@ -26183,7 +26295,7 @@ type Token struct {
 // TokenState defines model for Token.State.
 type TokenState string
 
-// TokenType defines model for Token.Type.
+// TokenType `olk` is an Ollama key (R-AUTH-049), which `/api/v1/ollama-keys` registers and lists.
 type TokenType string
 
 // TokenCreated A token with its value. The value is in this answer only; the answer is sent with `Cache-Control: no-store`.
@@ -29766,6 +29878,26 @@ type UpdateMalwareSettingsParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListOllamaKeysParams defines parameters for ListOllamaKeys.
+type ListOllamaKeysParams struct {
+	State *ListOllamaKeysParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListOllamaKeysParamsState defines parameters for ListOllamaKeys.
+type ListOllamaKeysParamsState string
+
+// CreateOllamaKeyParams defines parameters for CreateOllamaKey.
+type CreateOllamaKeyParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListOwnedPackagesParams defines parameters for ListOwnedPackages.
 type ListOwnedPackagesParams struct {
 	// Owner The owner identity (`user:alice`, `group:team-web`, `sa:ci-bot`, `ci:<issuer>/<mapping>`).
@@ -32447,6 +32579,9 @@ type RescanMalwareJSONRequestBody = MalwareRescanRequest
 // UpdateMalwareSettingsApplicationMergePatchPlusJSONRequestBody defines body for UpdateMalwareSettings for application/merge-patch+json ContentType.
 type UpdateMalwareSettingsApplicationMergePatchPlusJSONRequestBody = MalwareSettingsPatch
 
+// CreateOllamaKeyJSONRequestBody defines body for CreateOllamaKey for application/json ContentType.
+type CreateOllamaKeyJSONRequestBody = CreateOllamaKeyRequest
+
 // CreatePermissionPolicyJSONRequestBody defines body for CreatePermissionPolicy for application/json ContentType.
 type CreatePermissionPolicyJSONRequestBody = PermissionPolicyInput
 
@@ -34349,6 +34484,15 @@ type ServerInterface interface {
 	// GetMalwareSwitch Whether the scanning is on and only checked artifacts can be downloaded
 	// (GET /api/v1/malware/switch)
 	GetMalwareSwitch(w http.ResponseWriter, r *http.Request)
+	// ListOllamaKeys List the caller's Ollama keys
+	// (GET /api/v1/ollama-keys)
+	ListOllamaKeys(w http.ResponseWriter, r *http.Request, params ListOllamaKeysParams)
+	// CreateOllamaKey Register an Ollama key
+	// (POST /api/v1/ollama-keys)
+	CreateOllamaKey(w http.ResponseWriter, r *http.Request, params CreateOllamaKeyParams)
+	// RevokeOllamaKey Revoke an Ollama key
+	// (DELETE /api/v1/ollama-keys/{id})
+	RevokeOllamaKey(w http.ResponseWriter, r *http.Request, id string)
 	// GetOpenApiJson This document as JSON
 	// (GET /api/v1/openapi.json)
 	GetOpenApiJson(w http.ResponseWriter, r *http.Request)
@@ -42378,6 +42522,132 @@ func (siw *ServerInterfaceWrapper) GetMalwareSwitch(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMalwareSwitch(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOllamaKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListOllamaKeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOllamaKeysParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOllamaKeys(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOllamaKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateOllamaKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateOllamaKeyParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOllamaKey(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeOllamaKey operation middleware
+func (siw *ServerInterfaceWrapper) RevokeOllamaKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeOllamaKey(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63074,6 +63344,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/service-accounts/{name}/disable", wrapper.DisableProjectServiceAccount)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/service-accounts/{name}/enable", wrapper.EnableServiceAccount)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/service-accounts/{name}/enable", wrapper.EnableProjectServiceAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ollama-keys", wrapper.ListOllamaKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ollama-keys", wrapper.CreateOllamaKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ollama-keys/{id}", wrapper.RevokeOllamaKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tokens", wrapper.ListTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tokens", wrapper.CreateToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/tokens/current", wrapper.RevokeCurrentToken)

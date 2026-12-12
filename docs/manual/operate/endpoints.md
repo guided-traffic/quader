@@ -35,7 +35,7 @@ endpoints:
     baseUrl: https://packages.example.com   # example; required
     surface: [packages]                 # default
     auth:
-      tokenTypes: [sat]                 # default: pat | sat | cit
+      tokenTypes: [sat]                 # default: pat | sat | cit | lnk | olk
       boundTokensOnly: true             # default
       anonymous: false                  # default
     exposure: rules                     # default: rules | all

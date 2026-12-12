@@ -51,6 +51,7 @@ var rightsWidening = map[string]string{
 	"replaceProjectCiMapping":                            "changes the rights CI tokens get in the project",
 	"addPackageOwner":                                    "hands a package's ownership",
 	"createToken":                                        "mints a personal token",
+	"createOllamaKey":                                    "registers a credential with the owner's rights",
 	"rotateToken":                                        "mints the successor of a token",
 	"createServiceAccountTechnicalToken":                 "mints a service account's token",
 	"createServiceAccountTechnicalTokenSecret":           "mints a service account's token secret",

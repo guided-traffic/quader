@@ -34,8 +34,13 @@ const (
 	factOther  = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a32" // a token of bob
 )
 
-// tokenRow is one row of IdentityListTokens; IdentityTokenRow adds the issuer (tokenReadRow).
+// tokenRow is one row of IdentityListTokens: the shared columns and the public key of an Ollama key, none here.
 func tokenRow(id, ownerID, ownerName string) []any {
+	return append(tokenColumns(id, ownerID, ownerName), "")
+}
+
+// tokenColumns are the columns IdentityListTokens and IdentityTokenRow share.
+func tokenColumns(id, ownerID, ownerName string) []any {
 	at := pgtype.Timestamptz{Time: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC), Valid: true}
 	none := pgtype.Timestamptz{}
 	return []any{
@@ -44,10 +49,10 @@ func tokenRow(id, ownerID, ownerName string) []any {
 	}
 }
 
-// tokenReadRow is one row of IdentityTokenRow: the columns of IdentityListTokens, then the issuer's ID and whether it was
-// external (Q-AUTHZ-430); none recorded here.
+// tokenReadRow is one row of IdentityTokenRow: the shared columns, then the issuer's ID and whether it was external
+// (Q-AUTHZ-430), none recorded here, and the public key of an Ollama key, none here.
 func tokenReadRow(id, ownerID, ownerName string) []any {
-	return append(tokenRow(id, ownerID, ownerName), "", false)
+	return append(tokenColumns(id, ownerID, ownerName), "", false, "")
 }
 
 func adminFactSetup(t *testing.T, held grants) setup {

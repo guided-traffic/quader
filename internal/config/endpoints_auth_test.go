@@ -23,7 +23,7 @@ func TestR_EP_010_CredentialRuleConfiguration(t *testing.T) {
 		if !slices.Equal(cust.TokenTypes, []string{"sat"}) || !cust.BoundTokensOnly || cust.Anonymous || cust.Exposure != ExposureRules || cust.RateLimitClass != "external" {
 			t.Fatalf("customers: %+v", cust)
 		}
-		if !slices.Equal(def.TokenTypes, []string{"pat", "sat", "cit", "lnk"}) || def.BoundTokensOnly || !def.Anonymous || def.Exposure != ExposureAll || def.RateLimitClass != "" {
+		if !slices.Equal(def.TokenTypes, []string{"pat", "sat", "cit", "lnk", "olk"}) || def.BoundTokensOnly || !def.Anonymous || def.Exposure != ExposureAll || def.RateLimitClass != "" {
 			t.Fatalf("default: %+v", def)
 		}
 	})

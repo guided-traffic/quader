@@ -56,6 +56,8 @@ var ownerRightsExempt = map[string]string{
 		"identities:read (tokens:read for a token) through the decision point, the scope included; writes nothing (R-AUTHZ-024)",
 	"validatePermissionPolicy":                 "validates a policy document for a caller the decision point admits (mayValidate); writes nothing",
 	"createToken":                              "the derivation rule (R-AUTH-027): the new token is derived from the presenting one, within its scope and expiry",
+	"createOllamaKey":                          "the derivation rule (R-AUTH-027, R-AUTH-049): the key is derived from the presenting personal token, within its scope and expiry",
+	"revokeOllamaKey":                          "the line of a narrowed token, as revokeToken (loadVisible, R-AUTH-029, Q-AUTH-199)",
 	"createServiceAccountTechnicalToken":       "an administrator through the decision point, or a token of the account under the derivation rule (R-AUTH-027, R-AUTH-045)",
 	"createServiceAccountTechnicalTokenSecret": "an administrator through the decision point, or a token of the account under the derivation rule (R-AUTH-027, R-AUTH-045)",
 	"createProjectServiceAccountTechnicalToken": "an administrator or an Owner of the project through the decision point, or a token of the account under " +
@@ -153,6 +155,7 @@ var ownerRightsReads = map[string]string{
 		"only (R-AUTH-034)",
 	"getSystemMaintenance": "the installation's maintenance mode, which holds nothing of the owner's account; every client that is refused a " +
 		"write reads it to learn why (R-OPS-024)",
+	"listOllamaKeys": "a narrowed token lists only the keys of its line, those derived from it (ListFilter.Line, Q-AUTH-199)",
 	"listTokens": "a narrowed token lists only its line, itself and the tokens derived from it or from its rotation predecessors; " +
 		"more only with tokens:read through the decision point (ListFilter.Line, Q-AUTH-199)",
 	"getToken": "a narrowed token sees only its line; any other token of its owner is a 404 unless tokens:read admits it " +

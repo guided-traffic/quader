@@ -44,6 +44,8 @@ var recentAuthOperations = []string{
 	"createExposureRule", "createPermissionPolicy", "createProjectPermissionPolicy", "createProjectServiceAccountTechnicalToken",
 	"createProjectServiceAccountTechnicalTokenSecret", "createRepositoryServiceAccountTechnicalToken", "createRepositoryServiceAccountTechnicalTokenSecret",
 	"createServiceAccountTechnicalToken", "createServiceAccountTechnicalTokenSecret", "createToken",
+	// R-AUTH-049: an Ollama key is a credential with the owner's rights, like a personal token.
+	"createOllamaKey",
 	// R-AUTH-039: the SCIM connector's token from the settings page.
 	"issueScimToken",
 	// R-CI-023: the delegations of CI mappings.

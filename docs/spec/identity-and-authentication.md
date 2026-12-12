@@ -3697,14 +3697,19 @@ Ollama authenticates to a registry in one way only: its server process signs the
 ### R-AUTH-049 · An Ollama key: an Ollama server's public key as a user's credential
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-P2 of the Ollama plan). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006.
+Built (2026-12-12, package OL-P2 of the Ollama plan): the key read and fingerprinted by [ollamakey.go](../../internal/auth/ollamakey/ollamakey.go),
+the type `olk` and its row in [service.go](../../internal/auth/token/service.go) (`releaseKey`, the migration `ollama_keys`), the operations in
+[ollama_keys_api.go](../../internal/api/v1/ollama_keys_api.go). The screen `/user-settings/ollama-keys` comes with
+[api-and-ui.md](api-and-ui.md) R-UI-284. Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006.
 
 - **What it is.** The public half of an Ollama server's key (`ssh-ed25519 AAAA… [comment]`), registered by a user. It acts with the user's
   rights within its scope, like a personal access token, and only through the signed token request of R-AUTH-050; on every other route a
   value of its form is no credential (401 `invalid_token`).
 - **Stored** as a row of `api_token` of the type `olk` (the `type` check widens in the same change): `secret_sha256` is the SHA-256 of the
   key's SSH wire blob (the base64-decoded second field), which is also its OpenSSH fingerprint `SHA256:<base64>`, and `hint` holds that
-  fingerprint ([Q-AUTH-681](#q-auth-681--an-ollama-key-is-a-row-of-api_token-of-its-own-type-found-by-its-fingerprint)). The private half
+  fingerprint ([Q-AUTH-681](#q-auth-681--an-ollama-key-is-a-row-of-api_token-of-its-own-type-found-by-its-fingerprint)); the column
+  `public_key`, which only an `olk` row holds, keeps the line the user pasted, whose comment the key list shows
+  ([Q-AUTH-684](#q-auth-684--an-ollama-keys-row-keeps-the-line-the-user-pasted)). The private half
   never reaches Quader, and Quader makes no key for a client ([Q-AUTH-683](#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client)).
   `olk` is no token type of R-AUTH-022's table: it has no secret and no prefix, and the scanner pattern does not change. A key of another
   algorithm is refused with 422 `validation_failed` at `/publicKey` (Ollama makes ed25519 keys only).
@@ -3713,26 +3718,34 @@ Status: **Not built** (package OL-P2 of the Ollama plan). Needed by [formats/oll
 - **Its life and scope are a personal access token's:** the scope of R-AUTH-024, the PAT policy of R-AUTH-026, an endpoints binding
   (R-EP-011), revocation with every cause of R-AUTH-029 (a disabled principal and SCIM included), last use (R-AUTH-031), expiry notices
   (R-AUTH-032), the audit events `token.created` and `token.revoked` with the type `olk` (R-AUTH-041), and the limit of a principal's
-  active tokens. A service account holds no Ollama key yet (Deferred).
+  active tokens (counted per type, as a personal token's). A key is not rotated (403): the server's new key is registered as a key of its
+  own. A service account holds no Ollama key yet (Deferred).
+- **Listed with the keys.** The token lists of R-AUTH-028 show a key only when `type=olk` is asked for, so a token screen shows tokens;
+  `GET /api/v1/ollama-keys` lists the caller's keys ([Q-AUTH-685](#q-auth-685--the-token-lists-show-an-ollama-key-only-when-its-type-is-asked-for)).
 - **The endpoint's types.** `olk` joins the default endpoint's default `auth.token_types` (`[pat, sat, cit, lnk, olk]`, `defaultTokenTypes`
   of [endpoints.go](../../internal/config/endpoints.go)); a further endpoint's default `[sat]` does not hold it ([endpoints.md](endpoints.md) R-EP-010).
 
 | Method and path | What | Caller |
 |---|---|---|
 | `GET /api/v1/ollama-keys` | The caller's keys: fingerprint, comment, description, scope, expiry, last use | the user |
-| `POST /api/v1/ollama-keys` | Registers `{publicKey, description, scope, expiresAt, endpoints}` | a user with a session and recent authentication (R-AUTH-011), or a PAT under R-AUTH-027's derivation rule: the key's scope and expiry within the PAT's, `derived_from` the PAT |
+| `POST /api/v1/ollama-keys` | Registers `{publicKey, description, scope, ttlSeconds \| expiresAt}`; the endpoints binding is `scope.endpoints`, as for a token | a user with a session and recent authentication (R-AUTH-011), or a PAT under R-AUTH-027's derivation rule: the key's scope and expiry within the PAT's, `derived_from` the PAT |
 | `DELETE /api/v1/ollama-keys/{id}` | Revokes the key (`owner`) | the user; an administrator through R-AUTH-029's routes |
 
 Acceptance criteria:
 
 - Unit (`internal/auth/ollamakey`): a fixed test key's fingerprint is the one `ssh-keygen -lf` prints for it, written into the test; an
-  RSA key is refused; a key active for another user answers 409 (`TestR_AUTH_049_AKeyIsStoredByItsFingerprint`).
-- Integration (`internal/meta/postgres`): a key registered with a PAT is revoked with that PAT (`TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt`).
+  RSA key is refused (`TestR_AUTH_049_AKeyIsStoredByItsFingerprint`).
+- Integration (`test/integration/identity`, against PostgreSQL through the API): a key registered with a PAT is derived from it and
+  revoked with it; the key active for one user answers another 409 without naming the owner; the revoked row gives way to the same key's
+  next registration; the token list shows the key only with `type=olk` (`TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt`).
 
 ### R-AUTH-050 · Ollama's signed token request
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-P2 of the Ollama plan). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006 and
+Built (2026-12-12, package OL-P2 of the Ollama plan): steps 1 to 3 in `ollamakey.VerifyRequest` of
+[ollamakey.go](../../internal/auth/ollamakey/ollamakey.go), the value read by `PresentedFrom` and step 4 with the endpoint's rules in
+`Stage.byOllamaKey` of [stage.go](../../internal/auth/stage.go); a registry token may name an `olk` key (`bindable` of
+[token.go](../../internal/auth/registrytoken/token.go)). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006 and
 [formats/oci.md](formats/oci.md) R-OCI-043.
 
 The token service (`GET /v2/_token`, an exchange endpoint of R-AUTH-001) reads beside the credentials of R-OCI-004 step 2 Ollama's
@@ -3757,6 +3770,10 @@ Acceptance criteria:
 
 - Unit (`internal/auth/ollamakey`): a request signed with Ollama's algorithm and a fixed key verifies; a changed byte of the query, a `ts`
   301 seconds off, an RSA key and another key's signature each fail before any lookup (`TestR_AUTH_050_TheSignedRequestIsOllamas`).
+- Unit (`internal/auth`): the stage yields the key's owner for Ollama's request; a changed query, a late `ts` and a rewritten host are
+  refused without a lookup and counted against the address; an unknown key's 401 names its fingerprint and the page that adds it; an
+  endpoint without `olk` refuses it; on a repository route the value is no credential; the registry token issued for the key is checked by
+  the key's hash (`TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest`).
 
 ## Anonymous access and abuse protection
 
@@ -7869,6 +7886,32 @@ Status: **Decided by the development agent on 2026-12-11** — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-AUTH-049, [api-and-ui.md](api-and-ui.md) R-UI-284, [formats/ollama.md](formats/ollama.md) R-OLL-019; ADR-382.
 
+### Q-AUTH-684 · An Ollama key's row keeps the line the user pasted
+
+Status: **Decided by the development agent on 2026-12-12**, building package OL-P2 — selected from the options below; it stands until the
+owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A column `public_key` that only an `olk` row holds (chosen) | The line as pasted, comment included | The key list shows the comment, which names the server (`user@host`); the fingerprint can be computed again from it | A column for one type |
+| (b) The comment in `description` | No new column | — | Overwrites what the user wrote, or loses the comment |
+| (c) Only the fingerprint | Nothing more stored | Least data | A user who has three servers tells them apart by a hash, which is never the plain way ([api-and-ui.md](api-and-ui.md) R-UI-283) |
+
+**Choice:** (a). A check ties the column to the type. **Applied in the spec:** R-AUTH-049; ADR-382.
+
+### Q-AUTH-685 · The token lists show an Ollama key only when its type is asked for
+
+Status: **Decided by the development agent on 2026-12-12**, building package OL-P2 — selected from the options below; it stands until the
+owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `GET /api/v1/tokens` without `type` leaves `olk` out; `type=olk` lists keys (chosen) | Tokens on the token screens, keys on their own list | The token screens show no row whose hint is a fingerprint and offer no rotation a key refuses; an administrator still finds every key | A filter with a default that is not "everything" |
+| (b) Every list shows keys beside tokens | One list | — | The own token screen shows keys by their fingerprint and offers a rotate that answers 403 |
+| (c) The token routes do not know keys at all | Clean separation | — | An administrator could not find or revoke a user's key through R-AUTH-028 and R-AUTH-029 |
+
+**Choice:** (a). `GET`, `DELETE /api/v1/tokens/{id}` reach a key by its ID as any token. **Applied in the spec:** R-AUTH-049; ADR-382.
+
 ## What this does not cover
 
 ### H-15 · Consent phishing of command-line browser login
@@ -7974,8 +8017,8 @@ addresses is not built, because a full cap would block every command-line login 
 
 ### H-3117 · A signed token request can be replayed for five minutes
 
-Stage: the token service on a host bound to an Ollama repository (R-AUTH-050). Subject: an Ollama key's signed request. Dormant: nothing
-is built (package OL-P2).
+Stage: the token service, `GET /v2/_token` of every host that serves it (R-AUTH-050). Subject: an Ollama key's signed request. Live once a
+user registers an Ollama key (built with package OL-P2); dormant on an installation where nobody has.
 
 Whoever obtains a signed request (its URL and its `Authorization` header) within 300 seconds of its `ts` gets a registry token of the
 scope it names, with the key's rights, because the nonce is not recorded (Q-AUTH-682). It gives no more than the response it was sent for:

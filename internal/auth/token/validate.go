@@ -104,9 +104,10 @@ func (s *Service) Check(ctx context.Context, raw string, req Request) (Info, err
 // and that the caller authenticated otherwise: a registry token, whose MAC the authentication stage verified and which
 // carries the hash of the quader token it was issued for (R-OCI-005, ADR-163). It answers from the same cache under the
 // same freshness gate, with the same throttle and the same rejection events, so a revocation of the quader token stops
-// the registry token within the bound of R-AUTH-023. A Bastion token or an unknown type is unknown without a lookup.
+// the registry token within the bound of R-AUTH-023. An Ollama key, whose signature the stage verified, is looked up the
+// same way by the hash of its public key (R-AUTH-050). A Bastion token or an unknown type is unknown without a lookup.
 func (s *Service) CheckSecretHash(ctx context.Context, hash [32]byte, typ Type, req Request) (Info, error) {
-	if Prefix(typ) == "" || typ == TypeBST || typ == TypeLNK {
+	if (Prefix(typ) == "" && typ != TypeOLK) || typ == TypeBST || typ == TypeLNK {
 		s.count(ctx, req)
 		return Info{}, ErrUnknown
 	}

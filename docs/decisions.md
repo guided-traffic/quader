@@ -4789,8 +4789,10 @@ cost most.
 **Status:** Decided by the development agent on 2026-12-11, planning L2 — it stands until the owner objects
 ([Q-AUTH-681](spec/identity-and-authentication.md#q-auth-681--an-ollama-key-is-a-row-of-api_token-of-its-own-type-found-by-its-fingerprint),
 [Q-AUTH-682](spec/identity-and-authentication.md#q-auth-682--the-timestamp-window-is-five-minutes-and-the-nonce-is-not-recorded),
-[Q-AUTH-683](spec/identity-and-authentication.md#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client)).
-Not built.
+[Q-AUTH-683](spec/identity-and-authentication.md#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client);
+building it, [Q-AUTH-684](spec/identity-and-authentication.md#q-auth-684--an-ollama-keys-row-keeps-the-line-the-user-pasted),
+[Q-AUTH-685](spec/identity-and-authentication.md#q-auth-685--the-token-lists-show-an-ollama-key-only-when-its-type-is-asked-for)).
+Built (2026-12-12, package OL-P2; the screen with R-UI-284).
 
 **Context.** Ollama sends no password and no token: its server signs the token request with its own ed25519 key.
 
@@ -4801,7 +4803,8 @@ not recorded.
 
 **Consequences.** Every token mechanism applies to keys unchanged; a forged request costs no database read. A captured signed request works
 for five minutes ([H-3117](spec/identity-and-authentication.md#h-3117--a-signed-token-request-can-be-replayed-for-five-minutes)).
-A service account holds no key yet.
+A service account holds no key yet. The row keeps the pasted line, whose comment names the server, and the token lists show a key only when
+its type is asked for.
 
 **Alternatives considered.** A table of its own: every token mechanism twice. SSH keys shared with Git: a Git key would get a registry's
 rights. A key pair made by Quader: a private key through a browser. Nonces recorded in PostgreSQL: a write per token request.
@@ -12172,10 +12175,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-138 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+140 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 138 questions</summary>
+<summary>Q-AUTH: 140 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12317,6 +12320,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-681](spec/identity-and-authentication.md#q-auth-681--an-ollama-key-is-a-row-of-api_token-of-its-own-type-found-by-its-fingerprint) | An Ollama key is a row of api_token of its own type, found by its fingerprint | Decided by the development agent on 2026-12-11 | (a) A row of `api_token` of the type `olk`, `secret_sha256` the key's fingerprint | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
 | [Q-AUTH-682](spec/identity-and-authentication.md#q-auth-682--the-timestamp-window-is-five-minutes-and-the-nonce-is-not-recorded) | The timestamp window is five minutes and the nonce is not recorded | Decided by the development agent on 2026-12-11 | (a) `ts` within 300 seconds either way; the nonce is not recorded | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
 | [Q-AUTH-683](spec/identity-and-authentication.md#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client) | The user pastes the server's public key; Quader makes no key for a client | Decided by the development agent on 2026-12-11 | (a) The user pastes `id_ed25519.pub` | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
+| [Q-AUTH-684](spec/identity-and-authentication.md#q-auth-684--an-ollama-keys-row-keeps-the-line-the-user-pasted) | An Ollama key's row keeps the line the user pasted | Decided by the development agent on 2026-12-12 | (a) A column `public_key` that only an `olk` row holds | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
+| [Q-AUTH-685](spec/identity-and-authentication.md#q-auth-685--the-token-lists-show-an-ollama-key-only-when-its-type-is-asked-for) | The token lists show an Ollama key only when its type is asked for | Decided by the development agent on 2026-12-12 | (a) `GET /api/v1/tokens` without `type` leaves `olk` out; `type=olk` lists keys | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
 
 </details>
 

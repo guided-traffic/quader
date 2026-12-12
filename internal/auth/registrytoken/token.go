@@ -187,8 +187,9 @@ func joined(r readable, s sealed) wire {
 }
 
 // bindable reports whether a registry token may be bound to a quader token of the type: the types of R-AUTH-022 that
-// authenticate a request on the client listener. A Bastion token never does (R-BAS-005).
-func bindable(typ string) bool { return typ == "pat" || typ == "sat" || typ == "cit" }
+// authenticate a request on the client listener, and an Ollama key, whose signed request the token service authenticates
+// (identity-and-authentication.md R-AUTH-050). A Bastion token never does (R-BAS-005).
+func bindable(typ string) bool { return typ == "pat" || typ == "sat" || typ == "cit" || typ == "olk" }
 
 // Signer issues and verifies registry tokens with the MAC keys derived from the key ring and the configured lifetime. It is
 // immutable and safe for concurrent use.

@@ -141,7 +141,7 @@ func (e ResolvedEndpoint) Serves(family string) bool { return slices.Contains(e.
 
 func boolp(b bool) *bool          { return &b }
 func strp(s string) *string       { return &s }
-func defaultTokenTypes() []string { return []string{"pat", "sat", "cit", "lnk"} }
+func defaultTokenTypes() []string { return []string{"pat", "sat", "cit", "lnk", "olk"} }
 
 // ResolveEndpoints returns the default endpoint first and the further endpoints
 // by name, each with every default applied. It assumes a validated section.
@@ -512,18 +512,19 @@ func (s *Server) validateEndpointPolicy(r *Report, base string, ep Endpoint, e R
 	// empty list of accepted types as no restriction, so "accept no token" must
 	// not silently become "accept every token" (R-EP-010).
 	if ep.Auth.TokenTypes != nil && len(ep.Auth.TokenTypes) == 0 {
-		r.Add(base+".auth.token_types", "is empty; list at least one of pat, sat, cit, lnk")
+		r.Add(base+".auth.token_types", "is empty; list at least one of pat, sat, cit, lnk, olk")
 	}
 	for _, t := range e.TokenTypes {
 		switch t {
-		case "pat", "sat", "cit", "lnk":
-			// lnk is a link to one stored file, read from the path of the link route only (storage.md R-STOR-113).
+		case "pat", "sat", "cit", "lnk", "olk":
+			// lnk is a link to one stored file, read from the path of the link route only (storage.md R-STOR-113); olk an Ollama key,
+			// read from the signed request of the registry's token service only (identity-and-authentication.md R-AUTH-050).
 		case "bst":
 			// The Bastion token is accepted by the Bastion interface of the default endpoint and nowhere else; no
 			// list of accepted types can widen that (R-BAS-005).
-			r.Add(base+".auth.token_types", "lists bst: a Bastion token is accepted only on the Bastion interface, never as an endpoint's credential (R-BAS-005); list pat, sat, cit or lnk")
+			r.Add(base+".auth.token_types", "lists bst: a Bastion token is accepted only on the Bastion interface, never as an endpoint's credential (R-BAS-005); list pat, sat, cit, lnk or olk")
 		default:
-			r.Add(base+".auth.token_types", "%q is not a token type (pat, sat, cit, lnk)", t)
+			r.Add(base+".auth.token_types", "%q is not a token type (pat, sat, cit, lnk, olk)", t)
 		}
 	}
 	validateClientCertificates(r, base, e)

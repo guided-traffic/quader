@@ -1552,6 +1552,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ollama-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's Ollama keys
+         * @description The caller's Ollama keys, newest first (R-AUTH-049): fingerprint, the key's comment, description, scope, expiry and last use.
+         *     Through a token whose scope does not inherit its owner's rights, the keys derived from that token (Q-AUTH-199). The state
+         *     defaults to `active`. An administrator lists and revokes every user's keys through the token routes (`type=olk`, R-AUTH-028,
+         *     R-AUTH-029). Cursor pagination (R-API-010) over the key's `id`.
+         */
+        get: operations["listOllamaKeys"];
+        put?: never;
+        /**
+         * Register an Ollama key
+         * @description Registers the public key of an Ollama server for the caller (R-AUTH-049): the line of `~/.ollama/id_ed25519.pub`. Ollama signs
+         *     its token requests with the server's key and sends no token, so the key is the credential its pulls and pushes authenticate
+         *     with (R-AUTH-050). The key acts with the caller's rights within its scope, like a personal access token, and follows the same
+         *     policy: the lifetime of R-AUTH-026, the groups of `auth.tokens.pat.allowed_groups`, the limit of active tokens. The caller is a
+         *     user with a session whose last interactive authentication is recent, or a personal access token under the derivation rule of
+         *     R-AUTH-027: the key expires no later than the token, carries no broader scope and ends with it.
+         *
+         *     A key of another algorithm than `ssh-ed25519` is `422` at `/publicKey`. A key that is active for any user is `409 conflict`,
+         *     which names nobody; a key whose row expired or was revoked is registered anew. Quader stores the key's fingerprint and line,
+         *     never a private key, and makes no key (Q-AUTH-683).
+         */
+        post: operations["createOllamaKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ollama-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an Ollama key
+         * @description Revokes one of the caller's Ollama keys with reason `owner` (R-AUTH-049, R-AUTH-029); the registry tokens issued for it end
+         *     within the bound of R-AUTH-023. Revoking an ended key answers `204` too. A key the caller may not see, and an ID that names no
+         *     Ollama key, answer `404`.
+         */
+        delete: operations["revokeOllamaKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tokens": {
         parameters: {
             query?: never;
@@ -1564,7 +1622,7 @@ export interface paths {
          * @description Tokens newest first (R-AUTH-028). A caller without `tokens:read` sees its own tokens only and `owner` is forced
          *     to `me`, except that an Owner of a project lists the tokens of a service account of its project with
          *     `owner=sa:<project>/<name>` (R-AUTHZ-026, Q-AUTHZ-177). Through a token whose scope does not inherit its
-         *     owner's rights, the own tokens are that token and the tokens derived from it (Q-AUTH-199). The state defaults to `active`. Neither the value nor its hash is ever returned. Cursor pagination
+         *     owner's rights, the own tokens are that token and the tokens derived from it (Q-AUTH-199). The state defaults to `active`. An Ollama key (R-AUTH-049) is listed only with `type=olk`. Neither the value nor its hash is ever returned. Cursor pagination
          *     (R-API-010) over the token `id`.
          */
         get: operations["listTokens"];
@@ -15805,9 +15863,12 @@ export interface components {
         Token: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            type: "pat" | "sat" | "cit";
-            /** @description The prefix and the first characters of the value, for recognising a token. */
+            /**
+             * @description `olk` is an Ollama key (R-AUTH-049), which `/api/v1/ollama-keys` registers and lists.
+             * @enum {string}
+             */
+            type: "pat" | "sat" | "cit" | "olk";
+            /** @description The prefix and the first characters of the value, for recognising a token; the fingerprint of an Ollama key. */
             hint: string;
             owner: components["schemas"]["TokenOwner"];
             /**
@@ -15911,6 +15972,60 @@ export interface components {
              * @description The predecessor of a rotation; `null` for a new token.
              */
             rotatedFrom?: string | null;
+        };
+        /**
+         * @example {
+         *       "publicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBY4u+/ZvovZi3/R7zQCXJPISpxZOz5W6B/1SGZuK0Cs ollama@gpu-01",
+         *       "description": "GPU server in the lab",
+         *       "ttlSeconds": 7776000,
+         *       "scope": {
+         *         "inherit": true
+         *       }
+         *     }
+         */
+        CreateOllamaKeyRequest: {
+            /** @description The line of the Ollama server's `~/.ollama/id_ed25519.pub`, `ssh-ed25519 AAAA… [comment]`. */
+            publicKey: string;
+            description: string;
+            /** @description The lifetime, within `auth.tokens.pat.max_ttl`. Exclusive with `expiresAt`; neither gives the default of a personal token. */
+            ttlSeconds?: number;
+            /** Format: date-time */
+            expiresAt?: string;
+            scope?: components["schemas"]["TokenScope"];
+        };
+        /** @description An Ollama key as its owner sees it (R-AUTH-049). The fingerprint is what `ssh-keygen -lf` prints for the key. */
+        OllamaKey: {
+            /** Format: uuid */
+            id: string;
+            /** @description The OpenSSH fingerprint, `SHA256:<base64>`. */
+            fingerprint: string;
+            /** @description The public key line as registered. */
+            publicKey: string;
+            /** @description The key line's comment, often the server's user and host name; empty for none. */
+            comment: string;
+            description: string;
+            scope: components["schemas"]["TokenScope"];
+            /** @description The endpoint names in `scope.endpoints` that no configured endpoint carries (R-EP-011). */
+            unknownEndpoints: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description `ui` or `api`. */
+            createdVia: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            lastUsedAddr: string | null;
+            /** @enum {string} */
+            state: "active" | "expired" | "revoked";
+            /** Format: date-time */
+            revokedAt: string | null;
+            revocationReason: string | null;
+        };
+        OllamaKeyList: {
+            items: components["schemas"]["OllamaKey"][];
+            /** @description Opaque; `null` on the last page. */
+            nextCursor: string | null;
         };
         TokenList: {
             items: components["schemas"]["Token"][];
@@ -18139,7 +18254,7 @@ export interface components {
             surface: ("ui" | "api" | "ci_exchange" | "packages" | "files")[];
             /** @description The credentials the endpoint accepts (R-EP-010). */
             auth: {
-                tokenTypes: ("pat" | "sat" | "cit" | "lnk")[];
+                tokenTypes: ("pat" | "sat" | "cit" | "lnk" | "olk")[];
                 boundTokensOnly: boolean;
                 anonymous: boolean;
             };
@@ -30010,12 +30125,109 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listOllamaKeys: {
+        parameters: {
+            query?: {
+                state?: "active" | "expired" | "revoked" | "all";
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of keys. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OllamaKeyList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createOllamaKey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOllamaKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description The registered key. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OllamaKey"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    revokeOllamaKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key is revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     listTokens: {
         parameters: {
             query?: {
                 /** @description `me`, a username or `sa:<name>`. */
                 owner?: string;
-                type?: "pat" | "sat" | "cit";
+                type?: "pat" | "sat" | "cit" | "olk";
                 state?: "active" | "expired" | "revoked" | "all";
                 expiresBefore?: string;
                 expiresAfter?: string;
@@ -38584,7 +38796,8 @@ export interface operations {
                      *                 "pat",
                      *                 "sat",
                      *                 "cit",
-                     *                 "lnk"
+                     *                 "lnk",
+                     *                 "olk"
                      *               ],
                      *               "boundTokensOnly": false,
                      *               "anonymous": true

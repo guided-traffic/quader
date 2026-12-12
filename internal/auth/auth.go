@@ -44,6 +44,10 @@ const (
 	// R-EP-021): the token it names is the principal's credential, and the request log, the metrics and the audit name the method
 	// grant beside the token's ID.
 	MethodGrant Method = "grant"
+	// MethodOllamaKey is Ollama's signature, "Authorization: <base64 key blob>:<base64 signature>" without a scheme (R-AUTH-050): the
+	// registry's token service presents it ([PresentedFrom]) and nothing else reads it, so on every other route a value of its form has
+	// no scheme the stage reads and is rejected (R-AUTH-049).
+	MethodOllamaKey Method = "ollama_key"
 )
 
 // HeaderAPIKey is the NuGet API-key header (R-AUTH-001 item 1, R-AUTH-033). The

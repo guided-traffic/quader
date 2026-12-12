@@ -227,10 +227,13 @@ Service accounts for automation.
 Personal and service-account tokens. A token value is returned by the call that creates it and never again.
 
 <details>
-<summary>13 operations</summary>
+<summary>16 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
+| Register an Ollama key | `POST` `/api/v1/ollama-keys` | Signed in; a recent sign-in |
+| List the caller's Ollama keys | `GET` `/api/v1/ollama-keys` | Signed in |
+| Revoke an Ollama key | `DELETE` `/api/v1/ollama-keys/{id}` | Signed in |
 | Create a personal access token | `POST` `/api/v1/tokens` | Signed in; a recent sign-in |
 | List tokens | `GET` `/api/v1/tokens` | Signed in |
 | Read the token that authenticates the request | `GET` `/api/v1/tokens/current` | Signed in |

@@ -570,6 +570,20 @@ func (q *Queries) IdentityDeletePrincipal(ctx context.Context, id string) ([]str
 	return items, nil
 }
 
+const identityDeleteReplacedKey = `-- name: IdentityDeleteReplacedKey :execrows
+DELETE FROM api_token
+ WHERE id = $1::text::uuid AND (revoked_at IS NOT NULL OR (expires_at IS NOT NULL AND expires_at <= now()))
+`
+
+// Deletes an expired or revoked row whose hash a new registration of the same Ollama key takes (R-AUTH-049).
+func (q *Queries) IdentityDeleteReplacedKey(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, identityDeleteReplacedKey, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const identityDeleteTechnicalToken = `-- name: IdentityDeleteTechnicalToken :execrows
 DELETE FROM technical_token WHERE id = $1::text::uuid
 `
@@ -1404,7 +1418,7 @@ func (q *Queries) IdentityInsertTechnicalToken(ctx context.Context, arg Identity
 
 const identityInsertToken = `-- name: IdentityInsertToken :one
 INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, self_rotatable, created_by, created_via,
-                       expires_at, rotated_from, derived_from, technical_token_id, issuer_id, issuer_was_external)
+                       expires_at, rotated_from, derived_from, technical_token_id, issuer_id, issuer_was_external, public_key)
 VALUES ($1::text::uuid, $2::text, $3::bytea, $4::text,
         $5::text::uuid, $6::text, $7::text::jsonb, $8::boolean,
         NULLIF($9::text, '')::uuid, $10::text,
@@ -1414,7 +1428,7 @@ VALUES ($1::text::uuid, $2::text, $3::bytea, $4::text,
              ELSE now() + make_interval(secs => $11::float8) END,
         NULLIF($13::text, '')::uuid, NULLIF($14::text, '')::uuid,
         NULLIF($15::text, '')::uuid, NULLIF($16::text, '')::uuid,
-        $17::boolean)
+        $17::boolean, NULLIF($18::text, ''))
 RETURNING expires_at, created_at
 `
 
@@ -1436,6 +1450,7 @@ type IdentityInsertTokenParams struct {
 	TechnicalTokenID  string
 	IssuerID          string
 	IssuerWasExternal bool
+	PublicKey         string
 }
 
 type IdentityInsertTokenRow struct {
@@ -1465,6 +1480,7 @@ func (q *Queries) IdentityInsertToken(ctx context.Context, arg IdentityInsertTok
 		arg.TechnicalTokenID,
 		arg.IssuerID,
 		arg.IssuerWasExternal,
+		arg.PublicKey,
 	)
 	var i IdentityInsertTokenRow
 	err := row.Scan(&i.ExpiresAt, &i.CreatedAt)
@@ -1527,6 +1543,39 @@ func (q *Queries) IdentityIsProjectServiceAccount(ctx context.Context, id string
 			return nil, err
 		}
 		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const identityKeyHolder = `-- name: IdentityKeyHolder :many
+SELECT id::text AS id, (revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))::boolean AS active
+  FROM api_token WHERE secret_sha256 = $1::bytea
+   FOR UPDATE
+`
+
+type IdentityKeyHolderRow struct {
+	ID     string
+	Active bool
+}
+
+// The row that holds the hash of an Ollama key about to be registered (R-AUTH-049), locked: an active one refuses the key, whoever owns
+// it; an expired or revoked one is deleted by IdentityDeleteReplacedKey in the same transaction, so the key can be registered again.
+func (q *Queries) IdentityKeyHolder(ctx context.Context, secretSha256 []byte) ([]IdentityKeyHolderRow, error) {
+	rows, err := q.db.Query(ctx, identityKeyHolder, secretSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityKeyHolderRow{}
+	for rows.Next() {
+		var i IdentityKeyHolderRow
+		if err := rows.Scan(&i.ID, &i.Active); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1837,13 +1886,14 @@ SELECT t.id::text AS id, t.type, t.hint, t.principal_id::text AS owner_id, p.kin
        coalesce(t.revocation_reason, '')::text AS revocation_reason, coalesce(t.rotated_from::text, '')::text AS rotated_from,
        coalesce(t.derived_from::text, '')::text AS derived_from, t.last_used_at, coalesce(host(t.last_used_addr), '')::text AS last_used_addr,
        coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired, t.ci_context,
-       coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name
+       coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name,
+       coalesce(t.public_key, '')::text AS public_key
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
  WHERE t.type <> 'bst'
    AND ($1::text = '' OR t.id < $1::text::uuid)
    AND ($2::text = '' OR t.principal_id = $2::text::uuid)
    AND ($3::text = '' OR t.id = NULLIF($3::text, '')::uuid OR t.id IN (SELECT line.id FROM line))
-   AND ($4::text = '' OR t.type = $4::text)
+   AND (($4::text = '' AND t.type <> 'olk') OR t.type = $4::text)
    AND (CASE $5::text
           WHEN 'active'  THEN t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())
           WHEN 'expired' THEN t.revoked_at IS NULL AND t.expires_at IS NOT NULL AND t.expires_at <= now()
@@ -1893,12 +1943,14 @@ type IdentityListTokensRow struct {
 	CiContext          json.RawMessage
 	TechnicalTokenID   string
 	TechnicalTokenName string
+	PublicKey          string
 }
 
 // Keyset order by id descending (a UUIDv7 sorts by creation time). Bastion tokens (type bst) are not listed: they
 // belong to a registration and are shown with it (R-BAS-004). A line root narrows the list to that token and the
 // tokens whose derived_from chain leads to it or to one of its rotation predecessors: what a token whose scope does
-// not inherit sees of its owner's tokens, the rule of IdentityTokenDescendsFrom (R-AUTH-028, Q-AUTH-199).
+// not inherit sees of its owner's tokens, the rule of IdentityTokenDescendsFrom (R-AUTH-028, Q-AUTH-199). An Ollama key
+// (type olk) is listed only when its type is asked for: the token lists show tokens, /api/v1/ollama-keys the keys (R-AUTH-049).
 func (q *Queries) IdentityListTokens(ctx context.Context, arg IdentityListTokensParams) ([]IdentityListTokensRow, error) {
 	rows, err := q.db.Query(ctx, identityListTokens,
 		arg.After,
@@ -1943,6 +1995,7 @@ func (q *Queries) IdentityListTokens(ctx context.Context, arg IdentityListTokens
 			&i.CiContext,
 			&i.TechnicalTokenID,
 			&i.TechnicalTokenName,
+			&i.PublicKey,
 		); err != nil {
 			return nil, err
 		}
@@ -3650,7 +3703,7 @@ SELECT t.id::text AS id, t.type, t.hint, t.principal_id::text AS owner_id, p.kin
        coalesce(t.derived_from::text, '')::text AS derived_from, t.last_used_at, coalesce(host(t.last_used_addr), '')::text AS last_used_addr,
        coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired, t.ci_context,
        coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name,
-       coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external
+       coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external, coalesce(t.public_key, '')::text AS public_key
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
  WHERE t.id = $1::text::uuid AND t.type <> 'bst'
 `
@@ -3682,6 +3735,7 @@ type IdentityTokenRowRow struct {
 	TechnicalTokenName string
 	IssuerID           string
 	IssuerWasExternal  bool
+	PublicKey          string
 }
 
 // A Bastion token (type bst) is managed through its registration (queries/bastion_registration.sql, R-BAS-004)
@@ -3722,6 +3776,7 @@ func (q *Queries) IdentityTokenRow(ctx context.Context, id string) ([]IdentityTo
 			&i.TechnicalTokenName,
 			&i.IssuerID,
 			&i.IssuerWasExternal,
+			&i.PublicKey,
 		); err != nil {
 			return nil, err
 		}

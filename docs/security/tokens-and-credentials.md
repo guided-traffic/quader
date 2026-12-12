@@ -428,6 +428,24 @@ differs from the tokens above:
 | validation on the interface | the replica's `auth_tokens` cache while the change log is fresh, then, unless the sending address is in throttled mode (asked after the cache, R-AUTH-038), `BastionTokenBySecret`; a rejected token counts against the address that sent it; a revoked or expired token logs `token.rejected` once an hour with the request's source; the last use records the Bastion's own address; a deleted registration and a revocation are in force within `auth.revocation_bound`; a disabled registration's token stays valid, its Bastion stopped by its configuration (R-BAS-133) | `AuthenticateBastion`; [H-436](../spec/bastion.md#h-436--deleting-a-registration-deletes-its-token-rows-so-a-later-use-of-a-deleted-token-is-unknown-and-not-logged), [H-437](../spec/bastion.md#h-437--a-bastion-tokens-last-use-is-one-value-per-token-at-the-granularity-of-the-last-used-buffer) |
 | events | `token.created` and `token.revoked` with `resource_type` `bastion` (the token as the resource, the registration and the token ID in the data), no value and no hash; `token.revoked` is journaled (R-HA-054) | [events_identity.go](../../internal/audit/events_identity.go) |
 
+## Ollama keys
+
+Ollama sends no token: its server signs the registry's token request with its own ed25519 key. A user registers the server's public key,
+a row of `api_token` of the type `olk` with a personal token's rules
+([R-AUTH-049](../spec/identity-and-authentication.md#r-auth-049--an-ollama-key-an-ollama-servers-public-key-as-a-users-credential),
+[R-AUTH-050](../spec/identity-and-authentication.md#r-auth-050--ollamas-signed-token-request)). What differs from the tokens above:
+
+| Property | Rule | Where |
+|---|---|---|
+| stored | the SHA-256 of the key's SSH wire blob as `secret_sha256`, the OpenSSH fingerprint as `hint`, the pasted line as `public_key`; no secret exists, the private half never reaches Quader | [ollamakey.go](../../internal/auth/ollamakey/ollamakey.go), `releaseKey` of [service.go](../../internal/auth/token/service.go) |
+| presentation | read on `GET /v2/_token` alone, from `Authorization: <key blob>:<signature>` without a scheme; on every other route the value has no scheme the stage reads (`401 invalid_token`) | `PresentedFrom`, `Stage.byOllamaKey` of [stage.go](../../internal/auth/stage.go) |
+| at use | the value, `ts` within 300 s and the signature over the URL the client built first, without a query, counted against the address when they fail; then the key by its hash through the token cache, the endpoint's types (`olk`) and bindings, the owner now | `ollamakey.VerifyRequest`, `CheckSecretHash` |
+| registration | a user with a recent sign-in or a PAT under the derivation rule; an active key of any user answers `409` naming nobody; an ended row of the same key is deleted in the registering transaction | [ollama_keys_api.go](../../internal/api/v1/ollama_keys_api.go) |
+| issued for it | a registry token bound to the key (`tt` `olk`), checked by the key's hash on every request below `/v2/` | `bindable` of [registrytoken](../../internal/auth/registrytoken/token.go) |
+
+A captured signed request yields a registry token for five minutes
+([H-3117](../spec/identity-and-authentication.md#h-3117--a-signed-token-request-can-be-replayed-for-five-minutes)).
+
 ## The SCIM connector's token
 
 The identity provider's SCIM requests carry a service-account token (`qdr_sat_`) of the SCIM connector, the service account `scim` that

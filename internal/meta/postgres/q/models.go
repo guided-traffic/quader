@@ -200,6 +200,7 @@ type ApiToken struct {
 	TechnicalTokenID  pgtype.UUID
 	IssuerID          pgtype.UUID
 	IssuerWasExternal bool
+	PublicKey         pgtype.Text
 }
 
 type AppUser struct {

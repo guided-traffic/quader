@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/downloadgrant"
+	"github.com/guided-traffic/quader/internal/auth/ollamakey"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/auth/session"
@@ -691,11 +693,7 @@ func (s *Stage) byRegistryToken(r *http.Request, path string, ep EndpointRules, 
 	if !ok {
 		return reject("unknown")
 	}
-	req := token.Request{Source: sourceOf(r, s.clientAddr(r)), RetryAfter: failureWindow}
-	if addr := s.clientAddr(r); s.o.Limiter != nil && addr.IsValid() && !exempt(addr, s.o.ExemptCIDRs) {
-		req.Throttle = addrThrottle{l: s.o.Limiter, bucket: addr.String()}
-	}
-	info, err := hv.CheckSecretHash(ctx, c.Binding.SecretSHA256, typ, req)
+	info, err := hv.CheckSecretHash(ctx, c.Binding.SecretSHA256, typ, s.tokenRequest(r))
 	if err != nil {
 		return s.mapTokenErr(r, path, MethodBearer, err)
 	}
@@ -705,6 +703,81 @@ func (s *Stage) byRegistryToken(r *http.Request, path string, ep EndpointRules, 
 		return reject("binding_mismatch")
 	}
 	return s.accept(r, ep, info, Credential{Method: MethodBearer, ExpiresAt: &expires, Registry: &grant}, reject)
+}
+
+// tokenRequest is the request's source and failed-credential throttle as the token service's validation takes them.
+func (s *Stage) tokenRequest(r *http.Request) token.Request {
+	req := token.Request{Source: sourceOf(r, s.clientAddr(r)), RetryAfter: failureWindow}
+	if addr := s.clientAddr(r); s.o.Limiter != nil && addr.IsValid() && !exempt(addr, s.o.ExemptCIDRs) {
+		req.Throttle = addrThrottle{l: s.o.Limiter, bucket: addr.String()}
+	}
+	return req
+}
+
+// byOllamaKey authenticates Ollama's signed token request (R-AUTH-050) in the order of its steps: the value parses, ts lies within
+// five minutes and the signature verifies over the URL the client built, none of which needs a database, so a forged request costs
+// no read; only then the key is looked up by the hash of its public key through the token cache of R-AUTH-023, and the endpoint's
+// rules apply as for a personal token presented itself. Every refusal is a 401 and a failed credential of the address (R-AUTH-038).
+func (s *Stage) byOllamaKey(r *http.Request, path string, ep EndpointRules, value string) (Result, error) {
+	ctx := r.Context()
+	rejectWith := func(reason, detail string) (Result, error) {
+		return s.fail(MethodOllamaKey, reason, s.unauthenticated(r, path, errs.CodeInvalidToken, detail, true))
+	}
+	reject := func(reason string) (Result, error) { return rejectWith(reason, "The token is not valid.") }
+	key, err := ollamakey.VerifyRequest(value, s.signedURL(r), r.URL.Query().Get("ts"), s.o.Now())
+	if err != nil {
+		s.countFailure(ctx, r)
+		return rejectWith(ollamaRejection(err), "The signed token request is not valid.")
+	}
+	if len(ep.TokenTypes) > 0 && !slices.Contains(ep.TokenTypes, token.TypeOLK) {
+		ep.refused(r, Refusal{Reason: RefusedTokenType, TokenType: token.TypeOLK})
+		return reject("type_not_accepted")
+	}
+	hv, ok := s.o.Tokens.(HashValidator)
+	if !ok {
+		return reject("unknown")
+	}
+	info, err := hv.CheckSecretHash(ctx, key.Hash(), token.TypeOLK, s.tokenRequest(r))
+	if errors.Is(err, token.ErrUnknown) {
+		where := "/user-settings/ollama-keys"
+		if s.o.SignInURL != nil {
+			where = strings.TrimSuffix(s.o.SignInURL(r), "/") + where
+		}
+		return rejectWith("unknown", "The Ollama key "+key.Fingerprint()+" is not registered; add it at "+where+".")
+	}
+	if err != nil {
+		return s.mapTokenErr(r, path, MethodOllamaKey, err)
+	}
+	return s.accept(r, ep, info, Credential{Method: MethodOllamaKey, ExpiresAt: info.ExpiresAt}, reject)
+}
+
+// signedURL is the URL Ollama signs a token request with (R-AUTH-050 step 3): the scheme of the realm Quader issued, the request's
+// host with its port, the token service's path and the raw query as received, byte for byte.
+func (s *Stage) signedURL(r *http.Request) string {
+	scheme := "https"
+	if s.o.RegistryRealm != nil {
+		if realm, _ := s.o.RegistryRealm(r); realm != "" {
+			if u, err := url.Parse(realm); err == nil && u.Scheme != "" {
+				scheme = u.Scheme
+			}
+		}
+	}
+	out := scheme + "://" + r.Host + registrytoken.TokenPath
+	if r.URL.RawQuery != "" {
+		out += "?" + r.URL.RawQuery
+	}
+	return out
+}
+
+// ollamaRejection is the reason label of a signed request that failed before its key was looked up.
+func ollamaRejection(err error) string {
+	switch {
+	case errors.Is(err, ollamakey.ErrTime):
+		return "expired"
+	case errors.Is(err, ollamakey.ErrSignature):
+		return "signature"
+	}
+	return "malformed"
 }
 
 // anonymousRegistry accepts an anonymous registry token while the endpoint allows anonymous requests (R-AUTH-037,
@@ -784,6 +857,10 @@ func PresentedFrom(r *http.Request) Presented {
 		return Presented{}
 	}
 	if method == MethodNone {
+		if h := strings.TrimSpace(r.Header.Get("Authorization")); ollamakey.Looks(h) {
+			// Ollama's signature has no scheme (R-AUTH-050); the token service alone reads it.
+			return Presented{method: MethodOllamaKey, secret: &presentedSecret{v: h}}
+		}
 		method = methodUnreadable
 	}
 	return Presented{method: method, user: user, secret: &presentedSecret{v: raw}}
@@ -801,7 +878,7 @@ func PresentedForm(user, password string) Presented {
 // None reports whether no credential was presented.
 func (c Presented) None() bool { return c.method == MethodNone }
 
-// Kind names how the credential was presented, for an audit event: basic, bearer, none or unreadable.
+// Kind names how the credential was presented, for an audit event: basic, bearer, ollama_key, none or unreadable.
 func (c Presented) Kind() string {
 	if c.method == MethodNone {
 		return "none"
@@ -810,14 +887,25 @@ func (c Presented) Kind() string {
 }
 
 // SecretSHA256 is the SHA-256 of the presented secret: the binding of the registry token issued for it to the token
-// cache of R-AUTH-023 (R-OCI-005). It is meaningful once [Stage.AuthenticateTokenRequest] accepted the credential.
-func (c Presented) SecretSHA256() [32]byte { return token.Hash(c.value()) }
+// cache of R-AUTH-023 (R-OCI-005); for an Ollama key the SHA-256 of its public key, which its row holds in place of a
+// secret's (R-AUTH-049). It is meaningful once [Stage.AuthenticateTokenRequest] accepted the credential.
+func (c Presented) SecretSHA256() [32]byte {
+	if c.method == MethodOllamaKey {
+		sig, err := ollamakey.ParseAuthorization(c.value())
+		if err != nil {
+			return [32]byte{}
+		}
+		return sig.Key.Hash()
+	}
+	return token.Hash(c.value())
+}
 
 // AuthenticateTokenRequest authenticates the credential of a token request of the registry's token service (R-OCI-004
 // step 3) with every rule of this stage and of the endpoint: a quader token as Bearer or Basic (Basic only while
 // auth.clients.basic is on), the failed-credential throttle, the endpoint's token types and bindings, and, without a
 // credential, the anonymous principal where the endpoint and R-AUTH-037 allow it. A registry token is no credential here:
-// it fails the syntax step of a quader token, so a registry token cannot renew itself. The 401 carries Basic realm="quader".
+// it fails the syntax step of a quader token, so a registry token cannot renew itself. Ollama's signature is verified by
+// [Stage.byOllamaKey] (R-AUTH-050). The 401 carries Basic realm="quader".
 func (s *Stage) AuthenticateTokenRequest(r *http.Request, ep EndpointRules, c Presented) (Result, error) {
 	if ep.ScanOnly {
 		// The scan listener issues no token: its one credential is a scan token, which no token request yields (R-ARCH-037).
@@ -829,6 +917,8 @@ func (s *Stage) AuthenticateTokenRequest(r *http.Request, ep EndpointRules, c Pr
 		return s.noCredential(r, p, raw, ep)
 	case MethodBasic, MethodBearer:
 		return s.byToken(r, p, ep, c.value(), c.method, c.user)
+	case MethodOllamaKey:
+		return s.byOllamaKey(r, p, ep, c.value())
 	}
 	return s.byToken(r, p, ep, "", MethodNone, "")
 }

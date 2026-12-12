@@ -176,6 +176,9 @@ operation in this one table.
 
 | Method and path | Operation | Permission |
 |---|---|---|
+| `POST /api/v1/ollama-keys` | `createOllamaKey` | authenticated; a user registers an Ollama server's public key, through a session or a PAT under the derivation rule · recent sign-in |
+| `GET /api/v1/ollama-keys` | `listOllamaKeys` | authenticated; the caller's own Ollama keys, a token that does not inherit its owner's rights only those derived from it |
+| `DELETE /api/v1/ollama-keys/{id}` | `revokeOllamaKey` | authenticated; the owner or a holder of `tokens:revoke`, as `revokeToken` |
 | `GET /api/v1/tokens` | `listTokens` | authenticated; a token that does not inherit its owner's rights lists only itself and its derived tokens |
 | `POST /api/v1/tokens` | `createToken` | authenticated · recent sign-in |
 | `GET /api/v1/tokens/current` | `getCurrentToken` | authenticated |

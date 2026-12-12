@@ -35,7 +35,7 @@ func TestR_EP_010_EndpointRulesFromConfiguration(t *testing.T) {
 		switch e.Name {
 		case "default":
 			rules[e.Name] = func() bool {
-				return r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK}) && !r.BoundTokensOnly && r.Anonymous
+				return r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK, token.TypeOLK}) && !r.BoundTokensOnly && r.Anonymous
 			}
 		case "customers":
 			rules[e.Name] = func() bool {

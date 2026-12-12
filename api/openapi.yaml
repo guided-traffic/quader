@@ -4093,6 +4093,142 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
 
+  /api/v1/ollama-keys:
+    post:
+      operationId: createOllamaKey
+      x-quader-maintenance: allowed
+      tags: [tokens]
+      summary: Register an Ollama key
+      description: |
+        Registers the public key of an Ollama server for the caller (R-AUTH-049): the line of `~/.ollama/id_ed25519.pub`. Ollama signs
+        its token requests with the server's key and sends no token, so the key is the credential its pulls and pushes authenticate
+        with (R-AUTH-050). The key acts with the caller's rights within its scope, like a personal access token, and follows the same
+        policy: the lifetime of R-AUTH-026, the groups of `auth.tokens.pat.allowed_groups`, the limit of active tokens. The caller is a
+        user with a session whose last interactive authentication is recent, or a personal access token under the derivation rule of
+        R-AUTH-027: the key expires no later than the token, carries no broader scope and ends with it.
+
+        A key of another algorithm than `ssh-ed25519` is `422` at `/publicKey`. A key that is active for any user is `409 conflict`,
+        which names nobody; a key whose row expired or was revoked is registered anew. Quader stores the key's fingerprint and line,
+        never a private key, and makes no key (Q-AUTH-683).
+      x-quader-recent-auth: true
+      x-quader-permission:
+        authenticated: true
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOllamaKeyRequest"
+      responses:
+        "201":
+          description: The registered key.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/IdempotencyReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OllamaKey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    get:
+      operationId: listOllamaKeys
+      tags: [tokens]
+      summary: List the caller's Ollama keys
+      description: |
+        The caller's Ollama keys, newest first (R-AUTH-049): fingerprint, the key's comment, description, scope, expiry and last use.
+        Through a token whose scope does not inherit its owner's rights, the keys derived from that token (Q-AUTH-199). The state
+        defaults to `active`. An administrator lists and revokes every user's keys through the token routes (`type=olk`, R-AUTH-028,
+        R-AUTH-029). Cursor pagination (R-API-010) over the key's `id`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum: [active, expired, revoked, all]
+            default: active
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of keys.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OllamaKeyList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/ollama-keys/{id}:
+    delete:
+      operationId: revokeOllamaKey
+      x-quader-maintenance: allowed
+      tags: [tokens]
+      summary: Revoke an Ollama key
+      description: |
+        Revokes one of the caller's Ollama keys with reason `owner` (R-AUTH-049, R-AUTH-029); the registry tokens issued for it end
+        within the bound of R-AUTH-023. Revoking an ended key answers `204` too. A key the caller may not see, and an ID that names no
+        Ollama key, answer `404`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The key is revoked.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/tokens:
     post:
       operationId: createToken
@@ -4166,7 +4302,7 @@ paths:
         Tokens newest first (R-AUTH-028). A caller without `tokens:read` sees its own tokens only and `owner` is forced
         to `me`, except that an Owner of a project lists the tokens of a service account of its project with
         `owner=sa:<project>/<name>` (R-AUTHZ-026, Q-AUTHZ-177). Through a token whose scope does not inherit its
-        owner's rights, the own tokens are that token and the tokens derived from it (Q-AUTH-199). The state defaults to `active`. Neither the value nor its hash is ever returned. Cursor pagination
+        owner's rights, the own tokens are that token and the tokens derived from it (Q-AUTH-199). The state defaults to `active`. An Ollama key (R-AUTH-049) is listed only with `type=olk`. Neither the value nor its hash is ever returned. Cursor pagination
         (R-API-010) over the token `id`.
       x-quader-permission:
         authenticated: true
@@ -4180,7 +4316,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [pat, sat, cit]
+            enum: [pat, sat, cit, olk]
         - name: state
           in: query
           schema:
@@ -14920,7 +15056,7 @@ paths:
                       hostRoots: {}
                       pool: null
                       surface: [ui, api, ci_exchange, packages, files]
-                      auth: {tokenTypes: [pat, sat, cit, lnk], boundTokensOnly: false, anonymous: true}
+                      auth: {tokenTypes: [pat, sat, cit, lnk, olk], boundTokensOnly: false, anonymous: true}
                       exposure: all
                       cacheFill: true
                       rateLimit: null
@@ -35743,10 +35879,11 @@ components:
           format: uuid
         type:
           type: string
-          enum: [pat, sat, cit]
+          enum: [pat, sat, cit, olk]
+          description: '`olk` is an Ollama key (R-AUTH-049), which `/api/v1/ollama-keys` registers and lists.'
         hint:
           type: string
-          description: The prefix and the first characters of the value, for recognising a token.
+          description: The prefix and the first characters of the value, for recognising a token; the fingerprint of an Ollama key.
         owner:
           $ref: "#/components/schemas/TokenOwner"
         ownerIsAdmin:
@@ -35871,6 +36008,92 @@ components:
         expiresAt: "2026-11-27T10:00:00Z"
         selfRotatable: false
         rotatedFrom: null
+    CreateOllamaKeyRequest:
+      type: object
+      required: [publicKey, description]
+      properties:
+        publicKey:
+          type: string
+          maxLength: 2048
+          description: The line of the Ollama server's `~/.ollama/id_ed25519.pub`, `ssh-ed25519 AAAA… [comment]`.
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        ttlSeconds:
+          type: integer
+          minimum: 1
+          description: The lifetime, within `auth.tokens.pat.max_ttl`. Exclusive with `expiresAt`; neither gives the default of a personal token.
+        expiresAt:
+          type: string
+          format: date-time
+        scope:
+          $ref: "#/components/schemas/TokenScope"
+      example:
+        publicKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBY4u+/ZvovZi3/R7zQCXJPISpxZOz5W6B/1SGZuK0Cs ollama@gpu-01
+        description: GPU server in the lab
+        ttlSeconds: 7776000
+        scope: {inherit: true}
+    OllamaKey:
+      type: object
+      description: An Ollama key as its owner sees it (R-AUTH-049). The fingerprint is what `ssh-keygen -lf` prints for the key.
+      required: [id, fingerprint, publicKey, comment, description, scope, unknownEndpoints, createdAt, createdVia, expiresAt, lastUsedAt,
+                 lastUsedAddr, state, revokedAt, revocationReason]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fingerprint:
+          type: string
+          description: The OpenSSH fingerprint, `SHA256:<base64>`.
+        publicKey:
+          type: string
+          description: The public key line as registered.
+        comment:
+          type: string
+          description: The key line's comment, often the server's user and host name; empty for none.
+        description:
+          type: string
+        scope:
+          $ref: "#/components/schemas/TokenScope"
+        unknownEndpoints:
+          type: array
+          description: The endpoint names in `scope.endpoints` that no configured endpoint carries (R-EP-011).
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdVia:
+          type: string
+          description: '`ui` or `api`.'
+        expiresAt:
+          type: [string, "null"]
+          format: date-time
+        lastUsedAt:
+          type: [string, "null"]
+          format: date-time
+        lastUsedAddr:
+          type: [string, "null"]
+        state:
+          type: string
+          enum: [active, expired, revoked]
+        revokedAt:
+          type: [string, "null"]
+          format: date-time
+        revocationReason:
+          type: [string, "null"]
+    OllamaKeyList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OllamaKey"
+        nextCursor:
+          type: [string, "null"]
+          description: Opaque; `null` on the last page.
     TokenList:
       type: object
       required: [items, nextCursor]
@@ -39361,7 +39584,7 @@ components:
               type: array
               items:
                 type: string
-                enum: [pat, sat, cit, lnk]
+                enum: [pat, sat, cit, lnk, olk]
             boundTokensOnly:
               type: boolean
             anonymous:

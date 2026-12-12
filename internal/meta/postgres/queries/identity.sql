@@ -580,7 +580,7 @@ SELECT count(*) FROM api_token
 -- keeps a derived token from outliving the token that created it, whatever the clocks say (R-AUTH-027). issuer_id and
 -- issuer_was_external are the issuer the token reads its status by (token.IssuerOf, authorization.md Q-AUTHZ-430).
 INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, self_rotatable, created_by, created_via,
-                       expires_at, rotated_from, derived_from, technical_token_id, issuer_id, issuer_was_external)
+                       expires_at, rotated_from, derived_from, technical_token_id, issuer_id, issuer_was_external, public_key)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(type)::text, sqlc.arg(secret_sha256)::bytea, sqlc.arg(hint)::text,
         sqlc.arg(principal_id)::text::uuid, sqlc.arg(description)::text, sqlc.arg(scope)::text::jsonb, sqlc.arg(self_rotatable)::boolean,
         NULLIF(sqlc.arg(created_by)::text, '')::uuid, sqlc.arg(created_via)::text,
@@ -590,8 +590,20 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(type)::text, sqlc.arg(secret_sha256):
              ELSE now() + make_interval(secs => sqlc.arg(ttl_secs)::float8) END,
         NULLIF(sqlc.arg(rotated_from)::text, '')::uuid, NULLIF(sqlc.arg(derived_from)::text, '')::uuid,
         NULLIF(sqlc.arg(technical_token_id)::text, '')::uuid, NULLIF(sqlc.arg(issuer_id)::text, '')::uuid,
-        sqlc.arg(issuer_was_external)::boolean)
+        sqlc.arg(issuer_was_external)::boolean, NULLIF(sqlc.arg(public_key)::text, ''))
 RETURNING expires_at, created_at;
+
+-- name: IdentityKeyHolder :many
+-- The row that holds the hash of an Ollama key about to be registered (R-AUTH-049), locked: an active one refuses the key, whoever owns
+-- it; an expired or revoked one is deleted by IdentityDeleteReplacedKey in the same transaction, so the key can be registered again.
+SELECT id::text AS id, (revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))::boolean AS active
+  FROM api_token WHERE secret_sha256 = sqlc.arg(secret_sha256)::bytea
+   FOR UPDATE;
+
+-- name: IdentityDeleteReplacedKey :execrows
+-- Deletes an expired or revoked row whose hash a new registration of the same Ollama key takes (R-AUTH-049).
+DELETE FROM api_token
+ WHERE id = sqlc.arg(id)::text::uuid AND (revoked_at IS NOT NULL OR (expires_at IS NOT NULL AND expires_at <= now()));
 
 -- name: IdentityTokenIssuer :many
 -- The issuer a token reads its status by (authorization.md Q-AUTHZ-430): what a credential that the token issues inherits when the
@@ -616,7 +628,7 @@ SELECT t.id::text AS id, t.type, t.hint, t.principal_id::text AS owner_id, p.kin
        coalesce(t.derived_from::text, '')::text AS derived_from, t.last_used_at, coalesce(host(t.last_used_addr), '')::text AS last_used_addr,
        coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired, t.ci_context,
        coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name,
-       coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external
+       coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external, coalesce(t.public_key, '')::text AS public_key
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
  WHERE t.id = sqlc.arg(id)::text::uuid AND t.type <> 'bst';
 
@@ -624,7 +636,8 @@ SELECT t.id::text AS id, t.type, t.hint, t.principal_id::text AS owner_id, p.kin
 -- Keyset order by id descending (a UUIDv7 sorts by creation time). Bastion tokens (type bst) are not listed: they
 -- belong to a registration and are shown with it (R-BAS-004). A line root narrows the list to that token and the
 -- tokens whose derived_from chain leads to it or to one of its rotation predecessors: what a token whose scope does
--- not inherit sees of its owner's tokens, the rule of IdentityTokenDescendsFrom (R-AUTH-028, Q-AUTH-199).
+-- not inherit sees of its owner's tokens, the rule of IdentityTokenDescendsFrom (R-AUTH-028, Q-AUTH-199). An Ollama key
+-- (type olk) is listed only when its type is asked for: the token lists show tokens, /api/v1/ollama-keys the keys (R-AUTH-049).
 WITH RECURSIVE roots(id) AS (
     SELECT NULLIF(sqlc.arg(line_root)::text, '')::uuid WHERE sqlc.arg(line_root)::text <> ''
     UNION
@@ -640,13 +653,14 @@ SELECT t.id::text AS id, t.type, t.hint, t.principal_id::text AS owner_id, p.kin
        coalesce(t.revocation_reason, '')::text AS revocation_reason, coalesce(t.rotated_from::text, '')::text AS rotated_from,
        coalesce(t.derived_from::text, '')::text AS derived_from, t.last_used_at, coalesce(host(t.last_used_addr), '')::text AS last_used_addr,
        coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired, t.ci_context,
-       coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name
+       coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name,
+       coalesce(t.public_key, '')::text AS public_key
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
  WHERE t.type <> 'bst'
    AND (sqlc.arg(after)::text = '' OR t.id < sqlc.arg(after)::text::uuid)
    AND (sqlc.arg(owner_id)::text = '' OR t.principal_id = sqlc.arg(owner_id)::text::uuid)
    AND (sqlc.arg(line_root)::text = '' OR t.id = NULLIF(sqlc.arg(line_root)::text, '')::uuid OR t.id IN (SELECT line.id FROM line))
-   AND (sqlc.arg(type)::text = '' OR t.type = sqlc.arg(type)::text)
+   AND ((sqlc.arg(type)::text = '' AND t.type <> 'olk') OR t.type = sqlc.arg(type)::text)
    AND (CASE sqlc.arg(state)::text
           WHEN 'active'  THEN t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())
           WHEN 'expired' THEN t.revoked_at IS NULL AND t.expires_at IS NOT NULL AND t.expires_at <= now()

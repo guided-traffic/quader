@@ -27,7 +27,20 @@ const (
 	// /files/-/<link>/<name>, from which the authentication stage reads it, and nowhere else. Check accepts its syntax, so a
 	// scanner and a Bastion see one format; Service.Check refuses it as unknown, before any database lookup, in a header.
 	TypeLNK Type = "lnk" // qdr_lnk_
+	// TypeOLK is an Ollama key (R-AUTH-049): the public key of an Ollama server that a user registered, which authenticates
+	// Ollama's signed request of the registry's token service (R-AUTH-050) and nothing else. It has no secret and no prefix, so
+	// Check never yields it; a registry token issued for it names it by the SHA-256 of the key's wire blob, which
+	// [Service.CheckSecretHash] looks up like a token's hash.
+	TypeOLK Type = "olk"
 )
+
+// Key is what an Ollama key's row holds of the server's public key (R-AUTH-049, Q-AUTH-681): the SHA-256 of its wire blob as the
+// secret's hash, its fingerprint as the hint, and the line the user pasted.
+type Key struct {
+	Hash        [32]byte
+	Fingerprint string
+	Line        string
+}
 
 // Info is what a successful validation yields: the token row's facts and the
 // active owner. It holds no secret, no hash and no token value.

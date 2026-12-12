@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -118,6 +119,8 @@ type Record struct {
 	// empty for every other type.
 	TechnicalTokenID   string
 	TechnicalTokenName string
+	// PublicKey is the public key line of an Ollama key (type olk, R-AUTH-049); empty for every other type.
+	PublicKey string
 }
 
 // Owner names the principal that owns a token.
@@ -151,8 +154,11 @@ type Created struct {
 // CreateRequest is a token creation (R-AUTH-027).
 type CreateRequest struct {
 	Caller principal.Caller
-	// Type is pat or sat. CI tokens are created by the CI exchange.
+	// Type is pat, sat or olk. CI tokens are created by the CI exchange.
 	Type Type
+	// Key is the public key of an Ollama key (type olk, R-AUTH-049), which takes the place of a generated secret; nil for every
+	// other type.
+	Key *Key
 	// OwnerID is the principal the token belongs to: the caller for a PAT, the
 	// service account for a SAT.
 	OwnerID     string
@@ -276,8 +282,11 @@ func checkDescription(r CreateRequest) error {
 // prepareCreate validates a creation and resolves its scope and lifetime; it
 // writes nothing.
 func (s *Service) prepareCreate(ctx context.Context, r CreateRequest) (insertSpec, error) {
-	if r.Type != TypePAT && r.Type != TypeSAT {
-		return insertSpec{}, errs.E(errs.Invalid, errs.CodeValidation, "Only personal and service-account tokens are created here.")
+	if r.Type != TypePAT && r.Type != TypeSAT && r.Type != TypeOLK {
+		return insertSpec{}, errs.E(errs.Invalid, errs.CodeValidation, "Only personal and service-account tokens and Ollama keys are created here.")
+	}
+	if (r.Type == TypeOLK) != (r.Key != nil) {
+		return insertSpec{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithOp("token.prepareCreate: an Ollama key needs its public key, and only it"))
 	}
 	if err := checkDescription(r); err != nil {
 		return insertSpec{}, err
@@ -327,7 +336,8 @@ func (s *Service) prepareCreate(ctx context.Context, r CreateRequest) (insertSpe
 	if r.Parent != nil && parentExpires != nil && !life.nonExpiring && now.Add(life.ttl).After(*parentExpires) {
 		return insertSpec{}, forbidden(errs.CodeDerivationExceedsParent, "The new token would outlive the presenting token.")
 	}
-	if r.Type == TypePAT {
+	if r.Type == TypePAT || r.Type == TypeOLK {
+		// An Ollama key acts with its owner's rights like a personal token and follows its policy (R-AUTH-049).
 		if err := s.checkPATAllowed(ctx, r.OwnerID); err != nil {
 			return insertSpec{}, err
 		}
@@ -404,13 +414,15 @@ func checkAccountScope(sc scope.Scope, project, repository string) error {
 }
 
 // checkDerivation applies the derivation rule of R-AUTH-027 that does not need
-// the lifetime: type, owner and scope.
+// the lifetime: type, owner and scope. A personal access token registers an Ollama
+// key of its owner under the same rule (R-AUTH-049).
 func checkDerivation(r CreateRequest, sc scope.Scope) error {
 	p := r.Parent
+	sameType := r.Type == p.Type || (r.Type == TypeOLK && p.Type == TypePAT)
 	switch {
 	case p.Type == TypeCIT:
 		return forbidden(errs.CodeCITokenRestricted, "A CI token cannot create tokens.")
-	case r.Type != p.Type || r.OwnerID != p.Owner.ID:
+	case !sameType || r.OwnerID != p.Owner.ID:
 		return forbidden(errs.CodeForbidden, "A token creates tokens of its own type and owner only.")
 	case !sc.Within(p.Scope):
 		return forbidden(errs.CodeDerivationExceedsParent, "The scope is broader than the presenting token's.")
@@ -535,11 +547,10 @@ func (s *Service) insert(ctx context.Context, sp insertSpec) (Created, error) {
 // transaction never reuses one.
 func (s *Service) insertTx(ctx context.Context, tx meta.Tx, sp insertSpec) (Created, error) {
 	r := sp.req
-	secret, err := Generate(r.Type)
+	secret, hash, hint, publicKey, err := sp.credential()
 	if err != nil {
 		return Created{}, err
 	}
-	hash := Hash(secret)
 	id := principal.NewID()
 	ttl := sp.life.ttl.Seconds()
 	if sp.life.nonExpiring {
@@ -586,17 +597,26 @@ func (s *Service) insertTx(ctx context.Context, tx meta.Tx, sp insertSpec) (Crea
 	if err != nil {
 		return Created{}, err
 	}
+	if r.Type == TypeOLK {
+		if err := releaseKey(ctx, qs, hash); err != nil {
+			return Created{}, err
+		}
+	}
 	row, err := qs.IdentityInsertToken(ctx, q.IdentityInsertTokenParams{
-		ID: id, Type: string(r.Type), SecretSha256: hash[:], Hint: Hint(secret), PrincipalID: r.OwnerID,
+		ID: id, Type: string(r.Type), SecretSha256: hash[:], Hint: hint, PrincipalID: r.OwnerID, PublicKey: publicKey,
 		Description: r.Description, Scope: string(sp.scope.Marshal()), SelfRotatable: r.SelfRotatable,
 		CreatedBy: r.Caller.Actor.ID, CreatedVia: sp.via, TtlSecs: ttl, CapMicros: capAt, RotatedFrom: sp.rotatedFrom, DerivedFrom: sp.derivedFrom,
 		TechnicalTokenID: r.TechnicalTokenID, IssuerID: issuer.ID, IssuerWasExternal: issuer.WasExternal,
 	})
 	if err != nil {
+		if r.Type == TypeOLK && postgres.IsState(err, "23505") {
+			// A concurrent registration of the same key committed first (R-AUTH-049).
+			return Created{}, keyTaken()
+		}
 		return Created{}, err
 	}
 	rec := Record{
-		ID: id, Type: r.Type, Hint: Hint(secret), Owner: owner, Description: r.Description, Scope: sp.scope,
+		ID: id, Type: r.Type, Hint: hint, Owner: owner, PublicKey: publicKey, Description: r.Description, Scope: sp.scope,
 		SelfRotatable: r.SelfRotatable, CreatedAt: row.CreatedAt.Time, CreatedBy: r.Caller.Actor.ID, CreatedVia: sp.via,
 		RotatedFrom: sp.rotatedFrom, DerivedFrom: sp.derivedFrom, State: "active", TechnicalTokenID: r.TechnicalTokenID,
 	}
@@ -645,6 +665,42 @@ func (s *Service) insertTx(ctx context.Context, tx meta.Tx, sp insertSpec) (Crea
 		return Created{}, err
 	}
 	return Created{Record: rec, Secret: secret}, nil
+}
+
+// credential is the secret of the new row and what is stored of it: a generated token for every type but an Ollama key, whose row
+// holds the hash, the fingerprint and the line of the server's public key and which has no secret (R-AUTH-049).
+func (sp insertSpec) credential() (secret string, hash [32]byte, hint, publicKey string, err error) {
+	if k := sp.req.Key; sp.req.Type == TypeOLK && k != nil {
+		return "", k.Hash, k.Fingerprint, k.Line, nil
+	}
+	secret, err = Generate(sp.req.Type)
+	if err != nil {
+		return "", hash, "", "", err
+	}
+	return secret, Hash(secret), Hint(secret), "", nil
+}
+
+// keyTaken is the 409 of an Ollama key that is active already; it names nobody, the caller included (R-AUTH-049).
+func keyTaken() error {
+	return errs.E(errs.Conflict, errs.CodeConflict, "This key is registered already: a server's key belongs to one user at a time.")
+}
+
+// releaseKey frees the hash of an Ollama key for its registration (R-AUTH-049): an active row that holds it refuses the key with 409,
+// whoever owns it; an expired or revoked one is deleted in the same transaction, since the hash is unique.
+func releaseKey(ctx context.Context, qs *q.Queries, hash [32]byte) error {
+	rows, err := qs.IdentityKeyHolder(ctx, hash[:])
+	if err != nil {
+		return err
+	}
+	for _, h := range rows {
+		if h.Active {
+			return keyTaken()
+		}
+		if _, err := qs.IdentityDeleteReplacedKey(ctx, h.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // lockOwner locks the owner's principal row and checks it can hold a token of
@@ -761,7 +817,7 @@ func getOn(ctx context.Context, qs *q.Queries, id string) (Record, bool, error) 
 	rec := recordFrom(r.ID, r.Type, r.Hint, r.OwnerID, r.OwnerKind, r.OwnerName, r.Description, r.Scope, r.SelfRotatable,
 		r.CreatedAt.Time, r.CreatedBy, r.CreatedVia, r.ExpiresAt.Time, r.RevokedAt.Time, r.ExpiresAt.Valid, r.RevokedAt.Valid,
 		r.RevokedBy, r.RevocationReason, r.RotatedFrom, r.DerivedFrom, r.LastUsedAt.Time, r.LastUsedAt.Valid, r.LastUsedAddr, r.Expired, r.CiContext)
-	rec.TechnicalTokenID, rec.TechnicalTokenName = r.TechnicalTokenID, r.TechnicalTokenName
+	rec.TechnicalTokenID, rec.TechnicalTokenName, rec.PublicKey = r.TechnicalTokenID, r.TechnicalTokenName, r.PublicKey
 	return rec, true, nil
 }
 
@@ -819,7 +875,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) ([]Record, error) {
 			rec := recordFrom(r.ID, r.Type, r.Hint, r.OwnerID, r.OwnerKind, r.OwnerName, r.Description, r.Scope, r.SelfRotatable,
 				r.CreatedAt.Time, r.CreatedBy, r.CreatedVia, r.ExpiresAt.Time, r.RevokedAt.Time, r.ExpiresAt.Valid, r.RevokedAt.Valid,
 				r.RevokedBy, r.RevocationReason, r.RotatedFrom, r.DerivedFrom, r.LastUsedAt.Time, r.LastUsedAt.Valid, r.LastUsedAddr, r.Expired, r.CiContext)
-			rec.TechnicalTokenID, rec.TechnicalTokenName = r.TechnicalTokenID, r.TechnicalTokenName
+			rec.TechnicalTokenID, rec.TechnicalTokenName, rec.PublicKey = r.TechnicalTokenID, r.TechnicalTokenName, r.PublicKey
 			out = append(out, rec)
 		}
 		return nil

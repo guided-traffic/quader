@@ -90,6 +90,9 @@ func (s *Service) prepareRotate(ctx context.Context, r RotateRequest, old Record
 		return insertSpec{}, principal.NotFound("The token")
 	case old.Type == TypeCIT:
 		return insertSpec{}, forbidden(errs.CodeCITokenRestricted, "A CI token cannot be rotated.")
+	case old.Type == TypeOLK:
+		// The key is the server's: Quader makes no new one (Q-AUTH-683). A new server key is registered as a key of its own.
+		return insertSpec{}, forbidden(errs.CodeForbidden, "An Ollama key has no secret to rotate; register the server's new key instead.")
 	case old.Type == TypeSAT && old.CreatedVia == ViaConfiguration:
 		return insertSpec{}, errSCIMDeclared() // the values file rules the SCIM connector's declared token (Q-AUTH-661)
 	case r.Self && !old.SelfRotatable:

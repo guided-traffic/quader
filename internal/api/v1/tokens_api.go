@@ -388,7 +388,7 @@ func (s *Server) ListTokens(w http.ResponseWriter, r *http.Request, _ gen.ListTo
 	p := httpcaller.PrincipalFrom(ctx)
 	lq, err := ParseList(r, ListSpec{Filters: []string{"owner", "type", "state", "expiresBefore", "expiresAfter", "lastUsedBefore"}}, s.o.API.Config)
 	if err == nil {
-		err = firstErr(oneOf("type", lq.First("type"), "pat", "sat", "cit"), oneOf("state", lq.First("state"), "active", "expired", "revoked", "all"))
+		err = firstErr(oneOf("type", lq.First("type"), "pat", "sat", "cit", "olk"), oneOf("state", lq.First("state"), "active", "expired", "revoked", "all"))
 	}
 	f := token.ListFilter{Type: token.Type(lq.First("type")), State: lq.First("state"), Limit: lq.FetchLimit()}
 	for name, dst := range map[string]*time.Time{"expiresBefore": &f.ExpiresBefore, "expiresAfter": &f.ExpiresAfter, "lastUsedBefore": &f.LastUsedBefore} {

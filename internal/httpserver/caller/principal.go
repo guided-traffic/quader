@@ -81,6 +81,9 @@ const (
 	// MethodGrant is the download grant in a URL's query (endpoints.md R-EP-021): TokenID, TokenType, ExpiresAt and Scope are those
 	// of the token it names. A request authenticated by a grant is handed no new grant.
 	MethodGrant AuthMethod = "grant"
+	// MethodOllamaKey is Ollama's signed token request of the registry's token service (R-AUTH-050): TokenID, TokenType (olk),
+	// ExpiresAt and Scope are those of the Ollama key the signature verified with.
+	MethodOllamaKey AuthMethod = "ollama_key"
 )
 
 // TokenType is the type of a quader token, from its prefix (R-AUTH-022).
@@ -92,6 +95,7 @@ const (
 	TokenSAT TokenType = "sat" // qdr_sat_, service-account token
 	TokenCIT TokenType = "cit" // qdr_cit_, CI token
 	TokenLNK TokenType = "lnk" // qdr_lnk_, a link to one stored file (R-STOR-112)
+	TokenOLK TokenType = "olk" // an Ollama key, a server's public key without a secret or a prefix (R-AUTH-049)
 )
 
 // GroupRef names a group the caller belongs to.

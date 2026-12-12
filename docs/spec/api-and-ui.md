@@ -362,7 +362,7 @@ operations that require it when called with a session; the OpenAPI document mark
 
 | Operation family | Operations |
 |---|---|
-| Tokens | Creating and rotating personal and service-account tokens (R-API-032); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`); issuing the SCIM connector's token ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039, `issueScimToken`) |
+| Tokens | Creating and rotating personal and service-account tokens (R-API-032); registering an Ollama key ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-049, `createOllamaKey`); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`); issuing the SCIM connector's token ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039, `issueScimToken`) |
 | Command-line login | Approving or denying an `npm login` or a device-code login (`approveCliLogin`, `denyCliLogin`; R-AUTH-034, R-AUTH-036) |
 | Permissions | Creating, replacing and deleting permission policies; binding and unbinding system roles (R-API-033) |
 | Identities | Adding and removing members of a group or groups of a user (`patchGroupMembers`, `patchUserGroups`); changing a user (pending links, `external`) or a group (rename, return to synchronization, `membersExternal`); enabling a user or a service account of any tier; changing the actions of a repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-018, R-AUTH-020, R-AUTH-044, R-AUTH-046) |

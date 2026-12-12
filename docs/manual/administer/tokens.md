@@ -98,7 +98,7 @@ Each endpoint decides which credentials it accepts, under `server.endpoints.<nam
 
 | Key | Endpoint `default` | Further endpoints |
 |---|---|---|
-| `token_types` | `[pat, sat, cit, lnk]`; `lnk` is a link to a file, read from its address only | `[sat]` |
+| `token_types` | `[pat, sat, cit, lnk, olk]`; `lnk` is a link to a file, read from its address only; `olk` an Ollama server's key, read from its signed token request only | `[sat]` |
 | `bound_tokens_only` | `false` | `true` |
 | `anonymous` | `true`, the ceiling of **Public** | `false` |
 
