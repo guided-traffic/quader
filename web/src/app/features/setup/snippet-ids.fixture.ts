@@ -154,6 +154,25 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'ollama.install',
     'ollama.publish',
   ],
+  'pypi:pip': [
+    'pip.configure.netrc',
+    'pip.configure.pipconf',
+    'pip.install',
+    'pip.publish.pypirc',
+    'pip.publish.twine',
+  ],
+  'pypi:poetry': [
+    'poetry.configure.source',
+    'poetry.install',
+    'poetry.publish',
+  ],
+  'pypi:uv': [
+    'uv.configure.pyproject',
+    'uv.configure.pyproject-read',
+    'uv.configure.token-env',
+    'uv.install',
+    'uv.publish',
+  ],
   'terraform:terraform': [
     'terraform.configure.mirror',
     'terraform.configure.terraformrc',

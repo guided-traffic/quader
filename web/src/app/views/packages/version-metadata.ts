@@ -202,6 +202,42 @@ export function ansibleDependencies(m: Record<string, unknown>): DependencyGroup
   return entries.length > 0 ? [{ label: null, entries, text: null }] : [];
 }
 
+/**
+ * The dependencies of a PyPI version (formats/pypi.md R-PYPI-021): its `Requires-Dist` as written, the name before its extras, version
+ * specifiers and markers, which follow it as text; the name links by PEP 503's normal form, the package's key.
+ */
+export function pypiDependencies(m: Record<string, unknown>): DependencyGroup[] {
+  const entries = strings(m['dependencies']).flatMap((req): DependencyEntry[] => {
+    const name = /^\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)/.exec(req)?.[1];
+    if (name === undefined) return [];
+    const key = name.toLowerCase().replace(/[-_.]+/g, '-');
+    return [{ alternatives: [{ name: key, written: name, qualifiers: req.trim().slice(name.length).trim() }], mark: null }];
+  });
+  return entries.length > 0 ? [{ label: null, entries, text: null }] : [];
+}
+
+/** The facts of a PyPI version (R-PYPI-021): the Python it requires, its author and maintainer, the extras it provides. */
+export function pypiFacts(m: Record<string, unknown>): [string, string][] {
+  const entries: [string, string][] = [
+    [$localize`:@@pkg.meta.pypi-requires-python:Requires Python`, text(m['requiresPython'])],
+    [$localize`:@@pkg.meta.pypi-author:Author`, text(m['author'])],
+    [$localize`:@@pkg.meta.deb-maintainer:Maintainer`, text(m['maintainer'])],
+    [$localize`:@@pkg.meta.pypi-extras:Extras`, strings(m['extras']).join(', ')],
+  ];
+  return entries.filter((e) => e[1] !== '');
+}
+
+/** The project links of a PyPI version (R-PYPI-021): `Home-page` and each `Project-URL` by its label; a URL not http or https stays text. */
+export function pypiLinks(m: Record<string, unknown>): MetadataLink[] {
+  const list = Array.isArray(m['projectUrls']) ? (m['projectUrls'] as unknown[]) : [];
+  return list.flatMap((l): MetadataLink[] => {
+    if (typeof l !== 'object' || l === null) return [];
+    const r = l as Record<string, unknown>;
+    const url = text(r['url']);
+    return url === '' ? [] : [{ label: text(r['label']) || url, text: url, href: safeHttpUrl(url) }];
+  });
+}
+
 /** The plain members of a NuGet version (Q-NUGET-48): text, a name list or a version, shown as given. */
 export function nugetFacts(m: Record<string, unknown>): [string, string][] {
   const entries: [string, string][] = [

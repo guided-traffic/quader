@@ -83,7 +83,7 @@ function versionOf(v: FixtureVersion): PackageVersion & { readme: null } {
     repositories: [{ key: REPO, class: 'local', publishedAt: iso(v.days), available: true, badge: false }],
     files: removed
       ? []
-      : [{ path, sizeBytes: 63_018_446, sha256: 'd'.repeat(64), downloadUrl: `https://quader.example.com/files/${REPO}/${path}`, contentUrl: `${CONTENT}/${path}` }],
+      : [{ path, sizeBytes: 63_018_446, storedAt: iso(v.days), sha256: 'd'.repeat(64), downloadUrl: `https://quader.example.com/files/${REPO}/${path}`, contentUrl: `${CONTENT}/${path}` }],
     readme: null,
   };
 }

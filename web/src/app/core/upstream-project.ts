@@ -144,6 +144,7 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   huggingface: 'Hugging Face',
   ollama: 'Ollama',
   'huggingface-gguf': 'Hugging Face GGUF',
+  pypi: 'PyPI',
 };
 
 /**

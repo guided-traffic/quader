@@ -106,6 +106,31 @@ describe('The text field (R-UI-085)', () => {
 
 @Component({
   imports: [TextField],
+  template: `<div style="inline-size: 20rem"><quader-text-field width="full" label="Reason" type="textarea" [prose]="true" [(value)]="value" /></div>`,
+})
+class ProseHost {
+  readonly value = signal('');
+}
+
+describe('A text field of prose (R-UI-215)', () => {
+  it('R-UI-215 a reason keeps its least rows and sets its height to its text: a line break alone does not size it', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [ProseHost] }).compileComponents();
+    const fixture = TestBed.createComponent(ProseHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const area = (fixture.nativeElement as HTMLElement).querySelector('textarea')!;
+    fixture.componentInstance.value.set('one\ntwo\nthree\nfour\nfive');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // The rows stay the least; the height is set from the text (the wrapped lines in a browser: `make ui-states`, the yank's dialog).
+    expect(area.rows).toBe(3);
+    expect(area.style.blockSize).toMatch(/px$/);
+  });
+});
+
+@Component({
+  imports: [TextField],
   template: `<quader-text-field
     width="full"
     label="Exempt addresses"

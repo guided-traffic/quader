@@ -406,7 +406,25 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
-  it('R-CUR-018 the package state is said once: opened in a row only the rule the row does not name, looked up by name the badge too', async () => {
+  it('R-PYPI-021 a version the upstream yanked carries the mark Yanked of every list, not a word of its own', async () => {
+    const { root, fixture } = await open({
+      manage: true,
+      url: '/projects/web/repositories/npmjs/upstream?q=gitlab',
+      fake: (c) => {
+        c.hits = SEARCH_HITS;
+        c.packages['gitlab-ai-provider'] = upstreamPackage({
+          name: 'gitlab-ai-provider',
+          versions: [upstreamVersion({ version: '1.4.0', flags: ['yanked'] }), upstreamVersion({ version: '1.3.9' })],
+        });
+      },
+    });
+    hitRow(root, 'gitlab-ai-provider').querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await settle(fixture);
+    expect(text(versionRow(root, '1.4.0').querySelector('[data-testid="yanked-mark"]')!)).toContain('Yanked');
+    expect(versionRow(root, '1.3.9').querySelector('[data-testid="yanked-mark"]')).toBeNull();
+  });
+
+  it('R-CUR-018 the package state is said once:opened in a row only the rule the row does not name, looked up by name the badge too', async () => {
     const allowed = { delivered: true, decidedBy: { kind: 'section' as const, subject: '@gitlab/*', effect: 'allow' as const } };
     const { root, fixture } = await open({
       manage: true,

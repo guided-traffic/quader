@@ -114,5 +114,7 @@ export function upstreamTestHintText(code: UpstreamTestHintCode): string {
       return $localize`:@@upstream.test.hint.npm-registry:The address answered with a web page, not as an npm registry. The registry of npmjs.com is https://registry.npmjs.org/, not its website.`;
     case 'oci_registry_expected':
       return $localize`:@@upstream.test.hint.oci-registry:The address answered with a web page, not as an OCI registry. A registry's address is the host of its API, such as https://registry-1.docker.io/ for Docker Hub.`;
+    case 'pypi_simple_index_expected':
+      return $localize`:@@upstream.test.hint.pypi-simple-index:The address answered, but not with a simple index. An index's address usually ends in /simple/, such as https://pypi.org/simple/.`;
   }
 }

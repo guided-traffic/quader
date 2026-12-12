@@ -64,6 +64,7 @@ import { AnsibleUploadData, AnsibleUploadDialog } from './ansible-upload-dialog'
 import { NpmUploadData, NpmUploadDialog } from './npm-upload-dialog';
 import { NuGetUploadData, NuGetUploadDialog } from './nuget-upload-dialog';
 import { DebUploadData, DebUploadDialog } from './deb-upload-dialog';
+import { PypiUploadData, PypiUploadDialog } from './pypi-upload-dialog';
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
@@ -71,7 +72,7 @@ import { withoutPackageNames } from '../upstream-model';
 const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /** The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006). */
-const UPLOAD_FORMATS: ReadonlySet<string> = new Set(['ansible', 'nuget', 'npm', 'deb']);
+const UPLOAD_FORMATS: ReadonlySet<string> = new Set(['ansible', 'nuget', 'npm', 'deb', 'pypi']);
 
 /** A delete of a folder with more items than this asks for the folder name (R-UI-011). */
 export const TYPE_TO_CONFIRM_ABOVE = 100;
@@ -501,9 +502,9 @@ export class RepositoryContent {
   });
 
   /**
-   * **Upload collection** in the toolbar of the collections (R-ANS-061, Q-UI-1320), and **Upload package** in a NuGet, npm or Debian
-   * repository's (R-NUGET-006, Q-UI-1364; R-NPM-036, Q-UI-1879; R-DEB-006, Q-DEB-152), where a generic repository's folder has **Upload
-   * files**: a repository of the four that takes a publish, local or virtual (the decision point refuses the deploy of a virtual one without
+   * **Upload collection** in the toolbar of the collections (R-ANS-061, Q-UI-1320), and **Upload package** in a NuGet, npm, Debian or PyPI
+   * repository's (R-NUGET-006, Q-UI-1364; R-NPM-036, Q-UI-1879; R-DEB-006, Q-DEB-152; R-PYPI-011), where a generic repository's folder has
+   * **Upload files**: a repository of the five that takes a publish, local or virtual (the decision point refuses the deploy of a virtual one without
    * a deployment target), for a caller who may deploy there; none in a disabled repository or a system one.
    */
   protected readonly collectionUpload = computed(() => {
@@ -518,7 +519,8 @@ export class RepositoryContent {
 
   /**
    * Opens the format's upload for this repository: Upload collection (R-ANS-061), NuGet's Upload package (R-NUGET-006, Q-UI-1364) or
-   * npm's (R-NPM-036, Q-UI-1879) or Debian's (R-DEB-006, Q-DEB-152); a package published there reads the list again (R-UI-213).
+   * npm's (R-NPM-036, Q-UI-1879), Debian's (R-DEB-006, Q-DEB-152) or PyPI's (R-PYPI-011); a package published there reads the list again
+   * (R-UI-213).
    */
   protected async uploadCollection(): Promise<void> {
     const size = { width: '40rem', maxWidth: '95vw' };
@@ -530,7 +532,9 @@ export class RepositoryContent {
           ? this.dialog.open<NpmUploadDialog, NpmUploadData, boolean>(NpmUploadDialog, { data: { repository: this.ref() }, ...size }).closed
           : format === 'deb'
             ? this.dialog.open<DebUploadDialog, DebUploadData, boolean>(DebUploadDialog, { data: { repository: this.ref() }, ...size }).closed
-            : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
+            : format === 'pypi'
+              ? this.dialog.open<PypiUploadDialog, PypiUploadData, boolean>(PypiUploadDialog, { data: { repository: this.ref() }, ...size }).closed
+              : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
     if (await firstValueFrom(closed)) this.revision.update((n) => n + 1);
   }
 

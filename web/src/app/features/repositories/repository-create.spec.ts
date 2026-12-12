@@ -11,6 +11,7 @@ import {
   NUGET_FORMAT,
   OCI_FORMAT,
   PACKAGE_FORMAT,
+  PYPI_FORMAT,
   sampleRepositoryDefaults,
   sampleUpstreamTestResult,
 } from '../../api/testing/fakes-catalog';
@@ -352,6 +353,17 @@ describe('The creation form of a repository', () => {
     expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['npm public registry', 'true']]);
     await create(r);
     expect(created(r.fake, 'npm-remote').remote).toBeUndefined();
+  });
+
+  it('R-PYPI-021 a PyPI repository is titled after its format, and its remote offers PyPI in the field from the format list', async () => {
+    const r = await openForm('pypi', { formats: [GENERIC_FORMAT, PYPI_FORMAT] });
+    stayOnPage();
+    expect(text($(r, 'h1'))).toBe('New PyPI repository');
+    await chooseClass(r, 'remote');
+    const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
+    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['PyPI', 'true']]);
+    expect($(r, '#f-remote-url').value).toBe('https://pypi.org/simple/');
+    await expectAccessible(r.root);
   });
 
   it('R-GENERIC-031 a generic remote offers GitHub releases in the field, and a create that changes nothing sends no remote member', async () => {

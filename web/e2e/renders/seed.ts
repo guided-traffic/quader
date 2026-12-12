@@ -20,6 +20,7 @@ import {
 import { edge, root, stateDir } from './paths';
 import { hubUrl, model, seedModels } from './models';
 import { ollamaRepos, seedOllama } from './ollama';
+import { pypiRepos, seedPypi } from './pypi';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 
 /**
@@ -39,7 +40,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -271,6 +272,10 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: ollamaRepos.local, format: 'ollama', class: 'local', description: 'Language models of the platform team.' },
   // A remote of the Ollama library (formats/ollama.md R-OLL-011): it fetches nothing in the profile; its page shows its own key.
   { project: otherProject, key: ollamaRepos.remote, format: 'ollama', class: 'remote', description: 'Models of the Ollama library, cached.', url: 'https://registry.ollama.ai/', downloadOnProbe: false },
+  // The Python packages of the platform team (formats/pypi.md R-PYPI-021, pypi.ts), and a remote of them that fetched one sdist: its
+  // version's page reads the README from the PKG-INFO the remote stored (R-PYPI-013).
+  { project: otherProject, key: pypiRepos.local, format: 'pypi', class: 'local', description: 'Python packages of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: mainProject, key: pypiRepos.cache, format: 'pypi', class: 'remote', description: 'The packages of pypi-local, cached.', url: `${edge}/api/pypi/${otherProject}/${pypiRepos.local}/simple/`, downloadOnProbe: false },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
@@ -891,6 +896,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedRemoteImages(ctx, edge, token);
   await seedModels(ctx, otherProject, token);
   await seedOllama(ctx, otherProject, token);
+  await seedPypi(ctx, otherProject, mainProject, token);
 }
 
 /**

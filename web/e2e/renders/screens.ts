@@ -103,6 +103,7 @@ import {
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
+import { pypiProject, pypiRepos } from './pypi';
 import {
   capacityConnections,
   capacityGuard,
@@ -2583,6 +2584,11 @@ const terraformCreate: Screen[] = [
   // Face's Ollama view beside it.
   { id: 'new-ollama-local', path: `/ui/projects/${mainProject}/repositories/new/ollama`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-ollama-remote', path: `/ui/projects/${mainProject}/repositories/new/ollama`, kinds: ['power'], walk: ollamaRemoteForm(chooseProject), de: true },
+  // A PyPI repository (formats/pypi.md R-PYPI-021): a local one asks nothing else; a remote offers PyPI and says what the site's
+  // address is; a virtual one its members (R-PYPI-017).
+  { id: 'new-pypi-local', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-pypi-remote', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: pypiRemoteForm, de: true },
+  { id: 'new-pypi-virtual', path: `/ui/projects/${mainProject}/repositories/new/pypi`, kinds: ['power'], walk: createForm('Virtual') },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -2637,6 +2643,37 @@ async function* upstreamHint(page: Page): AsyncGenerator<string> {
       code: 'ansible_api_root_expected',
       message:
         'https://galaxy.ansible.com/ answered, but not with the API root of a Galaxy server (a JSON object with available_versions); the API root of a Galaxy server usually ends in /api/.',
+    },
+  });
+  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
+  yield 'test-hint';
+  await page.unroute('**/upstream-tests');
+}
+
+/**
+ * A new PyPI remote (formats/pypi.md R-PYPI-014, R-PYPI-021): PyPI pressed with https://pypi.org/simple/ in the field; then the site's
+ * address typed, whose test answers `answered` with the format's hint (answered by the route, so pypi.org is not contacted).
+ */
+async function* pypiRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://pypi.org/simple/');
+  yield 'presets';
+  await page.locator('#f-remote-url').fill('https://pypi.org/');
+  const body = testAnswer({
+    verdict: 'answered',
+    probeUrl: 'https://pypi.org/',
+    credential: 'none',
+    httpStatus: 200,
+    authenticated: true,
+    durationMs: 96,
+    tls: { peerSubject: 'CN=pypi.org', notAfter: '2027-04-02T00:00:00Z' },
+    hint: {
+      code: 'pypi_simple_index_expected',
+      message: 'https://pypi.org/ answered, but not with a simple index; index URLs usually end in /simple/ (try https://pypi.org/simple/).',
     },
   });
   await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
@@ -4762,6 +4799,13 @@ export const screens: readonly Screen[] = [
   // A model an Ollama remote fetched (cached.ts): its tag is a version with the page of a pushed model, its time the fetch's.
   { id: 'package-ollama-remote-versions', path: pkg(O, ollamaCached), kinds: ['plain'], tables: versionList },
   { id: 'package-version-ollama-remote', path: ver(O, ollamaCached, ollamaCached.tag), kinds: ['plain'], de: true },
+  // A PyPI version (formats/pypi.md R-PYPI-021, pypi.ts): its files in words, its facts and dependencies, its README of reStructuredText
+  // as written; the version a remote stored from its sdist alone; the yanked version among the versions.
+  { id: 'package-version-pypi-files', path: `${ver(O, pypiProject, pypiProject.version)}?tab=files`, kinds: ['plain'], de: true },
+  { id: 'package-version-pypi-details', path: `${ver(O, pypiProject, pypiProject.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-pypi-readme', path: `${ver(O, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
+  { id: 'package-version-pypi-cached-readme', path: `${ver(P, pypiProject, pypiProject.version)}?tab=readme`, kinds: ['plain'] },
+  { id: 'package-pypi-versions', path: pkg(O, pypiProject), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
@@ -5246,6 +5290,8 @@ export const screens: readonly Screen[] = [
   // A Hugging Face remote: the endpoint and the token in the environment of hf, huggingface_hub and llama.cpp (formats/huggingface.md R-HF-013).
   { id: 'setup-huggingface', path: `${O}/repositories/${hfModel.key}/setup`, kinds: ['power'], de: true },
   // An Ollama repository bound to no host: the value an administrator adds; then as a bound host answers, with its guide (R-OLL-019).
+  { id: 'setup-pypi-local', path: `${O}/repositories/${pypiRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-pypi-remote', path: `${P}/repositories/${pypiRepos.cache}/setup`, kinds: ['power'] },
   { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
   { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).

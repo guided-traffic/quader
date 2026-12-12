@@ -83,6 +83,7 @@ export interface DeprecationDialogData {
         type="textarea"
         width="full"
         name="message"
+        [prose]="true"
         [label]="messageLabel"
         [hint]="messageHint"
         [required]="npm"

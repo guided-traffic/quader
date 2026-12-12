@@ -25,7 +25,8 @@ export interface ClientChoice {
  * offers curl, wget and PowerShell's Invoke-WebRequest, the clients a file is downloaded and uploaded with (R-GENERIC-017). Terraform
  * offers Terraform and OpenTofu (formats/terraform.md R-TF-001). Hugging Face offers hf with the Python library huggingface_hub it is
  * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013). Ollama offers its own CLI, which pulls
- * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001).
+ * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001). PyPI offers pip with Twine, uv and Poetry
+ * (formats/pypi.md R-PYPI-020).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -65,8 +66,12 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'llama.cpp', label: 'llama.cpp', tab: 'llama.cpp' },
   ],
   ollama: [{ id: 'ollama', label: 'Ollama', tab: 'Ollama' }],
-  // The server names no client of PyPI yet: pip, uv, Poetry and Twine come with their setup (formats/pypi.md R-PYPI-020).
-  pypi: [],
+  // pip installs and Twine publishes, so the two are one client; uv and Poetry each do both (formats/pypi.md R-PYPI-020, Q-PYPI-35).
+  pypi: [
+    { id: 'pip', label: $localize`:@@setup.client.pip:pip and Twine`, tab: 'pip' },
+    { id: 'uv', label: 'uv', tab: 'uv' },
+    { id: 'poetry', label: 'Poetry', tab: 'Poetry' },
+  ],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -234,7 +239,35 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'ansible-galaxy.install.role':
     case 'hf.install':
     case 'llama.cpp.install':
+    case 'pip.install':
+    case 'uv.install':
+    case 'poetry.install':
       return text(null);
+    // PyPI (formats/pypi.md R-PYPI-020, Q-PYPI-20): the index in each client's file, the token in its store, never in the file.
+    case 'pip.configure.pipconf':
+      return text($localize`:@@setup.caption.pip-conf:Save as \`pip.conf\` in pip's configuration folder; the guide below names it for each system.`);
+    case 'pip.configure.netrc':
+      return text($localize`:@@setup.caption.pip-netrc:pip reads the token of this host from \`~/.netrc\`. The command appends the line, which only you can read.`, null, true);
+    case 'pip.publish.pypirc':
+      return text($localize`:@@setup.caption.pypirc:Save as \`~/.pypirc\`: Twine then knows this repository as \`quader\`.`);
+    case 'pip.publish.twine':
+      return text($localize`:@@setup.caption.twine:Uploads the files \`python -m build\` wrote, with the token from the variable.`);
+    case 'uv.configure.pyproject':
+      return text($localize`:@@setup.caption.uv-pyproject:Add to your project's \`pyproject.toml\`: uv installs from this index and publishes to this repository.`);
+    case 'uv.configure.pyproject-read':
+      return text($localize`:@@setup.caption.uv-pyproject-read:Add to your project's \`pyproject.toml\`: uv installs from this index.`);
+    case 'uv.configure.token-env':
+      return text($localize`:@@setup.caption.uv-token-env:uv reads the token of the index \`quader\` from these variables; put them in your shell's profile.`, null, true);
+    case 'uv.publish':
+      return text($localize`:@@setup.caption.uv-publish:Uploads what \`uv build\` wrote, with the token from the variable.`);
+    case 'poetry.configure.source':
+      return text(
+        reader.anonymous
+          ? $localize`:@@setup.caption.poetry-source-anonymous:Run in your project: Poetry installs from this index first.`
+          : $localize`:@@setup.caption.poetry-source:Run in your project. The second command asks for the token and stores it in your keyring or Poetry's auth.toml.`,
+      );
+    case 'poetry.publish':
+      return text($localize`:@@setup.caption.poetry-publish:Uploads what \`poetry build\` wrote, with the token Poetry keeps for \`quader\`.`);
     // Ollama has no registry setting and no token: a model's name starts with the bound host, and the server's key signs in
     // (formats/ollama.md R-OLL-019). The key matters to a signed-in reader only; the proxy to a host at a private address (H-3110).
     case 'ollama.configure.key':

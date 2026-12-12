@@ -281,3 +281,9 @@ tr.expansion td {
 .part-path {
   overflow-wrap: anywhere;
 }
+
+// A wheel's platform in words (R-PYPI-021): Inter's contextual forms would draw the x of "macOS 10.9 x86-64" as a
+// multiplication sign, so the words keep their letters.
+.pypi-platform {
+  font-feature-settings: var(--quader-font-features), 'calt' 0;
+}

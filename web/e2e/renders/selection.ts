@@ -33,8 +33,15 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
   ollama: ['new-ollama-remote', 'setup-ollama-local', 'repository-ollama-remote-details', 'package-ollama-versions', 'package-version-ollama', 'profile-ollama-keys'],
-  // No screen names PyPI yet: its setup and a version's Files come with its screens (formats/pypi.md R-PYPI-020, R-PYPI-021).
-  pypi: [],
+  pypi: [
+    'new-pypi-local',
+    'new-pypi-remote',
+    'setup-pypi-local',
+    'package-pypi-versions',
+    'package-version-pypi-files',
+    'package-version-pypi-details',
+    'package-version-pypi-readme',
+  ],
   terraform: [
     'new-terraform-local',
     'setup-terraform-local',

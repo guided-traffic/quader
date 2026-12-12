@@ -81,7 +81,7 @@ function sentences(): [string, string][] {
   );
   add(
     'connection test hint',
-    ['ansible_api_root_expected', 'nuget_service_index_expected', 'nuget_service_index_incomplete', 'npm_registry_expected', 'oci_registry_expected'],
+    ['ansible_api_root_expected', 'nuget_service_index_expected', 'nuget_service_index_incomplete', 'npm_registry_expected', 'oci_registry_expected', 'pypi_simple_index_expected'],
     (c) => upstreamTestHintText(c as never),
   );
   add('job error', ['job_failed', 'job_timeout', 'attempts_exhausted', 'cancelled', 'superseded'], (c) => jobErrorText(c as never));
@@ -160,7 +160,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(99);
+    expect(english.length).toBe(100);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');

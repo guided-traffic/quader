@@ -145,6 +145,7 @@ function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestS
       {
         path,
         sizeBytes: manifestSize,
+        storedAt: '2026-10-20T09:12:44.512Z',
         sha256: manifest.digest.replace('sha256:', ''),
         downloadUrl: `${BASE}/api/v1/projects/web/repositories/ollama-local/content/${path}`,
         contentUrl: `/api/v1/projects/web/repositories/ollama-local/content/${path}`,
@@ -254,6 +255,7 @@ function version(
       {
         path: file,
         sizeBytes: 48213,
+        storedAt: '2026-10-20T09:12:44.512Z',
         sha256: sha(0x5be0c1d2),
         downloadUrl: `${BASE}/api/npm/web/npm-local/${file}`,
         contentUrl: `/api/v1/projects/web/repositories/npm-local/content/${file}`,
@@ -319,6 +321,7 @@ function nugetVersion(v: string, over: Partial<FakeVersion> = {}): FakeVersion {
       {
         path: file,
         sizeBytes: 20480,
+        storedAt: '2026-10-20T09:12:44.512Z',
         sha256: sha(0x7ac3),
         downloadUrl: `${BASE}/api/nuget/web/nuget-local/v3/flatcontainer/${file}`,
         contentUrl: `/api/v1/projects/web/repositories/nuget-local/content/${file}`,
@@ -364,6 +367,7 @@ function ociVersion(tag: string, metadata: Record<string, unknown>, manifestSize
   const file = (path: string): PackageVersion['files'][number] => ({
     path,
     sizeBytes: manifestSize,
+    storedAt: '2026-10-20T09:12:44.512Z',
     sha256: hex,
     downloadUrl: `${BASE}/api/v1/projects/web/repositories/oci-local/content/${path}`,
     contentUrl: `/api/v1/projects/web/repositories/oci-local/content/${path}`,
@@ -480,6 +484,7 @@ function debVersion(v: string, metadata: Record<string, unknown>, over: Partial<
     return {
       path,
       sizeBytes: 56_132,
+      storedAt: '2026-10-20T09:12:44.512Z',
       sha256: sha(arch === 'amd64' ? 0x3d1 : 0x3d2),
       downloadUrl: `${BASE}/api/deb/web/deb-local/${path}`,
       contentUrl: `/api/v1/projects/web/repositories/deb-local/content/${path}`,
@@ -550,6 +555,7 @@ function modelVersion(
     .map((f) => ({
       path: prefix + f.path,
       sizeBytes: f.sizeBytes,
+      storedAt: '2026-10-20T09:12:44.512Z',
       sha256: sha(f.sizeBytes),
       downloadUrl: `${BASE}/api/huggingface/web/hf-remote/acme/tiny-llm/resolve/${commit}/${f.path}`,
       contentUrl: `/api/v1/projects/web/repositories/hf-remote/content/${prefix}${f.path}`,
@@ -720,6 +726,7 @@ function ansibleVersion(v: string, metadata: Record<string, unknown>, over: Part
       {
         path,
         sizeBytes: 20_480,
+        storedAt: '2026-10-20T09:12:44.512Z',
         sha256: sha(0x4a1),
         downloadUrl: `${BASE}/api/ansible/web/ansible-local/v3/artifacts/collections/acme-tools-${v}.tar.gz`,
         contentUrl: `/api/v1/projects/web/repositories/ansible-local/content/${path}`,
@@ -795,9 +802,71 @@ export function terraformProviderFixture(fake: FakePackagesApi): void {
     files: files.map((f) => ({
       path: `providers/acme/inventory/0.3.0/${f.file}`,
       sizeBytes: 1024,
+      storedAt: '2026-10-20T09:12:44.512Z',
       sha256: f.zh.slice(3),
       downloadUrl: `${BASE}/api/terraform/infra/terraform/providers/acme/inventory/0.3.0/${f.file}`,
       contentUrl: `/api/v1/projects/infra/repositories/terraform/content/providers/acme/inventory/0.3.0/${f.file}`,
+    })),
+    readme: null,
+  });
+}
+
+/** The PyPI project `acme-client` of a local PyPI repository (formats/pypi.md R-PYPI-021). */
+export const PYPI_PACKAGE: PackageSummary = {
+  id: 'pkg_01JBQ9PYPI01',
+  format: 'pypi',
+  name: 'acme-client',
+  description: 'A client of the Acme API.',
+  latestVersion: '2.1.0',
+  keywords: [],
+  repositories: ['web/pypi-local'],
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  versionCount: 1,
+  downloadCount: 0,
+};
+
+/**
+ * Adds {@link PYPI_PACKAGE} with `2.1.0` as the view adapter describes it (internal/formats/pypi/view.go): its Requires-Python, author,
+ * Requires-Dist and project links, and three wheels and an sdist.
+ */
+export function pypiFixture(fake: FakePackagesApi): void {
+  fake.packages.push(PYPI_PACKAGE);
+  const names = [
+    'acme_client-2.1.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl',
+    'acme_client-2.1.0-cp312-cp312-macosx_11_0_arm64.whl',
+    'acme_client-2.1.0-cp312-cp312-win_amd64.whl',
+    'acme_client-2.1.0.tar.gz',
+  ];
+  fake.versionList.push({
+    packageId: PYPI_PACKAGE.id,
+    format: 'pypi',
+    name: 'acme-client',
+    version: '2.1.0',
+    prerelease: false,
+    publishedAt: '2026-12-01T00:00:00.000Z',
+    licenses: ['MIT'],
+    keywords: [],
+    sizeBytes: 4 * 6_144,
+    sizePartial: false,
+    downloadCount: 0,
+    lastDownloadedAt: null,
+    hasReadme: false,
+    metadata: {
+      requiresPython: '>=3.9',
+      author: 'Acme Developers',
+      dependencies: ['requests>=2.31', 'PyYAML>=6.0; extra == "yaml"'],
+      extras: ['yaml'],
+      projectUrls: [{ label: 'Source', url: 'https://git.example.com/acme/client' }],
+    },
+    repositories: [{ key: 'web/pypi-local', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', available: true, badge: false }],
+    files: names.map((n, i) => ({
+      path: `packages/acme-client/${n}`,
+      sizeBytes: 6_144,
+      storedAt: '2026-12-01T00:00:00.000Z',
+      sha256: sha(0x9900 + i),
+      downloadUrl: `${BASE}/api/pypi/web/pypi-local/packages/acme-client/${n}`,
+      contentUrl: `/api/v1/projects/web/repositories/pypi-local/content/packages/acme-client/${n}`,
     })),
     readme: null,
   });
@@ -890,6 +959,7 @@ export function roleFixture(fake: FakePackagesApi, readme: 'available' | 'queued
       {
         path,
         sizeBytes: 6_144,
+        storedAt: '2026-10-20T09:12:44.512Z',
         sha256: sha(0x16),
         downloadUrl: `${BASE}/api/ansible/web/galaxy/v1/roles/archives/16/2.0.0.tar.gz`,
         contentUrl: `/api/v1/projects/web/repositories/galaxy/content/${path}`,

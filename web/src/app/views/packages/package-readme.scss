@@ -28,6 +28,16 @@ quader-package-readme {
 
     // Code sits on the table-head fill: a tint on the white page of the light scheme, a step up
     // from the page in the dark one.
+    // A README in a markup Quader does not render (reStructuredText, plain text, formats/pypi.md R-PYPI-021) is the text as written:
+    // its lines wrap in the page's width, without the frame of a code block.
+    &.readme-text pre {
+      overflow-x: visible;
+      white-space: pre-wrap;
+      padding: 0;
+      border: none;
+      background: none;
+    }
+
     pre {
       overflow-x: auto;
       padding: var(--quader-space-3);

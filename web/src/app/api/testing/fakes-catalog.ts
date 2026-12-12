@@ -595,6 +595,31 @@ export const HUGGINGFACE_FORMAT: FormatDescriptor = {
   signatureKinds: [],
 };
 
+/** PyPI's one well-known upstream (formats/pypi.md R-PYPI-021): the Simple API of pypi.org, its files on files.pythonhosted.org. */
+export const PYPI_PRESETS: readonly UpstreamPreset[] = [
+  { id: 'pypi', displayName: 'PyPI', url: 'https://pypi.org/simple/', extraHosts: [{ pattern: 'files.pythonhosted.org', sendCredentials: false }], default: true },
+];
+
+/** PyPI as the catalog lists it: the three classes, pip with Twine, uv and Poetry, the yank (R-PYPI-001, R-PYPI-012, R-PYPI-020). */
+export const PYPI_FORMAT: FormatDescriptor = {
+  ...PACKAGE_FORMAT,
+  name: 'pypi',
+  displayName: 'PyPI',
+  namespaces: null,
+  clients: [
+    { id: 'pip', displayName: 'pip and Twine' },
+    { id: 'uv', displayName: 'uv' },
+    { id: 'poetry', displayName: 'Poetry' },
+  ],
+  protocolBasePath: '/api/pypi/{project}/{key}/',
+  upstreamPresets: [...PYPI_PRESETS],
+  yanks: true,
+  mirror: false,
+  settingsSchema: null,
+  wiki: false,
+  signatureKinds: [],
+};
+
 /** A repository of the fake: the project is writable so that a test can move one. */
 export type FakeRepository = { -readonly [K in keyof Repository]: Repository[K] };
 

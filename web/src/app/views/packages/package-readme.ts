@@ -73,7 +73,7 @@ export function headingSlug(heading: string, seen: Map<string, number>): string 
           {{ r.externalImagesBlocked }}&nbsp;external images are shown as links.
         </p>
       }
-      <div class="readme" translate="no" [innerHTML]="r.html"></div>
+      <div class="readme" [class.readme-text]="r.contentType === 'text/plain'" translate="no" [innerHTML]="r.html"></div>
     }
   `,
   styleUrl: './package-readme.scss',

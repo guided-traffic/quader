@@ -63,6 +63,7 @@ import { provideBackupFakes } from './fakes-backups';
 // >>> F0 ansible
 import { provideAnsibleFakes } from './fakes-ansible';
 import { provideNpmFakes } from './fakes-npm';
+import { providePypiFakes } from './fakes-pypi';
 import { provideNuGetFakes } from './fakes-nuget';
 // <<< F0 ansible
 // >>> T17 deb
@@ -646,6 +647,7 @@ export function provideFakeApis(): Provider[] {
     ...provideAnsibleFakes(),
     ...provideNuGetFakes(),
     ...provideNpmFakes(),
+    ...providePypiFakes(),
     // <<< F0 ansible
     // >>> T17 deb
     ...provideDebFakes(),

@@ -507,6 +507,55 @@
                 @if (mf.count > mf.rows.length) {
                   <p class="secondary-inline model-files-more" i18n="@@pkg.file.model-more">{mf.count, plural, =1 {The only file.} other {The first {{ mf.rows.length | number }} of {{ mf.count | number }}&nbsp;files, by path.}}</p>
                 }
+              } @else if (pypiFiles(); as pf) {
+                <!-- A PyPI version's files (formats/pypi.md R-PYPI-021, Q-UI-2017): the name is the download, as every package's file
+                     (Q-UI-1051); its kind and size under it, the tags and the SHA-256 behind the checksums button (R-UI-283); the Python
+                     and the platform in words from the tags; when it was uploaded. -->
+                <quader-data-table class="version-files pypi-files" [caption]="tableCaptionFiles" [columns]="pypiFileColumns()" [empty]="pf.length === 0">
+                  @for (r of pf; track r.file.path) {
+                    <tr>
+                      <th scope="row" class="wrap-name">
+                        @if (offersDownload(r.file)) {
+                          <a class="file-path" [href]="r.file.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ r.name }}</a>
+                        } @else {
+                          <span class="file-path" translate="no">{{ r.name }}</span>
+                        }
+                        <span class="secondary file-size"
+                          >@if (pypiKind(r.kind); as k) {<span class="pypi-kind">{{ k }}</span> · }<span [attr.title]="r.file.sizeBytes + ' B'">{{
+                            size(r.file.sizeBytes)
+                          }}</span
+                          >&ngsp;<quader-hash-details [hashes]="pypiHashes(r)" [label]="checksumsOf(r.name)"
+                        /></span>
+                      </th>
+                      <td>
+                        @if (r.python; as p) {
+                          {{ p }}
+                        } @else {
+                          <quader-no-value />
+                        }
+                      </td>
+                      <td>
+                        @if (r.platform; as p) {
+                          <span class="pypi-platform">{{ p }}</span>
+                        } @else if (r.kind === 'source') {
+                          {{ pypiSourceWords }}
+                        } @else {
+                          <quader-no-value />
+                        }
+                      </td>
+                      <td><quader-time-ago [at]="r.file.storedAt" absolute="title" /></td>
+                      @if (malwareShown()) {
+                        <td class="malware-cell">
+                          @if (r.file.malware; as m) {
+                            <quader-malware-mark [malware]="m" [digest]="r.file.sha256" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </quader-data-table>
               } @else {
                 <quader-data-table class="version-files" [caption]="tableCaptionFiles" [columns]="fileColumns()" [empty]="d.files.length === 0">
                   @for (f of d.files; track f.path) {

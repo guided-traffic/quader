@@ -59,6 +59,9 @@ import {
   installScriptText,
   licenseLink,
   metadataLinks,
+  pypiDependencies,
+  pypiFacts,
+  pypiLinks,
   npmDependencies,
   npmFacts,
   nugetDependencies,
@@ -103,6 +106,7 @@ import { commitName, refsOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha256Fact } from '../../shared/ui/hash-details';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
+import { PypiFileKind, PypiFileRow, pypiFiles } from '../../features/packages/pypi-files';
 import { OllamaModelSections, ollamaModelOf, ollamaPart } from './ollama-model';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
@@ -162,8 +166,7 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   terraform: false,
   huggingface: false,
   ollama: false,
-  // A version's Requires-Dist is not read for the screens yet (formats/pypi.md R-PYPI-021).
-  pypi: false,
+  pypi: true,
 };
 /** How many dependencies of a version the read asks about; a name past the bound stays text. */
 const MAX_DEPENDENCY_LOOKUPS = 60;
@@ -592,6 +595,8 @@ export class PackageVersionView {
         return ansibleDependencies(m);
       case 'deb':
         return debRelations(m);
+      case 'pypi':
+        return pypiDependencies(m);
       case 'oci': {
         const deps = this.chart()?.dependencies ?? [];
         const entries = deps.map((d) => ({
@@ -605,7 +610,6 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
-      case 'pypi':
         return [];
       default:
         unnamedFormat(f);
@@ -651,11 +655,12 @@ export class PackageVersionView {
         return imageFactList(d.metadata);
       case 'terraform':
         return terraformFacts(d.metadata);
+      case 'pypi':
+        return pypiFacts(d.metadata);
       case 'generic':
       case 'clamav':
       case 'huggingface':
       case 'ollama':
-      case 'pypi':
         return [];
       default:
         unnamedFormat(f);
@@ -787,6 +792,7 @@ export class PackageVersionView {
     const d = this.detail();
     if (!d) return [];
     if (d.format === 'oci') return imageLinks(d.metadata);
+    if (d.format === 'pypi') return pypiLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses.
     return d.format === 'nuget' ? [...metadataLinks(d), ...revisionLinks(nugetRepository(d.metadata))] : metadataLinks(d);
   });
@@ -1045,6 +1051,32 @@ export class PackageVersionView {
     const d = this.detail();
     return d && this.format() === MODEL_FORMAT ? modelFiles(d.metadata, d.files) : null;
   });
+  /**
+   * A PyPI version's files (formats/pypi.md R-PYPI-021, Q-UI-2017): each wheel by the Python and the platform its tags name, an sdist as
+   * Source, with its size and upload time; its tags and SHA-256 in the row's details. Null for every other format.
+   */
+  protected readonly pypiFiles = computed(() => {
+    const d = this.detail();
+    return d && this.format() === 'pypi' ? pypiFiles(d.files) : null;
+  });
+  protected readonly pypiFileColumns = computed<readonly TableColumn[]>(() => [
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '14rem' },
+    { id: 'python', label: $localize`:@@pypi.file.python:Python`, width: '9rem' },
+    { id: 'platform', label: $localize`:@@pypi.file.platform:Platform`, width: '11rem' },
+    { id: 'uploaded', label: $localize`:@@pypi.file.uploaded:Uploaded`, width: '7rem' },
+    ...(this.malwareShown() ? [malwareColumn('file')] : []),
+  ]);
+  /** The words of a PyPI file's kind, under its name. */
+  protected pypiKind(kind: PypiFileKind): string {
+    return kind === 'wheel' ? $localize`:@@pypi.file.wheel:Wheel` : kind === 'source' ? $localize`:@@pypi.file.source:Source` : '';
+  }
+  /** The details of a PyPI file's row: its tags as its name writes them, and its SHA-256 (R-UI-283). */
+  protected pypiHashes(r: PypiFileRow): HashFact[] {
+    const tags: HashFact[] =
+      r.tags === null ? [] : [{ label: $localize`:@@pypi.file.tags:Tags`, value: r.tags, copyLabel: $localize`:@@pypi.file.tags-copy:Copy the tags` }];
+    return [...tags, sha256Fact(r.file.sha256)];
+  }
+  protected readonly pypiSourceWords = $localize`:@@pypi.file.source-built:Built when installed`;
   protected readonly modelFileColumns = computed<readonly TableColumn[]>(() => [
     { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem' },
     { id: 'stored', label: $localize`:@@pkg.file.held:In Quader`, width: '8rem' },

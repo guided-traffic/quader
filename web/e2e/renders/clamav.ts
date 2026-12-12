@@ -158,6 +158,7 @@ function versionDetail(db: string, v: Version): Schema<'PackageVersion'> {
           { path: `${db}/${v.version}/${db}-${v.version}.cvd.sign`, sizeBytes: 1_284 },
         ].map((f) => ({
           ...f,
+          storedAt: iso(v.builtAgo - 40 * 60_000),
           sha256: digest(f.path),
           downloadUrl: `https://localhost:4200/files/${REPO}/${f.path}`,
           contentUrl: `${CONTENT}/${f.path}`,

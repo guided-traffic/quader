@@ -129,6 +129,17 @@ function guideTitles(): Readonly<Record<string, string>> {
     'ollama.install': $localize`:@@guide.title.ollama.install:Pull a model`,
     'ollama.publish': $localize`:@@guide.title.ollama.publish:Push a model`,
     'ollama.troubleshooting': $localize`:@@guide.title.ollama.troubleshooting:Troubleshooting`,
+    // pypi
+    'pypi.local.what': $localize`:@@guide.title.pypi.local.what:What a local repository is`,
+    'pypi.remote.what': $localize`:@@guide.title.pypi.remote.what:What a remote repository is`,
+    'pypi.virtual.what': $localize`:@@guide.title.pypi.virtual.what:What a virtual repository is`,
+    'pypi.configure': $localize`:@@guide.title.pypi.configure:Point the client at the index`,
+    'pypi.authenticate': $localize`:@@guide.title.pypi.authenticate:Where the client keeps the token`,
+    'pypi.install': $localize`:@@guide.title.pypi.install:Install packages`,
+    'pypi.publish': $localize`:@@guide.title.pypi.publish:Publish a package`,
+    'pypi.maintain': $localize`:@@guide.title.pypi.maintain:Yank and delete`,
+    'pypi.lockfiles': $localize`:@@guide.title.pypi.lockfiles:Lock files and hashes`,
+    'pypi.troubleshooting': $localize`:@@guide.title.pypi.troubleshooting:Troubleshooting`,
   };
 }
 

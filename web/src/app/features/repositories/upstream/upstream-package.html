@@ -132,10 +132,10 @@
           <span class="version-line">
             <span class="version" translate="no">{{ v.version }}</span>
             @for (f of v.flags; track f) {
-              <!-- A deprecated or unlisted version takes the mark of every list (R-API-085, Q-UI-1300); the upstream's other flags their
-                   words. -->
-              @if (f === 'deprecated' || f === 'unlisted') {
-                <quader-deprecation-mark [deprecation]="f === 'deprecated'" [unlisted]="f === 'unlisted'" />
+              <!-- A deprecated, unlisted or yanked version takes the mark of every list (R-API-085, Q-UI-1300, Q-UI-2016); the upstream's
+                   other flags their words. -->
+              @if (f === 'deprecated' || f === 'unlisted' || f === 'yanked') {
+                <quader-deprecation-mark [deprecation]="f === 'deprecated'" [unlisted]="f === 'unlisted'" [yanked]="f === 'yanked'" />
               } @else {
                 <span class="badge">{{ flag(f) }}</span>
               }

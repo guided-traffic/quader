@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, modelFixture, ociFixture, ollamaFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -1025,6 +1025,45 @@ describe('The page of a version (R-UI-111)', () => {
       const unknown = await deb({ tab: 'changelog' }, linked);
       expect(unknown.root.querySelector('quader-deb-changelog a')).toBeNull();
       expect(text(unknown.root.querySelector('quader-deb-changelog')!)).toContain('documentation is that of libc6');
+    });
+  });
+
+  describe('PyPI', () => {
+    it('R-PYPI-021 the files say the Python and the platform of each wheel in words, the tags and the SHA-256 in the row\'s details', async () => {
+      const r = await open({ format: 'pypi', version: '2.1.0', tab: 'files' }, pypiFixture, 'acme-client');
+      expect([...r.root.querySelectorAll('.pypi-files thead th')].map((th) => text(th))).toEqual(['File', 'Python', 'Platform', 'Uploaded']);
+      const rows = [...r.root.querySelectorAll('.pypi-files tbody tr')].map((tr) => [...tr.children].map((c) => text(c)));
+      expect(rows.map((row) => row.slice(1, 3))).toEqual([
+        ['CPython 3.12', 'Linux (glibc 2.17 or later) x86-64'],
+        ['CPython 3.12', 'macOS 11 arm64'],
+        ['CPython 3.12', 'Windows x64'],
+        ['–None', 'Built when installed'],
+      ]);
+      expect(rows.map((row) => row[0]!.split(' · ')[0])).toEqual([
+        'acme_client-2.1.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whlWheel',
+        'acme_client-2.1.0-cp312-cp312-macosx_11_0_arm64.whlWheel',
+        'acme_client-2.1.0-cp312-cp312-win_amd64.whlWheel',
+        'acme_client-2.1.0.tar.gzSource',
+      ]);
+      // A hash is a detail (R-UI-283): the tags and the SHA-256 behind the checksums button.
+      expect(text(r.root.querySelector('.pypi-files')!)).not.toMatch(/[0-9a-f]{12}/);
+      r.root.querySelector<HTMLButtonElement>('.pypi-files quader-hash-details button')!.focus();
+      await settle(r.fixture);
+      const card = text(document.querySelector('quader-detail-popover-panel')!);
+      expect(card).toContain('Tagscp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64');
+      expect(card).toContain('SHA-256');
+      const download = r.root.querySelector<HTMLAnchorElement>('.pypi-files a.file-path')!;
+      expect(download.getAttribute('href')).toBe('/api/v1/projects/web/repositories/pypi-local/content/packages/acme-client/acme_client-2.1.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl');
+      await expectAccessible(r.root);
+    });
+
+    it('R-PYPI-021 the details show Requires Python, the author, the extras, the Requires-Dist as written and the project links', async () => {
+      const r = await open({ format: 'pypi', version: '2.1.0', tab: 'details' }, pypiFixture, 'acme-client');
+      const facts = Object.fromEntries([...r.root.querySelectorAll('[data-testid="pypi-facts"] dt')].map((dt) => [text(dt), text(dt.nextElementSibling!)]));
+      expect(facts).toEqual({ 'Requires Python': '>=3.9', Author: 'Acme Developers', Extras: 'yaml' });
+      expect([...r.root.querySelectorAll('quader-dependency-list li')].map((li) => text(li))).toEqual(['requests >=2.31', 'PyYAML >=6.0; extra == "yaml"']);
+      const source = [...r.root.querySelectorAll<HTMLAnchorElement>('quader-version-links a')].find((a) => a.href === 'https://git.example.com/acme/client')!;
+      expect(text(source)).toContain('Source');
     });
   });
 
