@@ -507,8 +507,8 @@ func TestR_PYPI_019_FourClients(t *testing.T) {
 		wheel := pypistub.Wheel(pyUV, "1.0.0", "VALUE = \"uv\"\n")
 		// The snippets of R-PYPI-020: the index in pyproject.toml with its publish URL, the credential in UV_INDEX_QUADER_USERNAME and
 		// _PASSWORD. `uv publish --index quader` is `--publish-url <repo> --check-url <index>`, and it reads the check URL and uploads with
-		// the index's credential, so UV_PUBLISH_TOKEN below is redundant: with --check-url alone uv reads the index without one, takes the
-		// 401 and uploads.
+		// the index's credential, so it needs no UV_PUBLISH_TOKEN: with --check-url alone uv reads the index without one, takes the 401 and
+		// uploads.
 		index := func(url string, publish bool) []byte {
 			s := "\n[[tool.uv.index]]\nname = \"quader\"\nurl = \"" + url + "\"\ndefault = true\n"
 			if publish {
@@ -523,7 +523,7 @@ func TestR_PYPI_019_FourClients(t *testing.T) {
 				pypistub.ProjectUV+"=="+pypistub.CorpusVersion+"\"]\n"), index(e.index(pyVirtual), false)...),
 		}))
 		const creds = `export UV_INDEX_QUADER_USERNAME=__token__ UV_INDEX_QUADER_PASSWORD="$QUADER_TOKEN"; `
-		const publish = creds + `cd pub && UV_PUBLISH_TOKEN="$QUADER_TOKEN" uv publish --index quader dist/*`
+		const publish = creds + `cd pub && uv publish --index quader dist/*`
 
 		before := pyServedNow(t)
 		pyMust(t, home, publish)

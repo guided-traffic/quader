@@ -243,7 +243,8 @@ func sdistOf(name, version, seed string) []byte {
 // field is one field of an upload's form.
 type field struct{ name, value string }
 
-// twineForm is the form Twine sends for a file: the fields before the content, its three digests, the content last.
+// twineForm is the form Twine sends for a file: the fields before the content, the three digests of Twine 6.1 and older (Twine 7
+// sends no MD5), the content last.
 func twineForm(name, version, filename string, data []byte) []field {
 	sum, md := sha256.Sum256(data), md5.Sum(data) //nolint:gosec // see the import
 	filetype := "sdist"
