@@ -882,10 +882,17 @@ func (a *adapter) NamesByRedirect(path, variant string) bool {
 
 var _ proxy.DocumentNamedArtifacts = (*adapter)(nil)
 
-// NamedByDocument implements [proxy.DocumentNamedArtifacts] over the format's [formats.DocumentNamedArtifacts]; a format without one
-// derives every artifact's address.
-func (a *adapter) NamedByDocument(path string) bool {
-	return a.caps.DocumentNamed != nil && a.caps.DocumentNamed.NamedByDocument(formats.Path{Path: path})
+// NamingDocument implements [proxy.DocumentNamedArtifacts] over the format's [formats.DocumentNamedArtifacts], with the package the
+// format classifies the document under (none for a repository's one document); a format without one derives every artifact's address.
+func (a *adapter) NamingDocument(path string) (doc, pkg string, ok bool) {
+	if a.caps.DocumentNamed == nil {
+		return "", "", false
+	}
+	d, ok := a.caps.DocumentNamed.NamingDocument(formats.Path{Path: path})
+	if !ok {
+		return "", "", false
+	}
+	return d.Path, a.f.Classify(d).Package, true
 }
 
 var _ proxy.Revalidator = (*adapter)(nil)

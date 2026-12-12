@@ -415,7 +415,7 @@ Acceptance criteria:
 ### R-HELM-013 · A remote reads an upstream index and serves its archives from Quader
 Priority: **P1** · Covers: PKG-HELM-011, PKG-HELM-012
 
-Status: **Not built** (packages HELM-P1, HELM-4).
+Status: **Not built** (package HELM-4); the engine's part, the repository's one document naming the archives ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-570), is built (HELM-P1).
 
 ```mermaid
 sequenceDiagram

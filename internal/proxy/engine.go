@@ -552,23 +552,26 @@ func documentRequest(rq Request, docPath, variant string) Request {
 	return doc
 }
 
-// documentFirst applies the rule of artifacts named by their document (R-REPO-043, Q-REPO-552) to a fetch the engine is about to make:
-// for a path the adapter names ([DocumentNamedArtifacts]) and the URL map holds no row for, the package's document is filled first,
-// under its own period, negative cache and flight, and the map read again. It returns the 404 to answer when the map still holds
-// none, a failure of the document's read as the answer, and nil when the fetch goes on; [fetcher.buildRequest] then reads the row. A
-// fresh document costs no upstream request, so a path the document does not name is answered without one.
+// documentFirst applies the rule of artifacts named by a document (R-REPO-043, Q-REPO-552, Q-REPO-570) to a fetch the engine is about to
+// make: for a path the adapter names ([DocumentNamedArtifacts]) and the URL map holds no row for, the document that names it (its
+// package's or the repository's one) is filled first, under its own period, negative cache and flight, and the map read again. It
+// returns the 404 to answer when the map still holds none, a failure of the document's read as the answer, and nil when the fetch goes
+// on; [fetcher.buildRequest] then reads the row. A fresh document costs no upstream request, so a path the document does not name is
+// answered without one.
 func (e *Engine) documentFirst(ctx context.Context, rq Request) error {
-	if !namedByDocument(rq) {
+	doc, pkg, named := namingDocument(rq)
+	if !named {
 		return nil
 	}
 	if mapped, err := e.upstreamURL(ctx, rq.Remote.id, rq.Path); err != nil || mapped != "" {
 		return err
 	}
-	docPath, ok := rq.Adapter.PackageDocumentPath(rq.Package)
-	if !ok || rq.Package == "" || docPath == rq.Path {
+	if doc == "" || doc == rq.Path {
 		return notNamedByDocument()
 	}
-	if _, err := e.metadata(ctx, documentRequest(rq, docPath, ""), time.Time{}); err != nil && errs.KindOf(err) != errs.NotFound {
+	d := documentRequest(rq, doc, "")
+	d.Package = pkg // the document's own package, as a client's read of it carries: the rows it records follow from it
+	if _, err := e.metadata(ctx, d, time.Time{}); err != nil && errs.KindOf(err) != errs.NotFound {
 		return err // the document could not be read: its failure is the answer (a pass waits or yields as for any request)
 	}
 	if mapped, err := e.upstreamURL(ctx, rq.Remote.id, rq.Path); err != nil || mapped != "" {
@@ -577,15 +580,19 @@ func (e *Engine) documentFirst(ctx context.Context, rq Request) error {
 	return notNamedByDocument()
 }
 
-// namedByDocument says that the artifact of rq has no upstream address but the URL map's row ([DocumentNamedArtifacts]).
-func namedByDocument(rq Request) bool {
+// namingDocument returns the document that alone names the upstream address of rq's artifact and that document's package
+// ([DocumentNamedArtifacts]); named is false for a request whose address the format derives.
+func namingDocument(rq Request) (doc, pkg string, named bool) {
 	dn, ok := rq.Adapter.(DocumentNamedArtifacts)
-	return ok && rq.Kind == Artifact && dn.NamedByDocument(rq.Path)
+	if !ok || rq.Kind != Artifact {
+		return "", "", false
+	}
+	return dn.NamingDocument(rq.Path)
 }
 
-// notNamedByDocument is the 404 of an artifact named by its document that the document does not name (Q-REPO-552).
+// notNamedByDocument is the 404 of an artifact named by a document that the document does not name (Q-REPO-552).
 func notNamedByDocument() error {
-	return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The upstream's document of the package does not name the file."), CacheStatus{})
+	return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The upstream's document does not name the file."), CacheStatus{})
 }
 
 // goneDocument finds the package document of the request's package in the gone set

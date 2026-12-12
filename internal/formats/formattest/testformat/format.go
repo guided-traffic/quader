@@ -372,6 +372,11 @@ const ChecksShadowing Option = "checks-shadowing"
 // document, so the variant passes check 3.
 const NamesFilesByDocument Option = "names-files-by-document"
 
+// NamesFilesByIndex lets the remote adapter name a tarball as an artifact whose upstream address only the repository's one document `-/all`
+// gives (formats.DocumentNamedArtifacts, repositories-and-proxy.md Q-REPO-570), as a Helm chart repository's index.yaml gives its
+// archives'. `-/all` belongs to no package and is no content, so the variant passes check 3.
+const NamesFilesByIndex Option = "names-files-by-index"
+
 // ReadmeSample is the README text the format of WithWiki puts into the package document; its fixture lists it as a wiki sample.
 const ReadmeSample = "tf wiki sample: the README of this package"
 
@@ -1617,13 +1622,18 @@ func (remoteAdapter) ExpectsType(formats.Path, string) bool { return false }
 
 var _ formats.DocumentNamedArtifacts = remoteAdapter{}
 
-// NamedByDocument implements formats.DocumentNamedArtifacts: with NamesFilesByDocument a tarball, with NamesEveryPathByDocument every
-// path, and without either none.
-func (a remoteAdapter) NamedByDocument(p formats.Path) bool {
-	if a.f.has(string(NamesEveryPathByDocument)) {
-		return true
+// NamingDocument implements formats.DocumentNamedArtifacts: with NamesFilesByIndex a tarball by `-/all`, with NamesFilesByDocument a
+// tarball by its package's document, with NamesEveryPathByDocument every path by the document of the package Classify names (the path
+// itself for a package document), and without any of them none.
+func (a remoteAdapter) NamingDocument(p formats.Path) (formats.Path, bool) {
+	tarball := strings.HasSuffix(p.Path, ".tgz") && strings.Contains(p.Path, "/-/")
+	switch {
+	case tarball && a.f.has(string(NamesFilesByIndex)):
+		return formats.Path{Path: "-/all"}, true
+	case tarball && a.f.has(string(NamesFilesByDocument)), a.f.has(string(NamesEveryPathByDocument)):
+		return a.f.PackageDocumentPath(a.f.Classify(p).Package)
 	}
-	return a.f.has(string(NamesFilesByDocument)) && strings.HasSuffix(p.Path, ".tgz") && strings.Contains(p.Path, "/-/")
+	return formats.Path{}, false
 }
 
 func (remoteAdapter) BeforeArtifact(context.Context, formats.Host, *formats.Request, formats.Path) (formats.Digests, error) {

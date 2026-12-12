@@ -407,11 +407,14 @@ type RedirectNamer interface {
 	NamesByRedirect(path, variant string) bool
 }
 
-// DocumentNamedArtifacts is an optional interface of an [Adapter]: the artifact at path has no upstream address but the URL map's row,
-// which its package's document records (repositories-and-proxy.md R-REPO-043, Q-REPO-552). With no row the engine fills the package's
-// document first ([Engine.documentFirst]) and never asks the address [Adapter.UpstreamRequest] derives for the path.
+// DocumentNamedArtifacts is an optional interface of an [Adapter]: the artifact at path has no upstream address but the URL map's row
+// that one document records (repositories-and-proxy.md R-REPO-043, Q-REPO-552, Q-REPO-570). NamingDocument returns that document's path
+// and the package it belongs to ("" for the repository's one document, such as a Helm chart repository's index.yaml), ok false for a path
+// whose address the format derives. With no row the engine fills that document first ([Engine.documentFirst]) and never asks the address
+// [Adapter.UpstreamRequest] derives for the path; only that document records the row, also where it equals the derived address
+// ([fetcher.recordMappings]).
 type DocumentNamedArtifacts interface {
-	NamedByDocument(path string) bool
+	NamingDocument(path string) (doc, pkg string, ok bool)
 }
 
 // ExpectedTypes is an optional interface of an [Adapter]: it declares a media type

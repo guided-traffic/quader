@@ -6766,6 +6766,29 @@ is committed after the tarball); a map the commit hook fills for the detector (l
 
 **Spec:** [signatures.md](spec/signatures.md) R-SIG-084, Q-SIG-455; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-447 · The document that names an artifact is the format's to name
+
+**Status:** Decided by the development agent on 2026-12-12 in building package HELM-P1
+([Q-REPO-570](spec/repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document))
+— it stands until the owner objects. Built. `ContractVersion` rises to 24.
+
+**Context.** `DocumentNamedArtifacts.NamedByDocument(p) bool` (ADR-416) let the engine fill only a package's document before an artifact
+the URL map does not name. A Helm chart repository's one `index.yaml` names every chart's archive, and Helm has no package document.
+
+**Decision.** `NamedByDocument(p) bool` becomes `NamingDocument(p) (Path, bool)`: the format names the document, its package's or the
+repository's one. The engine fills it under the package `Classify` gives it, takes the row of a named path from that document alone and
+keeps the row where it equals the derived address. A method leaves and a signature changes, so `ContractVersion` rises to 24 by
+R-ARCH-025's rule; the one implementer (PyPI) changes in the same change.
+
+**Consequences.** PyPI returns its project page and behaves as before; Helm's remote (HELM-4) names `index.yaml`. Kit check 3 holds the
+naming document to be another path that `Classify` says is no content.
+
+**Alternatives considered.** `index.yaml` as every name's package document (the shadowing check and the patterns would see every name
+served); an address table of the Helm format's own (a second address book without R-REPO-043's checks).
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-043, Q-REPO-570; [architecture.md](spec/architecture.md)
+R-ARCH-008.
+
 ## Repositories and pull-through proxy
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
@@ -15454,7 +15477,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-546](spec/repositories-and-proxy.md#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url) | The upstream test of a format without package names can try one file below the URL | Decided by the development agent on 2026-12-12 | (a) An optional `path` of the test, a file below the URL | — |
 | [Q-REPO-549](spec/repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405) | Every format's write to a virtual repository without a deploy target answers 405 | Decided by the development agent on 2026-12-12 | (a) Every format answers 405 `no_deploy_target` | — |
 | [Q-REPO-552](spec/repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document) | An artifact whose upstream address only its package's document names is fetched after that document | Decided by the development agent on 2026-12-12 | (a) The format names such paths; with no map row the engine fills the package's document first, then reads the map | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
-| [Q-REPO-570](spec/repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document) | The document that names an artifact may be the repository's one document | Decided by the development agent on 2026-12-12 | (a) `DocumentNamedArtifacts` names the document for a path (`NamingDocument(path) (doc, ok)` in place of `NamedByDocument(path) bool`); the engine fills that document first; a document records the rows of the paths it names; a row is kept where it equals the derived address | — |
+| [Q-REPO-570](spec/repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document) | The document that names an artifact may be the repository's one document | Decided by the development agent on 2026-12-12 | (a) `DocumentNamedArtifacts` names the document for a path (`NamingDocument(path) (doc, ok)` in place of `NamedByDocument(path) bool`); the engine fills that document first; a document records the rows of the paths it names; a row is kept where it equals the derived address | [ADR-447](#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
 
 </details>
 

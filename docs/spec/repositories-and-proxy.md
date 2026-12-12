@@ -4607,11 +4607,10 @@ Priority: **MVP** · Covers: quader-only
   the engine fills that document first, under the document's own period, negative cache and flight, and reads the map again; still none
   answers `404` without an upstream request. The address the format derives from `url` is never asked for such a path, so its row is
   kept even where it equals that address.
-  Built (package PY-P1) for a package's document: `documentFirst` of [engine.go](../../internal/proxy/engine.go), before a client's
-  fetch, a lost item's refill and a mirror pass's fill; `buildRequest` of [fetch.go](../../internal/proxy/fetch.go) refuses such a path
-  without a row before the format derives a request. Not built (package HELM-P1 of [helm-plan.md](../projektplan/plans/helm-plan.md)):
-  the document the format names in place of `PackageDocumentPath`, the rows of a repository's document, and the row kept where it equals
-  the derived address (`recordMappings` of [metadata.go](../../internal/proxy/metadata.go) deletes such a row today [V]).
+  Built (packages PY-P1, HELM-P1): `documentFirst` of [engine.go](../../internal/proxy/engine.go) fills the document `NamingDocument`
+  names before a client's fetch, a lost item's refill and a mirror pass's fill; `buildRequest` of [fetch.go](../../internal/proxy/fetch.go)
+  refuses such a path without a row before the format derives a request; `recordsRow` of [metadata.go](../../internal/proxy/metadata.go)
+  takes such a row from its naming document alone and keeps it where it equals the derived address.
 - A recorded URL on a host that is neither the upstream origin nor in `extraHosts` MUST be refused
   with 502 `foreign_host_denied` without a request. A recorded URL that leaves an `https` upstream
   for `http` is refused with 502 `insecure_redirect`, as a redirect to `http` is (R-REPO-039,
@@ -12136,8 +12135,9 @@ package marked gone (`goneGate` of [engine.go](../../internal/proxy/engine.go)) 
 
 ### Q-REPO-570 · The document that names an artifact may be the repository's one document
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package HELM-P1 of [helm-plan.md](../projektplan/plans/helm-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(package HELM-P1): `NamingDocument` of `DocumentNamedArtifacts` ([remote.go](../../internal/formats/remote.go)), `documentFirst` and
+`recordsRow` of the engine; the proxy's test adapter names every artifact by one repository document (`RepoDocument`).
 
 Context: Q-REPO-552's rule fills a package's document (`PackageDocumentPath`) before an artifact the URL map does not name
 (`documentFirst` of [engine.go](../../internal/proxy/engine.go) [V]), and `recordMappings` of
@@ -12152,9 +12152,11 @@ each entry says, on github.com's release assets for two of the four presets [V-l
 | (b) The format answers `index.yaml` as every name's package document | No engine change | The shadowing check and the patterns read the package document (R-REPO-048, `inPackage`): every name would seem served |
 | (c) The format keeps the addresses in a table of its own and builds the request from it | No engine change | A second address book without R-REPO-043's checks; an archive asked before its index still has no address |
 
-**Choice:** (a). The contract keeps its version: the interface is optional and only PyPI implements it (R-ARCH-025). **Applied in the
-spec:** R-REPO-043; [architecture.md](architecture.md) R-ARCH-008 (the row, with HELM-P1); [formats/helm.md](formats/helm.md) R-HELM-013,
-Q-HELM-15.
+**Choice:** (a). A method leaves and a signature changes, so `ContractVersion` rises to 24 by R-ARCH-025's rule
+([ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name)).
+The engine fills the document under the package the format classifies it under (none for a repository's document), as a client's read of
+it carries. **Applied in the spec:** R-REPO-043; [architecture.md](architecture.md) R-ARCH-008 (the row, with HELM-P1);
+[formats/helm.md](formats/helm.md) R-HELM-013, Q-HELM-15.
 
 ## What this does not cover
 

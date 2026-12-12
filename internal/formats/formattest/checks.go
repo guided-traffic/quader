@@ -157,8 +157,8 @@ func show(s string) string {
 }
 
 // classify is check 3: Classify says a kind for every example and for the fixture's
-// paths, and a metadata route is never content. A path the remote adapter names by its
-// package's document is held to what the engine needs of it (documentNamed).
+// paths, and a metadata route is never content. A path the remote adapter names by a
+// document is held to what the engine needs of it (documentNamed).
 func (r *run) classify() {
 	n := 0
 	named := formats.CapabilitiesOf(r.f).Remote.DocumentNamed
@@ -222,21 +222,25 @@ func (r *run) classify() {
 	}
 }
 
-// documentNamed holds a path the remote adapter names by its package's document (formats.DocumentNamedArtifacts,
-// repositories-and-proxy.md Q-REPO-552) to what the engine needs: it is an artifact (Classify says content) of a package whose document
-// is another path, which the engine fills first. Any other path named so would never be fetched: the engine would answer it 404.
+// documentNamed holds a path the remote adapter names by a document (formats.DocumentNamedArtifacts, repositories-and-proxy.md Q-REPO-552,
+// Q-REPO-570) to what the engine needs: it is an artifact (Classify says content), and its naming document is another path that Classify
+// says is no content, which the engine fills first as a document. Any other path named so would never be fetched: the engine would
+// answer it 404.
 func (r *run) documentNamed(named formats.DocumentNamedArtifacts, p formats.Path, info formats.PathInfo) {
-	if named == nil || !named.NamedByDocument(p) {
+	if named == nil {
 		return
 	}
-	doc, ok := r.f.PackageDocumentPath(info.Package)
+	doc, ok := named.NamingDocument(p)
+	if !ok {
+		return
+	}
 	switch {
 	case info.Kind != formats.Content:
-		r.failf("NamedByDocument(%q) names a path Classify says is %s, not an artifact", p.Path, info.Kind)
-	case info.Package == "" || !ok:
-		r.failf("NamedByDocument(%q) names a path of no package with a document (Classify's package %q)", p.Path, info.Package)
-	case doc.Path == p.Path:
-		r.failf("NamedByDocument(%q) names the package's document itself", p.Path)
+		r.failf("NamingDocument(%q) names a path Classify says is %s, not an artifact", p.Path, info.Kind)
+	case doc.Path == "" || doc.Path == p.Path:
+		r.failf("NamingDocument(%q) names the path itself or no path (%q) as its document", p.Path, doc.Path)
+	case r.f.Classify(doc).Kind == formats.Content:
+		r.failf("NamingDocument(%q) names %q, which Classify says is content, not a document", p.Path, doc.Path)
 	}
 }
 

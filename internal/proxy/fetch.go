@@ -341,8 +341,8 @@ func (f *fetcher) buildRequest(ctx context.Context) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	if mapped == "" && namedByDocument(rq) {
-		// The row is the only address of an artifact named by its document (Q-REPO-552): one that a refresh of the document removed
+	if _, _, named := namingDocument(rq); mapped == "" && named {
+		// The row is the only address of an artifact named by a document (Q-REPO-552): one that a refresh of the document removed
 		// since [Engine.documentFirst] read it is not asked at an address the format derives.
 		return nil, notNamedByDocument()
 	}

@@ -72,6 +72,9 @@ type Adapter struct {
 	// ByDocument names every artifact one whose upstream address only its package's document gives (proxy.DocumentNamedArtifacts):
 	// its URL is the document's `map` line, and the address below the upstream URL is never asked.
 	ByDocument bool
+	// RepoDocument, when set, is the path of the repository's one document that names every artifact of every package in place of its
+	// package's document, as a Helm chart repository's index.yaml does (Q-REPO-570).
+	RepoDocument string
 
 	requests, accepts, prepares, fills, inspects, discovers, tokenRequests, revalidations atomic.Int64
 
@@ -150,9 +153,18 @@ func (a *Adapter) PackageDocumentPath(name string) (string, bool) { return Doc(n
 // OwnPath is true for the package's document and its artifacts.
 func (a *Adapter) OwnPath(pkg, path string) bool { return pkg != "" && Package(path) == pkg }
 
-// NamedByDocument is ByDocument for an artifact of a package.
-func (a *Adapter) NamedByDocument(path string) bool {
-	return a.ByDocument && strings.Contains(path, "/-/") && Package(path) != ""
+// NamingDocument names an artifact of a package by RepoDocument, else with ByDocument by its package's document.
+func (a *Adapter) NamingDocument(path string) (doc, pkg string, ok bool) {
+	name := Package(path)
+	switch {
+	case !strings.Contains(path, "/-/") || name == "":
+		return "", "", false
+	case a.RepoDocument != "":
+		return a.RepoDocument, "", true
+	case a.ByDocument:
+		return Doc(name), name, true
+	}
+	return "", "", false
 }
 
 // ExpectsType declares the media types of Expected.

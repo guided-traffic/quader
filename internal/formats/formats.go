@@ -68,7 +68,7 @@ import (
 // a file's GET for its classes remote and virtual alone, which the raw handler hands over; and a format without package names that has
 // the class remote declares no catalogue and no version canon, which Register refuses for it.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 23
+const ContractVersion = 24
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

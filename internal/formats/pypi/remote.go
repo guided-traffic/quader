@@ -79,7 +79,7 @@ func remoteFile(p string) (d dist.File, metadata, ok bool) {
 }
 
 // UpstreamRequest maps a stored path to its upstream request: a project's page is `<url><project>/` (Q-PYPI-10), asked with JSON
-// preferred. A file's address is the URL map's row its page recorded (NamedByDocument): the address built here, below the index URL, is
+// preferred. A file's address is the URL map's row its page recorded (NamingDocument): the address built here, below the index URL, is
 // never asked, as the engine answers a file without a row with 404 after it read the page (Q-REPO-552).
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	if rc.Upstream == nil {
@@ -315,11 +315,14 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	return formats.Digests{}, notFound(pathBase(p.Path))
 }
 
-// NamedByDocument implements [formats.DocumentNamedArtifacts]: every file and core metadata of a remote lives at the address its
+// NamingDocument implements [formats.DocumentNamedArtifacts]: every file and core metadata of a remote lives at the address its
 // project's page names (Q-REPO-552).
-func (remoteAdapter) NamedByDocument(p formats.Path) bool {
-	_, _, ok := remoteFile(p.Path)
-	return ok
+func (remoteAdapter) NamingDocument(p formats.Path) (formats.Path, bool) {
+	d, _, ok := remoteFile(p.Path)
+	if !ok {
+		return formats.Path{}, false
+	}
+	return pagePath(d.Project), true
 }
 
 // ProbeContent implements [formats.RemoteAdapter]: the probe names the files of a version, which are all of it (R-REPO-065).

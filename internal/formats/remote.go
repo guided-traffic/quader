@@ -382,15 +382,17 @@ type RedirectNamer interface {
 }
 
 // DocumentNamedArtifacts is an optional interface of a [RemoteAdapter]: the upstream keeps the artifact at p at an address that no rule
-// derives from the package's name and version and that only the package's document names (PyPI's
-// files.pythonhosted.org/packages/<hash>/<file>; repositories-and-proxy.md R-REPO-043, Q-REPO-552). The URL map's row is then the only
-// address of p: with none, the engine fills the document of p's package ([Format.PackageDocumentPath], the variant "") first, under the
-// document's own period, negative cache and flight, and reads the map again; still none answers 404 before UpstreamRequest is called, so
-// no derived address is ever asked. With a row, UpstreamRequest builds the request (its method and headers) and the engine puts the row's
-// URL in its place. Only an artifact's path is named, of a package that has a document. Register reads it off the adapter into
-// RemoteCaps.DocumentNamed.
+// derives from the package's name and version and that only a document names (repositories-and-proxy.md R-REPO-043, Q-REPO-552,
+// Q-REPO-570). NamingDocument returns that document, false for a path whose address the format derives: its package's document (PyPI's
+// project page names files.pythonhosted.org/packages/<hash>/<file>) or the repository's one document (a Helm chart repository's
+// index.yaml names every chart's archive, at any URL). The URL map's row that document records is then the only address of p: with none,
+// the engine fills the document (the variant "") first, under its own period, negative cache and flight, and reads the map again; still
+// none answers 404 before UpstreamRequest is called, so no derived address is ever asked, and a row is kept where it equals that address.
+// Only that document records the row of p. With a row, UpstreamRequest builds the request (its method and headers) and the engine puts
+// the row's URL in its place. Only an artifact's path is named, by a document that is another path. Register reads it off the adapter
+// into RemoteCaps.DocumentNamed.
 type DocumentNamedArtifacts interface {
-	NamedByDocument(p Path) bool
+	NamingDocument(p Path) (Path, bool)
 }
 
 // NameServer is the optional interface of a [RemoteAdapter] whose upstream has no document per package: the shadowing check of
@@ -447,7 +449,7 @@ type RemoteCaps struct {
 	// Redirects names the documents that are the name a redirect of the upstream gives a path (Q-GENERIC-42); nil for an adapter that
 	// has none.
 	Redirects RedirectNamer
-	// DocumentNamed names the artifacts whose upstream address only their package's document gives (Q-REPO-552); nil for an adapter
+	// DocumentNamed names the document that alone gives an artifact's upstream address (Q-REPO-552, Q-REPO-570); nil for an adapter
 	// whose artifacts have an address the format derives.
 	DocumentNamed DocumentNamedArtifacts
 	// Names answers the shadowing check of a format without a package document from the rows of the remote's indexes (Q-DEB-37);

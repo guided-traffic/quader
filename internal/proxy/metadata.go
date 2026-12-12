@@ -693,15 +693,18 @@ func (f *fetcher) enterAliases(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 	return nil
 }
 
-// recordMappings writes the URL-map rows of a document (R-REPO-043): only for paths
-// that belong to the package the document was fetched for, and none when the URL is
-// the one the format derives from url and the path anyway.
+// recordMappings writes the URL-map rows of a document (R-REPO-043). A path named by a document ([DocumentNamedArtifacts]) takes its row
+// from that document alone, which may be the repository's one document naming the paths of every package (Q-REPO-570), and keeps it
+// where it equals the address the format derives, since that address is never asked for it. Any other path takes its row only from a
+// document of its own package, and none where the URL is the one the format derives from url and the path anyway.
 func (f *fetcher) recordMappings(ctx context.Context, qs *q.Queries, prepared Prepared) error {
 	rq := f.rq
 	rem := rq.Remote
 	for _, m := range prepared.Mappings {
-		if !rq.Adapter.OwnPath(rq.Package, m.Path) {
-			f.e.log.Debug("a document names the artifact of another package; the entry is ignored", "repo", rem.Repo.Name, "package", rq.Package)
+		named, take := f.recordsRow(m.Path)
+		if !take {
+			f.e.log.Debug("a document names an artifact of another package or document; the entry is ignored",
+				"repo", rem.Repo.Name, "document", rq.Path, "package", rq.Package)
 			continue
 		}
 		u, err := url.Parse(m.Upstream)
@@ -709,15 +712,29 @@ func (f *fetcher) recordMappings(ctx context.Context, qs *q.Queries, prepared Pr
 			continue
 		}
 		u.User, u.Fragment = nil, ""
-		if def, err := rq.Adapter.UpstreamRequest(ctx, UpstreamBase{URL: f.cl.Origin()}, m.Path, ""); err == nil && def.URL.String() == u.String() {
-			if err := qs.ProxyUrlMapDelete(ctx, q.ProxyUrlMapDeleteParams{RepoID: rem.id, Path: m.Path}); err != nil {
-				return err
+		if !named {
+			if def, err := rq.Adapter.UpstreamRequest(ctx, UpstreamBase{URL: f.cl.Origin()}, m.Path, ""); err == nil && def.URL.String() == u.String() {
+				if err := qs.ProxyUrlMapDelete(ctx, q.ProxyUrlMapDeleteParams{RepoID: rem.id, Path: m.Path}); err != nil {
+					return err
+				}
+				continue
 			}
-			continue
 		}
 		if err := qs.ProxyUrlMapPut(ctx, q.ProxyUrlMapPutParams{RepoID: rem.id, Path: m.Path, UpstreamUrl: u.String()}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// recordsRow says whether the document being filled records the URL-map row of path (take), and whether path is named by a document
+// ([DocumentNamedArtifacts]): such a path only by that document, any other only by a document of its own package.
+func (f *fetcher) recordsRow(path string) (named, take bool) {
+	rq := f.rq
+	if dn, ok := rq.Adapter.(DocumentNamedArtifacts); ok {
+		if doc, _, named := dn.NamingDocument(path); named {
+			return true, doc == rq.Path
+		}
+	}
+	return false, rq.Adapter.OwnPath(rq.Package, path)
 }
