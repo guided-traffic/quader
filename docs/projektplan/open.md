@@ -49,9 +49,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      PY-4 (the remote of pypi.org: both page forms, the files on their other host, the facts of a fetched version, the purger)
      PY-8 (a remote as a mirror of the projects its scope names or the upstream's list admits) and PY-5 (a virtual repository merges
      its members' pages by file name and takes uploads into its deploy target) landed on 2026-12-12; PY-7 (the screens and the setup)
-     and PY-9 (the e2e set) **in work** since 2026-12-12; PY-10 (a wheel's core metadata stored ahead) follows. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     and PY-9 (the e2e set) **in work** since 2026-12-12; PY-14 (a wheel's core metadata stored ahead) follows. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
      ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
-     their requirements and packages, on the platform's signatures (rules.md §5), **in work** since 2026-12-12 (a planner).
+     specified on 2026-12-12 ([R-PYPI-026](../spec/formats/pypi.md) to R-PYPI-030, R-SIG-080 to R-SIG-084 of
+     [signatures.md](../spec/signatures.md)) and planned as eight packages in [pypi-plan.md](plans/pypi-plan.md) (PY-P4 to PY-P7,
+     PY-10 to PY-13, about 10.5 builder-days against the 4 named when the owner chose; the offline check of an upload, the remote, the
+     virtual, the screens and npm's provenance held to its `repository` were not counted then); PY-P4 (the scheme `pep740` and the
+     publisher statement) **in work** since 2026-12-12.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots

@@ -4,8 +4,11 @@
 > R-PYPI-025, Q-PYPI-1 to Q-PYPI-21, H-3250 to H-3253) and the platform work F2 needs on the owning pages: Q-REPO-552 and R-REPO-043, the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)); Q-ARCH-1178
 > ([architecture.md](../../spec/architecture.md)); Q-UI-2016, Q-UI-2017 and R-API-085 ([api-and-ui.md](../../spec/api-and-ui.md));
-> ADR-416 ([decisions.md](../../decisions.md)). Twelve packages, the attestations' to follow. The owner's question is answered. A package that lands is
-> deleted here in the same commit.
+> ADR-416 ([decisions.md](../../decisions.md)). Twelve packages. The attestations of the owner's answer (Q-PYPI-38) are specified since
+> 2026-12-12 in [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-026 to R-PYPI-030, Q-PYPI-41 to Q-PYPI-48, H-3310, H-3312),
+> [signatures.md](../../spec/signatures.md) (R-SIG-080 to R-SIG-084, Q-SIG-450 to Q-SIG-456), ADR-435, H-3311 and H-3313, and planned as
+> eight packages: PY-P4, PY-P5, PY-P6, PY-P7, PY-10, PY-11, PY-12 and PY-13, PY-P4 in work since 2026-12-12. No question to the owner is
+> open. A package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-12 against `main` at `b476004d3`. Marks: **[V]** read in this repository's code or a test's
 record; **[V-live]** one request to pypi.org or files.pythonhosted.org on 2026-12-12; **[I]** computed or inferred. Builder-days and the
@@ -47,6 +50,7 @@ flowchart TB
 | Errors and the Bastion | `catalog.ShapeText` is one line of `text/plain` ([bastion.go](../../../internal/formats/catalog/bastion.go)) | the four clients print it | none | R-PYPI-002, R-PYPI-024 (PY-3) |
 | The virtual merge and the shadowing check | `VirtualAdapter` with `Merge`; `PackageDocumentPath` for R-REPO-048 ([virtual.go](../../../internal/formathost/virtual.go)) | a page merged by file name; the check on `simple/<project>/` | none | R-PYPI-015, R-PYPI-017 (PY-4, PY-5) |
 | The format list | ten formats in [all.go](../../../internal/formats/all/all.go); `FORMATS` of [e2e-legs.sh](../../../.github/scripts/e2e-legs.sh) names eight legs | `pypi` and its leg | rows | R-PYPI-001, R-PYPI-025 (PY-2, PY-9) |
+| A publisher's attestation | every signature is checked in the worker after its commit ([job.go](../../../internal/signatures/job/job.go)); the schemes know no PEP 740 object ([sigstore.go](../../../internal/signatures/scheme/sigstore/sigstore.go)); the shipped `sigstore-public` takes every identity ([shipped.go](../../../internal/signatures/shipped/shipped.go)); npm's local attestations endpoint serves a bundle `valid` under that anchor (`SignaturePublicProvenance` of [signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql)); PyPI declares no signature ([signatures.go](../../../internal/formats/pypi/signatures.go)) | PEP 740: an upload refused when an attestation fails; each held to its publisher; npm by the same rule | the scheme `pep740` with a publisher statement in the candidate; a port of the host the upload calls, offline; npm's detector hands the version's `repository` | R-SIG-080 to R-SIG-084, ADR-435 (PY-P4 to PY-P7) |
 
 **Where FULL.md, the catalog and the spec differ from the code** (FULL.md is the orchestrator's to correct; the spec is corrected in this change):
 
@@ -61,26 +65,50 @@ flowchart TB
 | Catalog PKG-PYPI-015 and 020: the JSON API, `pip search` | no installer reads the JSON API; pypi.org's XML-RPC search is disabled | deferred (the page's Deferred table) |
 | Catalog PKG-PYPI-027: a companion CLI wrapper | — | no wrapper; the hashes are in the pages and lock files (R-PYPI-022) |
 | R-REPO-066: "today seventeen" preset repositories | the count follows the registered formats | unchanged until PY-4 registers the preset |
+| Catalog BEYOND-022: three settings without defaults (accept attestations, accepted signer identities, the publisher's kind and claims) | the uploading CI job names the publisher, and the repository's grants name who uploads | dropped: no setting (Q-SIG-451) |
+| Catalog BEYOND-022: a remote caches "the mutable objects with a metadata cache period" | "Provenance objects are not immutable" [V-doc] | kept (Q-PYPI-44) |
+| Q-PYPI-38's option (c): "about 4 builder-days" | the eight packages below: 10.5, of which npm's 1.5 and the screens 1 | corrected [I] |
 
 ## Packages
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
 | PY-7 | The screens and the setup: the snippets of four clients for three classes, the guide, the creation flows, **Files** of a version (Q-UI-2017), the upload on the screen, the renders and the manual's shot; from PY-2's report: pypi in the web's test catalogue, so the renders show its creation flow; from PY-P3's report: the upstream tab's `yanked` shown with the yank's mark (`upstream-package.html`), and a reason's text field that grows with its lines, shared by the yank's and the deprecation's dialogs; from PY-6's report: the README rendered by its `readmeContentType` (Markdown, reStructuredText, plain text shown verbatim), and the PyPA Advisory Database among the advisory sources the grade's details name (`web/src/app/shared/vulnerability/grade-details.ts`); from PY-4's report: the probe hint's code in the API's hint list and its words (R-PYPI-014), PyPI's entries of `upstream-project.ts`, the defaults PY-4 set in `upstream-docs.ts` and `upstream-words.ts` refined, the docs shot `upstream-registries` taken again, and a remote version's page checked where only the source distribution's PKG-INFO is stored | R-PYPI-011 (the screen), R-PYPI-020, R-PYPI-021, R-PYPI-022 | `internal/formats/pypi/setup.go`, `internal/formats/pypi/guide/`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/` (creation), `web/src/app/features/packages/pypi-files.ts` (new), `package-version.ts`, `docs/manual/` | unit (`pypi`): every snippet, 0.2 s; web unit (`pypi-files.spec.ts`), under 1 s; renders `pypi-*` and `setup-pypi-*`, about 12 tests | 2 | PY-6, PY-P3 (the same `package-version.ts`) |
-| PY-10 | From PY-8's report: a wheel's core metadata (`<file>.metadata`, PEP 658) is stored by the mirror's plan and by the download ahead in one change, so check 28 of the kit still holds and an installer that reads the page's `data-core-metadata` finds the file while the upstream is unreachable | R-PYPI-016, R-REPO-065 | `internal/formats/pypi/mirror.go`, the download ahead's plan of `internal/formats/pypi/remote.go`, `test/integration/pypiremote/mirror_test.go` | unit: the plan names the `.metadata` of a wheel and none of an sdist, 0.1 s; integration `pypiremote`: after a pass the stub is stopped and the stored `.metadata` is served, about 0.3 s | 0.5 | PY-8 (landed) |
+| PY-14 | From PY-8's report: a wheel's core metadata (`<file>.metadata`, PEP 658) is stored by the mirror's plan and by the download ahead in one change, so check 28 of the kit still holds and an installer that reads the page's `data-core-metadata` finds the file while the upstream is unreachable | R-PYPI-016, R-REPO-065 | `internal/formats/pypi/mirror.go`, the download ahead's plan of `internal/formats/pypi/remote.go`, `test/integration/pypiremote/mirror_test.go` | unit: the plan names the `.metadata` of a wheel and none of an sdist, 0.1 s; integration `pypiremote`: after a pass the stub is stopped and the stored `.metadata` is served, about 0.3 s | 0.5 | PY-8 (landed) |
 | PY-9 | The e2e set `pypi`: the client image (pip, uv, Poetry, Twine pinned), the stub in the cluster, the four cases, the leg's paths, `e2e-pypi`, the nightly's `format-pypi`, test-cost.md's section | R-PYPI-019, R-PYPI-025 | `test/e2e/pypi_test.go`, `test/e2e/pypiclients/`, `deploy/dev/pypistub.yaml`, `deploy/dev/pypi-clients.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/e2e-legs.sh`, `.github/workflows/release.yml`, `.github/workflows/performance.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, four cases, two wheels and an sdist of a few hundred bytes; the step about 60 s, the leg about 9 runner-minutes | 1.5 | PY-5, PY-8 |
+| PY-P4 | The scheme `pep740` and the publisher statement: the conversion into a bundle, the table of kinds, the reasons `publisher_mismatch` and `publisher_unknown`, `SignatureCandidate.Publisher`, the column `signatures.publisher` and `pep740` in the scheme's `CHECK` (one migration), `signer.publisher` in the API; the fixtures the later packages commit: sampleproject 4.0.0's wheel and provenance as pypi.org served them [V-live] and a generator of a virtual Sigstore's attestations, bundles and root | R-SIG-080; its lines in R-SIG-001, R-SIG-003, R-SIG-005, R-SIG-006, R-SIG-022 and R-ARCH-008 | `internal/signatures/scheme/sigstore/pep740.go`, `publisher.go` (new), `read.go`, `integrity.go`, `internal/signatures/signer.go`, `internal/signatures/signatures.go`, `internal/formats/signatures.go`, `internal/signatures/records.go`, `internal/signatures/store/checks.go`, a migration, `internal/signatures/scheme/sigstore/testdata/pep740/`, `internal/formats/testdata/contract.txt` | unit `scheme/sigstore`: the committed provenance of 9,060 bytes and bundles of a few kilobytes made in the test, about 1 s | 2 | — |
+| PY-P5 | The upload's check: `SignatureVerdicts.CheckAttestations` and its implementation, the roots of a repository's scope read in the serving replica, the statement written from a CI job's identity, the event `signature.attestation_refused`, the two metrics | R-SIG-081, R-SIG-082, R-SIG-083 (event, metrics); R-SIG-039's rows | `internal/formats/signatures.go`, `internal/signatures/upload/` (new), `internal/app/wire_signatures.go`, `internal/audit/events_signatures.go`, `internal/formats/formattest/host.go` | unit `internal/signatures/upload`, the virtual Sigstore, a transport that fails every request, about 0.5 s; unit `internal/audit`, milliseconds | 1.5 | PY-P4 |
+| PY-P6 | The screens: **Published from** and the sentences of R-SIG-083 in the signature details of every format, a file's badge of an attestation, the guide's paragraph, the renders | R-SIG-083 (screens), R-PYPI-030 | `web/src/app/views/signatures/signature-report.ts`, `web/src/app/shared/signatures/`, `web/src/locale/messages*.xlf`, `internal/formats/pypi/guide/` (PY-7's), `web/e2e/renders/signatures.ts` | web unit about 1 s; renders `signatures-*` and `pypi-*`, four more | 1 | PY-P4, PY-10 (a stored attestation), PY-7 (the same guide, locale and renders) |
+| PY-P7 | npm held to its repository: the statement from the version's `repository`, normalized; the check's record that the public root verified a bundle; the local endpoint's rule by the Sigstore steps | R-SIG-084, R-SIG-028's line | `internal/formats/npm/signatures.go`, `internal/signatures/job/job.go` (the evidence), `internal/meta/postgres/queries/signature_trust.sql` and its generated code, `internal/signatures/store/verdicts.go`, `test/integration/npm/`, `test/integration/signatures/` | unit `npm`, six spellings, 0.1 s; integration `signatures`, rows written, about 0.5 s; `npm`, a bundle of about 6 KB committed, about 1 s | 1.5 | PY-P4 |
+| PY-10 | The local class: the field and its bounds, the check through the port, the provenance as a companion (one migration for the column of `pypi_files`), `Detect`, `Gate` and the declaration; R-SIG-002's and R-SIG-063's rows | R-PYPI-026, R-PYPI-027 | `internal/formats/pypi/upload.go`, `hooks.go`, `signatures.go`, `internal/formatdata/pypi/`, a migration, `internal/formats/pypi/testdata/` (new), `test/integration/pypilocal/attestations_test.go`, `docs/spec/signatures.md` (two rows) | unit `pypi`, about 0.3 s; integration `pypilocal`, a wheel of about 400 bytes and attestations of about 12 KB committed, a CI token of the OIDC double, about 3 s | 2 | PY-P5 |
+| PY-11 | The pages: `data-provenance` and `provenance`, absolute through `Host.Links`, `api-version` 1.3 in every class | R-PYPI-028, R-PYPI-007's line | `internal/formats/pypi/index/`, `handlers_local.go`, the goldens of the virtual's tests | unit `pypi/index`, goldens of a few hundred bytes, about 0.1 s; integration within PY-10's case | 0.5 | PY-10, PY-5 (its goldens carry the version) |
+| PY-12 | The remote: the map's provenance rows, the page's provenance at Quader's address, the fetch through the engine and `SignatureFetcher`, `Detect` over a stored provenance; R-SIG-026's row | R-PYPI-029 (remote) | `internal/formats/pypi/remote.go`, `handlers_remote.go`, `signatures_fetch.go` (new), `test/pypistub/stub.go`, `test/integration/pypiremote/provenance_test.go`, `docs/spec/signatures.md` (one row) | unit about 0.2 s; integration `pypiremote`, sampleproject's wheel and provenance (about 14 KB), about 2 s | 1.5 | PY-11 |
+| PY-13 | The virtual: a member's provenance at the virtual's address, served from that member | R-PYPI-029 (virtual) | `internal/formats/pypi/virtual.go`, `test/integration/pypivirtual/` | integration `pypivirtual`, about 1 s | 0.5 | PY-12, PY-5 |
 
-F2: 18.5 builder-days [I]. At most four builders, and no two at once in the same file:
+F2: 18.5 builder-days [I], and the attestations 10.5 more [I]. At most four builders, and no two at once in the same file:
 
 | Builder | Days 1 to 5 | Then |
 |---|---|---|
 | 1 | PY-1, PY-2 and PY-3 (landed on 2026-12-12) | PY-5 (landed on 2026-12-12) |
 | 2 | PY-P1, PY-P2 and PY-P3 (landed on 2026-12-12), PY-7 from day 5 (after PY-6) | PY-7 to day 7 |
-| 3 | PY-6 (landed on 2026-12-12) | PY-8 (landed on 2026-12-12), PY-10 |
+| 3 | PY-6 (landed on 2026-12-12) | PY-8 (landed on 2026-12-12), PY-14 |
 | 4 | — | PY-4 (landed on 2026-12-12), PY-9 (in work since 2026-12-12) |
 
 The longest chain is PY-1 → PY-2 → PY-3 → PY-4 → PY-5 → PY-9, about 11 days. PY-P1 to PY-P3 name no format: they hold a fixture format and
 run in no format's leg.
+
+The attestations, counted from the day they start, with PY-5 and PY-7 landed before PY-11 and PY-P6 need them:
+
+| Builder | Days 1 to 4 | Days 5 to 9 |
+|---|---|---|
+| 1 | PY-P4, then PY-P5 | PY-10, then PY-11 |
+| 2 | PY-P7 (from day 3, after PY-P4) | — |
+| 3 | — | PY-12 (days 7 to 8), PY-13 (day 9) |
+| 4 | — | PY-P6 (day 7, after PY-10 and PY-7) |
+
+The longest chain is PY-P4 → PY-P5 → PY-10 → PY-11 → PY-12 → PY-13, about 8 days. PY-P5 and PY-P7 share no file (the port is a package of
+its own; the npm query and the store's verdicts are PY-P7's); `docs/spec/signatures.md` is touched by PY-10 and PY-12 in one row each, one
+after the other.
 
 ## The tests and what they cost in CI
 
@@ -106,6 +134,22 @@ Each behaviour once, at the cheapest tier (R-PYPI-025). Against [test-cost.md §
 - **No size.** Payloads are wheels and sdists of 300 to 600 bytes built at test time; "many" (a project page of many files) is a unit
   case of the model, not data.
 
+**The attestations' tests** [I], each behaviour once at the cheapest tier. None reaches Sigstore's or pypi.org's services: the public root
+is the release's snapshot, a private one a virtual Sigstore's, and the stub serves pypi.org's recorded bytes.
+
+| Tier | Cases | Data | Seconds |
+|---|---|---|---|
+| Unit, platform | the conversion, the table of kinds, every reason (PY-P4); the port, offline, the statement of a token (PY-P5); npm's repository spellings (PY-P7) | sampleproject's provenance of 9,060 bytes; bundles of a few kilobytes made in the test | about 1.6 package seconds |
+| Unit, format | the field's bounds and steps 1 to 3, `Detect`, `Gate` (PY-10); the goldens at 1.3 (PY-11); the map's rows (PY-12) | strings and objects of a few kilobytes | about 0.6 |
+| Integration | `pypilocal` an attested upload and three refusals (PY-10, PY-11); `pypiremote` the fetch, the background job and two verdicts (PY-12); `pypivirtual` the member's provenance (PY-13); `npm` two verdicts and `signatures` the endpoint's rule (PY-P7) | a wheel of about 400 bytes and about 12 KB of attestations; sampleproject's wheel and provenance, about 14 KB; an npm bundle of about 6 KB; all committed, about 32 KB together | about 7.5 over five areas |
+| e2e | none (Q-PYPI-48): Twine's field is the JSON the integration area sends, and pip and uv read no provenance | — | 0 |
+| Web unit, renders | the words of **Published from**, the sentences (PY-P6) | the renders' seed | about 1 s; four renders, under a runner-minute |
+
+**With 25 formats.** The platform's cases run once whatever the number of formats: about 1.6 unit seconds and 0.5 integration seconds. A
+format whose protocol names a publisher adds its `Detect` case and one integration case of 1 to 3 s in its own area; one that names none
+adds nothing. No leg and no nightly lane grows: a push of shared signature code runs the cheap tiers and npm's leg as before, and npm's leg
+gains no case.
+
 **With 25 formats.** F2 adds constants and nothing per other format: three integration areas of about 21 s, about 5 unit seconds, one leg
 of about 9 runner-minutes that only PyPI's own paths start, and about 9 minutes in a lane of the nightly. Under the structure §4.4 measured
 (every push starting every format's leg) a mean format cost about 28.5 runner-minutes per push (12.6 infra, 7.2 client, 8.7 repeated [V]) and 25 formats 939; under the owner's rule of
@@ -123,10 +167,32 @@ in words, size, upload time and **Download**, the SHA-256 in a row's details (Q-
 with its reason; the version's menu offers **Yank version** (Q-UI-2016). Rendered before landing in both schemes, wide and narrow, with a
 version of six wheels and an sdist, a yanked version and the three creation flows (hard rule 11).
 
+An attested file carries the signature badge in **Files**; its details say **Published from** "GitHub · acme/tools · workflow
+release.yml" and keep the certificate's identity, the log index and the statement's digest in the technical details (R-PYPI-030,
+R-SIG-083). No form gains a setting: the publisher is the uploading CI job (Q-SIG-451).
+
 ## Questions for the owner
 
-None open. The owner answered the one question of this plan on 2026-12-12: PEP 740 attestations are kept, verified against the
-publisher's identity and served, option (c) ([Q-PYPI-38](../../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)).
-Their requirements and packages (PY-10 on) are being written by a planner (since 2026-12-12), on the platform's signatures
-([signatures.md](../../spec/signatures.md) R-SIG-009, R-SIG-028's provenance of npm, R-SIG-037's trust anchors) as rules.md §5 asks;
-H-3251 stays open until they land.
+None open. The owner answered the first question of this plan on 2026-12-12: PEP 740 attestations are kept, verified against the publisher's identity
+and served, option (c) ([Q-PYPI-38](../../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)),
+specified in R-PYPI-026 to R-PYPI-030 and R-SIG-080 to R-SIG-084. The question that followed from it was decided by the development agent
+by rules.md §5 (it changes nothing the owner chose, needs no act of his and costs nothing): option (a).
+
+**What does a keyless signature of the public Sigstore read as where the format names no publisher?** Decided: (a).
+
+PyPI's provenance names its publisher, and npm's registry holds a provenance to the package's `repository`; R-SIG-080 holds both to that
+statement. An OCI image's cosign signature and a generic file's `<file>.sigstore.json` name no publisher: nothing but an anchor says who
+should have signed. The shipped `sigstore-public` takes every identity (R-SIG-017), so such a signature reads **Verified · public**
+whoever made it, and a gate that accepts any anchor passes it
+([H-1194](../../security/artifact-signatures.md#h-1194--a-gate-that-accepts-any-anchor-passes-what-any-identity-of-the-public-sigstore-signed)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) As today: **Verified · public** for any identity of the public Sigstore, the identity in the details; a repository that wants a named publisher chooses identity anchors at its gate (R-SIG-061) (decided) | Nothing to build; the gate already narrows per repository | A plain user reads "Verified" for an image signed by anyone's account of the public Sigstore |
+| (b) Without a statement, a keyless signature of the public Sigstore reads **Signed · signer not trusted** until an identity anchor of the installation or the project names it | "Verified" means a named publisher in every format | Every public image signed keyless by its release workflow (the Kubernetes project's and Chainguard's [I]) turns "not trusted" in every installation at once, and administrators write anchors to undo it; about 1 builder-day (a package PY-P8) |
+| (c) A list of trusted publishers per repository for OCI and generic, in its details | A repository names its publishers | A setting beside the gate's chosen anchors that says the same; about 3 builder-days |
+
+Decided: (a), because the details already name the identity and the gate's chosen anchors already let a repository demand a named
+publisher, so (b) would make every administrator restore by hand what reads correctly today, and (c) would add a second setting for what
+the gate's anchors express. The owner's rule that verifies against the publisher's identity (Q-PYPI-38) holds wherever a format names a
+publisher (R-SIG-080); where none is named there is nothing to hold the signature to.
