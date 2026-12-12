@@ -76,14 +76,12 @@ linters:
       - internal/archtest/testdata
       - third_party$
 
+# goimports is not among the formatters: make lint and make fmt run it as its own command, at the x/tools version of this
+# golangci-lint (the Makefile's GOIMPORTS_BIN), because the formatter builds a new environment for every file and cost thirteen
+# times the CPU of the command for the same findings (docs/developer/build-and-test.md, "goimports").
 formatters:
   enable:
     - gofumpt
-    - goimports
-  settings:
-    goimports:
-      local-prefixes:
-        - github.com/guided-traffic/quader
   exclusions:
     generated: lax
     paths:

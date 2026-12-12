@@ -33,14 +33,14 @@ It also runs [check-pins.sh](../../tools/sbom-generator/check-pins.sh), which ke
 | `generate` | `go generate` over every package: the configuration schemas, sqlc, oapi-codegen, and the documentation's generated reference and typed page list ([manual.md](manual.md#the-generated-reference)); then `web-generate` when `web/node_modules` is installed |
 | `generate-check` | `generate`, then `git diff --exit-code`, a check for untracked generated files and, with `web/node_modules`, `web-i18n-check`: every file of [Generated files](#generated-files) against a fresh generation (about 10 s without the web's part, 31 s with it, most of it the translation extraction). Without `web/node_modules` it checks the Go side alone and prints a line that says so: a Go-only checkout needs no `npm ci`, and CI's job `web` checks the rest |
 | `web-generate`, `web-generate-check` | The web workspace's generators ([generate.mjs](../../web/scripts/generate.mjs), about 2 s, no network, no browser), after a check that `node_modules` holds their packages at the lock file's versions (else: run `make web-ci`); `web-generate-check` then diffs their files alone (CI: the job `web`) |
-| `lint` | pinned golangci-lint over `./...` with the build tags `integration`, `e2e`, `compat` and `chart`, so every test tier is linted (configuration in [.golangci.yml](../../.golangci.yml)), then `go vet`. Its one time limit is `LINT_TIMEOUT` (default 20 minutes; `.golangci.yml` sets none, and golangci-lint v2 has none by default): the CI job took 2.2 to 2.6 minutes, a development machine at a load of 70 more than ten, and 20 stays below the lint job's 25, so a hung run there ends with the linter's own message. It runs with `--allow-serial-runners`: a second golangci-lint on the machine (another worktree, `make gosec`) waits for the lock of the first instead of ending at once with "parallel golangci-lint is running", and make says so before it starts (`LINT_WAIT`, which looks for a process of the pinned binary under `.bin`, never a shell whose command names a run). A run started with `--allow-parallel-runners` takes no lock, so one beside it does not wait. Its cache is the checkout's own, `LINT_CACHE`, which a new worktree starts as a clone of `LINT_SEED` ([below](#the-lints-cache)) |
+| `lint` | `goimports -l` over every Go file ([goimports](#goimports)), then pinned golangci-lint over `./...` with the build tags `integration`, `e2e`, `compat` and `chart`, so every test tier is linted (configuration in [.golangci.yml](../../.golangci.yml)), then `go vet`. Its one time limit is `LINT_TIMEOUT` (default 20 minutes; `.golangci.yml` sets none, and golangci-lint v2 has none by default): the CI job took 2.2 to 2.6 minutes, a development machine at a load of 70 more than ten, and 20 stays below the lint job's 25, so a hung run there ends with the linter's own message. It runs with `--allow-serial-runners`: a second golangci-lint on the machine (another worktree, `make gosec`) waits for the lock of the first instead of ending at once with "parallel golangci-lint is running", and make says so before it starts (`LINT_WAIT`, which looks for a process of the pinned binary under `.bin`, never a shell whose command names a run). A run started with `--allow-parallel-runners` takes no lock, so one beside it does not wait. Its cache is the checkout's own, `LINT_CACHE`, which a new worktree starts as a clone of `LINT_SEED` ([below](#the-lints-cache)) |
 | `lint-seed` | makes the checkout's lint cache the seed a new worktree's first lint starts from (`LINT_SEED`, the main checkout's); the landing runs it after its lint passed ([below](#the-lints-cache)) |
 | `gosec` | the same golangci-lint with only gosec enabled, with the same limit and the same wait (CI: GoSec Security Scan) |
 | `vuln` | pinned govulncheck over `./...` |
 | `cyclo`, `cyclo-report` | pinned gocyclo: fails above `CYCLO_THRESHOLD`; the report lists the most complex functions, tests included |
 | `malware-scan-db`, `malware-scan` | `freshclam` of `CLAMAV_IMAGE` into `.out/clamav-db` (the day's differences after the first run), then its `clamscan` over the source tree mounted read-only; needs Docker (R-MAL-031) |
 | `versions-check` (continued) | also compares the Node.js of `PATH` with `web/.nvmrc` and `docker buildx` with `BUILDX_VERSION`; and the analyser's one version (Q-HA-381): `TRIVY_IMAGE` carries a digest, no `TRIVY_VERSION` or `TRIVY_SHA256_*` line and no `trivy` stage or `TRIVY_*` build argument in the Containerfile remain, the binary of `make trivy` (on Linux) and a `trivy` on `PATH` say the tag of `TRIVY_IMAGE`; the chart's `trivy.image` is held to the pin by the chart test |
-| `fmt` | the formatters of `.golangci.yml` (gofumpt, goimports) over `./...`; this rewrites files, so run it on your own working tree |
+| `fmt` | `goimports -w` over every Go file ([goimports](#goimports)), then the formatters of `.golangci.yml` (gofumpt) over `./...`; this rewrites files, so run it on your own working tree |
 | `cores` | prints the cap of the cores every target runs with (`LOCAL_CORES`, default 6; `LOCAL_CORES=` lifts it, [The cap of the cores](#the-cap-of-the-cores)) |
 | `versions-check` | the E0.2 checks listed above; also `.bin/terraform-<pin>`, `.bin/tofu-<pin>` and a `terraform` or `tofu` on `PATH` against `TERRAFORM_VERSION` and `TOFU_VERSION` |
 | `terraform`, `tofu` | fetch Terraform (releases.hashicorp.com) and OpenTofu (its GitHub release) at their pins of [tools/versions.env](../../tools/versions.env) into `.bin/`, each checked against the SHA-256 of the platform; the area `tfprovider` runs `.bin/terraform-<pin>` ([terraform-provider.md](terraform-provider.md)) |
@@ -110,6 +110,24 @@ versions, else it fails with `make web-ci`).
 | `audit-actions.fixture.ts`, `snippet-ids.fixture.ts` of `web/src/app/features/` | the Go tests their headers name | those tests |
 | `docs/coverage/`, the indexes of `decisions.md` and `security/README.md` | `go run ./internal/tools/coverage` | `coverage -check` ([coverage.md](coverage.md)) |
 
+### goimports
+
+`make lint` checks the imports with the `goimports` command (`GOIMPORTS_BIN`) and not with golangci-lint's formatter, and `make fmt`
+writes them with it. golangci-lint v2.15 calls `imports.Process` without options for every file, and x/tools builds a new process
+environment for each call; the command builds one. It is built at the `golang.org/x/tools` version the pinned golangci-lint was
+built with, read from that binary (`go version -m`), so one goimports formats and checks. It reads every Go file git tracks or would
+add, but the paths `.golangci.yml` excludes and the files with Go's marker of generated code, with `-local` set to the module path.
+
+| Measured on the development machine, 2026-12-12, 6,392 files, no finding | Wall | CPU |
+|---|---|---|
+| golangci-lint with goimports as its only formatter, empty cache | 1 min 59 s | 553 s (57 s user, 496 s system) |
+| the `goimports` command, one process | 42 s | 42 s |
+| the check of `make lint` (`xargs -P 6`) | 5.5 s | 54 s |
+| golangci-lint with every linter, empty cache, goimports among them (a load of about 20) | 9 min 46 s | 2 h 58 min of analysis |
+| the same without goimports (a load of 25 to 30, at `nice 10`) | 1 min 16 s | 25 min of analysis, 350 s of process CPU |
+
+The formatter cost more than its own share: a `go` process per file slowed every other analysis of the run beside it.
+
 ### The lint's cache
 
 `make lint`, `make gosec` and `make fmt` give golangci-lint the checkout's own cache, `LINT_CACHE` (default
@@ -145,7 +163,7 @@ first lint held it for 47 minutes (38 CPU-minutes at a load of about 20) while t
 The seed helps as far as its content is `main`'s: a package's key is its module-relative files and the keys of everything it imports
 (`computePkgHash` of golangci-lint 2.15), so a change of a package that most of the module imports (`internal/formats`,
 `internal/formathost`) analyses most of it again, in any cache. Where the CPU goes in such a run: 2 h 58 min of analysis over 10
-minutes, the most in `goimports` (43 min), `gosec` (20), the IR and SSA builds (18), `revive` (11), `gofumpt` (6) and `unused` (6).
+minutes, the most in golangci-lint's `goimports` (43 min, since moved out, above), `gosec` (20), the IR and SSA builds (18), `revive` (11), `gofumpt` (6) and `unused` (6).
 
 Go commands exclude `web/` from `./...` through the `PKGS` variable: npm packages in
 `web/node_modules` can ship Go files, which `./...` would otherwise compile. Plain `go test ./...`

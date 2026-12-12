@@ -44,6 +44,7 @@ endif
 # The tools' binary names carry their pin and the Go toolchain that built them, so a change
 # of either one rebuilds them and a stale binary is never reused.
 LINT_BIN       := .bin/golangci-lint-$(GOLANGCI_LINT_VERSION)-$(GOVERSION)
+GOIMPORTS_BIN  := .bin/goimports-golangci-lint-$(GOLANGCI_LINT_VERSION)-$(GOVERSION)
 GOVULNCHECK_BIN := .bin/govulncheck-$(GOVULNCHECK_VERSION)-$(GOVERSION)
 GOCYCLO_BIN    := .bin/gocyclo-$(GOCYCLO_VERSION)-$(GOVERSION)
 OASDIFF_BIN    := .bin/oasdiff-$(OASDIFF_VERSION)-$(GOVERSION)
@@ -345,6 +346,23 @@ $(LINT_BIN):
 	  GOBIN="$$tmp" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) && \
 	  mv "$$tmp/golangci-lint" $@ && rmdir "$$tmp"
 
+# goimports runs as its own command and not as golangci-lint's formatter: golangci-lint v2.15 calls imports.Process without options
+# for every file, and x/tools builds a new process environment for each call. Measured on 2026-12-12 over the module's 6,392 files:
+# the formatter took 553 s of CPU (57 s user, 496 s system, the environments), the command 42 s, both with no finding. The command is
+# built at the golang.org/x/tools version the pinned golangci-lint was built with, read from its binary, so the machine has one
+# goimports whichever runs it. It checks every Go file git knows or would add, but the paths .golangci.yml excludes and the files
+# that carry Go's marker of generated code, as golangci-lint's formatter did.
+$(GOIMPORTS_BIN): $(LINT_BIN)
+	@v="$$(go version -m $(LINT_BIN) | awk '$$1=="dep" && $$2=="golang.org/x/tools" {print $$3}')"; \
+	  if [ -z "$$v" ]; then echo "goimports: $(LINT_BIN) names no golang.org/x/tools"; exit 1; fi; \
+	  tmp="$$(mktemp -d)"; \
+	  GOBIN="$$tmp" go install golang.org/x/tools/cmd/goimports@$$v && \
+	  mv "$$tmp/goimports" $@ && rmdir "$$tmp"
+GOIMPORTS_LOCAL = $(shell go list -m)
+GOIMPORTS_FILES = git ls-files -z --cached --others --exclude-standard -- '*.go' ':!:web/node_modules/**' \
+  ':!:internal/archtest/testdata/**' ':!:third_party/**' | xargs -0 grep -L --null -E '^// Code generated .* DO NOT EDIT\.$$'
+GOIMPORTS_RUN = $(GOIMPORTS_FILES) | xargs -0 -n 100 -P $(or $(LOCAL_CORES),8) $(GOIMPORTS_BIN) -local $(GOIMPORTS_LOCAL)
+
 $(GOVULNCHECK_BIN):
 	@mkdir -p .bin
 	@tmp="$$(mktemp -d)"; \
@@ -388,7 +406,9 @@ LINT_WAIT = if pgrep -f '^([^ ]*/)?\.bin/golangci-lint-[^ ]* run( |$$)' >/dev/nu
   echo "make: another golangci-lint runs on this machine; this one waits for the lock while that run holds it"; fi
 
 .PHONY: lint
-lint: $(LINT_BIN) ## golangci-lint (pinned, rebuilt when the pin or the Go toolchain changes; gosec among its linters; LINT_TIMEOUT, waits for another run; a new worktree's cache starts from LINT_SEED) and go vet
+lint: $(LINT_BIN) $(GOIMPORTS_BIN) ## goimports, golangci-lint (pinned, rebuilt when the pin or the Go toolchain changes; gosec among its linters; LINT_TIMEOUT, waits for another run; a new worktree's cache starts from LINT_SEED) and go vet
+	@out="$$($(GOIMPORTS_RUN) -l)" || { echo "goimports failed"; exit 1; }; \
+	  if [ -n "$$out" ]; then echo "goimports -local $(GOIMPORTS_LOCAL) would change these files (make fmt rewrites them):"; echo "$$out"; exit 1; fi
 	@$(LINT_SEED_STEP)
 	@$(LINT_WAIT)
 	$(LINT_ENV) $(LINT_BIN) run $(LINT_FLAGS) ./...
@@ -411,7 +431,8 @@ cores: ## Print the cap of the cores a local gate runs with (LOCAL_CORES; LOCAL_
 	@echo "GOMAXPROCS=$${GOMAXPROCS:-} GOFLAGS=$${GOFLAGS:-} lint=$(strip $(LINT_CONCURRENCY))"
 
 .PHONY: fmt
-fmt: $(LINT_BIN) ## Format Go code with the formatters of .golangci.yml (gofumpt, goimports)
+fmt: $(LINT_BIN) $(GOIMPORTS_BIN) ## Format Go code: goimports, then the formatters of .golangci.yml (gofumpt)
+	@$(GOIMPORTS_RUN) -w
 	@$(LINT_SEED_STEP)
 	$(LINT_ENV) $(LINT_BIN) fmt ./...
 
