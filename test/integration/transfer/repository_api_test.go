@@ -126,7 +126,7 @@ func TestR_REPO_003_Formats(t *testing.T) {
 			}
 		}
 		want := map[string]any{
-			"layout": "generic", "protocolBasePath": "/files/{project}/{key}/", "upstreamPresets": []any{}, "defaultMetadataTtlSeconds": nil,
+			"layout": "generic", "protocolBasePath": "/files/{project}/{key}/", "defaultMetadataTtlSeconds": float64(3600),
 			"defaultNotFoundTtlSeconds": float64(1800), "patternSubject": "path", "priorityMembers": false, "pinsAndClaims": false, "checksumSidecars": true,
 		}
 		for k, v := range want {
@@ -134,8 +134,11 @@ func TestR_REPO_003_Formats(t *testing.T) {
 				t.Errorf("%s = %v, want %v", k, g[k], v)
 			}
 		}
-		if cl := fmt.Sprint(g["classes"]); cl != "[local]" {
+		if cl := fmt.Sprint(g["classes"]); cl != "[local remote virtual]" {
 			t.Errorf("classes = %s: the descriptor lists only what is implemented (Q-GENERIC-1)", cl)
+		}
+		if p, _ := g["upstreamPresets"].([]any); len(p) != 1 || p[0].(map[string]any)["id"] != "github" {
+			t.Errorf("upstreamPresets = %v, want the preset github alone (R-GENERIC-026)", g["upstreamPresets"])
 		}
 	})
 	t.Run("R-REPO-003 an anonymous caller is answered 401 while nothing is public, and 200 when something is", func(t *testing.T) {
@@ -229,8 +232,9 @@ func TestR_REPO_009_to_013_RepositoryLifecycle(t *testing.T) {
 			t.Errorf("errors = %v", m["errors"])
 		}
 		problemOf(t, post(base(map[string]any{"generic": map[string]any{}})), 400, "malformed_request")
-		violation(t, post(base(map[string]any{"class": "remote"})), "unsupported_class")
-		violation(t, post(base(map[string]any{"class": "virtual"})), "unsupported_class")
+		// Hugging Face has the class remote alone.
+		violation(t, post(base(map[string]any{"format": "huggingface"})), "unsupported_class")
+		violation(t, post(base(map[string]any{"format": "huggingface", "class": "virtual"})), "unsupported_class")
 		violation(t, post(base(map[string]any{"format": "cobol"})), "unknown_format")
 		violation(t, post(base(map[string]any{"layout": "maven-2"})), "unsupported_layout")
 		problemOf(t, post(base(map[string]any{"key": "batch-create"})), 422, "reserved_name")

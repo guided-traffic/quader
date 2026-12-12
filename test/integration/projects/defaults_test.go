@@ -78,7 +78,7 @@ func TestR_REPO_063_TheDefaultsOfANewRepository(t *testing.T) {
 	t.Run("R-REPO-063 a reader of the project gets 403, an unknown project 404, a class the format lacks 422", func(t *testing.T) {
 		wantStatus(t, f.do(f.bob, "GET", defaults("oci", "remote"), nil, authz.HeaderMinEpoch, readerEpoch), 403, "")
 		wantStatus(t, f.do(f.admin, "GET", base+"/nope/repository-defaults?format=oci&class=remote", nil), 404, "")
-		wantStatus(t, f.do(f.admin, "GET", defaults("generic", "remote"), nil), 422, "unsupported_class")
+		wantStatus(t, f.do(f.admin, "GET", defaults("huggingface", "local"), nil), 422, "unsupported_class") // remote alone
 		wantStatus(t, f.do(f.admin, "GET", defaults("cobol", "local"), nil), 422, "unknown_format")
 	})
 	t.Run("R-REPO-063 the defaults write nothing", func(t *testing.T) {
