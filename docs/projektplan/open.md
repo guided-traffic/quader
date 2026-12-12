@@ -56,8 +56,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      specified on 2026-12-12 ([R-PYPI-026](../spec/formats/pypi.md) to R-PYPI-030, R-SIG-080 to R-SIG-084 of
      [signatures.md](../spec/signatures.md)) and planned as eight packages in [pypi-plan.md](plans/pypi-plan.md) (PY-P4 to PY-P7,
      PY-10 to PY-13, about 10.5 builder-days against the 4 named when the owner chose; the offline check of an upload, the remote, the
-     virtual, the screens and npm's provenance held to its `repository` were not counted then); PY-P4 (the scheme `pep740` and the
-     publisher statement) **in work** since 2026-12-12.
+     virtual, the screens and npm's provenance held to its `repository` were not counted then); PY-P4 (the scheme `pep740`, a
+     signature held to the publisher its statement names) landed on 2026-12-12; PY-P5 and PY-P7 next.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
@@ -187,6 +187,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The Grype analyser reads a Debian package's `ar` archive through `github.com/blakesmith/ar`, which has two advisories without a fix**
+  (GO-2026-6905, a panic on a negative member size; GO-2026-7043, a denial of service), reachable from `quader-grype analyse` and
+  `detect` (govulncheck over `cmd/quader-grype`, the lander, 2026-12-12; CI's `govulncheck` covers only the main module, so it did not
+  report them, and Renovate's security pull requests #63 and #64 found the module's `golang.org/x/net` and `golang.org/x/crypto` behind
+  the main module's, aligned in this change): what a crafted `.deb` does to a scan (fails closed or open), the analyser keeping it to
+  that one scan, the gap on the security page, and whether CI checks that module, **in work** since 2026-12-12 (GRYPE-AR).
 - **The versions table stands as blocks in German at 1024 px** when a version lives in two repositories and the column
   Repositories shows (the render `package-pypi-versions`, de, the builder of PY-7, 2026-12-12; shared table code, not PyPI's): its
   columns' widths in German, **in work** since 2026-12-12 with PY-15.
