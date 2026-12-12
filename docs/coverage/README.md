@@ -20,10 +20,10 @@ regenerated.
 | **Implemented** | in the evidence record on the branch `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)) | measured by the pipeline from passing tests that name requirements (Q-ROAD-4, Q-ARCH-811) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
 | P1 features covered by spec requirements | 75.3% (387 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 40.6% (879 of 2,167) | measured from `Covers:` lines |
+| In-scope features covered (MVP, P1, P2, Later) | 40.6% (880 of 2,167) | measured from `Covers:` lines |
 | Catalog features | 2,239 on 60 pages | measured from catalog headings |
-| Spec requirements | 1,625 on 31 pages (753 MVP, 750 P1, 121 P2, 1 Out of scope) | measured from spec headings |
-| Requirements covering no catalog feature | 718 (`quader-only`) | measured from `Covers:` lines |
+| Spec requirements | 1,635 on 31 pages (753 MVP, 760 P1, 121 P2, 1 Out of scope) | measured from spec headings |
+| Requirements covering no catalog feature | 722 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
 **What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,
@@ -53,10 +53,10 @@ see [Honesty notes](#honesty-notes).
 |---|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 |
 | **P1** | 514 | 387 | 127 | 75.3% | 70 |
-| **P2** | 884 | 93 | 791 | 10.5% | 13 |
+| **P2** | 884 | 94 | 790 | 10.6% | 13 |
 | **Later** | 374 | 4 | 370 | 1.1% | 0 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 |
-| **Total** | 2,239 | 879 | 1,360 | 39.3% | 478 |
+| **Total** | 2,239 | 880 | 1,359 | 39.3% | 478 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -95,7 +95,7 @@ Each page name links to that page's section of the checklist.
 | [Content API operation catalog](checklist.md#content-api-operation-catalog-api) | 166 | 15 | 56 | 44 | 48 | 3 | 71 | 95 |
 | [Operation catalog: administration API](checklist.md#operation-catalog-administration-api-admapi) | 114 | 34 | 23 | 23 | 28 | 6 | 54 | 60 |
 | [Package formats: matrix and cross-format behavior](checklist.md#package-formats-matrix-and-cross-format-behavior-fmt) | 14 | 8 | 3 | 1 | 1 | 1 | 9 | 5 |
-| [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 7 | 27 |
+| [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond) | 34 | 1 | 5 | 25 | 3 | 0 | 8 | 26 |
 
 Per-format pages (38 pages, 782 features, 264 specified):
 

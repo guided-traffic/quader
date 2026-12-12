@@ -22,7 +22,7 @@ other pages and only refined here:
 | Deprecated, unlisted and yanked versions; the fetch of a version; the dependencies of a version | [api-and-ui.md](../api-and-ui.md) (R-API-079, R-API-085, R-API-086) |
 | Format contract, kit, untrusted input, the route table | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-028) |
 | Advisory matching, the runtimes' end of life | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-009, R-VULN-038, R-VULN-056) |
-| The malware gate, signatures and receipt attestations, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-022, R-SIG-044), [bastion.md](../bastion.md) |
+| The malware gate, signatures and receipt attestations, the Bastion | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-022, R-SIG-044, the publisher's attestations of R-SIG-080 to R-SIG-084), [bastion.md](../bastion.md) |
 
 Covers: [features/formats/pypi.md](../../features/formats/pypi.md) (`PKG-PYPI-*`).
 
@@ -320,8 +320,8 @@ and fill time of its row (Q-REPO-494).
 
 - The JSON form names the core metadata only as `core-metadata`: pip of about 22.3 fails on `dist-info-metadata` (PEP 714) [V-doc]. The
   HTML form carries both attributes, as PEP 714 allows, for clients that know only the old one.
-- Signatures (`data-gpg-sig`), provenance (`data-provenance`, PEP 740) and project status (api 1.4) are not served; the `api-version`
-  is `1.1` (Q-PYPI-4, H-3251).
+- Signatures (`data-gpg-sig`) and project status (api 1.4) are not served. A file's provenance (`data-provenance`, `provenance`, PEP 740)
+  is R-PYPI-028's: until PY-11 lands none is served and the `api-version` is `1.1` (Q-PYPI-4, Q-PYPI-43, H-3251).
 
 Acceptance criteria:
 
@@ -387,9 +387,9 @@ sequenceDiagram
 - **The request.** `POST <repo>`, `multipart/form-data`, Basic credentials with any user name and a token (R-AUTH-001); an anonymous
   request answers `401` with the challenge. The fields Quader reads: `:action` must be `file_upload`, `protocol_version` `1`, `name`,
   `version`, `filetype` (`bdist_wheel` or `sdist`), `pyversion`, `metadata_version`, `md5_digest`, `sha256_digest`,
-  `blake2_256_digest`, and `content` with the file's name as its `filename`. Every other field (the core metadata the client repeats,
-  `attestations`) is read past and not stored: the metadata is read from the file (Q-PYPI-7), and PEP 740 attestations are not kept
-  (H-3251).
+  `blake2_256_digest`, and `content` with the file's name as its `filename`. Every other field (the core metadata the client repeats)
+  is read past and not stored: the metadata is read from the file (Q-PYPI-7). `attestations` is checked and kept by R-PYPI-026 and
+  R-PYPI-027; until PY-10 lands it is read past (H-3251).
 - **Digests** (Q-PYPI-5, Q-PYPI-24): `sha256_digest` (hex) and `md5_digest` (hex, or URL-safe base64 without padding) are checked
   against the digests the spool computed of the bytes as they were streamed, after the part ends and before anything is read of the
   archive; a mismatch answers `400 digest_mismatch` and stores nothing. An upload that sends neither answers `400 digest_required`.
@@ -812,7 +812,7 @@ Status: **Built** (PY-3): the declaration of [signatures.go](../../../internal/f
 and `TestR_SIG_002_EveryFormatDeclaresItsRowOfTheSpecification` over the declaration's row.
 
 - **Signatures** (R-SIG-022): the declaration names no kind, with the reason "Quader reads no PEP 740 attestation yet; pip and uv check
-  none" (H-3251), and `Attests` "every wheel and source distribution": Quader's receipt attestation of each (R-SIG-044's row, through the
+  none" (H-3251), until PY-10 declares the two kinds of R-PYPI-027; and `Attests` "every wheel and source distribution": Quader's receipt attestation of each (R-SIG-044's row, through the
   API and a download), never of a `.metadata`.
 - **The Bastion** (bastion.md) serves a PyPI repository by its rules alone: the project list and pages are Metadata or Computed with an
   `ETag` and `304`, kept apart by `Vary: Accept` (the Bastion keys learned `Vary` values, Q-BAS-86); files and `.metadata` are Downloads,
@@ -848,6 +848,284 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
   with the challenge.
 - The set is `pypi`; it runs on a push only when PyPI's own code changes, and in the nightly as `format-pypi`. It loads one client image
   and no other format's.
+- The attestations' cases are R-PYPI-026 to R-PYPI-030's: about 1 unit second and about 6 integration seconds, no end-to-end case
+  (Q-PYPI-48).
+
+## PEP 740 attestations
+
+The owner's decision of 2026-12-12 ([Q-PYPI-38](#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
+a publisher's attestations are kept, verified against the publisher's identity and served. How an attestation is verified and who counts
+as its publisher is the platform's ([signatures.md](../signatures.md) R-SIG-080 to R-SIG-084); this section says what PyPI's protocol
+carries, where Quader keeps it and what each class serves. Facts marked [V] were read at `e9a22848a` (2026-12-12).
+
+```mermaid
+flowchart LR
+  CI["CI job: attestations made beside dist/*<br/>twine upload --attestations, uv publish"] -->|"form field attestations: a JSON array"| U["upload (R-PYPI-026): the file's checks,<br/>then each attestation's, offline"]
+  U -- "one fails" --> X["400 attestation_invalid, nothing stored"]
+  U -- "all pass" --> S["packages/&lt;project&gt;/&lt;file&gt;.provenance<br/>publisher: the uploading CI job (R-PYPI-027)"]
+  PO["pypi.org's page: provenance URL"] --> R["remote: fetched after the file,<br/>checked by the worker (R-PYPI-029)"]
+  S & R --> P["pages: data-provenance, provenance,<br/>api-version 1.3 (R-PYPI-028)"]
+  S & R --> B["badge and details (R-PYPI-030)"]
+```
+
+| Fact | Tag | Used by |
+|---|---|---|
+| An attestation object is `{"version": 1, "verification_material": {"certificate", "transparency_entries"}, "envelope": {"statement", "signature"}}`; its statement is an in-toto v1 statement with exactly one subject, the distribution's file name and SHA-256; its predicate type is `https://docs.pypi.org/attestations/publish/v1` or `https://slsa.dev/provenance/v1`; "If the index fails to verify any attestation in attestations, it MUST reject the upload" | [V-doc] PEP 740 | R-PYPI-026 |
+| A provenance object is `{"version": 1, "attestation_bundles": [{"publisher": {"kind", "claims", …}, "attestations": […]}]}`, `kind` a string and `claims` an object; "Provenance objects are not immutable, and may change over time": an index may add attestations later. It is served at the URL a page names in `data-provenance` (HTML) or `provenance` (JSON: a string or `null`), which "MUST be a fully qualified URL"; api-version 1.3 adds it, optional; 1.2's keys (PEP 708, rejected) and 1.4's project status are optional; a client warns on a higher minor version. A verifier may check the transparency entries "under its own policy" | [V-doc] PEP 740, the index-hosted attestations specification, the simple repository API | R-PYPI-027 to R-PYPI-029 |
+| Twine sends `attestations` as `json.dumps` of the objects it read from the `*.publish.attestation` files beside the distributions and warns that only PyPI and TestPyPI support them; uv publish sends the attestations beside the files by default (`--no-attestations` leaves them out) and warns that some indexes "may reject uploads" | [V-doc] Twine's source, uv's guide, Twine's flag `--attestations` in [BEYOND-022](../../features/beyond-baseline.md); [I] uv's field name | R-PYPI-026, R-PYPI-030 |
+| pypi.org takes attestations only from a Trusted Publisher's upload ("PyPI will reject non-Trusted Publisher attestations"); its publishers that attest are GitHub Actions, GitLab CI/CD and Google Cloud | [V-live] docs.pypi.org | R-PYPI-026 |
+| pypi.org's JSON page names a file's provenance as `https://pypi.org/integrity/<project>/<version>/<file>/provenance` (sampleproject 4.0.0's two files), `null` for a file uploaded before attestations (3.0.0); the integrity API answers `application/vnd.pypi.integrity.v1+json` with `cache-control: max-age=600, public`, `404` for a file without provenance and `403` while the API is "temporarily disabled" | [V-live], [V-doc] docs.pypi.org/api/integrity | R-PYPI-029 |
+| sampleproject 4.0.0's wheel provenance is 9,060 bytes: one bundle, publisher `{"kind": "GitHub", "repository": "pypa/sampleproject", "workflow": "release.yml", "environment": "", "claims": null}`, one `publish/v1` attestation whose certificate (1,701 bytes, valid ten minutes on 2024-11-06) names `https://github.com/pypa/sampleproject/.github/workflows/release.yml@refs/heads/main`, one transparency entry with an inclusion proof and promise; the wheel is 4,661 bytes | [V-live] | R-PYPI-029, the tests of PY-P4 and PY-12 |
+| pip and uv read no `provenance` when they install | [I] | H-3251 |
+
+### R-PYPI-026 · An upload's attestations are checked before the file is stored
+Priority: **P1** · Covers: BEYOND-022
+
+Status: **Not built** (package PY-10, with the platform's check of PY-P5).
+
+- **The field** `attestations` of the upload form (R-PYPI-009) is a JSON array of attestation objects. Absent, empty or `[]`, the upload
+  is as before and the file has no provenance. It is read up to 256 KiB, not the 64 KiB of the other fields, and holds at most 8 objects
+  (Q-PYPI-46): beyond them the upload answers `413 attestations_too_large` and `400 attestation_invalid`.
+- **The order.** The checks of R-PYPI-005 and R-PYPI-009 (names, version, digests, the archive) run first. Then each attestation, the first
+  step that fails deciding the answer `400 attestation_invalid: attestation <n>: <detail>`:
+
+  | Step | Reason |
+  |---|---|
+  | 1. The object parses: `version` 1, a certificate, at least one transparency entry, a statement and a signature in base64 | `malformed` |
+  | 2. The statement: in-toto v1 in a DSSE envelope of in-toto's payload type, one subject whose name is the uploaded file's (both parsed as R-PYPI-005: normalized project, canonical version, the rest equal) and whose `sha256` is the SHA-256 the spool computed; one of the two predicate types | `subject_mismatch`, `digest_mismatch`, `predicate_unknown` |
+  | 3. A publisher: the upload's credential is a CI job's token of an issuer of the kind `github` or `gitlab` (R-SIG-082) | `publisher_unknown` |
+  | 4. The platform's check, offline (R-SIG-081): the chain to a Fulcio authority of a trust root of the repository's scope, the signature, a verified transparency entry within the certificate's validity, the certificate held to the publisher (R-SIG-080) | `chain_broken`, `signature_mismatch`, `log_entry_invalid`, `publisher_mismatch` |
+
+- **Refused whole** (Q-PYPI-41): one failing attestation refuses the upload and stores nothing. The detail says what failed in words:
+  "attestation 1: signed by the workflow release.yml of acme/other, not of acme/tools". The audit event is the platform's
+  `signature.attestation_refused` (R-SIG-083).
+- **The same bytes again** (R-PYPI-010) with attestations: the checks run, and a failure refuses the request; a pass changes nothing, so
+  the file keeps the provenance of its first upload, or none (Q-PYPI-45).
+- **Through a virtual repository** the deploy target's upload runs the same checks (R-PYPI-018).
+
+Acceptance criteria:
+
+- Unit (`pypi`, milliseconds, objects of a few kilobytes): the field over its two bounds; steps 1 to 3 each refuse with their reason; a
+  statement that names `Foo_Bar-1.0-py3-none-any.whl` passes for `foo_bar-1.0-py3-none-any.whl`.
+- Integration (`pypilocal`, about 3 s more): a wheel of about 400 bytes with an attestation of a virtual Sigstore whose root is an
+  installation anchor, both committed (about 12 KB, made once by a generator of PY-P4, so that the area imports no Sigstore package), and
+  a CI token of the OIDC double's GitHub profile for `acme/tools`, workflow `release.yml`: the upload is stored with its provenance; the
+  same with an attestation that names another file, one of the workflow of `acme/other`, and one through a user's token each answer `400`
+  and store nothing; each refusal records the event once.
+
+### R-PYPI-027 · The provenance is kept beside its file and detected as its signatures
+Priority: **P1** · Covers: BEYOND-022
+
+Status: **Not built** (package PY-10).
+
+- **What is kept** (Q-PYPI-42): after the checks Quader writes PEP 740's provenance object at `packages/<project>/<file>.provenance`: one
+  bundle whose `publisher` is the uploading CI job as R-SIG-082 writes it and whose `attestations` are the objects as uploaded, byte for
+  byte. The file's row of `pypi_files` records the provenance's SHA-256 (a column the package adds; NULL for none).
+- **A companion as the `.metadata` is** (R-PYPI-008, Q-PYPI-27): an ordinary item linked to no version, so no download; it goes with its
+  file on a delete, a trash and a restore; a delete of it alone answers `409 conflict`; a raw write of a `.provenance` path is refused; it
+  is served from its item with the file's headers and `Content-Type: application/vnd.pypi.integrity.v1+json`. Quader's receipt
+  attestation (R-PYPI-024) covers the file, never its `.provenance`.
+- **Detected** (R-SIG-022): each attestation of the object is a signature of the scheme `pep740` (R-SIG-080) whose subject is the file and
+  `subject_name` its file name, `part` its index in the object, role `publisher` for `publish/v1` and `provenance` for SLSA provenance,
+  source `sibling`, located by `#/attestation_bundles/<b>/attestations/<a>`, with its bundle's `publisher` as the publisher statement. The
+  worker checks it again as every signature (R-SIG-011).
+- **The declaration** (R-SIG-002's row, which PY-10 writes with the code, as `TestR_SIG_002_EveryFormatDeclaresItsRowOfTheSpecification`
+  reads it): two kinds, "publish attestation" (`pep740`, `publisher`) and "provenance attestation" (`pep740`, `provenance`), at
+  `<file>.provenance`, covering the file, fetched by the URL of the page's `data-provenance` or `provenance`. The row's roles become
+  `publisher`, `provenance`.
+- **The gate** (R-SIG-063's row, which PY-10 writes): a wheel and an sdist `GateArtifact`; a `.provenance` `GateSignatureFile`; a
+  `.metadata` `GateNone` (Q-PYPI-47).
+
+Acceptance criteria:
+
+- Unit (`pypi`, milliseconds): `Detect` over a provenance of two bundles and three attestations names three candidates with their parts,
+  roles, locators and statements; `Gate` names the three kinds; the kit's check 18 over the fixture's signed wheel.
+- Integration (`pypilocal`, in R-PYPI-026's case): the provenance answers its bytes and media type; a delete of it alone `409`; deleting the
+  wheel removes it; after the worker's check in process the version's signatures answer lists the attestation `valid`.
+
+### R-PYPI-028 · The pages name a file's provenance, at api-version 1.3
+Priority: **P1** · Covers: BEYOND-022
+
+Status: **Not built** (package PY-11; a remote's and a virtual's entries PY-12 and PY-13).
+
+- A file with a provenance carries `data-provenance="<URL>"` on its anchor and `"provenance": "<URL>"` in JSON; a file without one carries
+  no attribute and `"provenance": null`.
+- **The URL is absolute** (Q-PYPI-43): `<repository URL>packages/<project>/<file>.provenance`, built by the host's link builder
+  (`Host.Links`, [host.go](../../../internal/formats/host.go) [V]) on the address the page was read through (R-REPO-043; at a Bastion its
+  own base URL, [bastion.md](../bastion.md) R-BAS-104 [V]), as PEP 740 asks. A file's own URL stays relative (Q-PYPI-6), so a page read
+  through two addresses differs in these attributes alone.
+- **`api-version` 1.3** in every class and both forms, with or without a provenance on the page (Q-PYPI-43, which amends Q-PYPI-4). No
+  `tracks`, `alternate-locations` or project status is served.
+- A remote's page names Quader's URL of a provenance its upstream's entry named, and none otherwise; a virtual's names its member's
+  (R-PYPI-029).
+
+Acceptance criteria:
+
+- Unit (`pypi/index`): the golden pages with and without a provenance in both forms at 1.3; the URL on two base URLs.
+- Integration (`pypilocal`, in R-PYPI-026's case): the JSON page's `provenance` is the absolute URL of the stored provenance.
+
+### R-PYPI-029 · A remote fetches its upstream's provenance and checks it; a virtual serves its member's
+Priority: **P1** · Covers: BEYOND-022
+
+Status: **Not built** (package PY-12; the virtual PY-13).
+
+- **The address.** `PrepareFill` records `packages/<project>/<file>.provenance` → the URL of the upstream entry's `provenance` or
+  `data-provenance`, resolved against the page's URL, beside the file's row; an entry that names none records none, and the path answers
+  `404`. The host rule of R-PYPI-013 holds: pypi.org's integrity API is on the index's host [V-live], which receives the remote's account
+  as the pages do.
+- **The fetch** (Q-PYPI-44): one `GET` with `Accept: application/vnd.pypi.integrity.v1+json`, when a client asks the path, through the
+  engine, and in the background after the file's fill: the format's `SignatureFetcher` queues the job `signature-fetch` in the fill's
+  transaction for a file whose entry names a provenance (R-SIG-026's table gains PyPI's row with PY-12). A `200` within 256 KiB is stored
+  at the path as a document of the page's period (`cache.metadataTtlSeconds`, Q-PYPI-12), revalidated with its `ETag` when a client asks
+  after it, since an index may add attestations later [V-doc]; a changed provenance replaces its attachments as a refilled document does
+  (R-SIG-004). A `404` stores nothing; a `403`, a `5xx` and a timeout are tried again by the job's attempts. The file is served meanwhile:
+  its provenance is no condition of it.
+- **The check** is the worker's once the provenance is stored (R-SIG-011): `Detect` names its attestations as for a local file
+  (R-PYPI-027), each held to the bundle's `publisher` as the upstream wrote it (R-SIG-080). A client gets the provenance as stored whatever
+  its verdict, as npm's remote attestations (R-SIG-028); **Invalid signature** shows at the file, records its event, and under a gate
+  refuses the file (R-SIG-062). Which publisher a project of the upstream should have is not Quader's to say (H-3310).
+- **Delivery rules**: a held-back file's provenance is held back with it (R-PYPI-015).
+- **A virtual repository** names, for each file of its merged page, the provenance of the member whose file it serves, at its own address,
+  and serves it from that member: a file and its provenance never come from two members (R-PYPI-017).
+- **Who reads it** is Quader's alone, as for the file (R-PYPI-013).
+
+Acceptance criteria:
+
+- Unit (`pypi`, milliseconds): `PrepareFill` over sampleproject's page in both forms records the provenance rows and none for `null`; the
+  fetcher asks one URL per file.
+- Integration (`pypiremote`, about 2 s more): the stub serves sampleproject 4.0.0's wheel and its provenance as pypi.org served them
+  (about 14 KB, committed by PY-P4): the remote's page names the provenance at Quader's address; a `GET` serves it after one upstream
+  request; after a client's fetch of the wheel the job stores it without a client asking and the worker in process reads it `valid` under
+  the release's public root; a copy whose `publisher` names `pypa/other` reads `invalid` (`publisher_mismatch`); an entry with `null` asks
+  nothing.
+- Integration (`pypivirtual`, about 1 s more): through the virtual repository over that remote the page names the provenance at the
+  virtual's address and a `GET` serves the remote's bytes.
+
+### R-PYPI-030 · What the screens and the guide say of an attestation
+Priority: **P1** · Covers: BEYOND-022
+
+Status: **Not built** (package PY-P6).
+
+- **At a file** the badge of R-SIG-035 stands in the column **Signature** of **Files** (R-PYPI-021) and on the file's page: a valid
+  attestation of the public Sigstore reads **Verified · public**, one held to another publisher **Invalid signature**. The `.provenance` is
+  no row of **Files**: it is the attestation's **Download original**.
+- **The details** (R-SIG-083): "Publisher attestation · PEP 740" or "Provenance attestation · SLSA", **Published from** "GitHub ·
+  acme/tools · workflow release.yml", and in the technical details the certificate's identity, the log index and the statement's digest
+  (R-UI-283).
+- **The guide** (R-PYPI-020's) gains one paragraph: attestations are made in the CI job that uploads; Twine sends them with
+  `--attestations` and prints that only PyPI and TestPyPI support them, which does not hold for Quader; uv sends them by default; an upload
+  from a person's token leaves them out (`uv publish --no-attestations`), as pypi.org asks.
+- **No setting**: the plain path of a PyPI repository is unchanged (R-SIG-082).
+
+Acceptance criteria:
+
+- Renders `pypi-*` (both schemes, 390, 1,024 and 1,440 px): a version whose wheel carries a valid publish attestation and whose sdist one
+  held to another publisher, their details open.
+
+What these cases cost: unit about 1 s, integration about 6 s over three areas, no end-to-end case (Q-PYPI-48), two renders more
+([pypi-plan.md](../../projektplan/plans/pypi-plan.md#the-tests-and-what-they-cost-in-ci)).
+
+## Decisions on PEP 740 attestations
+
+Each question below was decided by the development agent from the listed options while specifying Q-PYPI-38's answer; the choices stand
+until the owner objects.
+
+### Q-PYPI-41 · An upload whose attestation fails is refused whole
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `400 attestation_invalid`, nothing stored (chosen) | PEP 740's "MUST reject"; pypi.org does the same; no team believes a provenance is kept that is not | A CI job with a broken attestation fails until it is repaired |
+| (b) Store the file without the provenance, say so in the answer | The file arrives | Twine and uv print no body of a `200` [I]: the team believes its provenance is served |
+| (c) Store both, the attestation shown invalid | The evidence is kept | Quader would serve under its address an attestation it found false; PEP 740 forbids it |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-026.
+
+### Q-PYPI-42 · The provenance is an item `<file>.provenance` that Quader writes, the attestations byte for byte
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An item beside the file, the companion of R-PYPI-008 (chosen) | Served, cascaded, gated and restored as the `.metadata` is; the signature object points at the item's blob; the same path in a remote | One item more per attested file |
+| (b) The object in a column of `pypi_files`, served by a handler | No item | A second way to serve stored bytes; the signature object would need a copy in `signature_objects.raw`; the gate knows no such path |
+| (c) pypi.org's path `integrity/<project>/<version>/<file>/provenance` | pypi.org's shape | A route outside `packages/` and a second rule for the remote's map; no client derives the URL, the page names it |
+
+**Choice:** (a). The publisher is Quader's statement of the uploading job, because an upload carries attestations and no publisher.
+**Applied in the spec:** R-PYPI-027.
+
+### Q-PYPI-43 · The pages announce api-version 1.3 and an absolute provenance URL
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. It amends
+Q-PYPI-4 (the version) and Q-PYPI-6 (relative URLs) for the provenance alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 1.3 in every class, the provenance URL absolute through `Host.Links` (chosen) | What PEP 740 and the API ask; 1.2's and 1.4's keys are optional, so no promise is left unkept | A page differs per address in these attributes |
+| (b) Stay at 1.1 and serve `provenance` anyway | No version change | A key of 1.3 under 1.1; a tool that reads the version first finds none |
+| (c) A relative provenance URL | One page through every address | Breaks the MUST of a fully qualified URL |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-007, R-PYPI-028.
+
+### Q-PYPI-44 · A remote fetches a provenance after the file and when asked, keeps it as a document of the page's period, and never holds the file back
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) In the background after the file's fill and on a client's request; a document of the page's period, revalidated when asked; checked by the worker (chosen) | The badge is right though no installer asks (the owner's Q-SIG-6); a first install waits for nothing more; npm's attestations go the same way (R-SIG-026); an attestation the upstream adds later arrives with the next read after the period | One request more to the upstream per attested file, and a revalidation per period of a read provenance |
+| (b) In the file's fill; a failure refuses the file | Checked before it is served | A second round trip in every first install; an integrity API that answers `403` while disabled [V-doc] would fail installs |
+| (c) Only when a client asks | No request more | No installer asks [I], so nothing would be checked |
+| (d) As (a), stored once and never revalidated | One request per file, ever | "Provenance objects are not immutable" [V-doc]: an attestation added upstream would never arrive |
+
+**Choice:** (a). The background fetch runs once per file; a provenance no client reads again keeps the bundles of that fetch.
+**Applied in the spec:** R-PYPI-029.
+
+### Q-PYPI-45 · The same bytes uploaded again keep what the first upload stored
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The attestations are checked and a failure refuses; a pass changes nothing (chosen) | PEP 740's rule holds for every upload; R-PYPI-010's "the same bytes again change nothing" holds too | A provenance cannot be added to a stored file: its file is deleted and uploaded again |
+| (b) A pass adds the provenance to a file without one, or the attestations to its bundle | A provenance can come later; PEP 740 lets an index take later attestations of the same identity [V-doc] | A stored file's served facts and its page's `ETag` change after the fact, for an upload Twine and uv make only with the file's first one [I] |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-026.
+
+### Q-PYPI-46 · At most 8 attestations of together 256 KiB
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 8 objects, 256 KiB (chosen) | sampleproject's one attestation is about 9 KB with its bundle [V-live], two predicate types make two; 256 KiB is `MaxSignatureRaw` of a signature object ([signatures.go](../../../internal/formats/signatures.go) [V]) | A provenance with very large SLSA predicates is refused |
+| (b) The 64 KiB of the other fields | One bound | Seven attestations of 9 KB would not fit |
+| (c) The form's 16 MiB | Nothing refused | A hostile array parsed in the serving replica (H-3311) |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-026.
+
+### Q-PYPI-47 · The gate judges a wheel and an sdist, passes a `.metadata`, and judges a `.provenance` as a signature file
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Wheel and sdist `GateArtifact`, `.provenance` `GateSignatureFile`, `.metadata` `GateNone` (chosen) | uv and pip read the `.metadata` of many candidates while they resolve [I]: a refused one would break a resolution on a version it does not install; the chosen file is refused at its download | The refusal comes after the resolution |
+| (b) `.metadata` an artifact covered by its wheel | The refusal comes earlier | A resolution that reads an unsigned older version's metadata fails, though the chosen version passes |
+
+**Choice:** (a), as npm's `.sigstore` (R-SIG-063). **Applied in the spec:** R-PYPI-027.
+
+### Q-PYPI-48 · No end-to-end case for attestations
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Integration only: the form as Twine sends it, the pages and the fetch in process (chosen) | Twine's field is `json.dumps` of the objects [V-doc], which the integration area sends as is; pip and uv read no provenance [I], so no client on the cluster shows more; the owner's rule that a format adds a constant | Twine's `--attestations` flag itself runs nowhere |
+| (b) A fifth case of `e2e (pypi)`: Twine uploads with attestations | The client's own flag | An attestation needs a Sigstore in the cluster: about a minute of the leg for what the integration area already shows |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-026, R-PYPI-030.
 
 ## Changes to other pages
 
@@ -859,6 +1137,12 @@ and PY-P2, made); R-ARCH-005's route row and R-API-079's row (PY-2); R-SIG-044's
 was made with this page); R-REPO-065's probe row,
 R-REPO-066's preset repository and R-OPS-049's row (PY-4); R-VULN-056's product list and the ecosystem `PyPI` of R-VULN-003 (PY-6,
 made).
+
+The attestations (Q-PYPI-38). Made in their change: R-SIG-080 to R-SIG-084 and Q-SIG-450 to Q-SIG-456 ([signatures.md](../signatures.md));
+H-3311 and H-3313 ([security/artifact-signatures.md](../../security/artifact-signatures.md)); ADR-435
+([decisions.md](../../decisions.md)). Made by their packages: R-SIG-002's and R-SIG-063's rows (PY-10), R-SIG-026's row (PY-12), the
+scheme `pep740` and the reasons in R-SIG-003, R-SIG-005 and R-SIG-006, the candidate's member in R-SIG-022 and
+[architecture.md](../architecture.md) R-ARCH-008 (PY-P4), the event and metrics of R-SIG-039 (PY-P5).
 
 ## Deferred
 
@@ -876,6 +1160,8 @@ made).
   scans it and builds nothing (H-3253).
 - **A file never changes** once published (R-PYPI-010): the hashes in lock files and pages stay true, and a deleted name cannot carry
   other bytes later.
+- **An attestation names who published, not that the content is safe** (H-1171): a verified provenance says which CI workflow uploaded
+  the file. A remote's provenance is held to the publisher its upstream names, which Quader does not choose (H-3310).
 
 ## Decisions
 
@@ -1245,7 +1531,8 @@ A lister keeps no state between calls, and its cursor is at most 4 KiB (`discove
 ### Q-PYPI-38 · PEP 740 attestations are kept, verified against the publisher's identity and served
 
 Status: **Decided by the owner on 2026-12-12**: "(c) Store and verify", chosen from the options below as the development agent put
-them to him. Not built: the requirements and packages are specified next (H-3251 stays open until they land).
+them to him. Specified the same day: R-PYPI-026 to R-PYPI-030 and [signatures.md](../signatures.md) R-SIG-080 to R-SIG-084; not built
+(PY-10 to PY-13, PY-P4 to PY-P7 of [pypi-plan.md](../../projektplan/plans/pypi-plan.md)).
 
 Context: a publisher's provenance (PEP 740) reaches an index as the upload's `attestations` field, and pypi.org serves it as
 `data-provenance`. As specified before this answer, F2 read it past and served none (H-3251); Quader's receipt attestation (R-PYPI-024)
@@ -1260,8 +1547,10 @@ a team checks it with a tool of its own (`pypi-attestations`).
 
 **Choice:** (c). By rules.md §5 a decision at one format holds for every format: the verification of a publisher's attestation and the
 policy of trusted identities are specified for the platform's signatures ([signatures.md](../signatures.md) R-SIG-009), and a format
-whose protocol carries such an attestation takes them; one that cannot comes back to the owner as a decision of its own. **Applied in
-the spec:** H-3251; the requirements follow with their packages.
+whose protocol carries such an attestation takes them; one that cannot comes back to the owner as a decision of its own. The policy of
+trusted identities per repository is the repository's own grants: an attestation is held to the CI job whose upload the repository
+accepted ([signatures.md](../signatures.md) Q-SIG-451), and the formats without a publisher statement are the plan's question to the
+owner. **Applied in the spec:** R-PYPI-026 to R-PYPI-030, H-3251, H-3310, H-3312.
 
 ## What this does not cover
 
@@ -1273,13 +1562,31 @@ digest for such an entry). The file is stored as the upstream sent it and its di
 pins hashes catches a change later, one that does not installs it. pypi.org always sends SHA-256 [V-live]. What makes it real: a remote
 of a private index that omits hashes, and an attacker between Quader and that index, which TLS verification (R-REPO-039) already blocks.
 
-### H-3251 · PEP 740 attestations are neither kept nor served
+### H-3251 · pip and uv install without reading a provenance
 
-Component: the upload (R-PYPI-009) and the pages (R-PYPI-007). Subject: a publisher's provenance of a file. Dormant until PY-2 lands. A
-Twine upload's `attestations` field is read past, and a remote does not pass `data-provenance` on, so a client behind Quader sees no
-publisher attestation; Quader's receipt attestation (R-PYPI-024) says what Quader received, not who built it. What makes it real: a team
-that checks PyPI's provenance with a tool of its own. The owner decided on 2026-12-12 that they are kept, verified and served
-(Q-PYPI-38); the gap stays until the packages that build it land.
+Component: the pages (R-PYPI-028) and the installers. Subject: a file installed through Quader whose attestation is invalid or missing.
+Live: until PY-10 to PY-13 land, an upload's `attestations` is read past and a remote passes no provenance on (R-PYPI-009). Once they
+land, Quader refuses an upload whose attestation fails, checks every stored one, shows its verdict at the file and alarms on an invalid
+one; pip and uv still read no `provenance` [I] and install the file. What makes it real: a team that relies on provenance without a
+signature gate on the repository (R-SIG-061), which refuses such a file, and without a tool of its own.
+
+### H-3310 · A remote holds a provenance to the publisher its upstream names, not to one Quader chose
+
+Component: a remote's provenance (R-PYPI-029, [signatures.md](../signatures.md) R-SIG-080). Subject: a project of pypi.org whose Trusted
+Publisher was changed by whoever took over the project's account. Dormant until PY-12 lands. The new publisher's attestations verify against
+the publisher pypi.org now names, and the file reads **Verified · public** with the new **Published from**; nothing compares it with the
+publisher of the project's earlier versions. What makes it real: a takeover of a project's account on the upstream. The details name the
+publisher of each file, and a signature gate with a chosen Sigstore identity anchor (R-SIG-061, a pattern such as
+`https://github.com/pypa/.*`) refuses a file of another publisher.
+
+### H-3312 · Attestations are taken only from a GitHub or GitLab CI job's upload
+
+Component: the upload's check (R-PYPI-026, [signatures.md](../signatures.md) R-SIG-082). Subject: an upload with attestations through a
+person's token, a service account, a CI job of the kind `bitbucket` or `generic`, or from a job other than the one that signed. Dormant
+until PY-10 lands. Such an upload answers `400 attestation_invalid` (`publisher_unknown` or `publisher_mismatch`), as pypi.org refuses
+attestations of anyone but a Trusted Publisher [V-doc]; the guide says to leave them out (R-PYPI-030). Google Cloud and CircleCI publishers,
+whose kinds the platform reads in a remote's provenance (R-SIG-080), cannot upload with attestations: Quader's CI federation has no issuer of
+those kinds. What makes it real: a team that signs in one job and uploads from another, or uploads from a laptop.
 
 ### H-3252 · A project no claim covers is merged from every member
 

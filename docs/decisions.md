@@ -6683,6 +6683,38 @@ itself inside `UpstreamRequest` (a second fetch path without the engine's flight
 R-REPO-043, Q-REPO-552; [api-and-ui.md](spec/api-and-ui.md) R-API-085, Q-UI-2016; [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012,
 R-PYPI-013.
 
+### ADR-435 · A publisher's attestation is checked where its upload waits, with the worker's verifier
+
+**Status:** Decided by the development agent on 2026-12-12 in specifying the owner's answer to Q-PYPI-38 ("(c) Store and verify")
+([Q-SIG-452](spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits))
+— it stands until the owner objects. Not built (packages PY-P5 and PY-10 of
+[pypi-plan.md](projektplan/plans/pypi-plan.md)). An addition to the host's `SignatureVerdicts`: `ContractVersion` stays 23.
+
+**Context.** Every signature is verified in the worker (Q-SIG-5, R-SIG-011), after the commit that stored it. PEP 740 asks the index to
+refuse an upload when any of its attestations fails, so the verdict is needed before the commit, in the request that the `packages` replica
+serves. The owner chose that attestations are verified against the publisher's identity; the publisher of an upload is the CI job that
+made it (Q-SIG-451).
+
+**Decision.** `formats.SignatureVerdicts` gains `CheckAttestations`: the subject's file name and SHA-256, the attestation objects, the
+publisher statement and the repository in; per attestation `valid` or the first failing step's reason out. `internal/signatures`
+implements it with the verifier of the scheme `pep740` (R-SIG-080), the bounds of R-SIG-013 and a deadline of 5 s, offline against the
+public root in use and the Sigstore identity anchors' roots of the repository's scope (Q-SIG-453). The worker checks the stored signature
+again as every other.
+
+**Consequences.** The `packages` replica parses hostile attestation objects of at most 256 KiB
+([H-3311](security/artifact-signatures.md#h-3311--a-pypi-uploads-attestations-are-parsed-in-the-replica-that-takes-the-upload)); an
+attested upload waits a few milliseconds per attestation [I]. A format whose protocol asks the same of a later format calls the same port.
+
+**Alternatives considered.** Store, then the worker's check and a removal (the client got `200` for a file that goes); a quarantine until
+the worker's verdict (a new state of items and a wait on the job's backlog); a request to the worker over the queue (every attested upload
+depends on the worker's backlog).
+
+**Revisit condition:** a defect class in the verifier libraries that a bounded input reaches, or a second format whose upload check would
+read more than a few kilobytes.
+
+**Spec:** [signatures.md](spec/signatures.md) R-SIG-080 to R-SIG-082, Q-SIG-451 to Q-SIG-453; [formats/pypi.md](spec/formats/pypi.md)
+R-PYPI-026, Q-PYPI-41.
+
 ## Repositories and pull-through proxy
 
 ### ADR-035 · Virtual resolution in three tiers, decided per member
@@ -15037,10 +15069,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-30 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+38 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 30 questions</summary>
+<summary>Q-PYPI: 38 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15071,7 +15103,15 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-25](spec/formats/pypi.md#q-pypi-25--the-screen-uploads-a-distribution-through-files) | The screen uploads a distribution through `/files/` | Decided by the development agent on 2026-12-12 | (a) The screen puts the file below `/files/`, which runs the format's deploy | — |
 | [Q-PYPI-27](spec/formats/pypi.md#q-pypi-27--a-wheels-core-metadata-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | A wheel's core metadata is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-12 | (a) The companion is an ordinary item; the format's removal hook refuses a delete that names it without its wheel | — |
 | [Q-PYPI-28](spec/formats/pypi.md#q-pypi-28--a-local-repositorys-files-are-private-immutable-its-pages-private-and-revalidated) | A local repository's files are `private, immutable`, its pages `private` and revalidated | Decided by the development agent on 2026-12-12 | (a); a remote's periods stay Q-PYPI-12's and Q-PYPI-13's. | — |
-| [Q-PYPI-38](spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served) | PEP 740 attestations are kept, verified against the publisher's identity and served | Decided by the owner on 2026-12-12 | (c) As (b), and verify each against the publisher's identity, shown as a publisher signature (R-SIG-009) | — |
+| [Q-PYPI-38](spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served) | PEP 740 attestations are kept, verified against the publisher's identity and served | Decided by the owner on 2026-12-12 | (c) As (b), and verify each against the publisher's identity, shown as a publisher signature (R-SIG-009) | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
+| [Q-PYPI-41](spec/formats/pypi.md#q-pypi-41--an-upload-whose-attestation-fails-is-refused-whole) | An upload whose attestation fails is refused whole | Decided by the development agent on 2026-12-12 | (a) `400 attestation_invalid`, nothing stored | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
+| [Q-PYPI-42](spec/formats/pypi.md#q-pypi-42--the-provenance-is-an-item-provenance-that-quader-writes-the-attestations-byte-for-byte) | The provenance is an item `<file>.provenance` that Quader writes, the attestations byte for byte | Decided by the development agent on 2026-12-12 | (a) An item beside the file, the companion of R-PYPI-008 | — |
+| [Q-PYPI-43](spec/formats/pypi.md#q-pypi-43--the-pages-announce-api-version-13-and-an-absolute-provenance-url) | The pages announce api-version 1.3 and an absolute provenance URL | Decided by the development agent on 2026-12-12 | (a) 1.3 in every class, the provenance URL absolute through `Host.Links` | — |
+| [Q-PYPI-44](spec/formats/pypi.md#q-pypi-44--a-remote-fetches-a-provenance-after-the-file-and-when-asked-keeps-it-as-a-document-of-the-pages-period-and-never-holds-the-file-back) | A remote fetches a provenance after the file and when asked, keeps it as a document of the page's period, and never holds the file back | Decided by the development agent on 2026-12-12 | (a) In the background after the file's fill and on a client's request; a document of the page's period, revalidated when asked; checked by the worker | — |
+| [Q-PYPI-45](spec/formats/pypi.md#q-pypi-45--the-same-bytes-uploaded-again-keep-what-the-first-upload-stored) | The same bytes uploaded again keep what the first upload stored | Decided by the development agent on 2026-12-12 | (a) The attestations are checked and a failure refuses; a pass changes nothing | — |
+| [Q-PYPI-46](spec/formats/pypi.md#q-pypi-46--at-most-8-attestations-of-together-256-kib) | At most 8 attestations of together 256 KiB | Decided by the development agent on 2026-12-12 | (a) 8 objects, 256 KiB | — |
+| [Q-PYPI-47](spec/formats/pypi.md#q-pypi-47--the-gate-judges-a-wheel-and-an-sdist-passes-a-metadata-and-judges-a-provenance-as-a-signature-file) | The gate judges a wheel and an sdist, passes a `.metadata`, and judges a `.provenance` as a signature file | Decided by the development agent on 2026-12-12 | (a), as npm's `.sigstore` (R-SIG-063). | — |
+| [Q-PYPI-48](spec/formats/pypi.md#q-pypi-48--no-end-to-end-case-for-attestations) | No end-to-end case for attestations | Decided by the development agent on 2026-12-12 | (a) Integration only: the form as Twine sends it, the pages and the fetch in process | — |
 | [Q-PYPI-56](spec/formats/pypi.md#q-pypi-56--a-mirror-stores-a-yanked-file-as-any-other) | A mirror stores a yanked file as any other | Decided by the development agent on 2026-12-12 | (a) Planned as any file of the page | — |
 | [Q-PYPI-57](spec/formats/pypi.md#q-pypi-57--a-listing-reads-the-list-again-for-each-page-of-names) | A listing reads the list again for each page of names | Decided by the development agent on 2026-12-12 | (a) Read the list for each page; the cursor is the page's last name, the admitted names sorted | — |
 
@@ -15387,10 +15427,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-230 questions on [spec/signatures.md](spec/signatures.md).
+237 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 230 questions</summary>
+<summary>Q-SIG: 237 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15398,7 +15438,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-2](spec/signatures.md#q-sig-2--the-kinds-of-trust-anchor) | The kinds of trust anchor | Decided by the owner on 2026-11-21 | (a) Four kinds under one setting "Trust anchors": CA certificate (with an optional restriction on the subject as a detail), OpenPGP key, public key, Sigstore identity (issuer and identity pattern, against the public or an own Sigstore root) | [ADR-227](#adr-227--trust-anchors-of-four-kinds-in-three-scopes-and-the-administrator-decides-whether-project-owners-add-their-own) |
 | [Q-SIG-3](spec/signatures.md#q-sig-3--where-anchors-are-maintained) | Where anchors are maintained | Decided by the owner on 2026-11-21 | (b) Both: anchors declared in the Helm values appear read-only beside those the administrator maintains | [ADR-227](#adr-227--trust-anchors-of-four-kinds-in-three-scopes-and-the-administrator-decides-whether-project-owners-add-their-own) |
 | [Q-SIG-4](spec/signatures.md#q-sig-4--what-quader-ships-as-public) | What Quader ships as public | Decided by the owner on 2026-11-21 | (a) The public Sigstore root and the keys of the well-known upstreams with their preset (npmjs, Debian and Ubuntu, nuget.org's repository certificates); no general list of public code-signing CAs; each can be switched off | [ADR-227](#adr-227--trust-anchors-of-four-kinds-in-three-scopes-and-the-administrator-decides-whether-project-owners-add-their-own) |
-| [Q-SIG-5](spec/signatures.md#q-sig-5--where-and-when-verification-runs) | Where and when verification runs | Decided by the owner on 2026-11-21 | (a) A background job in the worker at ingest, libraries in process; an anchor change recomputes only the trust step | [ADR-226](#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact) |
+| [Q-SIG-5](spec/signatures.md#q-sig-5--where-and-when-verification-runs) | Where and when verification runs | Decided by the owner on 2026-11-21 | (a) A background job in the worker at ingest, libraries in process; an anchor change recomputes only the trust step | [ADR-226](#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact), [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
 | [Q-SIG-6](spec/signatures.md#q-sig-6--signatures-of-remote-content) | Signatures of remote content | Decided by the owner on 2026-11-21 | (a) Quader fetches in the background what the format defines, once an artifact is stored through a remote | [ADR-226](#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact) |
 | [Q-SIG-7](spec/signatures.md#q-sig-7--time-expiry-and-revocation) | Time, expiry and revocation | Decided by the owner on 2026-11-21 | (a) Valid if valid when made; a timestamp or a log entry proves the time, else Quader's receipt; no CRL or OCSP; the administrator can block a signer | [ADR-226](#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact) |
 | [Q-SIG-8](spec/signatures.md#q-sig-8--generic-files) | Generic files | Decided by the owner on 2026-11-21 | (a) By name: `<file>.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig` are signatures of `<file>` in the same directory; the signature stays a downloadable file marked "signature of …" | [ADR-226](#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact) |
@@ -15624,6 +15664,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-432](spec/signatures.md#q-sig-432--a-row-older-than-a-change-of-material-waits-for-the-trust-job) | A row older than a change of material waits for the trust job | Decided by the development agent on 2026-12-10 | (b) Pending: a decision that only an anchor in force with changed material could pass waits (R-SIG-067) and answers `503` with `Retry-After`; another anchor of the row still passes, a removed or switched-off one refuses at once | — |
 | [Q-SIG-433](spec/signatures.md#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away) | An upgrade records the release's snapshot and narrows what it takes away | Decided by the development agent on 2026-12-10 | (a) `quader migrate` records the release's documents in `signature_trust_roots` under the release's TUF version when it is newer than every stored one, and compares them with the stored ones through `narrow.go` | — |
 | [Q-SIG-440](spec/signatures.md#q-sig-440--terraform-the-publishers-sha256sums-signature-is-detected-quaders-own-is-not) | Terraform: the publisher's SHA256SUMS signature is detected, Quader's own is not | Decided by the development agent on 2026-12-10 | (a) The publisher's signature is detected with the uploaded `SHA256SUMS` as its subject; a zip is an artifact covered by that `SHA256SUMS`; Quader's own signature is not detected | — |
+| [Q-SIG-450](spec/signatures.md#q-sig-450--a-publisher-statement-is-held-at-the-integrity-check-and-a-difference-is-an-invalid-signature) | A publisher statement is held at the integrity check, and a difference is an invalid signature | Decided by the development agent on 2026-12-12 | (a) The integrity check compares the certificate with the statement as its last step; a difference is `invalid`, `publisher_mismatch` | — |
+| [Q-SIG-451](spec/signatures.md#q-sig-451--the-publisher-of-a-local-upload-is-the-ci-job-that-uploaded-it-and-there-is-no-list-of-trusted-publishers) | The publisher of a local upload is the CI job that uploaded it, and there is no list of trusted publishers | Decided by the development agent on 2026-12-12 | (a) Quader writes the statement from the CI job that uploaded; the trust roots are the anchors that exist; no setting | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
+| [Q-SIG-452](spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits) | An upload's attestations are checked in the replica that serves the upload, while it waits | Decided by the development agent on 2026-12-12 | (a) In the serving replica, synchronously, through `SignatureVerdicts.CheckAttestations` | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
+| [Q-SIG-453](spec/signatures.md#q-sig-453--the-uploads-check-is-offline-and-needs-a-verified-log-entry) | The upload's check is offline and needs a verified log entry | Decided by the development agent on 2026-12-12 | (a) The public root in use and the anchors' roots; at least one transparency entry verified inside the bundle; no request | [ADR-435](#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier) |
+| [Q-SIG-454](spec/signatures.md#q-sig-454--pep-740s-attestation-is-a-scheme-of-its-own-read-by-converting-it-into-a-sigstore-bundle) | PEP 740's attestation is a scheme of its own, read by converting it into a Sigstore bundle | Decided by the development agent on 2026-12-12 | (a) A scheme `pep740`, converted into a bundle of version 0.3 and checked by the verifier of `sigstore-bundle` | — |
+| [Q-SIG-455](spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change) | npm's provenance is held to the package's repository, and what npm's clients get does not change | Decided by the development agent on 2026-12-12 | (a) Held at the check as PyPI's; the local endpoint keeps Q-SIG-35's rule, judged by the Sigstore steps alone | — |
+| [Q-SIG-456](spec/signatures.md#q-sig-456--the-details-name-a-publisher-in-words-and-keep-identities-and-digests-in-the-technical-details) | The details name a publisher in words and keep identities and digests in the technical details | Decided by the development agent on 2026-12-12 | (a) **Published from** "GitHub · acme/tools · workflow release.yml"; the certificate's identity, the log index and the statement's digest in the technical details | — |
 
 </details>
 

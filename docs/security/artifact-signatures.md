@@ -56,6 +56,12 @@ timestamps that matched, a Sigstore bundle with the digest it was checked agains
 so an anchor change, a block or a restore never reads an artifact. That evidence is as trustworthy as the worker that wrote it and the row
 that holds it, exactly as the committed digest of a keyless scheme is.
 
+**One check outside the worker** (specified, not built: [R-SIG-081](../spec/signatures.md#r-sig-081--a-publishers-attestation-is-checked-while-its-upload-waits-offline),
+[ADR-435](../decisions.md#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier)): a PyPI upload's
+PEP 740 attestations are checked in the `packages` replica that takes the upload, because PEP 740 asks the index to refuse the upload when
+one fails. The code is the worker's, under the same bounds, with at most 8 objects of together 256 KiB, and it makes no request
+([H-3311](#h-3311--a-pypi-uploads-attestations-are-parsed-in-the-replica-that-takes-the-upload)).
+
 ## Who decides what reads as trusted
 
 | Party | What it can make Quader show | What stops it |
@@ -566,3 +572,25 @@ virtual repository with a remote of a registry with keys, those keys make npm re
 The identity page and the key request say that npm packages are not signed with such a key. What makes it real: a CA whose code-signing
 profile issues RSA or P-384 only, and a consumer that relies on npm's registry signatures; a P-256 certificate of that CA, or the
 receipt attestation checked with cosign, is what remains.
+
+### H-3311 · A PyPI upload's attestations are parsed in the replica that takes the upload
+
+Component: the upload's check (R-SIG-081, [Q-SIG-452](../spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits)).
+Subject: the `packages` replicas, which hold the installation's database and object-store credentials, and whoever may upload to a PyPI
+repository with a CI job's token. Dormant until PY-P5 and PY-10 land. An attestation object (JSON, a DER certificate, a DSSE envelope and a
+transparency entry) is parsed by sigstore-go and the standard library in that replica, as the worker parses every signature container
+([H-1166](#h-1166--the-worker-reads-hostile-signature-containers-in-a-process-that-holds-secrets)): the bounds of R-SIG-013, 8 objects of
+together 256 KiB, a deadline of 5 s and a recovered panic hold the input, and the libraries are memory-safe Go. Only an authenticated CI
+job's upload reaches the check (R-SIG-082). What makes it real: a defect in a verifier library that a crafted object of a few kilobytes
+triggers, sent by a CI job that may upload to a repository.
+
+### H-3313 · A local npm version whose provenance names another repository is still offered to npm
+
+Component: npm's attestations endpoint of a local repository (R-SIG-028, R-SIG-084,
+[Q-SIG-455](../spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change)).
+Subject: consumers of a local npm repository that run `npm audit signatures`. Live today for every provenance: until PY-P7 lands a local
+provenance of any repository's workflow reads **Verified · public**. After it the version reads **Invalid signature** in Quader, alarms and
+is refused by a gate, but the endpoint keeps offering the bundle, because npm's client checks the bundle and its subject and not the
+repository [I], and so counts it as a verified attestation. registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job
+that publishes a package of another repository's name with a provenance of its own workflow, to a repository without a gate, consumed by
+a pipeline that trusts `npm audit signatures` alone.

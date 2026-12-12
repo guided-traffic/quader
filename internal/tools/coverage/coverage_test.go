@@ -71,11 +71,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// formats/oci.md (R-OCI-050, block L's L4) list the P1 entry PKG-OCI-017. formats/pypi.md (R-PYPI-001 to R-PYPI-025, block B's
 	// F2) lists the 23 P1 entries of PKG-PYPI-* and the P2 entries PKG-PYPI-009, PKG-PYPI-010, PKG-PYPI-016 and PKG-PYPI-018.
 	// formats/helm.md (R-HELM-001 to R-HELM-024, block B's F3) lists 13 P1 entries of PKG-HELM-*, the P2 entries PKG-HELM-007,
-	// PKG-HELM-016 and PKG-HELM-023 and the Later entry PKG-HELM-025.
+	// PKG-HELM-016 and PKG-HELM-023 and the Later entry PKG-HELM-025. PyPI's PEP 740 attestations (R-PYPI-026 to R-PYPI-030) list the
+	// P2 entry BEYOND-022.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 387},
-		prioP2:    {884, 93},
+		prioP2:    {884, 94},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -97,11 +98,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 879 {
-			t.Errorf("listed entries: got %d, want 879", got)
+		if got := m.countSpecified(m.Features); got != 880 {
+			t.Errorf("listed entries: got %d, want 880", got)
 		}
-		if got := m.countOpen(m.Features); got != 1360 {
-			t.Errorf("not listed entries: got %d, want 1360", got)
+		if got := m.countOpen(m.Features); got != 1359 {
+			t.Errorf("not listed entries: got %d, want 1359", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -289,8 +290,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1601 since PyPI's local, remote and virtual classes are specified (F2 of block B: R-PYPI-001 to R-PYPI-025, all P1):
 		// 1576 + 25.
 		// 1625 since Helm's chart repositories are specified (F3 of block B: R-HELM-001 to R-HELM-024, all P1): 1601 + 24.
-		if len(m.Reqs) != 1625 || count[prioMVP] != 753 || count[prioP1] != 750 || count[prioP2] != 121 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1625 (753, 750, 121)",
+		// 1635 since PyPI's PEP 740 attestations and the publisher's attestation of the platform are specified (the owner's answer
+		// Q-PYPI-38: R-PYPI-026 to R-PYPI-030 and R-SIG-080 to R-SIG-084, all P1): 1625 + 10.
+		if len(m.Reqs) != 1635 || count[prioMVP] != 753 || count[prioP1] != 760 || count[prioP2] != 121 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1635 (753, 760, 121)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

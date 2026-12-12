@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 879 specified, 1,360 open. 1,625 spec requirements:
-907 cover catalog features, 718 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 880 specified, 1,359 open. 1,635 spec requirements:
+913 cover catalog features, 722 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -85,7 +85,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [VCS archive format](#vcs-archive-format-pkg-vcs) | `PKG-VCS` | 13 | – | 0 | 13 |
 | [Machine-learning models and model-serving containers](#machine-learning-models-and-model-serving-containers-pkg-ml) | `PKG-ML` | 19 | – | 0 | 19 |
 | [AI agent assets and IDE extension formats](#ai-agent-assets-and-ide-extension-formats-pkg-ai) | `PKG-AI` | 37 | – | 0 | 37 |
-| [Beyond the baseline: further formats and capabilities](#beyond-the-baseline-further-formats-and-capabilities-beyond) | `BEYOND` | 34 | 1 of 1 | 7 | 27 |
+| [Beyond the baseline: further formats and capabilities](#beyond-the-baseline-further-formats-and-capabilities-beyond) | `BEYOND` | 34 | 1 of 1 | 8 | 26 |
 
 </details>
 
@@ -2919,10 +2919,10 @@ Catalog page: [formats/ai-and-ide.md](../features/formats/ai-and-ide.md) · spec
 
 ## Beyond the baseline: further formats and capabilities (BEYOND)
 
-Catalog page: [beyond-baseline.md](../features/beyond-baseline.md) · specified by priority: MVP 1 of 1 · P1 3 of 5 · P2 3 of 25 · Later 0 of 3
+Catalog page: [beyond-baseline.md](../features/beyond-baseline.md) · specified by priority: MVP 1 of 1 · P1 3 of 5 · P2 4 of 25 · Later 0 of 3
 
 <details>
-<summary>34 features: 7 specified, 27 open</summary>
+<summary>34 features: 8 specified, 26 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -2946,8 +2946,8 @@ Catalog page: [beyond-baseline.md](../features/beyond-baseline.md) · specified 
 | BEYOND-018 | Upstream selection by source namespace | P2 | open | – |
 | BEYOND-019 | Signature verification gate for Sigstore-signed content | P2 | specified | [R-SIG-061](../spec/signatures.md), [R-SIG-062](../spec/signatures.md), [R-SIG-064](../spec/signatures.md), [R-SIG-065](../spec/signatures.md), [R-SIG-067](../spec/signatures.md) |
 | BEYOND-020 | SLSA provenance verification policy | P2 | open | – |
-| BEYOND-021 | npm provenance for locally published packages | P1 | specified | [R-SIG-028](../spec/signatures.md) |
-| BEYOND-022 | PyPI digital attestations (PEP 740) | P2 | open | – |
+| BEYOND-021 | npm provenance for locally published packages | P1 | specified | [R-SIG-028](../spec/signatures.md), [R-SIG-084](../spec/signatures.md) |
+| BEYOND-022 | PyPI digital attestations (PEP 740) | P2 | specified | [R-PYPI-026](../spec/formats/pypi.md), [R-PYPI-027](../spec/formats/pypi.md), [R-PYPI-028](../spec/formats/pypi.md), [R-PYPI-029](../spec/formats/pypi.md), [R-PYPI-030](../spec/formats/pypi.md) |
 | BEYOND-023 | Project status markers in the Python index (PEP 792) | P2 | open | – |
 | BEYOND-024 | SBOM attachment store | P2 | open | – |
 | BEYOND-025 | TUF-signed repository metadata | Later | open | – |
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>718 requirements</summary>
+<summary>722 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3620,6 +3620,10 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-SIG-076 | Configuration, backups, restores and replicas of stage 3 | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-077 | Mirrors, the Bastion, stage 2, metadata documents, and what stage 3 does not do | P1 | [signatures.md](../spec/signatures.md) |
 | R-SIG-078 | The tests of stage 3 and what they cost | P1 | [signatures.md](../spec/signatures.md) |
+| R-SIG-080 | A publisher statement holds a Sigstore attestation to its publisher | P1 | [signatures.md](../spec/signatures.md) |
+| R-SIG-081 | A publisher's attestation is checked while its upload waits, offline | P1 | [signatures.md](../spec/signatures.md) |
+| R-SIG-082 | The publisher of an upload is the CI job that made it | P1 | [signatures.md](../spec/signatures.md) |
+| R-SIG-083 | What the badge, the details, the API and the audit say of a publisher attestation | P1 | [signatures.md](../spec/signatures.md) |
 | R-STOR-114 | A remote's fill is bounded by its artifact limit and the spool, not by the upload limit | P2 | [storage.md](../spec/storage.md) |
 | R-STOR-117 | An upload session is bounded by a size of its own | P2 | [storage.md](../spec/storage.md) |
 | R-STOR-118 | A fill larger than one part is staged in the object store, not in the spool | P2 | [storage.md](../spec/storage.md) |

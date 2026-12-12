@@ -19,6 +19,9 @@ protocol expects. It blocks nothing. Stage 2, Quader signs, is specified in the 
 [Quader signs (stage 2)](#quader-signs-stage-2) (R-SIG-044 to R-SIG-060, built): one signing identity per installation,
 npm's registry signatures of local packages and a signed receipt attestation of every artifact. Stage 3, the gate per repository, is
 specified in the section [The gate per repository (stage 3)](#the-gate-per-repository-stage-3) (R-SIG-061 to R-SIG-078, built): a detail setting of a repository that lets only artifacts with a verified signature, optionally of chosen anchors, be downloaded.
+A publisher's attestation held to the publisher its format names (PyPI's PEP 740 attestations, npm's provenance) is specified in the
+section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084, not
+built: packages PY-P4 to PY-P7 and PY-10 to PY-13 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
 
 The owner asked for it on 2026-11-21 ("Quader muss in Zukunft auch das feststellen, auslesen und verifizieren von Signaturen auf (wenn
 möglich) allen Artefaktarten unterstützen. Dabei muss es zwischen öffentlich gültigen oder intern gültigen Signaturen unterscheiden
@@ -1309,6 +1312,8 @@ carry the tarball's SHA-512.
   fill of a package document queues the fetch of the keys once a day; the rewrite of `dist.attestations.url`
   ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). A local version's document carries no `dist.attestations` in stage 1
   ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1)).
+- **Held to the package's repository** (R-SIG-084, not built: PY-P7): a provenance whose certificate names another source repository than
+  the version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
 - **Through a virtual repository with a remote member, a local package reads as missing a registry signature** to `npm audit signatures`
   until stage 2 signs local packages, and in an installation without a signing identity after it
   ([H-1176](#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)).
@@ -4051,6 +4056,185 @@ every falsified line above holds no more but the pending image's, which no OCI c
 second, no other leg anything, and with 25 formats nothing: a format whose client needs a document of its own adds one unit test.
 
 Acceptance criteria: the coverage generator lists every requirement of stage 3 with a test of the tier this table names.
+
+## A publisher's attestation held to its publisher
+
+The owner's decision of 2026-12-12 at PyPI ([formats/pypi.md](formats/pypi.md) Q-PYPI-38, "(c) Store and verify"): a publisher's
+attestation is kept, verified against the publisher's identity and shown as a publisher signature (R-SIG-009). By rules.md §5 it holds for
+every format whose protocol names who publishes an artifact apart from the signature. Two do: PyPI's provenance object names its publisher
+(PEP 740), and npm's registry holds a provenance to the package's `repository` [V-doc docs.npmjs.com, read 2026-12-12]. Until this section
+a keyless signature of the public Sigstore read **Verified · public** whatever identity made it (`sigstore-public`'s pattern takes every
+identity, R-SIG-017; [H-1194](../security/artifact-signatures.md#h-1194--a-gate-that-accepts-any-anchor-passes-what-any-identity-of-the-public-sigstore-signed)).
+Facts marked [V] were read at `e9a22848a` (2026-12-12).
+
+```
+upload (PyPI) or fill        format's detector                 integrity check: the worker, and the upload's wait (R-SIG-081)
+attestation ───────────────▶ candidate + publisher statement ─▶ chain · signature · log entry · statement ↔ certificate (R-SIG-080)
+                             PyPI: the bundle's publisher           │ differs → invalid, publisher_mismatch
+                             npm: the version's repository          ▼ matches
+                                                       trust step as before: sigstore-public → Verified · public
+                                                       details: Published from GitHub · acme/tools · workflow release.yml
+```
+
+A format whose protocol names no publisher (OCI, generic files) keeps today's rule until the owner answers the question of
+[pypi-plan.md](../projektplan/plans/pypi-plan.md#questions-for-the-owner).
+
+### R-SIG-080 · A publisher statement holds a Sigstore attestation to its publisher
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-P4).
+
+- **The statement** is what a format keeps, apart from the signature, about who publishes the subject: PyPI's bundle `publisher`
+  ([formats/pypi.md](formats/pypi.md) R-PYPI-027, R-PYPI-029), npm's version `repository` (R-SIG-084). The detector hands it in the
+  candidate (`SignatureCandidate.Publisher`, its JSON of at most 4 KiB: an addition, `ContractVersion` stays 23); the store keeps it on the
+  signature's row (`signatures.publisher`, jsonb, a column the package adds); `signer.publisher` shows it (R-SIG-034).
+- **The scheme `pep740`** (Q-SIG-454): a PEP 740 attestation object is converted into a Sigstore bundle of version 0.3 (its certificate,
+  its first transparency entry, its DSSE envelope of the statement and the signature) and checked by the verifier of `sigstore-bundle`
+  (R-SIG-006), whose read and time it takes (R-SIG-005, R-SIG-007). Beside that check the statement has one subject, whose SHA-256 is the
+  subject's and whose name is the `subject_name` the detector gave, compared as the format parses its file names.
+- **Held at the integrity check** (Q-SIG-450), its last step after the log entries (Q-SIG-112's order): the leaf certificate carries what
+  the statement's kind requires. The PyPI rows are pypi-attestations' publisher policies (its source read on 2026-12-12 [V-doc]), so a
+  provenance pypi.org accepted passes here too:
+
+  | Kind | Issuer (Fulcio 1.1 and 1.8) | The certificate names | Not compared |
+  |---|---|---|---|
+  | `GitHub` (`repository`, `workflow`, `environment`) | `https://token.actions.githubusercontent.com`, or `claims.issuer` when the statement names one | Source Repository URI (1.12) `https://github.com/<repository>` (an Enterprise Server's host for its issuer); Build Config URI (1.18) `…/<repository>/.github/workflows/<workflow>@<any ref>`; a Build Trigger (1.20) other than `pull_request_target` and `issue_comment` | `environment`, which no certificate carries |
+  | `GitLab` (`repository`, `workflow_filepath`, `environment`) | `https://gitlab.com`, or `claims.issuer` | Source Repository URI `https://gitlab.com/<repository>` (the issuer's host); Build Config URI `…/<repository>//<workflow_filepath>@<any ref>` | `environment` |
+  | `Google` (`email`, `sub`) | `https://accounts.google.com` | the alternative name's e-mail equal to `email` | `sub` |
+  | `CircleCI` (`project_id`, `pipeline_definition_id`, `vcs_origin`, `vcs_ref`) | `https://oidc.circleci.com` | Build Signer URI (1.9) `https://circleci.com/api/v2/projects/<project_id>/pipeline-definitions/<pipeline_definition_id>`; `vcs_origin` and `vcs_ref`, when set, as pypi-attestations compares them | — |
+  | `npm` (`repository`) | any | Source Repository URI (1.12) equal to the normalized `repository` (R-SIG-084), case-sensitive | — |
+
+- **The verdicts:** a match leaves the signature `valid`, and the trust step judges it as before (R-SIG-008); a difference is `invalid`
+  with the new reason `publisher_mismatch`, recorded and alarmed as every invalid signature (R-SIG-039); a kind not in the table is
+  `unsupported` with the new reason `publisher_unknown`. A signature without a statement is checked as before.
+- **Written by the package where it lands:** the scheme `pep740` in R-SIG-001's words and R-SIG-003's `CHECK` (a migration with the column),
+  its row in R-SIG-005's table, the two reasons in R-SIG-006's list, the member in R-SIG-022's block and
+  [architecture.md](architecture.md) R-ARCH-008; H-1194 then names the formats without a statement alone.
+
+Acceptance criteria:
+
+- Unit (`internal/signatures/scheme/sigstore`, about 1 s, no network): the provenance of sampleproject 4.0.0's wheel as pypi.org served
+  it (9,060 bytes [V-live], committed) is `valid` under the release's public root at its log time, its statement in `signer.publisher`;
+  bundles of the virtual Sigstore of sigstore-go's testing package whose certificates name another repository, another workflow file, the
+  trigger `pull_request_target`, another GitLab path, another e-mail, and an npm repository in another case are `invalid`
+  (`publisher_mismatch`); a statement of the kind `ActiveState` is `unsupported`; a statement that names another file is `invalid`
+  (`subject_mismatch`). The generator of these bundles also writes the fixtures that PY-10 and PY-P7 commit.
+
+### R-SIG-081 · A publisher's attestation is checked while its upload waits, offline
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-P5).
+
+- **The port** (ADR-435, Q-SIG-452): a format whose protocol asks the index to verify an attestation before it accepts the upload (PEP 740)
+  calls `SignatureVerdicts.CheckAttestations` of its host with the subject's file name and SHA-256, the attestation objects (at most 8, of
+  together at most 256 KiB), the publisher statement and the repository; the answer names per attestation `valid` or the first failing
+  step's reason (R-SIG-006, R-SIG-080). An addition to the host's service (R-SIG-063): `ContractVersion` stays 23.
+- **One verifier, two callers:** the check is R-SIG-080's code in `internal/signatures` (R-SIG-014's rule holds), with the bounds of
+  R-SIG-013 and a deadline of 5 s, run in the replica that serves the upload; the worker checks the stored signature again as every one
+  (R-SIG-011), with the same verdict unless the roots changed meanwhile.
+- **Offline** (Q-SIG-453): the trust roots are the public root in use (a stored refresh newer than the release's snapshot, else the
+  snapshot: `TrustMaterial` of [trust.go](../../internal/signatures/store/trust.go) [V]) and the own roots of the Sigstore identity anchors of
+  the repository's scope (R-SIG-016), read again when the anchor epoch moves. The check asks nothing of Fulcio, Rekor, a timestamp
+  authority or a TUF repository; the task `signature-trust-root` keeps the root current (R-SIG-017).
+- **What must verify:** the chain to a Fulcio authority of one of those roots; the signature over the DSSE envelope; at least one
+  transparency entry whose inclusion proof or promise verifies against a log key of the same root, its integrated time inside the
+  certificate's validity (a ten-minute certificate proves nothing without that time, R-SIG-007); the statement (R-SIG-080). A root that no
+  anchor of the scope holds fails as `chain_broken`.
+- **The trust step is not asked:** an attestation of a private Sigstore whose root an anchor of the scope holds passes as one of the public
+  root does; the badge says which (R-SIG-083).
+- **Cost** [I]: a few milliseconds per attestation, the bundle check of the worker's; not measured.
+
+Acceptance criteria:
+
+- Unit (`internal/signatures`, milliseconds, the virtual Sigstore): an attestation passes; with its log entry removed, with a certificate
+  outside its log time, and with a root that only an anchor of another project holds, it fails with its reason; a transport that fails
+  every request shows that the check makes none.
+
+### R-SIG-082 · The publisher of an upload is the CI job that made it
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-P5).
+
+- **No list to keep** (Q-SIG-451): Quader writes the publisher statement of a local upload from the identity that authenticated it, a CI
+  job's token of an issuer of the kind `github` or `gitlab` ([ci-federation.md](ci-federation.md) R-CI-031's normalised identity):
+
+  | Issuer kind | Statement |
+  |---|---|
+  | `github` | `{"kind": "GitHub", "repository": <repository>, "workflow": <the file name in workflow_ref>, "environment": <environment or "">, "claims": {}}`, `claims` holding `issuer` when the issuer is not `https://token.actions.githubusercontent.com` |
+  | `gitlab` | `{"kind": "GitLab", "repository": <project path>, "workflow_filepath": <the path in ci_config_ref_uri>, "environment": <environment or "">, "claims": {}}`, `claims` holding `issuer` when the issuer is not `https://gitlab.com` |
+
+  PEP 740 makes `kind` and the object `claims` required [V-doc]; pypi.org writes `"claims": null` [V-live], which Quader reads as `{}`. An
+  attestation is held to the job that uploaded it, as pypi.org holds it to the Trusted Publisher that uploaded it [V-doc]; who may upload
+  at all is the repository's members and grants, as for every upload (R-AUTHZ-006).
+- **No setting:** a repository's plain path is unchanged; the trust roots are the anchors an administrator, the Helm values or a project's
+  Owner keep already (R-SIG-015 to R-SIG-019). No list of trusted publishers per repository or per project is built.
+- **Refused:** attestations in an upload of a user's or a service account's token, or of a CI job of the kind `bitbucket` or `generic`,
+  answer the format's refusal with `publisher_unknown`; an upload without attestations is unchanged
+  ([formats/pypi.md](formats/pypi.md) H-3312).
+- **A remote's** statement is its upstream's ([formats/pypi.md](formats/pypi.md) R-PYPI-029); a virtual repository's, its member's.
+
+Acceptance criteria:
+
+- Unit (`internal/signatures`, milliseconds): the statements of the GitHub and GitLab tokens of [internal/ci/profile](../../internal/ci/profile/profile.go)'s
+  fixtures; a user's principal and a Bitbucket job give none.
+
+### R-SIG-083 · What the badge, the details, the API and the audit say of a publisher attestation
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (package PY-P6 the screens; PY-P4 the API's member; PY-P5 the event and the metrics).
+
+- **The badge** keeps R-SIG-009's rule: a valid publish attestation or provenance of the public Sigstore reads **Verified · public**, of a
+  private one an anchor knows **Verified · internal**, one held to another publisher **Invalid signature**.
+- **The details** (R-SIG-035, Q-SIG-456): the kind ("Publisher attestation · PEP 740" for the role `publisher`, "Provenance attestation ·
+  SLSA" for `provenance`); **Published from**, the statement in a person's words ("GitHub · acme/tools · workflow release.yml", "GitLab ·
+  group/tools · .gitlab-ci.yml", "Google · release@acme.example", "CircleCI · acme/tools" from its `vcs_origin`, else "CircleCI"
+  with the IDs in the technical details, npm's "GitHub · acme/tools" from its repository); the sentence "Signed by the workflow its publisher names." or, for a difference, "Signed by
+  <the certificate's identity>, not by the publisher this package names."; the time and its proof as before; the certificate's identity,
+  issuer, the log index and the statement's digest in the technical details, never as a label (R-UI-283).
+- **The API** (R-SIG-034): a signature's `signer.publisher` and the reasons `publisher_mismatch` and `publisher_unknown`.
+- **The audit event** (R-SIG-039's table, written by PY-P5): `signature.attestation_refused`, mode A, no journal, recorded when an upload
+  was refused for an attestation (R-SIG-081), with `repository`, `path`, `attestation`, `reason`, `publisher` and `identity`. A stored
+  signature found invalid records `signature.invalid` as before.
+- **The metrics** (R-SIG-039's table, written by PY-P5), in the replica that serves the upload: `quader_signatures_upload_checks_total`
+  (counter, `format`, `result`: `valid` or a reason) and `quader_signatures_upload_check_duration_seconds` (histogram, `format`). No alert:
+  a refused upload fails its own CI job, which shows it.
+
+Acceptance criteria:
+
+- Unit (`internal/audit`): the event in the registry with its schema. Web unit (Vitest, under a second): the words of **Published from**
+  for the five kinds, the difference's sentence, an identity escaped. Renders `signatures-*` (both schemes, wide and narrow): an attestation
+  of each verdict with its details open.
+
+### R-SIG-084 · npm's provenance is held to the package's repository
+Priority: **P1** · Covers: BEYOND-021
+
+Status: **Not built** (package PY-P7).
+
+- **Today** [V]: a local publish keeps the provenance bundle beside the tarball (`.sigstore`, role `provenance`), a remote stores the
+  upstream's attestations document, and the worker checks each against the trust roots
+  ([signatures.go](../../internal/formats/npm/signatures.go), [handlers_signatures.go](../../internal/formats/npm/handlers_signatures.go));
+  `sigstore-public` takes every identity, so a provenance of any repository's workflow reads **Verified · public**. registry.npmjs.org
+  refuses a publish whose provenance names another source repository than the package's `repository` [V-doc], so its provenances match.
+- **The same path** (Q-SIG-455): npm's detector hands, with each provenance (not npm's publish attestation, which is the registry's own),
+  the statement `{"kind": "npm", "repository": <URL>}` from the version's `repository` in the stored package document (a string or
+  `{"url"}`), normalized as npm writes it: `git+` and `.git` dropped, `git://` and `ssh://git@` to `https://`, `github:o/r` and `o/r` to
+  `https://github.com/o/r`. A version without `repository` has the statement `""`, which no certificate matches.
+- **What npm's clients get does not change:** a remote's and a virtual's attestations endpoint serves the upstream's document as stored; a
+  local one keeps offering a bundle the public Sigstore verifies (Q-SIG-35), also one held to another publisher, because npm's client
+  checks no repository [I] and a withheld bundle would change its answer. To keep that rule `PublicProvenance` reads the Sigstore steps'
+  outcome, not the state: the check records in the row's evidence that the public root verified the bundle before the publisher step, and
+  the query takes a bundle `valid`, or `invalid` by `publisher_mismatch` alone, with that record, while `sigstore-public` is on and no block
+  matches the signer [I]. Quader's screens and a gate (R-SIG-062) read the verdict
+  ([H-3313](../security/artifact-signatures.md#h-3313--a-local-npm-version-whose-provenance-names-another-repository-is-still-offered-to-npm)).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/npm`, milliseconds): `Detect` hands the normalized repository for six spellings and `""` for none.
+- Integration (area `signatures`, about 0.5 s more, rows written by the test): `PublicProvenance` still lists a local bundle whose check
+  ended in `publisher_mismatch` after the public root verified it, and no longer lists it once its signer is blocked.
+- Integration (area `npm`, about 1 s more): a local publish with a bundle of the virtual Sigstore (committed, about 6 KB, its root an
+  installation anchor) for a package whose `repository` is `acme/tools` reads `valid`; the same bundle for a package of `acme/other` reads
+  `invalid` (`publisher_mismatch`).
 
 ## Decisions
 
@@ -7146,6 +7330,120 @@ served: SHA256SUMS, SHA256SUMS.sig rendered and signed by Quader (generated, nev
 reuses the check the upload makes anyway. A module archive becomes an artifact the gate judges, and no signature can pass one, so
 `onlyVerified` refuses modules: what the owner asked for, stated on the setting. **Applied in the spec:** R-SIG-002, R-SIG-044,
 R-SIG-063. Code: [signatures.go](../../internal/formats/terraform/signatures.go). Closes H-3006 (2026-12-10).
+
+### Q-SIG-450 · A publisher statement is held at the integrity check, and a difference is an invalid signature
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P4), specifying the owner's Q-PYPI-38; it stands until the owner
+objects.
+
+Context: PyPI's provenance names its publisher beside its attestations, and npm's registry holds a provenance to the package's
+`repository`. Today the shipped anchor `sigstore-public` trusts every identity (R-SIG-017), so neither statement is compared with the
+certificate. Subject: every `pep740` signature and every npm provenance.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The integrity check compares the certificate with the statement as its last step; a difference is `invalid`, `publisher_mismatch` (chosen) | The statement is stored with the signature or beside its subject: a fact of the bytes, as the subject's digest is | The same verdict in every scope; every path of an invalid signature (event, alert, the page Signatures, the gate) applies unchanged | A moved workflow file makes the next attestation invalid until the publisher is changed where it is named, which is right: the attestation no longer speaks for the publisher named |
+| (b) At the trust step: an identity anchor knows a signer only when it matches the statement; a difference reads `untrusted` | Anchors decide trust | — | A false claim reads "Signed · signer not trusted", among the signatures of unknown signers, and alarms nobody |
+| (c) Shown, not judged | Both identities in the details | Nothing to decide | The owner's "verified against the publisher's identity" is not met |
+
+**Choice:** (a). **Rationale:** the statement and the certificate are both stored bytes; comparing them needs no anchor, so it belongs where
+the digest is compared, and the trust step keeps judging only who the signer is. **Applied in the spec:** R-SIG-080, R-SIG-083.
+
+### Q-SIG-451 · The publisher of a local upload is the CI job that uploaded it, and there is no list of trusted publishers
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P5), under the owner's rule "simple by default, details on demand";
+it stands until the owner objects.
+
+Context: the owner's option (c) of Q-PYPI-38 named "a policy of trusted identities per repository". An upload carries attestations and no
+publisher, and PEP 740 leaves the policy to the index. pypi.org takes attestations only from the Trusted Publisher that uploads [V-doc].
+The catalog's BEYOND-022 lists three settings without defaults: accept attestations, accepted signer identities, the publisher's kind and
+claims.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Quader writes the statement from the CI job that uploaded; the trust roots are the anchors that exist; no setting (chosen) | R-SIG-082's table | The plain path is unchanged; the repository's grants already say which CI jobs may publish to it, so the policy per repository is those grants; pypi.org's own rule | An attestation made in another job than the upload is refused (H-3312) |
+| (b) A list of trusted publishers per repository in its details, empty meaning (a) | A field of the repository document | A repository can name its publishers apart from its grants | A second place that says who may publish; a setting nobody asked for; about 2 builder-days |
+| (c) The same list per project, as R-SIG-037's anchors | A section of the project's settings | One list for a project's repositories | As (b), and governed by the administrator's switch |
+| (d) No statement: a repository's gate with chosen identity anchors decides | R-SIG-061 as built | Nothing to build | An upload's check would hold an attestation to nothing; without a gate any public identity passes |
+
+**Choice:** (a). The catalog's three settings are not built: an attestation is accepted whenever it passes, the accepted identity is the
+uploading job's, and the publisher is written from that job. **Applied in the spec:** R-SIG-082; [formats/pypi.md](formats/pypi.md)
+Q-PYPI-38, H-3312.
+
+### Q-SIG-452 · An upload's attestations are checked in the replica that serves the upload, while it waits
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P5); it stands until the owner objects. It narrows Q-SIG-5 (the
+worker verifies) for this one check: [ADR-435](../decisions.md#adr-435--a-publishers-attestation-is-checked-where-its-upload-waits-with-the-workers-verifier).
+
+Context: PEP 740: "If the index fails to verify any attestation in attestations, it MUST reject the upload." Every other verification runs
+in the worker (R-SIG-011, Q-SIG-5), which holds the installation's secrets and reads hostile signature containers
+([H-1166](../security/artifact-signatures.md#h-1166--the-worker-reads-hostile-signature-containers-in-a-process-that-holds-secrets)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) In the serving replica, synchronously, through `SignatureVerdicts.CheckAttestations` (chosen) | The format calls the host; `internal/signatures` checks | The refusal is the upload's own answer; nothing is stored that fails; the same verifier as the worker's | The `packages` replica parses hostile attestations, within 256 KiB (H-3311) |
+| (b) Store, then the worker's check; a failure removes the file | As every signature | Only the worker parses | The file is served until the check, and a client got `200` for a file that then goes |
+| (c) Store and hold the file back until the worker's verdict | A quarantine state of items | Only the worker parses | A wait on the job's backlog for every attested upload; a `200` the uploader cannot tell from a refusal; a new state of items |
+| (d) Ask the worker over the queue and wait | A request and reply through Valkey | Only the worker parses | Every attested upload depends on the worker's queue and its backlog |
+
+**Choice:** (a). **Rationale:** only (a) keeps PEP 740's rule without lying to the uploader, and the attestation is a few kilobytes of JSON
+and DER that the upload's process already holds. **Applied in the spec:** R-SIG-081.
+
+### Q-SIG-453 · The upload's check is offline and needs a verified log entry
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P5); it stands until the owner objects.
+
+Context: a Fulcio certificate is valid for ten minutes (sampleproject's: 2024-11-06 22:37:07 to 22:47:07 [V-live]); a verifier "may" check
+the transparency entries "under its own policy" [V-doc]. Subject: every attested upload, in installations with and without internet.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The public root in use and the anchors' roots; at least one transparency entry verified inside the bundle; no request (chosen) | R-SIG-081 | An upload depends on no service of Sigstore's; the worker's later verdict is the same; works without internet on the release's snapshot (H-1170) | A log key rotated after the root in use is unknown until the task's refresh |
+| (b) Ask Rekor for the entry | Online | The log's current state | An upload fails when Rekor is unreachable; an installation without internet takes no attestation |
+| (c) The log entry optional | A timestamp or nothing | Wider | Without a time the ten-minute certificate proves nothing (R-SIG-007); PEP 740's objects carry entries anyway [V-live] |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-081.
+
+### Q-SIG-454 · PEP 740's attestation is a scheme of its own, read by converting it into a Sigstore bundle
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P4); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A scheme `pep740`, converted into a bundle of version 0.3 and checked by the verifier of `sigstore-bundle` (chosen) | As cosign's older layout (Q-SIG-113) | One verifier; the store names what the original is; **Download original** hands the object as it arrived | A conversion to keep beside the upstream's library |
+| (b) The scheme `sigstore-bundle` with a locator that converts | No new scheme | No migration of the `CHECK` | The store would call an object a bundle that is not one |
+| (c) pypi-attestations itself | The reference implementation | Its rules exactly | A Python library; Quader verifies in process in Go (R-SIG-014) |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-080.
+
+### Q-SIG-455 · npm's provenance is held to the package's repository, and what npm's clients get does not change
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P7); it stands until the owner objects.
+
+Context: registry.npmjs.org refuses a publish whose provenance names another repository than the package [V-doc]. Quader's local publish
+keeps every provenance and offers it to npm when the public Sigstore verifies it (Q-SIG-35); `npm audit signatures` checks the bundle
+and its subject, not the repository [I].
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Held at the check as PyPI's; the local endpoint keeps Q-SIG-35's rule, judged by the Sigstore steps alone (chosen) | R-SIG-084 | One mechanism for both formats; Quader's screens and gate say what registry.npmjs.org would have said; npm's clients see what they saw | Quader offers npm a bundle it shows invalid (H-3313) |
+| (b) As (a), and the local endpoint withholds such a bundle | — | Quader serves nothing it shows invalid | `npm audit signatures` counts one verified attestation fewer, silently: npm cannot tell a withheld bundle from none |
+| (c) Refuse the publish with `422`, as registry.npmjs.org does | — | The registry's own rule | A publish that succeeds today fails |
+| (d) npm not held | — | Nothing to build | "A decision at one format holds for every format" (rules.md §5): PyPI's would be the only one |
+
+**Choice:** (a). **Rationale:** the check and the screens are Quader's, the endpoint is npm's protocol; a repository that wants such a
+package refused switches its gate on (R-SIG-061). **Applied in the spec:** R-SIG-084; H-3313.
+
+### Q-SIG-456 · The details name a publisher in words and keep identities and digests in the technical details
+
+Status: **Decided by the development agent on 2026-12-12** (package PY-P6); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) **Published from** "GitHub · acme/tools · workflow release.yml"; the certificate's identity, the log index and the statement's digest in the technical details (chosen) | R-SIG-083 | A person reads which repository and workflow published; R-UI-283 keeps digests out of labels | The full identity is one click further |
+| (b) The certificate's identity URI as the signer line, as for a CI job's signature today | — | Complete at once | A person reads `https://github.com/acme/tools/.github/workflows/release.yml@refs/heads/main` to learn the repository |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-083; [formats/pypi.md](formats/pypi.md) R-PYPI-030.
 
 ## What this does not cover
 
