@@ -685,12 +685,17 @@ Acceptance criteria:
 ### R-HELM-019 · Helm, the push plugin and the tools that read an index
 Priority: **P1** · Covers: PKG-HELM-002, PKG-HELM-023
 
-Status: **Not built** (package HELM-9 proves each difference on the kind cluster).
+Status: **Built** (HELM-9): the three cases of `TestR_HELM_019_HelmAndThePushPlugin` in [helm_test.go](../../../test/e2e/helm_test.go),
+Helm 4.3.3 of the runner (`HELM_VERSION`) with the push plugin 0.11.1 (`HELM_PUSH_VERSION` of [versions.env](../../../tools/versions.env),
+`make helm-push`), the stub in the cluster from [deploy/dev/helmstub.yaml](../../../deploy/dev/helmstub.yaml), the leg `e2e (helm)` and
+the nightly's `format-helm` ([e2e.md](../../developer/e2e.md#the-helm-tests)). [V-e2e]: seen in runs of the set `helm` with those releases
+on 2026-12-12.
 
 | Client | Reads | Writes | Its own difference |
 |---|---|---|---|
-| `helm` 4 (tested) and 3 | `index.yaml`, archives, `.prov` with `--verify` | — | no conditional request; credentials to the repository's host only; the digest checked on install; `helm dependency update` finds the credentials of a dependency's `repository` URL among the repositories `helm repo add` stored |
-| `helm cm-push` (the plugin `helm-push` 0.11.1) | the client's cached index for `contextPath` | `POST api/charts`, multipart, chunked | the upload path from `serverInfo.contextPath` |
+| `helm` 4 (tested) and 3 | `index.yaml`, archives, `.prov` with `--verify` | — | no conditional request; credentials to the repository's host only; the digest checked on install; `helm dependency update` finds the credentials of a dependency's `repository` URL among the repositories `helm repo add` stored [V-e2e]; a refused or unavailable archive ends `helm pull` and `helm template` with `Error: failed to fetch <archive URL> : 403 Forbidden` (or `503 Service Unavailable`), the status line without Quader's text [V-e2e] |
+| `helm cm-push` (the plugin `helm-push` 0.11.1) | the client's cached index for `contextPath` | `POST api/charts`, multipart, chunked, the field `chart` alone [V-e2e] | the upload path from `serverInfo.contextPath` [V-e2e]; it loads the chart and packages it anew before the upload, so the archive it posts is not the file it was given and a `.prov` of that file does not fit it [V-e2e]; it takes the credentials `helm repo add` stored but not its CA file, so a private CA needs `--ca-file` once more [V-e2e] |
+| `curl` | — | `POST api/charts` with `-F chart=@<archive> -F prov=@<archive>.prov`, the credential on standard input (`--config -`) | the one way up for a signed chart: the archive and its `.prov` as `helm package --sign` wrote them [V-e2e] |
 
 - Helm 2 is not supported: it ended in 2020 and reads no relative URL. Helm 3 reads the index by the same strict loader [I]; the e2e set runs
   Helm 4, the version `tools/versions.env` pins (`HELM_VERSION`) [V].
@@ -836,7 +841,10 @@ Acceptance criteria:
 ### R-HELM-024 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Built** (HELM-1 to HELM-9): the unit and kit tiers and the three integration areas of [helm.md](../../developer/helm.md#tests),
+the counting stub [test/helmstub](../../../test/helmstub) in process and, as its own process with a control API, in the cluster
+([deploy/dev/helmstub.yaml](../../../deploy/dev/helmstub.yaml)); the e2e set `helm` of R-HELM-019 with the leg `e2e (helm)` and the
+nightly's `format-helm` ([e2e.md](../../developer/e2e.md#the-helm-tests)). The snippets' unit cases come with R-HELM-020 (HELM-8).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -846,15 +854,17 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `helmlocal` | R-HELM-002, R-HELM-006 to R-HELM-012, the store's SQL of R-HELM-022, R-HELM-023 | archives of 300 to 600 bytes built in the test; the `.prov` fixture | about 7 |
 | Integration `helmremote` | R-HELM-013 to R-HELM-016 | the counting stub `test/helmstub` (an index, two host names), archives of 300 bytes | about 7 |
 | Integration `helmvirtual` | R-HELM-017, R-HELM-018 | the same | about 4 |
-| e2e `e2e (helm)` | three cases, one per client's difference (R-HELM-019) | `helm` of the runner, the plugin pinned in `tools/versions.env`; two charts of a few hundred bytes built in the test; the stub as upstream | the step about 40 s; the leg about 8 runner-minutes |
+| e2e `e2e (helm)` | three cases, one per client's difference (R-HELM-019), and what `helm` prints on Quader's `403` and `503` | `helm` of the runner, the plugin pinned in `tools/versions.env`; the stub's three charts of about 400 bytes, three of the same size and one `.prov` of about 600 bytes built in the test, about 3 KB in all; the stub as upstream | the set 5.1 s, its step 33 s in runs with the images built [V, locally]; the leg 4 min 9 s (`make dev-up` 3 min 22 s, the step 38 s, `make dev-down` 8 s) [V, locally], about 9 runner-minutes [I] |
 
-- **The e2e cases** (Q-HELM-25): (1) `helm repo add` with `--password-stdin` on a virtual over a local and a remote, an anonymous `helm
-  repo add` refused, `helm repo update`, and `helm install --verify` into the kind cluster of a chart from the local (its `.prov` with the
-  fixture's keyring) and of one from the remote whose archive lives on the stub's second host; (2) `helm cm-push` of a chart to the virtual
-  repository, then `helm repo update` and `helm install` of it; (3) `helm dependency update` of a chart whose dependency names the
-  virtual's URL, with the credentials `helm repo add` stored.
+- **The e2e cases** (Q-HELM-25, Q-HELM-37): (1) on a local repository an anonymous `helm repo add` is refused with the `401`; `helm repo
+  add --password-stdin`, `helm cm-push` of an archive, `curl` of a signed archive with its `.prov`, `helm search repo`, `helm pull --verify`
+  and `helm verify` with a key made in the test, and `helm template` of the pushed chart; (2) `helm repo add` and `helm template` over a
+  remote of a chart whose archive the upstream's index names on its second host, fetched there without the credential; (3) `helm cm-push`
+  of a chart directory through a virtual repository into its deploy target, the merged `helm search repo`, and `helm dependency update` of a
+  chart whose two dependencies name the virtual's URL, with the credentials `helm repo add` stored. Last, what `helm pull` prints on a
+  `403` (a reader of a remote that fills only for deploy, R-AUTHZ-008) and a `503` (an upstream's `429`).
 - The set is `helm`; it runs on a push only when Helm's own code changes, and in the nightly as `format-helm`. It loads no client image:
-  Helm is on the runner for the stack's install already.
+  Helm is on the runner for the stack's install already, and the push plugin is a download of its pin.
 
 ## Changes to other pages
 
@@ -863,7 +873,7 @@ Made in this change: Q-REPO-570, R-REPO-043's paragraph of artifacts named by th
 ([api-and-ui.md](../api-and-ui.md)); R-SIG-002's row ([signatures.md](../signatures.md)); R-OCI-042's sentence on the index-based flavor
 ([oci.md](oci.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F3 (the plan's checklist): R-ARCH-008's
 row of `DocumentNamedArtifacts` (HELM-P1); the allowed leaf of `internal/archtest` (HELM-P2); R-ARCH-005's route row and R-API-079's row
-(HELM-2); R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (HELM-3); R-REPO-065's probe row and R-OPS-049's row (HELM-4);
+(HELM-2); R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (HELM-3; corrected to what Helm prints by HELM-9); R-REPO-065's probe row and R-OPS-049's row (HELM-4);
 R-REPO-066's preset repositories and R-REPO-062's row (HELM-5, made); R-VULN-056's format list (HELM-7).
 
 ## Deferred
@@ -1313,6 +1323,21 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | (c) The rendition keyed by the revisions alone | Simpler | A chart claimed by hand keeps the remote's versions in the kept index until a member changes |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-017.
+
+### Q-HELM-37 · The e2e set renders with `helm template` and uploads its signed chart with `curl`
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+
+Q-HELM-25 planned `helm install --verify` into the kind cluster and `helm cm-push` of every chart. The plugin packages a chart anew before
+it uploads it (R-HELM-019 [V-e2e]), so it cannot carry a `.prov`; and what Quader serves to an install is what `helm template` downloads.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `helm template` of a chart from each class; the signed chart by `curl` with `chart` and `prov`, `helm pull --verify` and `helm verify` of it; `helm cm-push` for the unsigned ones (chosen) | The chart downloader of an install, its digest check and its credentials, in under a second per chart and without a release in the cluster; each upload path a user takes | An install's apply to the cluster is not run, which is Kubernetes' and not Quader's |
+| (b) `helm install --verify` into the cluster as planned | Literal | A namespace, a release and its removal per case; the signed chart still cannot go up by the plugin |
+| (c) `helm install --dry-run` | No release | Needs the cluster's API for what `template` does without it |
+
+**Choice:** (a). **Applied in the spec:** R-HELM-019, R-HELM-024.
 
 ## What this does not cover
 

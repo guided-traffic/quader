@@ -134,6 +134,11 @@
 #   e2e.sh pypi-clients  the smoke test of the PyPI client pod (every client is the release its pin names, the CA is trusted, the edge
 #                       answers); builds the image and starts the pod, which stays up
 #   e2e.sh pypi-clients-down  removes the PyPI client pod and its namespace
+#   e2e.sh helm         the Helm acceptance tests (every TestR_HELM_019_...): the counting Helm chart repository test upstream and the
+#                       pinned helm with the pinned push plugin on the host (no client pod); the default profile; helm cm-push, repo add,
+#                       search, pull --verify, verify and template against a local repository, repo add and template over a remote of the
+#                       stub, cm-push through a virtual repository over both and dependency update from it, and what helm prints on
+#                       Quader's 403 and 503; CI: job e2e-helm
 #   e2e.sh backup     the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -161,7 +166,7 @@
 # in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE and PYPI, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA and PYPI.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI and HELM.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -338,6 +343,11 @@ case "$set_name" in
   pypi-clients-down) PYPI_CLIENTS=down ;;
   pypi) run='^TestR_PYPI_019_'; PYPI_CLIENTS=1; export QUADER_E2E_PYPISTUB=1 ;;
   # <<< PY-9 pypi
+  # >>> HELM-9 helm
+  # The Helm acceptance tests (formats/helm.md R-HELM-019, R-HELM-024, docs/developer/e2e.md#the-helm-tests): the counting Helm chart
+  # repository test upstream, helm and its push plugin on the host, the default profile. CI runs `helm` as the job e2e-helm.
+  helm) run='^TestR_HELM_019_'; export QUADER_E2E_HELMSTUB=1 ;;
+  # <<< HELM-9 helm
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1096,6 +1106,23 @@ if [ "${PYPI_CLIENTS:-}" = 1 ]; then
   export QUADER_E2E_PYPI_CLIENTS_POD_PREFIX="quader-e2e-pypi-" QUADER_E2E_PYPI_CLIENTS_NAMESPACE="quader-e2e-pypi"
 fi
 # <<< PY-9 pypi
+
+# >>> HELM-9 helm
+# ── the counting Helm chart repository test upstream and the push plugin ────
+# QUADER_E2E_HELMSTUB=1 builds the image of test/helmstub (make helm-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/helmstub.yaml: Service helmstub.<ns>.svc (the index) and Service helmstub-cdn.<ns>.svc (the host its index names an archive on)
+# on 443 in front of one pod, TLS from the dev CA, control token in Secret quader-helmstub. The tests read QUADER_E2E_HELMSTUB_HOST (the
+# upstream URL of a remote repository is https://$QUADER_E2E_HELMSTUB_HOST/charts/) and QUADER_E2E_HELMSTUB_CDN_HOST (the remote's extra
+# host). helm runs on the host, as the leg installs it (HELM_VERSION); `make helm-push` fetches the push plugin at its pin
+# (HELM_PUSH_VERSION) into .bin, and the tests run helm with HELM_PLUGINS=$QUADER_E2E_HELM_PLUGINS. Nothing here runs without the switch.
+if [ "${QUADER_E2E_HELMSTUB:-0}" = "1" ]; then
+  stub_up helmstub "Helm chart repository test upstream"
+  export QUADER_E2E_HELMSTUB_HOST="helmstub.$NS.svc" QUADER_E2E_HELMSTUB_CDN_HOST="helmstub-cdn.$NS.svc"
+  log "fetching the Helm push plugin $HELM_PUSH_VERSION"
+  (cd "$REPO_ROOT" && make --no-print-directory helm-push) >"$OUT/helm-push.log" 2>&1 || { tail -20 "$OUT/helm-push.log" >&2; die "the Helm push plugin could not be fetched"; }
+  export QUADER_E2E_HELM_PLUGINS="$REPO_ROOT/.bin/helm-push-$HELM_PUSH_VERSION"
+fi
+# <<< HELM-9 helm
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

@@ -2,11 +2,14 @@
 // `index.yaml` per directory, as a chart repository behind a web server does, and the archives and provenance files at the addresses
 // the index names, relative on the index host or absolute on another host, as a repository that keeps its archives on a CDN does. Every
 // request is counted by host, path and authorization scheme (test/stubkit), so a test asserts what the remote asked. It runs on TLS in
-// the test process of the integration area helmremote.
+// the test process of the integration areas helmremote and helmvirtual, and as a process of its own (cmd/helmstub, the image of
+// `make helm-stub-image`) in the e2e set helm (R-HELM-024), there with the host names of its Services, the charts of [Corpus] and the
+// control API.
 //
 //	GET https://charts.localhost/<dir>/index.yaml          ─▶ the index of the directory's charts; Huge: n bytes with their length, unwritten
-//	GET https://charts.localhost/<dir>/<name>-<ver>.tgz     ─▶ an archive the index names relative
+//	GET https://charts.localhost/<dir>/<name>-<ver>.tgz     ─▶ an archive the index names relative; Throttled: 429 with Retry-After
 //	GET https://<Chart.Host>/<dir>/<name>-<ver>.tgz[.prov]  ─▶ an archive (or its .prov) the index names absolute
+//	GET https://<any host>/-/stub/counts                    ─▶ the counters, with the control token (control.go); never counted
 package helmstub
 
 import (
@@ -59,6 +62,8 @@ type Chart struct {
 	NoDigest bool
 	// Tampered serves bytes that differ from Body in their last byte, while the index states Body's digest.
 	Tampered bool
+	// Throttled answers the archive 429 Too Many Requests with Retry-After, as an upstream over its rate limit.
+	Throttled bool
 }
 
 // File is the file name of the chart's archive, <name>-<version>.tgz.
@@ -69,16 +74,47 @@ type dir struct {
 	huge   int64
 }
 
-// Server is the stub. Its zero value is not usable; call [New].
-type Server struct {
-	mu     sync.Mutex
-	dirs   map[string]*dir
-	port   string
-	counts stubkit.Counter
+// Config names the hosts of a stub that runs as a process of its own (cmd/helmstub, the e2e set helm). Its zero value is the stub of the
+// integration areas: IndexHost and CDNHost on the listener's port, no control API.
+type Config struct {
+	// IndexHost and CDNHost are the host names of the index and of the archives an index names absolute; empty is IndexHost and CDNHost.
+	IndexHost, CDNHost string
+	// Port is the port an index names the archives' hosts with: empty is the listener's, "443" names none (a Service on 443 in front of
+	// the pod's listener).
+	Port string
+	// ControlToken is the bearer token of the control API below /-/stub/; empty turns the API off.
+	ControlToken string
 }
 
-// New creates a stub without charts.
-func New() *Server { return &Server{dirs: map[string]*dir{}} }
+// Server is the stub. Its zero value is not usable; call [New] or [NewWith].
+type Server struct {
+	mu        sync.Mutex
+	dirs      map[string]*dir
+	port      string
+	counts    stubkit.Counter
+	indexHost string
+	cdnHost   string
+	advertise string
+	control   string
+}
+
+// New creates a stub of the integration areas without charts.
+func New() *Server { return NewWith(Config{}) }
+
+// NewWith creates a stub of the configuration without charts.
+func NewWith(cfg Config) *Server {
+	s := &Server{dirs: map[string]*dir{}, indexHost: IndexHost, cdnHost: CDNHost, advertise: cfg.Port, control: cfg.ControlToken}
+	if cfg.IndexHost != "" {
+		s.indexHost = strings.ToLower(cfg.IndexHost)
+	}
+	if cfg.CDNHost != "" {
+		s.cdnHost = strings.ToLower(cfg.CDNHost)
+	}
+	return s
+}
+
+// CDNHost is the host the stub's index names absolute archives on: Config.CDNHost, or CDNHost.
+func (s *Server) CDNHost() string { return s.cdnHost }
 
 func (s *Server) dir(name string) *dir {
 	d := s.dirs[name]
@@ -111,9 +147,11 @@ func (s *Server) Reset()                 { s.counts.Reset() }
 // Running is a stub listening on a TLS socket.
 type Running struct {
 	// Addr is the listener's address.
-	Addr string
-	srv  *http.Server
-	port string
+	Addr  string
+	srv   *http.Server
+	port  string
+	index string
+	hosts []string
 }
 
 // Start listens on addr with the TLS configuration; a client reaches the stub's hosts through DialOverride.
@@ -128,21 +166,24 @@ func (s *Server) Start(addr string, cfg *tls.Config) (*Running, error) {
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	s.mu.Lock()
 	s.port = port
+	if s.advertise != "" {
+		s.port = s.advertise
+	}
 	s.mu.Unlock()
 	srv := &http.Server{Handler: s, TLSConfig: cfg.Clone(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	return &Running{Addr: ln.Addr().String(), srv: srv, port: port}, nil
+	return &Running{Addr: ln.Addr().String(), srv: srv, port: port, index: s.indexHost, hosts: []string{s.indexHost, s.cdnHost, OtherHost}}, nil
 }
 
 // URL is the upstream URL of a remote of a directory: "https://charts.localhost:<port>/<dir>/".
 func (r *Running) URL(dirName string) string {
-	return "https://" + net.JoinHostPort(IndexHost, r.port) + "/" + dirName + "/"
+	return "https://" + net.JoinHostPort(r.index, r.port) + "/" + dirName + "/"
 }
 
 // DialOverride maps each of the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
 func (r *Running) DialOverride() map[string]string {
 	out := map[string]string{}
-	for _, h := range []string{IndexHost, CDNHost, OtherHost} {
+	for _, h := range r.hosts {
 		out[net.JoinHostPort(h, r.port)] = r.Addr
 	}
 	return out
@@ -156,9 +197,13 @@ func (r *Running) Close() error { return r.srv.Close() }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	host, p := stubkit.HostName(r.Host), r.URL.Path
+	if strings.HasPrefix(p, controlPrefix) {
+		s.serveControl(w, r)
+		return
+	}
 	kind := "other"
 	switch {
-	case host == IndexHost && strings.HasSuffix(p, "/index.yaml"):
+	case host == s.indexHost && strings.HasSuffix(p, "/index.yaml"):
 		kind = KindIndex
 	case strings.HasSuffix(p, ".tgz.prov"):
 		kind = KindProv
@@ -207,7 +252,7 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request, dirName string) {
 }
 
 // Index is the index.yaml of a directory's charts as `helm repo index` writes it, the archives named relative or on their host with
-// the port.
+// the port; the port 443 is not written.
 func Index(dirName, port string, charts []Chart) []byte {
 	var b strings.Builder
 	b.WriteString("apiVersion: v1\nentries:\n")
@@ -229,7 +274,11 @@ func Index(dirName, port string, charts []Chart) []byte {
 		}
 		u := c.File()
 		if c.Host != "" {
-			u = "https://" + net.JoinHostPort(c.Host, port) + "/" + dirName + "/" + c.File()
+			host := c.Host
+			if port != "443" {
+				host = net.JoinHostPort(host, port)
+			}
+			u = "https://" + host + "/" + dirName + "/" + c.File()
 		}
 		b.WriteString("    urls:\n    - " + u + "\n")
 	}
@@ -244,7 +293,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, host, p string) {
 		for _, c := range d.charts {
 			ch := c.Host
 			if ch == "" {
-				ch = IndexHost
+				ch = s.indexHost
 			}
 			if ch != host {
 				continue
@@ -252,6 +301,11 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, host, p string) {
 			var body []byte
 			switch p {
 			case "/" + name + "/" + c.File():
+				if c.Throttled {
+					w.Header().Set("Retry-After", "30")
+					http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
+					return
+				}
 				body = append([]byte(nil), c.Body...)
 				if c.Tampered && len(body) > 0 {
 					body[len(body)-1] ^= 0xff

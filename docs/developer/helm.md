@@ -167,7 +167,7 @@ flowchart LR
 | [index/read.go](../../internal/formats/helm/index/read.go) | `Read`: an upstream index as Helm reads it, bounded (32 MiB, 100,000 versions, a node budget), the entries Helm skips counted; `ReadCost` |
 | [chart/reader.go](../../internal/formats/helm/chart/reader.go) | The walk `Read` uses: maps, lists, text and an entry's fields in one pass, with the node budget's `ErrBudget` |
 | [formatdata/helm/remote.go](../../internal/formatdata/helm/remote.go) | The port over `helm_remote_entries` ([00251_helm_remote.sql](../../internal/meta/postgres/migrations/00251_helm_remote.sql), [queries/helm_remote.sql](../../internal/meta/postgres/queries/helm_remote.sql)); `PurgeRemoteCaches` |
-| [test/helmstub](../../test/helmstub/stub.go) | The counting test upstream: an index per directory, archives relative or on a second host, a huge index never held |
+| [test/helmstub](../../test/helmstub/stub.go) | The counting test upstream: an index per directory, archives relative or on a second host, a huge index never held, an archive answered `429`; the e2e set's corpus ([corpus.go](../../test/helmstub/corpus.go)), its process ([cmd/helmstub](../../test/helmstub/cmd/helmstub/main.go)) with the control API ([control.go](../../test/helmstub/control.go)) |
 
 ## Tables
 
@@ -204,8 +204,30 @@ All three cascade with their repository and are purged with a retired one (`upst
 | `TestR_HELM_014_*`, `TestR_HELM_015_*`, `TestR_HELM_016_*`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill` of `helm` ([remote_names_test.go](../../internal/formats/helm/remote_names_test.go)) | unit over the twin ([remote_names_mem_test.go](../../internal/formats/helm/remote_names_mem_test.go)); an index of about 900 bytes, answers of a few hundred bytes | under 0.01 each |
 | `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, five remotes over the stub (one with an account, one a mirror, one a member of a virtual beside a local), eleven versions of about 300 bytes on three host names, about 45 requests | 3.4 to 3.5 warm, 10.1 on a cold first run; HELM-5's five cases 0.6 to 1.3 of it |
 | `TestR_HELM_017_*`, `TestR_HELM_018_*`, `TestR_REPO_065_WhatAProbeOfHelmIsThroughAVirtualRepository` of `helm`; the kit's check 5 ([virtual_test.go](../../internal/formats/helm/virtual_test.go)) | unit over fakes of the port and the resolver: three members, seven rows; the kit over the twin, two members | under 0.01 each; part of the kit's 0.11 |
-| `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads` of [helmvirtual](../../test/integration/helmvirtual/) | integration, one installation, one replica, a local and a remote over the stub, two virtuals, eight archives of about 300 bytes (four on the stub), the first versions uploaded through the virtual, about 15 requests | 3.1 (4.0 the package) |
+| `TestR_HELM_017_AVirtualRepositoryMergesItsMembersAndTakesUploads` of [helmvirtual](../../test/integration/helmvirtual/) | integration, one installation, one replica, a local and a remote over the stub, two virtuals, eight archives of about 300 bytes (four on the stub), the first versions uploaded through the virtual, about 15 requests | 3.1 (4.0 the package) with the seed replica before HELM-9; since, 13.3, 29.6 and 41.4 at machine loads of 34 to 92 from other runs, a quiet run not taken |
 
 `go test ./internal/formats/helm/index/ -run Golden -update` writes the golden index again. `go run
 ./test/integration/helmlocal/testdata/gen.go` makes the signed fixture again with a new key. The cases of Helm's YAML reading are what
 Helm 4.3.1's own decode returned for the same texts; that run is not a test (it needs Helm's module).
+
+<!-- HELM-9: the e2e set -->
+### The e2e set `helm` (HELM-9)
+
+`make e2e SET=helm` runs `helm` and its push plugin against one installation on kind ([the Helm tests](e2e.md#the-helm-tests)):
+
+```mermaid
+flowchart LR
+  T["helm_test.go<br/>helm, helm cm-push, curl"] --> L["helm-local"]
+  T --> V["helm-all<br/>(virtual)"] --> L
+  V --> R["helm-remote"] --> S["helmstub,<br/>helmstub-cdn"]
+  T --> F["helm-frozen<br/>(fills for deploy)"] --> S
+```
+
+| File | Responsibility |
+|---|---|
+| [test/e2e/helm_test.go](../../test/e2e/helm_test.go) | `TestR_HELM_019_HelmAndThePushPlugin`: the installation, a helm home per case, the signed chart made in the test, the four cases |
+| [deploy/dev/helmstub.yaml](../../deploy/dev/helmstub.yaml) | The stub in the cluster: two Services on 443, one certificate, the control token's Secret |
+| [Makefile](../../Makefile) `helm-push`, `helm-stub-image` | The plugin of `HELM_PUSH_VERSION` into `.bin/helm-push-<pin>/cm-push` with its Helm 4 manifest, checked against the release's checksums; the stub's image |
+
+The plugin re-packages what it pushes and sends the field `chart` alone, so a signed chart goes up with `curl -F chart=@… -F prov=@…`,
+and it does not read the CA file `helm repo add` stored, so every `helm cm-push` of the set passes `--ca-file`.

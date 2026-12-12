@@ -1544,6 +1544,7 @@ jobs:
       huggingface: ${{ steps.decide.outputs.huggingface }}
       ollama: ${{ steps.decide.outputs.ollama }}
       pypi: ${{ steps.decide.outputs.pypi }}
+      helm: ${{ steps.decide.outputs.helm }}
       bastion: ${{ steps.decide.outputs.bastion }}
       vuln: ${{ steps.decide.outputs.vuln }}
       screens: ${{ steps.decide.outputs.screens }}
@@ -2103,6 +2104,32 @@ jobs:
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< PY-9 e2e-pypi
+
+  # >>> HELM-9 e2e-helm
+  # The Helm acceptance suite (formats/helm.md R-HELM-019, R-HELM-024) on a kind cluster: the runner's helm of its pin with the push plugin
+  # of its pin (no client image), against the default profile, a local repository, a remote of the counting Helm chart repository test
+  # upstream and a virtual repository over both (docs/developer/e2e.md#the-helm-tests). The leg helm runs every TestR_HELM_019_... when the
+  # push changed Helm's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-helm of performance.yml). The
+  # job does not hold Semantic Release back (CLAUDE.md, CI until the first stable release). Port 8125 is the first free one of both
+  # workflows.
+  e2e-helm:
+    name: e2e (${{ matrix.set }})
+    needs: [image, e2e-scope]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.helm == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: helm
+            port: "8125"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: helm
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< HELM-9 e2e-helm
 
   # The GitLab CI OIDC suite (R-CI-028, roadmap M4 E4.1 and E4.4 to E4.6) on a kind cluster: the steps of the reference pipeline run with
   # the real npm and .NET clients of the client pods against the issuer double (test/oidcstub), in the scatter profile
@@ -2881,7 +2908,7 @@ jobs:
   # failed image skips every leg, and each is then carried like a leg the change did not start.
   coverage-evidence:
     name: coverage evidence (implemented.txt)
-    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-ci, e2e-bastion, e2e-vuln]
+    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-ci, e2e-bastion, e2e-vuln]
     if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.ui-layout-fixtures.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
     runs-on: self-hosted
     timeout-minutes: 15

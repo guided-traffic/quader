@@ -18,7 +18,7 @@
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
-# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama and pypi (each format's own leg), bastion and vuln. The legs push,
+# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi and helm (each format's own leg), bastion and vuln. The legs push,
 # access-long and ci run on every change and are not decided here.
 #
 # 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
@@ -42,8 +42,8 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, and helm
-#    until its clients' set exists) render theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic and clamav) render
+#    theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
 # the bash 3.2 of macOS (no associative arrays, no mapfile); the fail-open on an error inside a command substitution needs
@@ -51,7 +51,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi"
+FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
@@ -70,7 +70,7 @@ UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 # are NuGet's; OCI's API is the registry root (internal/api/registry) with its token service (internal/auth/registrytoken), their
 # wiring and audit event; Debian alone signs with OpenPGP (internal/openpgp: every importer is Debian code); Hugging Face's counting test
 # upstream is test/hfstub, after the Hub's short name; Ollama's key, the credential of its handshake, is read by internal/auth/ollamakey
-# alone. A format's browser
+# alone; Helm's set runs the push plugin of its pin (HELM_PUSH_VERSION) and no client image. A format's browser
 # journeys (web/e2e/formats/<format>, Q-ARCH-1095) are its leg's own tests, as its e2e tests are; the harness they run on and the
 # screens they open are under web/ and start no format leg (web_no_format_leg).
 format_paths() {
@@ -186,6 +186,16 @@ EOF
 ^test/e2e/pypiclients/
 EOF
       ;;
+    helm)
+      cat <<'EOF'
+^internal/formats/helm/
+^internal/formatdata/helm/
+^(internal|cmd)/(.*[/_.])?helm([/_.]|$)
+^test/helmstub/
+^deploy/dev/helmstub\.yaml$
+^test/e2e/helm_
+EOF
+      ;;
   esac
 }
 
@@ -204,8 +214,7 @@ EOF
 # tests, the compatibility check, the coverage report, semantic-release's tooling (the root package.json, hack/), the doubles that
 # deploy/dev/e2e.sh starts only for other sets (the test advisory source for the vuln sets, QUADER_E2E_OSVSTUB; the CI issuer for
 # ci, access-long and backup, QUADER_E2E_OIDCSTUB), the Bastion's chart (deployed by deploy/dev/bastion.sh alone), the UI
-# development profile of the layout checks (deploy/ui-dev and its sign-in provider test/devidp), Helm's upstream stub (test/helmstub,
-# run by the integration area helmremote alone until Helm's e2e set deploys it), the other workflows and the
+# development profile of the layout checks (deploy/ui-dev and its sign-in provider test/devidp), the other workflows and the
 # nightly's leg selection, and the configuration and scripts of jobs that start no cluster (golangci-lint, the two Trivy scans and
 # the report of the scan of the images the chart runs, Renovate, semantic-release, actionlint), and the nightly's record of a leg's
 # neighbours (tools/neighbours, which only performance.yml runs). A compile error in a file here that a
@@ -221,7 +230,7 @@ _test\.go$
 ^test/(chart|compat|coverage)/
 ^(package|package-lock)\.json$
 ^hack/
-^test/(osvstub|oidcstub|devidp|helmstub)/
+^test/(osvstub|oidcstub|devidp)/
 ^deploy/dev/(osvstub|oidcstub)\.yaml$
 ^deploy/helm/quader-bastion/
 ^deploy/ui-dev/
@@ -322,6 +331,7 @@ workflow_job_owner() {
     e2e-huggingface) echo huggingface ;;
     e2e-ollama) echo ollama ;;
     e2e-pypi) echo pypi ;;
+    e2e-helm) echo helm ;;
     e2e-bastion) echo bastion ;;
     e2e-vuln) echo vuln ;;
     header|image|e2e-scope) echo shared ;;
@@ -331,7 +341,7 @@ workflow_job_owner() {
 
 # The owner of a pin of tools/versions.env: the pins of a format's client images (and of NuGet's golden vectors) are that
 # format's, the releases of Terraform and OpenTofu too, which the acceptance tests of the Terraform provider also run
-# (test/integration/tfprovider, in no e2e leg); ClamAV's image is the leg vuln's, whose set loads it into kind and runs the malware
+# (test/integration/tfprovider, in no e2e leg), and the push plugin of Helm's set; ClamAV's image is the leg vuln's, whose set loads it into kind and runs the malware
 # scanning with it (deploy/dev/values-vuln.yaml), and no other leg's. Trivy's image stays the leg vuln's although that set scans with
 # Grype since R-VULN-057 (Trivy's real test is make test-analysers of the container scan): as a shared pin it would start the
 # reference leg instead. Every other pin is shared.
@@ -347,6 +357,7 @@ pin_owner() {
     E2E_HUGGINGFACECLIENTS_*) echo huggingface ;;
     E2E_OLLAMACLIENTS_*) echo ollama ;;
     E2E_PYPICLIENTS_*) echo pypi ;;
+    HELM_PUSH_*) echo helm ;;
     *) echo shared ;;
   esac
 }
@@ -361,6 +372,7 @@ L_terraform=$(format_paths terraform)
 L_huggingface=$(format_paths huggingface)
 L_ollama=$(format_paths ollama)
 L_pypi=$(format_paths pypi)
+L_helm=$(format_paths helm)
 L_shared_inside=$(shared_inside_format)
 L_none=$(no_format_leg)
 L_none_except=$(no_format_leg_except)
@@ -392,6 +404,7 @@ format_list() {
     huggingface) LIST=$L_huggingface ;;
     ollama) LIST=$L_ollama ;;
     pypi) LIST=$L_pypi ;;
+    helm) LIST=$L_helm ;;
   esac
 }
 
@@ -488,8 +501,6 @@ changed_line_owners() {
 # The packages of the formats that have no e2e leg, which render their own screens whole and start no leg of their own.
 screen_format_paths() {
   cat <<'EOF'
-^internal/formats/helm/
-^internal/formatdata/helm/
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
@@ -516,7 +527,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav helm; do
+    for f in generic clamav; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0

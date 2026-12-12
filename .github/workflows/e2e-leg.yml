@@ -24,9 +24,9 @@ on:
         type: string
         required: true
       clients:
-        description: The set of .github/scripts/client-images.sh the leg loads (npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi)
+        description: The set of .github/scripts/client-images.sh the leg loads (npm, nuget, oci, apt, ansible, terraform, huggingface, ollama, pypi); empty for a format whose client runs on the runner (helm)
         type: string
-        required: true
+        default: ""
       journeys:
         description: The format has browser journeys (web/e2e/formats/<format>/); the set named after the format runs them
         type: boolean
@@ -191,9 +191,10 @@ jobs:
         if: inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
         run: .github/scripts/journeys-install.sh start
 
-      # The step logs the set's pins of tools/versions.env with their values (client-images.sh key).
+      # The step logs the set's pins of tools/versions.env with their values (client-images.sh key). A leg without clients images (helm,
+      # whose client is the runner's helm) skips it.
       - name: Load the ${{ inputs.clients }} clients images
-        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        if: inputs.clients != '' && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
         timeout-minutes: 10
         uses: ./.github/actions/client-images
         with:

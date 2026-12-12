@@ -921,7 +921,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1167,6 +1167,44 @@ pypi-stub-image: ## Build the counting Python package index test upstream image 
 	  -f test/pypistub/Containerfile -t $(PYPI_STUB_IMAGE) .out/pypistub
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< PY-9 pypi-stub
+
+# >>> HELM-9 helm-stub
+# The counting Helm chart repository test upstream (test/helmstub, formats/helm.md R-HELM-024): the index and its CDN host on one
+# listener, the charts of its corpus. Edit only between the markers.
+HELM_STUB_IMAGE ?= quader-e2e-helmstub:$(DEV_TAG)
+.PHONY: helm-stub-image
+helm-stub-image: ## Build the counting Helm chart repository test upstream image (HELM_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/helmstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/helmstub/helmstub-linux-$(IMAGE_ARCH) ./test/helmstub/cmd/helmstub
+	$(FETCH) "the build of $(HELM_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/helmstub/Containerfile -t $(HELM_STUB_IMAGE) .out/helmstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+
+# The push plugin of the Helm e2e set (helm cm-push, tools/versions.env HELM_PUSH_VERSION) as the directory HELM_PLUGINS names: the release
+# archive of the host's platform, checked against the release's checksums file, unpacked with the plugin's Helm 4 manifest
+# (testdata/plugin-helm4.yaml of the archive; the archive's own plugin.yaml is Helm 3's, which Helm 4 reads as a getter, not a command).
+# No install hook runs.
+HELM_PUSH_DIR := .bin/helm-push-$(HELM_PUSH_VERSION)
+$(HELM_PUSH_DIR)/cm-push/plugin.yaml:
+	@set -euo pipefail; \
+	  tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	  v='$(HELM_PUSH_VERSION:v%=%)'; name="helm-push_$${v}_$(PROMTOOL_OS)_$(PROMTOOL_ARCH).tar.gz"; \
+	  base="https://github.com/chartmuseum/helm-push/releases/download/$(HELM_PUSH_VERSION)"; \
+	  tools/github-download.sh "$$base/helm-push_$${v}_checksums.txt" "$$tmp/checksums.txt"; \
+	  tools/github-download.sh "$$base/$$name" "$$tmp/$$name"; \
+	  want="$$(awk -v f="$$name" '$$2 == f { print $$1 }' "$$tmp/checksums.txt")"; \
+	  if command -v sha256sum >/dev/null; then got="$$(sha256sum "$$tmp/$$name" | awk '{print $$1}')"; \
+	  else got="$$(shasum -a 256 "$$tmp/$$name" | awk '{print $$1}')"; fi; \
+	  if [ -z "$$want" ] || [ "$$got" != "$$want" ]; then echo "helm-push: $$name has SHA-256 $$got, the release's checksums name '$$want'"; exit 1; fi; \
+	  mkdir -p "$$tmp/x" "$$tmp/cm-push/bin"; \
+	  tar -xzf "$$tmp/$$name" -C "$$tmp/x" bin/helm-cm-push testdata/plugin-helm4.yaml; \
+	  mv "$$tmp/x/bin/helm-cm-push" "$$tmp/cm-push/bin/helm-cm-push"; \
+	  mv "$$tmp/x/testdata/plugin-helm4.yaml" "$$tmp/cm-push/plugin.yaml"; \
+	  rm -rf $(HELM_PUSH_DIR); mkdir -p $(HELM_PUSH_DIR); mv "$$tmp/cm-push" $(HELM_PUSH_DIR)/cm-push
+
+.PHONY: helm-push
+helm-push: $(HELM_PUSH_DIR)/cm-push/plugin.yaml ## Fetch the Helm push plugin at its pin into .bin (the Helm e2e set runs helm with HELM_PLUGINS=.bin/helm-push-<pin>)
+# <<< HELM-9 helm-stub
 
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into

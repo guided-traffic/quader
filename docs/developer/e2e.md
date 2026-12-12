@@ -4932,6 +4932,68 @@ make e2e SET=pypi               # the stub, the pod and every TestR_PYPI_019_...
 `e2e.sh`). CI runs `pypi` as the job `e2e (pypi)` of Test and Release on every change that touches the format's own files, and as
 `format-pypi` in lane 3 of the nightly; it does not hold Semantic Release back.
 
+## The Helm tests
+
+The Helm format ([R-HELM-019](../spec/formats/helm.md#r-helm-019--helm-the-push-plugin-and-the-tools-that-read-an-index),
+[R-HELM-024](../spec/formats/helm.md#r-helm-024--test-suites-and-their-cost)) has a set of its own, `helm`, with no client pod: `helm`
+is on the runner already for the stack's install, at its pin (`HELM_VERSION`), and the push plugin `cm-push` is a download of its pin
+(`HELM_PUSH_VERSION` of [versions.env](../../tools/versions.env)): `make helm-push` fetches the release archive of the host's platform
+into `.bin/helm-push-<pin>/cm-push`, checks it against the release's checksums file and puts the archive's Helm 4 manifest in place of its
+Helm 3 one, and the tests run helm with `HELM_PLUGINS` on that directory. Renovate moves the pin (the generic rule of `tools/versions.env`).
+
+One installation per run holds four repositories: `helm-local`, `helm-remote` and `helm-frozen`, two remotes of the counting Helm chart
+repository test upstream [test/helmstub](../../test/helmstub) (the frozen one fills only for `deploy`, R-AUTHZ-008), and `helm-all`, a
+virtual one over the local and the first remote whose deploy target is the local one. A service account reads and deploys on them
+(`helm-*`), a second one reads the frozen remote alone; their tokens go to `helm repo add --password-stdin`. `deploy/dev/e2e.sh` (marker
+`HELM-9 helm`, switch `QUADER_E2E_HELMSTUB=1` of the set) builds the stub (`make helm-stub-image`), loads it into kind and starts it from
+[deploy/dev/helmstub.yaml](../../deploy/dev/helmstub.yaml): the index on `helmstub.<ns>.svc` and the host it names one archive on by an
+absolute URL, `helmstub-cdn.<ns>.svc`, as a repository that keeps its archives on a CDN; both on 443 with one certificate of the dev CA.
+The stub serves the three charts of its corpus ([corpus.go](../../test/helmstub/corpus.go): `e2e-cdn`, `e2e-upstream` and
+`e2e-throttled`, whose archive it answers `429`) in the directory `charts`, counts every request by kind, host and credential, and its
+control API below `/-/stub/` reads and zeroes the counters behind the token of the Secret `quader-helmstub`.
+
+```mermaid
+flowchart LR
+  H["helm, helm cm-push, curl<br/>(the runner, a home per case)"] -- "https://localhost:&lt;edge port&gt;" --> E["edge"]
+  E --> L["helm-local"]
+  E --> V["helm-all (virtual)"]
+  E --> R["helm-remote, helm-frozen"]
+  V -- "member, deploy target" --> L
+  V -- "member" --> R
+  R -- "index.yaml, archives" --> S["helmstub"]
+  R -- "e2e-cdn's archive,<br/>no credential" --> C["helmstub-cdn"]
+```
+
+Each case runs helm in a home of its own (`HELM_CONFIG_HOME`, `HELM_CACHE_HOME`, `HELM_DATA_HOME` in a directory of the test, no
+`HELM_*` of the host); the token reaches helm and curl on standard input only. What the repositories hold is read through the API, what
+the stub received from its control API. The set stays in the default profile.
+
+| Test | What it proves |
+|---|---|
+| `TestR_HELM_019_HelmAndThePushPlugin`, `R-HELM-009 R-HELM-019 R-HELM-023 helm cm-push, curl, …` | an anonymous `helm repo add` fails on the `401`; `helm repo add --password-stdin`; `helm cm-push` of an archive (with `--ca-file`: the plugin does not take the CA file `helm repo add` stored) and `curl -F chart=@… -F prov=@…` of a signed archive, all three files held and created by the service account; `helm search repo` lists both; `helm pull --verify` and `helm verify` with the armoured public key of a key made in the test name the signer and the archive's SHA-256; `helm template` renders the pushed chart |
+| `…`, `R-HELM-013 R-HELM-019 helm template over a remote …` | `helm search repo` of the remote lists the upstream's charts; `helm template` of `e2e-cdn` renders the upstream's chart, and the stub served its archive once, on the CDN host, without a credential |
+| `…`, `R-HELM-017 R-HELM-018 R-HELM-019 helm cm-push through a virtual …` | `helm cm-push` of a chart directory to the virtual repository lands in the local one; the merged `helm search repo` lists the local's and the remote's charts; `helm dependency update` of a chart whose two dependencies name the virtual's URL writes both archives with the credential `helm repo add` stored, and `helm template` renders both |
+| `…`, `R-HELM-019 R-MAL-016 helm pull prints …` | the reader's `helm pull` from the frozen remote ends on `403 Forbidden`, the writer's `helm pull` of the throttled chart on `503 Service Unavailable`: helm prints `Error: failed to fetch <archive URL> : <status line>`, never Quader's text ([R-MAL-016](../spec/malware-scanning.md#r-mal-016--the-answer-each-formats-client-gets)). Last, because the `429` opens the remote's circuit |
+
+Measured locally on `linux/arm64` on 2026-12-12 (`make e2e SET=helm` on the worktree's own cluster) [V]: the go test of the set 5.1 s
+(the installation about 3 s, the cases 0.3 to 0.8 s each); the driver, the stub's image and start and the plugin before the tests 13 s with
+the images built; the whole step 33 s. A fresh leg: `make dev-up` 3 min 22 s, the step 38 s (its go test 5.3 s), `make dev-down` 8 s; 4 min 9 s in all. Data: the stub's
+three charts and the test's three (each about 400 bytes) and one `.prov` of about 600 bytes, about 3 KB; the plugin's archive of about 10 MB
+once per runner, kept in `.bin`.
+
+What the upload, the index, the remote and the virtual repository do between helm and the upstream (the form's checks, the merge, the
+shadowing check, every refusal) is tested once, in process, at the integration tier ([test/integration/helmlocal](../../test/integration/helmlocal),
+[helmremote](../../test/integration/helmremote), [helmvirtual](../../test/integration/helmvirtual)).
+
+```shell
+make image VERSION=dev && make dev-up
+make e2e SET=helm               # the stub, the plugin and every TestR_HELM_019_...
+make helm-push                  # only fetch the plugin into .bin
+```
+
+CI runs `helm` as the job `e2e (helm)` of Test and Release on every change that touches the format's own files, and as `format-helm` in
+lane 2 of the nightly; the leg loads no clients image (the template's `clients` is empty) and does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,
