@@ -294,6 +294,7 @@ export function notCoveredText(format: string): string {
     case 'nuget':
     case 'terraform':
     case 'huggingface':
+    case 'pypi':
       break;
     default:
       unnamedFormat(f);
@@ -312,6 +313,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   terraform: 'registry.terraform.io/hashicorp/*',
   huggingface: 'Qwen/*',
   ollama: 'library/*',
+  pypi: 'django-*',
 };
 
 export function sectionExample(format: string): string {
@@ -339,6 +341,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   terraform: false,
   huggingface: true,
   ollama: false,
+  pypi: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

@@ -38716,7 +38716,7 @@ components:
     RemoteFormatName:
       type: string
       description: The formats whose classes contain `remote`. The create form offers these for a remote repository.
-      enum: [ansible, deb, generic, huggingface, npm, nuget, oci, ollama, terraform]
+      enum: [ansible, deb, generic, huggingface, npm, nuget, oci, ollama, pypi, terraform]
     VirtualFormatName:
       type: string
       description: The formats whose classes contain `virtual`. The create form offers these for a virtual repository.

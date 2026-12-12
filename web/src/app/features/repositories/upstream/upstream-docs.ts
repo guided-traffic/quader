@@ -80,6 +80,7 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
       case 'terraform':
       case 'huggingface':
       case 'ollama':
+      case 'pypi':
         return null;
       default:
         unnamedFormat(f);
@@ -104,6 +105,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   terraform: 'none',
   huggingface: 'latest',
   ollama: 'none',
+  pypi: 'none',
 };
 
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */

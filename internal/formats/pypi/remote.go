@@ -109,8 +109,15 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
-// pageTypes are the media types an upstream's project page may come in (PEP 691): JSON of version 1 and the two HTML types.
-var pageTypes = []string{index.MediaJSON, index.MediaLatestJSON, index.MediaHTML, index.MediaLatestHTML, index.MediaTextHTML}
+// isPageType reports whether t is a media type an upstream's project page may come in (PEP 691): JSON of version 1 and the two HTML
+// types.
+func isPageType(t string) bool {
+	switch t {
+	case index.MediaJSON, index.MediaLatestJSON, index.MediaHTML, index.MediaLatestHTML, index.MediaTextHTML:
+		return true
+	}
+	return false
+}
 
 // AcceptResponse refuses a page of another type before a byte is stored (R-PYPI-013): an upstream that answers a project page with
 // anything but the simple API's JSON or HTML is no simple index, 502 upstream_error. A page without a type is read by PrepareFill.
@@ -123,7 +130,7 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if ct == "" {
 		return nil
 	}
-	if t, _, err := mime.ParseMediaType(ct); err == nil && slices.Contains(pageTypes, strings.ToLower(t)) {
+	if t, _, err := mime.ParseMediaType(ct); err == nil && isPageType(strings.ToLower(t)) {
 		return nil
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream answered the page of "+project+" with "+ct+
@@ -135,7 +142,7 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	t := strings.ToLower(mediaType)
 	if _, page := pageOf(p.Path); page {
-		return slices.Contains(pageTypes, t)
+		return isPageType(t)
 	}
 	switch t {
 	case "application/octet-stream", "binary/octet-stream", "application/zip", "application/x-zip-compressed", "application/gzip",
