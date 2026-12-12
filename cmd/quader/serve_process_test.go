@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"syscall"
@@ -21,15 +22,44 @@ import (
 // buildFixture compiles the binary with the drain fixture (R-ARCH-024's
 // acceptance criteria use test builds): the HTTP shell runs without PostgreSQL
 // and Valkey, and /test-fixture/hold holds a request open.
+//
+// It is compiled the way this test binary was (fixtureBuildFlags), so every package it shares with the test is one `go test`
+// compiled already and only internal/app, whose files the tag changes, and the main package are compiled again. A plain
+// build beside the unit job's race and coverage build compiled the whole module a second time, about 165 CPU seconds on a
+// runner without a build cache, against about 17.
 func buildFixture(t *testing.T) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "quader")
-	cmd := exec.Command("go", "build", "-tags", "drainfixture", "-o", bin, ".")
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+	flags, env := fixtureBuildFlags()
+	cmd := exec.Command("go", append(append([]string{"build"}, flags...), "-tags", "drainfixture", "-o", bin, ".")...)
+	cmd.Env = append(os.Environ(), env...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
 	return bin
+}
+
+// fixtureBuildFlags returns what of this test binary's build decides how a package is compiled: the race detector, the
+// coverage mode over the module's packages (the unit job's -coverpkg=./...) and cgo.
+func fixtureBuildFlags() (flags, env []string) {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return nil, nil
+	}
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "-race":
+			if s.Value == "true" {
+				flags = append(flags, "-race")
+			}
+		case "CGO_ENABLED":
+			env = append(env, "CGO_ENABLED="+s.Value)
+		}
+	}
+	if mode := testing.CoverMode(); mode != "" {
+		flags = append(flags, "-covermode="+mode, "-coverpkg="+info.Main.Path+"/...")
+	}
+	return flags, env
 }
 
 // handedOut are the addresses freeAddr returned in this process: the client and the ops listener of one process take two in a row,

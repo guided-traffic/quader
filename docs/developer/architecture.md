@@ -597,7 +597,9 @@ A memory limit is per process, which is why this suite cannot use the in-process
 
 `go build -tags drainfixture` starts the HTTP shell without PostgreSQL and Valkey and adds
 `/test-fixture/hold` and `/test-fixture/stream`. [serve_process_test.go](../../cmd/quader/serve_process_test.go)
-compiles it and sends a real `SIGTERM` while a request is in flight. No release build contains it.
+compiles it and sends a real `SIGTERM` while a request is in flight. No release build contains it. The test compiles it with
+the race detector, coverage mode and cgo setting of its own test binary, so in the unit job only `internal/app` and the main
+package are compiled again and every other package comes from the job's own build.
 
 ## Known gaps
 
