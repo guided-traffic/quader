@@ -17,15 +17,17 @@ what an `ollama` client needs. The format imports no sibling: it stands on the p
 | [handlers_manifest.go](../../internal/formats/ollama/handlers_manifest.go), [handlers_blob.go](../../internal/formats/ollama/handlers_blob.go) | Reads of manifests and blobs; a blob's `GET` on the bound host names the URL its parts read, with a grant (`blobLocation`, R-OLL-007); the manifest push, which checks every reference before it commits (R-OLL-009) |
 | [push.go](../../internal/formats/ollama/push.go) | The blob push: a session, the bodyless `POST ?digest=` of the tensor path, a monolithic upload, a mount (R-OLL-008) |
 | [hooks.go](../../internal/formats/ollama/hooks.go), [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go) | `OnCommit` writes the rows and the version; `OnItemsRemoved` cascades along the references (R-OLL-005, Q-OLL-19) |
-| [view.go](../../internal/formats/ollama/view.go) | The package view: a tag is an unranked version, newest push first (Q-OLL-17) |
+| [delete.go](../../internal/formats/ollama/delete.go) | The serve check that refuses what a restore's replay withheld, the refusal of a withheld push, the journal of a removed manifest (R-OLL-020) |
+| [view.go](../../internal/formats/ollama/view.go) | The package view: a tag is an unranked version, newest push first (Q-OLL-17); a withheld tag is listed nowhere |
 | [setup.go](../../internal/formats/ollama/setup.go), [guide/](../../internal/formats/ollama/guide) | The client's snippets and guide; their words on the setup screen come with OL-5 |
 | [remote.go](../../internal/formats/ollama/remote.go), [remote_handlers.go](../../internal/formats/ollama/remote_handlers.go) | The remote adapter: the upstream request, the type of a fetched manifest (Q-OLL-12), the fill and its rows; the remote's reads of a tag, a digest and a blob (R-OLL-012, R-OLL-013) |
 | [virtual.go](../../internal/formats/ollama/virtual.go) | The virtual class (R-OLL-015): the walk over the members, a digest's three tiers, `writeRequest` (the deploy target), the link step of a manifest's blobs from the members |
 | [remotekey.go](../../internal/formats/ollama/remotekey.go) | The challenge's reader and the signed token request, only for a realm on the upstream's own host (R-OLL-011, ADR-401) |
 | [catalogue.go](../../internal/formats/ollama/catalogue.go), [held.go](../../internal/formats/ollama/held.go), [probe.go](../../internal/formats/ollama/probe.go) | The upstream catalogue by name (Q-OLL-13, Q-OLL-30), the tags a remote holds, the probes and the version canon (R-OLL-016) |
 | [rows/](../../internal/formats/ollama/rows/rows.go) | The values that cross the data port (leaf); [rows/remote.go](../../internal/formats/ollama/rows/remote.go) the key's wire form, fingerprint and signature |
-| [internal/formatdata/ollama](../../internal/formatdata/ollama/store.go) | The data port over `ollama_manifests` and `ollama_references` ([00240_ollama.sql](../../internal/meta/postgres/migrations/00240_ollama.sql)); [remote.go](../../internal/formatdata/ollama/remote.go) the remote's key in `ollama_remote_keys` ([00242_ollama_remote_keys.sql](../../internal/meta/postgres/migrations/00242_ollama_remote_keys.sql)), sealed, created at the remote's creation or its first use (Q-OLL-29), the held tags, the download's versions, the purge after a restore |
+| [internal/formatdata/ollama](../../internal/formatdata/ollama/store.go) | The data port over `ollama_manifests` and `ollama_references` ([00240_ollama.sql](../../internal/meta/postgres/migrations/00240_ollama.sql)) and `ollama_tombstones`; the journal's replay ([journal_replay.go](../../internal/formatdata/ollama/journal_replay.go)), the reinstate ([reinstate.go](../../internal/formatdata/ollama/reinstate.go)) and the names with a mark in memory ([withheld.go](../../internal/formatdata/ollama/withheld.go)); [remote.go](../../internal/formatdata/ollama/remote.go) the remote's key in `ollama_remote_keys` ([00242_ollama_remote_keys.sql](../../internal/meta/postgres/migrations/00242_ollama_remote_keys.sql)), sealed, created at the remote's creation or its first use (Q-OLL-29), the held tags, the download's versions, the purge after a restore |
 | [internal/api/v1/ollama_remote_key.go](../../internal/api/v1/ollama_remote_key.go) | `GET …/ollama/remote-key`: the public half and its fingerprint |
+| [cmd/quader/admin_ollama.go](../../cmd/quader/admin_ollama.go) | `quader admin ollama reinstate` |
 
 ## A push
 
@@ -129,23 +131,33 @@ A remote member fills only where the endpoint has `cache_fill: true` (R-EP-019);
 item; the manifest's removal drops its row unless a kept list names it as a child, and cascades to the blobs and children no other
 manifest of the name names. A blob that a kept manifest names is refused with 409 `DENIED`. A removal into the trash keeps every row.
 
+Every manifest whose row goes writes `ollama.manifest.deleted` with a journal entry (`dropRow`, Q-OLL-36). After a restore the journal's
+replay marks each such manifest the snapshot brought back:
+
+| Who | What it does with the mark |
+|---|---|
+| Replay of `ollama.manifest.deleted` | writes it when the row and an item with the digest are stored, raises `rev_seq`, notifies the change area `ollama_tombstones` |
+| `ServeCheck` | reads `NameWithheld` from memory; only for a name with a mark (or before the set is read) asks `ItemWithheld` or `BlobServed` |
+| `handleManifestPut` | refuses the digest, or a list naming it, with 409 `DENIED` |
+| `quader admin ollama reinstate` | removes it while the same bytes are stored, raises `rev_seq`, notifies the area, writes `ollama.reinstate` |
+
 ## Tests
 
 | Test | Tier | Data |
 |---|---|---|
 | `TestR_OLL_002_*`, `TestR_OLL_004_*`, `FuzzR_OLL_004_Parse` | unit | the grammar's table; two recorded manifests of 860 B and about 600 B |
 | `TestR_OLL_003_Conformance`, `FuzzR_ARCH_028_Match` | kit on the memory host | the fixture's examples |
-| `TestR_OLL_005_*`, `TestR_OLL_008_*`, `TestR_OLL_009_*` | unit on the kit's memory host ([mem_test.go](../../internal/formats/ollama/mem_test.go)) | blobs of a few bytes |
+| `TestR_OLL_005_*`, `TestR_OLL_008_*`, `TestR_OLL_009_*`, `TestR_OLL_020_*` | unit on the kit's memory host ([mem_test.go](../../internal/formats/ollama/mem_test.go)) | blobs of a few bytes |
 | `TestR_OLL_011_TheSignedTokenRequest`, `TestR_OLL_012_TheTypeOfAFetchedManifest`, `TestR_OLL_016_TheLookupOfAName`, `TestR_REPO_065_WhatAProbeOfOllamaIs` | unit, the remote's twin in [mem_remote_test.go](../../internal/formats/ollama/mem_remote_test.go) | recorded manifests of `test/ollamastub` |
 | kit checks 4, 22, 23, 24, 28 | kit ([remote_conformance_test.go](../../internal/formats/ollama/remote_conformance_test.go)) | two tags of a few bytes |
 | `TestR_OLL_011_TheAPIAnswersTheRemotesPublicKey` | unit (`internal/api/v1`) | a generated key |
 | [test/integration/ollamaremote](../../test/integration/ollamaremote) | integration against the stack and `test/ollamastub` in process | GGUFs of 128 bytes, text layers of bytes |
-
 | `TestR_OLL_007_ABlobsGetNamesTheURLItsPartsRead` | unit, a fake grant issuer, a local and a remote host | a blob of 31 B |
 | `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` | integration `ollamalocal`, one replica, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | models of 3 KiB and 512 B; one blob of 5 MiB and 8 KiB for the session bound (R-OLL-010) |
 | `TestR_MAL_045_AnOllamaModelIsGatedByItsBlobs` | integration `ollamalocal`, the clamd stand-in and the model check in process | a GGUF of 2 KiB, the EICAR stand-in as template |
 | `TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`, `TestR_REPO_048_TheShadowingProbeOfAnOllamaRemoteAsksForLatest` | unit ([probe_test.go](../../internal/formats/ollama/probe_test.go), [virtual_test.go](../../internal/formats/ollama/virtual_test.go)) | recorded manifests of `test/ollamastub` |
 | `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` | integration `ollamavirtual`, one replica, `test/ollamastub` in process, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | a model of 1 KiB, one of 256 B, the stub's model of 128 B |
+| `TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand` | integration `ollamalocal`, the same client, the replay handler and the data port in process | three models of 256 B GGUFs, two sharing config and GGUF |
 
 The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 9 s (shard A), measured on
 a loaded machine. The e2e set comes with OL-6.

@@ -159,7 +159,7 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
 - Read the journal replay's output ([below](#access-removed-after-the-restore-point)). Repositories' upstream, storage and format
   settings come back as at the snapshot ([Known limitations](limitations.md#backup-and-restore)).
 - NuGet versions deleted after the snapshot are back as `revived`; a number published after it stays reserved for its bytes.
-- OCI images deleted after it stay withheld, layers too, until reinstated.
+- OCI images and Ollama models deleted after it stay withheld, layers too, until reinstated.
 
 ### Only the database was lost
 

@@ -14674,10 +14674,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OLL
 
-22 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+24 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 22 questions</summary>
+<summary>Q-OLL: 24 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14702,6 +14702,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-19](spec/formats/ollama.md#q-oll-19--a-blob-that-a-kept-manifest-names-is-not-removed) | A blob that a kept manifest names is not removed | Decided by the development agent on 2026-12-12, building OL-1 | (a) The removal of such a blob is refused with 409 `DENIED`, naming the manifest; a manifest's removal cascades to the blobs and children no other manifest of the name names | — |
 | [Q-OLL-29](spec/formats/ollama.md#q-oll-29--a-remote-written-without-its-key-gets-it-at-its-first-use) | A remote written without its key gets it at its first use | Decided by the development agent on 2026-12-12, building OL-3 | (a); the creation hook stays for every remote a user creates. | — |
 | [Q-OLL-30](spec/formats/ollama.md#q-oll-30--a-lookup-without-a-tag-asks-the-upstream-for-latest) | A lookup without a tag asks the upstream for `latest` | Decided by the development agent on 2026-12-12, building OL-3 | (a) A filter that is no tag asks for `latest`, the tag Ollama pulls when none is named | — |
+| [Q-OLL-35](spec/formats/ollama.md#q-oll-35--a-withheld-model-takes-its-own-blobs-with-it-and-a-replica-keeps-the-names-with-a-mark-in-memory) | A withheld model takes its own blobs with it, and a replica keeps the names with a mark in memory | Decided by the development agent on 2026-12-12, building OL-7 | (a) The manifest, its tags and each blob of the name that no manifest without a mark names; the serve check asks the rows only for a name the replica's set `ollama_withheld_names` holds, or while the set is not read | — |
+| [Q-OLL-36](spec/formats/ollama.md#q-oll-36--a-manifest-is-journaled-when-its-row-goes) | A manifest is journaled when its row goes | Decided by the development agent on 2026-12-12, building OL-7 | (a) Journal every manifest whose row a removal drops, a child included; a manifest that stays as a stored child is not journaled | — |
 | [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-names-latest) | The shadowing check asks a remote for the name's `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The package document is the manifest of `latest` | — |
 
 </details>

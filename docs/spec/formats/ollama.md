@@ -4,8 +4,8 @@ Status: L2 in work (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-
 build plan is [ollama-plan.md](../../projektplan/plans/ollama-plan.md)). Package OL-1 built the format's frame with the class `local` on
 2026-12-12, tested at the unit and kit tier; package OL-3 the class `remote` with its presets, its key, its catalogue and its probes, tested
 at the unit and kit tier and in the integration area `ollamaremote`; OL-2 the bound host with its handshake, the blob's `Location` and
-the integration area `ollamalocal`; OL-4 the class `virtual` and the integration area `ollamavirtual`; the screens and the real client's
-tests follow.
+the integration area `ollamalocal`; OL-4 the class `virtual` and the integration area `ollamavirtual`; OL-7 the deletion and
+restore; the screens and the real client's tests follow.
 Each requirement names the package that builds it.
 
 This page specifies how Quader serves Ollama: the format `ollama` with the classes `local`, `remote` and `virtual`; how an Ollama
@@ -255,7 +255,7 @@ CREATE INDEX ollama_references_target ON ollama_references (repo_id, name, targe
 - A removal follows the references (Q-OLL-19): a removed tag removes its version, and the manifest when no other tag names it; a
   removed manifest takes its tags, and its row stays while a kept list names it as a child whose blob is stored; a removed blob that a
   kept manifest of the name still names is refused with 409 `DENIED`. An item in the trash keeps its rows.
-- `ollama_tombstones` of R-OLL-020 comes with OL-7's migration.
+- `ollama_tombstones` holds the manifests a restore's journal replay withheld (R-OLL-020).
 
 Acceptance criteria:
 
@@ -694,7 +694,12 @@ Acceptance criteria:
 ### R-OLL-020 · Deletion, and Ollama data in backups and restores
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package OL-7).
+Status: **Built** (OL-7): [delete.go](../../../internal/formats/ollama/delete.go),
+[hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go), [journal_replay.go](../../../internal/formatdata/ollama/journal_replay.go),
+[reinstate.go](../../../internal/formatdata/ollama/reinstate.go), [withheld.go](../../../internal/formatdata/ollama/withheld.go),
+[admin_ollama.go](../../../cmd/quader/admin_ollama.go), the migration `ollama_tombstones`; unit
+`TestR_OLL_020_ARemovalJournalsEveryManifestWhoseRowGoes`, `TestR_OLL_020_AWithheldModelIsServedNowhereAndNotPushedAgain`; integration
+`TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand`.
 
 - A version (a tag) or a manifest is deleted through the management API and the screens (R-STOR-018); no Ollama command deletes on a
   registry. The hooks remove what no other manifest of the name references (R-OLL-005).
@@ -703,6 +708,31 @@ Status: **Not built** (package OL-7).
   the restored repository holds (`ollama_tombstones`), its serve check answers `MANIFEST_UNKNOWN` and its blobs that no kept manifest
   references `BLOB_UNKNOWN`, a push of the withheld digest answers 409 `DENIED`, and `quader admin ollama reinstate <p>/<r>
   <name>@<digest>` is the way back. A deleted model does not come back with a restore.
+
+```mermaid
+sequenceDiagram
+  participant A as Administrator
+  participant Q as Quader
+  participant J as Revocation journal
+  A->>Q: delete team/llama:1b (management API)
+  Q->>J: ollama.manifest.deleted {repository, name, digest, actorId}
+  Note over Q: restore to a snapshot that holds the model
+  J->>Q: replay: the row and an item with the digest are stored
+  Q->>Q: mark in ollama_tombstones, rev_seq + 1, nothing deleted
+  Note over Q: tag and manifest 404 MANIFEST_UNKNOWN, its own blobs 404 BLOB_UNKNOWN, a push 409 DENIED
+  A->>Q: quader admin ollama reinstate <p>/<r> team/llama@sha256:…
+  Q->>Q: mark removed while the same bytes are stored, ollama.reinstate
+```
+
+- **What is journaled** (Q-OLL-36): every manifest whose row a removal drops, a list's child that goes with its blob included; a
+  manifest whose item goes while a kept list names it as a stored child keeps its row and is not journaled, because the model stays stored.
+- **What a mark withholds** (Q-OLL-35): the manifest by digest, every tag whose item holds it, and each blob of the name that no manifest
+  without a mark names, on every route that serves a stored item (`/v2/`, `/files/`, a mount into another name); a blob a kept model shares
+  stays served. Each replica keeps the names with a mark in memory (`ollama_withheld_names`, emptied through the change area
+  `ollama_tombstones`), so a name without one costs no lookup.
+- The replay acts only in a local Ollama repository and only on a manifest whose row and an item with exactly the digest (its own, or the
+  blob a list's child is stored as) are stored; any other entry is "subject unknown", an incomplete one "skipped". The command removes the
+  mark only on the same condition; a manifest deleted to confirm the withdrawal keeps its mark, so the digest stays refused.
 
 Acceptance criteria:
 
@@ -760,6 +790,8 @@ a mirror pass over a whole upstream namespace (no upstream lists its tags).
   ([H-3116](../endpoints.md#h-3116--a-blobs-grant-is-a-bearer-url-for-24-hours)).
 - The remote's private key is sealed with the stored-secret key ring and is used only to sign a token request to its own upstream's
   host (R-OLL-011).
+- A model deleted after a backup's snapshot is withheld by the restore's replay, never deleted by it; a forged journal entry can withhold a
+  model until an administrator reinstates it ([security/ollama-content.md](../../security/ollama-content.md), H-3203, H-3204).
 - Model files are the upstream's or the pusher's content: the template, the system prompt and the licence are shown as text and never
   run by Quader; a GGUF is checked by the model check (R-OLL-017). Ollama's `from` of a layer can name a file path of the machine that
   built the model; it is stored as it came and shown nowhere.
@@ -1043,6 +1075,38 @@ fetched, would find nothing: no upstream lists tags (H-3114).
 | (b) No request without a tag | No request a person did not type | The plain lookup of a name finds nothing on a new remote |
 
 **Choice:** (a). **Applied in the spec:** R-OLL-016.
+
+### Q-OLL-35 · A withheld model takes its own blobs with it, and a replica keeps the names with a mark in memory
+
+Status: **Decided by the development agent** on 2026-12-12, building OL-7 — selected from the options below; it stands until the owner
+objects.
+
+Context: R-OCI-033 names what a withheld manifest withholds; a model's blobs are its content, and a pull reads up to sixteen ranges of each
+blob, so a check on every blob read must not cost a statement (R-ARCH-027).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The manifest, its tags and each blob of the name that no manifest without a mark names; the serve check asks the rows only for a name the replica's set `ollama_withheld_names` holds, or while the set is not read (chosen) | A withheld model is served by no route, a shared layer stays; a name without a mark costs nothing; the same shape as OCI's (Q-OCI-278) | A replica learns of a reinstate through the change area: until then it asks the rows, never refuses |
+| (b) The manifest and its tags alone | Nothing to keep in memory | A withheld model's GGUF stays readable by its digest |
+| (c) Facts read with the item, as OCI's manifests are | No set in memory | Kinds of the item lookup's facts for one format, in the platform's `servefacts` |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-020; [delete.go](../../../internal/formats/ollama/delete.go),
+[withheld.go](../../../internal/formatdata/ollama/withheld.go).
+
+### Q-OLL-36 · A manifest is journaled when its row goes
+
+Status: **Decided by the development agent** on 2026-12-12, building OL-7 — selected from the options below; it stands until the owner
+objects.
+
+Context: a manifest's item can go while its row stays: a kept list names it as a child whose blob is stored (R-OLL-005). A list's child can
+go with its blob while it never had a manifest item.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Journal every manifest whose row a removal drops, a child included; a manifest that stays as a stored child is not journaled (chosen) | A replay withholds exactly what is gone from the name; a kept list stays whole after a restore | A tag removed with such a manifest comes back with a restore, naming a model that is still stored |
+| (b) Journal every removed manifest item | The same rule as OCI's | A restore would withhold a model a kept list still names, and the list would lose its child's layers |
+
+**Choice:** (a). **Applied in the spec:** R-OLL-020; [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go).
 
 ### Q-OLL-51 · The shadowing check asks a remote for the name's `latest`
 

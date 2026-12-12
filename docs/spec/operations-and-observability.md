@@ -2218,7 +2218,8 @@ R-NUGET-033). An entry declares `journal: revocation` when its event does one of
 - reserves or withdraws version numbers (NuGet: `package.published` and `package.deleted` of local
   repositories, [formats/nuget.md](formats/nuget.md) Q-NUGET-10, R-NUGET-033);
 - withdraws an OCI manifest that a restore would otherwise serve again (`oci.manifest.deleted`,
-  [formats/oci.md](formats/oci.md) R-OCI-033).
+  [formats/oci.md](formats/oci.md) R-OCI-033), and an Ollama manifest the same way (`ollama.manifest.deleted`,
+  [formats/ollama.md](formats/ollama.md) R-OLL-020).
 
 Every other entry leaves the attribute out. Only an entry with audit mode `transactional` may
 declare it, because the journal row is written in the transaction of the change (R-OPS-015).
@@ -2575,6 +2576,8 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `package.deleted` | T | yes | A package version was deleted or unpublished. Journal flag with `journal_entry: optional`, as for `package.published` | `package`, `version`; from 2026-11-26 `unit` (R-OPS-056); from 2026-12-04 `job` for a removal of a run of the system |
 | `oci.manifest.deleted` | T | yes | A manifest of an OCI image name was deleted, with the cascade of [formats/oci.md](formats/oci.md) R-OCI-018. Journal flag with a required entry `{"repository", "name", "digest", "actorId"}`, so a restore withholds the image (R-OCI-033, Q-OCI-30); written for every manifest a deletion or its cascade removes, by the system actor `removal` when no principal asked for it | `name`, `digest`, `deleted`; from 2026-11-26 `unit` (R-OPS-056) |
 | `oci.reinstate` | T | — | `quader admin oci reinstate` put back a manifest that a journal replay had withheld ([formats/oci.md](formats/oci.md) R-OCI-033); not journaled, because it restores access rather than removing it | `name`, `digest` |
+| `ollama.manifest.deleted` | T | yes | A manifest of an Ollama model or model list was deleted, with the cascade of [formats/ollama.md](formats/ollama.md) R-OLL-005: written for every manifest whose row a removal drops, a list's child included, by the system actor `removal` when no principal asked for it. Journal flag with a required entry `{"repository", "name", "digest", "actorId"}`, so a restore withholds the model (R-OLL-020, Q-OLL-36) | `name`, `digest`, `deleted`, `unit` |
+| `ollama.reinstate` | T | — | `quader admin ollama reinstate` put back a manifest that a journal replay had withheld ([formats/ollama.md](formats/ollama.md) R-OLL-020); not journaled, because it restores access rather than removing it | `name`, `digest` |
 | `npm.reinstate` | T | — | `quader admin npm reinstate` put back a version that a journal replay had withheld ([formats/npm.md](formats/npm.md) R-NPM-044, R-NPM-047); not journaled, because it restores access rather than removing it | `package`, `version`, `integrity`, `journal_entry` (the entry that withheld it) |
 | `package.metadata_changed` | T | yes | Deprecate, undeprecate, unlist, relist, dist-tag set or removed | `package`, `version` (absent for a whole package: an Ansible collection), `change`; a deprecation's `reasons`, `message` (at most 1,024 characters) and `alternatePackage` (R-API-085) |
 | `artifact.deployed` | T | yes | A file was stored in a local repository by any upload path | `path`, `sha256`, `size`, `overwritten`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056) ; `properties` where the deploy carried any ([storage.md](storage.md) R-STOR-009), `propertiesTruncated` past the bound of Q-STOR-623 |
@@ -2890,7 +2893,7 @@ event and one line per file, per version and per decision.
   | `download` | `artifact.downloaded` | Downloaded |
   | `datakeys` | `bastion.data_key.handed` (a row beside its download, Q-OPS-445) | Data keys handed |
   | `push`, `publish`, `upload` | `artifact.deployed`, `package.published`, `npm.publish` | Pushed (the version published by a format whose clients push: OCI, NuGet), Published (npm, Ansible Galaxy, Debian), Uploaded (files that published no version) |
-  | `delete` | `artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted`, `ansible.version.deleted` | Deleted |
+  | `delete` | `artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted`, `ansible.version.deleted`, `ollama.manifest.deleted` | Deleted |
   | `writes` | `authz.write.allowed` (a row beside the act it decided, [Q-OPS-448](#q-ops-448--the-allowed-writes-of-an-act-are-a-row-of-their-own-beside-it)) | Writes allowed |
   | `reads` | `authz.read.allowed`, recorded with `authz.audit.reads: all` (a row beside the download it decided, as the writes are; since 2026-12-04) | Reads allowed |
 
@@ -7944,7 +7947,7 @@ Context: the sweep of every event that is written per part of an act a person se
 | `artifact.downloaded` | a pull, an install, a download | one per item served: OCI one per manifest and blob (a pull of 10 layers: 12); npm one per version; NuGet one per `.nupkg`, one more per `.snupkg`; Debian one per package file, a source package's `.dsc` and tarballs; Ansible Galaxy one per archive; generic one per file; also with a signed link (`delivery: link`), a handover (`handover`) and as a Bastion reports it | one row per download (R-OPS-055) |
 | `bastion.data_key.handed` | a pull through a Bastion with a handover per blob of an encrypted copy | one per item handed, whatever `audit.record_downloads` says | one row per pull, beside its download's row (Q-OPS-445) |
 | `artifact.deployed`, `authz.write.allowed`, `package.published` | a push, a publish, an upload | per stored file one `artifact.deployed` and the write's decision; one `package.published` per version or tag: a `docker push` of 10 layers about 12 of each and one `package.published`; NuGet two (`.nupkg`, `.nuspec`); npm, Debian, Ansible Galaxy one; generic one per file | one row per event (until R-OPS-056: one row per push and one of its writes, Q-OPS-446) |
-| `artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted` | a delete of a version, an image, a folder | one per file removed and one per version or manifest; a folder's delete one per file | one row per event (until R-OPS-056: one row per delete, Q-OPS-446) |
+| `artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted`, `ollama.manifest.deleted` | a delete of a version, an image, a folder | one per file removed and one per version or manifest; a folder's delete one per file | one row per event (until R-OPS-056: one row per delete, Q-OPS-446) |
 | `malware.download_blocked`, `signature.download_refused` | a refused pull or download | one per path and client address a minute on each replica: a pull refused at an infected layer is one, at most one per layer it asked for | one row per event (unchanged) |
 | `vulnerability.download_blocked`, `remote.delivery.refused` | a refused version | one per repository, version and client address a minute | one row per event (unchanged) |
 | `authz.denied`, `authz.read.allowed` | a refused request; with `authz.audit.reads: all` every allowed read | folded per principal, action, repository and path a window; an allowed read one per request (a pull of 10 layers: 12) | one row per event (unchanged) |
