@@ -159,5 +159,6 @@ replay marks each such manifest the snapshot brought back:
 | `TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository` | integration `ollamavirtual`, one replica, `test/ollamastub` in process, the client of [test/ollamaclient](../../test/ollamaclient/client.go) | a model of 1 KiB, one of 256 B, the stub's model of 128 B |
 | `TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheCommand` | integration `ollamalocal`, the same client, the replay handler and the data port in process | three models of 256 B GGUFs, two sharing config and GGUF |
 
-The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 9 s (shard A), measured on
-a loaded machine. The e2e set comes with OL-6.
+The package runs in about 0.4 s, the area `ollamaremote` in about 9 to 16 s, the area `ollamalocal` in about 7.5 s (shard A); its tests
+of the bound host share one installation ([shared_test.go](../../test/integration/ollamalocal/shared_test.go)), each with names of its own.
+The e2e set comes with OL-6.

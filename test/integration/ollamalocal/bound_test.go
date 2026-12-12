@@ -19,16 +19,11 @@ import (
 	"github.com/guided-traffic/quader/test/ollamaclient"
 )
 
-// TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost runs Ollama's sequences against the two bound hosts, one installation for all
-// of them, in the order a team meets them: alice's server pushes a model with the key she registered, Ollama pulls it, a stranger's
+// TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost runs Ollama's sequences against the two bound hosts, on the area's shared
+// installation, in the order a team meets them: alice's server pushes a model with the key she registered, Ollama pulls it, a stranger's
 // server is refused, a public model needs no key, a model of more than one part is taken, and a revoked key ends the parts' grant.
 func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
-	// A session takes more than one request may (storage.upload.max_size), in parts of the least part size, up to its own bound
-	// (R-STOR-117), each at the least the configuration admits; every other upload of the test is far below all three. npm's tarball
-	// bound may not exceed the request's.
-	const partSize, sessionBound = 5 << 20, 6 << 20
-	e := newEnv(t, "QUADER_STORAGE_UPLOAD_MAX_SIZE=1MiB", "QUADER_NPM_PUBLISH_MAX_TARBALL_SIZE=1MiB",
-		"QUADER_STORAGE_UPLOADS_PART_SIZE="+strconv.Itoa(partSize), "QUADER_STORAGE_UPLOADS_MAX_SIZE="+strconv.Itoa(sessionBound))
+	e := newEnv(t)
 	alice := e.ollama(e.key)
 	bound, models := on(boundHost), on(publicHost)
 	m := ollamaclient.NewModel("llama", 3<<10, []byte("{{ .System }} {{ .Prompt }}"))
