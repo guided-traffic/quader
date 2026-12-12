@@ -1,6 +1,6 @@
 # PyPI F2 · the local, remote and virtual class
 
-> **State (2026-12-12):** in work since 2026-12-12: PY-15, PY-16; PY-1, PY-P1, PY-2, PY-P2, PY-P3, PY-3, PY-6, PY-4, PY-8, PY-5, PY-14, PY-7 and PY-9 landed on 2026-12-12. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
+> **State (2026-12-12):** in work since 2026-12-12: PY-15, PY-P5, PY-P7; PY-1, PY-P1, PY-2, PY-P2, PY-P3, PY-3, PY-6, PY-4, PY-8, PY-5, PY-14, PY-7, PY-9 and PY-16 landed on 2026-12-12. Specified in this change: [formats/pypi.md](../../spec/formats/pypi.md) (R-PYPI-001 to
 > R-PYPI-025, Q-PYPI-1 to Q-PYPI-21, H-3250 to H-3253) and the platform work F2 needs on the owning pages: Q-REPO-552 and R-REPO-043, the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)); Q-ARCH-1178
 > ([architecture.md](../../spec/architecture.md)); Q-UI-2016, Q-UI-2017 and R-API-085 ([api-and-ui.md](../../spec/api-and-ui.md));
@@ -90,7 +90,7 @@ F2: 18.5 builder-days [I], and the attestations 10.5 more [I]. At most four buil
 | 1 | PY-1, PY-2 and PY-3 (landed on 2026-12-12) | PY-5 (landed on 2026-12-12) |
 | 2 | PY-P1, PY-P2 and PY-P3 (landed on 2026-12-12), PY-7 from day 5 (after PY-6) | PY-7 (landed on 2026-12-12), PY-15 (in work since 2026-12-12) |
 | 3 | PY-6 (landed on 2026-12-12) | PY-8 (landed on 2026-12-12), PY-14 (landed on 2026-12-12) |
-| 4 | — | PY-4 (landed on 2026-12-12), PY-9 (landed on 2026-12-12), PY-16 (in work since 2026-12-12) |
+| 4 | — | PY-4 (landed on 2026-12-12), PY-9 (landed on 2026-12-12), PY-16 (landed on 2026-12-12) |
 
 The longest chain is PY-1 → PY-2 → PY-3 → PY-4 → PY-5 → PY-9, about 11 days. PY-P1 to PY-P3 name no format: they hold a fixture format and
 run in no format's leg.
@@ -99,8 +99,8 @@ The attestations, counted from the day they start, with PY-5 and PY-7 landed bef
 
 | Builder | Days 1 to 4 | Days 5 to 9 |
 |---|---|---|
-| 1 | PY-P4 (landed on 2026-12-12), then PY-P5 | PY-10, then PY-11 |
-| 2 | PY-P7 (from day 3, after PY-P4) | — |
+| 1 | PY-P4 (landed on 2026-12-12), then PY-P5 (in work since 2026-12-12) | PY-10, then PY-11 |
+| 2 | PY-P7 (in work since 2026-12-12) | — |
 | 3 | — | PY-12 (days 7 to 8), PY-13 (day 9) |
 | 4 | — | PY-P6 (day 7, after PY-10 and PY-7) |
 

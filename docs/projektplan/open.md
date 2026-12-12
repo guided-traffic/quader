@@ -51,21 +51,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      its members' pages by file name and takes uploads into its deploy target), PY-14 (a mirror and a download ahead store a wheel's
      announced core metadata, so an installer finds it offline) and PY-7 (the setup and guide of pip, uv and Poetry, a version's
      files, the upload on the screen, the creation flows) and PY-9 (the e2e set: pip, uv, Poetry and Twine on the kind cluster, the leg `e2e (pypi)` and the nightly's
-     `format-pypi`) landed on 2026-12-12; PY-15 (a remote version's README block only where its metadata is stored) and PY-16 (the
-     setup's uv and Twine snippets as the clients behave, the spec's client facts) **in work** since 2026-12-12. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     `format-pypi`) landed on 2026-12-12; PY-16 (the setup's uv and Twine snippets as the clients behave, the spec's client facts as
+     the pinned clients sent them) landed on 2026-12-12; PY-15 (a remote version's README block only where its metadata is stored)
+     **in work** since 2026-12-12. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
      ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
      specified on 2026-12-12 ([R-PYPI-026](../spec/formats/pypi.md) to R-PYPI-030, R-SIG-080 to R-SIG-084 of
      [signatures.md](../spec/signatures.md)) and planned as eight packages in [pypi-plan.md](plans/pypi-plan.md) (PY-P4 to PY-P7,
      PY-10 to PY-13, about 10.5 builder-days against the 4 named when the owner chose; the offline check of an upload, the remote, the
      virtual, the screens and npm's provenance held to its `repository` were not counted then); PY-P4 (the scheme `pep740`, a
-     signature held to the publisher its statement names) landed on 2026-12-12; PY-P5 and PY-P7 next.
+     signature held to the publisher its statement names) landed on 2026-12-12; PY-P5 (the upload's check) and PY-P7 (npm's provenance held to its
+     `repository`) **in work** since 2026-12-12.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
      F2 frees, HELM-P2 and HELM-1 first (they depend on nothing); HELM-1 (chart names, Helm's versions and constraints, `Chart.yaml`
      read as Helm reads it, the index's streaming writer) and HELM-P2 (the chart archive's reader shared with OCI, `Chart.yaml` and
-     `requirements.yaml` read) landed on 2026-12-12; HELM-2 (the format with the class local, ChartMuseum's upload API) **in work**
-     since 2026-12-12.
+     `requirements.yaml` read) landed on 2026-12-12; HELM-2 (the format with the class local, ChartMuseum's upload API, an archive
+     served) landed on 2026-12-12; HELM-3 (the local index, `.prov`, the delete and its cascade) **in work** since 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -191,12 +193,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The PyPI leg's and nightly set's minutes are borrowed** (9, from `format-ollama`; the step measured 79 to 83 s on the builder's kind
   cluster, `make dev-up` 4 min 36 s): the first green `e2e (pypi)` and `format-pypi` on `main` replace them in `nightlyMinutes` and
   test-cost.md §17 and §36 (the builder of PY-9, 2026-12-12).
-- **The Grype analyser reads a Debian package's `ar` archive through `github.com/blakesmith/ar`, which has two advisories without a fix**
-  (GO-2026-6905, a panic on a negative member size; GO-2026-7043, a denial of service), reachable from `quader-grype analyse` and
-  `detect` (govulncheck over `cmd/quader-grype`, the lander, 2026-12-12; CI's `govulncheck` covers only the main module, so it did not
-  report them, and Renovate's security pull requests #63 and #64 found the module's `golang.org/x/net` and `golang.org/x/crypto` behind
-  the main module's, aligned in this change): what a crafted `.deb` does to a scan (fails closed or open), the analyser keeping it to
-  that one scan, the gap on the security page, and whether CI checks that module, **in work** since 2026-12-12 (GRYPE-AR).
 - **The versions table stands as blocks in German at 1024 px** when a version lives in two repositories and the column
   Repositories shows (the render `package-pypi-versions`, de, the builder of PY-7, 2026-12-12; shared table code, not PyPI's): its
   columns' widths in German, **in work** since 2026-12-12 with PY-15.
