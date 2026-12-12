@@ -38,7 +38,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      reaches private addresses only with an administrator's flag (Q-GENERIC-40), and that GitHub's release downloads are the
      format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42).
    - **F2 · PyPI:** specified on 2026-12-12 ([pypi-plan.md](plans/pypi-plan.md), twelve packages, 18.5 builder-days); PY-1 (PEP 440
-     and PEP 503) and PY-P1 (artifacts named by their document) **in work** since 2026-12-12, the others take the slots F1 frees.
+     and PEP 503, the leaves) landed on 2026-12-12; PY-P1 (artifacts named by their document) and PY-2 (the format and the local
+     upload) **in work** since 2026-12-12, the others take the slots F1 frees.
      One question to the owner is open: PEP 740 attestations in F2 or later (H-3251).
 
 ## 2 · Open work
