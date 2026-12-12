@@ -1,6 +1,6 @@
 # Helm F3 · chart repositories in the local, remote and virtual class
 
-> **State (2026-12-12):** specified; HELM-1, HELM-P2, HELM-2, HELM-3, HELM-7, HELM-4, HELM-5, HELM-6, HELM-9 and HELM-8 landed on 2026-12-12; HELM-10 open; HELM-P1 landed on 2026-12-12. Specified in this change:
+> **State (2026-12-12):** specified; HELM-1, HELM-P2, HELM-2, HELM-3, HELM-7, HELM-4, HELM-5, HELM-6, HELM-9, HELM-8 and HELM-10 landed on 2026-12-12: F3 is built whole; HELM-P1 landed on 2026-12-12. Specified in this change:
 > [formats/helm.md](../../spec/formats/helm.md) (R-HELM-001 to R-HELM-024, Q-HELM-1 to Q-HELM-25, H-3300 to H-3307) and the platform
 > work F3 needs on the owning pages: Q-REPO-570 and R-REPO-043, the presets' rows of R-REPO-062
 > ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)); Q-ARCH-1195 ([architecture.md](../../spec/architecture.md));
@@ -87,7 +87,7 @@ F3: 19.5 builder-days [I]. At most four builders, and no two at once in the same
 | 1 | HELM-1 (days 0 to 2, landed on 2026-12-12), HELM-2 (2 to 4.5, landed on 2026-12-12), HELM-3 (4.5 to 6.5, landed on 2026-12-12) | — |
 | 2 | HELM-P2 (0 to 1, landed on 2026-12-12), HELM-P1 (one day, landed on 2026-12-12), HELM-7 (4.5 to 6, landed on 2026-12-12) | HELM-8 (9 to 11, after HELM-5 and PY-7, landed on 2026-12-12) |
 | 3 | — | HELM-4 (6.5 to 9, landed on 2026-12-12), HELM-6 (9 to 10.5, landed on 2026-12-12) |
-| 4 | — | HELM-5 (9 to 11, landed on 2026-12-12), HELM-9 (11 to 12.5, landed on 2026-12-12), then HELM-10 (half a day) |
+| 4 | — | HELM-5 (9 to 11, landed on 2026-12-12), HELM-9 (11 to 12.5, landed on 2026-12-12), then HELM-10 (landed on 2026-12-12) |
 
 The longest chain is HELM-1 → HELM-2 → HELM-3 → HELM-4 → HELM-5 → HELM-9, about 12.5 days. HELM-3 and HELM-7 run side by side in
 files of their own: HELM-7's methods live in new files, and the descriptor fields of the classes remote and virtual are HELM-4's alone,

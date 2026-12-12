@@ -68,7 +68,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      document with it) landed on 2026-12-12; PY-P6 (**Published from** in every format's signature details, a PyPI file's
      attestation badge, the guide) landed on 2026-12-12: F2 is built whole. PY-19 (npm's guide on what it serves of attestations, the
      signature kinds' German words) landed on 2026-12-12. PY-20 (a local npm document names `dist.attestations` now that stage 2 is
-     built, Q-SIG-103 revisited; the signatures screen's German render; one term for PyPI's publish attestation) open.
+     built, Q-SIG-103 revisited; the signatures screen's German render; one term for PyPI's publish attestation) **in work** since 2026-12-12.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
@@ -81,9 +81,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      built, switched on with HELM-8's sentences) landed on 2026-12-12; HELM-6 (the virtual) landed on 2026-12-12; HELM-9 (the e2e set
      `helm`: `helm`, the push plugin and `helm template` against the three classes, the leg `e2e (helm)`, the nightly's `format-helm`)
      landed on 2026-12-12; HELM-8 (the screens, the setup, the guide, the screen's upload, the remote's hint and search) landed on
-     2026-12-12: F3 is built whole. HELM-10 (from HELM-9's and HELM-8's reports: a virtual's first push over an unread remote,
-     `internal/openpgp` as shared code in the legs, Helm's logo by its terms, the signed version's "Archive size") **in work** since
-     2026-12-12.
+     2026-12-12. HELM-10 landed on 2026-12-12: a first push through a virtual over a remote whose index was never read waits for
+     the fill (the platform's NameServer bridge, for Debian too: Q-REPO-270 revised), `internal/openpgp` is shared code in the legs,
+     Helm shows its own logo (the Linux Foundation's terms, H-3336), a signed version's block says "Archive size": F3 is built whole.
    - **F4 · OCI and Docker, with F5 (Helm charts as OCI artifacts):** the format `oci` is built (FULL.md F4 🟢); what FULL.md leaves
      open (the clients BuildKit caches, ORAS and Cosign beyond referrers; WebAssembly modules; tag caps and kept tag revisions,
      promotion, foreign layers, tag resolution by push time, labels and layer history; F5's chart artifact type and `helm push`/`helm
@@ -249,6 +249,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
+- **`internal/auth/registrytoken/blob.go` (the malware scanner's blob token) counts as OCI's code in `.github/scripts/e2e-legs.sh`**,
+  while the leg `vuln` lists only `registrytoken/scan` (seen by the builder of HELM-10, 2026-12-12): a change there starts `e2e (oci)`,
+  not `e2e (vuln)`; `^internal/auth/registrytoken/blob` joins the vuln paths with the next change of the legs' paths.
 - **The layout checks on their fixture pages passed their step's 5-minute bound twice under load** (Test and Release 49001166612 and
   49027831456, 2026-12-12; the green runs of that day took 2 min 48 s to 3 min 26 s; every check passed, the step was cut while WebKit's
   last ones ran at 1 to 2 s each): the next lever of the test time after UT-3 (the three browsers' fixture checks, not the bound).
