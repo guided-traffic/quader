@@ -33,7 +33,7 @@ The client exchanges it at `/v2/_token` for a registry token (prefix `qdr_rgt_`)
 | Pull, list tags, read referrers | read |
 | Push a new tag, a layer, by digest | deploy |
 | Point an existing tag at another image | deploy and overwrite |
-| Add a signature to an existing `.sig`, `.att` or referrers tag (cosign signs a second time) | deploy |
+| Sign an image again (cosign's `.sig` or `.att` tag grows by a layer) | deploy |
 | Delete a tag, manifest or layer | delete |
 
 The first push of an image name makes you its owner: after that only owners, holders of manage and administrators push to it, move its tags or delete it.
@@ -48,28 +48,28 @@ podman manifest push --all myapp quader.example.com/web/docker-local/myapp:1.0
 docker pull quader.example.com/web/docker/myapp@sha256:<hex>          # by digest
 ```
 
-Quader stores a manifest as sent: Docker schema 2 manifests and lists, OCI manifests and indexes, each at most 4 MiB; schema 1 is refused. Podman without `--all` sends only the index, which is refused with `MANIFEST_BLOB_UNKNOWN`. A moved tag leaves its old image pullable by digest, so a deployment pinned to a digest keeps starting. One tag per push request.
+Quader stores a manifest as sent: Docker schema 2 manifests and lists, OCI manifests and indexes, each at most 4 MiB; schema 1 is refused. Podman without `--all` sends only the index, refused with `MANIFEST_BLOB_UNKNOWN`. A moved tag leaves its old image pullable by digest, so a deployment pinned to a digest keeps starting. One tag per push request.
 
 Signing tools push their signatures, attestations and SBOMs as referrers or cosign's `.sig`, `.att` and `.sbom` tags; they belong to the image and leave with it. Sign by digest with a token that may deploy ([Signatures](../security/signatures.md)).
 
 | Class | What a client meets |
 |---|---|
 | Local | What you push |
-| Remote | The upstream's images under their upstream names (`nginx` and `library/nginx` are one image on Docker Hub, listed as `library/nginx`, and a permission or rule written for either applies to it); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
+| Remote | The upstream's images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
 | Virtual | A tag from the first local member that has it, then from the remote members in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. A push goes to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`) |
 
-A remote lists a tag once a client pulled it; a `HEAD` is no pull. Of a multi-platform image the size counts the platforms fetched, marked **≥**.
+A remote lists a tag once pulled; a `HEAD` is no pull. Of a multi-platform image the size counts the platforms fetched, marked **≥**.
 
 ## Kubernetes
 
-The Docker CLI's **Configure** step has an image pull secret built from the variable, best with a service account's token that may only read:
+The Docker CLI's **Configure** step builds an image pull secret from the variable; use a service account's read-only token:
 
 ```shell
 printf '{"auths":{"%s":{"username":"quader","password":"%s"}}}' quader.example.com/web/docker "${QUADER_TOKEN}" | \
   kubectl create secret generic quader-registry --type=kubernetes.io/dockerconfigjson --from-file=.dockerconfigjson=/dev/stdin   # example
 ```
 
-Name it under `imagePullSecrets`; the kubelet sends it only for images below the prefix. After the token is rotated, create the secret again.
+Name it under `imagePullSecrets`; the kubelet sends it only for images below the prefix. Create it again after the token is rotated.
 
 ## Delete
 
