@@ -172,15 +172,18 @@ func (sc Scope) Repos() []int64 {
 func (sc Scope) Topology() Topology { return sc.topo }
 
 // holders returns the repositories that show a version held by the physical
-// repositories: those, and the virtual repositories that contain them and that the
-// caller may read. Local repositories come first, then remote, then virtual; each
-// group is sorted.
+// repositories: those, and the virtual repositories of the same format that contain them
+// and that the caller may read. A generic virtual repository whose member is of another
+// format serves that member's stored files by path, never its packages to the format's
+// clients (formats/generic.md R-GENERIC-027), so it holds no version. Local repositories
+// come first, then remote, then virtual; each group is sorted.
 func (sc Scope) holders(physical []int64) []int64 {
 	set := map[int64]bool{}
 	for _, id := range physical {
 		set[id] = true
+		held, _ := sc.topo.Repository(id)
 		for _, v := range sc.topo.Containers(id) {
-			if sc.virtualReadable[v] {
+			if vr, _ := sc.topo.Repository(v); sc.virtualReadable[v] && vr.Format == held.Format {
 				set[v] = true
 			}
 		}

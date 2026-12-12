@@ -915,9 +915,14 @@ What a member of another format contributes is what `/files/` serves of it direc
   `ServeCheck` (a withheld or tombstoned version), the malware and vulnerability gates and the signature gate apply. A file a grant or a
   rule keeps from the caller at the member stays kept through the virtual: the walk skips the member as R-REPO-019 step 4 says.
 - `hideExistence` of a member (authorization.md R-AUTHZ-017) holds: a member the caller may not read is skipped silently, never named.
+- **No version of a member names the virtual repository** among its repositories (R-API-029): npm's clients cannot install through a
+  generic address, so a version's page and a list row's install panel offer the member's own repository (GN-4, `holders` of
+  [service.go](../../../internal/packages/view/service.go)).
 
 Acceptance criteria:
 
+- Unit (`internal/packages/view`): a version of `npm-a`, a member of the npm virtual `npm-all` and of the generic virtual `files`, names
+  `npm-a` and `npm-all` alone (`TestR_GENERIC_027_AGenericVirtualHoldsNoVersionOfItsMembers`).
 - Integration (`genericvirtual`): a caller whose grant on `npm-local` reads `@acme/*` only gets `404` for the tarball path of `left-pad`
   through `generic-all`, and the explanation counts `npm-local` among the unreadable members.
 - Unit (`internal/formathost`, `internal/virtual`): a member's stored item is checked by its own format's `ServeCheck` (a tombstoned

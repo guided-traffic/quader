@@ -54,6 +54,7 @@ func TestR_API_029_ParseIDRefusesWhatIsNoID(t *testing.T) {
 // testIDs are the database IDs the unit tests give their repositories.
 var testIDs = map[string]string{
 	"npm-a": "1", "npm-b": "2", "npm-remote": "3", "npm-inner": "4", "npm-outer": "5", "npm-empty": "6", "npm-all": "7", "npm-secret": "8",
+	"files": "9",
 }
 
 func repoOf(key string, class repository.Class) repository.Repository {
@@ -138,6 +139,22 @@ func TestR_API_029_HoldersShowOnlyReadableVirtualRepositories(t *testing.T) {
 	}
 	if got := sc.holders(idsOf(topo, "npm-a")); slices.Contains(got, idOf(topo, "npm-secret")) {
 		t.Fatalf("a virtual repository the caller may not read is shown: %v", got)
+	}
+}
+
+// TestR_GENERIC_027_AGenericVirtualHoldsNoVersionOfItsMembers: a generic virtual repository with an npm member serves that member's
+// files by path, not its packages to npm's clients, so a version of the member does not name it among its repositories: a client's
+// command is never offered through it.
+func TestR_GENERIC_027_AGenericVirtualHoldsNoVersionOfItsMembers(t *testing.T) {
+	a := repoOf("npm-a", repository.Local)
+	files := repoOf("files", repository.Virtual)
+	files.Format = "generic"
+	all := repository.Assemble(repoOf("npm-all", repository.Virtual), []repository.Repository{a}, nil, 0)
+	generic := repository.Assemble(files, []repository.Repository{a}, nil, 0)
+	topo := NewTopology([]repository.Repository{a, all, generic})
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "npm-all"): true, idOf(topo, "files"): true}}
+	if got := sc.holders(idsOf(topo, "npm-a")); !slices.Equal(got, idsOf(topo, "npm-a", "npm-all")) {
+		t.Fatalf("holders %v, want npm-a and npm-all", topo.Names(got))
 	}
 }
 
