@@ -397,13 +397,16 @@ func TestR_REPO_078_AFormatReadsAnUpstreamsRefusalAsAnAnswerOfItsOwn(t *testing.
 			rw.WriteHeader(http.StatusForbidden)
 		}
 	})
-	// txs is the number of transactions a fetch opened: the address lookup opens one, a failure that counts toward the circuit one more.
+	// txs is the number of transactions a fetch opened, its background work included: the address lookup opens one, a failure that
+	// counts toward the circuit two more. The counter finds no circuit row, so the engine reads the failure as a circuit another
+	// replica opened and reloads the state in the background; the count waits for that reload, else it races with it.
 	var txs int64
 	fetch := func(path string, a Adapter) flightResult {
 		rq := w.artifact(path)
 		rq.Adapter = a
 		before := w.runner.n.Load()
 		res := w.e.fetchDirect(context.Background(), rq, &reqState{role: roleLeader})
+		w.e.bg.Wait()
 		txs = w.runner.n.Load() - before
 		return res
 	}
@@ -434,8 +437,8 @@ func TestR_REPO_078_AFormatReadsAnUpstreamsRefusalAsAnAnswerOfItsOwn(t *testing.
 	if res := fetch("private", sharingAdapter{}); code(res.err) != errs.CodeUpstreamAuthFailed {
 		t.Fatalf("a 401 without the reader: %+v", res)
 	}
-	// The control, last because its failure makes the next fetch load the circuit's state again: a failure that counts opens one more.
-	if fetch("failing", refusing{}); txs != base+1 {
+	// The control, last because its failure makes the next fetch load the circuit's state again: a failure that counts opens two more.
+	if fetch("failing", refusing{}); txs != base+2 {
 		t.Fatalf("a 503 opened %d transactions, the baseline %d: the count does not see the circuit", txs, base)
 	}
 }
