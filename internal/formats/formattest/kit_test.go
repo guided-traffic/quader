@@ -65,6 +65,17 @@ func (o override) Guide() []formats.GuideSection {
 	return o.Format.Guide()
 }
 
+// firstMatchOnly is the test format whose virtual adapter serves every path from one member and merges nothing.
+type firstMatchOnly struct{ testformat.Format }
+
+func (f firstMatchOnly) Virtual() formats.VirtualAdapter {
+	return firstMatchAdapter{f.Format.Virtual()}
+}
+
+type firstMatchAdapter struct{ formats.VirtualAdapter }
+
+func (firstMatchAdapter) Strategy(formats.Path) formats.Strategy { return formats.FirstMatch }
+
 func (o override) Remote() formats.RemoteAdapter {
 	if o.remote != nil {
 		return o.remote
@@ -157,6 +168,12 @@ func TestR_ARCH_010_KitSkips(t *testing.T) {
 			if got := messages(rep, c); !strings.Contains(got, "skipped") && !strings.Contains(got, "always applies") {
 				t.Errorf("%v: skip accepted: %q", c, got)
 			}
+		}
+	})
+	t.Run("R-ARCH-010 a virtual adapter that merges no path the format knows of may skip check 5", func(t *testing.T) {
+		rep := formattest.Evaluate(firstMatchOnly{testformat.New()}, formattest.Fixture{Skip: map[formattest.Check]string{formattest.CheckMerge: "nothing is merged"}})
+		if got := messages(rep, formattest.CheckMerge); got != "" {
+			t.Fatalf("the skip of a format that merges nothing is refused: %q", got)
 		}
 	})
 	t.Run("R-ARCH-010 a later class cannot pass a check vacuously: generic with a remote adapter may not keep its skip", func(t *testing.T) {

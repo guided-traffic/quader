@@ -3576,7 +3576,8 @@ A check that cannot apply to a format is skipped in the format's test with a sta
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
 checks 1, 3, 7, 12 and 13 on a format that has routes, checks 4, 22, 23, 24 and 28 on one with a remote adapter, check 5 with a
-virtual adapter, check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
+virtual adapter that merges a path of the format's (its `Strategy` answers `Merge` for a route's example or a `Paths` case: Ollama's
+answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
 `ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`. Checks 2 and 18 are never

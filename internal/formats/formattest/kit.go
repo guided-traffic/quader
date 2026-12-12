@@ -666,8 +666,8 @@ func (r *run) skipProblem(c Check, reason string) string {
 		return fmt.Sprintf("%s is skipped (%s) and the format has %d routes", c, reason, routes)
 	case c.judgesRemote() && r.f.Remote() != nil:
 		return fmt.Sprintf("%s is skipped (%s) and the format has a remote adapter", c, reason)
-	case c == CheckMerge && r.f.Virtual() != nil:
-		return fmt.Sprintf("%s is skipped (%s) and the format has a virtual adapter", c, reason)
+	case c == CheckMerge && r.f.Virtual() != nil && r.mergedPath() != "":
+		return fmt.Sprintf("%s is skipped (%s) and the format's virtual adapter merges %q", c, reason, r.mergedPath())
 	case c == CheckInspect && r.hasRoute(formats.Upload):
 		return fmt.Sprintf("%s is skipped (%s) and the format has an upload route, whose body Inspect reads", c, reason)
 	case c == CheckInspect && (formats.CapabilitiesOf(r.f).Remote.Discovery != nil || formats.CapabilitiesOf(r.f).Remote.Fill != nil):

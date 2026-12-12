@@ -1184,6 +1184,35 @@ func (r *run) hasRoute(kind formats.RouteKind) bool {
 	return false
 }
 
+// mergedPath is the first path the format knows of, a route example's canonical path or a path case, on which its virtual adapter merges
+// its members' documents; "" when it merges none, so that check 5 has nothing to run over and may be skipped: a virtual class that walks its
+// members itself and serves each path from one of them (formats/ollama.md R-OLL-015) has no merge to check.
+func (r *run) mergedPath() string {
+	va := r.f.Virtual()
+	if va == nil {
+		return ""
+	}
+	var paths []string
+	for _, rt := range r.f.Routes() {
+		for _, ex := range rt.Examples {
+			if r.fx.Canonical == nil {
+				paths = append(paths, ex)
+			} else if p, ok := r.fx.Canonical(ex); ok {
+				paths = append(paths, p)
+			}
+		}
+	}
+	for _, c := range r.fx.Paths {
+		paths = append(paths, c.Path)
+	}
+	for _, p := range paths {
+		if va.Strategy(formats.Path{Path: p}) == formats.Merge {
+			return p
+		}
+	}
+	return ""
+}
+
 func (r *run) hasWriteRoutes() bool {
 	for _, rt := range r.f.Routes() {
 		switch rt.Kind {
