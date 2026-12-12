@@ -13722,10 +13722,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-37 questions on [spec/formats/generic.md](spec/formats/generic.md).
+38 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 37 questions</summary>
+<summary>Q-GENERIC: 38 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13766,6 +13766,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-35](spec/formats/generic.md#q-generic-35--a-remote-fetches-no-signature-beside-a-file-by-itself) | A remote fetches no signature beside a file by itself | Decided by the development agent on 2026-12-12 | (a) None in the background | — |
 | [Q-GENERIC-40](spec/formats/generic.md#q-generic-40--a-generic-remote-reaches-private-addresses-only-with-an-administrators-flag) | A generic remote reaches private addresses only with an administrator's flag | Decided by the owner on 2026-12-12 | (b) Private addresses only with a flag a holder of `repositories:write-config` sets, checked at connect time | — |
 | [Q-GENERIC-41](spec/formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream) | GitHub's release downloads are the generic format's well-known upstream | Decided by the owner on 2026-12-12 | (b), superseding Q-GENERIC-27. | — |
+| [Q-GENERIC-42](spec/formats/generic.md#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves) | A redirect within the upstream's origin is a name that moves | Decided by the owner on 2026-12-12 | (b) A same-origin redirect is a name that moves | — |
 
 </details>
 

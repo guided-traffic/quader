@@ -31,7 +31,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      GN-P1 (the hand-over of a `/files/` format's remote and virtual reads, contract 23) and GN-P2 (a virtual's members of every
      format) **in work** since 2026-12-12; GN-P3, GN-P4, GN-P6 and GN-1 follow GN-P1. The owner chose on 2026-12-12 that a generic
      remote reaches private addresses only with an administrator's flag (Q-GENERIC-40, GN-P6), and that GitHub's release downloads
-     are the format's preset `github` (Q-GENERIC-41, in GN-1).
+     are the format's preset `github` whose `latest` path follows the newest release (Q-GENERIC-41, Q-GENERIC-42, in GN-1).
 
 ## 2 · Open work
 
