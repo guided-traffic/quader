@@ -6731,7 +6731,8 @@ document, has to hand it to the core that stores and checks it.
 **Decision.** `formats.SignatureCandidate` gains `Publisher []byte`, a JSON object of at most `formats.MaxSignaturePublisher` (4 KiB)
 compact, nil for none; `formats.SignatureSchemePEP740` names PEP 740's attestation object. The core compacts the statement and drops a
 candidate whose statement is no object or larger; the store keeps it in `signatures.publisher`, part of the row's key (Q-SIG-457).
-`internal/formats/testdata/contract.txt` changes in the same change.
+`internal/formats/testdata/contract.txt` changes in the same change. npm's statement is not in the document its detector reads: npm
+reads it from its own rows after `Detect` ([ADR-445](#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows)).
 
 **Consequences.** A format without a statement changes nothing. A signature held under two statements is two rows, each checked once.
 

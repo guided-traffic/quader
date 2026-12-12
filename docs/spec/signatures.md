@@ -21,7 +21,8 @@ npm's registry signatures of local packages and a signed receipt attestation of 
 specified in the section [The gate per repository (stage 3)](#the-gate-per-repository-stage-3) (R-SIG-061 to R-SIG-078, built): a detail setting of a repository that lets only artifacts with a verified signature, optionally of chosen anchors, be downloaded.
 A publisher's attestation held to the publisher its format names (PyPI's PEP 740 attestations, npm's provenance) is specified in the
 section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084:
-R-SIG-080 to R-SIG-082 built, R-SIG-083 in part, R-SIG-084 not built: packages PY-P6, PY-P7 and PY-10 to PY-13 of [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
+R-SIG-080 to R-SIG-082 built, R-SIG-083 in part, R-SIG-084 built for a local repository, a remote's is H-3318: packages PY-P6 and PY-10 to PY-13 of
+[pypi-plan.md](../projektplan/plans/pypi-plan.md)).
 
 The owner asked for it on 2026-11-21 ("Quader muss in Zukunft auch das feststellen, auslesen und verifizieren von Signaturen auf (wenn
 möglich) allen Artefaktarten unterstützen. Dabei muss es zwischen öffentlich gültigen oder intern gültigen Signaturen unterscheiden
@@ -4102,8 +4103,8 @@ migration 00248, the row's key by [Q-SIG-457](#q-sig-457--the-publisher-statemen
 `publisher` of a signature in the API. The virtual Sigstore of the tests is
 [sigstoretest](../../internal/signatures/scheme/sigstore/sigstoretest/sigstoretest.go), and
 [internal/tools/sigstorefixtures](../../internal/tools/sigstorefixtures/main.go) writes the fixtures integration areas commit with it.
-Unit `TestR_SIG_080_*`; integration `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow` (area `signatures`). No format's
-detector hands a statement yet (PY-10, PY-P7).
+Unit `TestR_SIG_080_*`; integration `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow` (area `signatures`). npm hands its
+statement through `SignaturePublishers` after `Detect` (R-SIG-084, ADR-445); PyPI's comes with PY-10.
 
 - **The statement** is what a format keeps, apart from the signature, about who publishes the subject: PyPI's bundle `publisher`
   ([formats/pypi.md](formats/pypi.md) R-PYPI-027, R-PYPI-029), npm's version `repository` (R-SIG-084). The detector hands it in the
@@ -7484,7 +7485,7 @@ and its subject, not the repository [I].
 | (d) npm not held | — | Nothing to build | "A decision at one format holds for every format" (rules.md §5): PyPI's would be the only one |
 
 **Choice:** (a). **Rationale:** the check and the screens are Quader's, the endpoint is npm's protocol; a repository that wants such a
-package refused switches its gate on (R-SIG-061). **Applied in the spec:** R-SIG-084; H-3313.
+package refused switches its gate on (R-SIG-061). **Applied in the spec:** R-SIG-084; H-3313; [ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows).
 
 ### Q-SIG-456 · The details name a publisher in words and keep identities and digests in the technical details
 
