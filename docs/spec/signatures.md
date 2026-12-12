@@ -677,6 +677,10 @@ bounds sit outside the libraries ([Q-SIG-45](#q-sig-45--the-bounds-and-their-def
 - The readers are `internal/formats/untrusted`'s where a format reads (R-ARCH-028) and the scheme packages' own bounded parsers; a panic in a
   library is recovered per check and recorded as `malformed`, `content_unreadable`.
 - A check writes nothing to disk; the content of a keyless scheme is streamed from the blob store and hashed.
+- An object located by a JSON pointer inside a stored document (an attestation of a PyPI provenance, R-PYPI-027) is held to
+  `max_object_size`, and the document to four times it, as the original's download reads it: a provenance of several attestations may be
+  larger than each (`TestR_SIG_013_AnObjectInsideALargerProvenanceIsReadWithinTheBound`, unit `scheme/all`, a provenance of 258 KiB
+  built in the test).
 
 Acceptance criteria:
 

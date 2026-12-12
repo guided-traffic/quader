@@ -77,30 +77,46 @@ func load(ctx context.Context, in scheme.Input) (*object, error) {
 	return nil, malformed("the signature is neither a Sigstore bundle nor an OCI manifest")
 }
 
+// documentFactor bounds the document that holds an object located by a JSON pointer: documentFactor times signatures.max_object_size, as
+// the signature store's download of the original reads it (readLocated of internal/signatures/store). The object itself is held to
+// signatures.max_object_size: a PyPI provenance of several attestations may be larger than any one of them (R-SIG-013, R-PYPI-027).
+const documentFactor = 4
+
 // objectBytes returns the object: its Raw bytes or its blob, and the part of it its locator names.
 func objectBytes(ctx context.Context, in scheme.Input) ([]byte, error) {
+	ptr, located := strings.CutPrefix(in.Locator, "#")
+	bound := in.Limits.MaxObjectSize
+	if located {
+		bound *= documentFactor
+	}
 	data := in.Raw
 	if len(data) == 0 {
 		var err error
-		if data, err = blob(ctx, in, in.ItemBlob); err != nil {
+		if data, err = blob(ctx, in, in.ItemBlob, bound); err != nil {
 			return nil, err
 		}
 	}
-	if int64(len(data)) > in.Limits.MaxObjectSize {
+	if int64(len(data)) > bound {
 		return nil, tooLarge("the signature is larger than signatures.max_object_size")
 	}
 	if in.Locator == "" {
 		return data, nil
 	}
-	ptr, ok := strings.CutPrefix(in.Locator, "#")
-	if !ok {
+	if !located {
 		return nil, malformed("the place %q inside the stored file is not one this scheme reads", in.Locator)
 	}
-	return pointer(data, ptr, in.Limits)
+	part, err := pointer(data, ptr, in.Limits)
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(part)) > in.Limits.MaxObjectSize {
+		return nil, tooLarge("the signature is larger than signatures.max_object_size")
+	}
+	return part, nil
 }
 
-// blob reads a stored blob, at most signatures.max_object_size bytes, and checks that it is the blob of its digest.
-func blob(ctx context.Context, in scheme.Input, digest [32]byte) ([]byte, error) {
+// blob reads a stored blob, at most bound bytes, and checks that it is the blob of its digest.
+func blob(ctx context.Context, in scheme.Input, digest [32]byte, bound int64) ([]byte, error) {
 	if in.Blobs == nil {
 		return nil, transient(errors.New("sigstore: no blob store"))
 	}
@@ -111,10 +127,10 @@ func blob(ctx context.Context, in scheme.Input, digest [32]byte) ([]byte, error)
 	if err != nil {
 		return nil, transient(err)
 	}
-	if c.Size() > in.Limits.MaxObjectSize {
+	if c.Size() > bound {
 		return nil, tooLarge("a part of the signature is larger than signatures.max_object_size")
 	}
-	b, err := c.Bytes(in.Limits.MaxObjectSize)
+	b, err := c.Bytes(bound)
 	if err != nil {
 		return nil, transient(err)
 	}
@@ -178,7 +194,7 @@ func fromManifest(ctx context.Context, in scheme.Input, data []byte) (*object, e
 	if d.Size > in.Limits.MaxObjectSize {
 		return nil, tooLarge("the signature layer is larger than signatures.max_object_size")
 	}
-	layer, err := blob(ctx, in, digest)
+	layer, err := blob(ctx, in, digest, in.Limits.MaxObjectSize)
 	if err != nil {
 		return nil, err
 	}
