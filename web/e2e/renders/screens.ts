@@ -71,6 +71,7 @@ import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './re
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, keyRotation } from './terraform';
+import { ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { model, modelCommits } from './models';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
@@ -2576,6 +2577,10 @@ const terraformCreate: Screen[] = [
   { id: 'new-terraform-virtual', path: `/ui/projects/${otherProject}/repositories/new/terraform`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // A Hugging Face repository is a remote alone (formats/huggingface.md R-HF-014): the Hub, the token and the largest file.
   { id: 'new-huggingface-remote', path: `/ui/projects/${mainProject}/repositories/new/huggingface`, kinds: ['power'], walk: modelCreateForm, de: true },
+  // An Ollama repository (formats/ollama.md R-OLL-011): a local one asks nothing else; a remote opens on the library and offers Hugging
+  // Face's Ollama view beside it.
+  { id: 'new-ollama-local', path: `/ui/projects/${mainProject}/repositories/new/ollama`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-ollama-remote', path: `/ui/projects/${mainProject}/repositories/new/ollama`, kinds: ['power'], walk: ollamaRemoteForm(chooseProject), de: true },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -4426,6 +4431,13 @@ export const screens: readonly Screen[] = [
   // A Hugging Face model opened in its row (formats/huggingface.md Q-HF-55, models.ts): its commits newest first by their date, never by
   // their hash, the commit no branch names any more and the one fetched by its hash below main's.
   { id: 'repository-huggingface', path: `${O}/repositories/${hfModel.key}`, kinds: ['plain'], walk: rowOpened, de: true },
+  // The models of a local Ollama repository (formats/ollama.md R-OLL-018, ollama.ts): a row per tag, named by the model and its tag.
+  { id: 'repository-ollama', path: `${O}/repositories/${ollamaRepos.local}`, kinds: ['plain'], de: true, tables: repositoryItems },
+  // Its Details: no host is bound to it in the profile.
+  { id: 'repository-ollama-details', path: `${O}/repositories/${ollamaRepos.local}/details`, kinds: ['plain'] },
+  // The Details of an Ollama remote: the library it caches and its own key with where to add it there (R-OLL-011), for a reader who
+  // sees the upstream.
+  { id: 'repository-ollama-remote-details', path: `${O}/repositories/${ollamaRepos.remote}/details`, kinds: ['admin'], walk: ollamaRemoteKey, de: true },
   // Every state of a check by its cause in the list and the opened item (R-VULN-039, Q-UI-1120): a word beside the N/A shield, the
   // sentence as the tooltip; the German words in the narrow cell.
   { id: 'repository-oci-scan-states', path: `${P}/repositories/images`, kinds: ['plain'], walk: scanStatesList, de: true },
@@ -4647,6 +4659,13 @@ export const screens: readonly Screen[] = [
   // A commit's model card, the tab it opens on, with the licence, the base model and the task of its front matter on the facts line
   // (R-HF-018, R-HF-019); the model's page above shows the card of the commit main names.
   { id: 'package-version-huggingface-card', path: ver(O, hfModel, modelCommits.main), kinds: ['plain'], de: true },
+  // An Ollama model's tags (formats/ollama.md R-OLL-018): the model's page opens on its sections (facts, template, system prompt, licence,
+  // parameters), its Details hold the digest and the layers, its Files name the blobs by their role; a model list shows its children.
+  { id: 'package-ollama-versions', path: pkg(O, ollamaModel), kinds: ['plain'], tables: versionList, de: true },
+  { id: 'package-version-ollama', path: ver(O, ollamaModel, ollamaModel.tag), kinds: ['plain'], de: true },
+  { id: 'package-version-ollama-details', path: `${ver(O, ollamaModel, ollamaModel.tag)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-ollama-files', path: `${ver(O, ollamaModel, ollamaModel.tag)}?tab=files`, kinds: ['plain'] },
+  { id: 'package-version-ollama-list', path: ver(O, ollamaModel, ollamaModel.list), kinds: ['plain'], de: true },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
@@ -5128,6 +5147,9 @@ export const screens: readonly Screen[] = [
   { id: 'setup-terraform-remote', path: `${O}/repositories/terraform-registry/setup`, kinds: ['power'], de: true },
   // A Hugging Face remote: the endpoint and the token in the environment of hf, huggingface_hub and llama.cpp (formats/huggingface.md R-HF-013).
   { id: 'setup-huggingface', path: `${O}/repositories/${hfModel.key}/setup`, kinds: ['power'], de: true },
+  // An Ollama repository bound to no host: the value an administrator adds; then as a bound host answers, with its guide (R-OLL-019).
+  { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
+  { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).
   { id: 'setup-terraform-virtual', path: `${O}/repositories/terraform/setup`, kinds: ['power'], de: true },
   // The top bar's search ends on a page of the main area, never in the admin area (Q-UI-390); the field shows the text.
@@ -5162,6 +5184,10 @@ export const screens: readonly Screen[] = [
   // below the error of a 503, each measured by the check loading-place.
   { id: 'page-loads', path: '/ui/user-settings/profile', kinds: ['plain'], walk: pageLoadWalk, expected: pageLoadExpected, notices: pageLoadNotices, de: true },
   { id: 'profile-tokens', path: '/ui/user-settings/tokens', kinds: all },
+  // The user's Ollama keys (R-UI-284, ollama.ts): the power user's two and a revoked one, the form refusing an RSA key; the plain user
+  // holds none.
+  { id: 'profile-ollama-keys', path: '/ui/user-settings/ollama-keys', kinds: ['power'], walk: ollamaKeysPage, de: true },
+  { id: 'profile-ollama-keys-empty', path: '/ui/user-settings/ollama-keys', kinds: ['plain'], de: true },
   // The plain user holds a token (setup.ts): its revoke-all, last on the page behind Advanced.
   { id: 'profile-tokens-advanced', path: '/ui/user-settings/tokens', kinds: ['plain'], de: true, walk: advancedOpen },
   // A tooltip open over the token's Rotate (Q-UI-1065): the one screen that shows the bubble.

@@ -19,6 +19,7 @@ import {
 } from './advisories';
 import { edge, root, stateDir } from './paths';
 import { hubUrl, model, seedModels } from './models';
+import { ollamaRepos, seedOllama } from './ollama';
 import { screenUpload, screenUploadPackage, screenUploadSymbols } from './screen-upload';
 
 /**
@@ -38,7 +39,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -228,6 +229,11 @@ export const repositories: readonly RepoSeed[] = [
   // A remote of a stub of the Hugging Face Hub on this machine (models.ts, formats/huggingface.md R-HF-014): its model's commits are what
   // the seed fetched, and it starts no background download, since the stub answers only while the seed runs.
   { project: otherProject, key: model.key, format: 'huggingface', class: 'remote', description: 'Models of the Hugging Face Hub, cached.', url: hubUrl, downloadOnProbe: false },
+  // The models of the platform team (formats/ollama.md R-OLL-018, ollama.ts): the profile binds no host to it, so its setup says how
+  // one is bound (setup-ollama shows the snippets of a bound one too).
+  { project: otherProject, key: ollamaRepos.local, format: 'ollama', class: 'local', description: 'Language models of the platform team.' },
+  // A remote of the Ollama library (formats/ollama.md R-OLL-011): it fetches nothing in the profile; its page shows its own key.
+  { project: otherProject, key: ollamaRepos.remote, format: 'ollama', class: 'remote', description: 'Models of the Ollama library, cached.', url: 'https://registry.ollama.ai/', downloadOnProbe: false },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
@@ -838,6 +844,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedImageFacts(ctx, edge, token);
   await seedRemoteImages(ctx, edge, token);
   await seedModels(ctx, otherProject, token);
+  await seedOllama(ctx, otherProject, token);
 }
 
 /**

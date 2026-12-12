@@ -32,8 +32,7 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   npm: ['new-npm-local', 'setup-npm-local', 'repository-settings-npm-local', 'package-npm-versions', 'package-version-npm-details'],
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
-  // The screens of a model come with formats/ollama.md R-OLL-018 and R-OLL-019.
-  ollama: [],
+  ollama: ['new-ollama-remote', 'setup-ollama-local', 'repository-ollama-remote-details', 'package-ollama-versions', 'package-version-ollama', 'profile-ollama-keys'],
   terraform: [
     'new-terraform-local',
     'setup-terraform-local',

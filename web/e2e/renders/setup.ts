@@ -36,6 +36,7 @@ import { seedFacts } from './facts';
 import { seedUsedBy } from './used-by';
 import { seedRoles } from './roles';
 import { seedFileLinks, seedForeignFileLinks } from './file-links';
+import { seedOllamaKeys } from './ollama';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
 import { seedProperties } from './properties';
@@ -241,6 +242,7 @@ async function publishAsPowerUser(browser: Browser): Promise<void> {
       await seedFacts(context.request, edge, value);
       await seedUsedBy(context.request, edge, value);
       await seedFileLinks(context.request, value, api);
+      await seedOllamaKeys(api);
     } finally {
       await expectStatus(await api.delete(`/api/v1/tokens/${token.id}`), [204, 404], 'revoke the seed token');
     }
