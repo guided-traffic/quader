@@ -18,7 +18,7 @@ func intp(n int) *int { return &n }
 // countingProber counts the probes it is asked for and sends nothing.
 type countingProber struct{ saved, unsaved int }
 
-func (p *countingProber) TestSaved(context.Context, Repository, RemoteSettings) UpstreamTestResult {
+func (p *countingProber) TestSaved(context.Context, Repository, RemoteSettings, string) UpstreamTestResult {
 	p.saved++
 	return UpstreamTestResult{}
 }

@@ -27,7 +27,8 @@ const (
 type Refusal struct {
 	RepoID int64
 	Repo   qname.Repo
-	// Name is the normalized package name; Version the version in the format's canon, "" for a refusal of the package whole.
+	// Name is the normalized package name; Version the version in the format's canon, "" for a refusal of the package whole. Both are
+	// "" for a refusal of a format without package names, whose subject is Path (R-CUR-001, Q-REPO-545).
 	Name, Version string
 	Reason        rc.Reason
 	Kind          RefusalKind
@@ -35,8 +36,15 @@ type Refusal struct {
 	Path string
 }
 
+// ByPath reports whether the refusal decided a file's path: a format without package names (R-CUR-001, Q-REPO-545), which has no
+// request list to ask in.
+func (r *Refusal) ByPath() bool { return r.Name == "" }
+
 // Error renders the refusal for logs.
 func (r *Refusal) Error() string {
+	if r.ByPath() {
+		return "rules: " + r.Path + " is not delivered by " + r.Repo.String() + " (" + string(r.Reason) + ")"
+	}
 	v := r.Version
 	if v == "" {
 		v = "any version"
@@ -45,8 +53,12 @@ func (r *Refusal) Error() string {
 }
 
 // Text is the answer's text (R-CUR-004): the package, the version or "any version", the repository, the reason and where to ask. It
-// names no rule's note and no other repository. base is the response base URL without a trailing slash.
+// names no rule's note and no other repository. base is the response base URL without a trailing slash. A refusal of a path names the
+// path and no place to ask: a format without package names takes no request (Q-REPO-545).
 func (r *Refusal) Text(base string) string {
+	if r.ByPath() {
+		return r.sentence(r.Repo.String())
+	}
 	ask := base + "/ui/projects/" + url.PathEscape(r.Repo.Project) + "/repositories/" + url.PathEscape(r.Repo.Key) +
 		"/upstream?name=" + url.QueryEscape(r.Name)
 	return r.sentence(r.Repo.String()) + " Ask for it at " + ask + "."
@@ -58,9 +70,13 @@ func (r *Refusal) Text(base string) string {
 func (r *Refusal) ForwardText() string { return r.sentence("this repository") }
 
 func (r *Refusal) sentence(repo string) string {
-	v := r.Version
-	if v == "" {
-		v = "any version"
+	subject := r.Path
+	if !r.ByPath() {
+		v := r.Version
+		if v == "" {
+			v = "any version"
+		}
+		subject = r.Name + " " + v
 	}
 	why := "blocked by a rule of the repository."
 	switch r.Reason {
@@ -69,7 +85,7 @@ func (r *Refusal) sentence(repo string) string {
 	case rc.ReasonOutsideRange:
 		why = "outside the versions a rule of the repository allows."
 	}
-	return r.Name + " " + v + " is not allowed in " + repo + ": " + why
+	return subject + " is not allowed in " + repo + ": " + why
 }
 
 // Err is the client's error of the refusal: Forbidden with the code not_allowed_in_repository and Cache-Control: no-store, the text of

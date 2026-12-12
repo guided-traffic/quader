@@ -128,9 +128,28 @@ type Written struct {
 
 // Canonical checks a rule as a request writes it and folds it by the format's rules (R-CUR-006): a name the format refuses answers
 // 422 invalid_name, a version it cannot read 422 invalid_version, a pattern the matcher refuses 422 invalid_pattern, each at its
-// pointer; a range as canonicalRange says, its pointers /fromVersion and /toVersion.
+// pointer; a range as canonicalRange says, its pointers /fromVersion and /toVersion. A format without package names takes section
+// rules alone, whose pattern is a path pattern; a package or a version rule answers 422 not_applicable at /kind (R-CUR-001, Q-REPO-545).
 func (s *Store) Canonical(t Target, in Input) (rules.Rule, error) {
 	return s.canonical(t, in, "")
+}
+
+// byPath reports whether the format has no package names (catalog.Facts.PackageNames): its rules decide a file's path (R-CUR-001,
+// Q-REPO-545). A format the catalog does not know has names.
+func (s *Store) byPath(format string) bool {
+	e, ok := s.o.Catalog.Lookup(format)
+	return ok && !e.PackageNames
+}
+
+// NamesNoPackage is the 422 not_applicable of an act that names a package (a package or version rule, a switch, the allow of the
+// stored packages) on a remote of a format without package names (R-CUR-001, Q-REPO-545); nil for a format with package names.
+func (s *Store) NamesNoPackage(format, pointer string) error {
+	if !s.byPath(format) {
+		return nil
+	}
+	detail := "The format " + strconv.Quote(format) + " has no package names: its delivery rules are path sections, and nothing names a package or a version."
+	return errs.E(errs.Unprocessable, errs.CodeNotApplicable, detail,
+		errs.WithFields(errs.FieldError{Pointer: pointer, Code: errs.CodeNotApplicable, Detail: "the format has no package names"}))
 }
 
 // canonical is Canonical with the pointers of a range below rangeAt (the switch's /range).
@@ -149,6 +168,13 @@ func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error
 	if utf8.RuneCountInString(in.Note) > rules.MaxNoteLength {
 		add("/note", "out_of_range", "at most 1000 characters")
 	}
+	paths := s.byPath(t.Format)
+	switch in.Kind {
+	case rc.KindPackage, rc.KindVersion:
+		if paths {
+			return rules.Rule{}, s.NamesNoPackage(t.Format, "/kind")
+		}
+	}
 	switch in.Kind {
 	case rc.KindSection:
 		if in.Name != "" || in.Version != "" {
@@ -159,7 +185,7 @@ func (s *Store) canonical(t Target, in Input, rangeAt string) (rules.Rule, error
 			add("/pattern", "invalid_pattern", "the pattern is no name pattern of the format")
 			break
 		}
-		if _, err := s.o.Compile(p); err != nil {
+		if _, err := s.o.Compile(p, paths); err != nil {
 			add("/pattern", "invalid_pattern", err.Error())
 			break
 		}

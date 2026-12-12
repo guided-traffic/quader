@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -58,11 +59,23 @@ func (s *Server) TestRepositoryUpstream(w http.ResponseWriter, r *http.Request, 
 		httpserver.Problem(w, r, err)
 		return
 	}
+	// The optional body names a file to ask in place of the format's probe resource (Q-REPO-546).
+	var in gen.UpstreamTestOptions
+	body, err := readOptionalBody(w, r, int64(s.o.API.Config.MaxConfigurationBodyBytes))
+	if err == nil && body != nil {
+		if err = requireJSON(r, MediaJSON); err == nil {
+			err = StrictUnmarshal(body, &in)
+		}
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	if err := s.mayTestUpstream(r); err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	res, err := svc.UpstreamTest(r.Context(), key)
+	res, err := svc.UpstreamTest(r.Context(), key, strOf(in.Path))
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

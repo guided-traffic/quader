@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
 // The codes of UpstreamTestError and of Classify, stable like the other codes of
@@ -169,8 +170,9 @@ func innermost(err error) string {
 
 // TestSaved probes a saved remote repository: the same client, egress rules,
 // credentials and source network a real fetch uses (R-REPO-024). It never reads or
-// writes the circuit state.
-func (c *Clients) TestSaved(ctx context.Context, r repository.Repository, s repository.RemoteSettings) repository.UpstreamTestResult {
+// writes the circuit state. path is the file the probe asks in place of the
+// format's probe resource, "" for none (Q-REPO-546).
+func (c *Clients) TestSaved(ctx context.Context, r repository.Repository, s repository.RemoteSettings, path string) repository.UpstreamTestResult {
 	if res, off := c.offline(s); off {
 		return res
 	}
@@ -178,7 +180,7 @@ func (c *Clients) TestSaved(ctx context.Context, r repository.Repository, s repo
 	if err != nil {
 		return failed(probeError(err, mustParse(s.URL)))
 	}
-	return c.probe(ctx, cl, r.Format)
+	return c.probe(ctx, cl, r.Format, path)
 }
 
 // TestUnsaved probes a section that is not saved. The inline secret is used for
@@ -192,7 +194,7 @@ func (c *Clients) TestUnsaved(ctx context.Context, p repository.UnsavedProbe) re
 		return failed(probeError(err, mustParse(p.Settings.URL)))
 	}
 	defer cl.Close()
-	return c.probe(ctx, cl, p.Format)
+	return c.probe(ctx, cl, p.Format, p.Path)
 }
 
 // offline answers for a repository whose upstream traffic is stopped: the mode
@@ -239,8 +241,10 @@ func probeURL(base *url.URL, probePath string, registryRoot bool) *url.URL {
 	return &u
 }
 
-// probe sends the request and reports what came back.
-func (c *Clients) probe(ctx context.Context, cl *Client, format string) repository.UpstreamTestResult {
+// probe sends the request and reports what came back. file is a file below the URL that the
+// probe asks in place of the format's probe resource (a format without package names,
+// Q-REPO-546), "" for none.
+func (c *Clients) probe(ctx context.Context, cl *Client, format, file string) repository.UpstreamTestResult {
 	var probePath string
 	var challengeReachable, registryRoot bool
 	var hint func(catalog.ProbeAnswer) (catalog.ProbeHint, bool)
@@ -248,6 +252,13 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format string) reposito
 		probePath, challengeReachable, registryRoot, hint = e.ProbePath, e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
 	}
 	target := probeURL(cl.origin, probePath, registryRoot)
+	if file != "" {
+		u, err := upstreamurl.Path(cl.origin, file)
+		if err != nil {
+			return failed(&repository.UpstreamTestError{Code: CodeRequestFailed, Message: "The file to try cannot be sent to the upstream."})
+		}
+		target = u
+	}
 	s := cl.settings
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(s.ConnectTimeoutMs+s.ReadTimeoutMs)*time.Millisecond+probeSlack)
 	defer cancel()

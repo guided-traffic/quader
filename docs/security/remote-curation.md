@@ -137,6 +137,9 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   version its parsed index lists; one not stored that no parsed index lists is refused with a 404 while its package's decision depends
   on the version (R-DEB-036). A file whose control data and the index row of its digest disagree is not stored. A pool file whose name does not parse as a package's has no package, and no rule decides
   it ([H-2468](#h-2468--a-debian-pool-file-whose-name-does-not-parse-is-decided-by-no-rule)).
+- A remote of a format without package names is decided on the file's path (R-CUR-001): its `section` rules are path patterns whose `*`
+  stays within one segment, matched on the cleaned path the dispatcher hands the format (`Request.Path`); `repository.CleanPath`
+  answers `400` for a `.`, `..` or empty segment and decodes escapes once, so no spelling of a path goes around a block. Nothing else names such a file: a rule, request, bulk or sync that names a package answers `422`.
 - A rule is no security check: it says what a repository delivers, not that delivered content is safe. The malware gate, the
   vulnerability block and the signature gate judge a delivered version as before, and an allow lifts none of them (R-CUR-014).
 - What a rule does not reach: content by digest of an image whose tags are partly allowed ([H-1724](#h-1724--a-blob-of-a-refused-tag-can-be-fetched-by-its-digest-when-the-image-is-partly-allowed));

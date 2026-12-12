@@ -188,6 +188,10 @@ func (s *Server) AskDeliveryRequest(w http.ResponseWriter, r *http.Request, proj
 	if err == nil && s.idem == nil {
 		err = unavailable("The requests for an allow")
 	}
+	if err == nil {
+		// A request names a package; a remote of a format without package names takes none (Q-REPO-545).
+		err = namesNoPackage(repo.Format, "A request for an allow")
+	}
 	if err == nil && manager {
 		err = errs.E(errs.Forbidden, errs.CodeForbidden,
 			"You may set the delivery rules of "+strconv.Quote(key.String())+": allow the package yourself instead of asking for it.")
@@ -383,6 +387,9 @@ func (s *Server) WithdrawDeliveryRequest(w http.ResponseWriter, r *http.Request,
 func (s *Server) DiscardExaminations(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, _ gen.DiscardExaminationsParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
 	_, _, repo, err := s.requestDecider(r.Context(), key)
+	if err == nil {
+		err = namesNoPackage(repo.Format, "An examination")
+	}
 	var in gen.ExaminationDiscardInput
 	var body []byte
 	if err == nil {

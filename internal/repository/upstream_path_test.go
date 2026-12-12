@@ -1,0 +1,69 @@
+package repository
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+)
+
+// pathProber records the file each probe was asked to try and sends nothing.
+type pathProber struct{ paths []string }
+
+func (p *pathProber) TestSaved(_ context.Context, _ Repository, _ RemoteSettings, path string) UpstreamTestResult {
+	p.paths = append(p.paths, path)
+	return UpstreamTestResult{}
+}
+
+func (p *pathProber) TestUnsaved(_ context.Context, u UnsavedProbe) UpstreamTestResult {
+	p.paths = append(p.paths, u.Path)
+	return UpstreamTestResult{}
+}
+
+// TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile holds the test's file to try (R-REPO-024, R-GENERIC-026,
+// Q-REPO-546): a format without package names takes a canonical path of a file below the URL and hands it to the probe; a format with
+// package names answers 422 not_applicable at /path, and a path that is no canonical file path 422 invalid_path, before anything is sent.
+func TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile(t *testing.T) {
+	cat := remoteCatalog()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "filelike", Classes: []Class{Local, Remote}, Layout: "filelike", ProtocolBasePath: catalog.FilesBasePath, PatternSubject: SubjectPath,
+	}})
+	for _, c := range []struct{ format, path, code string }{
+		{"filelike", "", ""},
+		{"filelike", "v1.2/tool.tar.gz", ""},
+		{"filelike", "dir with space/ünïcode.bin", ""},
+		{"npmlike", "v1.2/tool.tar.gz", errs.CodeNotApplicable},
+		{"filelike", "/v1.2/tool.tar.gz", errs.CodeInvalidPath},
+		{"filelike", "v1.2/", errs.CodeInvalidPath},
+		{"filelike", "v1.2//tool.tar.gz", errs.CodeInvalidPath},
+		{"filelike", "v1.2/../tool.tar.gz", errs.CodeInvalidPath},
+		{"filelike", "./tool.tar.gz", errs.CodeInvalidPath},
+		{"filelike", "a\\b", errs.CodeInvalidPath},
+		{"filelike", strings.Repeat("a/", 512) + "b", errs.CodeInvalidPath},
+	} {
+		got, bad := ProbePath(cat, c.format, c.path)
+		switch {
+		case c.code == "" && (bad != nil || got != c.path):
+			t.Errorf("%s %q = %q, %+v, want it taken", c.format, c.path, got, bad)
+		case c.code != "" && (bad == nil || bad.Code != c.code || bad.Pointer != "/path"):
+			t.Errorf("%s %q = %+v, want %s at /path", c.format, c.path, bad, c.code)
+		}
+	}
+
+	p := &pathProber{}
+	s := &Service{cat: cat}
+	s.remote.Store(&RemoteDeps{Prober: p})
+	if _, err := s.UpstreamTestUnsaved(t.Context(), Caller{},
+		[]byte(`{"format":"filelike","remote":{"url":"https://files.example.com/releases/"},"path":"v1.2/tool.tar.gz"}`)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"https://registry.example.com/"},"path":"x.tgz"}`))
+	if got := fieldsOf(err)["/path"]; got != errs.CodeNotApplicable {
+		t.Errorf("an npm-like remote's test with path: /path = %q (%v)", got, err)
+	}
+	if len(p.paths) != 1 || p.paths[0] != "v1.2/tool.tar.gz" {
+		t.Fatalf("the probes tried %q, want the one file of the format without package names", p.paths)
+	}
+}

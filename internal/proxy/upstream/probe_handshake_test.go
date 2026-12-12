@@ -199,7 +199,7 @@ func TestR_REPO_064_TheUpstreamTestRunsTheRegistrysLogin(t *testing.T) {
 		h.f.seal(140, "right")
 		s := settings(h.reg.URL+"/", repository.AuthBasic)
 		s.Username, s.ExtraHosts = "ci", []repository.ExtraHost{allowed}
-		res := h.f.clients.TestSaved(t.Context(), r, s)
+		res := h.f.clients.TestSaved(t.Context(), r, s, "")
 		if res.Verdict != VerdictAccepted || res.Authenticated == nil || !*res.Authenticated || res.Error != nil {
 			t.Fatalf("result = %+v, error %+v", res, res.Error)
 		}

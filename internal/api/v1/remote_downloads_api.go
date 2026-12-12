@@ -197,6 +197,34 @@ func (s *Server) downloadSetup(ctx context.Context, key qname.Repo) (context.Con
 	return ctx, svc, acc, t, err
 }
 
+// packageSetup is downloadSetup of an operation that starts what names a package (a download ahead and its preview, which a bulk is,
+// and a sync): 422 not_applicable on a remote of a format without package names, whose queue holds the rows of probes and of clients'
+// fetches alone (remote-curation.md R-CUR-001, repositories-and-proxy.md Q-REPO-545). The lists and the acts on what exists answer as
+// for any remote: such a remote has no bulk or sync to list.
+func (s *Server) packageSetup(ctx context.Context, key qname.Repo, what string) (context.Context, *queue.Service, *edge.Access, downloadTarget, error) {
+	ctx, svc, acc, t, err := s.downloadSetup(ctx, key)
+	if err == nil {
+		err = namesNoPackage(t.Format, what)
+	}
+	return ctx, svc, acc, t, err
+}
+
+// noPackageNames reports whether the catalog knows the format and it has no package names (catalog.Facts.PackageNames, Q-REPO-545).
+func noPackageNames(format string) bool {
+	e, ok := catalog.Default().Lookup(format)
+	return ok && !e.PackageNames
+}
+
+// namesNoPackage is the 422 not_applicable of what names a package on a remote of a format without package names (R-CUR-001,
+// Q-REPO-545): what is the subject of the sentence. nil for a format with package names and for one the catalog does not know.
+func namesNoPackage(format, what string) error {
+	if !noPackageNames(format) {
+		return nil
+	}
+	return errs.E(errs.Unprocessable, errs.CodeNotApplicable, what+" names a package, and the format "+strconv.Quote(format)+
+		" has no package names: its remote repository is narrowed by path sections of its delivery rules.")
+}
+
 // downloadRequest is the body of a preview and a start (R-CUR-010).
 type downloadRequest struct {
 	Level              string  `json:"level"`
@@ -445,7 +473,7 @@ func (s *Server) mayStart(ctx context.Context, acc *edge.Access, t downloadTarge
 // PreviewRemoteDownload implements POST …/downloads/preview (R-CUR-010).
 func (s *Server) PreviewRemoteDownload(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
-	ctx, _, acc, t, err := s.downloadSetup(r.Context(), key)
+	ctx, _, acc, t, err := s.packageSetup(r.Context(), key, "A download ahead")
 	var in downloadRequest
 	var b downloadBounds
 	if err == nil {
@@ -483,7 +511,7 @@ func sectionNotOffered(reason string) error {
 // StartRemoteDownload implements POST …/downloads (R-CUR-010).
 func (s *Server) StartRemoteDownload(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, _ gen.StartRemoteDownloadParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
-	ctx, svc, acc, t, err := s.downloadSetup(r.Context(), key)
+	ctx, svc, acc, t, err := s.packageSetup(r.Context(), key, "A download ahead")
 	if err == nil && s.idem == nil {
 		err = unavailable("The download queue")
 	}

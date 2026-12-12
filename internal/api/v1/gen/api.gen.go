@@ -16741,6 +16741,7 @@ type DeliveryAllowStoredResult struct {
 
 // DeliveryCheckInput defines model for DeliveryCheckInput.
 type DeliveryCheckInput struct {
+	// Name The package name; for a format without package names the file's canonical path (Q-REPO-545).
 	Name    string  `json:"name"`
 	Version *string `json:"version,omitempty"`
 }
@@ -27313,10 +27314,31 @@ type UpstreamSearchPage struct {
 	WithheldNote *string `json:"withheldNote"`
 }
 
+// UpstreamTestOptions What the test of a saved upstream asks besides the format's probe resource.
+type UpstreamTestOptions struct {
+	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
+	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
+	// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
+	// `422 not_applicable` at `/path`. The verdict is the same table's, about the file named.
+	Path *UpstreamTestPath `json:"path,omitempty"`
+}
+
+// UpstreamTestPath A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
+// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
+// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
+// `422 not_applicable` at `/path`. The verdict is the same table's, about the file named.
+type UpstreamTestPath = string
+
 // UpstreamTestRequest defines model for UpstreamTestRequest.
 type UpstreamTestRequest struct {
 	// Format The format of the repository the section is for; its defaults and probe resource apply.
 	Format string `json:"format"`
+
+	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
+	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
+	// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
+	// `422 not_applicable` at `/path`. The verdict is the same table's, about the file named.
+	Path *UpstreamTestPath `json:"path,omitempty"`
 
 	// Remote The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
 	// defaults of the format applied. Omitted members of a request take their defaults. The password
@@ -32840,6 +32862,9 @@ type CreateSignatureReleaseJSONRequestBody = SignatureReleaseRequest
 
 // CreateTerraformSigningKeyJSONRequestBody defines body for CreateTerraformSigningKey for application/json ContentType.
 type CreateTerraformSigningKeyJSONRequestBody = TerraformSigningKeyCreate
+
+// TestRepositoryUpstreamJSONRequestBody defines body for TestRepositoryUpstream for application/json ContentType.
+type TestRepositoryUpstreamJSONRequestBody = UpstreamTestOptions
 
 // EvaluateUpstreamVulnerabilitiesJSONRequestBody defines body for EvaluateUpstreamVulnerabilities for application/json ContentType.
 type EvaluateUpstreamVulnerabilitiesJSONRequestBody = UpstreamVulnerabilitiesRequest

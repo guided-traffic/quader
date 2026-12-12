@@ -78,7 +78,7 @@ func rangeStore() *Store {
 	}
 	reg.Register(catalog.Entry{Facts: facts("ordered"), Names: lower{}, VersionCanon: threeParts{}, VersionOrder: dotted{}})
 	reg.Register(catalog.Entry{Facts: facts("unordered"), Names: lower{}, VersionCanon: threeParts{}})
-	return &Store{o: Options{Catalog: reg, Compile: func(string) (rules.Matcher, error) { return func(string) bool { return false }, nil }}}
+	return &Store{o: Options{Catalog: reg, Compile: func(string, bool) (rules.Matcher, error) { return func(string) bool { return false }, nil }}}
 }
 
 // TestR_CUR_026_TheStoreChecksARangeAndWritesItCanonical holds the store's check of a range (R-CUR-026, Q-CUR-221, Q-CUR-229): the

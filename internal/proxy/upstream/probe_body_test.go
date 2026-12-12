@@ -34,7 +34,7 @@ func TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential(t *testing
 	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
 
 	f.seal(181, "s3cr3t-token")
-	res := f.clients.TestSaved(t.Context(), repo(181, "echo", 1), settings(srv.URL+"/echo/?sig=abc", repository.AuthBearer))
+	res := f.clients.TestSaved(t.Context(), repo(181, "echo", 1), settings(srv.URL+"/echo/?sig=abc", repository.AuthBearer), "")
 	if res.Verdict != VerdictUpstreamError || res.Body == nil || res.Body.ContentType != "text/plain; charset=utf-8" ||
 		!strings.Contains(res.Body.Text, "upstream failed") || !strings.Contains(res.Body.Text, redacted) {
 		t.Fatalf("result %+v, body %+v", res, res.Body)
@@ -46,12 +46,12 @@ func TestR_REPO_024_AnUpstreamsErrorAnswerIsShownWithoutTheCredential(t *testing
 		t.Fatalf("the result carries the credential or the query: %s", b)
 	}
 
-	res = f.clients.TestSaved(t.Context(), repo(182, "long", 1), settings(srv.URL+"/long/", repository.AuthNone))
+	res = f.clients.TestSaved(t.Context(), repo(182, "long", 1), settings(srv.URL+"/long/", repository.AuthNone), "")
 	if res.Body == nil || !res.Body.Cut || len(res.Body.Text) > maxBodyText || res.Body.Bytes != 6000 || !strings.HasSuffix(res.Body.Text, "é") {
 		t.Fatalf("a long answer: cut %v, %d bytes of text, %d read", res.Body.Cut, len(res.Body.Text), res.Body.Bytes)
 	}
 
-	res = f.clients.TestSaved(t.Context(), repo(183, "bin", 1), settings(srv.URL+"/bin/", repository.AuthNone))
+	res = f.clients.TestSaved(t.Context(), repo(183, "bin", 1), settings(srv.URL+"/bin/", repository.AuthNone), "")
 	if res.Body == nil || res.Body.Text != "" || res.Body.Bytes != 4 || res.Body.ContentType != "application/octet-stream" {
 		t.Fatalf("a binary answer: %+v", res.Body)
 	}

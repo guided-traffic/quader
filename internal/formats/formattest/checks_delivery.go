@@ -24,10 +24,14 @@ import (
 // in-memory remote refuses a document or a file of the package before the upstream as formathost's step 5a does, so what the check
 // finds is a format that asks past it (an exchange, a query, a path of no package) before the rules decide. Checks 21 and 22 of
 // R-ARCH-010 were taken (the package shapes, the upstream catalogue), so the delivery rules are the next free number (R-ARCH-010).
+//
+// A format without package names runs the path variant instead (formats/generic.md R-GENERIC-024, repositories-and-proxy.md Q-REPO-545):
+// its rules are path sections, and the check serves files of its own (deliveryPaths).
 const CheckDelivery Check = 23
 
 // DeliveryFixture is the fixture of check 23: a remote repository's upstream as an in-memory fake, a package with at least two
-// versions in it, and the requests that read the package's documents and the refused version's file.
+// versions in it, and the requests that read the package's documents and the refused version's file. The path variant of a format
+// without package names reads Upstream and Seed alone; the other members are the other checks' that read this fixture (24, 28).
 type DeliveryFixture struct {
 	// Remote returns the fake upstream: the package's documents and the files of both versions, by canonical path. A new one is made
 	// for every request the check sends.
@@ -100,7 +104,7 @@ func (h *Host) withDelivery(o HostOptions) {
 		return
 	}
 	d := h.f.Descriptor()
-	canon := rules.Canon{}
+	canon := rules.Canon{Paths: !d.PackageNames}
 	if d.Names != nil {
 		canon.Name = d.Names.Normalize
 	}
@@ -139,10 +143,16 @@ func (r rulesRemote) key(rq *formats.Request, p formats.Path) formats.ServeKey {
 }
 
 // decide is formathost's decision of a file: by the version servefacts.FileVersion reads, the package's decision while it names none
-// (R-CUR-003, R-DEB-036).
+// (R-CUR-003, R-DEB-036), and for a format without package names by the path (Q-REPO-545).
 func (r rulesRemote) decide(rq *formats.Request, p formats.Path, facts formats.ServeFacts, final bool, kind rules.RefusalKind) error {
 	info := r.f.Classify(p)
 	set := formats.Delivery(rq)
+	if set.ByPath() {
+		if d := set.Path(p.Path); !d.Delivered {
+			return formats.RefusalOf(rq, set, "", "", d.Reason, kind)
+		}
+		return nil
+	}
 	if set == nil || info.Package == "" {
 		return nil
 	}
@@ -202,6 +212,10 @@ func (r *run) delivery() {
 		r.failf("the format has the class remote and no Delivery fixture: check 23 cannot hold its documents to the delivery rules")
 		return
 	}
+	if !r.d.PackageNames {
+		r.deliveryPaths(fx)
+		return
+	}
 	if fx.Remote == nil || fx.Package == "" || fx.Refused == "" || fx.Kept == "" || !fx.namesDocuments() || fx.Artifact == "" ||
 		fx.KeptArtifact == "" {
 		r.failf("the Delivery fixture needs Remote, Package, Refused, Kept, Documents or Passthrough (or the reason NoLists), Artifact and KeptArtifact")
@@ -249,15 +263,45 @@ func (r *run) delivery() {
 	r.refusedUnasked(fx, version, fx.Artifact, "the file "+fx.Artifact+" of the refused version")
 	r.refusedUnasked(fx, whole, fx.Artifact, "the file "+fx.Artifact+" of a package the rules refuse whole")
 	r.refusedUnasked(fx, onlyKept, fx.Artifact, "the file "+fx.Artifact+" of a version no rule allows in mode onlyAllowed")
-	if resp, asked, ok := r.deliveryRequest(fx, onlyKept, fx.KeptArtifact); ok {
-		switch {
-		case resp.Code != http.StatusOK:
-			r.failf("the file %s of the version mode onlyAllowed's allow delivers answered %d, want 200: %s", fx.KeptArtifact, resp.Code, snippet(resp.Body.String()))
-		case len(slices.Compact(slices.Sorted(slices.Values(asked)))) < len(asked):
-			r.failf("the file %s asked the upstream more than once for one thing (%s)", fx.KeptArtifact, strings.Join(asked, ", "))
-		}
-	}
+	r.servedOnce(fx, onlyKept, fx.KeptArtifact, "as the version mode onlyAllowed's allow delivers")
 	r.deliveryRange(fx)
+}
+
+// The files of the path variant of check 23, each the request path of a file and its canonical path, as for every format whose
+// protocol is /files/ (catalog.FilesBasePath).
+const (
+	pathBlocked = "blocked/x.bin"
+	pathKept    = "ok/x.bin"
+	pathOther   = "other/x.bin"
+)
+
+// deliveryPaths is the path variant of check 23 for a format without package names (R-CUR-001, R-GENERIC-024, Q-REPO-545): with the
+// section blocked/** blocked, blocked/x.bin answers the refusal and asks the upstream nothing while ok/x.bin is served; in mode
+// onlyAllowed with the section ok/** allowed, ok/x.bin is served and other/x.bin refused unasked. The fake upstream holds the three
+// files, a few bytes each.
+func (r *run) deliveryPaths(fx *DeliveryFixture) {
+	px := *fx
+	px.Remote = func() *MemRemote {
+		return &MemRemote{Artifacts: map[string][]byte{pathBlocked: []byte("blocked"), pathKept: []byte("kept"), pathOther: []byte("other")}}
+	}
+	blocked := &DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindSection, Pattern: "blocked/**", Effect: rc.Block}}}
+	onlyOK := &DeliveryRules{Mode: rc.OnlyAllowed, Rules: []rules.Rule{{Kind: rc.KindSection, Pattern: "ok/**", Effect: rc.Allow}}}
+	r.refusedUnasked(&px, blocked, pathBlocked, "the file "+pathBlocked+" below the section blocked/** that a rule blocks")
+	r.servedOnce(&px, blocked, pathKept, "beside the section blocked/** that a rule blocks")
+	r.servedOnce(&px, onlyOK, pathKept, "in mode onlyAllowed with the section ok/** allowed")
+	r.refusedUnasked(&px, onlyOK, pathOther, "the file "+pathOther+" in mode onlyAllowed with the section ok/** allowed alone")
+}
+
+// servedOnce holds the GET of a file the rules d deliver to 200, with the upstream asked at most once for one thing.
+func (r *run) servedOnce(fx *DeliveryFixture, d *DeliveryRules, path, under string) {
+	resp, asked, ok := r.deliveryRequest(fx, d, path)
+	switch {
+	case !ok:
+	case resp.Code != http.StatusOK:
+		r.failf("the file %s the rules deliver answered %d %s, want 200: %s", path, resp.Code, under, snippet(resp.Body.String()))
+	case len(slices.Compact(slices.Sorted(slices.Values(asked)))) < len(asked):
+		r.failf("the file %s asked the upstream more than once for one thing (%s)", path, strings.Join(asked, ", "))
+	}
 }
 
 // deliveryRange is the range case of check 23 (R-CUR-026): under a package's allow whose range holds Kept and not Refused, no document

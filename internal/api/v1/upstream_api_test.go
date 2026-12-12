@@ -24,7 +24,7 @@ type recordingProber struct {
 	got repository.UnsavedProbe
 }
 
-func (p *recordingProber) TestSaved(context.Context, repository.Repository, repository.RemoteSettings) repository.UpstreamTestResult {
+func (p *recordingProber) TestSaved(context.Context, repository.Repository, repository.RemoteSettings, string) repository.UpstreamTestResult {
 	return repository.UpstreamTestResult{}
 }
 
@@ -184,6 +184,17 @@ func TestUpstreamTestOperation(t *testing.T) {
 		}
 		if w := post(s, func(w http.ResponseWriter, r *http.Request) { s.TestRepositoryUpstream(w, r, "it", "npm-remote") }, ``, ""); w.Code != http.StatusServiceUnavailable {
 			t.Fatalf("%d", w.Code)
+		}
+	})
+
+	t.Run("R-REPO-024 the saved test's optional body is JSON with path alone", func(t *testing.T) {
+		s := upstreamServer(t, &recordingProber{})
+		saved := func(w http.ResponseWriter, r *http.Request) { s.TestRepositoryUpstream(w, r, "it", "files-remote") }
+		if w := post(s, saved, `{"path":"v1.2/tool.tar.gz","url":"x"}`, "application/json"); w.Code != http.StatusBadRequest {
+			t.Errorf("a member besides path: %d %s", w.Code, w.Body)
+		}
+		if w := post(s, saved, `{"path":"v1.2/tool.tar.gz"}`, "text/plain"); w.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("a body that is not JSON: %d %s", w.Code, w.Body)
 		}
 	})
 }

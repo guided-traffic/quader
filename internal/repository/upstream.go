@@ -3,11 +3,14 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -124,19 +127,25 @@ type UpstreamTestError struct {
 // UnsavedProbe is a `remote` section that has not been saved, validated and
 // resolved against the format's defaults. Password is the inline secret of the
 // request, used once and never stored; a reference in Settings is resolved on
-// this replica like a saved one.
+// this replica like a saved one. Path is the file the probe asks in place of the
+// format's probe resource ([ProbePath]), "" for none.
 type UnsavedProbe struct {
 	Format   string
 	Settings RemoteSettings
 	Password *observability.Secret
+	Path     string
 }
+
+// MaxProbePathBytes bounds the file an upstream test of a format without package names asks (Q-REPO-546).
+const MaxProbePathBytes = 1024
 
 // UpstreamProber sends the probe request. The implementation reports every failure
 // in the result.
 type UpstreamProber interface {
 	// TestSaved probes the saved configuration of r; the secrets are those of its
-	// repository_secrets rows.
-	TestSaved(ctx context.Context, r Repository, s RemoteSettings) UpstreamTestResult
+	// repository_secrets rows. path is the file the probe asks in place of the
+	// format's probe resource ([ProbePath]), "" for none.
+	TestSaved(ctx context.Context, r Repository, s RemoteSettings, path string) UpstreamTestResult
 	// TestUnsaved probes a section that is not saved.
 	TestUnsaved(ctx context.Context, p UnsavedProbe) UpstreamTestResult
 }
@@ -149,10 +158,39 @@ func (s *Service) prober() (UpstreamProber, error) {
 	return p, nil
 }
 
+// ProbePath checks the file an upstream test asks in place of the format's probe resource (R-REPO-024,
+// Q-REPO-546): only a format without package names takes one, since its URL is a folder that many file
+// servers refuse to list (422 not_applicable at /path otherwise), and it is a canonical path of a file
+// below the URL, at most MaxProbePathBytes (422 invalid_path). "" is no path.
+func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldError) {
+	if path == "" {
+		return "", nil
+	}
+	if e, ok := catalog.Or(cat).Lookup(format); !ok || e.PackageNames {
+		return "", &errs.FieldError{
+			Pointer: "/path", Code: errs.CodeNotApplicable,
+			Detail: "only the upstream test of a format without package names asks a file below the URL; this format asks its probe resource",
+		}
+	}
+	segs := strings.Split(path, "/")
+	for i, s := range segs {
+		segs[i] = url.PathEscape(s)
+	}
+	c, err := CleanPath(strings.Join(segs, "/"))
+	if err != nil || c.Folder || c.Path != path || len(path) > MaxProbePathBytes {
+		return "", &errs.FieldError{
+			Pointer: "/path", Code: errs.CodeInvalidPath,
+			Detail: "path is the canonical path of a file below the URL: segments separated by single slashes, no leading or trailing slash, at most 1024 bytes",
+		}
+	}
+	return path, nil
+}
+
 // UpstreamTest implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test: it
 // probes the saved configuration of a remote repository. The state is read from PostgreSQL, so a
-// configuration saved through another replica is tested at once.
-func (s *Service) UpstreamTest(ctx context.Context, name qname.Repo) (UpstreamTestResult, error) {
+// configuration saved through another replica is tested at once. path is the file to ask in place of the
+// format's probe resource ([ProbePath]), "" for none.
+func (s *Service) UpstreamTest(ctx context.Context, name qname.Repo, path string) (UpstreamTestResult, error) {
 	p, err := s.prober()
 	if err != nil {
 		return UpstreamTestResult{}, err
@@ -171,13 +209,19 @@ func (s *Service) UpstreamTest(ctx context.Context, name qname.Repo) (UpstreamTe
 	if !ok {
 		return UpstreamTestResult{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithOp("repository.UpstreamTest"))
 	}
-	return p.TestSaved(ctx, st.Repository, rs), nil
+	path, bad := ProbePath(s.cat, st.Repository.Format, path)
+	if bad != nil {
+		return UpstreamTestResult{}, errs.E(errs.Unprocessable, bad.Code, bad.Detail+".", errs.WithFields(*bad))
+	}
+	return p.TestSaved(ctx, st.Repository, rs, path), nil
 }
 
 // UnsavedTestRequest is the body of POST /api/v1/upstream-tests.
 type UnsavedTestRequest struct {
 	Format string          `json:"format"`
 	Remote json.RawMessage `json:"remote"`
+	// Path is the file the probe asks in place of the format's probe resource (ProbePath).
+	Path string `json:"path,omitempty"`
 }
 
 // UpstreamTestUnsaved implements POST /api/v1/upstream-tests: the section is
@@ -202,6 +246,11 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 	_, v := validate(s.cat, &d, false)
 	remoteWriteRules(v, c, nil, &d)
 	probe := UnsavedProbe{Format: d.Format}
+	if path, bad := ProbePath(s.cat, d.Format, req.Path); bad != nil {
+		v.add(bad.Pointer, bad.Code, bad.Detail)
+	} else {
+		probe.Path = path
+	}
 	for _, ps := range d.pending {
 		switch ps.op {
 		case secretSeal:

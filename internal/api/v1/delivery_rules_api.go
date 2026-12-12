@@ -235,7 +235,8 @@ func (s *Server) DeleteDeliveryRule(w http.ResponseWriter, r *http.Request, proj
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// CheckDeliveryRules implements POST …/delivery-rules/check (R-CUR-006): the decision of R-CUR-001 on this replica's snapshot.
+// CheckDeliveryRules implements POST …/delivery-rules/check (R-CUR-006): the decision of R-CUR-001 on this replica's snapshot; for a
+// format without package names name is a file's path (Q-REPO-545).
 func (s *Server) CheckDeliveryRules(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string) {
 	key := qname.Repo{Project: projectKey, Key: repoKeyText}
 	ctx := r.Context()
@@ -259,10 +260,20 @@ func (s *Server) CheckDeliveryRules(w http.ResponseWriter, r *http.Request, proj
 		return
 	}
 	set := repo.Delivery()
+	v := strOf(in.Version)
 	var d rc.Decision
-	if v := strOf(in.Version); v != "" {
+	switch {
+	case v != "" && noPackageNames(repo.Format):
+		// A format without package names decides a path; name is the path, and a version names nothing (R-CUR-001, Q-REPO-545).
+		httpserver.Problem(w, r, errs.E(errs.Unprocessable, errs.CodeNotApplicable, "The format "+strconv.Quote(repo.Format)+
+			" has no package names: name is a file's path, and the rules decide it without a version.",
+			errs.WithFields(errs.FieldError{Pointer: "/version", Code: errs.CodeNotApplicable, Detail: "the format has no versions"})))
+		return
+	case set.ByPath():
+		d = set.Path(in.Name)
+	case v != "":
 		d = set.Decide(in.Name, v)
-	} else {
+	default:
 		d = set.Package(in.Name)
 	}
 	writeJSON(w, r, http.StatusOK, toDeliveryDecision(d, set.Mode()))

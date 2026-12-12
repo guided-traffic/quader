@@ -2828,7 +2828,9 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   a format without package names (`PatternSubject: path`: generic) has no probe path, so its test asks the URL itself, a folder that
   many file servers answer with `403` or `404`. Its test takes `path`, a file below the URL (the format's path rules, at most 1,024
   bytes); the probe asks `upstreamurl.Path(url, path)` in place of the URL, and the verdict is the same table's. `path` for another
-  format answers `422 not_applicable` at `/path`. Not built (package GN-P4 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+  format answers `422 not_applicable` at `/path`. The unsaved test takes it as a member of its body; the saved test
+  (`POST …/upstream-test`) takes an optional JSON body `{"path": …}`, and no body tests the URL as before. Built: `ProbePath` of
+  [upstream.go](../../internal/repository/upstream.go), `probe` of [probe.go](../../internal/proxy/upstream/probe.go).
 - `error` is `null` or `{"code", "message"}` with one of `dns_error`, `connection_refused`,
   `connect_timeout` (no connection within `connectTimeoutMs`), `timeout` (any other: the TLS handshake, the response
   headers), `tls_untrusted`, `egress_denied`, `source_network_unavailable`,
@@ -12009,9 +12011,9 @@ flowchart LR
 
 ### Q-REPO-545 · A remote of a format without package names delivers by path sections and has no catalogue
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built for the rules (package GN-P4 of [generic-plan.md](../projektplan/plans/generic-plan.md)); the contract's part, no catalogue and no
-canon, is built (GN-P1, `checkCatalogue` of [catalogue.go](../../internal/formats/catalogue.go)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built:
+the rules (GN-P4, R-CUR-001) and the contract's part, no catalogue and no canon (GN-P1, `checkCatalogue` of
+[catalogue.go](../../internal/formats/catalogue.go)).
 
 Context: a remote has no include and exclude patterns; its delivery rules say what it delivers (remote-curation.md R-CUR-002). The rules,
 the catalogue (R-CUR-007), the version canon (R-CUR-006), requests, examinations, bulks and syncs name packages and versions;
@@ -12032,8 +12034,8 @@ R-CUR-001, R-CUR-006, R-CUR-007; [formats/generic.md](formats/generic.md) R-GENE
 
 ### Q-REPO-546 · The upstream test of a format without package names can try one file below the URL
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Not
-built (package GN-P4 of [generic-plan.md](../projektplan/plans/generic-plan.md)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(GN-P4, R-REPO-024).
 
 Context: the probe asks the format's probe path below the URL, or the URL itself (`probeURL` of
 [probe.go](../../internal/proxy/upstream/probe.go)) [V]. A generic URL is a folder; nginx without `autoindex`, an object store's prefix and

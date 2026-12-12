@@ -114,9 +114,13 @@ func (r *Recorder) Refused(ctx context.Context, rf *rules.Refusal, rc RefusalCon
 		}
 		r.seen[key] = now
 	}
-	sk := subjectKey{repo: rf.RepoID, name: rf.Name, version: rf.Version}
-	r.pending[sk]++
-	full := len(r.pending) >= maxTracked
+	full := false
+	// A refusal of a path has no request list to count in: a format without package names takes no request (Q-REPO-545).
+	if !rf.ByPath() {
+		sk := subjectKey{repo: rf.RepoID, name: rf.Name, version: rf.Version}
+		r.pending[sk]++
+		full = len(r.pending) >= maxTracked
+	}
 	r.mu.Unlock()
 	if full {
 		select {
@@ -142,12 +146,15 @@ func (r *Recorder) forget(now time.Time) {
 }
 
 func (r *Recorder) event(ctx context.Context, rf *rules.Refusal, rc RefusalContext) {
-	var version any
+	var pkg, version any
+	if rf.Name != "" {
+		pkg = rf.Name
+	}
 	if rf.Version != "" {
 		version = rf.Version
 	}
 	details, err := json.Marshal(map[string]any{
-		"path": rf.Path, "package": rf.Name, "version": version, "reason": rules.EventReason(rf.Reason), "kind": string(rf.Kind),
+		"path": rf.Path, "package": pkg, "version": version, "reason": rules.EventReason(rf.Reason), "kind": string(rf.Kind),
 	})
 	if err != nil { // strings only
 		return

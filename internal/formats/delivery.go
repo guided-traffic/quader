@@ -47,7 +47,8 @@ func Undelivered(rq *Request, name, version string, kind rules.RefusalKind) erro
 	return RefusalOf(rq, set, name, version, d.Reason, kind)
 }
 
-// RefusalOf builds the refusal of a decision that did not deliver (R-CUR-004).
+// RefusalOf builds the refusal of a decision that did not deliver (R-CUR-004). A refusal of a file of a format without package names
+// (rules.Set.Path) has no name and no version: it names the request's path (Q-REPO-545).
 func RefusalOf(rq *Request, set *rules.Set, name, version string, reason rc.Reason, kind rules.RefusalKind) error {
 	n, v := set.Fold(name, version)
 	rf := &rules.Refusal{

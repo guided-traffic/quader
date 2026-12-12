@@ -47,6 +47,15 @@ func remoteTestCatalog() *catalog.Registry {
 		}},
 		DefaultMetadataTTLSeconds: &ttl, DefaultNotFoundTTLSeconds: &neg, ProbePath: "-/ping",
 	}})
+	// A format without package names, served at /files/, whose test may try a file below the URL (Q-REPO-546), and the npm format,
+	// whose test may not.
+	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "fileslike", Classes: []catalog.Class{catalog.Local, catalog.Remote}, Layout: "fileslike", ProtocolBasePath: catalog.FilesBasePath,
+		PatternSubject: catalog.SubjectPath,
+	}})
+	if npm, ok := catalog.Default().Lookup("npm"); ok {
+		r.Register(npm)
+	}
 	return r
 }
 
@@ -379,7 +388,7 @@ func TestRemoteSecrets(t *testing.T) {
 
 	t.Run("R-REPO-033 basic sends Authorization: Basic and no Bearer header", func(t *testing.T) {
 		r.create(t, "npm-basic", fmt.Sprintf(`{"url":%q,"authMode":"basic","username":"ci","password":{"value":"hunter2"}}`, stub.srv.URL))
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-basic"))
+		res, err := r.svc.UpstreamTest(ctx, qr("npm-basic"), "")
 		if err != nil || !res.Reachable {
 			t.Fatalf("result = %+v, %v", res, err)
 		}
@@ -401,7 +410,7 @@ func TestRemoteSecrets(t *testing.T) {
 		if st.Repository.Version != got.Repository.Version {
 			t.Fatalf("sending back what was read moved the version to %d", st.Repository.Version)
 		}
-		if _, err := r.svc.UpstreamTest(ctx, qr("npm-partner")); err != nil || stub.last(t) != "Bearer "+token {
+		if _, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || stub.last(t) != "Bearer "+token {
 			t.Fatalf("the secret did not survive: %q %v", stub.last(t), err)
 		}
 	})
@@ -410,7 +419,7 @@ func TestRemoteSecrets(t *testing.T) {
 		if _, err := r.svc.Patch(ctx, caller, qr("npm-partner"), repository.MatchAny(), mergePatch(`{"remote":{"connectTimeoutMs":4000}}`)); err != nil {
 			t.Fatal(err)
 		}
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner")); err != nil || !res.Reachable || stub.last(t) != "Bearer "+token {
+		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer "+token {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
 		}
 	})
@@ -427,20 +436,20 @@ func TestRemoteSecrets(t *testing.T) {
 		if got := r.rec.last(); got.Type != repository.EventUpdated || !strings.Contains(string(got.Details), `"remote"`) || strings.Contains(string(got.Details), "rotated-token") {
 			t.Fatalf("event = %s %s", got.Type, got.Details)
 		}
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner")); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-token" {
+		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-token" {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
 		}
 	})
 
 	t.Run("R-REPO-033 the new value reaches another replica with the new version", func(t *testing.T) {
 		b := e.newRemoteReplica("secrets-b", ring, stub.srv)
-		if res, err := b.svc.UpstreamTest(ctx, qr("npm-partner")); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-token" {
+		if res, err := b.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-token" {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
 		}
 		if _, err := r.svc.Patch(ctx, caller, qr("npm-partner"), repository.MatchAny(), mergePatch(`{"remote":{"password":{"value":"rotated-again"}}}`)); err != nil {
 			t.Fatal(err)
 		}
-		if res, err := b.svc.UpstreamTest(ctx, qr("npm-partner")); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
+		if res, err := b.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
 		}
 	})
@@ -460,12 +469,12 @@ func TestRemoteSecrets(t *testing.T) {
 		if strings.Contains(ee.Detail, "rotated") || strings.Contains(ee.Detail, "other-token") {
 			t.Fatalf("detail = %q", ee.Detail)
 		}
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-other"))
+		res, err := r.svc.UpstreamTest(ctx, qr("npm-other"), "")
 		if err != nil || res.Reachable || res.Error == nil || res.Error.Code != "upstream_secret_unavailable" {
 			t.Fatalf("test result = %+v, %v", res, err)
 		}
 		// The other repository is unaffected.
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner")); err != nil || !res.Reachable {
+		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable {
 			t.Fatalf("%+v %v", res, err)
 		}
 	})
@@ -502,7 +511,7 @@ func TestRemoteSecrets(t *testing.T) {
 		if e.scalar(`SELECT count(*) FROM repository_secrets WHERE repo_id = $1 AND sealed IS NULL AND secret_ref = '{"file":"127.0.0.1/partner-token"}'::jsonb`, r.repoID(t, e, "npm-file")) != 1 {
 			t.Fatal("the reference is not stored")
 		}
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-file")); err != nil || !res.Reachable || stub.last(t) != "Bearer file-token" {
+		if res, err := r.svc.UpstreamTest(ctx, qr("npm-file"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer file-token" {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
 		}
 	})
@@ -526,7 +535,7 @@ func TestRemoteSecrets(t *testing.T) {
 		if e.scalar(`SELECT count(*) FROM repository_secrets WHERE repo_id = $1`, id) != 0 {
 			t.Fatal("the row stayed")
 		}
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-basic")); err != nil || !res.Reachable || stub.last(t) != "" {
+		if res, err := r.svc.UpstreamTest(ctx, qr("npm-basic"), ""); err != nil || !res.Reachable || stub.last(t) != "" {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
 		}
 	})
@@ -534,7 +543,7 @@ func TestRemoteSecrets(t *testing.T) {
 	t.Run("R-REPO-033 a failed update leaves the old secret", func(t *testing.T) {
 		_, err := r.svc.Patch(ctx, caller, qr("npm-partner"), repository.MatchAny(), mergePatch(`{"remote":{"password":{"value":"never-stored"},"connectTimeoutMs":1}}`))
 		wantCode(t, err, 422, errs.CodeValidation)
-		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner")); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
+		if res, err := r.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
 		}
 	})
@@ -573,7 +582,7 @@ func TestRemoteSecrets(t *testing.T) {
 		}
 		// Step 4: the old key leaves the ring; a replica with only the new key serves it.
 		onlyNew := e.newRemoteReplica("secrets-c", writeKeyring(t, "2027-04", "2027-04"), stub.srv)
-		if res, err := onlyNew.svc.UpstreamTest(ctx, qr("npm-partner")); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
+		if res, err := onlyNew.svc.UpstreamTest(ctx, qr("npm-partner"), ""); err != nil || !res.Reachable || stub.last(t) != "Bearer rotated-again" {
 			t.Fatalf("%+v %q %v", res, stub.last(t), err)
 		}
 		// A later rotation, and a batch whose transaction is repeated (a deadlock, a serialization failure) is walked
@@ -692,7 +701,7 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 
 	t.Run("R-REPO-024 a reachable upstream is reachable, with its certificate", func(t *testing.T) {
 		r.create(t, "npm-up", fmt.Sprintf(`{"url":%q}`, stub.srv.URL))
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-up"))
+		res, err := r.svc.UpstreamTest(ctx, qr("npm-up"), "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -705,7 +714,7 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 		r.create(t, "npm-nx", `{"url":"https://registry.does-not-exist.invalid/"}`)
 		beforeRows, beforeEpoch := circuit(), upstreamEpoch()
 		for range 10 { // more than availability.failureThreshold
-			res, err := r.svc.UpstreamTest(ctx, qr("npm-nx"))
+			res, err := r.svc.UpstreamTest(ctx, qr("npm-nx"), "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -720,7 +729,7 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 
 	t.Run("R-REPO-038 R-REPO-024 http://169.254.169.254/ is saved and the test reports egress_denied", func(t *testing.T) {
 		r.create(t, "npm-imds", `{"url":"http://169.254.169.254/latest/"}`)
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-imds"))
+		res, err := r.svc.UpstreamTest(ctx, qr("npm-imds"), "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -749,16 +758,16 @@ func TestUpstreamTestAgainstThePrivateUpstream(t *testing.T) {
 		if _, err := r.svc.Create(ctx, caller, "it", []byte(`{"key":"npm-local","class":"local","format":"npmlike"}`)); err != nil {
 			t.Fatal(err)
 		}
-		_, err := r.svc.UpstreamTest(ctx, qr("npm-local"))
+		_, err := r.svc.UpstreamTest(ctx, qr("npm-local"), "")
 		wantCode(t, err, 400, errs.CodeNotApplicable)
-		_, err = r.svc.UpstreamTest(ctx, qr("nope"))
+		_, err = r.svc.UpstreamTest(ctx, qr("nope"), "")
 		wantCode(t, err, 404, errs.CodeRepositoryNotFound)
 	})
 
 	t.Run("R-REPO-030 an offline repository is not contacted by the test", func(t *testing.T) {
 		r.create(t, "npm-off", fmt.Sprintf(`{"url":%q,"availability":{"mode":"offline"}}`, stub.srv.URL))
 		before := len(stub.auths())
-		res, err := r.svc.UpstreamTest(ctx, qr("npm-off"))
+		res, err := r.svc.UpstreamTest(ctx, qr("npm-off"), "")
 		if err != nil || res.Reachable || res.Error == nil || res.Error.Code != "offline" || len(stub.auths()) != before {
 			t.Fatalf("%+v %v (%d requests)", res, err, len(stub.auths())-before)
 		}

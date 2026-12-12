@@ -145,10 +145,23 @@ Priority: **P1** · Covers: SEC-007
   did (R-REPO-005): they say what the repository delivers, not who may read it.
 - **A format without package names** (`PatternSubject: path`, the generic format): the subject of every decision is the file's canonical
   path. Its rules are `section` rules whose pattern is a path pattern of R-AUTHZ-005, matched on the path, and the mode; a `package` or
-  `version` rule, a range, a request, an examination, a bulk and a sync answer `422 not_applicable`, since each names a package. Not built
-  (package GN-P4 of [generic-plan.md](../projektplan/plans/generic-plan.md);
-  [repositories-and-proxy.md](repositories-and-proxy.md#q-repo-545--a-remote-of-a-format-without-package-names-delivers-by-path-sections-and-has-no-catalogue)
-  Q-REPO-545).
+  `version` rule, a range, a request, an examination, a bulk and a sync answer `422 not_applicable`, since each names a package
+  ([repositories-and-proxy.md](repositories-and-proxy.md#q-repo-545--a-remote-of-a-format-without-package-names-delivers-by-path-sections-and-has-no-catalogue)
+  Q-REPO-545). Built: `Canon.Paths` and `Set.Path` of [rules.go](../../internal/remotecuration/rules/rules.go), the path compiler
+  `CompileSection` of [delivery.go](../../internal/repository/delivery.go), the `422` of the store (`NamesNoPackage` of
+  [store.go](../../internal/remotecuration/rules/store/store.go)) and of the API (`namesNoPackage` of
+  [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)), the decision in `undeliveredFile` of
+  [delivery_file.go](../../internal/formathost/delivery_file.go). The check of `delivery-rules/check` takes the path as `name` and no
+  `version`.
+
+  ```mermaid
+  flowchart LR
+    G["GET /files/it/files/nightly/tool.tar.gz"] --> D{"rules.Set.ByPath()"}
+    D -- "no: a package format" --> P["Decide(name, version)"]
+    D -- "yes" --> S["Path: the section rules on the path, else the mode"]
+    S -- refused --> R["403 not_allowed_in_repository, no upstream request"]
+    S -- delivered --> U["R-REPO-025's fetch"]
+  ```
 
 Acceptance criteria:
 
@@ -265,7 +278,9 @@ Priority: **P1** · Covers: SEC-007, SEC-032
   is not allowed in `<project>/<repo>`: blocked by a rule of the repository.", "… this repository delivers only what is allowed." or,
   for a version outside the range of its package's allow, "… outside the versions a rule of the repository allows." (R-CUR-026),
   followed by "Ask for it at `<base URL>/ui/projects/<project>/repositories/<repo>/upstream?name=<name>`." It names no rule's note and
-  no other repository.
+  no other repository. For a format without package names (R-CUR-001) the text names the path in place of the name and version and has
+  no "Ask for it" sentence, since no request can be made: "`nightly/tool.tar.gz` is not allowed in `it/files`: this repository delivers
+  only what is allowed." (`Text` of [refusal.go](../../internal/remotecuration/rules/refusal.go)).
 - **Existence.** The refusal is asked after the decision point (R-AUTHZ-015) and before any upstream request, so a caller who may not
   read the repository keeps its `404` or `401`, and a reader learns only what the rules say, never whether the upstream has the name. A
   hidden existence (`hideExistence`, R-AUTHZ-017) does not change it: the reader may read the repository.
@@ -281,12 +296,14 @@ Priority: **P1** · Covers: SEC-007, SEC-032
   clients at once.
 - **Audit:** `remote.delivery.refused` (R-CUR-019), asynchronous, at most once a minute per repository, package, version and client
   address on each replica, as `vulnerability.download_blocked` is throttled; details: the path, the package, the version, the reason
-  (`blocked`, `not_allowed` or `outside_range`), the kind (`document` or `artifact`).
+  (`blocked`, `not_allowed` or `outside_range`), the kind (`document` or `artifact`); `package` and `version` are `null` for a format
+  without package names.
 - **Metric:** `quader_remote_delivery_refusals_total{repo,reason,kind}`.
 - **Record:** every refusal on a client's request also counts in the request list's entry of its subject (R-CUR-015): one row per
   repository, package and version, with the first and last time and the count, summed on each replica and written at most every 5 s per
   subject ([Q-CUR-40](#q-cur-40--a-refusals-count-is-summed-on-the-replica-and-written-every-five-seconds)), so the list reads no audit log;
-  beyond `proxy.delivery.max_client_entries` entries without an asker the oldest last refusal goes.
+  beyond `proxy.delivery.max_client_entries` entries without an asker the oldest last refusal goes. A refusal of a path (a format without
+  package names) counts in no entry: the list holds packages ([record.go](../../internal/remotecuration/rules/store/record.go)).
 - A download ahead is never refused by the rules (R-CUR-014); a pass of the mirror fetches only what the rules deliver (R-CUR-017).
 
 Acceptance criteria:

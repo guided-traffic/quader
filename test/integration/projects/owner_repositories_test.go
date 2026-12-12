@@ -22,7 +22,7 @@ import (
 // rules of a create let the section through.
 type answers struct{}
 
-func (answers) TestSaved(context.Context, repository.Repository, repository.RemoteSettings) repository.UpstreamTestResult {
+func (answers) TestSaved(context.Context, repository.Repository, repository.RemoteSettings, string) repository.UpstreamTestResult {
 	return repository.UpstreamTestResult{Verdict: "not_sent", Credential: repository.AuthNone}
 }
 

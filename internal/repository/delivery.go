@@ -34,7 +34,8 @@ func rangeOf(from, to string, inclusive bool) rc.Range {
 
 // DeliveryCanon is what the rule set of a repository of the format folds names and versions with: the format's name rule and its
 // version canon (R-CUR-006 "Canonical forms"), and its order of versions, which a range of a package's allow is compared by (R-CUR-026).
-// The catalog's entry is read once here, so a decision reads no registry.
+// A format without package names decides a file's path by path sections (Paths, R-CUR-001, Q-REPO-545). The catalog's entry is read
+// once here, so a decision reads no registry.
 func DeliveryCanon(cat *catalog.Registry, format string) rules.Canon {
 	e, ok := catalog.Or(cat).Lookup(format)
 	c := rules.Canon{
@@ -44,6 +45,7 @@ func DeliveryCanon(cat *catalog.Registry, format string) rules.Canon {
 	if !ok {
 		return c
 	}
+	c.Paths = !e.PackageNames
 	if e.Names != nil {
 		c.Name = e.Names.Normalize
 	}
@@ -54,9 +56,14 @@ func DeliveryCanon(cat *catalog.Registry, format string) rules.Canon {
 	return c
 }
 
-// CompileSection compiles a folded section pattern with the one matcher of name patterns (Q-STOR-9).
-func CompileSection(pattern string) (rules.Matcher, error) {
-	p, err := CompilePattern(SubjectName, pattern)
+// CompileSection compiles a folded section pattern with the one matcher of patterns (Q-STOR-9): a name pattern, or with paths the path
+// pattern of a format without package names (R-CUR-001, Q-REPO-545).
+func CompileSection(pattern string, paths bool) (rules.Matcher, error) {
+	subject := SubjectName
+	if paths {
+		subject = SubjectPath
+	}
+	p, err := CompilePattern(subject, pattern)
 	if err != nil {
 		return nil, err
 	}

@@ -135,7 +135,7 @@ func (s *Server) ListRemoteDownloadSyncs(w http.ResponseWriter, r *http.Request,
 // CreateRemoteDownloadSync implements POST …/download-syncs (R-CUR-027): the body of a download ahead of a package or a section.
 func (s *Server) CreateRemoteDownloadSync(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, _ gen.CreateRemoteDownloadSyncParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
-	ctx, svc, acc, t, err := s.downloadSetup(r.Context(), key)
+	ctx, svc, acc, t, err := s.packageSetup(r.Context(), key, "A sync")
 	if err == nil && s.idem == nil {
 		err = unavailable("The download queue")
 	}

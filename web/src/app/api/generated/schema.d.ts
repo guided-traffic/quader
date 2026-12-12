@@ -6435,7 +6435,9 @@ export interface paths {
          *     `proxy.global_offline` is on, is not contacted (`offline`). The test reads and writes no
          *     circuit state (R-REPO-029) and is answered by the replica that received it: with a
          *     `sourceNetwork`, `sourceAddress` is the address that replica bound. A repository that is not
-         *     remote answers `400 not_applicable`.
+         *     remote answers `400 not_applicable`. The optional body's `path` names a file below the URL that the probe
+         *     asks in place of the URL, for a format without package names only (Q-REPO-546); another format answers
+         *     `422 not_applicable` at `/path`.
          */
         post: operations["testRepositoryUpstream"];
         delete?: never;
@@ -6461,7 +6463,8 @@ export interface paths {
          * @description Probes a `remote` section like the one of a create, with the defaults of the format applied
          *     and every rule of R-REPO-008 checked (`422` lists the violations). Secret values in the body
          *     are used for this probe and stored nowhere; `{"set": true}` refers to a stored value and has
-         *     nothing to refer to here. The result is that of `testRepositoryUpstream`.
+         *     nothing to refer to here. `path` is a file below the URL to ask in place of it, for a format without
+         *     package names only (Q-REPO-546). The result is that of `testRepositoryUpstream`.
          */
         post: operations["testUpstream"];
         delete?: never;
@@ -9102,8 +9105,9 @@ export interface paths {
          * @description Creates the rule of a subject, or replaces the effect and the note of the subject's rule: the subject is the rule's identity
          *     (R-CUR-006). The name is stored by the format's name rule, a pattern folded by it, a version in the format's canonical form; a
          *     name the format refuses answers `422 invalid_name`, a version it cannot read (a range included) `422 invalid_version`, a pattern
-         *     the matcher refuses `422 invalid_pattern`; beyond `proxy.delivery.max_rules` or a 101st section rule `422 too_many_rules`. The
-         *     write raises the rule set's revision and reaches every replica within the snapshot's bound; a block, or an allow turned into a
+         *     the matcher refuses `422 invalid_pattern`; beyond `proxy.delivery.max_rules` or a 101st section rule `422 too_many_rules`. A
+         *     format without package names takes section rules alone, whose pattern is a path pattern matched on a file's canonical path; a
+         *     `package` or `version` rule answers `422 not_applicable` at `/kind` (Q-REPO-545). The write raises the rule set's revision and reaches every replica within the snapshot's bound; a block, or an allow turned into a
          *     block, also records `repository.narrowed`. Writes `remote.rule.created` or `remote.rule.updated`. Needs `manage` on the repository
          *     or the system role `admin` (R-CUR-005); a system repository of the project `upstream` keeps the product's rules
          *     (`409 managed_by_product`); a local or virtual repository answers `400 not_applicable`.
@@ -9133,8 +9137,9 @@ export interface paths {
          * Ask which delivery rule decides a package or a version
          * @description The decision of R-CUR-001 for a package name and, where given, a version, on the rules as this replica's snapshot holds them,
          *     and what made it: a rule (its kind, subject and effect) or the mode (R-CUR-006). Without a version it is the package's decision
-         *     (some version delivered). It reads nothing but the snapshot and writes nothing. Needs `read` on the repository (R-CUR-005); a
-         *     local or virtual repository answers `400 not_applicable`.
+         *     (some version delivered). For a format without package names `name` is a file's canonical path, decided by the path sections,
+         *     and a `version` answers `422 not_applicable` (Q-REPO-545). It reads nothing but the snapshot and writes nothing. Needs `read` on
+         *     the repository (R-CUR-005); a local or virtual repository answers `400 not_applicable`.
          */
         post: operations["checkDeliveryRules"];
         delete?: never;
@@ -9167,7 +9172,8 @@ export interface paths {
          *     block added or an allow removed records `repository.narrowed`. The answer is the subject's decision after the write (a
          *     package's: its package level), its rule (`null` where it inherits), the rules removed and the revision. Needs `manage` on the
          *     repository or the system role `admin` (R-CUR-005); a system repository of the project `upstream` keeps the product's rules
-         *     (`409 managed_by_product`); a local or virtual repository answers `400 not_applicable`.
+         *     (`409 managed_by_product`); a local or virtual repository answers `400 not_applicable`, and so does a remote of a format without
+         *     package names with `422` (Q-REPO-545).
          */
         post: operations["switchDeliveryRule"];
         delete?: never;
@@ -9227,7 +9233,8 @@ export interface paths {
          *     packages stay delivered. One statement inserts the rules, every rule records `remote.rule.created`, the revision rises once. In
          *     mode `onlyAllowed` it answers `409 conflict`; where the rules would exceed `proxy.delivery.max_rules`, `422 too_many_rules` and
          *     nothing is written. Needs `manage` on the repository or the system role `admin` (R-CUR-005); a system repository of the project
-         *     `upstream` keeps the product's rules (`409 managed_by_product`); a local or virtual repository answers `400 not_applicable`.
+         *     `upstream` keeps the product's rules (`409 managed_by_product`); a local or virtual repository answers `400 not_applicable`, and
+         *     a remote of a format without package names `422 not_applicable` (Q-REPO-545).
          */
         post: operations["allowStoredPackages"];
         delete?: never;
@@ -19686,7 +19693,20 @@ export interface components {
             /** @description The format of the repository the section is for; its defaults and probe resource apply. */
             format: string;
             remote: components["schemas"]["RemoteSettings"];
+            path?: components["schemas"]["UpstreamTestPath"];
         };
+        /** @description What the test of a saved upstream asks besides the format's probe resource. */
+        UpstreamTestOptions: {
+            path?: components["schemas"]["UpstreamTestPath"];
+        };
+        /**
+         * @description A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
+         *     segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
+         *     package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
+         *     `422 not_applicable` at `/path`. The verdict is the same table's, about the file named.
+         * @example v1.2/tool.tar.gz
+         */
+        UpstreamTestPath: string;
         UpstreamTestResult: {
             /**
              * @description What the test concluded from everything it saw (Q-REPO-488). A reader says this and derives no verdict from
@@ -23884,6 +23904,7 @@ export interface components {
             nextCursor: string | null;
         };
         DeliveryCheckInput: {
+            /** @description The package name; for a format without package names the file's canonical path (Q-REPO-545). */
             name: string;
             version?: string;
         };
@@ -40707,7 +40728,16 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "path": "v1.2/tool.tar.gz"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpstreamTestOptions"];
+            };
+        };
         responses: {
             /** @description The result of the probe. */
             200: {
@@ -40744,6 +40774,9 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

@@ -8,6 +8,7 @@
 package rules
 
 import (
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -55,6 +56,10 @@ type Canon struct {
 	// meet in the canonical spelling, and a section matches a name in either (formats/oci.md Q-OCI-279: on a Docker Hub remote `nginx`
 	// is `library/nginx`).
 	Spelling func(string) (canonical, other string)
+	// Paths is true for a format without package names (remote-curation.md R-CUR-001, repositories-and-proxy.md Q-REPO-545): the
+	// subject of every decision is a file's canonical path, a section's pattern is a path pattern of R-AUTHZ-005, and the set holds
+	// sections alone ([Set.Path]).
+	Paths bool
 }
 
 func (c Canon) name(s string) string {
@@ -97,8 +102,9 @@ func (c Canon) version(s string) string {
 // name patterns (Q-STOR-9), which this package does not import.
 type Matcher func(name string) bool
 
-// Compiler compiles a folded section pattern; its error names what is wrong with the pattern.
-type Compiler func(pattern string) (Matcher, error)
+// Compiler compiles a folded section pattern, a name pattern or, with paths, a path pattern (Canon.Paths); its error names what is
+// wrong with the pattern.
+type Compiler func(pattern string, paths bool) (Matcher, error)
 
 // section is a compiled section rule.
 type section struct {
@@ -148,6 +154,8 @@ type Set struct {
 	mode     rc.Mode
 	revision int64
 	canon    Canon
+	// paths is Canon.Paths: the set decides a file's path (Set.Path).
+	paths    bool
 	pkgs     map[string]*pkgRules
 	sections []section
 	rules    int
@@ -155,10 +163,15 @@ type Set struct {
 	allows, blocks int
 }
 
+// errPackageOnPaths is a package or version rule of a format without package names (R-CUR-001, Q-REPO-545): the store cannot have
+// written it.
+var errPackageOnPaths = errors.New("rules: a format without package names holds section rules alone")
+
 // Compile builds the set of a repository in the mode from its rules. It returns nil, a set that delivers everything and costs nothing,
-// for the mode allExceptBlocked without a rule (R-CUR-003). A section whose pattern does not compile, and a range the store cannot have
-// written (on another rule than a package's allow, in a format without an order, or with a bound the format does not rank), are an
-// error, and the repository model then loads the repository disabled (fail closed).
+// for the mode allExceptBlocked without a rule (R-CUR-003). A section whose pattern does not compile, a range the store cannot have
+// written (on another rule than a package's allow, in a format without an order, or with a bound the format does not rank), and a
+// package or version rule of a format without package names (Canon.Paths) are an error, and the repository model then loads the
+// repository disabled (fail closed).
 func Compile(mode rc.Mode, revision int64, list []Rule, compile Compiler, canon Canon) (*Set, error) {
 	if !mode.Valid() {
 		mode = rc.AllExceptBlocked
@@ -166,14 +179,17 @@ func Compile(mode rc.Mode, revision int64, list []Rule, compile Compiler, canon 
 	if mode == rc.AllExceptBlocked && len(list) == 0 {
 		return nil, nil
 	}
-	s := &Set{mode: mode, revision: revision, canon: canon, pkgs: map[string]*pkgRules{}, rules: len(list)}
+	s := &Set{mode: mode, revision: revision, canon: canon, paths: canon.Paths, pkgs: map[string]*pkgRules{}, rules: len(list)}
 	for _, r := range list {
 		if r.Kind != rc.KindPackage && r.Range.Set() {
 			return nil, errRangeOnRule
 		}
+		if canon.Paths && r.Kind != rc.KindSection {
+			return nil, errPackageOnPaths
+		}
 		switch r.Kind {
 		case rc.KindSection:
-			m, err := compile(r.Pattern)
+			m, err := compile(r.Pattern, canon.Paths)
 			if err != nil {
 				return nil, err
 			}
@@ -253,6 +269,21 @@ func (s *Set) Len() int {
 
 // Restricts reports whether the set can refuse anything: false for a nil set.
 func (s *Set) Restricts() bool { return s != nil }
+
+// ByPath reports whether the set decides a file's path (Canon.Paths: a format without package names, R-CUR-001); false for a nil set.
+func (s *Set) ByPath() bool { return s != nil && s.paths }
+
+// Path is the decision of R-CUR-001 for a file of a format without package names: among the sections whose path pattern matches the
+// canonical path a block wins, and without one the mode decides. A nil set delivers everything.
+func (s *Set) Path(path string) rc.Decision {
+	if s == nil {
+		return rc.Delivered()
+	}
+	if d, ok := s.sectionDecision(path); ok {
+		return d
+	}
+	return s.modeDecision()
+}
 
 // Fingerprint names the set in a rendition's key and validator (R-CUR-003): "" for a nil set, so that a document of a repository that
 // delivers everything is keyed as before, and otherwise the mode and the revision.

@@ -10,7 +10,7 @@ import (
 
 // globCompiler is the test's matcher of a section pattern: path.Match over the name, which agrees with the one matcher of names for
 // the patterns of the table (a literal and a trailing *). The repository model compiles with the real one (Q-STOR-9).
-func globCompiler(p string) (Matcher, error) {
+func globCompiler(p string, _ bool) (Matcher, error) {
 	if _, err := path.Match(p, ""); err != nil {
 		return nil, err
 	}

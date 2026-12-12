@@ -3,9 +3,9 @@
 Status: the local class is built (milestone M1: R-GENERIC-001 to R-GENERIC-008, R-GENERIC-016 to R-GENERIC-018, and the checksum files of R-GENERIC-019); the
 remote class is built (GN-1: R-GENERIC-009, R-GENERIC-021 to R-GENERIC-023, R-GENERIC-025, the preset of R-GENERIC-026; the format
 registers the classes `local` and `remote`, [generic.go](../../../internal/formats/generic/generic.go)). Specified on 2026-12-12 for block
-B's F1 and not built: the remote's delivery rules by path and its connection test of a file (R-GENERIC-024, R-GENERIC-026), the private
-addresses (R-GENERIC-033), the virtual class (R-GENERIC-010, R-GENERIC-027 to R-GENERIC-030), the screens (R-GENERIC-031) and tests
-(R-GENERIC-032), in the packages GN-P2 to GN-P6, GN-2 and GN-3 of
+B's F1 and partly built: the remote's delivery rules by path and its connection test of a file (R-GENERIC-024, R-GENERIC-026), the private
+addresses (R-GENERIC-033) and the platform's part of the virtual class (R-GENERIC-010, R-GENERIC-027 to R-GENERIC-029); not built: the
+virtual class itself (R-GENERIC-030), the screens (R-GENERIC-031) and tests (R-GENERIC-032), in the packages GN-P4b, GN-2 and GN-3 of
 [generic-plan.md](../../projektplan/plans/generic-plan.md); of R-GENERIC-011, the copy and move of items (the management API has no item copy or move operation), while its
 first rule, that a generic repository refuses nothing on format grounds, is R-GENERIC-004's and built; R-GENERIC-012, which waits for a
 second layout and until then has only the value `generic`; R-GENERIC-013, which needs the remote class; and the search by pattern and
@@ -717,7 +717,10 @@ Acceptance criteria:
 ### R-GENERIC-024 · Remote: delivery rules decide by path
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Not built** (package GN-P4, the platform's rule for every format without package names).
+Status: **Partly built**: the platform's rule for every format without package names (GN-P4): the path decision of
+[remote-curation.md](../remote-curation.md) R-CUR-001, the `422` for what names a package, and kit check 23's path variant (`deliveryPaths`
+of [checks_delivery.go](../../../internal/formats/formattest/checks_delivery.go), run on `testformat.Files`). Not built: the integration
+case against a generic remote (GN-1).
 
 A remote has no include and exclude patterns: its delivery rules say what it delivers (remote-curation.md R-CUR-002). The generic format
 has no package names, so its rules are `section` rules whose pattern matches the file's path, folded by the path rule of R-AUTHZ-005 the
@@ -765,8 +768,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-GENERIC-006
 
 Status: **Partly built**: the preset `github` and its well-known repository (GN-1, [generic.go](../../../internal/formats/generic/generic.go),
-`TestR_GENERIC_026_TheGitHubPreset`) and the public-address rule's addition (GN-P6, R-GENERIC-033). Not built: the test's file (GN-P4)
-and the screens (GN-3).
+`TestR_GENERIC_026_TheGitHubPreset`), the public-address rule's addition (GN-P6, R-GENERIC-033) and the test's file (GN-P4,
+`TestR_GENERIC_026_TheUpstreamTestTriesAFileBelowTheURL` of [upstream_path_test.go](../../../test/integration/repository/upstream_path_test.go),
+on a fixture format without package names). Not built: the screens (GN-3).
 
 - **The test** (R-REPO-024's `upstream-test` and `upstream-tests`) asks the URL itself: the format declares no probe resource, and no
   `hint`, since any folder is a valid address. Many file servers answer `403` or `404` to a folder; so the test of a format without

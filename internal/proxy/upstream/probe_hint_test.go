@@ -61,7 +61,7 @@ func TestR_REPO_024_TheFormatReadsTheProbesAnswerForAHint(t *testing.T) {
 	test := func(id int64, format, path string) repository.UpstreamTestResult {
 		r := repo(id, "r"+strconv.FormatInt(id, 10), 1)
 		r.Format = format
-		return f.clients.TestSaved(t.Context(), r, settings(srv.URL+path+"?sig=abc", repository.AuthNone))
+		return f.clients.TestSaved(t.Context(), r, settings(srv.URL+path+"?sig=abc", repository.AuthNone), "")
 	}
 
 	res := test(301, "hintfmt", "/site/")

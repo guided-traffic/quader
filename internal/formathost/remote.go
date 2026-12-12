@@ -376,7 +376,7 @@ func undelivered(rq *formats.Request, p formats.Path, info formats.PathInfo, kin
 	if kind == proxy.Artifact {
 		rk = rules.KindArtifact
 	}
-	return undeliveredFile(rq, serveKeyOf(rq.Host, rq.RepoRef(), p), info, formats.ServeFacts{}, false, rk)
+	return undeliveredFile(rq, p, serveKeyOf(rq.Host, rq.RepoRef(), p), info, formats.ServeFacts{}, false, rk)
 }
 
 // fileUndelivered is step 5a for a file whose name does not carry the version its rules compare (servefacts.Kind.VersionInFacts):
@@ -395,7 +395,7 @@ func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p for
 	if !ok {
 		return nil
 	}
-	return undeliveredFile(rq, key, f.Classify(p), facts, true, rules.KindArtifact)
+	return undeliveredFile(rq, p, key, f.Classify(p), facts, true, rules.KindArtifact)
 }
 
 func principalOf(ctx context.Context) caller.Principal { return caller.PrincipalFrom(ctx) }

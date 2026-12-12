@@ -158,7 +158,7 @@ func (h *Host) rulesRefusal(ctx context.Context, rq *formats.Request, holder for
 		return nil, nil
 	}
 	p := formats.Path{Path: path}
-	return undeliveredFile(held, serveKeyOf(h, holder, p), f.Classify(p), facts, true, rules.KindArtifact), nil
+	return undeliveredFile(held, p, serveKeyOf(h, holder, p), f.Classify(p), facts, true, rules.KindArtifact), nil
 }
 
 // gateDownload builds the signature gate's view of a download: the addressed repository and the holder from the replica's snapshot, and
