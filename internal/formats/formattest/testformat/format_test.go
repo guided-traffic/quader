@@ -167,7 +167,7 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			failsAlone(t, testformat.With(c.defect), testformat.Fixture(), c.check, c.match, c.also...)
+			failsAlone(t, testformat.With(c.defect), sharedFixture(), c.check, c.match, c.also...)
 		})
 	}
 	t.Run("R-ARCH-010 the ambiguous variant is also refused by Register's own check", func(t *testing.T) {
@@ -178,8 +178,9 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 	})
 }
 
-// sharedFixture is testformat.Fixture built once for the tests of checks 19 and 20, which copy it and replace the fields they change, never
-// write through them: its crafted inputs cost most of a second to build under the race detector.
+// sharedFixture is testformat.Fixture built once for the defects and the tests of checks 19 and 20, which copy it and replace the fields
+// they change, never write through them (the kit only reads a fixture, and a crafted input opens a fresh stream each time): its crafted
+// inputs cost a second to build under the race detector, which every one of the defects paid.
 var sharedFixture = sync.OnceValue(testformat.Fixture)
 
 // failsAlone asserts that the format fails check and the checks of also, no other, and that the failures of check say match.
