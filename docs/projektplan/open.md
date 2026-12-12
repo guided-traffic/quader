@@ -13,10 +13,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      no question for the owner): ten packages, 37 builder-days, aligned with L4 (one session bound of 150 GiB, R-STOR-117; a large fill
      staged in the object store, R-STOR-118; the facts block, R-UI-287, all built in L4). OL-1 (the format's frame, a local repository
      that takes Ollama's pushes), OL-P1 to OL-P3 (the bound `/v2/`, the Ollama key and its signed token request, the grants of
-     registry tokens) and OL-3 (the remote of registry.ollama.ai and Hugging Face's Ollama view) landed on 2026-12-12. **In work:** OL-2
-     (serving on a bound host), OL-5 (the screens, setup, guide and the user's Ollama keys) and OL-7 (deletion and restore). Next: OL-4
-     after OL-2, then OL-6 (the longest chain OL-1 → OL-3 → OL-4 → OL-6).
-     OL-4 adds the virtual class to Ollama's write routes (the builder of OL-3, 2026-12-12).
+     registry tokens), OL-3 (the remote of registry.ollama.ai and Hugging Face's Ollama view), OL-2 (pushes and pulls through the
+     bound host), OL-4 (the virtual class) and OL-7 (deletion and restore) landed on 2026-12-12. **In work:** OL-5 (the screens, setup,
+     guide and the user's Ollama keys) and OL-6 (the e2e set, the client image and the leg).
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
@@ -125,6 +124,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
 - **The image guide's sections for Helm read Podman's text** (the builder of OM-4, 2026-12-12; not checked here).
+- **A tensor push's declared length is not read at its start**
+  ([H-3206](../spec/formats/ollama.md#h-3206--a-tensor-pushs-declared-length-is-not-read-at-its-start)): an upload session takes no
+  declared length when it starts, so the bound of R-STOR-117 refuses the first `PATCH` that crosses it and the parts below are sent and
+  staged first. A declared length on `UploadSessions.Start`, a platform package (the builder of OL-2, 2026-12-12).
+- **The 413 of a session's bound names the bound but not the configuration key that raises it**, which R-OLL-010 asks for: one line
+  in the platform's message (the builder of OL-2, 2026-12-12).
+- **The shadowing check of an Ollama remote asks for the tag `latest`**
+  ([H-3214](../spec/formats/ollama.md#h-3214--the-shadowing-check-does-not-see-a-remotes-model-without-latest)): the upstreams
+  list no tags, so a model without `latest` is not seen and a writer of the virtual repository's deploy target may shadow it. A probe
+  of the tag the push names (the builder of OL-4, 2026-12-12).
 - **The upload sessions' error codes are named for OCI** (`CodeOCI*` of `internal/errs/codes.go`) though every format that takes
   sessions answers them; Ollama maps them to its own. One rename to neutral `CodeUpload*` codes (the builder of OL-1, 2026-12-12).
 - **The system repository `scanner-trivy` is described as "Image scanning database"**, `scanner-grype` as "Image scanning database
