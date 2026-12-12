@@ -1,9 +1,14 @@
 package archtest
 
 import (
+	"context"
 	"fmt"
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"go/types"
+	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -40,10 +45,33 @@ func stateExempt(r string) bool {
 
 // LoadTyped loads every package of the module in dir with syntax and type
 // information, for the checks that need real types.
+//
+// The dependencies (the standard library and the modules of go.sum) are type-checked from their sources too, without the bodies
+// of their functions, which no check reads. Their types from export data would have `go list -export` compile every package of
+// the graph, the module's own included, which a test process without a build cache (CI's unit job) pays with minutes of CPU.
 func LoadTyped(dir string) ([]*packages.Package, error) {
+	deps, err := dependencySources(dir)
+	if err != nil {
+		return nil, err
+	}
 	cfg := &packages.Config{
 		Dir:  dir,
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedModule,
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedModule | packages.NeedDeps,
+		ParseFile: func(fset *token.FileSet, filename string, src []byte) (*ast.File, error) {
+			if !underAnyDir(filename, deps) {
+				// The loader's own mode for the packages a check reads.
+				return parser.ParseFile(fset, filename, src, parser.AllErrors|parser.ParseComments)
+			}
+			f, err := parser.ParseFile(fset, filename, src, parser.SkipObjectResolution)
+			if f != nil {
+				for _, d := range f.Decls {
+					if fd, ok := d.(*ast.FuncDecl); ok {
+						fd.Body = nil
+					}
+				}
+			}
+			return f, err
+		},
 	}
 	pkgs, err := packages.Load(cfg, "./...")
 	if err != nil {
@@ -59,6 +87,33 @@ func LoadTyped(dir string) ([]*packages.Package, error) {
 		return nil, fmt.Errorf("loading packages: %s", strings.Join(bad, "; "))
 	}
 	return pkgs, nil
+}
+
+// dependencySources are the trees the dependencies of the module in dir are read from: GOROOT and GOMODCACHE. A file anywhere
+// else keeps its function bodies, so a file of the module is never read without them.
+func dependencySources(dir string) ([]string, error) {
+	cmd := exec.CommandContext(context.Background(), "go", "env", "GOROOT", "GOMODCACHE")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("go env: %w", err)
+	}
+	var dirs []string
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			dirs = append(dirs, filepath.Clean(line))
+		}
+	}
+	return dirs, nil
+}
+
+func underAnyDir(file string, dirs []string) bool {
+	for _, d := range dirs {
+		if strings.HasPrefix(file, d+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }
 
 // CheckPackageState implements R-ARCH-032: no package-level variable of map,

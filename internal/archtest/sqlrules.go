@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // The SQL source rules of R-ARCH-018 and R-ARCH-019. They read every non-test Go
@@ -68,8 +69,11 @@ func statementKeyword(word string) string {
 }
 
 type sqlRule struct {
-	rule   string
-	re     *regexp.Regexp
+	rule string
+	re   *regexp.Regexp
+	// words holds what every match of re contains, one of them at least, in any case, written in lower case: an ASCII text
+	// without any of them is not searched (asciiLower). A rule without words searches every text.
+	words  []string
 	why    string
 	exempt func(rel string) bool
 	// allow, when set, receives the submatches of a match and returns true for a
@@ -83,26 +87,30 @@ func sqlRules() []sqlRule {
 		{
 			rule:   "R-ARCH-018",
 			re:     regexp.MustCompile(`(?is)` + sqlStatementStart + `(?:LISTEN|UNLISTEN|NOTIFY)\s+(?:"[^"]+"|[a-z_][a-z0-9_]*)\s*(?:,\s*'[^']*')?\s*;?\s*\z`),
+			words:  []string{"listen", "notify"},
 			why:    "quader issues no LISTEN or NOTIFY (Q-ARCH-15)",
 			exempt: never,
 		},
 		{
 			rule:   "R-ARCH-018",
 			re:     regexp.MustCompile(`(?i)\bpg_notify\s*\(`),
+			words:  []string{"pg_notify"},
 			why:    "quader issues no pg_notify (Q-ARCH-15)",
 			exempt: never,
 		},
 		{
-			rule: "R-ARCH-018",
-			re:   regexp.MustCompile(`(?is)\b(?:insert\s+into|update|delete\s+from|truncate(?:\s+table)?|merge\s+into)\s+(?:only\s+)?(?:"?public"?\.)?"?(?:cluster_epoch|cluster_change)\b`),
-			why:  "only internal/cluster writes cluster_epoch and cluster_change; its sqlc statements are the one other place, and migrations create the rows",
+			rule:  "R-ARCH-018",
+			re:    regexp.MustCompile(`(?is)\b(?:insert\s+into|update|delete\s+from|truncate(?:\s+table)?|merge\s+into)\s+(?:only\s+)?(?:"?public"?\.)?"?(?:cluster_epoch|cluster_change)\b`),
+			words: []string{"cluster_epoch", "cluster_change"},
+			why:   "only internal/cluster writes cluster_epoch and cluster_change; its sqlc statements are the one other place, and migrations create the rows",
 			exempt: func(rel string) bool {
 				return under(rel, "internal/cluster") || strings.Contains(rel, "/migrations/") || clusterSQLFile(rel)
 			},
 		},
 		{
-			rule: "R-ARCH-019",
-			re:   regexp.MustCompile(`(?s)` + statementKeyword("SET") + `\s+((?i:SESSION\s+|LOCAL\s+))?([a-zA-Z_][a-zA-Z0-9_.]*)\s*(?:=|(?i:\bTO\b))\s*(?:'[^']*'|"[^"]*"|\$\d+|[A-Za-z0-9_.+\-]+)\s*(?:[;,]|\z)`),
+			rule:  "R-ARCH-019",
+			re:    regexp.MustCompile(`(?s)` + statementKeyword("SET") + `\s+((?i:SESSION\s+|LOCAL\s+))?([a-zA-Z_][a-zA-Z0-9_.]*)\s*(?:=|(?i:\bTO\b))\s*(?:'[^']*'|"[^"]*"|\$\d+|[A-Za-z0-9_.+\-]+)\s*(?:[;,]|\z)`),
+			words: []string{"set"},
 			// SET LOCAL is the transaction-scoped form and is fine.
 			allow:  func(sub []string) bool { return strings.HasPrefix(strings.ToUpper(sub[1]), "LOCAL") },
 			why:    "session-level SET never works behind a transaction-mode pooler; use SET LOCAL",
@@ -111,30 +119,35 @@ func sqlRules() []sqlRule {
 		{
 			rule:   "R-ARCH-019",
 			re:     regexp.MustCompile(`(?s)` + statementKeyword("RESET") + `\s+(?:ALL|[a-zA-Z_][a-zA-Z0-9_.]*)\s*;?\s*\z`),
+			words:  []string{"reset"},
 			why:    "session-level RESET never works behind a transaction-mode pooler",
 			exempt: sessionClass,
 		},
 		{
 			rule:   "R-ARCH-019",
 			re:     regexp.MustCompile(`(?i)\bset_config\s*\([^)]*,\s*false\s*\)`),
+			words:  []string{"set_config"},
 			why:    "set_config(..., false) is a session-level SET; use SET LOCAL or set_config(..., true)",
 			exempt: sessionClass,
 		},
 		{
 			rule:   "R-ARCH-019",
 			re:     regexp.MustCompile(`(?i)\bCREATE\s+(?:GLOBAL\s+|LOCAL\s+)?(?:TEMP|TEMPORARY)\b`),
+			words:  []string{"temp"},
 			why:    "temporary tables are session state and never work behind a transaction-mode pooler",
 			exempt: sessionClass,
 		},
 		{
 			rule:   "R-ARCH-019",
 			re:     regexp.MustCompile(`(?i)\bISOLATION\s+LEVEL\s+(?:REPEATABLE\s+READ|SERIALIZABLE|READ\s+UNCOMMITTED)\b`),
+			words:  []string{"isolation"},
 			why:    "transactions run at READ COMMITTED; REPEATABLE READ READ ONLY is allowed only for the backup snapshot and the grant-index build",
 			exempt: isolationExempt,
 		},
 		{
 			rule:   "R-ARCH-019",
 			re:     regexp.MustCompile(`(?i)\bWITH\s+HOLD\b`),
+			words:  []string{"hold"},
 			why:    "WITH HOLD cursors are session state and never work behind a transaction-mode pooler",
 			exempt: sessionClass,
 		},
@@ -153,6 +166,41 @@ var (
 	nameTag = regexp.MustCompile(`(?m)^--\s*name:\s*(\w+)\s+:\w+\s*$`)
 )
 
+// sqlLikeWords holds what every match of sqlLike contains, one of them at least, in any case.
+func sqlLikeWords() []string { return []string{"select", "insert", "update", "delete", "with"} }
+
+// looksLikeSQL is sqlLike.MatchString, without the search where the text holds none of sqlLikeWords.
+func looksLikeSQL(s string) bool {
+	if lower, ascii := asciiLower(s); ascii && !containsAny(lower, sqlLikeWords()) {
+		return false
+	}
+	return sqlLike.MatchString(s)
+}
+
+// asciiLower returns text in lower case and whether it is ASCII. Only an ASCII text may be ruled out by the words a match must
+// contain: under (?i) the long s (U+017F) matches s and the Kelvin sign matches k, which a comparison in lower case misses.
+func asciiLower(text string) (string, bool) {
+	for i := 0; i < len(text); i++ {
+		if text[i] >= utf8.RuneSelf {
+			return "", false
+		}
+	}
+	return strings.ToLower(text), true
+}
+
+// containsAny reports whether lower contains one of words, which are in lower case. No words is no condition.
+func containsAny(lower string, words []string) bool {
+	if len(words) == 0 {
+		return true
+	}
+	for _, w := range words {
+		if strings.Contains(lower, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // commentRE strips SQL comments so a comment that names a forbidden statement is not a statement.
 var commentRE = regexp.MustCompile(`(?s)/\*.*?\*/|--[^\n]*`)
 
@@ -164,11 +212,19 @@ var commentRE = regexp.MustCompile(`(?s)/\*.*?\*/|--[^\n]*`)
 // builders. Each violation names the file, the line where there is one, and the
 // offending text.
 func CheckSQLSources(root string) ([]Violation, error) {
-	var out []Violation
-	rules := sqlRules()
-	var clusterWriters []string
-	var goFiles []string
+	vs, _, err := checkSQLTrees(root, true, false)
+	return vs, err
+}
 
+// CheckSQLSourcesAndCaseFold returns what CheckSQLSources and CheckCaseFold return, from one read of the tree at root: each file
+// is read and parsed once for both rules, and on the module's tree reading and parsing is most of what the two cost.
+func CheckSQLSourcesAndCaseFold(root string) (sql, fold []Violation, err error) {
+	return checkSQLTrees(root, true, true)
+}
+
+// sqlTreeFiles lists what the SQL rules and the case-fold rule read below sqlTrees: every .sql file and every Go file that is not
+// a test, without testdata, directories whose name starts with a dot and sqlSkipped. The paths are relative to root, with slashes.
+func sqlTreeFiles(root string) (sqlFiles, goFiles []string, err error) {
 	for _, tree := range sqlTrees() {
 		base := filepath.Join(root, tree)
 		if _, err := os.Stat(base); os.IsNotExist(err) {
@@ -188,52 +244,91 @@ func CheckSQLSources(root string) ([]Violation, error) {
 			}
 			switch {
 			case strings.HasSuffix(rel, ".sql"):
-				b, err := os.ReadFile(path) //nolint:gosec // G304: walking the module's own source tree
-				if err != nil {
-					return err
-				}
-				text := string(b)
-				out = append(out, scanSQL(rules, rel, 0, commentRE.ReplaceAllString(text, " "))...)
-				if strings.Contains(rel, "/queries/") {
-					clusterWriters = append(clusterWriters, writerNames(text)...)
-				}
+				sqlFiles = append(sqlFiles, rel)
 			case strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go"):
 				goFiles = append(goFiles, rel)
 			}
 			return nil
 		})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	sort.Strings(goFiles)
-	for _, rel := range goFiles {
-		vs, err := scanGo(root, rel, rules)
-		if err != nil {
-			return nil, err
+	return sqlFiles, goFiles, nil
+}
+
+// checkSQLTrees applies the SQL rules (withSQL) and the case-fold rule (withFold) to the tree at root. The .sql files come first:
+// the statements of the query files that write the change log are what a Go file outside internal/cluster must not call.
+func checkSQLTrees(root string, withSQL, withFold bool) (sqlOut, foldOut []Violation, err error) {
+	sqlFiles, goFiles, err := sqlTreeFiles(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	rules := sqlRules()
+	var clusterWriters []string
+	for _, rel := range sqlFiles {
+		fold := withFold && caseFoldReads(rel)
+		if !withSQL && !fold {
+			continue
 		}
-		out = append(out, vs...)
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) //nolint:gosec // G304: walking the module's own source tree
+		if err != nil {
+			return nil, nil, err
+		}
+		text := string(b)
+		stripped := stripSQLComments(text)
+		if withSQL {
+			sqlOut = append(sqlOut, scanSQL(rules, rel, 0, stripped)...)
+			if strings.Contains(rel, "/queries/") {
+				clusterWriters = append(clusterWriters, writerNames(text)...)
+			}
+		}
+		if fold {
+			foldOut = append(foldOut, caseFoldScan(rel, 0, stripped)...)
+		}
 	}
 	sort.Strings(clusterWriters)
 	for _, rel := range goFiles {
-		if under(rel, "internal/cluster") || under(rel, "internal/meta/postgres/q") {
+		fold := withFold && caseFoldReads(rel)
+		if !withSQL && !fold {
 			continue
 		}
-		vs, err := callsOfWriters(root, rel, clusterWriters)
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, filepath.Join(root, filepath.FromSlash(rel)), nil, parser.SkipObjectResolution)
 		if err != nil {
-			return nil, err
+			return nil, nil, fmt.Errorf("parsing %s: %w", rel, err)
 		}
-		out = append(out, vs...)
+		if withSQL {
+			sqlOut = append(sqlOut, scanGo(fset, f, rel, rules)...)
+			if !under(rel, "internal/cluster") && !under(rel, "internal/meta/postgres/q") {
+				sqlOut = append(sqlOut, callsOfWriters(fset, f, rel, clusterWriters)...)
+			}
+		}
+		if fold {
+			foldOut = append(foldOut, caseFoldGo(fset, f, rel)...)
+		}
 	}
-	sortViolations(out)
-	return out, nil
+	sortViolations(sqlOut)
+	sortViolations(foldOut)
+	return sqlOut, foldOut, nil
+}
+
+// stripSQLComments replaces the SQL comments of text with a space. Text without "--" and "/*" has none, as most string literals
+// of the tree have none, and skips the regular expression.
+func stripSQLComments(text string) string {
+	if !strings.Contains(text, "--") && !strings.Contains(text, "/*") {
+		return text
+	}
+	return commentRE.ReplaceAllString(text, " ")
 }
 
 // scanSQL applies the text rules to one piece of SQL.
 func scanSQL(rules []sqlRule, rel string, line int, text string) []Violation {
 	var out []Violation
+	lower, ascii := asciiLower(text)
 	for _, r := range rules {
-		if r.exempt(rel) {
+		if r.exempt(rel) || ascii && !containsAny(lower, r.words) {
 			continue
 		}
 		for _, sub := range r.re.FindAllStringSubmatch(text, -1) {
@@ -270,14 +365,9 @@ func writerNames(file string) []string {
 
 // scanGo checks one Go file: its string literals as SQL, the calls and
 // concatenations that assemble SQL, and the pgx notification API.
-func scanGo(root, rel string, rules []sqlRule) ([]Violation, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, filepath.Join(root, filepath.FromSlash(rel)), nil, parser.SkipObjectResolution)
-	if err != nil {
-		return nil, fmt.Errorf("parsing %s: %w", rel, err)
-	}
+func scanGo(fset *token.FileSet, f *ast.File, rel string, rules []sqlRule) []Violation {
 	if isGenerated(f) && !strings.HasSuffix(rel, ".sql.go") {
-		return nil, nil
+		return nil
 	}
 	var out []Violation
 	trees, files := sqlBuilders()
@@ -298,7 +388,7 @@ func scanGo(root, rel string, rules []sqlRule) ([]Violation, error) {
 			if err != nil {
 				return true
 			}
-			out = append(out, scanSQL(rules, rel, at(n.Pos()), commentRE.ReplaceAllString(s, " "))...)
+			out = append(out, scanSQL(rules, rel, at(n.Pos()), stripSQLComments(s))...)
 		case *ast.CallExpr:
 			if sel, ok := n.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "WaitForNotification" {
 				out = append(out, Violation{
@@ -353,19 +443,14 @@ func scanGo(root, rel string, rules []sqlRule) ([]Violation, error) {
 			return true
 		})
 	}
-	return dedupe(out), nil
+	return dedupe(out)
 }
 
 // callsOfWriters reports a call of a generated function that writes the change log
 // from outside internal/cluster.
-func callsOfWriters(root, rel string, writers []string) ([]Violation, error) {
+func callsOfWriters(fset *token.FileSet, f *ast.File, rel string, writers []string) []Violation {
 	if len(writers) == 0 {
-		return nil, nil
-	}
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, filepath.Join(root, filepath.FromSlash(rel)), nil, parser.SkipObjectResolution)
-	if err != nil {
-		return nil, fmt.Errorf("parsing %s: %w", rel, err)
+		return nil
 	}
 	set := map[string]bool{}
 	for _, w := range writers {
@@ -381,7 +466,7 @@ func callsOfWriters(root, rel string, writers []string) ([]Violation, error) {
 		}
 		return true
 	})
-	return out, nil
+	return out
 }
 
 func dedupe(vs []Violation) []Violation {

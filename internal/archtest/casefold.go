@@ -3,11 +3,7 @@ package archtest
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -47,72 +43,41 @@ var (
 )
 
 // CheckCaseFold applies the rule to the tree at root. Each violation names the file, the line where there is one, and the text.
+// The files are those of the SQL rules (sqlTreeFiles) that caseFoldReads.
 func CheckCaseFold(root string) ([]Violation, error) {
-	var out []Violation
-	add := func(rel string, line int, text string) {
-		out = append(out, caseFoldScan(rel, line, text)...)
+	_, vs, err := checkSQLTrees(root, false, true)
+	return vs, err
+}
+
+// caseFoldReads reports whether the rule reads the file at rel: not the generated statements of internal/meta/postgres/q, and
+// no migration up to caseFoldBaseline.
+func caseFoldReads(rel string) bool {
+	if under(rel, "internal/meta/postgres/q") {
+		return false
 	}
-	for _, tree := range sqlTrees() {
-		base := filepath.Join(root, tree)
-		if _, err := os.Stat(base); os.IsNotExist(err) {
-			continue
-		}
-		err := filepath.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			rel, _ := filepath.Rel(root, path)
-			rel = filepath.ToSlash(rel)
-			if d.IsDir() {
-				if d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".") || sqlSkipped(rel) || rel == "internal/meta/postgres/q" {
-					return fs.SkipDir
-				}
-				return nil
-			}
-			switch {
-			case strings.HasSuffix(rel, ".sql"):
-				if m := migrationNumber.FindStringSubmatch(rel); m != nil {
-					if n, _ := strconv.Atoi(m[1]); n <= caseFoldBaseline {
-						return nil
-					}
-				}
-				b, err := os.ReadFile(path) //nolint:gosec // G304: walking the module's own source tree
-				if err != nil {
-					return err
-				}
-				add(rel, 0, commentRE.ReplaceAllString(string(b), " "))
-			case strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go"):
-				return caseFoldGo(root, rel, add)
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
+	if m := migrationNumber.FindStringSubmatch(rel); m != nil {
+		if n, _ := strconv.Atoi(m[1]); n <= caseFoldBaseline {
+			return false
 		}
 	}
-	sortViolations(out)
-	return out, nil
+	return true
 }
 
 // caseFoldGo reads the string literals of one Go file that look like SQL.
-func caseFoldGo(root, rel string, add func(rel string, line int, text string)) error {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, filepath.Join(root, filepath.FromSlash(rel)), nil, parser.SkipObjectResolution)
-	if err != nil {
-		return fmt.Errorf("parsing %s: %w", rel, err)
-	}
+func caseFoldGo(fset *token.FileSet, f *ast.File, rel string) []Violation {
 	if isGenerated(f) {
 		return nil
 	}
+	var out []Violation
 	ast.Inspect(f, func(n ast.Node) bool {
 		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-			if s, err := strconv.Unquote(lit.Value); err == nil && sqlLike.MatchString(s) {
-				add(rel, fset.Position(lit.Pos()).Line, commentRE.ReplaceAllString(s, " "))
+			if s, err := strconv.Unquote(lit.Value); err == nil && looksLikeSQL(s) {
+				out = append(out, caseFoldScan(rel, fset.Position(lit.Pos()).Line, stripSQLComments(s))...)
 			}
 		}
 		return true
 	})
-	return nil
+	return out
 }
 
 // caseFoldScan returns the violations of one piece of SQL.

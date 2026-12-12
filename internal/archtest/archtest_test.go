@@ -542,6 +542,25 @@ func realGraphOf(t *testing.T) Graph {
 	return realGraph
 }
 
+var (
+	sqlTreeOnce sync.Once
+	sqlTreeSQL  []Violation
+	sqlTreeFold []Violation
+	sqlTreeErr  error
+)
+
+// realSQLAndCaseFold is what the SQL rules and the case-fold rule find in the module's tree, read once for both: the two read the
+// same 30 MB of sources.
+func realSQLAndCaseFold(t *testing.T) (sql, fold []Violation) {
+	t.Helper()
+	root, _, _ := realTree(t)
+	sqlTreeOnce.Do(func() { sqlTreeSQL, sqlTreeFold, sqlTreeErr = CheckSQLSourcesAndCaseFold(root) })
+	if sqlTreeErr != nil {
+		t.Fatal(sqlTreeErr)
+	}
+	return sqlTreeSQL, sqlTreeFold
+}
+
 func TestEndpointConstruction(t *testing.T) {
 	t.Run("R-EP-002 construction outside internal/app is found through aliases, function values, new, literals and type aliases", func(t *testing.T) {
 		dir := fixtureDir(t, "endpoint")
@@ -704,19 +723,11 @@ func TestRealTree(t *testing.T) {
 		wantClean(t, CheckContractAssertions(module, pkgs))
 	})
 	t.Run("R-ARCH-018 no LISTEN or NOTIFY, no change-log write outside internal/cluster, no session-level SQL, no assembled SQL", func(t *testing.T) {
-		root, _, _ := realTree(t)
-		vs, err := CheckSQLSources(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		vs, _ := realSQLAndCaseFold(t)
 		wantClean(t, vs)
 	})
 	t.Run("R-HA-013 case is folded by Quader, not by the database", func(t *testing.T) {
-		root, _, _ := realTree(t)
-		vs, err := CheckCaseFold(root)
-		if err != nil {
-			t.Fatal(err)
-		}
+		_, vs := realSQLAndCaseFold(t)
 		wantClean(t, vs)
 	})
 	t.Run("R-ARCH-032 no package-level map, slice, pointer or sync.Map outside the allowed packages", func(t *testing.T) {

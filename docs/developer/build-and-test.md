@@ -394,7 +394,9 @@ synthetic violation and asserts that the offending edge is named.
 | The documentation site's binary `cmd/quader-docs` links only `docsSiteAllowed`, and no product package imports it | R-ARCH-039 | `CheckDocsSiteImports` ([docsite.go](../../internal/archtest/docsite.go)) |
 | A statement of `internal/meta/postgres/queries` that holds a cursor (`after…`, `cursor…`) compares it, strictly, with exactly the terms of the ORDER BY of its page, in their order and directions; `keysetExempt` names a statement whose keyset the check cannot read (an expanded OR, a CASE order) with its reason, and an exemption that names nothing fails. That the last term is unique is read in review | R-API-010 | `CheckKeysetOrders` ([keyset.go](../../internal/archtest/keyset.go)) |
 
-The checks that need types share one typed load of the tree per test process (`realTyped`), a load of some seconds.
+The checks that need types share one typed load of the tree per test process (`realTyped`). `LoadTyped` type-checks the
+standard library and the modules from their sources without function bodies, so the load compiles nothing; the SQL rules and
+the case-fold rule share one read of the tree (`CheckSQLSourcesAndCaseFold`).
 
 To add a package: give it a layer in `layerTable`. A package under `internal/` without a layer fails the
 test and says so. The trees `internal/archtest`, `internal/tools`, `test`, `tools`, `perf`, `web`,
