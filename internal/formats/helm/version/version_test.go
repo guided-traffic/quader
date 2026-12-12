@@ -1,6 +1,7 @@
 package version
 
 import (
+	"bytes"
 	"errors"
 	"slices"
 	"strings"
@@ -108,5 +109,30 @@ func TestR_HELM_004_SelectChoosesAsHelmInstallDoes(t *testing.T) {
 	v, _ := Parse("v1.30.2-eks.1")
 	if err != nil || !c.Admits(v) {
 		t.Errorf("a kubeVersion constraint does not admit a provider's pre-release: %v", err)
+	}
+}
+
+// TestR_HELM_004_TheSortKeyOrdersAsCompare: the stored sort key's bytewise order is Compare's over pre-releases, numeric and alphanumeric
+// identifiers and lists of two lengths (api-and-ui.md R-API-029); two builds of one version have two keys, and a string that is no
+// version sorts before every version. Unit, strings only.
+func TestR_HELM_004_TheSortKeyOrdersAsCompare(t *testing.T) {
+	asc := []string{
+		"0.9.0", "1.0.0-0", "1.0.0-2", "1.0.0-11", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
+		"1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "v1.0.0", "1.2", "1.2.3+a", "1.10.0", "10.0.0",
+	}
+	for i := range asc {
+		for j := range asc {
+			a, _ := Parse(asc[i])
+			b, _ := Parse(asc[j])
+			if want, got := Compare(a, b), bytes.Compare(SortKey(asc[i]), SortKey(asc[j])); want != got {
+				t.Errorf("%s against %s: the keys compare %d, Compare says %d", asc[i], asc[j], got, want)
+			}
+		}
+	}
+	if bytes.Equal(SortKey("1.2.3+a"), SortKey("1.2.3+b")) {
+		t.Error("two builds of one version have one key")
+	}
+	if bytes.Compare(SortKey("latest"), SortKey("0.0.0-0")) >= 0 {
+		t.Error("a string that is no version does not sort before every version")
 	}
 }

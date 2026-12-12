@@ -5273,7 +5273,7 @@ export const screens: readonly Screen[] = [
   { id: 'setup-oci-bastion', path: `${P}/repositories/images/setup?client=docker&bastion=${seededBastion.name}`, kinds: all, de: true },
   { id: 'setup-oci-remote', path: `${O}/repositories/docker-hub-remote/setup`, kinds: all },
   // Helm's sign-in to the host, its pull and install by oci:// and its push, and its own sections of the guide opened (R-OCI-042).
-  { id: 'setup-oci-helm', path: `${P}/repositories/images/setup?client=helm`, kinds: ['power'], walk: explained, de: true },
+  { id: 'setup-oci-chart', path: `${P}/repositories/images/setup?client=helm`, kinds: ['power'], walk: explained, de: true },
   // The clients of models (R-OCI-050): Model Runner's sign-in to the host, its pull and its push of a GGUF; kit's pull and unpack.
   { id: 'setup-oci-model-runner', path: `${P}/repositories/images/setup?client=docker-model`, kinds: ['power'], de: true },
   { id: 'setup-oci-kit', path: `${P}/repositories/images/setup?client=kit`, kinds: ['power'] },
@@ -5581,7 +5581,7 @@ export const screens: readonly Screen[] = [
   // The provider connections of the values, read-only (R-CI-037, Q-UI-1693).
   { id: 'ci-providers', path: '/ui/admin/ci?tab=providers', kinds: admins, walk: providerConnections, de: true },
   // A user a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
-  { id: 'admin-user-helm', path: '/ui/admin/users/sam', kinds: ['admin'], walk: helmUser, de: true, states: overlays('delete') },
+  { id: 'admin-user-configured', path: '/ui/admin/users/sam', kinds: ['admin'], walk: helmUser, de: true, states: overlays('delete') },
   // A user SCIM provisions (R-UI-024, R-AUTH-039): the note and the read-only fields; disabled by SCIM, Advanced without Enable.
   { id: 'admin-user-scim', path: '/ui/admin/users/sam', kinds: ['admin'], walk: scimUser, de: true },
   { id: 'admin-groups', path: '/ui/admin/groups', kinds: admins, de: true, walk: filtersOpen() },
@@ -5589,18 +5589,18 @@ export const screens: readonly Screen[] = [
   // A group that marks its members external (R-AUTH-044): the switch on; its member's page names it under the box.
   { id: 'admin-group-external', path: `/ui/admin/groups/${externalGroup}`, kinds: admins },
   // A group a binding of the Helm configuration names: the mark at its role, the name and Delete group unavailable (Q-AUTHZ-235, R-UI-270).
-  { id: 'admin-group-helm', path: `/ui/admin/groups/${group}`, kinds: ['admin'], walk: helmGroup, de: true, states: overlays('delete') },
+  { id: 'admin-group-configured', path: `/ui/admin/groups/${group}`, kinds: ['admin'], walk: helmGroup, de: true, states: overlays('delete') },
   { id: 'admin-user-external', path: `/ui/admin/users/${externalUser}`, kinds: admins },
   { id: 'admin-service-accounts', path: '/ui/admin/service-accounts', kinds: admins, walk: searched('release') },
   { id: 'admin-service-account', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: admins, de: true, walk: technicalTokens },
   { id: 'admin-service-account-menu', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: rowMenuOpen },
   // An account a binding of the Helm configuration names: Delete unavailable, the reason tapped (Q-AUTHZ-235, R-UI-270).
-  { id: 'admin-service-account-helm', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: helmServiceAccount, de: true, states: overlays('delete') },
+  { id: 'admin-service-account-configured', path: `/ui/admin/service-accounts/${serviceAccount}`, kinds: ['admin'], walk: helmServiceAccount, de: true, states: overlays('delete') },
   { id: 'admin-permissions', path: '/ui/admin/permissions', kinds: admins, de: true, walk: filtersOpen() },
   { id: 'admin-permission-new', path: '/ui/admin/permissions/new', kinds: admins },
   { id: 'admin-roles', path: '/ui/admin/roles', kinds: admins, de: true, walk: principalSearch(ui('roles.bind-principal', locale), 'sa') },
   // A binding of the Helm configuration: its Unbind unavailable, the reason tapped (R-UI-270, renders/helm-fixed.ts).
-  { id: 'admin-roles-helm', path: '/ui/admin/roles', kinds: admins, walk: helmRoleBinding, de: true, states: overlays('unbind') },
+  { id: 'admin-roles-configured', path: '/ui/admin/roles', kinds: admins, walk: helmRoleBinding, de: true, states: overlays('unbind') },
   { id: 'admin-tokens', path: '/ui/admin/tokens', kinds: admins, de: true, walk: filtersOpen() },
   // The usage and the download limits (R-UI-177 to R-UI-184): the administrator changes, the auditor reads.
   { id: 'admin-usage', path: '/ui/admin/usage', kinds: auditors, de: ['admin'], walk: usageWalk },
@@ -5881,7 +5881,7 @@ export const screens: readonly Screen[] = [
   { id: 'delegate-ci-test', path: '/ui/ci', kinds: ['power'], walk: delegateTester },
   { id: 'admin-ci-issuer-states', path: `/ui/admin/ci/${ciIssuer}`, kinds: ['admin'], walk: issuerStates, states: { ...sections, ...overlays('mapping-menu') } },
   // The issuer as one of the Helm configuration: its mark and Delete issuer unavailable, the reason tapped (R-UI-270, renders/helm-fixed.ts).
-  { id: 'admin-ci-issuer-helm', path: `/ui/admin/ci/${ciIssuer}?tab=settings`, kinds: ['admin'], walk: helmIssuer, de: true, states: overlays('delete') },
+  { id: 'admin-ci-issuer-configured', path: `/ui/admin/ci/${ciIssuer}?tab=settings`, kinds: ['admin'], walk: helmIssuer, de: true, states: overlays('delete') },
   { id: 'admin-ci-test', path: `/ui/admin/ci/${ciIssuer}/test`, kinds: ['admin'] },
   { id: 'admin-ci-mapping', path: editorPaths.systemMapping, kinds: ['admin'] },
   // The CI snippet for Terraform (R-CI-027, formats/terraform.md R-TF-009): the token of the bound host and init.

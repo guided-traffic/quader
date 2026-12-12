@@ -1,0 +1,58 @@
+-- The statements of the Helm data port (internal/formatdata/helm; formats/helm.md R-HELM-006, R-HELM-010, Q-HELM-3): the row of a chart
+-- version an upload writes, the checks of a version and of a name's case under the repository's revision row, a version's removal to the
+-- trash or to its tombstone and its restore, and the revision every commit raises. A digest travels as bytea; the name is as written, its
+-- fold and the version's canonical form are built by the format.
+
+-- name: HelmVersion :many
+-- The row of a chart version, whatever its state: a deleted row is the version's tombstone.
+SELECT display_version, sha256, size, state, uploaded_at
+FROM helm_versions
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
+
+-- name: HelmConfused :many
+-- A live chart whose name is the folded name and is not the name itself.
+SELECT name
+FROM helm_versions
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_folded = sqlc.arg(name_folded)::text AND name <> sqlc.arg(name)::text
+  AND state = 'live'
+ORDER BY name
+LIMIT 1;
+
+-- name: HelmPutVersion :exec
+-- Records a stored version. A row of the version that is a tombstone holds the same digest (the format checked it under the revision
+-- row) and becomes live again with the new upload's facts.
+INSERT INTO helm_versions (repo_id, name, name_folded, version, display_version, sha256, size, chart)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(name_folded)::text, sqlc.arg(version)::text,
+        sqlc.arg(display_version)::text, sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint, sqlc.arg(chart)::jsonb)
+ON CONFLICT (repo_id, name, version) DO UPDATE
+   SET name_folded = EXCLUDED.name_folded, display_version = EXCLUDED.display_version, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL;
+
+-- name: HelmRemoveVersion :execrows
+-- Moves a version's row to the trash or to its tombstone; a row that is a tombstone already stays one.
+UPDATE helm_versions
+   SET state = sqlc.arg(state)::text, removed_at = COALESCE(removed_at, now())
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
+   AND state <> 'deleted';
+
+-- name: HelmRestoreVersion :execrows
+-- Brings a version's row back from the trash.
+UPDATE helm_versions
+   SET state = 'live', removed_at = NULL
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
+   AND state = 'trashed';
+
+-- name: HelmRaiseRevision :one
+-- Raises the repository's index revision, creating its row at 1; the row lock it takes is held until the transaction ends.
+INSERT INTO helm_index_revisions AS r (repo_id)
+VALUES (sqlc.arg(repo_id)::bigint)
+ON CONFLICT (repo_id) DO UPDATE SET revision = r.revision + 1, changed_at = now()
+RETURNING revision, changed_at;
+
+-- name: HelmStoredVersions :many
+-- The live versions of a chart, the newest upload first.
+SELECT version
+FROM helm_versions
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND state = 'live'
+ORDER BY uploaded_at DESC, version
+LIMIT sqlc.arg(max_rows)::bigint;

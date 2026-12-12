@@ -167,6 +167,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   huggingface: false,
   ollama: false,
   pypi: true,
+  // A chart's dependencies are not read for the screens yet (formats/helm.md R-HELM-021).
+  helm: false,
 };
 /** How many dependencies of a version the read asks about; a name past the bound stays text. */
 const MAX_DEPENDENCY_LOOKUPS = 60;
@@ -610,6 +612,7 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
+      case 'helm':
         return [];
       default:
         unnamedFormat(f);
@@ -661,6 +664,7 @@ export class PackageVersionView {
       case 'clamav':
       case 'huggingface':
       case 'ollama':
+      case 'helm':
         return [];
       default:
         unnamedFormat(f);

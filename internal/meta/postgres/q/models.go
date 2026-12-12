@@ -1054,6 +1054,26 @@ type GroupMembership struct {
 	AddedAt  pgtype.Timestamptz
 }
 
+type HelmIndexRevision struct {
+	RepoID    int64
+	Revision  int64
+	ChangedAt pgtype.Timestamptz
+}
+
+type HelmVersion struct {
+	RepoID         int64
+	Name           string
+	NameFolded     string
+	Version        string
+	DisplayVersion string
+	Sha256         []byte
+	Size           int64
+	Chart          json.RawMessage
+	UploadedAt     pgtype.Timestamptz
+	State          string
+	RemovedAt      pgtype.Timestamptz
+}
+
 type Item struct {
 	ID             int64
 	RepoID         int64

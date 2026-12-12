@@ -1,0 +1,418 @@
+package helm
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"path"
+	"strconv"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
+	"github.com/guided-traffic/quader/internal/formats/helm/chart"
+	"github.com/guided-traffic/quader/internal/formats/helm/names"
+	"github.com/guided-traffic/quader/internal/formats/helm/rows"
+	"github.com/guided-traffic/quader/internal/formats/helm/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// The bounds of an upload's form (R-HELM-009): the bytes before its first part, and every part besides the archive together, read past.
+const (
+	maxPreamble  = 64 << 10
+	maxFormBytes = 1 << 20
+)
+
+// The fields of ChartMuseum's form (R-HELM-009): the archive, and its provenance file, which this build does not take yet.
+const (
+	fieldChart = "chart"
+	fieldProv  = "prov"
+)
+
+// mediaArchive is the media type of a stored archive (R-HELM-008).
+const mediaArchive = "application/gzip"
+
+// saved is the answer of a stored upload, ChartMuseum's, which the push plugin reads as success with the status 201.
+const saved = `{"saved":true}`
+
+// incoming is a chart archive read and checked, ready to be decided and committed.
+type incoming struct {
+	meta *chart.Metadata
+	ver  version.Version
+	sp   formats.Spooled
+	// facts is the JSON of meta, kept with the version (R-HELM-005).
+	facts []byte
+}
+
+func (in *incoming) name() string    { return in.meta.Name }
+func (in *incoming) version() string { return in.ver.Canonical() }
+func (in *incoming) display() string { return in.meta.Version }
+func (in *incoming) path() string    { return ArchivePath(in.meta.Name, in.meta.Version) }
+
+// handleUpload is POST <repo>api/charts (R-HELM-009): the push plugin's multipart form with the archive in the field chart, or the
+// archive as the whole body (`curl --data-binary`). The archive is streamed into the spool, read and checked outside any transaction,
+// then decided and committed as every upload of the format is (publish). `?force` changes nothing (R-HELM-010). The answer of a stored
+// version is 201 with ChartMuseum's `{"saved": true}`.
+func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	sp, filename, err := readUpload(ctx, rq)
+	if err != nil {
+		return err
+	}
+	in, err := f.read(ctx, sp, filename)
+	if err != nil {
+		return err
+	}
+	if _, err := f.publish(ctx, rq, in); err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("Content-Length", strconv.Itoa(len(saved)))
+	w.WriteHeader(http.StatusCreated)
+	_, _ = io.WriteString(w, saved)
+	return nil
+}
+
+var _ formats.RawDeployer = (*Format)(nil)
+
+// RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<helm repository>/charts/<name>/<name>-<version>.tgz is the format's
+// upload (R-HELM-011). The archive is read and checked as an upload's; its file name is the last segment of the path, and the path
+// must be the version's canonical one: any other answers 400 naming the path the archive belongs at.
+func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
+	if rq.Path.Folder {
+		return formats.Deployed{}, invalidChart("A Helm repository takes a chart archive through /files/ at charts/<name>/<name>-<version>.tgz, not a folder.")
+	}
+	sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{Expect: declared, MediaType: mediaArchive, Length: rq.ContentLength})
+	if err != nil {
+		return formats.Deployed{}, ioError(err)
+	}
+	in, err := f.read(ctx, sp, path.Base(rq.Path.Path))
+	if err != nil {
+		return formats.Deployed{}, err
+	}
+	if rq.Path.Path != in.path() {
+		return formats.Deployed{}, invalidChart("The archive of " + in.name() + " " + in.display() + " belongs at " + in.path() + "; deploy it there.")
+	}
+	created, err := f.publish(ctx, rq, in)
+	if err != nil {
+		return formats.Deployed{}, err
+	}
+	return formats.Deployed{Path: in.path(), Created: created}, nil
+}
+
+var _ formats.ScreenPublisher = (*Format)(nil)
+
+// ScreenPublish names where an upload on the screen sends an archive (R-HELM-011): relative to the repository's /files/ address, because
+// the format is a [formats.RawDeployer]; the screen appends the archive's canonical path, and the deploy runs every check of the upload.
+// Helm has no symbol package.
+func (f *Format) ScreenPublish() (pkg, symbols string) { return "", "" }
+
+// readUpload spools the archive of an upload: the part chart of a multipart form, or the whole body. filename is the part's file name,
+// "" for a body or a part without one.
+func readUpload(ctx context.Context, rq *formats.Request) (formats.Spooled, string, error) {
+	mt, params, err := mime.ParseMediaType(rq.Header.Get("Content-Type"))
+	if err != nil || mt != "multipart/form-data" {
+		sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{MediaType: mediaArchive, Length: rq.ContentLength})
+		if err != nil {
+			return nil, "", ioError(err)
+		}
+		return sp, "", nil
+	}
+	if params["boundary"] == "" {
+		return nil, "", malformed("A multipart/form-data upload names its boundary, as the push plugin and curl -F send it.")
+	}
+	pre := &limited{r: rq.Body, left: maxPreamble}
+	mr := multipart.NewReader(pre, params["boundary"])
+	var sp formats.Spooled
+	var filename string
+	rest := int64(maxFormBytes)
+	for {
+		part, err := mr.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, "", readError(ctx, err)
+		}
+		// The part's own reads go through the parser, whose buffer has read ahead of the limit already; the limit applies to the
+		// preamble alone.
+		pre.left = -1
+		switch part.FormName() {
+		case fieldChart:
+			if sp != nil {
+				_ = part.Close()
+				return nil, "", malformed("The upload holds two parts chart; it uploads one archive.")
+			}
+			sp, err = rq.Host.Ingest().Spool(ctx, rq, part, formats.IngestOptions{MediaType: mediaArchive, Length: -1})
+			filename = part.FileName()
+		case fieldProv:
+			err = later("An upload of a provenance file")
+		default:
+			var n int64
+			n, err = io.Copy(io.Discard, io.LimitReader(part, rest+1))
+			if rest -= n; err == nil && rest < 0 {
+				err = errs.E(errs.TooLarge, errs.CodeTooLarge, "The parts of the upload besides its archive are larger than 1 MiB.")
+			}
+		}
+		_ = part.Close()
+		if err != nil {
+			return nil, "", ioError(err)
+		}
+	}
+	if sp == nil {
+		return nil, "", malformed("The upload holds no part chart with the archive.")
+	}
+	return sp, filename, nil
+}
+
+// read reads the archive's Chart.yaml within the format's bounds (R-HELM-005): a chart Helm's index lists, named as its file is.
+func (f *Format) read(ctx context.Context, sp formats.Spooled, filename string) (*incoming, error) {
+	lim := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
+	m, err := readChart(ctx, sp, filename, lim)
+	if err != nil {
+		return nil, ioError(err)
+	}
+	v, err := parseVersion(m.Version)
+	if err != nil {
+		return nil, err
+	}
+	facts, err := json.Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	return &incoming{meta: m, ver: v, sp: sp, facts: facts}, nil
+}
+
+// opener is what readChart reads: a spool.
+type opener interface {
+	Open() (io.ReadCloser, error)
+}
+
+// readChart reads the Chart.yaml and the requirements.yaml at the root of the archive in src through the reader of chart archives and
+// validates them as Helm does (R-HELM-005); a filename other than "" must be the archive name its Chart.yaml gives. Every refusal of the
+// archive is 400 invalid_chart naming the file and the field.
+func readChart(ctx context.Context, src opener, filename string, lim untrusted.Limits) (*chart.Metadata, error) {
+	if lim.Deadline > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, lim.Deadline)
+		defer cancel()
+	}
+	r, err := src.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	files := chartarchive.Read(ctx, r, chartarchive.ChartYAML|chartarchive.Requirements)
+	if files.Err != nil {
+		if cerr := ctx.Err(); cerr != nil {
+			return nil, cerr
+		}
+		return nil, invalidChart("The archive is no chart archive Quader reads: " + files.Err.Error() + ".")
+	}
+	if files.ChartYAML == nil {
+		return nil, invalidChart("The archive holds no Chart.yaml in its chart's directory; helm package writes one.")
+	}
+	m, err := chart.Load(files.ChartYAML, files.RequirementsYAML)
+	if err == nil && filename != "" {
+		err = m.CheckFileName(filename)
+	}
+	if err != nil {
+		return nil, invalidChart("The chart is refused: " + err.Error() + ".")
+	}
+	return m, nil
+}
+
+// parseVersion reads a version Chart.yaml's validation accepted.
+func parseVersion(s string) (version.Version, error) {
+	v, err := version.Parse(s)
+	if err != nil {
+		return version.Version{}, invalidChart("The chart is refused: Chart.yaml: version: " + err.Error() + ".")
+	}
+	return v, nil
+}
+
+// publish decides and commits a checked archive (R-HELM-009, R-HELM-010): deploy on the chart and on the archive's path, the ownership of
+// the chart, the version once (its live row, a trashed one, a tombstone of other bytes), a name that differs from a held chart's only by
+// case, the shadowing check of the chart's first version, and the commit. What makes the commit safe runs again in OnCommit under the
+// repository's revision row. created is false for nothing: a version is published once.
+func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming) (created bool, err error) {
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return false, err
+	}
+	target := formats.Target{Package: in.name(), Version: in.version(), Path: in.path(), Actions: []formats.Action{formats.ActionDeploy}}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return false, err
+	}
+	repo := rq.RepoRef()
+	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.name())
+	if err != nil {
+		return false, err
+	}
+	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
+		return false, err
+	}
+	if err := admissible(ctx, st, nil, repo.ID, in); err != nil {
+		return false, err
+	}
+	shadow, skipped, err := shadowCheck(ctx, rq, in.name(), len(live))
+	if err != nil {
+		return false, err
+	}
+	up := &upload{in: in, shadowing: shadow, shadowSkipped: skipped, repoKey: rq.Repo.Name.String()}
+	c := formats.Commit{
+		Path: formats.Path{Path: in.path()}, MediaType: mediaArchive, Payload: up,
+		Inspection: &formats.Inspection{Package: in.name(), Version: in.version(), Properties: properties(in.meta)},
+	}
+	if _, err := rq.Host.Ingest().Commit(ctx, rq, in.sp, c); err != nil {
+		return false, commitError(ctx, st, repo.ID, in, err)
+	}
+	return true, nil
+}
+
+// admissible applies the rules of R-HELM-010 and Q-HELM-3 to a version before it is stored: a version the repository never took passes,
+// and so does a tombstone of the same bytes; a live version, one in the trash and a tombstone of other bytes are 409; so is a name that
+// differs from a live chart's only by case.
+func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, in *incoming) error {
+	row, found, err := st.Version(ctx, tx, repoID, in.name(), in.version())
+	if err != nil {
+		return err
+	}
+	if found {
+		if err := versionTaken(in, row); err != nil {
+			return err
+		}
+	}
+	held, found, err := st.Confused(ctx, tx, repoID, in.name(), names.Fold(in.name()))
+	switch {
+	case err != nil:
+		return err
+	case found:
+		return errs.E(errs.Conflict, errs.CodeHelmNameConfused,
+			"The repository holds the chart "+held+", whose name differs from "+in.name()+" only by case; a chart's name is its identity, case and all. Publish it as "+held+".")
+	}
+	return nil
+}
+
+// versionTaken is the answer of a version the repository took before.
+func versionTaken(in *incoming, row rows.Version) error {
+	switch row.State {
+	case rows.StateLive:
+		return errs.E(errs.Conflict, errs.CodeHelmVersionExists,
+			in.name()+" "+row.Display+" is published; a published chart version is never replaced. Publish a new version.")
+	case rows.StateTrashed:
+		return errs.E(errs.Conflict, errs.CodeHelmVersionExists,
+			in.name()+" "+row.Display+" is in the trash; restore it, or publish a new version.")
+	}
+	if !bytes.Equal(row.SHA256[:], in.sp.Digests().SHA256) {
+		return errs.E(errs.Conflict, errs.CodeHelmVersionExists,
+			in.name()+" "+row.Display+" was published with other bytes and deleted; a deleted chart version comes back with its own archive only. Publish a new version.")
+	}
+	return nil
+}
+
+// commitError decides what a failed commit means: a version another upload took meanwhile is the rule of R-HELM-010, not the 403 the
+// item store gives a path that holds other content.
+func commitError(ctx context.Context, st Store, repoID int64, in *incoming, err error) error {
+	e, ok := errs.As(err)
+	if !ok || e.Kind != errs.Forbidden || e.Code != errs.CodeForbidden {
+		return err
+	}
+	if terr := admissible(ctx, st, nil, repoID, in); terr != nil {
+		return terr
+	}
+	return err
+}
+
+// shadowCheck is the shadowing check of a chart's first version (R-REPO-048). It runs with no transaction open. skipped says that the
+// repository held a live version, so nothing was asked: the commit must not find the upload to be the first one then.
+func shadowCheck(ctx context.Context, rq *formats.Request, name string, live int) (found shadowing, skipped bool, err error) {
+	if live > 0 {
+		return shadowing{}, true, nil
+	}
+	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, name)
+	if err != nil {
+		return shadowing{}, false, err
+	}
+	if !out.Proceed {
+		if out.Refusal != nil {
+			return shadowing{}, false, out.Refusal
+		}
+		return shadowing{}, false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+			"Whether the chart is served by a remote repository could not be determined; try again.", errs.WithRetryAfter(out.RetryAfter))
+	}
+	s := shadowing{undetermined: out.Undetermined}
+	for _, x := range out.Shadowed {
+		s.shadowed = append(s.shadowed, rows.ShadowPair{Virtual: x.Virtual, Remote: x.Remote})
+	}
+	return s, false, nil
+}
+
+// shadowing is what the shadowing check found of a first version, for the audit events of the commit.
+type shadowing struct {
+	undetermined bool
+	shadowed     []rows.ShadowPair
+}
+
+// properties are the read-only properties of an archive (R-HELM-005): the chart's name, its version as written and its app version, so
+// the property search and the package search find it.
+func properties(m *chart.Metadata) map[string]string {
+	p := map[string]string{"helm.name": m.Name, "helm.version": m.Version}
+	if m.AppVersion != "" {
+		p["helm.appVersion"] = m.AppVersion
+	}
+	return p
+}
+
+func invalidChart(detail string) error { return errs.E(errs.Invalid, errs.CodeInvalidChart, detail) }
+
+func malformed(detail string) error { return errs.E(errs.Invalid, errs.CodeInvalid, detail) }
+
+// readError classifies a failed read of the form: a cancelled request is a failure to retry, anything else a malformed body.
+func readError(ctx context.Context, err error) error {
+	if cerr := ctx.Err(); cerr != nil {
+		return ioError(cerr)
+	}
+	return malformed("The multipart body of the upload is malformed: " + err.Error() + ".")
+}
+
+// ioError classifies what a read or a pass over the body returned that is not a refusal of the archive: a cancelled or expired request
+// is a failure to retry.
+func ioError(err error) error {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the upload was complete.",
+			errs.WithCause(err), errs.WithRetryAfter(time.Second))
+	}
+	return err
+}
+
+// limited fails a read once left bytes were consumed; a negative left lifts the limit.
+type limited struct {
+	r    io.Reader
+	left int64
+}
+
+func (l *limited) Read(p []byte) (int, error) {
+	if l.left >= 0 {
+		if l.left == 0 {
+			return 0, errors.New("the multipart preamble is too long")
+		}
+		if int64(len(p)) > l.left {
+			p = p[:l.left]
+		}
+	}
+	n, err := l.r.Read(p)
+	if l.left >= 0 {
+		l.left -= int64(n)
+	}
+	return n, err
+}
+
+func quote(s string) string { return strconv.Quote(s) }

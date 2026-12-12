@@ -1,7 +1,7 @@
 # Helm chart repositories
 
-Status: specified on 2026-12-12 for block B's F3; HELM-1's leaves are built (names, versions, `Chart.yaml`, the index writer), the format
-is not registered yet. Every requirement names the package of
+Status: specified on 2026-12-12 for block B's F3; HELM-1's leaves are built (names, versions, `Chart.yaml`, the index writer), and the
+format with the class local and its upload (HELM-2), which serves a chart's archive but not yet the index. Every requirement names the package of
 [helm-plan.md](../../projektplan/plans/helm-plan.md) that builds it (`HELM-<n>` the format's, `HELM-P<n>` the platform's). Facts marked
 [V] were read in the code at `738ca2454` (2026-12-12).
 
@@ -71,7 +71,12 @@ workstation, or one request to an upstream named, on 2026-12-12; [V-doc] read in
 ### R-HELM-001 · The Helm format and its descriptor
 Priority: **P1** · Covers: PKG-HELM-001
 
-Status: **Not built** (packages HELM-2 to HELM-7).
+Status: **Partly built** (HELM-2: [format.go](../../../internal/formats/helm/format.go) registers the format after `pypi` with the class
+`local` and the rows `name`, `protocolBasePath`, `patternSubject`, `packageNames`, `noPackageDocument`, `pinsAndClaims`,
+`ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion's error shape and `DataPort`; `ItemsRestorer`, `RawDeployer` and
+`ScreenPublisher`; `helm` among `FormatName` and `LocalFormatName` of the API; unit `TestR_API_079_…`'s row and the kit
+`TestR_HELM_001_Conformance`; the classes remote and virtual with their rows HELM-4 to HELM-6, `clients` HELM-8, `RemovalLocker`,
+`Deprecator`, `VersionLiner` and `DependencyRanges` HELM-3 and HELM-7).
 
 The format `helm` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `pypi`) with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -123,7 +128,10 @@ Acceptance criteria:
 ### R-HELM-002 · The repository URL, the index and the archives
 Priority: **P1** · Covers: PKG-HELM-003
 
-Status: **Not built** (packages HELM-2, HELM-3).
+Status: **Partly built** (HELM-2: [routes.go](../../../internal/formats/helm/routes.go) declares the six routes; the upload, an archive of
+a local repository (R-HELM-008), the error shape with the Basic challenge, `404` and `405`; integration
+`TestR_HELM_009_TheChartRepositoryAPI`; `index.yaml`, a provenance file, `api/prov` and the removal answer `501` in the error shape until
+HELM-3).
 
 The routes below `/api/helm/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
 
@@ -153,7 +161,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-HELM-010
 
 Status: **Partly built** (HELM-1: `Check`, `Fold` and `Confused` of [names/names.go](../../../internal/formats/helm/names/names.go); unit
-`TestR_HELM_003_*`; the refusals of an upload, `400` and `409`, the rest HELM-2/HELM-3).
+`TestR_HELM_003_*`; HELM-2: an upload's `400` for a name Helm refuses and `409` for a name that differs from a held chart's only by case,
+unit `TestR_HELM_010_AVersionIsPublishedOnce`; the delivery rules HELM-5).
 
 - A name is what `helm create` accepts: `^[a-zA-Z0-9._-]+$`, 1 to 250 characters, neither `.` nor `..` ([V-doc] `chartName` and
   `maxChartNameLength` of `chartutil/create.go`). It is a path segment as it stands.
@@ -170,8 +179,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-HELM-010
 
 Status: **Partly built** (HELM-1: `Parse`, `Canonical`, `Compare`, `Order`, `ParseConstraint` and `Select` of
-[version/version.go](../../../internal/formats/helm/version/version.go); unit `TestR_HELM_004_*`; the `409` of a second canonical form,
-the rest HELM-2/HELM-3).
+[version/version.go](../../../internal/formats/helm/version/version.go); unit `TestR_HELM_004_*`; HELM-2: `SortKey`, the version row keyed by
+the canonical form and the `409` of a second spelling, unit `TestR_HELM_004_TheSortKeyOrdersAsCompare` and
+`TestR_HELM_010_AVersionIsPublishedOnce`; the index's order HELM-3).
 
 - **Read by Helm's library.** A version is what `semver.NewVersion` of [Masterminds/semver](https://github.com/Masterminds/semver) v3
   accepts, as Helm's validation and `helm repo index` read it: SemVer 2, a leading `v`, and a missing minor or patch (`v1.22.0-beta.0`,
@@ -193,8 +203,10 @@ Priority: **P1** · Covers: PKG-HELM-009, PKG-HELM-010
 
 Status: **Partly built** (HELM-1, HELM-P2: the read of `Chart.yaml` and `requirements.yaml`, `Load`, `Parse` and `CheckFileName` of
 [chart/](../../../internal/formats/helm/chart/chart.go), the archive's reader `Read` of
-[chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go); unit `TestR_HELM_005_*` of both; the refusal of an upload and
-what is kept, the rest HELM-2/HELM-3).
+[chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go); unit `TestR_HELM_005_*` of both; HELM-2: the refusal of an
+upload and what is kept, the facts of `Chart.yaml` with its dependencies and annotations as JSON in the version's attributes and in
+`helm_versions.chart` ([upload.go](../../../internal/formats/helm/upload.go)), unit `TestR_HELM_009_*`; the image list read out of its
+annotation HELM-7).
 
 - **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is read
   through the reader of chart archives the format `oci` shares (`internal/formats/chartarchive` [V]): at most 10,000 entries, 256 MiB
@@ -229,8 +241,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-006, PKG-HELM-007, PKG-HELM-008
 
 Status: **Partly built** (HELM-1: the model and the streaming writer, `Writer`, `Write`, `Sort` and `ArchiveURL` of
-[index/](../../../internal/formats/helm/index/index.go); unit `TestR_HELM_006_*`; the rendering from rows, the revision, the filter and the
-headers, the rest HELM-2/HELM-3).
+[index/](../../../internal/formats/helm/index/index.go); unit `TestR_HELM_006_*`; HELM-2: the repository's revision
+`helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go)); the
+rendering from rows, the filter and the headers HELM-3).
 
 - **Computed, never stored** (Q-HELM-5): `index.yaml` is rendered from the live version rows of the repository at the request, as
   R-ARCH-012 asks of package metadata. After a publish or a delete has returned, the next request on any replica sees it. There is no
@@ -302,7 +315,9 @@ Acceptance criteria: R-HELM-006's unit and integration cases; the e2e set instal
 ### R-HELM-008 · An archive and its provenance file
 Priority: **P1** · Covers: PKG-HELM-003
 
-Status: **Not built** (package HELM-3).
+Status: **Partly built** (HELM-2: an archive of a local repository with its headers, `Range` and conditional requests, the kit's content
+cases and integration `TestR_HELM_009_TheChartRepositoryAPI`, built ahead of HELM-3 because the kit's checks 21 and 25 judge a read the
+format serves; the provenance file HELM-3).
 
 - An archive is served with `Content-Type: application/gzip`, `Content-Length`, a strong `ETag` and `Cache-Control: private,
   max-age=31536000, immutable`; `Range` and conditional requests as every stored file (R-STOR-015).
@@ -319,7 +334,9 @@ Acceptance criteria:
 ### R-HELM-009 · Upload through the chart repository API
 Priority: **P1** · Covers: PKG-HELM-004
 
-Status: **Not built** (package HELM-2).
+Status: **Partly built** (HELM-2: `POST api/charts` with the form and the raw body, the checks and the answers of
+[upload.go](../../../internal/formats/helm/upload.go); unit `TestR_HELM_009_*`, integration `TestR_HELM_009_TheChartRepositoryAPI`; the
+field `prov` and `POST api/prov`, which answer `501` until then, HELM-3 with R-HELM-023).
 
 Helm has no command that uploads to a chart repository: `helm push` speaks only OCI. CI pipelines upload with the push plugin `helm
 cm-push` or with `curl`, both against ChartMuseum's API, which Quader serves for this (Q-HELM-9):
@@ -342,7 +359,9 @@ Acceptance criteria:
 ### R-HELM-010 · A version is published once
 Priority: **P1** · Covers: PKG-HELM-009
 
-Status: **Not built** (package HELM-2).
+Status: **Partly built** (HELM-2: a version once, in the trash and after a delete by its tombstone in `helm_versions`, checked before the
+commit and again in `OnCommit` behind the repository's revision row ([hooks.go](../../../internal/formats/helm/hooks.go)); unit and
+integration `TestR_HELM_010_AVersionIsPublishedOnce`; a provenance file once HELM-3).
 
 - A chart version (its canonical form, R-HELM-004) is published once (Q-HELM-10). A second upload answers `409` `{"error": "<name>
   <version> is published; a published chart version is never replaced"}`, with or without `?force`, for every caller, the holder of
@@ -361,7 +380,9 @@ Acceptance criteria:
 ### R-HELM-011 · Deploy through `/files/` and through the screen
 Priority: **P1** · Covers: PKG-HELM-004
 
-Status: **Not built** (packages HELM-2, HELM-8).
+Status: **Partly built** (HELM-2: `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/helm/upload.go); unit
+`TestR_HELM_011_ADeployThroughFilesIsTheUpload`, integration `TestR_HELM_010_AVersionIsPublishedOnce`; a `PUT` of a `.prov` HELM-3, the
+screen's upload HELM-8).
 
 - `PUT /files/<p>/<r>/charts/<name>/<archive>` (`RawDeployer`, R-STOR-007) runs the checks of R-HELM-009; a `PUT` of `<archive>.prov`
   beside a held archive runs R-HELM-023's. A `PUT` to any other path answers `400` with the path the archive belongs at.

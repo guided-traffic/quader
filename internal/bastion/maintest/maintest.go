@@ -352,7 +352,9 @@ func Formats() iface.HandshakeFormats {
 	ollama.BoundPrefixes = []string{"/v2/"}
 	pypi := plain("pypi")
 	pypi.ErrorShape = iface.ErrorShapeText
-	return iface.HandshakeFormats{ansible, clamav, plain("deb"), hf, npm, nuget, oci, ollama, pypi, terraform}
+	helm := plain("helm")
+	helm.ErrorShape = iface.ErrorShapeNPM
+	return iface.HandshakeFormats{ansible, clamav, plain("deb"), helm, hf, npm, nuget, oci, ollama, pypi, terraform}
 }
 
 // SetDelay makes every request wait before it is answered.

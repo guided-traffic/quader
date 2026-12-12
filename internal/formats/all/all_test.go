@@ -26,6 +26,8 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		"ollama": formats.FetchDocument,
 		// Any wheel or sdist: each is the whole version for its platform; the pages and a wheel's .metadata are none (R-PYPI-008).
 		"pypi": formats.FetchAnyFile,
+		// The chart archive; its provenance file and the index are none (formats/helm.md R-HELM-001).
+		"helm": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -72,6 +74,7 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"ollama": {"GET ollama.manifest.get.tag", "HEAD ollama.manifest.get.tag"},
 		// A HEAD of a distribution file names its version; a page and a .metadata are none (formats/pypi.md Q-PYPI-15).
 		"pypi": {"HEAD pypi.file.get"},
+		"helm": nil, // no class remote yet; the probe is HELM-5's (formats/helm.md R-HELM-014)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -156,6 +159,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"huggingface": formats.DownloadUnitVersion, // the files of one commit one caller fetches (R-HF-002)
 		"ollama":      formats.DownloadUnitImage,   // a tag pulled with its manifest, its config and its layers (R-OLL-016)
 		"pypi":        formats.DownloadUnitVersion, // the files of one version one caller fetches (R-PYPI-014)
+		// No class remote yet; R-OPS-049's row comes with the remote (formats/helm.md R-HELM-014).
+		"helm": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -191,6 +196,8 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"ollama": nil,
 		// No client's check of a download was read for this declaration; the pages that name each file's SHA-256 are not built yet.
 		"pypi": nil,
+		// Helm checks an archive against the index's digest, but the index is not served yet (formats/helm.md R-HELM-006).
+		"helm": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

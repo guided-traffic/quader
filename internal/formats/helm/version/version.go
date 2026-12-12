@@ -5,16 +5,19 @@
 //	"1.2.3+a"      Parse ─▶ Canonical "1.2.3+a": build metadata keeps two builds apart (Q-HELM-4)
 //	"1.0.0.0"      Parse ─▶ ErrInvalid, as Helm's validation refuses it
 //
-// It is a leaf: it imports the standard library and the version library only.
+// It imports the standard library, the version library and the encoding of a stored sort key only.
 package version
 
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Masterminds/semver/v3"
+
+	"github.com/guided-traffic/quader/internal/formats/versionkey"
 )
 
 // MaxLength is the longest version in bytes (R-HELM-004).
@@ -89,6 +92,45 @@ func Order(a Version, aUploaded time.Time, b Version, bUploaded time.Time) int {
 		return c
 	}
 	return strings.Compare(a.Original(), b.Original())
+}
+
+// The tags of the sort key's pre-release: inside a pre-release a numeric identifier sorts before an alphanumeric one (numTag < alphaTag)
+// and the end of the list before any identifier (endTag), so a shorter list precedes a longer one it is the prefix of; a pre-release
+// sorts before the release of its core (preMark < releaseMark).
+const (
+	endTag      = 0x00
+	preMark     = 0x01
+	releaseMark = 0x02
+	numTag      = 0x02
+	alphaTag    = 0x03
+)
+
+// SortKey is the stored sort key of a version (api-and-ui.md R-API-029, Q-API-429): its bytewise order is Compare's, build metadata
+// left out of the encoding as Compare leaves it out, and the string itself at the end, so that two builds of one version have two keys.
+// A string that is no version is versionkey.NotVersion and its bytes. An identifier is numeric as the library reads it: digits that
+// fit 64 bits.
+func SortKey(s string) []byte {
+	v, err := Parse(s)
+	if err != nil {
+		return versionkey.Of(nil, false, s)
+	}
+	k := make([]byte, 0, 32)
+	for _, n := range []uint64{v.v.Major(), v.v.Minor(), v.v.Patch()} {
+		k = versionkey.Number(k, strconv.FormatUint(n, 10))
+	}
+	pre := v.v.Prerelease()
+	if pre == "" {
+		return versionkey.Of(append(k, releaseMark), true, s)
+	}
+	k = append(k, preMark)
+	for _, id := range strings.Split(pre, ".") {
+		if _, err := strconv.ParseUint(id, 10, 64); err == nil {
+			k = versionkey.Number(append(k, numTag), id)
+			continue
+		}
+		k = versionkey.Text(append(k, alphaTag), id)
+	}
+	return versionkey.Of(append(k, endTag), true, s)
 }
 
 // Constraint is a version constraint as Helm reads `--version`, a dependency's `version` and `kubeVersion`.

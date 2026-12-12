@@ -19,6 +19,7 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 		"npm": 507, "nuget": 507, "ansible": 507, "deb": 507, "generic": 507, "clamav": 507, "terraform": 507, "huggingface": 507,
 		"oci": http.StatusRequestEntityTooLarge, "ollama": http.StatusRequestEntityTooLarge,
 		"pypi": 507, // Twine and uv print the answer's line (formats/pypi.md Q-PYPI-19)
+		"helm": 507, // the push plugin prints the answer's {"error": …} (formats/helm.md Q-HELM-22)
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

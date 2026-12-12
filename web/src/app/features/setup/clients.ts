@@ -72,6 +72,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'uv', label: 'uv', tab: 'uv' },
     { id: 'poetry', label: 'Poetry', tab: 'Poetry' },
   ],
+  // The server names no client of Helm yet: helm and its push plugin come with their setup (formats/helm.md R-HELM-019, R-HELM-020).
+  helm: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

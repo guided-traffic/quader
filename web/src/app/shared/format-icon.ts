@@ -48,6 +48,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `huggingface` | custom, pending | no permission recorded for Hugging Face's logo |
  * | `ollama` | custom, pending | no permission recorded for Ollama's logo |
  * | `pypi` | custom, pending | no permission recorded for the Python Software Foundation's logos |
+ * | `helm` | custom, pending | no permission recorded for the Helm project's logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -61,6 +62,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   huggingface: custom('H', true),
   ollama: custom('O', true),
   pypi: custom('P', true),
+  helm: custom('H', true),
   generic: custom('', false),
 };
 

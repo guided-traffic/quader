@@ -1,13 +1,15 @@
 // Package chart is the `Chart.yaml` model of the Helm format (formats/helm.md R-HELM-005, Q-HELM-11): the text of a chart's `Chart.yaml`
-// (and of a v1 chart's `requirements.yaml`) read with Helm's field names, Helm's reading of YAML and Helm's validation, within the bounds
-// the spec names, so that a chart the format stores is one Helm's index lists and the index never differs from the archive.
+// (and of its `requirements.yaml`, which Helm reads over it whatever the apiVersion) read with Helm's field names, Helm's reading of YAML
+// and Helm's validation, within the bounds the spec names, so that a chart the format stores is one Helm's index lists and the index
+// never differs from the archive.
 //
 //	Chart.yaml (≤ 128 KiB) ──┐
 //	                         ├─▶ decode (decode.go: YAML 1.1 scalars as Helm reads them) ─▶ validate ─▶ *Metadata
-//	requirements.yaml (≤ 64 KiB, a v1 chart's dependencies) ──┘
+//	requirements.yaml (≤ 64 KiB) ──┘
 //
-// Reading the files out of an archive is the shared reader of chart archives' (HELM-P2), not this package's. It is a leaf: it imports
-// the standard library, the YAML module and the format's names and version leaves only.
+// Reading the files out of an archive is the shared reader of chart archives' (internal/formats/chartarchive), whose bounds of the two
+// texts this package applies too. It imports the standard library, the YAML module, that reader and the format's names and version
+// leaves only.
 package chart
 
 import (
@@ -17,14 +19,16 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/names"
 	"github.com/guided-traffic/quader/internal/formats/helm/version"
 )
 
-// The bounds of R-HELM-005: the two texts, and the lists of R-OCI-042. A chart beyond a bound is refused, never cut.
+// The bounds of R-HELM-005: the two texts, those of the reader of chart archives, and the lists of R-OCI-042. A chart beyond a bound
+// is refused, never cut.
 const (
-	MaxChartYAML        = 128 << 10
-	MaxRequirementsYAML = 64 << 10
+	MaxChartYAML        = chartarchive.MaxChartYAML
+	MaxRequirementsYAML = chartarchive.MaxRequirementsYAML
 	MaxKeywords         = 64
 	MaxSources          = 32
 	MaxMaintainers      = 64
@@ -60,50 +64,51 @@ func (e *Error) Error() string {
 func (e *Error) Is(target error) bool { return target == ErrInvalid }
 
 // Metadata is what Helm reads of `Chart.yaml`, the fields of Helm's `chart.Metadata` but the deprecated `engine`. Strings are as Helm's
-// validation leaves them: white space made a space, characters that do not print removed.
+// validation leaves them: white space made a space, characters that do not print removed. Its JSON, in Helm's field names, is what a
+// store keeps of a version (R-HELM-005).
 type Metadata struct {
-	APIVersion   string
-	Name         string
-	Version      string
-	AppVersion   string
-	Description  string
-	Type         string
-	KubeVersion  string
-	Home         string
-	Icon         string
-	Condition    string
-	Tags         string
-	Sources      []string
-	Keywords     []string
-	Maintainers  []Maintainer
-	Dependencies []Dependency
-	Annotations  map[string]string
-	Deprecated   bool
+	APIVersion   string            `json:"apiVersion,omitempty"`
+	Name         string            `json:"name,omitempty"`
+	Version      string            `json:"version,omitempty"`
+	AppVersion   string            `json:"appVersion,omitempty"`
+	Description  string            `json:"description,omitempty"`
+	Type         string            `json:"type,omitempty"`
+	KubeVersion  string            `json:"kubeVersion,omitempty"`
+	Home         string            `json:"home,omitempty"`
+	Icon         string            `json:"icon,omitempty"`
+	Condition    string            `json:"condition,omitempty"`
+	Tags         string            `json:"tags,omitempty"`
+	Sources      []string          `json:"sources,omitempty"`
+	Keywords     []string          `json:"keywords,omitempty"`
+	Maintainers  []Maintainer      `json:"maintainers,omitempty"`
+	Dependencies []Dependency      `json:"dependencies,omitempty"`
+	Annotations  map[string]string `json:"annotations,omitempty"`
+	Deprecated   bool              `json:"deprecated,omitempty"`
 }
 
 // Maintainer is one entry of `maintainers`.
 type Maintainer struct {
-	Name  string
-	Email string
-	URL   string
+	Name  string `json:"name,omitempty"`
+	Email string `json:"email,omitempty"`
+	URL   string `json:"url,omitempty"`
 }
 
 // Dependency is one entry of `dependencies` with the fields an index entry keeps; `enabled` and `import-values` are read as Helm reads
 // them and not kept.
 type Dependency struct {
-	Name       string
-	Version    string
-	Repository string
-	Condition  string
-	Tags       []string
-	Alias      string
+	Name       string   `json:"name"`
+	Version    string   `json:"version,omitempty"`
+	Repository string   `json:"repository"`
+	Condition  string   `json:"condition,omitempty"`
+	Tags       []string `json:"tags,omitempty"`
+	Alias      string   `json:"alias,omitempty"`
 }
 
 // Parse reads the text of a `Chart.yaml`: Load without a `requirements.yaml`.
 func Parse(chartYAML []byte) (*Metadata, error) { return Load(chartYAML, nil) }
 
-// Load reads a `Chart.yaml` and, when given, a `requirements.yaml` over it, as Helm's loader does (its fields replace those of
-// `Chart.yaml` it names, for a v1 chart its dependencies), and validates the result as Helm's chart validation does, with the stricter
+// Load reads a `Chart.yaml` and, when given, a `requirements.yaml` over it, as Helm's loader does whatever the apiVersion (its fields
+// replace those of `Chart.yaml` it names, its dependencies among them), and validates the result as Helm's chart validation does, with the stricter
 // name rule and the bounds of R-HELM-005.
 func Load(chartYAML, requirementsYAML []byte) (*Metadata, error) {
 	m := &Metadata{}

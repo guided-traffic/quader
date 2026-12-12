@@ -11,6 +11,7 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	_ "github.com/guided-traffic/quader/internal/formatdata/clamav"
 	_ "github.com/guided-traffic/quader/internal/formatdata/deb"
+	_ "github.com/guided-traffic/quader/internal/formatdata/helm"
 	_ "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	_ "github.com/guided-traffic/quader/internal/formatdata/oci"
 	_ "github.com/guided-traffic/quader/internal/formatdata/ollama"

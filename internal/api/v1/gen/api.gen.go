@@ -3475,6 +3475,7 @@ const (
 	FormatNameClamav      FormatName = "clamav"
 	FormatNameDeb         FormatName = "deb"
 	FormatNameGeneric     FormatName = "generic"
+	FormatNameHelm        FormatName = "helm"
 	FormatNameHuggingface FormatName = "huggingface"
 	FormatNameNpm         FormatName = "npm"
 	FormatNameNuget       FormatName = "nuget"
@@ -3494,6 +3495,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameDeb:
 		return true
 	case FormatNameGeneric:
+		return true
+	case FormatNameHelm:
 		return true
 	case FormatNameHuggingface:
 		return true
@@ -4173,6 +4176,7 @@ const (
 	LocalFormatNameAnsible   LocalFormatName = "ansible"
 	LocalFormatNameDeb       LocalFormatName = "deb"
 	LocalFormatNameGeneric   LocalFormatName = "generic"
+	LocalFormatNameHelm      LocalFormatName = "helm"
 	LocalFormatNameNpm       LocalFormatName = "npm"
 	LocalFormatNameNuget     LocalFormatName = "nuget"
 	LocalFormatNameOci       LocalFormatName = "oci"
@@ -4189,6 +4193,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameDeb:
 		return true
 	case LocalFormatNameGeneric:
+		return true
+	case LocalFormatNameHelm:
 		return true
 	case LocalFormatNameNpm:
 		return true

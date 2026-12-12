@@ -155,6 +155,16 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"pypi.metadata.get":     formats.Download,
 			"pypi.upload":           formats.Upload,
 		},
+		// The index lists the charts a repository holds now and is rendered from rows; an archive and its provenance file never change
+		// under their name (formats/helm.md R-HELM-002).
+		"helm": {
+			"helm.index.get":    formats.Computed,
+			"helm.chart.get":    formats.Download,
+			"helm.prov.get":     formats.Download,
+			"helm.upload.chart": formats.Upload,
+			"helm.upload.prov":  formats.Upload,
+			"helm.chart.delete": formats.Delete,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

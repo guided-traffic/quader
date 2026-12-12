@@ -484,6 +484,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   ollama: true,
   // A project's name is PEP 503's normal form, folded in case and separators (formats/pypi.md R-PYPI-003).
   pypi: true,
+  // A chart's name is the identity as written, case and all (formats/helm.md R-HELM-003).
+  helm: false,
 };
 
 /**

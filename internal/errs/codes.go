@@ -1056,6 +1056,19 @@ const (
 	CodePyPIFileExists = "pypi_file_exists"
 )
 
+// Codes of the Helm format (formats/helm.md R-HELM-005, R-HELM-010, Q-HELM-3). The upload answers each as ChartMuseum's
+// {"error": "<detail>"} (Q-HELM-22), which the push plugin prints.
+const (
+	// CodeInvalidChart: invalid_chart (Invalid), an archive the reader of chart archives refuses, a Chart.yaml Helm's validation refuses,
+	// or a file name other than the archive name its Chart.yaml gives (R-HELM-005).
+	CodeInvalidChart = "invalid_chart"
+	// CodeHelmVersionExists: helm_version_exists (Conflict), a chart version published, in the trash, or deleted with other bytes
+	// (R-HELM-010).
+	CodeHelmVersionExists = "helm_version_exists"
+	// CodeHelmNameConfused: helm_name_confused (Conflict), a chart name that differs from a held chart's only by case (Q-HELM-3).
+	CodeHelmNameConfused = "helm_name_confused"
+)
+
 // CodeInfo documents one code for the problem catalog.
 type CodeInfo struct {
 	Code   string
@@ -1552,6 +1565,9 @@ var registry = []CodeInfo{
 	{CodeDigestMismatch, Invalid, "Digest mismatch", "A digest the upload announced (sha256_digest or md5_digest) is not the digest of the bytes received. Nothing was stored; upload the file again."},
 	{CodeDigestRequired, Invalid, "Digest required", "The upload announces neither sha256_digest nor md5_digest, so the bytes cannot be checked against what the client built. Send sha256_digest, the hexadecimal SHA-256 of the file, with it."},
 	{CodePyPIFileExists, Conflict, "PyPI file exists", "A file of this name is stored, or was stored and deleted, with other bytes. A file never changes: publish a new version, or a new build number of a wheel, to replace it."},
+	{CodeInvalidChart, Invalid, "Invalid chart", "The archive is not a chart Quader stores: not a gzip-compressed tar with one top directory, no Chart.yaml at the chart's root, an entry beyond its bound or outside the archive, a Chart.yaml or requirements.yaml that Helm's validation refuses, or a file name other than <name>-<version>.tgz of its Chart.yaml. The detail names the file and the field. Nothing was stored."},
+	{CodeHelmVersionExists, Conflict, "Helm chart version exists", "The chart version is published, is in the trash, or was published with other bytes and deleted. A published chart version is never replaced, since clients and Chart.lock files hold its digest: publish a new version."},
+	{CodeHelmNameConfused, Conflict, "Chart name differs only by case", "The repository holds a chart whose name differs from the upload's only by case. A chart's name is its identity, case and all, and two names a person reads as one are refused: publish under the held chart's name."},
 }
 
 // Codes returns a copy of the registry in declaration order.

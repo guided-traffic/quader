@@ -33,6 +33,7 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"ollama": {built: true},
 		// A lookup by exact name; pypi.org answers no search, and a project name has no levels (R-PYPI-014).
 		"pypi": {built: true},
+		"helm": nil, // no class remote yet (formats/helm.md R-HELM-014)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

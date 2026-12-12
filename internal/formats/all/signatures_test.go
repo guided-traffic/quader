@@ -38,6 +38,10 @@ func specRows(t *testing.T) map[string][]string {
 			}
 		}
 		slices.Sort(roles)
+		// A row whose signature is marked "(not built: …)" names what the format will keep; until then it declares none.
+		if strings.Contains(cells[2], "(not built:") {
+			roles = nil
+		}
 		rows[strings.TrimSpace(cells[1])] = roles
 	}
 	return rows

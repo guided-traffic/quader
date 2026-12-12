@@ -20,6 +20,7 @@ import (
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	clamavdata "github.com/guided-traffic/quader/internal/formatdata/clamav"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
 	hfdata "github.com/guided-traffic/quader/internal/formatdata/huggingface"
 	"github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
@@ -33,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	clamavformat "github.com/guided-traffic/quader/internal/formats/clamav"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
+	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
 	hfformat "github.com/guided-traffic/quader/internal/formats/huggingface"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
@@ -241,6 +243,9 @@ var _ ollamaformat.Store = (*ollamadata.Store)(nil)
 // The same for the PyPI data port.
 var _ pypiformat.Store = (*pypidata.Store)(nil)
 
+// The same for the Helm data port.
+var _ helmformat.Store = (*helmdata.Store)(nil)
+
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
@@ -373,9 +378,17 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: pypi data port: %w", err)
 	}
+	// An upload is recorded as package.published in its transaction (formats/helm.md R-HELM-009).
+	helm, err := helmdata.New(helmdata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
+	if err != nil {
+		return nil, fmt.Errorf("formats: helm data port: %w", err)
+	}
 	return map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
-		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi,
+		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi, helmformat.ID: helm,
 	}, nil
 }
 

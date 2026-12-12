@@ -48,6 +48,8 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   ollama: { versioned: true, lines: false, prereleases: false },
   // PEP 440 versions have pre-releases; the release line is the server's once the format declares it (formats/pypi.md R-PYPI-004).
   pypi: { versioned: true, lines: false, prereleases: true },
+  // SemVer 2 has pre-releases; the release line is the server's once the format declares it (formats/helm.md R-HELM-004).
+  helm: { versioned: true, lines: false, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

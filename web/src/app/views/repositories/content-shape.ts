@@ -85,6 +85,7 @@ export function notScannedText(format: string | null | undefined): string {
     case 'oci':
     case 'clamav':
     case 'pypi':
+    case 'helm':
       break;
     default:
       unnamedFormat(f);

@@ -135,6 +135,7 @@ names the versions of one package a rule never removes beyond the core's protect
 | Hugging Face | none: a version is a commit ([view.go](../../internal/formats/huggingface/view.go)) | none yet: the commits a stored branch or tag names are not protected | the commit's files, any of them the lead |
 | Ollama | none: a tag names a size and a quantisation, not a release ([view.go](../../internal/formats/ollama/view.go), Q-OLL-17) | none needed: a list's children are blobs, never versions | the tag item; its manifest and blobs go by the references (R-OLL-005) |
 | PyPI | none yet: PEP 440's line comes with `VersionLiner` (formats/pypi.md R-PYPI-004) | none | every wheel and the sdist, the first stored the lead; a wheel's `.metadata` is linked to no version and goes with its wheel (R-PYPI-008) |
+| Helm | none yet: SemVer's line comes with `VersionLiner` (formats/helm.md R-HELM-022) | none | the chart archive (lead) |
 
 The files of a version are the items linked to it (`items.version_id`); removing all of them in one `RemoveIn` keeps each format's
 documents consistent, which `TestR_<FMT>_…_TheRemovalOf…WithoutARequest…` in the format's integration area shows (npm, NuGet, Debian,
