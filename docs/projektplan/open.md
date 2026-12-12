@@ -70,8 +70,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      signature kinds' German words) landed on 2026-12-12. PY-20 landed on 2026-12-12: a local npm document names `dist.attestations`
      for every version whose provenance the endpoint serves, and a verdict raises the package's revision in its transaction, so
      `npm audit signatures` checks a local package's provenance (Q-SIG-103 revisited); one term "publish attestation" for PyPI's kind.
-     Next: PY-21 (H-3345: a block of a held provenance's signer raises its package's revision too; one `npm audit signatures` case in
-     npm's e2e set), after OC-6.
+     PY-21 (H-3345: a block of a held provenance's signer raises its package's revision too; one `npm audit signatures` case in
+     npm's e2e set) **in work** since 2026-12-13.
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
      packages, 19.5 builder-days, no question for the owner; a format of its own `helm` beside the OCI flavor, uploads through
      ChartMuseum's `api/charts` that `helm cm-push` uses, an index computed from the stored charts). Its builders take the slots
@@ -99,9 +99,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      new manifest keeps the old one's layers moves with `deploy` (a second `cosign sign`), and its commit replaces only the content it
      was decided for (ADR-455). OC-3 landed on 2026-12-12: a build cache of either form is kind `build-cache`, no image, never scanned
      and never its package's latest, with Buildx's two commands; a WebAssembly artifact is kind `wasm` with its config's facts and
-     `wkg`'s snippets (Q-OCI-326, Q-OCI-327); the guide names how a client promotes an image. OC-5 with OC-P1 (Helm's case in the e2e
-     set `oci`; Helm's chart readers into `chartarchive`) **in work** since 2026-12-12, OC-6 (OCI's exposure adapter, R-OCI-057) and
-     OC-7 (a tag's earlier images, R-OCI-058) **in work** since 2026-12-13; then OC-4 after OC-P1; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     `wkg`'s snippets (Q-OCI-326, Q-OCI-327); the guide names how a client promotes an image. OC-P1 and OC-5 landed on 2026-12-13: Helm's
+     image list and provenance readers are the shared leaf `chartarchive`'s (Q-ARCH-1210), and helm signs in, pushes a signed chart and
+     installs the newest version with `--verify` through a virtual OCI repository (about 2 s of `e2e (oci)`, no change to Quader).
+     OC-6 (OCI's exposure adapter, R-OCI-057) and OC-7 (a tag's earlier images, R-OCI-058) **in work** since 2026-12-13; then OC-4 (an
+     OCI chart's Images and Provenance) after PY-21; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound

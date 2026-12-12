@@ -1666,7 +1666,9 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-OCI-032 to R-OCI-034 (replicas, backups, metrics) | — | Valkey stopped, metrics | — | `oci` in `scatter`; closing run with Valkey stopped; restore drill (R-BAK-029) |
 | R-OCI-053 (index form), R-OCI-056 | BuildKit's two cache forms as fixtures (`manifest/testdata/buildcache`); foreign by media type; the plan and the probe of both | `TestProtocol`: both cache forms pushed and pulled, an unstored layer with `urls` refused, no URL requested | — | — |
 | R-OCI-053 (kind), R-OCI-054 | `TestR_OCI_053_…` and `TestR_OCI_054_…` of `internal/formats/oci` and its `manifest`: both cache forms no image and never the latest, Buildx's and `wkg`'s snippets, the recorded `wkg` configs and manifests (`testdata/wasm`); web unit `clients.spec.ts`, `version-command.spec.ts`, `wasm-facts.spec.ts` | `TestR_OCI_053_ABuildCacheIsNeverTheLatestOfItsImage` (area `oci`, about 1 s); for `wkg` none: its recording showed nothing the area does not (R-OCI-054) | — | — |
-| R-OCI-055, R-OCI-057 to R-OCI-060 (not built) | fixtures of `helm push`; the attachment rule; the exposure range and walk | the area `oci`, about 10 s in all | — | `oci`: Helm's case only, about 10 s |
+| R-OCI-055 | `TestR_OCI_055_…` of `internal/formats/oci` and its `manifest`: a growing move with `deploy`, decided again after a race, `Extends` | `TestProtocol`: a second signature with `deploy`; `files`: the item store refuses content the commit did not name | — | — |
+| R-OCI-060 (Helm's case) | the readers of `internal/formats/chartarchive` | — | — | `oci`: `TestOCI_R_OCI_060_…`, login, two pushes, `install --verify` without `--version` through a virtual repository, about 2 s |
+| R-OCI-057, R-OCI-058, R-OCI-060's screens (not built) | the exposure range and walk; a tag's earlier images; a chart's images and provenance | the area `oci`, about 8 s in all | — | — |
 
 ## Catalog coverage
 

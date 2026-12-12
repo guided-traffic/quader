@@ -1,6 +1,6 @@
 # OCI F4's rest and F5 · build caches, WebAssembly, exposure, a tag's earlier images, promotion, Helm charts as OCI artifacts
 
-> **State (2026-12-13):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12; OC-5 and OC-P1 in work since 2026-12-12, OC-6 and OC-7 since 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
+> **State (2026-12-13):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12, OC-P1 and OC-5 on 2026-12-13; OC-6 and OC-7 in work since 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
 > change: [formats/oci.md](../../spec/formats/oci.md) (R-OCI-053 to R-OCI-060, Q-OCI-310 to Q-OCI-323, H-3340 to H-3342, and the notes on
 > R-OCI-013, R-OCI-023, R-OCI-027, Q-OCI-10, Q-OCI-23, H-600, H-642, H-672, the Deferred table and the catalog coverage) and the platform work
 > on the owning pages: R-STOR-119 and Q-STOR-740 ([storage.md](../../spec/storage.md)); Q-ARCH-1210 ([architecture.md](../../spec/architecture.md));
@@ -52,7 +52,7 @@ flowchart TB
 | F4 ⚪ Exposure rules for the format | No adapter: `Exposure()` of `formats.Base` is nil ([serve.go](../../../internal/formats/serve.go)); the Bastion serves the format (bastion.md R-BAS-051 to R-BAS-054) | R-OCI-057 (OC-6) |
 | F5 ⚪ Chart artifact type on top of F4 | Built: kind `helm-chart`, facts, README, values, Helm's commands (R-OCI-042, [chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go)); the provenance layer listed, not read; no image list | R-OCI-060's images and provenance (OC-P1, OC-4) |
 | F5 ⚪ Integration tests | [oci/chart_test.go](../../../test/integration/oci/chart_test.go), [ociremote/chart_runtime_test.go](../../../test/integration/ociremote/chart_runtime_test.go) | the provenance case (OC-4) |
-| F5 ⚪ E2E: `helm push`, `helm install oci://…` through a virtual | none: no OCI e2e test runs helm against a repository | OC-5 |
+| F5 🟢 E2E: `helm push`, `helm install oci://…` through a virtual | none: `TestOCI_R_OCI_060_…` of [oci_helm_test.go](../../../test/e2e/oci_helm_test.go), about 2 s (OC-5) | — |
 
 ## The platform, today and what F4/F5 need
 
@@ -61,7 +61,7 @@ flowchart TB
 | Copying a version | R-STOR-019 copies paths, not built; `Ingestor.Link` of [host.go](../../../internal/formats/host.go) links an item across repositories with the commit hook (the virtual's link step, [virtual_write.go](../../../internal/formats/oci/virtual_write.go)); `items.version_id` ([00002](../../../internal/meta/postgres/migrations/00002_storage_core.sql)) | a version copied whole, for every format (rules.md §5); an OCI tag's only item is its tag item | R-STOR-119 on R-STOR-019's engine; an optional `VersionCopier` | R-STOR-119, Q-STOR-740 (OC-P2) |
 | Exposure | `ExposureAdapter` of [exposure.go](../../../internal/formats/exposure.go), npm and NuGet implement it; OCI's `Stored` and `Prerelease` exist ([view.go](../../../internal/formats/oci/view.go)) | OCI's adapter and its filters | none on the platform | R-OCI-057 (OC-6) |
 | The latest a format names | `ViewLatestNamer` of [formats/view.go](../../../internal/formats/view.go), Hugging Face's | a build cache never the latest | none | R-OCI-053 (OC-3) |
-| A chart's readers | `ImagesOf` of `internal/formats/helm/chart/images.go`, `Parse` of `internal/formats/helm/provenance`; a format imports no sibling ([imports.go](../../../internal/archtest/imports.go)); the leaf `chartarchive` (Q-ARCH-1195); `internal/openpgp` a leaf ([layers.go](../../../internal/archtest/layers.go)) | OCI reads both | both move into `chartarchive` | Q-ARCH-1210 (OC-P1) |
+| A chart's readers | `ImagesOf` and `ParseProvenance` of the leaf [chartarchive](../../../internal/formats/chartarchive/) since OC-P1; a format imports no sibling ([imports.go](../../../internal/archtest/imports.go)); `internal/openpgp` a leaf ([layers.go](../../../internal/archtest/layers.go)) | OCI reads both | none | Q-ARCH-1210 (OC-P1, built) |
 | Signatures | the OpenPGP verifier and cleartext locator; OCI declares Notation, Sigstore, Cosign's layout; R-SIG-002's table held to the roles by [signatures_test.go](../../../internal/formats/all/signatures_test.go) | a chart's `.prov` layer as a publisher's signature | one kind and its detector in OCI | Q-SIG-470 (OC-4) |
 | The e2e legs | every leg installs the pinned helm v4.3.3 ([e2e-leg.yml](../../../.github/workflows/e2e-leg.yml), [versions.env](../../../tools/versions.env)); the leg `oci` runs on `^test/e2e/oci_` ([e2e-legs.sh](../../../.github/scripts/e2e-legs.sh)); `signedChart` of [helm_test.go](../../../test/e2e/helm_test.go) signs a chart | Helm's OCI case | none | Q-OCI-322 (OC-5) |
 
@@ -87,7 +87,7 @@ Without promotion: 14.5 builder-days [I]; with OC-P2 and OC-8: 21, OC-P3 not cou
 |---|---|---|
 | 1 | OC-1 (days 0 to 2, landed on 2026-12-12) | OC-2 (2 to 3, landed on 2026-12-12), OC-6 (3 to 6, in work since 2026-12-13) |
 | 2 | OC-3 (0 to 2.5, landed on 2026-12-12) | OC-4 (2.5 to 4.5, after OC-P1) |
-| 3 | OC-5 (0 to 1), OC-P1 (1 to 1.5), in work since 2026-12-12 | OC-7 (2 to 4.5, after OC-1; in work since 2026-12-13) |
+| 3 | OC-5 (0 to 1), OC-P1 (1 to 1.5), landed on 2026-12-13 | OC-7 (2 to 4.5, after OC-1; in work since 2026-12-13) |
 | 4 | — | OC-P2 (5 days), OC-8 (1.5), on the owner's answer |
 
 The longest chain is OC-1 → OC-2 → OC-6, about 6 days. OC-3 and OC-4 share `view_facts.go` and run in one builder; OC-6 and OC-7 touch

@@ -183,9 +183,10 @@ this block (owner, 2026-11-28). The other orders follow the
   copy and move, the owner's answer of 2026-12-12); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
 
 ### F5 · Helm charts stored as OCI artifacts
-- 🟡 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042); its **Images** and **Provenance** (R-OCI-060, OC-P1, OC-4)
+- 🟡 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042), its readers shared with Helm (OC-P1); its **Images** and
+  **Provenance** (R-OCI-060, OC-4)
 - 🟢 Integration tests (the area `oci`)
-- ⚪ E2E tests: `helm push` and `helm install oci://…` through a virtual repository (one case in the set `oci`, OC-5)
+- 🟢 E2E tests: `helm push` and `helm install oci://…` through a virtual repository (one case in the set `oci`, OC-5)
 
 ### F6 · Go modules
 - ⚪ Spec page `formats/go.md`
