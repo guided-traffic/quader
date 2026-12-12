@@ -21,7 +21,7 @@ npm's registry signatures of local packages and a signed receipt attestation of 
 specified in the section [The gate per repository (stage 3)](#the-gate-per-repository-stage-3) (R-SIG-061 to R-SIG-078, built): a detail setting of a repository that lets only artifacts with a verified signature, optionally of chosen anchors, be downloaded.
 A publisher's attestation held to the publisher its format names (PyPI's PEP 740 attestations, npm's provenance) is specified in the
 section [A publisher's attestation held to its publisher](#a-publishers-attestation-held-to-its-publisher) (R-SIG-080 to R-SIG-084:
-R-SIG-080 to R-SIG-082 built, R-SIG-083 in part, R-SIG-084 built for a local repository, a remote's is H-3318: packages PY-P6 and PY-10 to PY-13 of
+R-SIG-080 to R-SIG-082 and R-SIG-084 built, R-SIG-083 in part: packages PY-P6 and PY-10 to PY-13 of
 [pypi-plan.md](../projektplan/plans/pypi-plan.md)).
 
 The owner asked for it on 2026-11-21 ("Quader muss in Zukunft auch das feststellen, auslesen und verifizieren von Signaturen auf (wenn
@@ -1327,8 +1327,8 @@ carry the tarball's SHA-512.
   fill of a package document queues the fetch of the keys once a day; the rewrite of `dist.attestations.url`
   ([rewrite.go](../../internal/formats/npm/remote/rewrite.go)). A local version's document carries no `dist.attestations` in stage 1
   ([Q-SIG-103](#q-sig-103--an-npm-local-document-carries-no-distattestations-in-stage-1)).
-- **Held to the package's repository** (R-SIG-084, built for a local repository): a provenance whose certificate names another source
-  repository than the version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
+- **Held to the package's repository** (R-SIG-084, built): a provenance whose certificate names another source repository than the
+  version's `repository` reads **Invalid signature**; what npm's clients get stays as above.
 - **Through a virtual repository with a remote member, a local package reads as missing a registry signature** to `npm audit signatures`
   until stage 2 signs local packages, and in an installation without a signing identity after it
   ([H-1176](#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)).
@@ -4256,26 +4256,40 @@ Acceptance criteria:
 ### R-SIG-084 · npm's provenance is held to the package's repository
 Priority: **P1** · Covers: BEYOND-021
 
-Status: **Built** (PY-P7) for a local repository: the statement in [signatures.go](../../internal/formats/npm/signatures.go)
-`Publishers` and `repositoryURL`, read through the optional interface `SignaturePublishers`
-([ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows)); the record in
-[job.go](../../internal/signatures/job/job.go) `write`; the endpoint's rule in `SignaturePublicProvenance` and
-[verdicts.go](../../internal/signatures/store/verdicts.go) `PublicProvenance`. A remote's provenance is checked without a statement
-([H-3318](../security/artifact-signatures.md#h-3318--a-remotes-npm-provenance-is-not-held-to-the-packages-repository)).
-Unit `TestR_SIG_084_*` (`internal/formats/npm`, `internal/signatures/job`); integration
-`TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm` (area `signatures`) and
-`TestR_SIG_084_ALocalProvenanceIsHeldToTheRepositoryItsVersionNames` (area `npm`).
+Status: **Built** (PY-P7 for a local repository, PY-17 for a remote): the statement in
+[signatures.go](../../internal/formats/npm/signatures.go) `Publishers`, the normalization in
+[repository.go](../../internal/formats/npm/manifest/repository.go) `RepositoryURL`, read through the optional interface
+`SignaturePublishers` ([ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows)); a remote's
+repository read by [check.go](../../internal/formats/npm/remote/check.go) and kept in `npm_remote_versions.repository` (migration 00252);
+the record in [job.go](../../internal/signatures/job/job.go) `write`; the endpoint's rule in `SignaturePublicProvenance` and
+[verdicts.go](../../internal/signatures/store/verdicts.go) `PublicProvenance`.
+Unit `TestR_SIG_084_*` (`internal/formats/npm`, its `manifest`, `internal/signatures/job`); integration
+`TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm` (area `signatures`),
+`TestR_SIG_084_ALocalProvenanceIsHeldToTheRepositoryItsVersionNames` and
+`TestR_SIG_084_ARemoteProvenanceIsHeldToTheRepositoryItsDocumentNames` (area `npm`).
 
 - **Before** [V]: `sigstore-public` took every identity, so a provenance of any repository's workflow read **Verified · public**.
   registry.npmjs.org refuses a publish whose provenance names another source repository than the package's `repository` [V-doc], so its
   provenances match.
-- **The same path** (Q-SIG-455): each local provenance (not npm's publish attestation, which is the registry's own) carries the statement
+- **The same path** (Q-SIG-455): each provenance (not npm's publish attestation, which is the registry's own) carries the statement
   `{"kind": "npm", "repository": <URL>}` from the version's `repository` (a string or `{"url"}`). The detector reads the content alone, so
-  npm's `Publishers` adds the statements in the recording transaction from the manifest the tarball's commit stored (ADR-445).
+  npm's `Publishers` adds the statements in the recording transaction from the format's rows (ADR-445):
+
+  | Class | The `repository` read from | When | A version without one |
+  |---|---|---|---|
+  | local | the manifest the tarball's commit stored | the bundle beside the tarball is recorded | the statement `""`, which no certificate matches: Quader is the registry that holds the publish to it |
+  | remote | the version's entry of the stored package document, normalized by the fill that stored it (`npm_remote_versions.repository`) | the attestations document is recorded | no statement: the provenance is checked as before, by the Sigstore steps alone |
+
   Normalized as npm writes it: `git+`, a `#committish` and a trailing `.git` or `/` dropped; `git://`, `ssh://git@` and `git@host:` to
   `https://`; `github:o/r` and `o/r` to `https://github.com/o/r`, `gitlab:o/r` to `https://gitlab.com/o/r`; the host lower-cased, the path
-  kept. A version without `repository`, or with one that is no such URL (user info, a query, another scheme, over 2048 bytes), has the
-  statement `""`, which no certificate matches.
+  kept. One that is no such URL (user info, a query, another scheme, over 2048 bytes) gives `""`, in both classes.
+- **A document that changes its `repository`** (the upstream rewrote it): the stored value follows each fill that replaces the stored
+  document, as the version's digests do. A verdict already recorded stays: the statement is part of its signature's row (Q-SIG-457), and
+  the signature's `signer.publisher` names the repository it was held to. The attestations are recorded again, held to the new value as a row of their
+  own whose attachment replaces the old one, only when the remote stores their document anew: after its metadata period, when the
+  upstream answers a client's request or the background fetch with the document and not with `304`. No fill re-reads attestations: an
+  upstream that serves both the document and the provenance can make them agree at any time, so a held verdict never says more than
+  which repository's workflow built the tarball.
 - **What npm's clients get does not change:** a remote's and a virtual's attestations endpoint serves the upstream's document as stored; a
   local one keeps offering a bundle the public Sigstore verifies (Q-SIG-35), also one held to another publisher, because npm's client
   checks no repository [I] and a withheld bundle would change its answer. To keep that rule `PublicProvenance` reads the Sigstore steps'
@@ -4287,8 +4301,10 @@ Unit `TestR_SIG_084_*` (`internal/formats/npm`, `internal/signatures/job`); inte
 
 Acceptance criteria:
 
-- Unit (`internal/formats/npm`, milliseconds): the normalized repository for eleven spellings of one repository, and `""` for none and for
-  sixteen refused inputs; a local provenance gets its version's statement, the registry's attestation and a remote none.
+- Unit (`internal/formats/npm` and its `manifest`, milliseconds): the normalized repository for eleven spellings of one repository, and
+  `""` for none and for sixteen refused inputs; a local provenance gets its version's statement, the registry's attestation none; a
+  remote's provenance gets the repository its filled document names (a string, an object, `""` for an unread one), none for an entry
+  without it or with `null`, and the new one after a fill that changed it.
 - Unit (`internal/signatures/job`, milliseconds): the record is written when the public root verifies a held bundle, not under another
   root and not for a valid one.
 - Integration (area `signatures`, about 0.3 s more, rows written by the test): `PublicProvenance` lists a local bundle whose check ended
@@ -4296,6 +4312,9 @@ Acceptance criteria:
 - Integration (area `npm`, about 1.5 s more, a web and a worker replica): a local publish with a bundle of the virtual Sigstore
   (committed, about 6 KB, its root an installation anchor) for a package whose `repository` is `github:acme/tools` reads `valid`; the
   same bundle for a package of `acme/other` reads `invalid` (`publisher_mismatch`).
+- Integration (area `npm`, about 1.5 s, the same committed files, a second stub upstream): the bundle as a remote's attestations, through
+  a remote whose upstream names `github:acme/tools` `valid`, through one whose upstream names `acme/other` `invalid`
+  (`publisher_mismatch`).
 
 ## Decisions
 

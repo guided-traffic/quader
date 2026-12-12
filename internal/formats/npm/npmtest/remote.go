@@ -82,6 +82,23 @@ func (s *Store) ApplyFill(_ context.Context, _ formats.Tx, f rows.RemoteFill) (r
 	return out, nil
 }
 
+// RemoteRepositories answers the normalized repository the recorded fills name for versions (signatures.md R-SIG-084).
+func (s *Store) RemoteRepositories(_ context.Context, _ formats.Tx, repo int64, versions []rows.NameVersion) ([]rows.RemoteRepository, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []rows.RemoteRepository
+	for _, nv := range versions {
+		rec := s.remote[pkgKey(repo, nv.Name)]
+		if rec == nil {
+			continue
+		}
+		if v := rec.versions[nv.Version]; v != nil && v.NamesRepository {
+			out = append(out, rows.RemoteRepository{NameVersion: nv, URL: v.Repository})
+		}
+	}
+	return out, nil
+}
+
 // SetRemoteState sets what TarballFacts reports of the document's entry.
 func (s *Store) SetRemoteState(st RemoteState) {
 	s.mu.Lock()

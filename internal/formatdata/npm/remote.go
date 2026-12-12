@@ -79,8 +79,10 @@ func (s *Store) ApplyFill(ctx context.Context, tx meta.Tx, f rows.RemoteFill) (r
 	integrities := make([]string, len(f.Versions))
 	shasums := make([]string, len(f.Versions))
 	published := make([]string, len(f.Versions))
+	named, repositories := make([]bool, len(f.Versions)), make([]string, len(f.Versions))
 	for i, v := range f.Versions {
 		names[i], integrities[i], shasums[i] = v.Version, v.Integrity, v.Shasum
+		named[i], repositories[i] = v.NamesRepository, v.Repository
 		if !v.PublishedAt.IsZero() {
 			published[i] = stamp(v.PublishedAt)
 		}
@@ -98,6 +100,7 @@ func (s *Store) ApplyFill(ctx context.Context, tx meta.Tx, f rows.RemoteFill) (r
 	if len(names) > 0 {
 		err = qs.NPMRemoteUpsertVersions(ctx, q.NPMRemoteUpsertVersionsParams{
 			RepoID: f.RepoID, Name: f.Name, Versions: names, Integrities: integrities, Shasums: shasums, Published: published,
+			Named: named, Repositories: repositories,
 		})
 		if err != nil {
 			return rows.RemoteApplied{}, err
@@ -111,6 +114,31 @@ func (s *Store) ApplyFill(ctx context.Context, tx meta.Tx, f rows.RemoteFill) (r
 		if err := s.record(ctx, tx, audit.EventNPMVersionRemoved, f.Audit, f.Name, details, "", nil); err != nil {
 			return rows.RemoteApplied{}, err
 		}
+	}
+	return out, nil
+}
+
+// RemoteRepositories implements the read of the repository a remote's stored package documents name for versions (signatures.md
+// R-SIG-084).
+func (s *Store) RemoteRepositories(ctx context.Context, tx meta.Tx, repoID int64, versions []rows.NameVersion) ([]rows.RemoteRepository, error) {
+	if len(versions) == 0 {
+		return nil, nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return nil, err
+	}
+	names, numbers := make([]string, len(versions)), make([]string, len(versions))
+	for i, v := range versions {
+		names[i], numbers[i] = v.Name, v.Version
+	}
+	rs, err := qs.NPMRemoteVersionRepositories(ctx, q.NPMRemoteVersionRepositoriesParams{RepoID: repoID, Names: names, Versions: numbers})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]rows.RemoteRepository, len(rs))
+	for i, r := range rs {
+		out[i] = rows.RemoteRepository{NameVersion: rows.NameVersion{Name: r.Name, Version: r.Version}, URL: r.Repository}
 	}
 	return out, nil
 }

@@ -1405,7 +1405,8 @@ exceptions. This requirement fixes what an npm remote fetches and how it is chec
 - When a document is stored, the plug-in records per version the facts that tarball serving
   needs, so no tarball request parses a large document: upstream digests, upstream time, and the
   tarball URL in `remote_url_map` when it is not the upstream base plus the canonical path
-  (R-REPO-043). The same pass records versions that disappeared (R-NPM-026).
+  (R-REPO-043); and the normalized `repository` the version's provenance is held to
+  ([signatures.md](../signatures.md) R-SIG-084). The same pass records versions that disappeared (R-NPM-026).
 - **One stored document, one set of records, also under duplicate fills.** Two fills of one
   document run at once whenever the cross-replica lock was lost in a Valkey failover or Valkey is
   unavailable (R-ARCH-033), and the fill that commits last may carry the older document. The
@@ -1452,6 +1453,7 @@ CREATE TABLE npm_remote_versions (
   shasum         text,                            -- upstream dist.shasum
   published_at   timestamptz,                     -- upstream time[version]
   listed         boolean     NOT NULL DEFAULT true,  -- false once the upstream document drops it
+  repository     text,                            -- the entry's repository, normalized; NULL: none (signatures.md R-SIG-084)
   PRIMARY KEY (repo_id, name, version),
   FOREIGN KEY (repo_id, name) REFERENCES npm_remote_packages (repo_id, name) ON DELETE CASCADE
 );

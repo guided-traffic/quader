@@ -623,26 +623,32 @@ func (q *Queries) NPMRemoteUnlist(ctx context.Context, arg NPMRemoteUnlistParams
 }
 
 const nPMRemoteUpsertVersions = `-- name: NPMRemoteUpsertVersions :exec
-INSERT INTO npm_remote_versions (repo_id, name, version, integrity, shasum, published_at, listed)
+INSERT INTO npm_remote_versions (repo_id, name, version, integrity, shasum, published_at, listed, repository)
 SELECT $1::bigint, $2::text, ($3::text[])[i],
        NULLIF(($4::text[])[i], ''), NULLIF(($5::text[])[i], ''),
-       NULLIF(($6::text[])[i], '')::timestamptz, true
+       NULLIF(($6::text[])[i], '')::timestamptz, true,
+       CASE WHEN ($7::boolean[])[i] THEN ($8::text[])[i] END
   FROM generate_series(1, cardinality($3::text[])) AS i
 ON CONFLICT (repo_id, name, version) DO UPDATE
-   SET integrity = EXCLUDED.integrity, shasum = EXCLUDED.shasum, published_at = EXCLUDED.published_at
+   SET integrity = EXCLUDED.integrity, shasum = EXCLUDED.shasum, published_at = EXCLUDED.published_at,
+       repository = EXCLUDED.repository
 `
 
 type NPMRemoteUpsertVersionsParams struct {
-	RepoID      int64
-	Name        string
-	Versions    []string
-	Integrities []string
-	Shasums     []string
-	Published   []string
+	RepoID       int64
+	Name         string
+	Versions     []string
+	Integrities  []string
+	Shasums      []string
+	Published    []string
+	Named        []bool
+	Repositories []string
 }
 
-// The facts tarball serving needs, one row per version of the document. listed of an
-// existing row stays what Unlist and Relist made it.
+// The facts tarball serving needs, one row per version of the document, and the normalized
+// repository its provenance is held to (signatures.md R-SIG-084; NULL where named is false).
+// listed of an existing row stays what Unlist and Relist made it; the other facts follow the
+// document stored now.
 func (q *Queries) NPMRemoteUpsertVersions(ctx context.Context, arg NPMRemoteUpsertVersionsParams) error {
 	_, err := q.db.Exec(ctx, nPMRemoteUpsertVersions,
 		arg.RepoID,
@@ -651,8 +657,52 @@ func (q *Queries) NPMRemoteUpsertVersions(ctx context.Context, arg NPMRemoteUpse
 		arg.Integrities,
 		arg.Shasums,
 		arg.Published,
+		arg.Named,
+		arg.Repositories,
 	)
 	return err
+}
+
+const nPMRemoteVersionRepositories = `-- name: NPMRemoteVersionRepositories :many
+SELECT v.name::text AS name, v.version::text AS version, v.repository::text AS repository
+  FROM generate_series(1, cardinality($1::text[])) AS i
+  JOIN npm_remote_versions v ON v.repo_id = $2::bigint AND v.name = ($1::text[])[i]
+   AND v.version = ($3::text[])[i]
+ WHERE v.repository IS NOT NULL
+`
+
+type NPMRemoteVersionRepositoriesParams struct {
+	Names    []string
+	RepoID   int64
+	Versions []string
+}
+
+type NPMRemoteVersionRepositoriesRow struct {
+	Name       string
+	Version    string
+	Repository string
+}
+
+// The normalized repository the stored package documents of a remote name for versions (signatures.md R-SIG-084): the publisher
+// statement a version's provenance is held to. No row for a version no stored document lists or whose entry names no repository.
+func (q *Queries) NPMRemoteVersionRepositories(ctx context.Context, arg NPMRemoteVersionRepositoriesParams) ([]NPMRemoteVersionRepositoriesRow, error) {
+	rows, err := q.db.Query(ctx, nPMRemoteVersionRepositories, arg.Names, arg.RepoID, arg.Versions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NPMRemoteVersionRepositoriesRow{}
+	for rows.Next() {
+		var i NPMRemoteVersionRepositoriesRow
+		if err := rows.Scan(&i.Name, &i.Version, &i.Repository); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const nPMUndescribedPackages = `-- name: NPMUndescribedPackages :many

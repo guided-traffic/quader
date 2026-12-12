@@ -908,6 +908,14 @@ statement is one row as before. Every insert's `ON CONFLICT` and every join on t
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql) and
 [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) names the column.
 
+## A remote npm version's repository (00252)
+
+[00252_npm_remote_repository](../../internal/meta/postgres/migrations/00252_npm_remote_repository.sql) is an expand step of R-SIG-084:
+`npm_remote_versions.repository` (text, at most 4 KiB), the version entry's `repository` normalized by the fill that stored the
+document (`''` for one that is no URL so read), NULL for an entry without it. `NPMRemoteUpsertVersions` writes it with the other facts,
+so it follows the stored document; `NPMRemoteVersionRepositories` in [npm_remote.sql](../../internal/meta/postgres/queries/npm_remote.sql)
+reads it when a remote's attestations are recorded.
+
 ## The formats' wire behaviour of the signatures (00096)
 
 [00096_signature_wire](../../internal/meta/postgres/migrations/00096_signature_wire.sql) is an expand step of stage 1's package 3

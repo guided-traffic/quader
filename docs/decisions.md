@@ -6754,11 +6754,11 @@ no SQL (`SignatureAdapter.Detect`).
 **Decision.** The optional interface `formats.SignaturePublishers` (`Capabilities.SignaturePublishers`): after `Detect`, in the
 transaction that records the event's candidates, the core hands them to `Publishers` with the format's data port, which sets their
 `Publisher`. npm reads the repository member of the versions' stored manifests (`Store.Repositories`) for a local repository's
-provenance and normalizes it as npm writes it. `internal/formats/testdata/contract.txt` changes in the same change.
+provenance and normalizes it as npm writes it; for a remote's, the repository its fill normalized from the stored package document
+(`Store.RemoteRepositories`, `npm_remote_versions.repository`). `internal/formats/testdata/contract.txt` changes in the same change.
 
 **Consequences.** A format whose detector hands its statement (PyPI) changes nothing. The read runs once per recorded event that names a
-provenance, one statement. A remote's npm attestations are held to nothing until its record of the stored document keeps the
-`repository` ([H-3318](security/artifact-signatures.md#h-3318--a-remotes-npm-provenance-is-not-held-to-the-packages-repository)).
+provenance, one statement.
 
 **Alternatives considered.** A reader of other stored documents in `SignatureEvent` (a change of PY-P5's file, and a local version has no
 stored document); the detector of the tarball reading its `package.json` (the stored manifest is the publish document's, and the bundle

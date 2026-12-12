@@ -62,15 +62,28 @@ UPDATE npm_remote_versions
 RETURNING version;
 
 -- name: NPMRemoteUpsertVersions :exec
--- The facts tarball serving needs, one row per version of the document. listed of an
--- existing row stays what Unlist and Relist made it.
-INSERT INTO npm_remote_versions (repo_id, name, version, integrity, shasum, published_at, listed)
+-- The facts tarball serving needs, one row per version of the document, and the normalized
+-- repository its provenance is held to (signatures.md R-SIG-084; NULL where named is false).
+-- listed of an existing row stays what Unlist and Relist made it; the other facts follow the
+-- document stored now.
+INSERT INTO npm_remote_versions (repo_id, name, version, integrity, shasum, published_at, listed, repository)
 SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, (sqlc.arg(versions)::text[])[i],
        NULLIF((sqlc.arg(integrities)::text[])[i], ''), NULLIF((sqlc.arg(shasums)::text[])[i], ''),
-       NULLIF((sqlc.arg(published)::text[])[i], '')::timestamptz, true
+       NULLIF((sqlc.arg(published)::text[])[i], '')::timestamptz, true,
+       CASE WHEN (sqlc.arg(named)::boolean[])[i] THEN (sqlc.arg(repositories)::text[])[i] END
   FROM generate_series(1, cardinality(sqlc.arg(versions)::text[])) AS i
 ON CONFLICT (repo_id, name, version) DO UPDATE
-   SET integrity = EXCLUDED.integrity, shasum = EXCLUDED.shasum, published_at = EXCLUDED.published_at;
+   SET integrity = EXCLUDED.integrity, shasum = EXCLUDED.shasum, published_at = EXCLUDED.published_at,
+       repository = EXCLUDED.repository;
+
+-- name: NPMRemoteVersionRepositories :many
+-- The normalized repository the stored package documents of a remote name for versions (signatures.md R-SIG-084): the publisher
+-- statement a version's provenance is held to. No row for a version no stored document lists or whose entry names no repository.
+SELECT v.name::text AS name, v.version::text AS version, v.repository::text AS repository
+  FROM generate_series(1, cardinality(sqlc.arg(names)::text[])) AS i
+  JOIN npm_remote_versions v ON v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = (sqlc.arg(names)::text[])[i]
+   AND v.version = (sqlc.arg(versions)::text[])[i]
+ WHERE v.repository IS NOT NULL;
 
 -- name: NPMRemoteTarballFacts :many
 -- Everything the serving of one tarball reads, in one statement (R-NPM-025, R-NPM-026): the version's record, the state of the

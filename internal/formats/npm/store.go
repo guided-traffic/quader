@@ -34,6 +34,9 @@ type Store interface {
 	// Repositories reads, in tx, the repository member of the stored manifests of versions of a local repository (signatures.md
 	// R-SIG-084). A version without a stored manifest is absent.
 	Repositories(ctx context.Context, tx formats.Tx, repoID int64, versions []rows.NameVersion) ([]rows.VersionRepository, error)
+	// RemoteRepositories reads, in tx, the normalized repository the stored package documents of a remote repository name for versions
+	// (signatures.md R-SIG-084). A version no stored document lists, or whose entry names no repository, is absent.
+	RemoteRepositories(ctx context.Context, tx formats.Tx, repoID int64, versions []rows.NameVersion) ([]rows.RemoteRepository, error)
 	// RegistryKeys answers the keys of a local repository (signatures.md R-SIG-050): Quader's own, the same for every local
 	// repository; none while no signing identity is current (R-SIG-045).
 	RegistryKeys(ctx context.Context) ([]rows.RegistryKey, error)

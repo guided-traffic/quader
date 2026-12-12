@@ -5,7 +5,7 @@
 // the stored full document, and the upstream request URLs.
 //
 // The package is a leaf: it works on bytes and plain values, with the standard
-// library, errs, name, semver and rows. The adapter that binds it to the remote
+// library, errs, manifest, name, semver and rows. The adapter that binds it to the remote
 // engine (the registration of the format's remote class) is in the package above.
 package remote
 
@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 )
 
@@ -46,9 +47,10 @@ type Doc struct {
 // versionEntry is the part of a version entry the checks read; every other member is
 // skipped by the decoder without being kept.
 type versionEntry struct {
-	Name    json.RawMessage `json:"name"`
-	Version json.RawMessage `json:"version"`
-	Dist    json.RawMessage `json:"dist"`
+	Name       json.RawMessage `json:"name"`
+	Version    json.RawMessage `json:"version"`
+	Dist       json.RawMessage `json:"dist"`
+	Repository json.RawMessage `json:"repository"`
 }
 
 type distEntry struct {
@@ -190,6 +192,10 @@ func readVersions(dec *json.Decoder, name string, tarballs map[string]string) ([
 		}
 		if s, ok := asString(d.Shasum); ok && validShasum(s) {
 			rv.Shasum = strings.ToLower(s)
+		}
+		// The repository its provenance is held to (signatures.md R-SIG-084): a member that is there but no URL so read holds it to "".
+		if len(e.Repository) > 0 && !bytes.Equal(e.Repository, []byte("null")) {
+			rv.Repository, rv.NamesRepository = manifest.RepositoryURL(e.Repository), true
 		}
 		tarballs[v] = tarball
 		out = append(out, rv)

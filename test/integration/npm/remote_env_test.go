@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -56,6 +57,8 @@ type remoteOptions struct {
 	NPM map[string]any
 	// Env is further environment of every replica.
 	Env []string
+	// Recorded is the upstream's recorded set (npmstub.Config); nil the embedded one.
+	Recorded fs.FS
 }
 
 // The repositories of the installation.
@@ -81,7 +84,7 @@ const (
 
 func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
 	t.Helper()
-	stub, err := npmstub.New(npmstub.Config{})
+	stub, err := npmstub.New(npmstub.Config{Recorded: o.Recorded})
 	if err != nil {
 		t.Fatal(err)
 	}

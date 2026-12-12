@@ -1453,6 +1453,7 @@ type NpmRemoteVersion struct {
 	Shasum      pgtype.Text
 	PublishedAt pgtype.Timestamptz
 	Listed      bool
+	Repository  pgtype.Text
 }
 
 type NpmTombstone struct {

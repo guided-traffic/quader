@@ -68,7 +68,7 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 | Party | What it can make Quader show | What stops it |
 |---|---|---|
 | A holder of `deploy` on a repository | an attachment of any signature to content of that repository: a valid one by any signer (shown as its trust allows), an invalid one, an unreadable one; for a local Ansible Galaxy version through the management API, a signature whose hash prefix matches `MANIFEST.json` (one of other content is refused at once) | an invalid one never lowers a better badge ([Q-SIG-25](../spec/signatures.md#q-sig-25--an-artifacts-state-is-the-best-of-its-signatures-and-an-invalid-one-alone-shows-invalid)); at most 32 read per subject; it alarms ([H-1172](#h-1172--a-writer-can-attach-signatures-that-raise-alarms-and-fill-the-dashboard)) |
-| An upstream of a remote | the signatures its documents and referrers carry, for the remote's readers | the integrity check against the content Quader stored; trust only through anchors the installation chose |
+| An upstream of a remote | the signatures its documents and referrers carry, for the remote's readers | the integrity check against the content Quader stored; trust only through anchors the installation chose; an npm provenance held to the repository the version's entry in the stored package document names (R-SIG-084, H-3318 closed on 2026-12-12), which an upstream that writes both can make agree, and none for an entry without one |
 | A project's Owner, while the administrator's switch is on | **Verified · internal** for signatures its anchors know, for every reader of the project's repositories and of what its virtual repositories serve | anchors only add: a project's roots and keys never reach the integrity check, whose verdict every project shares, and a project's key that refutes a signature leaves only that project's row untrusted (R-SIG-016); an own root whose log IDs its keys do not make is refused at save, so no root can claim the public log; the administrator lists and removes them; off again, they stop applying ([H-1167](#h-1167--a-project-owners-anchor-is-shown-to-every-reader-of-the-projects-repositories)) |
 | An administrator (`security-settings:write`) | trust for the whole installation: anchors, switching shipped ones off, blocks, the switch | audit events; removals and blocks carry the journal flag, so a restore does not bring back withdrawn trust |
 | The release | the shipped anchors: the public Sigstore root, npm's keys, Debian's and Ubuntu's keyrings, nuget.org's certificates and timestamping roots ([shipped/data](../../internal/signatures/shipped/data)) | each can be switched off; the public root and npm's keys are refreshed through TUF from the root sigstore-go embeds, a target the chain does not sign refused ([H-1170](#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)) |
@@ -597,14 +597,3 @@ alarms and is refused by a gate, but the endpoint keeps offering the bundle whil
 record), because npm's client checks the bundle and its subject and not the repository [I], and so counts it as a verified attestation.
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
-
-### H-3318 · A remote's npm provenance is not held to the package's repository
-
-Component: the check of a remote npm repository's provenance (R-SIG-084,
-[ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows)). Subject: consumers of a remote or
-virtual npm repository that read Quader's verdict or rely on a gate. Live for every remote: its rows keep no version's `repository`, so its
-provenance carries no statement, and one of any repository's workflow reads **Verified · public**. Against registry.npmjs.org this changes
-nothing, because it refuses such a publish [V-doc]. What makes it real: an upstream that does not hold a provenance to the package's
-repository (another registry, a mirror that rewrites documents) serving a package of a known name with a provenance of another
-repository's workflow. Holding it needs the `repository` stored on `npm_remote_versions` when a package document fills, a column this
-change could not add: migrations run without a gap, and numbers 00249 to 00251 are not yet merged.

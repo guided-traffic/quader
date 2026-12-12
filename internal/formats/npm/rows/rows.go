@@ -228,10 +228,16 @@ type Shadowing struct {
 // RemoteVersion is the record of one version a stored upstream document lists
 // (npm_remote_versions, R-NPM-024): what tarball serving needs, so that no tarball
 // request parses a document. Integrity and Shasum are the upstream's dist values
-// ("" for none) and PublishedAt its time[version] (zero for none).
+// ("" for none) and PublishedAt its time[version] (zero for none). Repository is the
+// version's repository member normalized as a local version's is (manifest.RepositoryURL,
+// "" for one not so read), the publisher statement its provenance is held to; NamesRepository
+// is false for an entry without the member, whose provenance is held to nothing
+// (signatures.md R-SIG-084).
 type RemoteVersion struct {
 	Version, Integrity, Shasum string
 	PublishedAt                time.Time
+	Repository                 string
+	NamesRepository            bool
 }
 
 // NameVersion names one version of a package.
@@ -243,6 +249,13 @@ type NameVersion struct{ Name, Version string }
 type VersionRepository struct {
 	NameVersion
 	Repository []byte
+}
+
+// RemoteRepository is the normalized repository a remote's stored package document
+// names for a version (npm_remote_versions.repository, signatures.md R-SIG-084).
+type RemoteRepository struct {
+	NameVersion
+	URL string
 }
 
 // RemoteFill is the document a metadata fill of a remote repository stores, as the

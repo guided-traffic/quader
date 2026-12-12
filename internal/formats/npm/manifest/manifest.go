@@ -1,8 +1,9 @@
 // Package manifest is the manifest half of the npm publish validation
 // (R-NPM-007): bounded reading of a package.json, the union of the clients'
 // normalization steps that touch the install-relevant fields, the comparison of
-// the request manifest with the tarball's package.json, and the stored manifest
-// with its server-controlled fields.
+// the request manifest with the tarball's package.json, the stored manifest
+// with its server-controlled fields, and the repository a version's provenance is
+// held to (signatures.md R-SIG-084).
 //
 // It is a leaf: standard library and internal/errs only. A manifest is held as
 // a generic JSON tree; documents arrive from untrusted publishers, so every

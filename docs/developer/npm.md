@@ -330,6 +330,7 @@ tested once in [test/integration/proxy](../../test/integration/proxy/).
 | Attestations: a remote's upstream document through the engine (the canonical path is the endpoint's, Q-SIG-51), a local version's bundle when `Host.Signatures().PublicProvenance` vouches for it (also one held to another repository, R-SIG-084), a virtual repository's first member in resolution order | `handleAttestations`, `localAttestations`, [virtual.go](../../internal/formats/npm/virtual.go) `LocalDocument` |
 | The remote adapter stores both documents, checked and recorded in no row | [remote.go](../../internal/formats/npm/remote.go) `UpstreamRequest`, `PrepareFill`, `OnFill`, `Rewrite` |
 | `dist.attestations.url` onto the serving registry | [remote/rewrite.go](../../internal/formats/npm/remote/rewrite.go) `attestationsAt` |
+| A provenance held to its version's `repository` (R-SIG-084): the fill's check normalizes each entry's member into `npm_remote_versions.repository`; `Publishers` reads it when the attestations are recorded | [remote/check.go](../../internal/formats/npm/remote/check.go) `readVersions`, [signatures.go](../../internal/formats/npm/signatures.go) `Publishers` |
 | The background fetch: a fill of a package document queues `keys` (a refresh, once a day); a remote tarball's fill queues `<name>@<version>`, whose job asks for the attestations only when the stored entry names them | [remote.go](../../internal/formats/npm/remote.go) `OnFill`, [hooks.go](../../internal/formats/npm/hooks.go) `commitFill`, `FetchSignatures` |
 
 A local document names no `dist.attestations` (Q-SIG-103; Quader's receipt attestation is never served there, Q-SIG-60). The signing itself,
@@ -615,6 +616,7 @@ The publish path ([publish.go](../../internal/formats/npm/publish.go)) streams t
 | [gitspec.go](../../internal/formats/npm/manifest/gitspec.go) | `CanonicalGitSpec`: hosted-git ranges in npm's canonical form |
 | [compare.go](../../internal/formats/npm/manifest/compare.go) | `Normalize` (the union, in dependency order), `Mismatches`, `CheckConsistency`, `CheckIdentity` |
 | [stored.go](../../internal/formats/npm/manifest/stored.go) | `Stored`: the request manifest with server-controlled fields replaced, `HasInstallScript` |
+| [repository.go](../../internal/formats/npm/manifest/repository.go) | `RepositoryURL`: a version's `repository` as the https URL a provenance's certificate names (R-SIG-084) |
 
 Steps (R-NPM-007 step 3), each tested alone and each idempotent:
 

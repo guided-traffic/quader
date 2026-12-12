@@ -199,8 +199,9 @@ The statement is the format's claim, not the signature's: it is not signed, so i
 leaf certificate's Fulcio extensions to it (`certificate.ParseExtensions`), after every step of the bundle passed. A signature without a
 statement is checked as before. A format whose statement is in its own rows implements `formats.SignaturePublishers` (ADR-445): the
 core calls it after `Detect` in the recording transaction with the data port, so npm reads a local version's `repository` from the
-manifest the tarball's hook stored a moment before (`Store.Repositories`, normalized by `repositoryURL` of
-[signatures.go](../../internal/formats/npm/signatures.go); R-SIG-084).
+manifest the tarball's hook stored a moment before (`Store.Repositories`), a remote's from the record its package document's fill
+wrote (`Store.RemoteRepositories`, `npm_remote_versions.repository`); both normalized by `RepositoryURL` of
+[manifest/repository.go](../../internal/formats/npm/manifest/repository.go) (R-SIG-084).
 
 **A held npm bundle** (Q-SIG-455): a `publisher_mismatch` keeps the Sigstore evidence, and the job records `publicRoot` in it when the
 public root in use verifies the bundle (`publicRootVerifies` of [trust.go](../../internal/signatures/job/trust.go)); `PublicProvenance`
