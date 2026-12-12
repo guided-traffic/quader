@@ -76,7 +76,8 @@ type Grantor struct {
 // Grant runs the coarse check of the route kind for each scope entry (R-OCI-006): pull asks read, push asks deploy,
 // delete asks delete, each on the path of the image name's package document (Q-OCI-140), so a grant scoped to a package or path
 // pattern covers exactly the names it matches. A repository that does not exist, is not of the format, is disabled or being deleted, or is hidden
-// from the caller grants nothing and is not reported (Q-OCI-6). The catalog is granted to every caller that reached the
+// from the caller grants nothing and is not reported (Q-OCI-6). A virtual repository without a deploy target grants push to a caller
+// past its gate, so that the push reaches its 405 (Q-REPO-549); a grant is a ceiling only. The catalog is granted to every caller that reached the
 // token service, the anonymous one included where the endpoint lets it in (R-OCI-006); what the catalog lists is decided
 // per name (R-OCI-017).
 //
@@ -90,33 +91,23 @@ func (g *Grantor) Grant(ctx context.Context, ask Asker, scopes []registrytoken.S
 			out.Catalog = true
 			continue
 		}
-		var allowed registrytoken.Actions
 		doc, named := g.Documents.Path(s.Name)
 		if !named {
 			continue
 		}
-		for _, act := range authzActions(s.Actions) {
-			ok, err := ask.PathsAllowed(ctx, authz.Coordinate{Repository: s.Repo}, act, []string{doc}, g.Documents.Classify)
-			if err != nil {
-				if e, isErr := errs.As(err); isErr && e.Kind == errs.Unauthenticated {
-					return registrytoken.Grant{}, nil
-				}
-				return registrytoken.Grant{}, err
+		allowed, err := g.allowed(ctx, ask, s, doc, served)
+		if err != nil {
+			if e, isErr := errs.As(err); isErr && e.Kind == errs.Unauthenticated {
+				return registrytoken.Grant{}, nil
 			}
-			if len(ok) == 1 && ok[0] {
-				allowed |= tokenAction(act)
-			}
+			return registrytoken.Grant{}, err
 		}
 		if allowed == 0 {
 			continue
 		}
-		repo, known := served[s.Repo]
-		if !known {
-			var err error
-			if repo, err = g.serves(ctx, s.Repo); err != nil {
-				return registrytoken.Grant{}, err
-			}
-			served[s.Repo] = repo
+		repo, err := g.lookup(ctx, served, s.Repo)
+		if err != nil {
+			return registrytoken.Grant{}, err
 		}
 		if repo != nil {
 			// The entry names the image by its canonical spelling, as the handlers decide it and the enforcement point compares it
@@ -126,6 +117,63 @@ func (g *Grantor) Grant(ctx context.Context, ask Asker, scopes []registrytoken.S
 		}
 	}
 	return out, nil
+}
+
+// allowed is what the decision point allows of the scope entry's actions on the name's package document. A push it refuses is granted
+// all the same where the caller passes the gate of a virtual repository without a deploy target: the push is decided again and answered
+// 405 no_deploy_target (repositories-and-proxy.md R-REPO-021, Q-REPO-549), which a token without push would turn into a 401.
+func (g *Grantor) allowed(ctx context.Context, ask Asker, s registrytoken.Scope, doc string, served map[qname.Repo]*repository.Repository) (registrytoken.Actions, error) {
+	may := func(act authz.Action) (bool, error) {
+		ok, err := ask.PathsAllowed(ctx, authz.Coordinate{Repository: s.Repo}, act, []string{doc}, g.Documents.Classify)
+		return err == nil && len(ok) == 1 && ok[0], err
+	}
+	var allowed registrytoken.Actions
+	for _, act := range authzActions(s.Actions) {
+		ok, err := may(act)
+		if err != nil {
+			return 0, err
+		}
+		if ok {
+			allowed |= tokenAction(act)
+		}
+	}
+	if s.Actions&registrytoken.Push == 0 || allowed&registrytoken.Push != 0 {
+		return allowed, nil
+	}
+	gate := allowed&registrytoken.Pull != 0
+	if !gate {
+		var err error
+		if gate, err = may(authz.Read); err != nil {
+			return 0, err
+		}
+	}
+	if !gate {
+		return allowed, nil
+	}
+	repo, err := g.lookup(ctx, served, s.Repo)
+	if err != nil {
+		return 0, err
+	}
+	if repo != nil && repo.Class == repository.Virtual {
+		if _, ok := repo.DeployTarget(); !ok {
+			allowed |= registrytoken.Push
+		}
+	}
+	return allowed, nil
+}
+
+// lookup is serves once per repository of a token request.
+func (g *Grantor) lookup(ctx context.Context, served map[qname.Repo]*repository.Repository, name qname.Repo) (*repository.Repository, error) {
+	repo, known := served[name]
+	if known {
+		return repo, nil
+	}
+	repo, err := g.serves(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	served[name] = repo
+	return repo, nil
 }
 
 // serves returns the repository when it exists, is of the format and is served: the cases in which the dispatcher would not answer 404

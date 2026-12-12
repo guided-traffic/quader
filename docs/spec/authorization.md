@@ -1266,7 +1266,8 @@ Priority: **MVP** · Covers: IAM-024, PKG-NPM-042, PKG-NPM-045, PKG-NUGET-027
 5. **Writes through a virtual repository** go to its deploy target (R-REPO-021 in
    [repositories-and-proxy.md](repositories-and-proxy.md)). Actions and ownership are checked on
    that target with the same coordinate, and the gate of rule 1 applies as well. Grants of
-   `annotate`, `deploy`, `overwrite` or `delete` on the virtual repository itself have no effect.
+   `annotate`, `deploy`, `overwrite` or `delete` on the virtual repository itself have no effect. Without a target the write is
+   refused for every caller; one past the gate with a credential gets 405 `no_deploy_target` (R-AUTHZ-016).
 6. **Anonymous callers** may use a virtual repository only if the artifacts of the virtual repository and of every
    member, recursively, are `public` (R-AUTHZ-033). Otherwise every anonymous request through
    it gets 401. The client then retries with its configured credentials and sees the full view,
@@ -1915,6 +1916,7 @@ A refused request is answered as follows (first matching row wins):
 | Read-type request that the endpoint's exposure does not admit ([endpoints.md](endpoints.md) R-EP-013) | 404, byte-identical to a missing resource; R-AUTHZ-017 does not change it |
 | Write-type request on an endpoint with exposure rules ([endpoints.md](endpoints.md) R-EP-013) | 403 `endpoint_read_only` |
 | Read on a remote repository that would need to populate, caller may read but not populate (R-AUTHZ-008) | 403 `populate_not_permitted` |
+| Write to a virtual repository without a deploy target, caller has `read` on it (R-AUTHZ-009 rule 5) | 405 `no_deploy_target` with `Allow: GET, HEAD` ([Q-REPO-549](repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)) |
 | Write-type request without a required action | 403, naming the missing action |
 | Ownership refused (R-AUTHZ-018) | 403 `package_owned_by_other_owner`; a new name under a reservation 403 `name_reserved` |
 | Shadowing check refused on the first version of a name ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048, R-AUTHZ-007) | 403 `shadows_remote_package`; 503 `shadow_check_unavailable` with `Retry-After` while a remote member cannot be asked |

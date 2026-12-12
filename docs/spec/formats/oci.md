@@ -342,7 +342,8 @@ The coordinate of every request is the repository, the image name as the package
   (R-ARCH-008: may the caller do this action for the image, decided on the path of its package document
   `<name>/_taglist` with the name as package, Q-OCI-140): `pull` → `read`, `push` → `deploy`, `delete` → `delete`, `*` → all three.
   It asks it as a question on the request's index that writes no audit event (Q-OCI-55): a grant that leaves an entry out is
-  no refusal, and the request that later needs the action is decided and audited on its own.
+  no refusal, and the request that later needs the action is decided and audited on its own. A virtual repository without a deploy target
+  grants `push` to a caller with `read` on it, so the push reaches its 405 ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)).
   A repository that does not exist, is not of the format or is hidden from the caller grants nothing and is not reported
   (Q-OCI-6). `registry:catalog:*` is granted to every authenticated caller and to anonymous where the endpoint allows anonymous
   requests; what the catalog lists is decided per name (R-OCI-017).
@@ -1168,9 +1169,9 @@ Priority: **P1** · Covers: PKG-DOCKER-018, PKG-DOCKER-039
   virtual and the handler resolves the target ([ADR-180](../../decisions.md#adr-180--the-oci-write-routes-serve-the-class-virtual-and-the-handler-resolves-the-deployment-target)),
   so the repository the client addressed stays the addressed one: upload locations stay below the virtual repository's address and the
   session records it as the addressed repository and the target as the repository it writes to (R-OCI-011). A virtual repository without a deploy
-  target takes no write: the decision point refuses it with 403 `DENIED` before a handler runs, and a registry token for it carries no `push`
-  ([Q-OCI-166](#q-oci-166--a-write-through-a-virtual-repository-without-a-deploy-target-is-refused-by-the-decision-point-before-the-handler)); the
-  handler's 405 `UNSUPPORTED` is the defence behind it.
+  target takes no write: the decision point answers it 405 `UNSUPPORTED` (`no_deploy_target`) before a handler runs, and a registry token
+  carries `push` for a caller with `pull` on it so that the push reaches that answer ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)); the handler's 405 is the defence
+  behind it.
 - **Linking from members** (Q-OCI-18). Docker asks `HEAD …/blobs/<d>` before uploading and skips a blob the virtual answers
   200 for, which a member other than the target may have answered. A manifest push through the virtual repository therefore
   links each referenced blob or manifest that the target lacks from the member that holds it (a local member, or a remote
@@ -1185,8 +1186,8 @@ Acceptance criteria:
 
 - `docker push …/docker/app:2` stores the image in `docker-local`; an image based on a layer that `docker-hub` cached is pushed
   through `docker` without uploading that layer, and `docker pull …/docker-local/app:2` succeeds.
-- With the deploy target removed, `docker push …/docker/app:3` fails: the token service withholds `push` for `docker`, and a request with a Quader token is
-  answered 403 `DENIED` naming the action and the repository.
+- With the deploy target removed, `docker push …/docker/app:3` fails with 405 `UNSUPPORTED`, whose message says that `docker` has no deployment
+  target, with a registry token and with a Quader token alike.
 - A first upload through `docker` records `docker` as the addressed repository and `docker-local` as the target, its `Location` names `…/docker/…`, and
   cancelling it through `docker` acts on the session. `DELETE …/docker/app/manifests/1` answers 405 `UNSUPPORTED` and deletes nothing.
 
@@ -4371,7 +4372,7 @@ deployment target when the route does not serve the class virtual; until now the
 
 ### Q-OCI-166 · A write through a virtual repository without a deploy target is refused by the decision point before the handler
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)** (the development agent, 2026-12-12): the decision point's refusal is itself the 405, and a registry token carries `push` for a caller past the gate. The text below is the record.
 
 Context: R-OCI-028 and R-REPO-021 say 405 for a write to a virtual repository without a deploy target. The decision point decides a write to a virtual repository on its deployment target
 (R-AUTHZ-009 rule 5) and denies when there is none (`decide.go`), before the dispatcher looks the repository up; the registry token service asks the same decision for `push`.

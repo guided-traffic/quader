@@ -55,7 +55,7 @@ Signing tools push their signatures, attestations and SBOMs as referrers or cosi
 |---|---|
 | Local | What you push |
 | Remote | The upstream's images under their upstream names (`nginx` and `library/nginx` are one image on Docker Hub, listed as `library/nginx`, and a permission or rule written for either applies to it); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
-| Virtual | A tag from the first local member that has it, then from the remote members in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. A push goes to the deployment target (`403 DENIED` without one), no delete (`405`) |
+| Virtual | A tag from the first local member that has it, then from the remote members in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. A push goes to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`) |
 
 A remote lists a tag once a client pulled it; a `HEAD` is no pull. Of a multi-platform image the size counts the platforms fetched, marked **≥**.
 

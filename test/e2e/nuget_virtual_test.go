@@ -104,8 +104,8 @@ func TestNuGetVirtual(t *testing.T) {
 		fx.documentsOnEveryReplica(t, repos.all, nugetDepRoot, "1.0.0")
 	})
 
-	// R-NUGET-019: without a deployment target the service index lists no publish resource and a push is refused with 403.
-	t.Run("R-NUGET-019 without a deployment target the index lists no publish resource and a push answers 403", func(t *testing.T) {
+	// R-NUGET-019: without a deployment target the service index lists no publish resource and a push answers 405 no_deploy_target.
+	t.Run("R-NUGET-019 without a deployment target the index lists no publish resource and a push answers 405", func(t *testing.T) {
 		repoPath := reposBase + repos.all
 		g := fx.adm.get(repoPath).want(t, "read the virtual repository", 200)
 		patch := map[string]any{"virtual": map[string]any{"deployTarget": nil}}
@@ -127,8 +127,8 @@ func TestNuGetVirtual(t *testing.T) {
 		c.config(all, true)
 		other := fx.pkgID("VirtualNoTarget")
 		file := c.place(other, "1.0.0", fx.nugetPack(t, other, "1.0.0", "never stored"))
-		// the index lists no publish resource, so dotnet stops at the client; the API key route itself answers the 403
-		fx.adm.do(http.MethodPut, nugetAddr(repos.all)+"/v3/package", "x", "X-NuGet-ApiKey", fx.token).want(t, "a push without a deployment target", 403)
+		// the index lists no publish resource, so dotnet stops at the client; the API key route itself answers the 405
+		fx.adm.do(http.MethodPut, nugetAddr(repos.all)+"/v3/package", "x", "X-NuGet-ApiKey", fx.token).want(t, "a push without a deployment target", 405)
 		if out, err := c.dotnetPush(file, all, "az"); err == nil || pushedRE.MatchString(out) {
 			t.Fatalf("dotnet nuget push to a virtual repository without a target succeeded:\n%s", out)
 		}

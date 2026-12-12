@@ -1786,8 +1786,8 @@ Priority: **MVP** · Covers: PKG-NPM-045, REPO-038
 
 Writes through a virtual repository go to `virtual.deployTarget`
 ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-021; without a target 405
-`no_deploy_target`; the decision point refuses a write to a virtual repository without a target
-with 403 first, Q-NPM-36), with the target's permissions, patterns and ownership (R-AUTHZ-009 rule 5).
+`no_deploy_target` to a caller with `read` on the virtual repository, [Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)), with the target's
+permissions, patterns and ownership (R-AUTHZ-009 rule 5).
 npm specifics:
 
 - Publish, metadata `PUT`, `-rev` writes, tarball `DELETE` and dist-tag `PUT`/`DELETE` are all
@@ -4144,6 +4144,8 @@ R-NPM-001 answers 405 for a write to a remote repository, R-NPM-029 routes every
 | (b) Write routes list `Classes: local`; the dispatcher redirects every write kind | The 405 is the dispatcher's; npm's `WriteError` words it `npm_class_not_writable` for a remote repository; a virtual repository's writes (publish, tag, `-rev`) go to the target | One place, and the route table says it | A write the decision point refuses first is a 403, not a 405 |
 
 **Choice:** (b). A caller without `deploy` on a remote repository gets 403 before the class is looked at (R-AUTHZ-016); a virtual repository without a target is refused by the decision point (403) before the dispatcher could answer `no_deploy_target`.
+
+**Amended 2026-12-12 ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)):** the decision point's refusal of a virtual repository without a target is itself the 405 `no_deploy_target`, to a caller past the gate.
 
 **Rationale:**
 - R-NPM-029 said 405; the decision point decides first (R-AUTHZ-009 rule 5). Written back.

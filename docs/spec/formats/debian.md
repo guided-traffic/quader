@@ -269,7 +269,7 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 400 | `deb_distribution_required`, `deb_invalid_coordinate`, `deb_invalid_file_name`, `invalid_path` | upload parameters (R-DEB-006); a dot segment other than the flat root (R-DEB-003) |
 | 403 | `deb_members_unreadable` | a virtual's index read by a caller who cannot read every member (R-DEB-027) |
 | 404 | `deb_not_in_release`, `deb_no_upstream_keys` | a remote index path the stored release does not list (R-DEB-021); `signing-key.asc` of a remote without keys (R-DEB-018) |
-| 403, 405 | `forbidden`, `no_deploy_target` | an upload through a virtual repository without a deploy target: the decision point refuses `deploy` on it with 403 before the format runs, and a target that is gone by then answers 405 (R-DEB-028, Q-DEB-67) |
+| 405 | `no_deploy_target` | an upload through a virtual repository without a deploy target, to a caller with `read` on it (R-DEB-028, [Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)) |
 | 409 | `deb_version_exists`, `deb_filename_conflict`, `deb_withheld`, `generated_item`, `deb_no_next_key`, `deb_key_in_use`, `deb_key_state`, `reindex_running` | R-DEB-006, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
 | 413 | `payload_too_large` | a bound of R-DEB-034 (the code of the bounded readers, `untrusted.TooLarge`, Q-DEB-44) |
 | 507 | `quota_exceeded` | an upload to a repository or project at its storage quota, refused before the body ([storage.md](../storage.md) R-STOR-029) |
@@ -1485,15 +1485,14 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-DEB-023
 
 - `PUT <virtual repo URL>/upload/<file>` runs R-DEB-006 on the deploy target (R-REPO-021, R-AUTHZ-009 rule 5); the dispatcher sends
-  the write to the target and the format has no code of its own for it (Q-DEB-67). Without a target the decision point refuses
-  `deploy` on the virtual repository with 403 before the format runs, as it does for npm and NuGet; 405 `no_deploy_target` is the
-  core's answer when the target is gone after the decision. The answer's `index` entries name the target's suites; the virtual
-  repository publishes by R-DEB-026.
+  the write to the target and the format has no code of its own for it (Q-DEB-67). Without a target the decision point's refusal is
+  405 `no_deploy_target` before the format runs, as for every format (Q-REPO-549). The answer's `index` entries name the target's
+  suites; the virtual repository publishes by R-DEB-026.
 
 Acceptance criteria:
 
 - An upload through `apt` is stored in `deb-local` and listed through `apt` within the bound of R-DEB-026; through a virtual
-  repository without a deploy target it answers 403 (Q-DEB-67).
+  repository without a deploy target it answers 405 `no_deploy_target` (Q-REPO-549).
 
 ### R-DEB-029 · Client setup snippets and guide
 Priority: **P2** · Covers: PKG-DEB-026, PKG-DEB-027
@@ -3494,6 +3493,8 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** the upload route of the local class is the only writer of rows. The development agent would revisit it if a Debian write needed the virtual repository itself.
 
 **Applied in the spec:** R-DEB-028. Tests: the unit tests `TestR_NPM_029_EveryKindOfWriteToAVirtualRepositoryGoesToItsDeployTarget` (the dispatcher) and `TestE1_3_AuthorizationCases` (R-AUTHZ-009 rule 5).
+
+**Amended 2026-12-12 ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)):** the decision point's refusal of a virtual repository without a target is itself the 405 `no_deploy_target`; the against of (a) is gone.
 
 ### Q-DEB-68 · A virtual build is enqueued by a publication of a member, by a change of the repository or a member, at creation, and by the period
 

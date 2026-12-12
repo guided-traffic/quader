@@ -75,12 +75,8 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 		return DeployResult{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "The repository root is neither a file nor a folder that can be created.")
 	}
 	t := s.locateWrite(ctx, req.Repo, req.Path.Path, req.Path.Folder)
+	// A virtual repository without a deploy target is the decision's 405 no_deploy_target to a caller its gate let through (R-REPO-021).
 	dec, err := c.decide(ctx, req.Repo, req.Path.Path, t.class, authz.KindWrite, req.actions()...)
-	if dec.NoDeployTarget() {
-		// A virtual repository without a deploy target is read-only, which /files/ answers as such to a caller its gate let through
-		// (R-REPO-021, R-STOR-007).
-		return DeployResult{}, repository.NoDeployTarget()
-	}
 	if err != nil {
 		return DeployResult{}, err
 	}

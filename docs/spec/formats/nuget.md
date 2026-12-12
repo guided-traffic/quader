@@ -1798,17 +1798,16 @@ Priority: **MVP** · Covers: PKG-NUGET-027, REPO-038
   deploy target (`virtual.deployTarget`, R-REPO-021) and answer exactly as that local repository
   would. Permissions and ownership are checked on the target; the virtual repository's own `read`
   gate applies as well (R-AUTHZ-009 rule 5). Unlist and relist never touch other members.
-- Without a deploy target, the publish resources are not listed (R-NUGET-002) and publish requests
-  are refused: the decision point denies a write on a virtual repository without a target, so the
-  answer is 403 `forbidden` and nothing is stored; the dispatcher's 405 `no_deploy_target` stays behind
-  it for a decision that admits the write (Q-NUGET-59).
+- Without a deploy target, the publish resources are not listed (R-NUGET-002) and every write answers
+  405 `no_deploy_target` to a caller with `read` on the virtual repository; nothing is stored
+  ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)).
 
 Acceptance criteria:
 
 - `dotnet nuget push Acme.Widgets.1.4.0.nupkg --source quader-all --api-key "$TOKEN"` stores the
   package in `nuget-local`; `/files/web/nuget-local/acme.widgets/1.4.0/acme.widgets.1.4.0.nupkg`
   exists.
-- After removing the deploy target, the same push is refused with 403 and the service index of
+- After removing the deploy target, the same push answers 405 `no_deploy_target` and the service index of
   `nuget-all` lists no `PackagePublish/2.0.0`.
 
 ### R-NUGET-020 · Symbol package push
@@ -4646,7 +4645,7 @@ Context: R-NUGET-018 fixes the shape (each member asked for `min(skip + take, wi
 
 ### Q-NUGET-59 · A write to a virtual repository without a deployment target is refused with 403
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)** (the development agent, 2026-12-12): every format answers 405 `no_deploy_target` to a caller past the gate, from the decision's own error. The text below is the record.
 
 Context: R-NUGET-019 says that without a deploy target a publish answers 405 `no_deploy_target`. The coarse check of the dispatcher decides the route's action on the addressed repository before the class is looked at, and the decision point (R-AUTHZ-009 rule 5) denies a write on a virtual repository that has no deployment target, for every caller including an administrator. The 405 of the dispatcher is therefore not reached; the npm format meets the same fact (R-NPM-029).
 

@@ -11,7 +11,7 @@ A publish to a local member is visible through the virtual repository at once. A
 
 ### Writes go to the deployment target
 
-Publish, dist-tag changes and unpublish through a virtual repository go to its deployment target, a local member, with that repository's permissions and rules.{{if .PublishTarget}} For `{{.Repository}}` that is `{{.PublishTarget}}`.{{else if .Repository}} You cannot publish through `{{.Repository}}`: it has no deployment target, or you do not hold the deploy permission on it.{{end}} A virtual repository without a deployment target refuses every write (`403`, or `405` with `no_deploy_target`).
+Publish, dist-tag changes and unpublish through a virtual repository go to its deployment target, a local member, with that repository's permissions and rules.{{if .PublishTarget}} For `{{.Repository}}` that is `{{.PublishTarget}}`.{{else if .Repository}} You cannot publish through `{{.Repository}}`: it has no deployment target, or you do not hold the deploy permission on it.{{end}} A virtual repository without a deployment target answers every write with `405` `no_deploy_target`.
 
 ### Protection against dependency confusion
 

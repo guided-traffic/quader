@@ -56,7 +56,9 @@ could pull through the same address at that moment. A remote member is looked up
 member keeps `nginx` as `library/nginx`), once the caller may read that spelling on the virtual repository. The commit is the caller's `deploy` on the target's path, decided before the link.
 An index's manifests are read from the members' stored copies only (the first two tiers; no upstream request is made for a push).
 
-A virtual repository without a deployment target takes no write: the decision point refuses it (403 `DENIED`), and a registry token carries no `push` for it.
+A virtual repository without a deployment target takes no write: the decision point answers it 405 `UNSUPPORTED` (`no_deploy_target`) to a caller
+with `read` on it, and 403 or 404 to every other (Q-REPO-549). A registry token carries `push` for such a caller so that the push reaches the 405;
+the token is a ceiling only, and every request is decided again.
 
 A `DELETE` through a virtual repository answers 405 `UNSUPPORTED` and reaches nothing.
 

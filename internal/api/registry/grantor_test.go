@@ -110,6 +110,26 @@ func TestGrantIsTheCoarseCheck(t *testing.T) {
 			t.Fatalf("grant %+v", got)
 		}
 	})
+	t.Run("R-REPO-021 a virtual repository without a deploy target grants push past its gate, so the push answers its 405", func(t *testing.T) {
+		readOnly, withTarget := qname.Repo{Project: "web", Key: "docker-ro"}, qname.Repo{Project: "web", Key: "docker-all"}
+		target := repos.repos[local]
+		repos.repos[readOnly] = repository.Assemble(repository.Repository{Name: readOnly, Class: repository.Virtual, Format: "oci", Lifecycle: repository.Active}, []repository.Repository{target}, nil, 0)
+		repos.repos[withTarget] = repository.Assemble(repository.Repository{Name: withTarget, Class: repository.Virtual, Format: "oci", Lifecycle: repository.Active}, []repository.Repository{target}, &target, 0)
+		defer delete(repos.repos, readOnly)
+		defer delete(repos.repos, withTarget)
+		ask := &fakeAsker{allow: map[string]bool{"web/docker-ro app read": true, "web/docker-ro solo read": true, "web/docker-all app read": true}}
+		both := registrytoken.Pull | registrytoken.Push
+		got, err := g.Grant(ctx, ask, []registrytoken.Scope{
+			{Repo: readOnly, Name: "app", Actions: both},
+			{Repo: readOnly, Name: "solo", Actions: registrytoken.Push},
+			{Repo: readOnly, Name: "other", Actions: registrytoken.Push},
+			{Repo: withTarget, Name: "app", Actions: both},
+		})
+		if err != nil || !got.Allows(readOnly, "app", both) || !got.Allows(readOnly, "solo", registrytoken.Push) ||
+			got.Allows(readOnly, "other", registrytoken.Push) || got.Allows(withTarget, "app", registrytoken.Push) {
+			t.Fatalf("grant %+v %v", got, err)
+		}
+	})
 	t.Run("a package-scoped grant covers the names it matches and no other", func(t *testing.T) {
 		ask := &fakeAsker{allow: map[string]bool{"web/docker-local team/app read": true}}
 		got, _ := g.Grant(ctx, ask, []registrytoken.Scope{{Repo: local, Name: "team/app", Actions: registrytoken.Pull}, {Repo: local, Name: "other/x", Actions: registrytoken.Pull}})

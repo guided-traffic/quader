@@ -556,7 +556,7 @@ before it decodes anything, answers 304 on a match, and otherwise renders the li
 rendition from the cache) and hashes the filtered bytes into the ETag instead of the fingerprint, which moves with writes of hidden versions (Q-NUGET-87). A package file goes to `Resolver.Artifact` at its canonical path; the engine names the member in `Quader-Resolved-From`.
 
 **Writes.** Nothing here: the dispatcher sends a write route (`Classes: local`) addressed to a virtual repository to its deployment target (`redirectClass`), so `handlePush`, `handleDelete` and `handleRelist` run on the target and `rq.Addressed()` is the target.
-The service index lists the publish resources when `Resolver.DeployTarget` resolves one (`takesPushes`); the decision point refuses a write on a virtual repository without a target with 403 before the dispatcher is reached (Q-NUGET-59).
+The service index lists the publish resources when `Resolver.DeployTarget` resolves one (`takesPushes`); without a target the decision point's refusal is 405 `no_deploy_target` before the dispatcher is reached (Q-REPO-549).
 
 **What a remote member hands over** (Q-NUGET-67, Q-NUGET-82). The engine asks a remote member for `{lower_id}/index.json` (variant `flat`) and `{lower_id}/.registration/index.json` (variant `registration`)
 and hands over the bytes the remote stores there: the upstream's, gzip-coded when the upstream codes them, and for the registration the index alone. `Merge` reads a remote member's entries before

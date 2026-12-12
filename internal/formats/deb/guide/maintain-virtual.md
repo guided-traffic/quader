@@ -14,7 +14,7 @@ A build that cannot merge a member keeps the previous index and says why in `rea
 
 ### Uploads
 
-An upload to the virtual repository goes to its deploy target (refused with `403` without one, because `deploy` has no target) and is listed in the virtual repository's index after the target has published and the virtual build has followed.
+An upload to the virtual repository goes to its deploy target (`405` `no_deploy_target` without one) and is listed in the virtual repository's index after the target has published and the virtual build has followed.
 
 ### The key
 

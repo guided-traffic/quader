@@ -321,7 +321,7 @@ func serveCached(ctx context.Context, mrq *formats.Request, w http.ResponseWrite
 
 // writeRequest is the request a write is decided and committed on: rq itself for a local repository, a request made for the deploy target
 // of a virtual one (R-OLL-015, R-REPO-021). The decision point refuses a write to a virtual repository without a deploy target before a
-// handler runs (403 DENIED); the 405 here is the defence behind it.
+// handler runs (405 no_deploy_target); the 405 here is the defence behind it.
 func writeRequest(ctx context.Context, rq *formats.Request) (*formats.Request, error) {
 	if rq.Repo.Class != formats.Virtual {
 		return rq, nil

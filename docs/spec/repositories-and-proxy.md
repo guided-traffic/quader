@@ -1437,8 +1437,13 @@ Priority: **MVP** · Covers: REPO-038
   [Q-REPO-544](#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address)):
   `Deploy` of [deploy.go](../../internal/files/deploy.go) writes to `Repository.WriteTarget`
   ([virtual.go](../../internal/repository/virtual.go)), and a target whose format publishes the file itself gets it through
-  `ServeDeploy` of [dispatch/files.go](../../internal/api/dispatch/files.go) (`writeFormat`). Without a target `/files/` answers 405
-  `no_deploy_target` to a caller the gate let through (`authz.Decision.NoDeployTarget`).
+  `ServeDeploy` of [dispatch/files.go](../../internal/api/dispatch/files.go) (`writeFormat`).
+- Without a target every write, through `/files/` and every format's own routes, answers 405 `no_deploy_target` with `Allow: GET,
+  HEAD`, in the format's error shape, to a caller with a credential the gate lets through; every other caller keeps the 401 or 403 of
+  [R-AUTHZ-016](authorization.md) ([Q-REPO-549](#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)).
+  Built (package GN-P7): `Decision.Err` of [errors.go](../../internal/authz/errors.go) answers a decision that `NoDeployTarget`
+  marks; a registry token carries `push` for such a caller, so the push reaches the 405 (`Grantor.allowed` of
+  [grantor.go](../../internal/api/registry/grantor.go)).
 - An update that removes the target from the members without changing the target answers 422
   `invalid_deploy_target`.
 
@@ -12043,6 +12048,44 @@ GitHub's `releases/download/` commonly answer it with `403` or `404` [I, not che
 
 **Choice:** (a). **Applied in the spec:** R-REPO-024; [formats/generic.md](formats/generic.md) R-GENERIC-026; [api-and-ui.md](api-and-ui.md)
 Q-UI-2009.
+
+### Q-REPO-549 · Every format's write to a virtual repository without a deploy target answers 405
+
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
+(package GN-P7).
+
+Context: R-REPO-021 says a virtual repository without a deploy target answers a write with 405 `no_deploy_target`. The decision point
+refuses such a write before any format runs (R-AUTHZ-009 rule 5), and its error was a 403, so only `/files/` answered 405 (Q-REPO-544);
+the format pages had settled for the 403 (Q-NUGET-59, Q-NPM-36, Q-DEB-67, Q-OCI-166, [ansible.md](formats/ansible.md) R-ANS-024). Since
+GN-P3 the decision marks the refusal (`Decision.NoDeployTarget`) [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every format answers 405 `no_deploy_target` (chosen) | The answer names the cause; one answer for every format and entry point ([rules.md](../projektplan/rules.md) §5) | — |
+| (b) R-REPO-021 reworded: 405 on `/files/`, the format's own refusal elsewhere | No change | A client is told it lacks a permission that would not help it |
+
+**Choice:** (a). The decision's error is the 405 (`Decision.Err`), so every route renders it in its client's shape, with `Allow: GET,
+HEAD`: npm's `code`, NuGet's status line, the registry body's `UNSUPPORTED` (OCI, Ollama), Galaxy's `no_deploy_target`, problem
+details (Debian, Terraform, `/files/`, the management API). Existence hiding holds: only a caller past the gate (`read` on the virtual
+repository) with a credential gets it, who may read that the repository has no target; a caller short of the gate keeps 403, an
+endpoint with rules 403 `endpoint_read_only`, and an anonymous caller 401, also past the gate of a public repository, so its client
+sends its credential (R-AUTHZ-016). A registry token carries `push` for a caller past the gate, so
+`docker push` and `ollama push` reach the 405 instead of a 401 `insufficient_scope`; a grant is a ceiling only and every request is
+decided again (R-OCI-006). The cost of Q-NUGET-59's option (b) is gone: the decision point admits nothing it refused before.
+
+```mermaid
+flowchart LR
+  W["write to a virtual repository<br/>without a deploy target"] --> G{"read on it (the gate),<br/>with a credential?"}
+  G -- "no" --> R["401 or 403<br/>(R-AUTHZ-016)"]
+  G -- "yes" --> N["405 no_deploy_target, Allow: GET, HEAD<br/>in the format's shape"]
+```
+
+**Applied in the spec:** R-REPO-021; [authorization.md](authorization.md) R-AUTHZ-009 rule 5; [formats/nuget.md](formats/nuget.md)
+R-NUGET-019; [formats/npm.md](formats/npm.md) R-NPM-029; [formats/debian.md](formats/debian.md) R-DEB-028;
+[formats/ansible.md](formats/ansible.md) R-ANS-024; [formats/oci.md](formats/oci.md) R-OCI-006, R-OCI-028. Supersedes Q-NUGET-59 and
+Q-OCI-166, and the 403 of Q-NPM-36 and Q-DEB-67. Code: `evaluateWith` of [decide.go](../../internal/authz/decide.go), `Decision.Err` and
+`Decision.Status` of [errors.go](../../internal/authz/errors.go); `Grantor.allowed` of [grantor.go](../../internal/api/registry/grantor.go). Tests:
+`TestE1_3_AuthorizationCases` (both sides of the gate), `TestGrantIsTheCoarseCheck`.
 
 ### Q-REPO-552 · An artifact whose upstream address only its package's document names is fetched after that document
 

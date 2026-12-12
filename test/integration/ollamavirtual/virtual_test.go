@@ -113,15 +113,15 @@ func TestR_OLL_015_OllamaPushesAndPullsThroughAVirtualRepository(t *testing.T) {
 	t.Run("R-OLL-015 a virtual repository without a deploy target refuses a push and serves a pull", func(t *testing.T) {
 		ro := on(readOnlyHost)
 		other := ollamaclient.NewModel("other", 256, []byte("{{ .Prompt }}"))
-		// On the bound host the token service grants no push, so Ollama's second try is refused with the scope it lacks; by path, with
-		// the person's token, the decision point refuses the write.
+		// On the bound host the token service grants push with pull, so the push reaches the 405 no_deploy_target in the registry's
+		// shape (R-REPO-021), as a session by path with the person's token does.
 		a := alice.Push(ro, "team/other", "1", other)
-		if a.Status != http.StatusUnauthorized || !strings.Contains(string(a.Body), "repository:team/other:push") {
+		if a.Status != http.StatusMethodNotAllowed || !strings.Contains(string(a.Body), `"UNSUPPORTED"`) || !strings.Contains(string(a.Body), "no default deployment target") {
 			t.Fatalf("a push without a deploy target: %d %s", a.Status, a.Body)
 		}
 		byPath := e.st.Do(e.rep, http.MethodPost, "/api/ollama/"+project+"/"+readOnly+"/v2/team/other/blobs/uploads/", e.aliceToken, nil)
-		if byPath.Status != http.StatusForbidden || !strings.Contains(string(byPath.Body), `"DENIED"`) {
-			t.Fatalf("a session by path without a deploy target: %d %s", byPath.Status, byPath.Body)
+		if byPath.Status != http.StatusMethodNotAllowed || !strings.Contains(string(byPath.Body), `"UNSUPPORTED"`) || byPath.Header.Get("Allow") != "GET, HEAD" {
+			t.Fatalf("a session by path without a deploy target: %d %v %s", byPath.Status, byPath.Header, byPath.Body)
 		}
 		if n := e.st.Number(`SELECT count(*) FROM items WHERE path LIKE 'team/other/%'`); n != 0 {
 			t.Fatalf("%d items of the refused push", n)

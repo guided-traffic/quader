@@ -266,9 +266,9 @@ type Decision struct {
 }
 
 // NoDeployTarget reports that the decision refused a write because the virtual repository it was addressed to has no deploy target
-// (R-AUTHZ-009 rule 5): the repository is read-only, not the caller short of a grant. Only a caller the virtual repository's gate let
-// through gets such a refusal, so an entry point that answers it as 405 no_deploy_target (R-REPO-021; /files/, storage.md R-STOR-007)
-// tells nothing the caller could not read. The decision's own error stays the 403 a format answers.
+// (R-AUTHZ-009 rule 5): the repository is read-only, not the caller short of a grant. Only a caller with a credential that the virtual
+// repository's gate let through gets such a refusal, so its error, 405 no_deploy_target (R-REPO-021, Q-REPO-549), tells nothing the caller could not read;
+// every other caller keeps the 403 or 404 of R-AUTHZ-016.
 func (d Decision) NoDeployTarget() bool { return d.noTarget }
 
 // Decider is the decision point as a request uses it (R-AUTHZ-015

@@ -629,6 +629,10 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 			target = idx.repo(r.deployTarget)
 			st.trace.deployTarget(r.deployTarget, target != nil)
 			if target == nil {
+				if sub.Anonymous {
+					// No credential and no level that writes: the challenge of R-AUTHZ-016, which a client answers with its credential.
+					return deny(DenyUnauthenticated, ReasonUnauthenticated, first)
+				}
 				d := deny(DenyVisible, ReasonNoGrant, first)
 				d.noTarget = true
 				return d

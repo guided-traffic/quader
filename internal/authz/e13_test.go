@@ -3,6 +3,7 @@ package authz
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -262,7 +263,9 @@ func TestE1_3_AuthorizationCases(t *testing.T) {
 	t.Run("R-AUTHZ-009 R-AUTHZ-015 virtual repositories and the worked trace", func(t *testing.T) {
 		f := newFixture().repo("npm-internal", "local", "npm", `{}`).repo("npmjs", "remote", "npm", `{}`).
 			repo("npm-all", "virtual", "npm", `{"virtual":{"members":["npm-internal","npmjs"],"deployTarget":"npm-internal"}}`).
-			repo("npm-nodeploy", "virtual", "npm", `{"virtual":{"members":["npm-internal"]}}`)
+			repo("npm-nodeploy", "virtual", "npm", `{"virtual":{"members":["npm-internal"]}}`).
+			repo("npm-public-local", "local", "npm", `{}`).levels("npm-public-local", "public", "public").
+			repo("npm-public-ro", "virtual", "npm", `{"virtual":{"members":["npm-public-local"]}}`).levels("npm-public-ro", "public", "public")
 		f.policy(policyDef{name: "npm-consumers", selectors: []string{"@any-virtual:npm", "@any-local:npm", "@any-remote:npm"}, entries: map[string][]string{idDevs: {"read"}}})
 		f.policy(policyDef{name: "team-web-publish", selectors: []string{"npm-internal"}, pkgInc: []string{"@web/*"}, entries: map[string][]string{idWeb: {"annotate", "deploy", "read"}}})
 		f.policy(policyDef{name: "virtual-deploy", selectors: []string{"@any-virtual"}, entries: map[string][]string{idBob: {"deploy", "manage"}}})
@@ -281,19 +284,31 @@ func TestE1_3_AuthorizationCases(t *testing.T) {
 			{"manage on the virtual repository itself is decided on it", bobSub, write("npm-all", "", "", Manage), Allow, "", ""},
 			{"trace 6 anonymous through npm-all is challenged", anonSub, read("npm-all", "left-pad", ""), DenyUnauthenticated, ReasonUnauthenticated, ""},
 		}, &n)
-		t.Run("R-REPO-021 a refusal says when the virtual repository has no deploy target, and only then", func(t *testing.T) {
+		t.Run("R-REPO-021 a write without a deploy target is 405 no_deploy_target past the gate, and the refusal of R-AUTHZ-016 short of it", func(t *testing.T) {
 			for _, c := range []struct {
 				name string
 				sub  Subject
 				repo string
-				want bool
+				want int // the status of the refusal; 405 only with NoDeployTarget
 			}{
-				{"no target, past the gate", aliceSub, "npm-nodeploy", true},
-				{"no target, short of the gate", carolSub, "npm-nodeploy", false},
-				{"a target and no deploy on it", bobSub, "npm-all", false},
+				{"no target, past the gate", aliceSub, "npm-nodeploy", 405},
+				{"no target, past the gate with a read-only token", readOnlyTok, "npm-nodeploy", 405},
+				{"no target, short of the gate", carolSub, "npm-nodeploy", 403},
+				{"no target, anonymous", anonSub, "npm-nodeploy", 401},
+				{"a target and no deploy on it", bobSub, "npm-all", 403},
+				{"no target, anonymous past the gate of a public repository", anonSub, "npm-public-ro", 401},
 			} {
-				if d := e.Decide(t.Context(), c.sub, write(c.repo, "@web/button", "", Deploy)); d.Allowed() || d.NoDeployTarget() != c.want {
-					t.Errorf("%s: %+v, NoDeployTarget %v, want %v", c.name, d, d.NoDeployTarget(), c.want)
+				d := e.Decide(t.Context(), c.sub, write(c.repo, "@web/button", "", Deploy))
+				ee, _ := errs.As(d.Err())
+				if d.Allowed() || d.NoDeployTarget() != (c.want == 405) || d.Status() != c.want || ee == nil || ee.Status() != c.want {
+					t.Errorf("%s: %+v, NoDeployTarget %v, status %d, error %v; want %d", c.name, d, d.NoDeployTarget(), d.Status(), d.Err(), c.want)
+					continue
+				}
+				if c.repo == "npm-public-ro" && d.Missing != Deploy {
+					t.Errorf("%s: refused at the gate (%+v), not for the missing target", c.name, d)
+				}
+				if c.want == 405 && (ee.Code != errs.CodeNoDeployTarget || !slices.Equal(ee.Allow, []string{"GET", "HEAD"})) {
+					t.Errorf("%s: %v, Allow %v", c.name, ee, ee.Allow)
 				}
 			}
 		})

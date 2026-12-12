@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // Reason codes of R-AUTHZ-029, the values of Decision.Reason.
@@ -98,7 +99,10 @@ func Unauthenticated() *errs.Error {
 //	                     endpoint that exposes rules, populate_not_permitted for
 //	                     a refused populate, package_owned_by_other_owner for a
 //	                     refused ownership check, name_reserved for one refused
-//	                     under a reservation (R-AUTHZ-018 rule 1)
+//	                     under a reservation (R-AUTHZ-018 rule 1); 405
+//	                     no_deploy_target with Allow for a write the gate let
+//	                     through to a virtual repository without a deploy target
+//	                     (NoDeployTarget, R-REPO-021)
 func (d Decision) Err() error {
 	switch d.Outcome {
 	case Allow:
@@ -119,6 +123,11 @@ func (d Decision) Err() error {
 		}
 		return NotFound()
 	case DenyVisible:
+		if d.noTarget {
+			// The repository is read-only for every caller, which a caller past the gate may read (repositories-and-proxy.md
+			// Q-REPO-549); every format renders it in its client's shape.
+			return repository.NoDeployTarget()
+		}
 		if d.narrowed != nil {
 			return errs.E(errs.Forbidden, errs.CodeForbidden, d.narrowedText())
 		}
@@ -193,6 +202,9 @@ func (d Decision) Status() int {
 	case DenyHidden:
 		return 404
 	case DenyVisible:
+		if d.noTarget {
+			return 405
+		}
 		return 403
 	case DenyStale:
 		return 503

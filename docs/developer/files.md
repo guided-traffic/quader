@@ -118,8 +118,8 @@ leading slash; the stored media type is the request's `Content-Type` parsed with
 1. `deploy` on the path is decided before the body is read (a refused PUT reads nothing and sends no `100 Continue`).
 2. A virtual repository's write is its deploy target's (`writtenTo`, `Repository.WriteTarget`, R-REPO-021): the path is classified by the
    target's format before step 1 (`locateWrite`), every decision stays on the addressed key, which the decision point decides on the
-   target behind the gate (R-AUTHZ-009 rule 5), and `DeployResult.Repo` names the target for `Location`. Without a target 405
-   `no_deploy_target` (`Decision.NoDeployTarget`), a disabled target 404. A target whose format publishes the file itself never gets
+   target behind the gate (R-AUTHZ-009 rule 5), and `DeployResult.Repo` names the target for `Location`. Without a target the decision's
+   error is 405 `no_deploy_target` (`Decision.NoDeployTarget`), a disabled target 404. A target whose format publishes the file itself never gets
    here: the handler hands the `PUT` to the dispatcher first (`writeFormat` of [dispatch/files.go](../../internal/api/dispatch/files.go)).
    The repository written to must be a local one (else 405), not disabled (404), of a format whose protocol is `/files/` itself (else 409
    `conflict` naming the format's protocol address, `Formats.RawDeploy`, Q-ARCH-223: an npm repository takes neither a file nor a

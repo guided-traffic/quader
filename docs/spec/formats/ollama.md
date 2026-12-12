@@ -566,8 +566,8 @@ flowchart LR
   R-MAL-018); a manifest by digest and a blob by the first member that holds them, so a model's blobs come from the member that served
   its manifest when no member before it holds them.
 - Pushes go to the deploy target (R-REPO-021): blob sessions, mounts and manifests, as R-OCI-028 has them. Without a deploy target a
-  write is refused by the decision point (`DENIED`); on the bound host the token service grants no `push`, so Ollama's push ends with
-  `401 UNAUTHORIZED` naming the scope it lacks. A manifest whose blobs the deploy target lacks links them from the member that holds
+  write answers 405 `UNSUPPORTED` (`no_deploy_target`) to a caller with `read` on the virtual repository, on the bound host too, whose
+  token service grants `push` for it ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)). A manifest whose blobs the deploy target lacks links them from the member that holds
   them before it is checked, so `ollama push` of a model it pulled through the virtual repository sends only the manifest: its `HEAD` of
   each blob is answered by the member (R-OCI-028's link step). The first version of a name is the shadowing check's (R-REPO-048), whose
   probe of a remote member asks for the tag or digest the push names and, while that is not served, for `latest` (Q-OLL-51); a
@@ -583,7 +583,7 @@ Acceptance criteria:
 
 - Integration (`ollamavirtual`, OL-4): a model in the local member and another through the remote member are pulled through the virtual
   repository's bound host, the GGUF's `Location` on that host; a push through it lands in the deploy target; a writer's push of a name
-  the remote serves is refused and a manager's is taken with the remote's blobs linked; without a deploy target a push is refused.
+  the remote serves is refused and a manager's is taken with the remote's blobs linked; without a deploy target a push answers 405.
 
 ### R-OLL-016 · The upstream catalogue, probes and what one download is
 Priority: **P2** · Covers: quader-only

@@ -73,7 +73,7 @@ A push, a symbol push, an unlist, a relist and a delete addressed to the virtual
 
 | Step | What is decided | Where | Answer |
 |---|---|---|---|
-| 1 | The gate (`read` on the virtual repository), then the write's actions on the deployment target; a virtual repository without one refuses the write | `evaluate` ([decide.go](../../internal/authz/decide.go)), the dispatcher's route-level decision | 403 `forbidden` without a target (Q-NUGET-59); 403 `endpoint_read_only` on an endpoint with rules |
+| 1 | The gate (`read` on the virtual repository), then the write's actions on the deployment target; a virtual repository without one refuses the write | `evaluate` ([decide.go](../../internal/authz/decide.go)), the dispatcher's route-level decision | 405 `no_deploy_target` without a target, to a caller past the gate (Q-REPO-549); 403 `endpoint_read_only` on an endpoint with rules |
 | 2 | The request is handed to the deployment target: `rq.Repo` becomes the target, and the write's handler runs as on the target addressed directly | `redirectClass` ([dispatcher.go](../../internal/api/dispatch/dispatcher.go)) | as the local repository answers |
 | 3 | Ownership and the actions of the ID, on the target | the handler's `Authorize` and the writer's ownership check | 403 as on the target |
 

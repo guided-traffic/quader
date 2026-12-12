@@ -254,11 +254,10 @@ func TestR_NPM_029_WritesThroughAVirtualRepositoryActOnItsDeploymentTarget(t *te
 	if a := r.get(rep, rAll, up.Name+"?write=true", r.tokA); a.Status != 404 {
 		t.Errorf("read for write of an upstream-only package: %d", a.Status)
 	}
-	// A virtual repository without a deployment target takes no writes. (The decision point refuses
-	// the write with 403 before the dispatcher could answer 405 no_deploy_target of R-REPO-021:
-	// authz/decide.go denies a write to a virtual repository whose deploy target is missing.)
-	if a := r.publish(rep, rNoDeply, r.tokA, pkg{Name: "x", Version: "1.0.0"}); a.Status < 400 {
-		t.Errorf("no target: %d %s", a.Status, a.Body)
+	// A virtual repository without a deployment target takes no writes: 405 no_deploy_target in npm's shape (R-REPO-021).
+	if a := r.publish(rep, rNoDeply, r.tokA, pkg{Name: "x", Version: "1.0.0"}); a.Status != http.StatusMethodNotAllowed ||
+		!strings.Contains(string(a.Body), `"code":"no_deploy_target"`) || a.Header.Get("Allow") != "GET, HEAD" {
+		t.Errorf("no target: %d %v %s", a.Status, a.Header, a.Body)
 	}
 	if n := r.st.Number(`SELECT count(*) FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.name = 'x'`); n != 0 {
 		t.Errorf("%d packages stored by a write to a repository without a target", n)

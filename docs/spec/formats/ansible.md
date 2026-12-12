@@ -964,7 +964,8 @@ Acceptance criteria:
 
 - `ansible-galaxy collection publish -s <virtual URL>` stores the version in the local target, the command's polling succeeds through
   the virtual address, and a subsequent `collection install` through the virtual repository installs it.
-- A virtual repository without a deploy target answers 403 `permission_denied`: the decision point refuses the deploy action before the format is asked, as for npm ([Q-NPM-36](npm.md)); 405 `no_deploy_target` is left for a target that is not a local repository of the format.
+- A virtual repository without a deploy target answers 405 `no_deploy_target` in the Galaxy shape to a caller with `read` on it, as every
+  format does ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)).
 
 ### R-ANS-025 · Client setup instructions and the guide
 Priority: **P1** · Covers: PKG-ANSIBLE-012
@@ -2408,8 +2409,8 @@ on the repository's page, by the client's own publish (the owner, 2026-11-25: "d
      ([Q-ANS-141](#q-ans-141--the-dialog-reads-the-task-through-the-management-api-and-reads-a-galaxy-refusal-as-a-problem)).
 - **Refusals.** A publish refused before the archive was read answers in the Galaxy error shape; the dialog reads its first error as the problem
   of the management API's code (`version_exists` is `ansible_version_exists`) and keeps every other fact of the answer. A remote repository, a
-  virtual repository without a deployment target and a repository of another format issue no token (`405 not_applicable`, or the decision
-  point's `403` for a virtual repository without a target); the local administrator holds no token.
+  virtual repository without a deployment target and a repository of another format issue no token (`405 not_applicable`, `405
+  no_deploy_target` for a virtual repository without a target); the local administrator holds no token.
 - **An installation with split roles** (the chart: the management API on `api`, the protocols on `packages`): step 1 and step 3 reach `api`,
   step 2 reaches `packages` through the edge's path rules, all on the origin of the page. A single replica of the role `web` or `all` serves
   the three. The UI of an endpoint whose surface holds no `packages` family has no publish route on its origin

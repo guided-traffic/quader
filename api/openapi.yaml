@@ -16742,8 +16742,8 @@ paths:
         (NuGet's symbol publish resource); the format decides both. The role `packages` serves them with every check of the client's
         publish, the shadowing probes of a first version among them (R-ARCH-001: the role `api` asks no upstream). The token is an
         ordinary personal access token: it is in the caller's list of tokens until it expires, its creation is the audit event
-        `token.created`, and it can be revoked. A remote repository, a virtual repository without a deployment target and a repository
-        of a format whose packages are not uploaded on the screen answer `405 not_applicable`; the local administrator holds no token
+        `token.created`, and it can be revoked. A remote repository and a repository of a format whose packages are not uploaded on the
+        screen answer `405 not_applicable`, a virtual repository without a deployment target `405 no_deploy_target`; the local administrator holds no token
         (`403`). Only a browser's session is answered: a caller with a token is refused `403` (a client publishes with its own token, and
         a token may not mint the next one). The dialog revokes the token (`DELETE /api/v1/tokens/{id}`) once the publish answered, so
         five minutes is its longest life. Needs `deploy` on the repository.
@@ -25038,8 +25038,8 @@ paths:
         document as `{"signature", "pubkey_fingerprint", "signing_service": null}`; a second signature of the same key replaces the
         first; a version takes at most 16 (`409 signature_limit_reached`). Needs `deploy` on the collection. Through a virtual repository
         it is stored in the deployment target, decided there as a publish through the virtual repository is (`deploy` on the version's
-        archive in the target, its include and exclude patterns); a virtual repository without a deployment target is refused as its
-        publish is, a target that is no local repository answers `405 no_deploy_target`. A remote repository answers
+        archive in the target, its include and exclude patterns); a virtual repository without a deployment target, or with a target that
+        is no local repository, answers `405 no_deploy_target`. A remote repository answers
         `405 not_applicable`.
       x-quader-permission:
         action: deploy
