@@ -101,8 +101,8 @@ func TestR_HELM_009_AnUploadStoresTheArchive(t *testing.T) {
 }
 
 // TestR_HELM_009_TheRefusalsOfAnUpload: what is no chart archive, a form without its archive or with two, a file name other than the
-// archive's, a version Helm refuses and a provenance file (not taken yet) are refused in the error shape, and nothing is stored
-// (R-HELM-005, R-HELM-009, R-HELM-023). Milliseconds.
+// archive's, a version Helm refuses, a provenance file without its archive, one that is no signed message and one that names other
+// bytes are refused in the error shape, and nothing is stored (R-HELM-005, R-HELM-009, R-HELM-023). Milliseconds.
 func TestR_HELM_009_TheRefusalsOfAnUpload(t *testing.T) {
 	two := func() (string, []byte) {
 		var b bytes.Buffer
@@ -156,11 +156,25 @@ func TestR_HELM_009_TheRefusalsOfAnUpload(t *testing.T) {
 			return post(h, ct, b)
 		}, http.StatusBadRequest, "no part chart"},
 		{
-			"a provenance file", func(h *formattest.Host) (*formattest.Response, error) {
+			"a provenance file without its archive", func(h *formattest.Host) (*formattest.Response, error) {
 				ct, b := field(fieldProv)
 				return post(h, ct, b)
 			},
-			http.StatusNotImplemented, "provenance file",
+			http.StatusBadRequest, "no part chart",
+		},
+		{
+			"a provenance file that is no signed message", func(h *formattest.Host) (*formattest.Response, error) {
+				ct, b := formWithProv("nginx-1.0.0.tgz", chartOf("nginx", "1.0.0", "x"), []byte("-----BEGIN PGP SIGNED MESSAGE-----\n"))
+				return post(h, ct, b)
+			},
+			http.StatusBadRequest, "cleartext-signed message",
+		},
+		{
+			"a provenance file of other bytes", func(h *formattest.Host) (*formattest.Response, error) {
+				ct, b := formWithProv("nginx-1.0.0.tgz", chartOf("nginx", "1.0.0", "x"), provFor("nginx", "1.0.0", chartOf("nginx", "1.0.0", "y")))
+				return post(h, ct, b)
+			},
+			http.StatusBadRequest, "the archive's SHA-256 is",
 		},
 		{"a multipart body without its boundary", func(h *formattest.Host) (*formattest.Response, error) {
 			return post(h, "multipart/form-data", []byte("--x\r\n"))

@@ -158,7 +158,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | Hugging Face | none: the Hub publishes no signature of a model, and neither `huggingface_hub` nor llama.cpp checks one; a file is held to the digest its commit's listing names (formats/huggingface.md R-HF-007), which is no signature | — | none | — | [formats/huggingface.md](formats/huggingface.md) R-HF-001 |
 | Ollama | none: Ollama has no signature of a model and checks none; a manifest names its config and layers by their SHA-256, which Ollama checks of every blob it pulls, and which is no signature | — | none | — | [formats/ollama.md](formats/ollama.md) R-OLL-001 |
 | PyPI | none kept: a publisher's PEP 740 attestation of an upload is read past ([formats/pypi.md](formats/pypi.md) H-3251), and pip and uv check none; a page names each file by its SHA-256, which is no signature | — | none | — | [formats/pypi.md](formats/pypi.md) R-PYPI-024 |
-| Helm | a chart's provenance file `<archive>.prov`: an OpenPGP cleartext-signed message of the chart's `Chart.yaml` and the archive's SHA-256, as `helm package --sign` writes it (not built: package HELM-3 of [helm-plan.md](../projektplan/plans/helm-plan.md)) | the chart archive whose SHA-256 the signed text names | `publisher` | `<archive URL>.prov` beside the archive, which `helm install --verify`, `helm pull --verify` and `helm verify` fetch and check against the user's keyring | [formats/helm.md](formats/helm.md) R-HELM-023 |
+| Helm | a chart's provenance file `<archive>.prov`: an OpenPGP cleartext-signed message of the chart's `Chart.yaml` and the archive's SHA-256, as `helm package --sign` writes it | the chart archive whose SHA-256 the signed text names | `publisher` | `<archive URL>.prov` beside the archive, which `helm install --verify`, `helm pull --verify` and `helm verify` fetch and check against the user's keyring | [formats/helm.md](formats/helm.md) R-HELM-023 |
 
 - A scheme Quader does not read (Docker Content Trust, whose signatures live on a separate server; Red Hat's simple signing on a lookaside
   server; minisign; an `.sbom` of a format Quader does not parse) is detected where it lives in Quader and shown as **Scheme not
@@ -1945,6 +1945,7 @@ Two kinds of signature, both made with the installation's one identity (R-SIG-04
 | Hugging Face | none | none: a remote of models holds the Hub's files as the Hub's commits address them ([formats/huggingface.md](formats/huggingface.md) R-HF-001) | — |
 | Ollama | none | none: Quader attests no model ([formats/ollama.md](formats/ollama.md) R-OLL-001) | — |
 | PyPI | none: no installer checks a registry's signature of a distribution; PEP 740's attestations are a publisher's ([formats/pypi.md](formats/pypi.md) H-3251) | every wheel and source distribution, under its project and canonical version; never a wheel's `.metadata` | the API and a download ([formats/pypi.md](formats/pypi.md) R-PYPI-024) |
+| Helm | none: Helm checks a chart's provenance file against the user's keyring, never a repository's signature | every chart archive, under its chart and canonical version; never a provenance file | the API and a download ([formats/helm.md](formats/helm.md) R-HELM-023) |
 
 - **System repositories** of `upstream` (`scanner-trivy`, `clamav`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070,
   R-REPO-075) get no attestation: they hold what the product fetches for its own tools, `clamd` checks the publisher's signature of each
@@ -3106,6 +3107,7 @@ An item Quader generated (`items.generated`) is never asked about and passes, as
 | Hugging Face | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
 | Ollama | — | — | — | every item: the format declares no signatures (`formats.NoSignatures`) |
 | PyPI | — | — | — | every item: the format keeps no signature, and attests its distributions (R-SIG-044) |
+| Helm | a chart archive (its provenance file's signature passes it) | — | the provenance file `charts/<name>/<archive>.prov` | the index, which is computed and never stored |
 
 - **OCI recognises an attachment by its content, never by a tag's name**
   ([Q-SIG-82](#q-sig-82--oci-the-gate-is-on-manifests-an-index-covers-its-children-and-an-attachment-is-known-by-its-content)): a tag

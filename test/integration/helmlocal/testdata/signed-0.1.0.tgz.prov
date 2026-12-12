@@ -1,0 +1,19 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+apiVersion: v2
+name: signed
+description: A signed chart
+type: application
+version: 0.1.0
+...
+files:
+  signed-0.1.0.tgz: sha256:6c56d956363a692b4cfac6d216db229557e329fc2cbcc941ba4d94e2f3343af9
+
+-----BEGIN PGP SIGNATURE-----
+
+wrsEARYKAG0FgmsdfQMJEFMN4MZLM6LORRQAAAAAABwAIHNhbHRAbm90YXRpb25z
+Lm9wZW5wZ3Bqcy5vcmeR4Zmb4tv/aDcYgC6aV0+fIGLPnuximpy+pyFzC4mOZxYh
+BIwCR74tRQUdDT1MFlMN4MZLM6LOAABDhAEAzb6LVpI7D0pNP0PvLmbPBBzidyp2
+mCxppXwfXxTJ2VYA/296QipCr9ZAL3mIWlRxMQp+8KUSlAlSbyw4e4t9PuMP
+-----END PGP SIGNATURE-----

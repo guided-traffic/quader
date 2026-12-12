@@ -29,7 +29,7 @@ const (
 	maxFormBytes = 1 << 20
 )
 
-// The fields of ChartMuseum's form (R-HELM-009): the archive, and its provenance file, which this build does not take yet.
+// The fields of ChartMuseum's form (R-HELM-009): the archive, and its provenance file.
 const (
 	fieldChart = "chart"
 	fieldProv  = "prov"
@@ -48,6 +48,8 @@ type incoming struct {
 	sp   formats.Spooled
 	// facts is the JSON of meta, kept with the version (R-HELM-005).
 	facts []byte
+	// prov is the provenance file uploaded with the archive, checked against it (R-HELM-023); nil for none.
+	prov formats.Spooled
 }
 
 func (in *incoming) name() string    { return in.meta.Name }
@@ -55,17 +57,37 @@ func (in *incoming) version() string { return in.ver.Canonical() }
 func (in *incoming) display() string { return in.meta.Version }
 func (in *incoming) path() string    { return ArchivePath(in.meta.Name, in.meta.Version) }
 
-// handleUpload is POST <repo>api/charts (R-HELM-009): the push plugin's multipart form with the archive in the field chart, or the
-// archive as the whole body (`curl --data-binary`). The archive is streamed into the spool, read and checked outside any transaction,
-// then decided and committed as every upload of the format is (publish). `?force` changes nothing (R-HELM-010). The answer of a stored
-// version is 201 with ChartMuseum's `{"saved": true}`.
-func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	sp, filename, err := readUpload(ctx, rq)
+// withProv checks the provenance file of the upload against its archive (R-HELM-023) and keeps it for the commit; a nil sp is none.
+func (in *incoming) withProv(sp formats.Spooled) error {
+	if sp == nil {
+		return nil
+	}
+	pf, err := readProvenance(sp)
 	if err != nil {
 		return err
 	}
-	in, err := f.read(ctx, sp, filename)
+	if err := checkProvenance(pf, in.name(), in.display(), sum32(in.sp.Digests().SHA256)); err != nil {
+		return err
+	}
+	in.prov = sp
+	return nil
+}
+
+// handleUpload is POST <repo>api/charts (R-HELM-009): the push plugin's multipart form with the archive in the field chart, or the
+// archive as the whole body (`curl --data-binary`), and with the form optionally its provenance file in the field prov. The archive is
+// streamed into the spool, read and checked outside any transaction, then decided and committed as every upload of the format is
+// (publish), the provenance file in the same commit. `?force` changes nothing (R-HELM-010). The answer of a stored version is 201 with
+// ChartMuseum's `{"saved": true}`.
+func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	form, err := readUpload(ctx, rq)
 	if err != nil {
+		return err
+	}
+	in, err := f.read(ctx, form.chart, form.filename)
+	if err != nil {
+		return err
+	}
+	if err := in.withProv(form.prov); err != nil {
 		return err
 	}
 	if _, err := f.publish(ctx, rq, in); err != nil {
@@ -83,8 +105,12 @@ var _ formats.RawDeployer = (*Format)(nil)
 
 // RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<helm repository>/charts/<name>/<name>-<version>.tgz is the format's
 // upload (R-HELM-011). The archive is read and checked as an upload's; its file name is the last segment of the path, and the path
-// must be the version's canonical one: any other answers 400 naming the path the archive belongs at.
+// must be the version's canonical one: any other answers 400 naming the path the archive belongs at. A PUT of `<archive>.prov` is the
+// upload of a provenance file beside a held archive (R-HELM-023).
 func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
+	if a, ok := provOf(rq.Path.Path); ok && !rq.Path.Folder {
+		return f.rawDeployProv(ctx, rq, a)
+	}
 	if rq.Path.Folder {
 		return formats.Deployed{}, invalidChart("A Helm repository takes a chart archive through /files/ at charts/<name>/<name>-<version>.tgz, not a folder.")
 	}
@@ -113,24 +139,30 @@ var _ formats.ScreenPublisher = (*Format)(nil)
 // Helm has no symbol package.
 func (f *Format) ScreenPublish() (pkg, symbols string) { return "", "" }
 
-// readUpload spools the archive of an upload: the part chart of a multipart form, or the whole body. filename is the part's file name,
-// "" for a body or a part without one.
-func readUpload(ctx context.Context, rq *formats.Request) (formats.Spooled, string, error) {
+// uploadForm is what an upload sent: the archive, the part's file name ("" for a body or a part without one) and the provenance file
+// (nil for none).
+type uploadForm struct {
+	chart    formats.Spooled
+	filename string
+	prov     formats.Spooled
+}
+
+// readUpload spools the files of an upload: the parts chart and prov of a multipart form, or the archive as the whole body.
+func readUpload(ctx context.Context, rq *formats.Request) (uploadForm, error) {
 	mt, params, err := mime.ParseMediaType(rq.Header.Get("Content-Type"))
 	if err != nil || mt != "multipart/form-data" {
 		sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{MediaType: mediaArchive, Length: rq.ContentLength})
 		if err != nil {
-			return nil, "", ioError(err)
+			return uploadForm{}, ioError(err)
 		}
-		return sp, "", nil
+		return uploadForm{chart: sp}, nil
 	}
 	if params["boundary"] == "" {
-		return nil, "", malformed("A multipart/form-data upload names its boundary, as the push plugin and curl -F send it.")
+		return uploadForm{}, malformed("A multipart/form-data upload names its boundary, as the push plugin and curl -F send it.")
 	}
 	pre := &limited{r: rq.Body, left: maxPreamble}
 	mr := multipart.NewReader(pre, params["boundary"])
-	var sp formats.Spooled
-	var filename string
+	var form uploadForm
 	rest := int64(maxFormBytes)
 	for {
 		part, err := mr.NextPart()
@@ -138,37 +170,42 @@ func readUpload(ctx context.Context, rq *formats.Request) (formats.Spooled, stri
 			break
 		}
 		if err != nil {
-			return nil, "", readError(ctx, err)
+			return uploadForm{}, readError(ctx, err)
 		}
 		// The part's own reads go through the parser, whose buffer has read ahead of the limit already; the limit applies to the
 		// preamble alone.
 		pre.left = -1
-		switch part.FormName() {
-		case fieldChart:
-			if sp != nil {
-				_ = part.Close()
-				return nil, "", malformed("The upload holds two parts chart; it uploads one archive.")
-			}
-			sp, err = rq.Host.Ingest().Spool(ctx, rq, part, formats.IngestOptions{MediaType: mediaArchive, Length: -1})
-			filename = part.FileName()
-		case fieldProv:
-			err = later("An upload of a provenance file")
-		default:
-			var n int64
-			n, err = io.Copy(io.Discard, io.LimitReader(part, rest+1))
-			if rest -= n; err == nil && rest < 0 {
-				err = errs.E(errs.TooLarge, errs.CodeTooLarge, "The parts of the upload besides its archive are larger than 1 MiB.")
-			}
-		}
+		err = form.read(ctx, rq, part, &rest)
 		_ = part.Close()
 		if err != nil {
-			return nil, "", ioError(err)
+			return uploadForm{}, ioError(err)
 		}
 	}
-	if sp == nil {
-		return nil, "", malformed("The upload holds no part chart with the archive.")
+	if form.chart == nil {
+		return uploadForm{}, malformed("The upload holds no part chart with the archive.")
 	}
-	return sp, filename, nil
+	return form, nil
+}
+
+// read takes one part of the form: the archive, the provenance file, or a part read past.
+func (form *uploadForm) read(ctx context.Context, rq *formats.Request, part *multipart.Part, rest *int64) error {
+	var err error
+	switch part.FormName() {
+	case fieldChart:
+		if form.chart != nil {
+			return malformed("The upload holds two parts chart; it uploads one archive.")
+		}
+		form.chart, err = rq.Host.Ingest().Spool(ctx, rq, part, formats.IngestOptions{MediaType: mediaArchive, Length: -1})
+		form.filename = part.FileName()
+	case fieldProv:
+		if form.prov != nil {
+			return malformed("The upload holds two parts prov; it uploads one provenance file.")
+		}
+		form.prov, err = spoolProv(ctx, rq, part, -1)
+	default:
+		err = discard(part, rest)
+	}
+	return err
 }
 
 // read reads the archive's Chart.yaml within the format's bounds (R-HELM-005): a chart Helm's index lists, named as its file is.
@@ -250,6 +287,13 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return false, err
 	}
+	if in.prov != nil {
+		pt := target
+		pt.Path = in.path() + suffixProvenance
+		if err := rq.Host.Authorize(ctx, rq, pt); err != nil {
+			return false, err
+		}
+	}
 	repo := rq.RepoRef()
 	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.name())
 	if err != nil {
@@ -269,6 +313,12 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	c := formats.Commit{
 		Path: formats.Path{Path: in.path()}, MediaType: mediaArchive, Payload: up,
 		Inspection: &formats.Inspection{Package: in.name(), Version: in.version(), Properties: properties(in.meta)},
+	}
+	if in.prov != nil {
+		c.Companions = []formats.Companion{{
+			Spooled: in.prov, Path: formats.Path{Path: in.path() + suffixProvenance}, MediaType: mediaProvenance,
+			Payload: &provCommit{name: in.name(), version: in.version(), archive: sum32(in.sp.Digests().SHA256)},
+		}}
 	}
 	if _, err := rq.Host.Ingest().Commit(ctx, rq, in.sp, c); err != nil {
 		return false, commitError(ctx, st, repo.ID, in, err)

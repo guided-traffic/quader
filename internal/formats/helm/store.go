@@ -27,6 +27,14 @@ type Store interface {
 	// RaiseRevision raises the repository's index revision in tx and returns it (R-HELM-006). The row it writes is the one every commit
 	// of the repository waits on in turn (H-3307), so whatever runs after it in tx runs alone among the repository's commits.
 	RaiseRevision(ctx context.Context, tx formats.Tx, repoID int64) (rows.Revision, error)
+	// Revision reads the repository's index revision (R-HELM-006) with one indexed query; the zero Revision for a repository that never
+	// stored a version.
+	Revision(ctx context.Context, repoID int64) (rows.Revision, error)
+	// IndexRows reads the live versions of the repository in one statement, and so one snapshot, as the rows arrive (R-HELM-006): begin
+	// with the revision the rows were read at (the zero Revision for none), then row for each version, by chart name byte for byte and
+	// each chart's newest upload first. A read that is retried calls begin again, and row with the rows from the start; an error of
+	// either ends the read with it. row must not keep its argument.
+	IndexRows(ctx context.Context, repoID int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error
 	// StoredVersions lists at most limit live versions of a chart (their canonical forms), the newest upload first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of an upload in tx.

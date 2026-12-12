@@ -11,8 +11,8 @@ import (
 
 // TestR_HELM_009_TheChartRepositoryAPI: the push plugin's request (multipart, chunked, Basic with any user name), curl's raw body and
 // curl's form each store an archive, which reads back with its caching; an anonymous upload is challenged and a reader's refused in
-// the error shape, both storing nothing; the routes answer their methods and the ones a later build serves answer 501 (R-HELM-002,
-// R-HELM-008, R-HELM-009). One installation, about fifteen requests of archives below 600 bytes.
+// the error shape, both storing nothing; the routes answer their methods, and a reader's delete is refused and an unknown version's 404
+// (R-HELM-002, R-HELM-008, R-HELM-009, R-HELM-012). One installation, about fifteen requests of archives below 600 bytes.
 func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 	e := newEnv(t)
 	nginx := chart(t, "nginx", "1.0.0", "a")
@@ -56,11 +56,8 @@ func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 		if a := e.send(http.MethodGet, base+"api/charts/nginx", e.tokA, "", nil, false); a.Status != http.StatusNotFound {
 			t.Fatalf("ChartMuseum's read API: %d", a.Status)
 		}
-		for _, c := range []struct{ method, path string }{
-			{http.MethodGet, "index.yaml"}, {http.MethodGet, "charts/nginx/nginx-1.0.0.tgz.prov"}, {http.MethodDelete, "api/charts/nginx/1.0.0"},
-		} {
-			wantError(t, e.send(c.method, base+c.path, e.tokA, "", nil, false), http.StatusNotImplemented, "not served by this build")
-		}
+		wantError(t, e.send(http.MethodDelete, base+"api/charts/nginx/1.0.0", e.tokC, "", nil, false), http.StatusForbidden, "")
+		wantError(t, e.send(http.MethodDelete, base+"api/charts/nginx/9.9.9", e.tokA, "", nil, false), http.StatusNotFound, "holds no version")
 	})
 }
 

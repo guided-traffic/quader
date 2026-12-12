@@ -68,8 +68,3 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 		observability.LoggerFrom(r.Context()).Error("helm request failed", attrs...)
 	}
 }
-
-// later is the answer of a route of the format that a later build serves (formats/helm.md R-HELM-002): 501, in the error shape.
-func later(what string) error {
-	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, what+" is not served by this build of Quader yet.")
-}

@@ -24,12 +24,15 @@ var _ formats.ItemsRestorer = (*Format)(nil)
 // OnCommit runs in the transaction that wrote an item (R-HELM-006, R-HELM-009, R-HELM-010). The archive of an upload takes the package
 // row lock and then the repository's revision row, raising the revision, so that the checks after it run alone among the repository's
 // commits: the version once and the name's case (another upload may have taken either meanwhile). It creates the version (claiming the
-// chart for its first one), sets the archive's properties and records the version's row and package.published. Anything else is refused:
-// an archive enters a Helm repository through its upload, the deploy through /files/ included (R-HELM-011), and an archive that reached
-// it any other way would be one the index does not list.
+// chart for its first one), sets the archive's properties and records the version's row and package.published. A provenance file joins
+// its version (commitProv, R-HELM-023). Anything else is refused: an archive enters a Helm repository through its upload, the deploy
+// through /files/ included (R-HELM-011), and an archive that reached it any other way would be one the index does not list.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
-	if p, ok := c.Payload.(*upload); ok {
+	switch p := c.Payload.(type) {
+	case *upload:
 		return f.commitArchive(ctx, tx, c, p)
+	case *provCommit:
+		return f.commitProv(ctx, tx, c, p)
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
 		"A chart archive reaches a Helm repository through its upload API or a deploy through /files/; a copy, a move or a write of a "+
@@ -137,7 +140,9 @@ func archivesOf(items []formats.RemovedItem) map[string][]removedArchive {
 // OnItemsRemoved runs in the transaction that removed archives of a local repository (R-HELM-010, R-HELM-012): the delete of an archive,
 // a version or a chart through the items API, the package API or /files/, a move out of the repository, the purge of the trash. A
 // removed archive's row becomes the tombstone of its version, which keeps the archive's digest (or goes to the trash with it), its
-// version goes with it, and the repository's revision is raised so that the index drops it.
+// version goes with it, and the repository's revision is raised so that the index drops it. A permanent removal takes the archive's
+// provenance file with it (ItemsEvent.Cascade, R-HELM-012); a trash keeps it with the archive until the trash's own cascade exists, as
+// PyPI keeps a wheel's metadata. A provenance file removed alone takes nothing.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -154,12 +159,16 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	if !permanent {
 		state = rows.StateTrashed
 	}
+	var provs []string
 	for _, name := range sortedNames(groups) {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
 		if err != nil {
 			return err
 		}
 		for _, r := range groups[name] {
+			if permanent {
+				provs = append(provs, dirCharts+"/"+r.name+"/"+r.file+suffixProvenance)
+			}
 			found, err := st.RemoveVersion(ctx, tx, e.Repo.ID, r.name, canonical(r.version), state)
 			if err != nil {
 				return err
@@ -174,8 +183,13 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 	}
-	_, err = st.RaiseRevision(ctx, tx, e.Repo.ID)
-	return err
+	if _, err := st.RaiseRevision(ctx, tx, e.Repo.ID); err != nil {
+		return err
+	}
+	if len(provs) == 0 {
+		return nil
+	}
+	return e.Cascade(ctx, provs...)
 }
 
 // OnItemsRestored runs in the transaction that restored items from the trash (R-HELM-012, storage.md R-STOR-022): a restored archive's

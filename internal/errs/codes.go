@@ -1067,6 +1067,11 @@ const (
 	CodeHelmVersionExists = "helm_version_exists"
 	// CodeHelmNameConfused: helm_name_confused (Conflict), a chart name that differs from a held chart's only by case (Q-HELM-3).
 	CodeHelmNameConfused = "helm_name_confused"
+	// CodeInvalidProvenance: invalid_provenance (Invalid), a provenance file that is no cleartext-signed message, holds no chart name
+	// and version or names another digest of the archive than the stored one (formats/helm.md R-HELM-023, Q-HELM-12).
+	CodeInvalidProvenance = "invalid_provenance"
+	// CodeHelmProvenanceExists: helm_provenance_exists (Conflict), a chart version that holds its provenance file already (R-HELM-010).
+	CodeHelmProvenanceExists = "helm_provenance_exists"
 )
 
 // CodeInfo documents one code for the problem catalog.
@@ -1568,6 +1573,8 @@ var registry = []CodeInfo{
 	{CodeInvalidChart, Invalid, "Invalid chart", "The archive is not a chart Quader stores: not a gzip-compressed tar with one top directory, no Chart.yaml at the chart's root, an entry beyond its bound or outside the archive, a Chart.yaml or requirements.yaml that Helm's validation refuses, or a file name other than <name>-<version>.tgz of its Chart.yaml. The detail names the file and the field. Nothing was stored."},
 	{CodeHelmVersionExists, Conflict, "Helm chart version exists", "The chart version is published, is in the trash, or was published with other bytes and deleted. A published chart version is never replaced, since clients and Chart.lock files hold its digest: publish a new version."},
 	{CodeHelmNameConfused, Conflict, "Chart name differs only by case", "The repository holds a chart whose name differs from the upload's only by case. A chart's name is its identity, case and all, and two names a person reads as one are refused: publish under the held chart's name."},
+	{CodeInvalidProvenance, Invalid, "Invalid provenance file", "The provenance file is not one Helm verifies: not an OpenPGP cleartext-signed message within 64 KiB, no chart name and version in its signed text, or a files entry that does not name the stored archive's SHA-256. Nothing was stored."},
+	{CodeHelmProvenanceExists, Conflict, "Helm provenance file exists", "The chart version holds its provenance file already. A provenance file is published once per version: publish a new version to sign it again."},
 }
 
 // Codes returns a copy of the registry in declaration order.

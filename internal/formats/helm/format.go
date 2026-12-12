@@ -2,14 +2,14 @@
 // archives that `helm repo add`, `helm install` and `helm dependency update` read, and ChartMuseum's upload API that the push plugin
 // `helm cm-push` and `curl` post an archive to (Q-HELM-9).
 //
-//	helm cm-push ─▶ POST <repo>api/charts  multipart: chart, or the archive as the body ─▶ charts/<name>/<name>-<version>.tgz
-//	curl -T      ─▶ PUT  /files/<p>/<r>/charts/<name>/<name>-<version>.tgz             ─▶ the same upload (R-HELM-011)
-//	helm install ─▶ GET  <repo>index.yaml, charts/<name>/<archive>                     ─▶ not served by this build yet (R-HELM-006)
+//	helm cm-push ─▶ POST <repo>api/charts  multipart: chart (and prov), or the archive as the body ─▶ charts/<name>/<name>-<version>.tgz
+//	curl -T      ─▶ PUT  /files/<p>/<r>/charts/<name>/<name>-<version>.tgz[.prov]           ─▶ the same upload (R-HELM-011)
+//	helm install ─▶ GET  <repo>index.yaml, charts/<name>/<archive>[.prov]                   ─▶ the index rendered from the rows (R-HELM-006)
 //
 // The leaves names, version, chart and index read a chart's name, its version and its Chart.yaml and write an index; the archive is
-// read through internal/formats/chartarchive, which the format oci shares. This package holds the routes, the upload and the storage
-// hooks over the data port (store.go) that internal/formatdata/helm implements. The local class takes uploads; the index, the archives
-// and the provenance files, the remote and the virtual class are not built yet.
+// read through internal/formats/chartarchive, which the format oci shares. This package holds the routes, the upload, the index and the
+// storage hooks over the data port (store.go) that internal/formatdata/helm implements. The local class is built; the remote and the
+// virtual class are not.
 package helm
 
 import (
@@ -62,9 +62,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PinsAndClaims:     true,
 			// A local chart's name keeps remotes away from it: a write passes the ownership check with the chart as the package.
 			OwnershipDefault: catalog.OwnershipEnforce,
-			// The push plugin prints ChartMuseum's {"error": …} (Q-HELM-22); a Bastion answers in the same shape. No route reads with a
-			// body that a Bastion serves.
-			Bastion: catalog.BastionFacts{ErrorShape: catalog.ShapeNPM},
+			Bastion:          bastionFacts(),
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           chartNames{},
@@ -83,14 +81,6 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 	return formats.MatchRoutes(f.routes, method, escapedPath)
 }
 
-// Signatures declares that the format keeps none yet: a provenance file is neither taken nor served by this build (R-HELM-023).
-func (f *Format) Signatures() formats.SignatureAdapter {
-	return formats.NoSignatures(
-		"Quader takes no provenance file of a chart yet (formats/helm.md R-HELM-023); the index names each archive by its SHA-256.",
-		"A chart archive is the uploader's content as its Chart.yaml says; Quader attests none of it until provenance files are kept.",
-	)
-}
-
 // WriteError renders every error of the format's routes as ChartMuseum's `{"error": "<detail>"}` (Q-HELM-22), with the Basic challenge
 // on a 401 (R-HELM-002).
 func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
@@ -98,9 +88,12 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // Inspect reads the identity of a chart archive that reached the repository by a path of its layout (R-HELM-005): the path names the
-// chart and the version, and the archive's Chart.yaml must say the same. A rule of the archive is 422 content_refused, a bound 413
-// (R-ARCH-028); the upload answers the same refusals with 400 invalid_chart (upload.go).
+// chart and the version, and the archive's Chart.yaml must say the same. A provenance file is named by its path alone. A rule of the
+// archive is 422 content_refused, a bound 413 (R-ARCH-028); the upload answers the same refusals with 400 invalid_chart (upload.go).
 func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
+	if a, ok := provOf(in.Path.Path); ok {
+		return &formats.Inspection{Package: a.name, Version: canonical(a.version)}, nil
+	}
 	a, ok := archiveOf(in.Path.Path)
 	if !ok {
 		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, "The path "+in.Path.Path+" is no chart archive of the layout charts/<name>/<name>-<version>.tgz.")

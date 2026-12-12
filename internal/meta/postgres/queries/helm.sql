@@ -56,3 +56,22 @@ FROM helm_versions
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND state = 'live'
 ORDER BY uploaded_at DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: HelmRevision :many
+-- The repository's index revision (R-HELM-006): no row for a repository that never stored a version.
+SELECT revision, changed_at
+FROM helm_index_revisions
+WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: HelmIndexRows :many
+-- The rows of a repository's index (R-HELM-006) with the revision they were read at, in one statement and so one snapshot: no row for a
+-- repository without a revision; one row without a version for one whose versions are all gone; else one row per live version, by chart
+-- name byte for byte, each chart's newest upload first. The format orders each chart's versions by precedence (R-HELM-004). Read as the
+-- rows arrive through HelmIndexRowsSQL.
+WITH rev AS (
+    SELECT revision, changed_at FROM helm_index_revisions WHERE repo_id = sqlc.arg(repo_id)::bigint
+)
+SELECT rev.revision, rev.changed_at, v.name, v.display_version, v.sha256, v.chart, v.uploaded_at
+FROM rev
+LEFT JOIN helm_versions v ON v.repo_id = sqlc.arg(repo_id)::bigint AND v.state = 'live'
+ORDER BY v.name, v.uploaded_at DESC, v.version;

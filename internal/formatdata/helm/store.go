@@ -155,6 +155,68 @@ func (s *Store) RaiseRevision(ctx context.Context, tx meta.Tx, repoID int64) (ro
 	return out, err
 }
 
+// Revision implements the port.
+func (s *Store) Revision(ctx context.Context, repoID int64) (rows.Revision, error) {
+	var out rows.Revision
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.HelmRevision(ctx, repoID)
+		if err != nil || len(rs) == 0 {
+			out = rows.Revision{}
+			return err
+		}
+		out = rows.Revision{Revision: rs[0].Revision, ChangedAt: rs[0].ChangedAt.Time}
+		return nil
+	})
+	return out, err
+}
+
+// IndexRows implements the port: HelmIndexRows read as its rows arrive, in a transaction of its own, so that an index of tens of
+// thousands of versions is never held as rows (R-HELM-006).
+func (s *Store) IndexRows(ctx context.Context, repoID int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		ptx, ok := postgres.Unwrap(tx)
+		if !ok {
+			return errForeignTx
+		}
+		rs, err := ptx.Query(ctx, q.HelmIndexRowsSQL, repoID)
+		if err != nil {
+			return err
+		}
+		defer rs.Close()
+		begun := false
+		var r q.HelmIndexRowsRow
+		var out rows.IndexRow
+		for rs.Next() {
+			if err := rs.Scan(&r.Revision, &r.ChangedAt, &r.Name, &r.DisplayVersion, &r.Sha256, &r.Chart, &r.UploadedAt); err != nil {
+				return err
+			}
+			if !begun {
+				begun = true
+				if err := begin(rows.Revision{Revision: r.Revision, ChangedAt: r.ChangedAt.Time}); err != nil {
+					return err
+				}
+			}
+			if !r.Name.Valid {
+				continue // a revision without a live version
+			}
+			out = rows.IndexRow{
+				Name: r.Name.String, Display: r.DisplayVersion.String, SHA256: digest(r.Sha256), Chart: r.Chart,
+				UploadedAt: r.UploadedAt.Time,
+			}
+			if err := row(&out); err != nil {
+				return err
+			}
+		}
+		if err := rs.Err(); err != nil {
+			return err
+		}
+		if !begun {
+			return begin(rows.Revision{})
+		}
+		return nil
+	})
+}
+
 // StoredVersions implements the port.
 func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
 	var out []string

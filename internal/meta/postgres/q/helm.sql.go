@@ -48,6 +48,58 @@ func (q *Queries) HelmConfused(ctx context.Context, arg HelmConfusedParams) ([]s
 	return items, nil
 }
 
+const helmIndexRows = `-- name: HelmIndexRows :many
+WITH rev AS (
+    SELECT revision, changed_at FROM helm_index_revisions WHERE repo_id = $1::bigint
+)
+SELECT rev.revision, rev.changed_at, v.name, v.display_version, v.sha256, v.chart, v.uploaded_at
+FROM rev
+LEFT JOIN helm_versions v ON v.repo_id = $1::bigint AND v.state = 'live'
+ORDER BY v.name, v.uploaded_at DESC, v.version
+`
+
+type HelmIndexRowsRow struct {
+	Revision       int64
+	ChangedAt      pgtype.Timestamptz
+	Name           pgtype.Text
+	DisplayVersion pgtype.Text
+	Sha256         []byte
+	Chart          json.RawMessage
+	UploadedAt     pgtype.Timestamptz
+}
+
+// The rows of a repository's index (R-HELM-006) with the revision they were read at, in one statement and so one snapshot: no row for a
+// repository without a revision; one row without a version for one whose versions are all gone; else one row per live version, by chart
+// name byte for byte, each chart's newest upload first. The format orders each chart's versions by precedence (R-HELM-004). Read as the
+// rows arrive through HelmIndexRowsSQL.
+func (q *Queries) HelmIndexRows(ctx context.Context, repoID int64) ([]HelmIndexRowsRow, error) {
+	rows, err := q.db.Query(ctx, helmIndexRows, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HelmIndexRowsRow{}
+	for rows.Next() {
+		var i HelmIndexRowsRow
+		if err := rows.Scan(
+			&i.Revision,
+			&i.ChangedAt,
+			&i.Name,
+			&i.DisplayVersion,
+			&i.Sha256,
+			&i.Chart,
+			&i.UploadedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const helmPutVersion = `-- name: HelmPutVersion :exec
 INSERT INTO helm_versions (repo_id, name, name_folded, version, display_version, sha256, size, chart)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
@@ -152,6 +204,38 @@ func (q *Queries) HelmRestoreVersion(ctx context.Context, arg HelmRestoreVersion
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const helmRevision = `-- name: HelmRevision :many
+SELECT revision, changed_at
+FROM helm_index_revisions
+WHERE repo_id = $1::bigint
+`
+
+type HelmRevisionRow struct {
+	Revision  int64
+	ChangedAt pgtype.Timestamptz
+}
+
+// The repository's index revision (R-HELM-006): no row for a repository that never stored a version.
+func (q *Queries) HelmRevision(ctx context.Context, repoID int64) ([]HelmRevisionRow, error) {
+	rows, err := q.db.Query(ctx, helmRevision, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HelmRevisionRow{}
+	for rows.Next() {
+		var i HelmRevisionRow
+		if err := rows.Scan(&i.Revision, &i.ChangedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const helmStoredVersions = `-- name: HelmStoredVersions :many

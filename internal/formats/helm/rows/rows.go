@@ -62,3 +62,12 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// IndexRow is a live version of a repository as its index lists it (R-HELM-006, R-HELM-007): the chart's name, the version as written,
+// the archive's SHA-256, the facts of its Chart.yaml (JSON, the index's field names) and the time of the upload, the entry's `created`.
+type IndexRow struct {
+	Name, Display string
+	SHA256        [32]byte
+	Chart         []byte
+	UploadedAt    time.Time
+}

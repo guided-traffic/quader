@@ -58,18 +58,18 @@ func (f *Format) buildRoutes() []formats.Route {
 	}
 	return []formats.Route{
 		route(routeIndexGet, http.MethodGet, "/"+fileIndex, formats.Computed, read, matchExact(fileIndex), []string{fileIndex},
-			f.handleLater("The index of a chart repository")),
+			f.handleIndex),
 		route(routeChartGet, http.MethodGet, "/charts/{name}/{archive}", formats.Download, read, matchArchive(false),
 			[]string{"charts/ingress-gateway/ingress-gateway-1.4.0.tgz", "charts/cert-manager/cert-manager-v1.22.0-beta.0.tgz", "charts/app/app-0.1.0+build.7.tgz"},
 			f.handleArchive),
 		route(routeProvGet, http.MethodGet, "/charts/{name}/{archive}.prov", formats.Download, read, matchArchive(true),
-			[]string{"charts/ingress-gateway/ingress-gateway-1.4.0.tgz.prov"}, f.handleLater("A provenance file")),
+			[]string{"charts/ingress-gateway/ingress-gateway-1.4.0.tgz.prov"}, f.handleProv),
 		route(routeUploadChart, http.MethodPost, "/"+pathUploadCharts, formats.Upload, deploy, matchExact(pathUploadCharts),
 			[]string{pathUploadCharts}, f.handleUpload),
 		route(routeUploadProv, http.MethodPost, "/"+pathUploadProv, formats.Upload, deploy, matchExact(pathUploadProv),
-			[]string{pathUploadProv}, f.handleLater("An upload of a provenance file")),
+			[]string{pathUploadProv}, f.handleProvUpload),
 		route(routeChartDelete, http.MethodDelete, "/"+pathDeletePrefix+"{name}/{version}", formats.Delete, remove, matchDelete,
-			[]string{"api/charts/ingress-gateway/1.4.0", "api/charts/app/0.1.0+build.7"}, f.handleLater("The removal of a chart version through the chart repository API")),
+			[]string{"api/charts/ingress-gateway/1.4.0", "api/charts/app/0.1.0+build.7"}, f.handleDelete),
 	}
 }
 
@@ -114,12 +114,6 @@ func (w immutableWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter 
 
 func notFound(file string) error {
 	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no chart archive "+file+".")
-}
-
-// handleLater answers a route a later build serves (formats/helm.md R-HELM-006, R-HELM-012, R-HELM-023): 501 in the error
-// shape.
-func (f *Format) handleLater(what string) formats.HandlerFunc {
-	return func(context.Context, *formats.Request, http.ResponseWriter) error { return later(what) }
 }
 
 // matchExact matches one path of the repository, with or without a leading slash.

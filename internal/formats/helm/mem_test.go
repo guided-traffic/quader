@@ -5,16 +5,20 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"mime/multipart"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
+	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
 // twin is the in-memory twin of the data port: the rows of helm_versions by chart and canonical version, the repository's revision, and
@@ -24,6 +28,7 @@ type twin struct {
 	versions  map[[2]string]rows.Version
 	order     [][2]string
 	revision  int64
+	changed   time.Time
 	published []rows.Published
 }
 
@@ -89,7 +94,47 @@ func (t *twin) RaiseRevision(context.Context, formats.Tx, int64) (rows.Revision,
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.revision++
-	return rows.Revision{Revision: t.revision, ChangedAt: time.Now()}, nil
+	t.changed = time.Now()
+	return rows.Revision{Revision: t.revision, ChangedAt: t.changed}, nil
+}
+
+func (t *twin) Revision(context.Context, int64) (rows.Revision, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return rows.Revision{Revision: t.revision, ChangedAt: t.changed}, nil
+}
+
+// IndexRows hands the live rows by name, byte for byte, each chart's newest upload first, as the statement orders them.
+func (t *twin) IndexRows(_ context.Context, _ int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
+	t.mu.Lock()
+	rev := rows.Revision{Revision: t.revision, ChangedAt: t.changed}
+	var live []rows.Version
+	for _, v := range t.versions {
+		if v.State == rows.StateLive {
+			live = append(live, v)
+		}
+	}
+	t.mu.Unlock()
+	slices.SortFunc(live, func(a, b rows.Version) int {
+		if c := strings.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		if c := b.UploadedAt.Compare(a.UploadedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Version, b.Version)
+	})
+	if err := begin(rev); err != nil {
+		return err
+	}
+	var r rows.IndexRow
+	for _, v := range live {
+		r = rows.IndexRow{Name: v.Name, Display: v.Display, SHA256: v.SHA256, Chart: v.Chart, UploadedAt: v.UploadedAt}
+		if err := row(&r); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (t *twin) StoredVersions(_ context.Context, _ int64, name string, limit int) ([]string, error) {
@@ -176,6 +221,86 @@ func formOf(filename string, data []byte) (contentType string, body []byte) {
 		panic(err)
 	}
 	return mw.FormDataContentType(), b.Bytes()
+}
+
+// signer is a key of the tests, made once: an Ed25519 key, as `helm package --sign` takes one.
+var signer = sync.OnceValue(func() *openpgp.Key {
+	created := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	secret, _, _, err := openpgp.Generate("Chart publisher", created)
+	if err != nil {
+		panic(err)
+	}
+	k, err := openpgp.ParseSecret(secret, nil, created.Add(time.Hour), openpgp.DefaultLimits())
+	if err != nil {
+		panic(err)
+	}
+	return k
+})
+
+// provFor signs a provenance file as `helm package --sign` writes it: the chart's metadata, `...`, and the archive's SHA-256 under files.
+func provFor(name, version string, archive []byte) []byte {
+	sum := sha256.Sum256(archive)
+	return signText(chartYAML(name, version) + "...\nfiles:\n  " + name + "-" + version + ".tgz: sha256:" + hex.EncodeToString(sum[:]) + "\n")
+}
+
+// signed holds each text's signed message: a signature carries random bytes, and a case compares the digest of the file it stored.
+var signedTexts sync.Map
+
+// signText clear-signs text with the test's key, once per text.
+func signText(text string) []byte {
+	if msg, ok := signedTexts.Load(text); ok {
+		return msg.([]byte)
+	}
+	msg, err := openpgp.ClearSign([]byte(text), []*openpgp.Key{signer()}, time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC))
+	if err == nil {
+		got, _ := signedTexts.LoadOrStore(text, msg)
+		msg = got.([]byte)
+	}
+	if err != nil {
+		panic(err)
+	}
+	return msg
+}
+
+// formWithProv is the push plugin's form with the archive and its provenance file.
+func formWithProv(filename string, data, prov []byte) (contentType string, body []byte) {
+	var b bytes.Buffer
+	mw := multipart.NewWriter(&b)
+	for _, part := range []struct {
+		field, file string
+		data        []byte
+	}{{fieldChart, filename, data}, {fieldProv, filename + suffixProvenance, prov}} {
+		w, err := mw.CreateFormFile(part.field, part.file)
+		if err != nil {
+			panic(err)
+		}
+		_, _ = w.Write(part.data)
+	}
+	if err := mw.Close(); err != nil {
+		panic(err)
+	}
+	return mw.FormDataContentType(), b.Bytes()
+}
+
+// pushSigned uploads a chart version with its provenance file and wants 201.
+func pushSigned(name, version string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		archive := chartOf(name, version, version)
+		ct, body := formWithProv(name+"-"+version+".tgz", archive, provFor(name, version, archive))
+		r, err := post(h, ct, body)
+		if err == nil && r.Code != http.StatusCreated {
+			err = fmt.Errorf("push %s %s with its provenance file: %d %s", name, version, r.Code, r.Body.String())
+		}
+		return err
+	}
+}
+
+// postProv sends POST api/prov with the provenance file as the body.
+func postProv(h *formattest.Host, prov []byte) (*formattest.Response, error) {
+	return h.Serve(context.Background(), http.MethodPost, pathUploadProv, bytes.NewReader(prov), false, func(r *http.Request) {
+		r.Header.Set("Content-Type", "application/octet-stream")
+		r.ContentLength = int64(len(prov))
+	})
 }
 
 // post sends POST api/charts with a body of the content type.

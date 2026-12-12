@@ -1,7 +1,10 @@
 package helm
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -10,8 +13,8 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-HELM-001, R-HELM-002): an upload goes through the upload route into the
-// in-memory twin of the data port; the index, the archives and the provenance files answer 501 until they are served (R-HELM-006,
-// R-HELM-008), and the checks of the remote and the virtual class are skipped until those classes join (R-HELM-013, R-HELM-017).
+// in-memory twin of the data port, a provenance file signed by a key made once in the test; the index is rendered from the twin's rows
+// (R-HELM-006), and the checks of the remote and the virtual class are skipped until those classes join (R-HELM-013, R-HELM-017).
 func conformance() formattest.Fixture {
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
@@ -36,11 +39,20 @@ func conformance() formattest.Fixture {
 		}
 	}
 	nginx := seed(push("nginx", "1.0.0"), push("nginx", "1.1.0"))
+	signed := seed(pushSigned("nginx", "1.0.0"), push("nginx", "1.1.0"))
 	versions := []string{"0.9.0", "1.0.0-rc.1", "1.0.0", "1.1.0-alpha", "1.1.0"}
-	const (
-		indexLater = "the index of a local repository is R-HELM-006's, not built yet; the route answers 501 until then"
-		provLater  = "a provenance file is taken and served with R-HELM-008's and R-HELM-009's second half, not built yet; the route answers 501"
-	)
+	serve := func(method, p string, body []byte) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			r, err := h.Serve(ctx, method, p, bytes.NewReader(body), false, func(r *http.Request) { r.ContentLength = int64(len(body)) })
+			if err == nil && r.Code >= 300 {
+				err = fmt.Errorf("%s %s: %d %s", method, p, r.Code, r.Body.String())
+			}
+			return err
+		}
+	}
+	archive := chartOf("nginx", "1.0.0", "1.0.0")
+	prov := provFor("nginx", "1.0.0", archive)
+	provPath := ArchivePath("nginx", "1.0.0") + suffixProvenance
 	return formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
@@ -65,16 +77,22 @@ func conformance() formattest.Fixture {
 		OtherPackage: &formattest.OtherPackage{Name: "redis", Seed: push("redis", "1.0.0")},
 		Inspect:      formattest.InspectTarGz(ArchivePath("nginx", "1.0.0"), "nginx/Chart.yaml"),
 		Content: []formattest.ContentCase{
-			{Name: "the index", Path: fileIndex, Seed: nginx, Status: http.StatusNotImplemented},
+			{Name: "the index", Path: fileIndex, Seed: nginx},
+			{Name: "the index, HEAD", Method: http.MethodHead, Path: fileIndex, Seed: nginx},
+			{Name: "the index of an empty repository", Path: fileIndex},
 			{Name: "an archive", Path: ArchivePath("nginx", "1.0.0"), Seed: nginx},
 			{Name: "an archive, HEAD", Method: http.MethodHead, Path: ArchivePath("nginx", "1.0.0"), Seed: nginx},
 			{Name: "an archive the repository does not hold", Path: ArchivePath("nginx", "9.0.0"), Seed: nginx, Status: http.StatusNotFound},
-			{Name: "a provenance file", Path: ArchivePath("nginx", "1.0.0") + ".prov", Seed: nginx, Status: http.StatusNotImplemented},
+			{Name: "a provenance file", Path: provPath, Seed: signed},
+			{Name: "a provenance file, HEAD", Method: http.MethodHead, Path: provPath, Seed: signed},
+			{Name: "a version without a provenance file", Path: ArchivePath("nginx", "1.1.0") + suffixProvenance, Seed: signed, Status: http.StatusNotFound},
 		},
-		NoContent: map[string]string{routeIndexGet: indexLater, routeProvGet: provLater},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version (OnCommit)", Package: "nginx", Do: do(push("nginx", "1.0.0"))},
 			{Name: "a second version (OnCommit)", Package: "nginx", Seed: push("nginx", "1.0.0"), Do: do(push("nginx", "1.1.0"))},
+			{Name: "a version with its provenance file (OnCommit)", Package: "nginx", Seed: push("nginx", "1.1.0"), Do: do(pushSigned("nginx", "1.0.0"))},
+			{Name: "a provenance file after its archive (api/prov)", Package: "nginx", Seed: nginx, Do: serve(http.MethodPost, pathUploadProv, prov)},
+			{Name: "the removal through the chart repository API", Package: "nginx", Seed: signed, Do: serve(http.MethodDelete, pathDeletePrefix+"nginx/1.0.0", nil)},
 			{Name: "the deletion of a version (OnItemsRemoved)", Package: "nginx", Seed: nginx, Do: remove("delete", ArchivePath("nginx", "1.0.0"))},
 			{Name: "a version to the trash (OnItemsRemoved)", Package: "nginx", Seed: nginx, Do: remove("trash", ArchivePath("nginx", "1.1.0"))},
 			{
@@ -90,9 +108,21 @@ func conformance() formattest.Fixture {
 				},
 			},
 		},
-		NoRevision: map[string]string{
-			routeUploadProv:  "a provenance file is taken by R-HELM-009's second half, not built yet; the route answers 501 and changes nothing",
-			routeChartDelete: "the removal through the chart repository API is R-HELM-012's, not built yet; the route answers 501 and changes nothing",
+		Signatures: []formattest.SignatureCase{{
+			Kind: kindProvenance, Path: provPath, Commit: pushSigned("nginx", "1.0.0"),
+			Want: []formats.SignatureCandidate{{
+				Object: formats.SignatureLocator{Blob: sha256.Sum256(prov)}, Subject: sha256.Sum256(archive), Role: formats.SignatureRolePublisher,
+				SchemeHint: formats.SignatureSchemeOpenPGP, Source: formats.SignatureSourceSibling, Location: provPath,
+				SignedContent: formats.SignatureLocator{Blob: sha256.Sum256(prov), Locator: formats.SignatureLocatorCleartext},
+			}},
+			// The provenance file goes with its archive (R-HELM-012): the removal through the chart repository API takes both.
+			RemoveSubject: func(h *formattest.Host) error {
+				return serve(http.MethodDelete, pathDeletePrefix+"nginx/1.0.0", nil)(context.Background(), h)
+			},
+		}},
+		GateCases: []formattest.GateCase{
+			{Name: "a chart archive is an artifact", Seed: signed, Path: ArchivePath("nginx", "1.0.0"), Want: formats.GateArtifact, Attested: true},
+			{Name: "a provenance file is a signature file", Seed: signed, Path: provPath, Want: formats.GateSignatureFile},
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "nginx",

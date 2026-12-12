@@ -2,9 +2,11 @@
 
 // Package helmlocal tests what only the integration stack shows of the local class of the Helm format (formats/helm.md): the upload of
 // ChartMuseum's API as the push plugin and curl send it, through the authentication stage and the grants (R-HELM-009), the routes and
-// their answers (R-HELM-002), a version published once across a delete with the rows the store keeps (R-HELM-010) and the deploy
-// through /files/ (R-HELM-011). The grammars, the archive reader, the refusals one by one and the hooks are the unit tests' and the
-// kit's. Chart archives of 300 to 600 bytes are built in the test.
+// their answers (R-HELM-002), a version published once across a delete with the rows the store keeps (R-HELM-010), the deploy
+// through /files/ (R-HELM-011), the index on another replica with its filter and 304 (R-HELM-006), the removal through the API
+// (R-HELM-012) and a provenance file the worker verifies (R-HELM-023). The grammars, the archive reader, the refusals one by one and the
+// hooks are the unit tests' and the kit's. Chart archives of 200 to 600 bytes are built in the test; the signed chart is the committed
+// fixture of testdata/ (gen.go).
 package helmlocal
 
 import (
@@ -36,25 +38,28 @@ const (
 	files   = "/files/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private local Helm repository and three people: alice may read, deploy and delete, carol may only
-// read, ops is the administrator and holds overwrite.
+// env is one installation with a private local Helm repository and four people: alice may read, deploy and delete, carol may only
+// read, dave may read all but the chart secret (a path pattern), ops is the administrator and holds overwrite.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC, tokAdmin string
+	tokA, tokC, tokD, tokAdmin string
 }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "helmlocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
-	alice, carol := st.User("alice"), st.User("carol")
+	alice, carol, dave := st.User("alice"), st.User("carol"), st.User("dave")
 	st.Repository(repo, "local", "helm", "")
 	st.Policy("helm-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("helm-readers", []string{"read"}, []string{repo}, carol)
-	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
+	st.Policy("helm-partial", []string{"read"}, []string{repo}, dave)
+	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'path', 'exclude', 'charts/secret/**'
+		FROM authz_policy WHERE name = 'helm-partial'`)
+	e.tokA, e.tokC, e.tokD = st.Token(alice, scope.Default()), st.Token(carol, scope.Default()), st.Token(dave, scope.Default())
 	admin := st.User("ops")
 	st.Bind("admin", admin)
 	e.tokAdmin = st.Token(admin, scope.Scope{Inherit: true, Admin: true})
