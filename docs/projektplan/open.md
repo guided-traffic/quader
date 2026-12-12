@@ -47,9 +47,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      JSON, the reads and PyPI's yank), PY-6 (a version described from its core metadata, matched against advisories and its
      Python's end of life; the default sync of osv.dev now also fetches `PyPI/all.zip`, 38.7 MB on 2026-12-12 against npm's 224 MB),
      PY-4 (the remote of pypi.org: both page forms, the files on their other host, the facts of a fetched version, the purger)
-     and PY-8 (a remote as a mirror of the projects its scope names or the upstream's list admits) landed on 2026-12-12; PY-5 (the
-     virtual) and PY-7 (the screens and the setup) **in work** since 2026-12-12; PY-10 (a wheel's core metadata stored ahead) and PY-9
-     (the e2e set, after PY-5) follow. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
+     PY-8 (a remote as a mirror of the projects its scope names or the upstream's list admits) and PY-5 (a virtual repository merges
+     its members' pages by file name and takes uploads into its deploy target) landed on 2026-12-12; PY-7 (the screens and the setup)
+     and PY-9 (the e2e set) **in work** since 2026-12-12; PY-10 (a wheel's core metadata stored ahead) follows. The owner chose on 2026-12-12 that PEP 740 attestations are kept, verified against the publisher's identity and served
      ([Q-PYPI-38](../spec/formats/pypi.md#q-pypi-38--pep-740-attestations-are-kept-verified-against-the-publishers-identity-and-served)):
      their requirements and packages, on the platform's signatures (rules.md §5), **in work** since 2026-12-12 (a planner).
    - **F3 · Helm charts (index-based repositories):** specified on 2026-12-12 ([helm-plan.md](plans/helm-plan.md), eleven
