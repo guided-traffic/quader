@@ -524,7 +524,7 @@ kit check 22) (GO-4); the preset and its repository in the project `upstream` ([
 `TestR_REPO_066_…`), the hint ([probe_hint.go](../../../internal/formats/go/probe_hint.go), unit `TestR_GO_013_TheHintNamesTheProxyURL`),
 the mirror ([mirror.go](../../../internal/formats/go/mirror.go), unit `TestR_GO_013_AMirrorNamesTheModulePathsItsIncludeNames`, kit
 check 28) and the integration cases of [catalogue_test.go](../../../test/integration/goremote/catalogue_test.go) (GO-6). The preset carries
-no `checksumDatabase` member until the setting exists (GO-5); the shadowing check needed no code of its own, as `<module>/@v/list` is the
+`checksumDatabase: sum.golang.org` (Q-GO-13); the shadowing check needed no code of its own, as `<module>/@v/list` is the
 format's package document (R-GO-001), and its case writes the virtual repository as a row until the class virtual joins (GO-8).
 
 - **The preset** (R-REPO-062, Q-GO-11), a switched-off repository of the project `upstream` from the release that brings the format
