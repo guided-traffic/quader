@@ -191,9 +191,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    for the screen's frames where no call can begin any more (the act waits of seven screens 8–20 s → 2–10 s, every recorded field of 456
    pictures identical), a call carries the document that began it (Firefox's flake of `requests.spec.ts`, about 1 in 300, gone in 600
    runs), the two `ciworkflows` tests 6–9 → 2.8 and 2.1 → 0.6 CPU-s; `namespace-oci-deep`'s red was the product's: a list measured its
-   columns before a late icon font, now measured again on every font load (`data-table.ts`, `tab-strip.ts`). UT-7 **in work** since
-   2026-12-13: a screen's loads (about 1.3 s of quiet each), `loadWorkflows` parsed once per test binary, and the slowest integration
-   areas (`valkey` `TestFailover`, `proxy` `TestCollapse`, `vulnapi`'s scale tests). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   columns before a late icon font, now measured again on every font load (`data-table.ts`, `tab-strip.ts`). UT-7 landed on
+   2026-12-13: a screen's load waits for the screen's frames once its calls have answered, not for 400 ms of quiet (a load's wait 632 →
+   356 ms median over 81 loads, every recorded field of 582 pictures identical), `loadWorkflows` parses once per test binary (31 callers
+   12 → 2.4 CPU-s), `valkey`'s clients watch the same two failovers (`TestFailover` 68 → 24 s), `proxy`'s environments clone the
+   migrated template (the area 484–614 → 176–201 s) and `vulnapi`'s scale seed writes only what it asserts (the area 93–102 → 77–90 s);
+   measured on the development machine, CI's gains derived (shard a about 230 s, c 45 s, d 15 s until the weights are refreshed). The
+   weights were refreshed from Test and Release 49102030418 (the shards' packages 1,450 to 1,593 s there, planned now 1,546 to 1,550 s;
+   UT-7's gains show after the next refresh). UT-8
+   **in work** since 2026-12-13: the template clone for every area that migrates per test, the next slowest areas, the `e2e (bastion)`
+   leg (33 min), and `settle`, which misses a call answered between two looks. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
    The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
