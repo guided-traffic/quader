@@ -229,6 +229,16 @@
     </quader-data-table>
   </section>
 
+  <!-- A Go module's other major versions in the project, each its own module path (R-GO-019). -->
+  @if (majorsShown().length > 0) {
+    <p class="pkg-majors" data-testid="go-majors">
+      <ng-container i18n="@@pkg.go.majors">Other major versions:</ng-container>
+      @for (m of majorsShown(); track m; let last = $last) {
+        &ngsp;<a [routerLink]="majorLink(m)" translate="no">{{ m }}</a>@if (!last) {,}
+      }
+    </p>
+  }
+
   @if (ansibleDocsLink(); as link) {
     <p class="pkg-docs-link">
       <a [routerLink]="link" [queryParams]="{ tab: 'documentation' }" i18n="@@pkg.ansible-docs-link"

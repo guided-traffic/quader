@@ -6,7 +6,7 @@ import { Component, computed, effect, inject, input, linkedSignal, output, resou
 import { Router, RouterLink } from '@angular/router';
 import { PackageSummary, VersionFilters } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
-import { collectAll } from '../../api/pagination';
+import { DEFAULT_PAGE_LIMIT, collectAll } from '../../api/pagination';
 import { VulnerabilityGrade, VulnerabilityPackageReport } from '../../api/vulnerabilities-api';
 import { VulnerabilityReads } from '../../api/vulnerability-reads';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -18,7 +18,8 @@ import { DataTable, TableColumn, TableSort } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TimeAgo } from '../../shared/ui/time-ago';
-import { versionCommands } from '../../features/packages/package-links';
+import { packageCommands, versionCommands } from '../../features/packages/package-links';
+import { majorRoot, otherMajors } from './go-facts';
 import { PackageReadmeView } from './package-readme';
 import {
   VERSION_PAGE,
@@ -402,6 +403,24 @@ export class PackageDetailView {
   protected readonly neverTitle = $localize`:@@pkg.ver.never-title:No client has downloaded this version through Quader yet.`;
   protected versionLink(version: string): string[] {
     return versionCommands(this.project(), this.format(), this.name(), version);
+  }
+  /**
+   * A Go module's other major versions the project holds (formats/go.md R-GO-019): the root and its `/vN` paths, read once with the
+   * module by the start of their path; a refused or failed read names none.
+   */
+  protected readonly majors = resource({
+    params: () => (this.format() === 'go' ? { project: this.project(), name: this.name() } : undefined),
+    loader: async ({ params }) => {
+      const page = await this.api.list({ project: params.project, format: ['go'], namePrefix: majorRoot(params.name), sort: 'name' })(
+        null,
+        DEFAULT_PAGE_LIMIT,
+      );
+      return otherMajors(params.name, page.items.map((p) => p.name));
+    },
+  });
+  protected readonly majorsShown = computed(() => (this.majors.hasValue() ? this.majors.value() : []));
+  protected majorLink(name: string): string[] {
+    return packageCommands(this.project(), this.format(), name);
   }
   protected repositoryText(qualified: string): string {
     return repositoryLabel(qualified, this.project());

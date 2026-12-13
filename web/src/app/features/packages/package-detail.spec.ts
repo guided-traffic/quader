@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ApiError } from '../../api/problem';
 import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
-import { FakePackagesApi, MODEL_PACKAGE, ansibleDocsFixture, ansibleFixture, debFixture, modelFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, MODEL_PACKAGE, ansibleDocsFixture, ansibleFixture, debFixture, modelFixture, ociFixture, ociImagesFixture } from '../../api/testing/fakes-packages';
 import { FakeRemoteDownloadsApi, downloadRow } from '../../api/testing/fakes-remote-downloads';
 import { RemoteDownloadsApi } from '../../api/remote-downloads-api';
 import { LIVE_FAST_MS } from '../../core/live-refresh';
@@ -404,6 +404,25 @@ describe('The package page: its versions (R-UI-110)', () => {
     const docs = collection.root.querySelector('.pkg-docs-link a')!;
     expect(text(docs)).toBe('Documentation of 1.2.0');
     expect(docs.getAttribute('href')).toBe('/projects/web/packages/ansible/acme.tools@1.2.0?tab=documentation');
+  });
+
+  it('R-GO-019 a Go module\'s page names the other major versions the project holds, and no other path below the module', async () => {
+    const ledger = 'git.corp.example/payments/ledger';
+    const modules = (fake: FakePackagesApi) =>
+      [ledger, `${ledger}/v2`, `${ledger}/v3`, `${ledger}/client`].forEach((name, i) =>
+        fake.packages.push({ ...DEB_PACKAGE, id: `pkg_01JBQ9GOMOD${i}`, format: 'go', name, latestVersion: 'v1.0.0', versionCount: 0 }),
+      );
+    const r = await open({ format: 'go' }, modules, `${ledger}/v2`);
+    const majors = r.root.querySelector('[data-testid="go-majors"]')!;
+    expect(text(majors)).toBe(`Other major versions: ${ledger}, ${ledger}/v3`);
+    expect([...majors.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/projects/web/packages/go/git.corp.example/payments/ledger',
+      '/projects/web/packages/go/git.corp.example/payments/ledger/v3',
+    ]);
+    await expectAccessible(r.root);
+    // A module alone, and another format, name none.
+    expect((await open({ format: 'go' }, (fake) => modules(fake), `${ledger}/client`)).root.querySelector('[data-testid="go-majors"]')).toBeNull();
+    expect((await open()).root.querySelector('[data-testid="go-majors"]')).toBeNull();
   });
 
   it('R-UI-194 a database of the ClamAV definitions shows its versions with their state, the version in use first', async () => {

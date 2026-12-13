@@ -293,3 +293,8 @@ tr.expansion td {
 .chart-images code[translate='no'] {
   display: inline;
 }
+
+// A Go version's two go.sum lines keep their line break, as go.sum writes them (formats/go.md R-GO-019); a line wraps inside itself.
+.tab dl.facts dd.go-sum > code {
+  white-space: pre-wrap;
+}

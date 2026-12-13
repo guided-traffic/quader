@@ -339,7 +339,12 @@
         <span class="deprecation-text"
           ><strong i18n="@@pkg.deprecated">Deprecated.</strong>
           @if (dep.scope === 'package') {
-            &ngsp;<span i18n="@@pkg.deprecated-collection">Every version of this collection is deprecated.</span>
+            <!-- Named as the format names what is deprecated: an Ansible collection, a Go module (R-GO-009). -->
+            @if (detail()?.format === 'go') {
+              &ngsp;<span i18n="@@pkg.deprecated-module">Every version of this module is deprecated.</span>
+            } @else {
+              &ngsp;<span i18n="@@pkg.deprecated-collection">Every version of this collection is deprecated.</span>
+            }
           }
           @if (dep.message) {
             &ngsp;<span class="deprecation-message" translate="no">{{ dep.message }}</span>
@@ -367,9 +372,14 @@
       <p class="banner-warning" role="note" data-testid="yank-banner">
         <span class="material-icons inline warn" aria-hidden="true">remove_circle_outline</span>
         <span class="deprecation-text"
-          ><strong i18n="@@pkg.yanked">Yanked.</strong>&ngsp;<span i18n="@@pkg.yanked-detail"
-            >Installers take this version only when a project asks for exactly it.</span
-          >
+          ><strong i18n="@@pkg.yanked">Yanked.</strong>&ngsp;@if (goModule()?.retractedBy; as by) {
+            <!-- A Go module's retraction is its yank (formats/go.md Q-GO-29): the banner names the version whose go.mod retracts it. -->
+            <span i18n="@@pkg.go.retracted-detail"
+              >Retracted in the go.mod of <a [routerLink]="tagLink(by)" translate="no">{{ by }}</a>: the go command takes this version only when a project asks for exactly it.</span
+            >
+          } @else {
+            <span i18n="@@pkg.yanked-detail">Installers take this version only when a project asks for exactly it.</span>
+          }
           @if (y.reason) {
             &ngsp;<span><ng-container i18n="@@pkg.yanked-reason">Reason:</ng-container>&ngsp;<span class="deprecation-message" translate="no">{{ y.reason }}</span></span>
           }</span
@@ -881,6 +891,35 @@
                       }
                     </ul>
                   }
+                }
+                <!-- A Go module version (formats/go.md R-GO-019): its path, the go and toolchain lines of its go.mod, its state against the
+                     checksum database and the two lines go.sum records, a detail with its copy action (R-UI-283). Its require lines are
+                     the block of dependencies above. -->
+                @if (goModule(); as g) {
+                  <h2 i18n="@@pkg.go.heading">Module</h2>
+                  <dl class="facts" data-testid="go-module">
+                    <dt i18n="@@pkg.go.path">Module path</dt>
+                    <dd translate="no">{{ g.path }}</dd>
+                    @if (g.go !== '') {
+                      <dt i18n="@@pkg.go.go">Go version</dt>
+                      <dd translate="no">{{ g.go }}</dd>
+                    }
+                    @if (g.toolchain !== '') {
+                      <dt i18n="@@pkg.go.toolchain">Toolchain</dt>
+                      <dd translate="no">{{ g.toolchain }}</dd>
+                    }
+                    @if (g.checksumDatabase; as st) {
+                      <dt i18n="@@pkg.go.sumdb">Checksum database</dt>
+                      <dd data-testid="go-sumdb">{{ goStateText(st) }}<span class="muted">&ngsp;· {{ goStateHint(st) }}</span></dd>
+                    }
+                    @if (g.sumLines !== '') {
+                      <dt translate="no">go.sum</dt>
+                      <dd class="go-sum">
+                        <code translate="no">{{ g.sumLines }}</code>
+                        <quader-copy-button class="on-line" [value]="g.sumLines" [label]="copyGoSum" />
+                      </dd>
+                    }
+                  </dl>
                 }
                 <!-- A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054): its form, world and platform,
                      and the interfaces it exports and imports, as text. -->

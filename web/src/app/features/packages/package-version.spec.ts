@@ -22,7 +22,7 @@ import { relationsOf } from '../../views/packages/used-by';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { FakeRepositoriesApi, GENERIC_FORMAT, HELM_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { FakeRepositoriesApi, GENERIC_FORMAT, GO_FORMAT, HELM_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
 
 type Opened = Awaited<ReturnType<typeof open>>;
 
@@ -785,6 +785,65 @@ describe('The page of a version (R-UI-111)', () => {
       expect(text(r.root.querySelector('.version-facts')!)).toContain('767 B');
       expect(pairs(r)).toContain('Archive size 211 B');
       expect(pairs(r).some((p) => p.startsWith('Size '))).toBe(false);
+    });
+  });
+
+  describe('Go', () => {
+    const ledger = 'git.corp.example/payments/ledger';
+    const goVersion = async (version: string, over: (fake: FakePackagesApi) => void = () => undefined, tab?: string) => {
+      const shown = await renderScreen(
+        PackageVersionPage,
+        inProject({
+          inputs: { format: 'go', name: ledger, version, ...(tab ? { tab } : {}) },
+          setup: (get) => {
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [GENERIC_FORMAT, GO_FORMAT];
+            const fake = get(PackagesApi) as FakePackagesApi;
+            ociFixture(fake);
+            const id = 'pkg_01JBQ9GOLEDGR';
+            fake.packages.push({ ...OCI_PACKAGE, id, format: 'go', name: ledger, latestVersion: 'v1.4.0', versionCount: 2, repositories: ['web/go-local'] });
+            const oci = fake.versionList.find((v) => v.version === '1.1.0')!;
+            const zip = { ...oci.files[0]!, path: `${ledger}/@v/v1.4.0.zip`, sizeBytes: 1_204 };
+            const metadata = (v: string) => ({
+              kind: 'go-module',
+              module: { path: ledger, version: v, go: '1.22', toolchain: 'go1.23.4' },
+              requires: [{ path: 'golang.org/x/text', version: 'v0.21.0' }],
+              hashes: { zip: 'h1:zipZIPzip=', mod: 'h1:modMODmod=' },
+              ...(v === 'v1.3.0' ? { retractedBy: 'v1.4.0' } : {}),
+            });
+            for (const v of ['v1.4.0', 'v1.3.0']) {
+              fake.versionList.push({ ...oci, packageId: id, format: 'go', name: ledger, version: v, metadata: metadata(v), files: [zip], readme: null });
+            }
+            over(fake);
+          },
+        }),
+      );
+      return { ...shown, fake: shown.get(PackagesApi) as FakePackagesApi };
+    };
+
+    it('R-GO-019 the details show the block Module, with the go.sum lines as a detail and their copy action', async () => {
+      const r = await goVersion('v1.4.0', undefined, 'details');
+      expect(pairs(r)).toEqual(
+        expect.arrayContaining(['Module path ' + ledger, 'Go version 1.22', 'Toolchain go1.23.4']),
+      );
+      const sum = r.root.querySelector('[data-testid="go-module"] dd.go-sum')!;
+      expect(text(sum.querySelector('code')!)).toBe(`${ledger} v1.4.0 h1:zipZIPzip= ${ledger} v1.4.0/go.mod h1:modMODmod=`);
+      expect(sum.querySelector('quader-copy-button')).not.toBeNull();
+      await expectAccessible(r.root);
+    });
+
+    it('R-GO-009 R-GO-019 a retracted version links the version whose go.mod retracts it; a deprecated module says the module is', async () => {
+      const retracted = await goVersion('v1.3.0', (fake) => {
+        fake.versionList.find((v) => v.version === 'v1.3.0' && v.format === 'go')!.yanked = { reason: 'Rounds every sum down.' };
+      });
+      const banner = retracted.root.querySelector('[data-testid="yank-banner"]')!;
+      expect(text(banner)).toContain('Retracted in the go.mod of v1.4.0');
+      expect(banner.querySelector('a')!.getAttribute('href')).toBe(`/projects/web/packages/go/${ledger}@v1.4.0`);
+      const deprecated = await goVersion('v1.4.0', (fake) => {
+        fake.versionList.find((v) => v.version === 'v1.4.0' && v.format === 'go')!.deprecation = { scope: 'package', message: 'use git.corp.example/payments/ledger/v2' };
+      });
+      expect(text(deprecated.root.querySelector('[data-testid="deprecation-banner"] .deprecation-text')!)).toBe(
+        'Deprecated. Every version of this module is deprecated. use git.corp.example/payments/ledger/v2',
+      );
     });
   });
 

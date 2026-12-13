@@ -4,7 +4,7 @@ import { RepositoriesApi } from '../../../api/repositories-api';
 import { ApiError } from '../../../api/problem';
 import { VulnerabilitiesApi } from '../../../api/vulnerabilities-api';
 import { FakeClientSetupReads, FakePackagesApi, OCI_PACKAGE, ociFixture, ociImagesFixture } from '../../../api/testing/fakes-packages';
-import { ANSIBLE_FORMAT, DEB_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, HELM_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
+import { ANSIBLE_FORMAT, DEB_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, GO_FORMAT, HELM_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeFilesApi } from '../../../api/testing/fakes-catalog';
 import { FakeVulnerabilitiesApi, sampleEndOfLife, sampleGrade } from '../../../api/testing/fakes-vulnerabilities';
 import { FilesApi } from '../../../api/files-api';
@@ -561,6 +561,23 @@ describe('Repository content page', () => {
     // A reader and a remote repository have none.
     expect(act((await helm('local', false)).root)).toEqual([]);
     expect(act((await helm('remote')).root)).toEqual([]);
+  });
+
+  it('R-GO-006 a Go repository offers Upload module in its toolbar to who may deploy, and opens its dialog', async () => {
+    const go = (cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `go-${cls}`, project: 'web', class: cls, format: 'go' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, GO_FORMAT];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions button')];
+    const r = await go('local');
+    expect(act(r.root).map((b) => text(b))).toEqual(['upload Upload module']);
+    act(r.root)[0]!.click();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-go-upload-dialog .target')!)).toBe('web/go-local');
+    // A reader and a remote repository have none.
+    expect(act((await go('local', false)).root)).toEqual([]);
+    expect(act((await go('remote')).root)).toEqual([]);
   });
 
   it('R-UI-052 R-UI-144 an empty repository says how it is filled and offers the upload to who may upload; a disabled one offers nothing', async () => {

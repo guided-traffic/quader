@@ -81,6 +81,12 @@
   margin-block: var(--quader-space-4) 0;
 }
 
+/* A module path is one long word: it breaks anywhere rather than widen the page. */
+.pkg-majors {
+  margin-block: var(--quader-space-4) 0;
+  overflow-wrap: anywhere;
+}
+
 .pkg-readme {
   margin-block-start: var(--quader-space-6);
 

@@ -38,6 +38,7 @@ import { clamavInstallNote, versionCommandFacts, withoutBlocked } from './versio
 import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
 import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/packages/package-links';
 import { ImageDetails } from './image-details';
+import { checksumStateHint, checksumStateText, goModule, goRequires } from './go-facts';
 import { ChartDependency, ImagePart, chartImages, chartOf, chartProvenanceStored, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
 import { CodeWindow } from '../../shared/code/code-window';
 import { PackageReadmeView } from './package-readme';
@@ -607,7 +608,7 @@ export class PackageVersionView {
   protected readonly metadata = computed(() => this.detail()?.metadata ?? {});
   /**
    * The version's dependencies in the one block of every format (R-UI-221): npm's fields, NuGet's target frameworks, an Ansible
-   * collection's list, Debian's relations, a Helm chart's dependencies.
+   * collection's list, Debian's relations, a Helm chart's dependencies, a Go module's `require` lines.
    */
   protected readonly dependencies = computed<readonly DependencyGroup[]>(() => {
     const m = this.metadata();
@@ -633,9 +634,9 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
-      case 'go':
-        // A Go module's require lines are not read for the screens yet (formats/go.md R-GO-020).
         return [];
+      case 'go':
+        return goRequires(m);
       case 'maven':
         // A POM's dependencies are not read for the screens yet (formats/maven.md R-MVN-023).
         return [];
@@ -782,6 +783,14 @@ export class PackageVersionView {
   protected readonly copyrightHeading = $localize`:@@pkg.meta.deb-copyright-file:Copyright file`;
   /** A Helm chart's facts, the same blocks whichever format stores it (R-OCI-042, formats/helm.md R-HELM-021); null for anything else. */
   protected readonly chart = computed(() => (CHART_FORMATS.has(this.format()) ? chartOf(this.metadata()) : null));
+  /**
+   * A Go module version's block **Module** (formats/go.md R-GO-019): its path and version, the go and toolchain lines, the version that
+   * retracts it, its state against the checksum database and the two `go.sum` lines, a detail with its copy action (R-UI-283).
+   */
+  protected readonly goModule = computed(() => (this.format() === 'go' ? goModule(this.metadata()) : null));
+  protected readonly goStateText = checksumStateText;
+  protected readonly goStateHint = checksumStateHint;
+  protected readonly copyGoSum = $localize`:@@pkg.go.copy-sum:Copy the go.sum lines`;
   /** A WebAssembly component's or module's facts from its config (formats/oci.md R-OCI-054); null for anything else. */
   protected readonly wasm = computed(() => (this.format() === 'oci' ? wasmOf(this.metadata()) : null));
   /** The images an OCI tag named before a push moved it, below the image's content (R-OCI-058); null for a tag never moved. */
