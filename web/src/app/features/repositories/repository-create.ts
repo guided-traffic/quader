@@ -27,6 +27,7 @@ import { ErrorSummary, SummaryItem, fieldMessage, problemsAt } from '../../share
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { heldWhileFocused } from '../../shared/held-while-focused';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
+import { GrowArea } from '../../shared/ui/grow-area';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import {
@@ -114,6 +115,7 @@ interface CreateDraft {
 @Component({
   selector: 'quader-repository-create',
   imports: [Busy, Loading, 
+    GrowArea,
     RouterLink,
     Tooltip,
     DocumentBlock,

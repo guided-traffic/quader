@@ -5,6 +5,7 @@ import { FormatDescriptor } from '../../api/repositories-api';
 import { fieldMessage, problemsAt } from '../../shared/field-errors';
 import { heldWhileFocused } from '../../shared/held-while-focused';
 import { JsonObject } from '../../shared/merge-patch';
+import { GrowArea } from '../../shared/ui/grow-area';
 import { MirrorDefaults, RemoteMode, RepositoryForm, lines } from './repository-model';
 import { defaultPreset, normalizedUrl } from './upstream-model';
 import { controlIdOf, numberOrText } from './settings-schema';
@@ -122,7 +123,7 @@ interface NumberMember {
  */
 @Component({
   selector: 'quader-mirror-settings',
-  imports: [],
+  imports: [GrowArea],
   template: `
     <div class="mirror" [id]="sectionId" tabindex="-1">
       <p class="hint" i18n="@@mirror.intro">
@@ -223,6 +224,7 @@ interface NumberMember {
           <textarea
             id="f-remote-mirror-include"
             class="area-input field-w-full"
+            quaderGrow
             rows="3"
             spellcheck="false"
             [value]="scope()"

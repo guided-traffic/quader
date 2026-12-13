@@ -55,7 +55,7 @@ export interface YankDialogData {
         type="textarea"
         width="full"
         name="reason"
-        [prose]="true"
+        [grow]="true"
         i18n-label="@@pkg.yank.reason"
         label="Reason (optional)"
         i18n-hint="@@pkg.yank.reason-hint"

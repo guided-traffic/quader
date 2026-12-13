@@ -1,17 +1,5 @@
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  Signal,
-  afterNextRender,
-  afterRenderEffect,
-  computed,
-  inject,
-  input,
-  model,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, DestroyRef, ElementRef, Signal, afterNextRender, computed, inject, input, model, signal } from '@angular/core';
+import { GrowArea } from '../ui/grow-area';
 import { Help } from '../ui/help';
 import { Spinner } from '../ui/spinner';
 import { Unavailable } from '../ui/unavailable';
@@ -64,7 +52,7 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
  */
 @Component({
   selector: 'quader-text-field',
-  imports: [Help, Unavailable],
+  imports: [GrowArea, Help, Unavailable],
   template: `
     <div class="field">
       @if (help()) {
@@ -77,9 +65,9 @@ function revealRule(): { readonly touched: () => void; readonly reveal: Signal<b
       }
       @if (type() === 'textarea') {
         <textarea
-          #area
           class="area-input"
           [class]="'field-w-' + width()"
+          [quaderGrow]="grow()"
           [rows]="rows()"
           [id]="id"
           [name]="name()"
@@ -173,38 +161,13 @@ export class TextField {
   readonly secret = input(false);
   readonly autocomplete = input<string | null>('off');
   /**
-   * A textarea of one entry per line grows with its lines (R-UI-215: no scroll region of its own); otherwise it keeps three rows and
-   * scrolls a long text.
+   * A textarea that grows with its text, its lines as they wrap (R-UI-215: no scroll region of its own; `quaderGrow`): a list of one
+   * entry per line, a reason. Otherwise it keeps three rows and scrolls a long text.
    */
   readonly grow = input(false);
   /** The rows a growing textarea shows at least: what it usually holds, 1 for a field of one short value such as a claim path. */
   readonly minRows = input(3);
-  protected readonly rows = computed(() =>
-    this.prose() ? this.minRows() : this.grow() ? Math.max(this.minRows(), this.value().split('\n').length) : 3,
-  );
-  /**
-   * A textarea of prose (a reason, a message) grows with its lines as they wrap, at least `minRows` high (R-UI-215: no scroll region of
-   * its own): its height follows the text it holds and the width it is given.
-   */
-  readonly prose = input(false);
-  private readonly area = viewChild<ElementRef<HTMLTextAreaElement>>('area');
-
-  constructor() {
-    let observed: HTMLTextAreaElement | null = null;
-    // A new width wraps the lines anew. A test without layout has no ResizeObserver, and no wrapping to follow.
-    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fitProse(observed));
-    inject(DestroyRef).onDestroy(() => resize?.disconnect());
-    afterRenderEffect(() => {
-      this.value();
-      const el = this.prose() ? (this.area()?.nativeElement ?? null) : null;
-      if (el !== observed) {
-        if (observed) resize?.unobserve(observed);
-        if (el) resize?.observe(el);
-        observed = el;
-      }
-      fitProse(el);
-    });
-  }
+  protected readonly rows = computed(() => (this.grow() ? this.minRows() : 3));
 
   protected readonly id = `quader-field-${nextFieldId++}`;
   protected readonly rule = revealRule();
@@ -216,19 +179,6 @@ export class TextField {
     if (this.shownError()) ids.push(`${this.id}-error`);
     return ids.length > 0 ? ids.join(' ') : null;
   });
-}
-
-/** Sets a prose textarea's height to its text's: its content's height and its borders; the rows stay its least. */
-function fitProse(el: HTMLTextAreaElement | null): void {
-  if (!el) return;
-  el.style.blockSize = 'auto';
-  const s = getComputedStyle(el);
-  // scrollHeight holds the padding, not the borders; a content box holds neither.
-  const extra =
-    s.boxSizing === 'border-box'
-      ? parseFloat(s.borderTopWidth) + parseFloat(s.borderBottomWidth)
-      : -(parseFloat(s.paddingTop) + parseFloat(s.paddingBottom));
-  el.style.blockSize = `${el.scrollHeight + extra}px`;
 }
 
 /** The style guide's five field widths (Forms; Q-UI-334), each a class `field-w-<width>` of `_controls.scss`. */

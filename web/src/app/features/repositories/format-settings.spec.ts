@@ -283,16 +283,13 @@ describe('Format settings rendered from the schema', () => {
       expect(r.root.querySelector('#f-deb-suites-v')).toBeNull();
     });
 
-    it('R-UI-215 a list grows with its entries instead of scrolling: three rows at least, one row per entry and per line being typed', async () => {
+    it('R-UI-215 a list grows with its entries instead of scrolling: three rows at least, its height its text\'s (quaderGrow)', async () => {
       const r = await render('virtual', { suites: ['stable', 'testing', 'unstable', 'experimental', 'bookworm'] });
       const suites = el<HTMLTextAreaElement>(r.root, '#f-deb-suites');
-      expect(suites.rows).toBe(5);
+      // The rows are the least; the height follows the wrapped lines in a browser (grow-area.spec.ts, the render check inner-scroll).
+      expect(suites.rows).toBe(3);
       expect(suites.classList).toContain('area-grow');
-      expect(el<HTMLTextAreaElement>(r.root, '#f-deb-components').rows).toBe(3);
-
-      type(suites, 'stable\ntesting\nunstable\nexperimental\nbookworm\ntrixie\n');
-      await settle(r.fixture);
-      expect(el<HTMLTextAreaElement>(r.root, '#f-deb-suites').rows).toBe(7);
+      expect(el<HTMLTextAreaElement>(r.root, '#f-deb-components').classList).toContain('area-grow');
     });
 
     it('R-DEB-020 R-DEB-024 R-UI-083 a remote repository edits the upstream keys in an area; its mirror object is the mirror part, with server refusals at the member', async () => {
@@ -304,6 +301,8 @@ describe('Format settings rendered from the schema', () => {
       const r = await render('remote', value, keys);
       const area = el<HTMLTextAreaElement>(r.root, '#f-deb-upstreamKeys');
       expect(area.tagName).toBe('TEXTAREA');
+      // A block of keys grows the page with its lines (R-UI-215).
+      expect(area.classList).toContain('area-grow');
       expect(area.value).toBe('BLOCK');
       expect(area.getAttribute('aria-invalid')).toBe('true');
       expect(r.root.querySelector('#f-deb-mirror-suites')).toBeNull();
@@ -332,6 +331,30 @@ describe('Format settings rendered from the schema', () => {
         mirror: { suites: ['stable', 'testing'], sources: true },
       });
       await expectAccessible(m.root);
+    });
+
+    it('R-UI-215 a block of keys longer than its rows stands folded behind its number of lines, and grows the page once opened', async () => {
+      const block = Array.from({ length: 1170 }, (_, i) => `line ${i}`).join('\n');
+      const r = await render('remote', { upstreamKeys: block });
+      const fold = el<HTMLElement>(r.root, 'quader-disclosure.whole-text');
+      const toggle = el<HTMLButtonElement>(fold, 'button.inline-toggle');
+      expect(toggle.textContent).toContain('Show the whole text');
+      expect(toggle.textContent).toContain('1,170 lines');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      const area = el<HTMLTextAreaElement>(fold, '#f-deb-upstreamKeys');
+      expect(area.value).toBe(block);
+      expect(area.classList).toContain('area-grow');
+      toggle.click();
+      await settle(r.fixture);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      await expectAccessible(r.root);
+
+      // A short block stands open, and stays open while it is typed past its rows.
+      const s = await render('remote', { upstreamKeys: 'BLOCK' });
+      expect(s.root.querySelector('quader-disclosure.whole-text')).toBeNull();
+      type(el<HTMLTextAreaElement>(s.root, '#f-deb-upstreamKeys'), Array.from({ length: 20 }, () => 'x').join('\n'));
+      await settle(s.fixture);
+      expect(s.root.querySelector('quader-disclosure.whole-text')).toBeNull();
     });
   });
 });

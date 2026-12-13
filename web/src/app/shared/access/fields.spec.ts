@@ -106,26 +106,27 @@ describe('The text field (R-UI-085)', () => {
 
 @Component({
   imports: [TextField],
-  template: `<div style="inline-size: 20rem"><quader-text-field width="full" label="Reason" type="textarea" [prose]="true" [(value)]="value" /></div>`,
+  template: `<div style="inline-size: 20rem"><quader-text-field width="full" label="Reason" type="textarea" [grow]="true" [(value)]="value" /></div>`,
 })
-class ProseHost {
+class GrowHost {
   readonly value = signal('');
 }
 
-describe('A text field of prose (R-UI-215)', () => {
-  it('R-UI-215 a reason keeps its least rows and sets its height to its text: a line break alone does not size it', async () => {
+describe('A text field that grows (R-UI-215)', () => {
+  it('R-UI-215 a reason keeps its least rows and grows with its text: a line break alone does not size it', async () => {
     TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({ imports: [ProseHost] }).compileComponents();
-    const fixture = TestBed.createComponent(ProseHost);
+    await TestBed.configureTestingModule({ imports: [GrowHost] }).compileComponents();
+    const fixture = TestBed.createComponent(GrowHost);
     fixture.detectChanges();
     await fixture.whenStable();
-    const area = (fixture.nativeElement as HTMLElement).querySelector('textarea')!;
     fixture.componentInstance.value.set('one\ntwo\nthree\nfour\nfive');
     fixture.detectChanges();
     await fixture.whenStable();
-    // The rows stay the least; the height is set from the text (the wrapped lines in a browser: `make ui-states`, the yank's dialog).
+    const area = (fixture.nativeElement as HTMLElement).querySelector('textarea')!;
+    // The rows stay the least; the height is the shared helper's, from the wrapped lines (grow-area.spec.ts, the render check
+    // inner-scroll reads area-grow).
     expect(area.rows).toBe(3);
-    expect(area.style.blockSize).toMatch(/px$/);
+    expect(area.classList).toContain('area-grow');
   });
 });
 

@@ -2,6 +2,7 @@ import { Component, input, model } from '@angular/core';
 import { FieldProblem } from '../../api/problem';
 import { fieldMessage, problemsAt } from '../../shared/field-errors';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { GrowArea } from '../../shared/ui/grow-area';
 import { RepositoryForm } from './repository-model';
 
 /** The detail groups of the repository document's common members (R-UI-083, R-UI-087): each is a group of its own. */
@@ -16,7 +17,7 @@ export type RepositoryFieldsSection = 'notes' | 'paths' | 'access';
  */
 @Component({
   selector: 'quader-repository-fields',
-  imports: [Disclosure],
+  imports: [Disclosure, GrowArea],
   template: `
     @switch (section()) {
       @case ('notes') {
@@ -25,6 +26,7 @@ export type RepositoryFieldsSection = 'notes' | 'paths' | 'access';
           <textarea
             id="f-adminNotes"
             class="area-input field-w-full"
+            quaderGrow
             rows="3"
             maxlength="8000"
             [value]="form().adminNotes"
@@ -47,6 +49,7 @@ export type RepositoryFieldsSection = 'notes' | 'paths' | 'access';
           <textarea
             id="f-includePatterns"
             class="area-input field-w-full"
+            quaderGrow
             rows="3"
             spellcheck="false"
             [value]="form().includePatterns"
@@ -64,6 +67,7 @@ export type RepositoryFieldsSection = 'notes' | 'paths' | 'access';
           <textarea
             id="f-excludePatterns"
             class="area-input field-w-full"
+            quaderGrow
             rows="3"
             spellcheck="false"
             [value]="form().excludePatterns"

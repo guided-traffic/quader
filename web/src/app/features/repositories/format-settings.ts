@@ -1,7 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, model } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, input, model } from '@angular/core';
 import { FieldProblem } from '../../api/problem';
 import { fieldMessage } from '../../shared/field-errors';
+import { Disclosure } from '../../shared/ui/disclosure';
+import { GrowArea } from '../../shared/ui/grow-area';
 import { InheritedSetting, InstallationValues } from './inherited-setting';
 import { JsonObject } from '../../shared/merge-patch';
 import {
@@ -18,6 +20,8 @@ type Of<K extends SettingNode['kind']> = Extract<SettingNode, { kind: K }>;
 
 /** The rows a list's textarea shows at least, empty or short. */
 const LIST_ROWS = 3;
+/** The rows a block of text (a keyring) shows at least; a longer block stored folds behind its number of lines. */
+const BLOCK_ROWS = 8;
 
 function entriesOf(text: string): string[] {
   return text
@@ -50,7 +54,7 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
  */
 @Component({
   selector: 'quader-format-settings',
-  imports: [NgTemplateOutlet, InheritedSetting],
+  imports: [Disclosure, GrowArea, NgTemplateOutlet, InheritedSetting],
   template: `
     <div class="format-settings" [id]="sectionId()" tabindex="-1">
       @for (e of errors(sectionId()); track $index) {
@@ -146,9 +150,10 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
                 } @else {
                   <label class="field-label" [for]="n.id">{{ n.label }}</label>
                   <textarea
-                    class="area-input area-grow field-w-full"
+                    class="area-input field-w-full"
+                    quaderGrow
                     [id]="n.id"
-                    [rows]="listRows(n)"
+                    [rows]="listRows"
                     autocomplete="off"
                     spellcheck="false"
                     [value]="listText(n)"
@@ -189,18 +194,29 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
                     (valueChange)="set(n, $event)"
                   />
                 } @else if (isMultiline(n)) {
-                  <textarea
-                    class="area-input field-w-full"
-                    [id]="n.id"
-                    rows="8"
-                    autocomplete="off"
-                    spellcheck="false"
-                    [value]="text(n)"
-                    [attr.aria-invalid]="invalid(n)"
-                    [attr.aria-describedby]="describedBy(n)"
-                    (input)="type(n, $any($event.target).value)"
-                    (blur)="showDefaultAgain(n, $event)"
-                  ></textarea>
+                  <ng-template #block>
+                    <textarea
+                      class="area-input field-w-full"
+                      quaderGrow
+                      [id]="n.id"
+                      [rows]="blockRows"
+                      autocomplete="off"
+                      spellcheck="false"
+                      [value]="text(n)"
+                      [attr.aria-invalid]="invalid(n)"
+                      [attr.aria-describedby]="describedBy(n)"
+                      (input)="type(n, $any($event.target).value)"
+                      (blur)="showDefaultAgain(n, $event)"
+                    ></textarea>
+                  </ng-template>
+                  @if (folded(n); as lines) {
+                    <!-- A block longer than its rows (a keyring) is a detail: it grows the page only when it is asked for (R-UI-215). -->
+                    <quader-disclosure class="whole-text" [inline]="true" [heading]="wholeText" [note]="linesNote(lines)">
+                      <ng-container [ngTemplateOutlet]="block" />
+                    </quader-disclosure>
+                  } @else {
+                    <ng-container [ngTemplateOutlet]="block" />
+                  }
                 } @else {
                   <input
                     class="text-input"
@@ -391,12 +407,34 @@ export class FormatSettings {
     return current === undefined ? this.entries(n).join('\n') : set.join('\n');
   }
 
+  /** The least rows of a list's textarea; it grows with its entries as they wrap (R-UI-215, `quaderGrow`). */
+  protected readonly listRows = LIST_ROWS;
+  /** The least rows of a block of text; it grows with its lines as well. */
+  protected readonly blockRows = BLOCK_ROWS;
+  protected readonly wholeText = $localize`:@@repo.format.block.whole:Show the whole text`;
+  private readonly numbers = new Intl.NumberFormat(inject(LOCALE_ID));
+  /** Whether a block folds, decided when it first holds text: a block that grows past its rows while it is typed stays open. */
+  private readonly folds = new Map<string, number>();
+
   /**
-   * The rows of a list's textarea: one per entry, at least three (R-UI-215: a list grows the page and has no scroll region of its own;
-   * the render check `inner-scroll` reads `area-grow`). An entry is a short name or pattern, so one row holds it.
+   * The number of lines of a block that stands folded, or 0: a block of more lines than its rows, as it first holds text (a keyring
+   * of a thousand lines would otherwise make the page tens of thousands of pixels long the moment its section opens).
    */
-  protected listRows(n: SettingNode): number {
-    return Math.max(LIST_ROWS, this.listText(n).split('\n').length);
+  protected folded(n: SettingNode): number {
+    const known = this.folds.get(n.id);
+    if (known !== undefined) return known;
+    const text = this.text(n);
+    if (text === '') return 0;
+    const count = text.split('\n').length;
+    const lines = count > BLOCK_ROWS ? count : 0;
+    this.folds.set(n.id, lines);
+    return lines;
+  }
+
+  protected linesNote(lines: number): string {
+    return lines === 1
+      ? $localize`:@@repo.format.block.line:1\u00a0line`
+      : $localize`:@@repo.format.block.lines:${this.numbers.format(lines)}:count:\u00a0lines`;
   }
 
   protected listDescribedBy(n: SettingNode): string {

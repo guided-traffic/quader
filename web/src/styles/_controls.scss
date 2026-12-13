@@ -679,6 +679,12 @@ input[type='checkbox'][aria-disabled='true'] {
     overflow: clip;
   }
 
+  // A closed region also contains its paint: in Chromium a textarea taller than the page (a keyring that grows with its text,
+  // R-UI-215) still lengthened the page's scroll from a closed region that clips it, and paint containment keeps it inside.
+  &:not(.open) > * {
+    contain: paint;
+  }
+
   &.open {
     grid-template-rows: 1fr;
     visibility: visible;

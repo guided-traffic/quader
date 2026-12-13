@@ -42,6 +42,7 @@ import { JobProgress } from '../../shared/job-progress';
 import { JsonObject } from '../../shared/merge-patch';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
+import { GrowArea } from '../../shared/ui/grow-area';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
 import { VisibilityIcon, VisibilityLevel } from '../../shared/ui/visibility-level';
@@ -113,6 +114,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
 @Component({
   selector: 'quader-repository-detail',
   imports: [Busy, Loading, 
+    GrowArea,
     AnsibleImportTasks,
     ManagedByNote,
     DocumentBlock,

@@ -11399,9 +11399,15 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
   - an overlay (a dialog's body, a drawer's body, a menu, a field's suggestions), one scroll per overlay: a box inside it is as tall as
     its content (the packages drawer's repositories, an issued token's grants and claims); a modal drawer stops the page's scroll while it
     is open, so a long text in it (the imprint or the privacy notice, R-UI-226) scrolls only there;
-  - a field that takes typed text, but for a list of one entry per line: a list of a format's settings (the Debian repository's suites,
-    the OCI remote's platforms, the Hugging Face remote's files to download ahead) grows with its entries, three rows at least, and
-    the render check `inner-scroll` reports one that scrolls (`area-grow`).
+  - a field that takes typed text, but for a text area of a list, a block of keys or a reason: it is as tall as its text, its lines as
+    they wrap in its width, at least its rows (`quaderGrow` of [grow-area.ts](../../web/src/app/shared/ui/grow-area.ts)): a list of a
+    format's settings (the Debian repository's suites, the OCI remote's platforms), a remote's upstream keys, **Mirror only these
+    packages**, the include and exclude patterns, the administrator's notes, a description, a `<quader-text-field>` that grows (a reason,
+    a claim). The render check `inner-scroll` reports one that scrolls (`area-grow`). A pasted secret key keeps its rows. A block of
+    text that holds more lines than its eight rows when it is first shown (a Debian remote's upstream keys: the archive keyring is
+    1,170 lines, 38,900 px grown) is a detail: it stands folded behind **Show the whole text** with its number of lines, and grows the
+    page once opened; a block typed past its rows stays open. A closed fold contains its paint, so a tall field in it does not lengthen
+    the page (in Chromium a clipping box alone did not).
 - **A side column that is no navigation** (a policy's preview, R-UI-027; an opened audit event, R-UI-037) sticks beside the page only
   while it fits in the panel's view, and never scrolls by itself; taller, it scrolls with the page. Closing an audit event gives the focus
   back to the row it was opened from.
@@ -11445,7 +11451,10 @@ stop and no region ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.
 ([sticky-when-fits.spec.ts](../../web/src/app/shared/ui/sticky-when-fits.spec.ts)); closing an audit event gives the focus back to its
 row ([audit-log.spec.ts](../../web/src/app/features/audit/audit-log.spec.ts)); a new documentation page brings its pane's top into
 view and **Back to the tree** the entry ([ansible-docs.spec.ts](../../web/src/app/features/packages/ansible-docs.spec.ts)); an opened
-command has no cap ([client-command.spec.ts](../../web/src/app/views/packages/client-command.spec.ts)).
+command has no cap ([client-command.spec.ts](../../web/src/app/views/packages/client-command.spec.ts)); a growing text area is as tall
+as its wrapped text, bound, typed and at a new width, and waits while it is not laid out
+([grow-area.spec.ts](../../web/src/app/shared/ui/grow-area.spec.ts)); a block of keys longer than its rows stands folded behind its
+number of lines ([format-settings.spec.ts](../../web/src/app/features/repositories/format-settings.spec.ts)).
 
 ### R-UI-216 · A failure shows every fact of its answer
 Priority: **P1** · Covers: quader-only
