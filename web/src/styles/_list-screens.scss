@@ -1148,3 +1148,15 @@ quader-audit-log th.target .name-cell :is(.minor, .loose) quader-parts-text .pie
 quader-audit-log th.target .name-cell .count quader-parts-text .piece {
   overflow-wrap: normal;
 }
+
+// A file of an opened download is named by its path, and its fingerprint button follows the path's last line (R-UI-283). The last piece
+// keeps the button's room at its end and the button stands in it, taking none of its own, as the help sign does (_controls.scss): a
+// path that filled its line left the button a line of its own at 390 px.
+quader-audit-log .item-path quader-parts-text .piece:last-of-type {
+  box-sizing: border-box;
+  padding-inline-end: calc(var(--quader-space-1) + 24px);
+}
+
+quader-audit-log .item-path quader-hash-details {
+  margin-inline-start: -24px;
+}

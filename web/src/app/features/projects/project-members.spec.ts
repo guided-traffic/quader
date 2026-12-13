@@ -172,7 +172,7 @@ describe('Project members (R-UI-041)', () => {
     const members = root.querySelector('quader-project-members') as HTMLElement;
     const [alice, bob] = [...members.querySelectorAll<HTMLElement>('tbody tr')] as [HTMLElement, HTMLElement];
     expect(alice.querySelector('[data-testid="managed-by-note"]')).toBeNull();
-    expect(text(bob)).toContain('Managed by ci:gitlab-main/provisioning:platform');
+    expect(text(bob)).toContain('Managed by platform');
     expect(text(bob)).toMatch(/last written\s1\shour ago/);
 
     // Lowering the role asks first; a cancel sends nothing and puts the select back.

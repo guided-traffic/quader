@@ -16521,10 +16521,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1014 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1015 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1014 questions</summary>
+<summary>Q-UI: 1015 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17542,6 +17542,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2060](spec/api-and-ui.md#q-ui-2060--deprecating-a-helm-chart-version-takes-no-message) | Deprecating a Helm chart version takes no message | Decided by the development agent on 2026-12-12 (HELM-8) | (a) The dialog shows what the flag does and no message field; it sends the version alone | — |
 | [Q-UI-2061](spec/api-and-ui.md#q-ui-2061--a-charts-dependency-links-to-its-package-only-when-it-comes-from-a-chart-repository) | A chart's dependency links to its package only when it comes from a chart repository | Decided by the development agent on 2026-12-12 (HELM-8) | (a) A dependency at an `oci://` address or a `file://` folder stands as text with its qualifiers; one of a chart repository links by name | — |
 | [Q-UI-2062](spec/api-and-ui.md#q-ui-2062--a-block-a-reader-copies-whole-wraps-its-lines-where-it-would-scroll-sideways-and-a-key-panels-armored-keys-stand-below-its-table) | A block a reader copies whole wraps its lines where it would scroll sideways, and a key panel's armored keys stand below its table | Decided by the development agent on 2026-12-13 (FU-2) | (a) A document block wraps its long lines everywhere; the armored keys of a key panel stand below its table at its full width, one fold per key named by its state, in a document block with its copy button; a README's code block wraps on a phone and keeps its lines from 40 rem | — |
+| [Q-UI-2063](spec/api-and-ui.md#q-ui-2063--a-marked-objects-notice-names-the-provisioning-pipeline-and-its-principal-is-the-notices-detail) | A marked object's notice names the provisioning pipeline, and its principal is the notice's detail | Decided by the development agent on 2026-12-13 (FU-2) | (a) The line names the pipeline by its name, "Managed by `platform-infrastructure`"; the name is a button whose card (R-UI-256) holds the whole principal with its copy button | — |
 
 </details>
 

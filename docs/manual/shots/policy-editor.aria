@@ -3,7 +3,7 @@
 - paragraph: Project policy of web-frontend
 - note:
   - text: · Managed by
-  - code: ci:gitlab-internal/provisioning:platform-infrastructure
+  - button "Provisioning pipeline platform-infrastructure, details": platform-infrastructure
   - text: · its next run undoes a change made here · last written
   - time: <time>
 - navigation "Sections of this policy":

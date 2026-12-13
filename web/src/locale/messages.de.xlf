@@ -83129,7 +83129,7 @@
     </unit>
     <unit id="managed.confirm">
       <notes>
-        <note category="location">src/app/shared/managed-by.ts:70</note>
+        <note category="location">src/app/shared/managed-by.ts:79</note>
       </notes>
       <segment>
         <source>This is managed by the pipeline <ph id="0" equiv="pipeline" disp="pipeline"/>. Its next run writes back what its code declares, so access taken away here comes back unless its code changes too.</source>
@@ -85161,7 +85161,7 @@
     </unit>
     <unit id="managed.note.by">
       <notes>
-        <note category="location">src/app/shared/ui/managed-by-note.ts:23</note>
+        <note category="location">src/app/shared/ui/managed-by-note.ts:26,27</note>
       </notes>
       <segment>
         <source>Managed by</source>
@@ -85170,7 +85170,7 @@
     </unit>
     <unit id="managed.note.undo">
       <notes>
-        <note category="location">src/app/shared/ui/managed-by-note.ts:26,28</note>
+        <note category="location">src/app/shared/ui/managed-by-note.ts:34,36</note>
       </notes>
       <segment>
         <source>its next run undoes a change made here</source>
@@ -85179,11 +85179,38 @@
     </unit>
     <unit id="managed.note.last-write">
       <notes>
-        <note category="location">src/app/shared/ui/managed-by-note.ts:28</note>
+        <note category="location">src/app/shared/ui/managed-by-note.ts:36</note>
       </notes>
       <segment>
         <source>last written</source>
         <target>zuletzt geschrieben</target>
+      </segment>
+    </unit>
+    <unit id="managed.note.principal">
+      <notes>
+        <note category="location">src/app/shared/ui/managed-by-note.ts:41,42</note>
+      </notes>
+      <segment>
+        <source>Provisioning pipeline</source>
+        <target>Provisionierungs-Pipeline</target>
+      </segment>
+    </unit>
+    <unit id="managed.note.choice">
+      <notes>
+        <note category="location">src/app/shared/ui/managed-by-note.ts:110</note>
+      </notes>
+      <segment>
+        <source>Provisioning pipeline <ph id="0" equiv="name" disp="name"/>, details</source>
+        <target>Provisionierungs-Pipeline <ph id="0" equiv="name" disp="name"/>, Details</target>
+      </segment>
+    </unit>
+    <unit id="managed.note.copy">
+      <notes>
+        <note category="location">src/app/shared/ui/managed-by-note.ts:112</note>
+      </notes>
+      <segment>
+        <source>Copy the principal</source>
+        <target>Prinzipal kopieren</target>
       </segment>
     </unit>
     <unit id="no-value">

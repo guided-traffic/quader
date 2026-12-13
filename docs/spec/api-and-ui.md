@@ -38375,7 +38375,9 @@ Context: the owner chose a notice and no hold
 | (b) A warning banner on every marked view | | cannot be missed | a wall of banners on a provisioned installation, where most objects are marked |
 | (c) Only in the confirmations | | nothing on the views | who opens an object learns only at the act that a pipeline owns it |
 
-**Choice:** (a). The line reads "Managed by `<principal>` · its next run undoes a change made here · last written `<time>`". The acts
+**Choice:** (a). The line reads "Managed by `<principal>` · its next run undoes a change made here · last written `<time>`" (since
+[Q-UI-2063](#q-ui-2063--a-marked-objects-notice-names-the-provisioning-pipeline-and-its-principal-is-the-notices-detail) the
+pipeline's name, the principal in the name's card). The acts
 that ask, on a marked object: a member removed or its role lowered (`roleLowered`), a project's or a repository's visibility lowered
 (`visibilityLowered`), a policy deleted, a policy's save (its diff dialog), a mapping deleted (the list of a tier reads the one mapping
 first), a mapping's save that may take access away (`mappingRestricted`: switched off, its conditions changed, a grant lost, its tokens
@@ -39067,6 +39069,26 @@ once wrapped. Measured on the render seed before the change:
 prevents; the copy button is how these blocks are used. A README's code block keeps its lines where there is room, since a README may
 draw with them. **Applied in the spec:** Q-UI-995's rationale, formats/terraform.md R-TF-021. A README's code block at 390 px is no
 finding of a check: the region check `sideways` measures from 1,024 px, where a phone's code block or table may scroll by design.
+
+### Q-UI-2063 · A marked object's notice names the provisioning pipeline, and its principal is the notice's detail
+
+Status: **Decided by the development agent** on 2026-12-13 (FU-2) — selected from the options below; it stands until the owner objects.
+Built: [managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts), `provisioningChoiceName` of
+[managed-by.ts](../../web/src/app/shared/managed-by.ts); web unit `R-TFP-013 the notice is one line with the pipeline's name …` of
+`managed-by.spec.ts`; the renders `repository-settings-npm-local` and `members`.
+
+Context: the notice of Q-UI-1915 put the whole principal, `ci:gitlab-internal/provisioning:platform-infrastructure`, into its line; at
+390 px the line broke it inside a word (TFP-8, 2026-12-11).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The line names the pipeline by its name, "Managed by `platform-infrastructure`"; the name is a button whose card (R-UI-256) holds the whole principal with its copy button (chosen) | The words a person recognises in the line, the reference on demand, as a hash is a detail (R-UI-283) | One more step to read the issuer |
+| (b) The whole principal, breaking after its slash and colons | Everything in the line | A long line of identifiers in a calm notice |
+| (c) The name alone | Short | The issuer is nowhere on the page |
+
+**Choice:** (a). **Rationale:** the provisioning pipeline is named by its name on its own page; the issuer and the principal are what a
+reader who reports or looks it up needs, and the card gives both to the pointer, the keyboard and a tap. The confirmations of
+`managedConfirmLine` keep the whole principal: a dialog's sentence names what it acts for. **Applied in the spec:** Q-UI-1915.
 
 ## What this does not cover
 

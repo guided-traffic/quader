@@ -10,6 +10,15 @@ import { ValueText, valueText } from './value-list';
  */
 export type ManagedBy = Schema<'ManagedBy'>;
 
+/**
+ * The name of the provisioning choice a principal `ci:<issuer>/provisioning:<name>` names: what the notice shows, the whole principal
+ * its detail (Q-UI-2063). A principal of another shape is its own name.
+ */
+export function provisioningChoiceName(principal: string): string {
+  const at = principal.lastIndexOf('/provisioning:');
+  return principal.startsWith('ci:') && at > 0 ? principal.slice(at + '/provisioning:'.length) || principal : principal;
+}
+
 /** A member's role goes down: from owner to maintainer, developer or reader, and so on (Q-UI-1915). */
 export function roleLowered(before: ProjectRole, after: ProjectRole): boolean {
   return PROJECT_ROLES.indexOf(after) < PROJECT_ROLES.indexOf(before);

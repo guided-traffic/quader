@@ -44,7 +44,7 @@ describe('Managed by a pipeline (R-TFP-013)', () => {
     expect(withManagedLine(['Removed at once.'], BY)).toEqual(['Removed at once.', line]);
   });
 
-  it('R-TFP-013 the notice is one line with the pipeline and the time of its last write, nothing for an unmarked object', async () => {
+  it('R-TFP-013 the notice is one line with the pipeline\'s name and the time of its last write, the whole principal its detail, nothing for an unmarked object', async () => {
     @Component({ imports: [ManagedByNote], template: `<quader-managed-by-note [by]="by()" />` })
     class Host {
       readonly by = signal<ManagedBy | null>(BY);
@@ -55,8 +55,19 @@ describe('Managed by a pipeline (R-TFP-013)', () => {
     const root = fixture.nativeElement as HTMLElement;
     const note = root.querySelector('[data-testid="managed-by-note"]') as HTMLElement;
     expect(note.getAttribute('role')).toBe('note');
-    expect(text(note)).toContain('Managed by ci:gitlab-main/provisioning:platform');
+    // The choice's name; the principal stays whole for the details (Q-UI-2063): in the line it broke inside a word at 390 px.
+    expect(text(note)).toContain('Managed by platform');
+    expect(text(note)).not.toContain('ci:gitlab-main');
     expect(text(note)).toContain('its next run undoes a change made here');
+    const choice = note.querySelector<HTMLButtonElement>('button.choice')!;
+    expect(choice.getAttribute('aria-label')).toBe('Provisioning pipeline platform, details');
+    choice.focus();
+    await settle(fixture);
+    const card = document.querySelector('quader-detail-popover-panel')!;
+    expect(text(card)).toContain('ci:gitlab-main/provisioning:platform');
+    expect(card.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy the principal');
+    choice.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(fixture);
     expect(text(note)).toMatch(/last written\s3\shours ago/);
     expect(note.querySelector('time')?.getAttribute('datetime')).toBe(BY.lastWrite);
     await expectAccessible(root);

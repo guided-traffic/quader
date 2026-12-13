@@ -30,7 +30,7 @@
         - text: Sam Taylor @sam
         - note:
           - text: · Managed by
-          - code: ci:gitlab-internal/provisioning:platform-infrastructure
+          - button "Provisioning pipeline platform-infrastructure, details": platform-infrastructure
           - text: · last written
           - time: <time>
       - cell "Direct member"

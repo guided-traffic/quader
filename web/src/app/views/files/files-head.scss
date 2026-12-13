@@ -42,8 +42,11 @@
     font-weight: 400;
   }
 
-  // The current segment: the folder, or the file with its icon, and the copy button right after the name.
+  // The current segment: the folder, or the file with its icon, and the copy button right after the name. The name keeps the button's
+  // room at the end of its last line and the button stands in it, taking none of its own (the help sign's anchor, _controls.scss): a
+  // long name's last line full to the edge left the button a line of its own at 390 px.
   .here-name {
+    padding-inline-end: calc(var(--quader-space-1) + var(--quader-control-height));
     color: var(--quader-heading);
   }
 
@@ -57,7 +60,7 @@
   // The copy button and the menu of the folders in between stand on the path's line (R-UI-175: `on-line` in the template);
   // at `vertical-align: middle` they stood 1.5 px under it.
   .here quader-copy-button {
-    margin-inline-start: var(--quader-space-1);
+    margin-inline-start: calc(-1 * var(--quader-control-height));
     font-size: var(--quader-text-size);
   }
 
