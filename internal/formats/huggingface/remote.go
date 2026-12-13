@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -189,9 +190,39 @@ func withinLimit(rq *formats.Request, e Entry) error {
 }
 
 // ProbeContent is the probe's files (R-REPO-065): the files of the commit that the handler of the probe named, matched by
-// downloadFiles for a model info, the file itself for a HEAD.
-func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p formats.Probe) ([]discover.Item, error) {
-	return formats.ProbeFiles(p), nil
+// downloadFiles for a model info, the file itself for a HEAD. The commit's model card, which withCard named, is no file of them: it is
+// fetched here through u, and a failure of the card's own (the upstream fails it, its bytes do not match the listing) is dropped, so
+// that the download stores the client's files and ends done without it (Q-HF-60). What ends the run for every file (a pre-emption, a
+// wait, a rate limit, the replica's shutdown, an offline remote) ends it here too.
+func (remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p formats.Probe) ([]discover.Item, error) {
+	items := formats.ProbeFiles(p)
+	card := FilePath(p.Name, p.Version, CardFile)
+	i := slices.IndexFunc(items, func(it discover.Item) bool { return it.Path == card })
+	if i < 0 {
+		return items, nil
+	}
+	items = slices.Delete(items, i, i+1)
+	if _, _, err := u.Artifact(ctx, card, MaxCardBytes); err != nil && !cardsOwnFailure(ctx, err) {
+		return nil, err
+	}
+	return items, nil
+}
+
+// cardsOwnFailure reports whether the failure of a card's fetch is the card's alone: a failure of the upstream (502), a refusal (404,
+// 403). An error the run's engine reads (a pre-emption, a wait, a rate limit) is no error of the codes, and the replica's shutdown and
+// an offline remote refuse every file alike.
+func cardsOwnFailure(ctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	if _, limited := discover.AsRateLimited(err); limited {
+		return false
+	}
+	e, ok := errs.As(err)
+	if !ok || e.Code == errs.CodeShuttingDown || e.Code == errs.CodeNotCachedOffline {
+		return false
+	}
+	return e.Kind == errs.UpstreamFailed || e.Kind == errs.NotFound || e.Kind == errs.Forbidden
 }
 
 // modelInfo is what the format reads of a model info.

@@ -452,8 +452,8 @@ The format's probes ([R-REPO-065](../repositories-and-proxy.md#r-repo-065--a-pro
 
 | Probe | What is downloaded |
 |---|---|
-| `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the files of the commit whose paths match `huggingface.downloadFiles`, then the model card (R-HF-018); none when no path matches |
-| `HEAD {org}/{name}/resolve/{rev}/{path}` | the file, then the model card (R-HF-018) |
+| `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the files of the commit whose paths match `huggingface.downloadFiles`, and the model card (R-HF-018); none when no path matches |
+| `HEAD {org}/{name}/resolve/{rev}/{path}` | the file and the model card (R-HF-018) |
 
 The tree and paths-info are no probes: a client reads them to choose among the files. `huggingface.downloadFiles` is a list of patterns
 in the advanced settings of a remote, the value in the field `*.json, *.safetensors, *.txt, *.model, *.jinja` (`*` within a path segment,
@@ -649,17 +649,17 @@ A model's card is the file `README.md` of a commit: a YAML front matter of facts
 
 ```mermaid
 flowchart LR
-  C[client: HEAD of a file or a model info] --> P[probe: the files, then README.md]
+  C[client: HEAD of a file or a model info] --> P[probe: README.md, optional, and the files]
   P --> S[(the commit's files)]
   S --> V[version page and model page: the body]
   U[upstream: README.md at the commit] --> T[tab Upstream: the body, not stored]
 ```
 
 - **Held with the commit** ([Q-HF-47](#q-hf-47--the-model-card-is-fetched-with-the-commit)). Every probe of a commit (R-HF-012) downloads
-  the card as its last file when the commit's listing names a `README.md` of at most 1 MiB. It is verified against the listing (R-HF-007)
-  and stored as a file of the commit, so a client's `hf download` of it is served from the store. The background download runs after the
-  client's answer: a card the upstream fails to serve fails no request of the client; the failure is the download row's, logged by the
-  job, and the commit has no card. A card above 1 MiB is neither fetched ahead nor shown.
+  the card when the commit's listing names a `README.md` of at most 1 MiB. It is verified against the listing (R-HF-007) and stored as a
+  file of the commit, so a client's `hf download` of it is served from the store. The card is optional to the download
+  ([Q-HF-60](#q-hf-60--a-model-cards-failure-fails-no-background-download)): one the upstream fails to serve, or whose bytes do not match
+  the listing, is not stored, and the download stores the other files and ends done. A card above 1 MiB is neither fetched ahead nor shown.
 - **The README answer.** When a stored commit holds the card, the version's `hasReadme` is true and its README answer
   (`/api/v1/packages/{id}/versions/{commit}/readme`, R-API-029) is the card's body. The front matter is stripped: a line `---` first (after
   an optional byte order mark) up to the next line `---`, each line ending in spaces or a carriage return at most. A first `---` that is
@@ -1173,7 +1173,7 @@ remote holds would have no card for most models.
 | (c) Only what a client fetched | Nothing to build | Most commits show no card |
 
 **Choice:** (a). Every client sends a `HEAD` or a model info before its `GET` (the recorded sequences of R-HF-010), so the probe is the
-first request of a commit in practice. The card rides last so that its failure holds back none of the files a client asked for.
+first request of a commit in practice. A failure of the card fails none of the files ([Q-HF-60](#q-hf-60--a-model-cards-failure-fails-no-background-download)).
 **Applied in the spec:** R-HF-012, R-HF-018.
 
 ### Q-HF-48 · A model's page shows the card of the commit `main` names
@@ -1297,6 +1297,22 @@ params, config), and its GGUF is the repository's LFS file ([formats/ollama.md](
 
 **Choice:** (a). Q-HF-3's choice (a) stands; its option (b) is no longer needed for Ollama. **Applied in the spec:**
 [Deferred](#deferred); [formats/ollama.md](ollama.md) R-OLL-014, Q-OLL-9.
+
+### Q-HF-60 · A model card's failure fails no background download
+
+Status: **Decided by the development agent on 2026-12-13**, building FU-8; it stands until the owner objects.
+
+The card rode last on every probe of a commit (Q-HF-47), and the background download fails its row at the first file that fails other
+than by a refusal ([background_download.go](../../../internal/formathost/background_download.go) [V]): a card the upstream answered with a
+5xx, or whose bytes did not match the listing, marked the download failed and retried it after the client's files were stored.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format's `ProbeContent` fetches the card through the run's upstream and drops a failure of the card's own; the files are the probe's content (chosen) | The format's code alone; the row ends done with the client's files; a pre-emption, a wait, a rate limit, the shutdown and an offline remote still end the run | The card is fetched before the files, not after; it is not named among the files of an examination |
+| (b) A per-file "optional" mark on `formats.Path` that the engine counts as a refusal | Any format could mark a file optional | A change of the contract and the engine for one file of one format; the queue's row would have to carry the mark |
+| (c) Fetch the card in a job of its own after the download | The download's files are untouched | A job, its queue and its failures for one file of kilobytes |
+
+**Choice:** (a). **Applied in the spec:** R-HF-018.
 
 ## What this does not cover
 

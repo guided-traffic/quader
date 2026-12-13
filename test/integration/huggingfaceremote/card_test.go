@@ -47,8 +47,9 @@ func (e *tenv) fetch(t *testing.T, r *testenv.Replica, repo, model, p string) te
 // TestR_HF_018_AModelCardIsHeldWithItsCommit downloads a file of three models through remotes whose downloadOnProbe is on: the card of
 // a commit whose listing has one is stored with the commit by the background download the client's HEAD starts, the version's README
 // is its body without the front matter and the version's facts are the front matter's license, base model and task (R-HF-019); a
-// commit whose listing has no README.md has no card; a card whose bytes do not match the listing is not stored, and the client's
-// download is served as before. Integration, shard c; three files and two cards of a few hundred bytes.
+// commit whose listing has no README.md has no card; a card whose bytes do not match the listing is not stored, the client's download
+// is served as before and the background download ends done with the client's file (Q-HF-60). Integration, shard c; three files and two
+// cards of a few hundred bytes.
 func TestR_HF_018_AModelCardIsHeldWithItsCommit(t *testing.T) {
 	e := newEnv(t, map[string]any{"downloadOnProbe": true})
 	r := e.start()
@@ -125,8 +126,11 @@ func TestR_HF_018_AModelCardIsHeldWithItsCommit(t *testing.T) {
 		}
 		testenv.WaitFor(t, "the background download's first attempt ended", 60*time.Second, func() bool {
 			attempts, state := e.probeRow(repo, hfstub.ModelPaged, c.SHA)
-			return attempts >= 1 && (state == "waiting" || state == "failed")
+			return attempts >= 1 && (state == "done" || state == "waiting" || state == "failed")
 		})
+		if attempts, state := e.probeRow(repo, hfstub.ModelPaged, c.SHA); attempts != 1 || state != "done" {
+			t.Errorf("the background download is %s after %d attempts, want done after one: the card is optional (Q-HF-60)", state, attempts)
+		}
 		if n := e.stub.Counts().Sum(func(x stubkit.Entry) bool {
 			return x.Method == http.MethodGet && strings.HasPrefix(x.Path, "/"+hfstub.ModelPaged+"/") && strings.HasSuffix(x.Path, "/README.md")
 		}); n == 0 {

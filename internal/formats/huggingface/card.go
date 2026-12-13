@@ -11,9 +11,9 @@ import (
 )
 
 // The model card (R-HF-018, R-HF-019): the file README.md of a commit, a YAML front matter of facts and a Markdown body. A remote holds
-// it with the commit: it is the last file of every background download of a commit (Q-HF-47), and the version's README answer is its
-// body. A model the remote does not hold shows the card the upstream serves (catalogue_card.go). Of the front matter the plain view shows
-// the licence, the base model and the task; the rest stays the upstream's.
+// it with the commit: every background download of a commit fetches it, optionally (Q-HF-47, Q-HF-60), and the version's README answer
+// is its body. A model the remote does not hold shows the card the upstream serves (catalogue_card.go). Of the front matter the plain
+// view shows the licence, the base model and the task; the rest stays the upstream's.
 
 const (
 	// CardFile is the model card's path in a commit.
@@ -184,8 +184,8 @@ func cardEntry(l *Listing) (Entry, bool) {
 	return e, true
 }
 
-// withCard adds the commit's card to a probe of the commit as its last file (Q-HF-47): the background download fetches it after the
-// files a client asked for, so that a card the upstream fails to serve holds none of them back.
+// withCard adds the commit's card to a probe of the commit (Q-HF-47); the background download fetches it beside the files a client asked
+// for, and a card the upstream fails to serve fails none of them (ProbeContent, Q-HF-60).
 func withCard(p formats.Probe, l *Listing, id string) formats.Probe {
 	if _, ok := cardEntry(l); !ok || len(p.Files) >= formats.MaxProbeFiles {
 		return p

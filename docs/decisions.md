@@ -14653,10 +14653,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-33 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+34 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 33 questions</summary>
+<summary>Q-HF: 34 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14693,6 +14693,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-55](spec/formats/huggingface.md#q-hf-55--a-models-commits-are-listed-newest-first-by-their-date-never-by-their-hash) | A model's commits are listed newest first by their date, never by their hash | Decided by the development agent on 2026-12-11 | (a) The browser sorts by the upstream's date (`committedAt`), shown in a column **Committed**; the column **Commit** sorts nothing; a model opened in a repository's content reads every commit and shows the ten newest | — |
 | [Q-HF-56](spec/formats/huggingface.md#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit) | A model's page reads its card from the package's latest commit | Decided by the development agent on 2026-12-11 | (a) The card of the package's `latestVersion`, headed by its name as **Latest** names it (`latestRefs`, `latestCommittedAt`) | — |
 | [Q-HF-59](spec/formats/huggingface.md#q-hf-59--ollamas-view-of-the-hub-is-an-ollama-remote-not-a-binding-of-this-format) | Ollama's view of the Hub is an Ollama remote, not a binding of this format | Decided by the development agent on 2026-12-11 | (a) An Ollama remote of `https://huggingface.co/`, the preset `huggingface-gguf` of the format `ollama` | — |
+| [Q-HF-60](spec/formats/huggingface.md#q-hf-60--a-model-cards-failure-fails-no-background-download) | A model card's failure fails no background download | Decided by the development agent on 2026-12-13 | (a) The format's `ProbeContent` fetches the card through the run's upstream and drops a failure of the card's own; the files are the probe's content | — |
 
 </details>
 

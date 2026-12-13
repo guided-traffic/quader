@@ -61,7 +61,7 @@ Both pages read only what the repository stored, never the Hub, and read themsel
 
 ## The model card
 
-A model's card is the `README.md` of a commit. Quader fetches it with the commit, after the files a client asked for, when **Start the download when a version is asked for** is on.
+A model's card is the `README.md` of a commit. Quader fetches it with the files a client asked for when **Start the download when a version is asked for** is on.
 
 | Where | What it shows |
 |---|---|
@@ -69,7 +69,7 @@ A model's card is the `README.md` of a commit. Quader fetches it with the commit
 | A commit's page | the tab **Model card**, and on the facts line the card's licence, **Base model** and **Task** |
 | The tab **Upstream** of the repository, for a model Quader does not hold | the card the Hub serves for the model's default branch, read when you open it and not kept |
 
-Quader shows the card's text, not its header of facts (the YAML between the two `---` lines). A picture from another site is a link; a picture stored in the model itself is left out. A commit whose card the Hub did not serve, or that has none, shows no card; its files are served as before.
+Quader shows the card's text, not its header of facts (the YAML between the two `---` lines). A picture from another site is a link; a picture stored in the model itself is left out. A commit whose card the Hub did not serve, or that has none, shows no card; its files are stored and served as before, and the download ends done.
 
 ## Limits
 

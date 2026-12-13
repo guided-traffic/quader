@@ -194,8 +194,8 @@ func (f Format) probeModel(ctx context.Context, rq *formats.Request, id, commit 
 	}
 }
 
-// commitProbe is the probe of a commit: the files of its listing that downloadFiles names, and the commit's model card last (Q-HF-47), at
-// most MaxProbeFiles.
+// commitProbe is the probe of a commit: the files of its listing that downloadFiles names, and the commit's model card (Q-HF-47), at most
+// MaxProbeFiles.
 func commitProbe(l *Listing, id string, s settings) (formats.Probe, bool) {
 	m := newFileMatcher(s.DownloadFiles)
 	p := formats.Probe{Name: id, Version: l.Commit}

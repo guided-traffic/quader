@@ -2,13 +2,21 @@ package huggingface
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
 // recordedCard reads a model card the Hub served (testdata/card/, recorded once: Qwen/Qwen2.5-0.5B-Instruct at main, 4.9 KB).
@@ -188,5 +196,80 @@ func TestR_HF_018_AStoredCommitsReadmeIsItsCard(t *testing.T) {
 	}
 	if list, err := a.Describe(ctx, portsOf{st}, vs, formats.ViewSummary|formats.ViewDetails, nil); err != nil || list[1].HasReadme {
 		t.Errorf("a list reads the card: %v %v", list[1].HasReadme, err)
+	}
+}
+
+// probeUpstream is a run's upstream whose Artifact answers the card's fetch with err and records the paths it was asked for.
+type probeUpstream struct {
+	err   error
+	asked []string
+}
+
+func (*probeUpstream) Base() *url.URL            { return &url.URL{} }
+func (*probeUpstream) Settings() json.RawMessage { return nil }
+func (*probeUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+	return nil, errors.New("no document is read")
+}
+
+func (*probeUpstream) Document(context.Context, string, string) ([]byte, bool, error) {
+	return nil, false, errors.New("no document is read")
+}
+
+func (u *probeUpstream) Artifact(_ context.Context, path string, _ int64) ([]byte, bool, error) {
+	u.asked = append(u.asked, path)
+	return nil, u.err == nil, u.err
+}
+
+// probeRateLimit is an upstream's rate-limit answer.
+type probeRateLimit struct{}
+
+func (probeRateLimit) Error() string                     { return "429" }
+func (probeRateLimit) RetryAfter() (time.Duration, bool) { return time.Minute, true }
+func (probeRateLimit) RateLimitReason() string           { return "too_many_requests" }
+
+// TestR_HF_018_ACardsFailureFailsNoFileOfTheDownload: the background download's content of a probe is its files without the card, which
+// is fetched beside them; a failure of the card's own (the upstream's 502, a digest that does not match, a refusal) is dropped, and what
+// ends the run for every file (a rate limit, a pre-emption, the shutdown, an offline remote, a cancelled run) is returned (Q-HF-60). Unit
+// tier, microseconds; no bytes.
+func TestR_HF_018_ACardsFailureFailsNoFileOfTheDownload(t *testing.T) {
+	config, card := FilePath(testModel, keptCommit, "config.json"), FilePath(testModel, keptCommit, CardFile)
+	probe := formats.Probe{Name: testModel, Version: keptCommit, Files: []formats.Path{{Path: config}, {Path: card}}}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		err  error
+		fail bool
+	}{
+		{"stored", context.Background(), nil, false},
+		{"the upstream's 502", context.Background(), errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "502"), false},
+		{"a digest that does not match", context.Background(), fmt.Errorf("permanent: %w", errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "x")), false},
+		{"a refusal", context.Background(), errs.E(errs.Forbidden, errs.CodeForbidden, "gated"), false},
+		{"a rate limit", context.Background(), fmt.Errorf("deferred: %w", probeRateLimit{}), true},
+		{"a pre-emption", context.Background(), errors.New("pre-empted"), true},
+		{"the shutdown", context.Background(), errs.E(errs.Unavailable, errs.CodeShuttingDown, "draining"), true},
+		{"an offline remote", context.Background(), errs.E(errs.NotFound, errs.CodeNotCachedOffline, "offline"), true},
+		{"a cancelled run", cancelled, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "502"), true},
+	} {
+		u := &probeUpstream{err: tc.err}
+		items, err := remoteAdapter{}.ProbeContent(tc.ctx, u, probe)
+		if !slices.Equal(u.asked, []string{card}) {
+			t.Errorf("%s: the upstream was asked for %v, want the card", tc.name, u.asked)
+		}
+		if tc.fail {
+			if err == nil {
+				t.Errorf("%s: the run goes on", tc.name)
+			}
+			continue
+		}
+		if err != nil || len(items) != 1 || items[0].Path != config {
+			t.Errorf("%s: %v, %v; want the client's file alone", tc.name, items, err)
+		}
+	}
+	u := &probeUpstream{}
+	if items, err := (remoteAdapter{}).ProbeContent(context.Background(), u, formats.Probe{Name: testModel, Version: keptCommit, Files: probe.Files[:1]}); err != nil ||
+		len(items) != 1 || len(u.asked) != 0 {
+		t.Errorf("a probe without a card: %v, %v, asked %v", items, err, u.asked)
 	}
 }
