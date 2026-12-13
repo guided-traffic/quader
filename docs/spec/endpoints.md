@@ -1441,7 +1441,9 @@ type ExposureView interface {
   fingerprint from the index the request decides on, so a document is filtered by the rules its
   validator names, and hands it to the format in the request's endpoint facts
   (`formats.EndpointFacts.Exposure`, nil where the endpoint does not restrict; an endpoint with
-  rules whose view cannot be read exposes nothing). It answers with the matching of the ceiling
+  rules whose view cannot be read exposes nothing). Whether the endpoint restricts is its listener's
+  mode, so the built-in `scan` (R-EP-002), which no configured mode names, hands no view and the
+  scanner's pull of a digest is not hidden. It answers with the matching of the ceiling
   (`authz.ExposureView`): `Package` and `Version` as `Admits` would, and `Tag` true when a rule that
   admits the package admits the tag name and the version is exposed
   ([Q-EP-55](#q-ep-55--where-a-format-gets-the-exposure-view-of-a-request)).

@@ -533,7 +533,8 @@ func routeMatcher(r formats.Route) func(string) (formats.Params, bool) {
 // Q-EP-20 (b)).
 func (d *Dispatcher) endpointFacts(r *http.Request, acc *edge.Access, key, boundRepo qname.Repo) formats.EndpointFacts {
 	facts := formats.EndpointFacts{Name: acc.Subject.Endpoint, CacheFill: true, Bound: !boundRepo.IsZero(), BoundRepo: boundRepo}
-	if ep := httpserver.EndpointFrom(r.Context()); ep != nil {
+	ep := httpserver.EndpointFrom(r.Context())
+	if ep != nil {
 		facts.Rules = ep.ExposureMode() == config.ExposureRules
 		facts.CacheFill = ep.CacheFill()
 		facts.HostRoot = ep.HostRoot
@@ -541,8 +542,11 @@ func (d *Dispatcher) endpointFacts(r *http.Request, acc *edge.Access, key, bound
 	if d.o.Ceiling != nil && facts.Name != "" {
 		facts.ExposureFingerprint = d.o.Ceiling.ExposureFingerprint(acc.Index(), facts.Name, key)
 		// The view and the fingerprint come from one index: a filtered document and
-		// its validator name the same rules. A nil view stays a nil interface.
-		if v := d.o.Ceiling.View(acc.Index(), facts.Name, key); v != nil {
+		// its validator name the same rules. A nil view stays a nil interface. The
+		// listener's endpoint decides whether there is a view: one in mode all hands
+		// none, also the scan listener's built-in endpoint, which the ceiling does not
+		// know and would answer with a view that exposes nothing (R-EP-002).
+		if v := d.o.Ceiling.View(acc.Index(), facts.Name, key); v != nil && (ep == nil || facts.Rules) {
 			facts.Exposure = v
 		}
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -507,6 +508,26 @@ func TestR_EP_018_TheEndpointFactsCarryTheView(t *testing.T) {
 		d := &Dispatcher{o: Options{Ceiling: fakeCeiling{}}}
 		if facts := d.endpointFacts(req, access(t, "default"), qr("local"), qname.Repo{}); facts.Exposure != nil {
 			t.Fatalf("a view in mode all: %#v", facts.Exposure)
+		}
+	})
+	// R-EP-002: the scan listener's endpoint is built in, never configured, and has no exposure rules. The ceiling knows the configured
+	// endpoints only and answers a name it does not know with a view that exposes nothing; the listener's endpoint decides, so a format
+	// does not hide a digest from the scanner's pull (R-OCI-057).
+	t.Run("R-EP-002 R-EP-018 a listener's endpoint in mode all that the ceiling does not know: no view", func(t *testing.T) {
+		d := &Dispatcher{o: Options{Ceiling: fakeCeiling{view: &authz.ExposureView{}}}}
+		ep, err := httpserver.NewEndpoint(config.ResolvedEndpoint{
+			Name: config.ScanEndpoint, Surface: []string{config.SurfacePackages}, Exposure: config.ExposureAll,
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var facts formats.EndpointFacts
+		httpserver.Chain{Router: httpserver.NewEndpointRouter(ep), Endpoint: ep, Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
+			facts = d.endpointFacts(r, access(t, config.ScanEndpoint), qr("local"), qname.Repo{})
+			return caller.AnonymousPrincipal(), nil
+		})}.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v2/it/local/app/manifests/latest", nil))
+		if facts.Name != config.ScanEndpoint || facts.Rules || facts.Exposure != nil {
+			t.Fatalf("facts %+v", facts)
 		}
 	})
 	t.Run("R-EP-018 no endpoint (a job's subject): no view and no fingerprint", func(t *testing.T) {
