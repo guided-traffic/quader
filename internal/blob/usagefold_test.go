@@ -70,7 +70,7 @@ func TestR_STOR_003_FoldLoopWaitsTheIntervalAfterAPartialBatchAndAfterAFailure(t
 	if err := f.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "four iterations", func() bool { return calls.Load() >= 4 })
+	eventually(t, "four iterations", func() bool { return stamps[3].Load() != 0 }) // the counter rises before the fourth stamp is stored
 	for i := 1; i < 4; i++ {
 		if gap := time.Duration(stamps[i].Load() - stamps[i-1].Load()); gap < 35*time.Millisecond {
 			t.Errorf("iteration %d began %v after the one before, want at least the interval (a failure is repeated at the next interval)", i+1, gap)
