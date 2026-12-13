@@ -9391,6 +9391,8 @@ func (e UpstreamTestResultErrorCode) Valid() bool {
 // Defines values for UpstreamTestResultHintCode.
 const (
 	AnsibleApiRootExpected      UpstreamTestResultHintCode = "ansible_api_root_expected"
+	GoProxyExpected             UpstreamTestResultHintCode = "go_proxy_expected"
+	GoProxyPrivate              UpstreamTestResultHintCode = "go_proxy_private"
 	HelmIndexExpected           UpstreamTestResultHintCode = "helm_index_expected"
 	HelmIndexUnreadable         UpstreamTestResultHintCode = "helm_index_unreadable"
 	NpmRegistryExpected         UpstreamTestResultHintCode = "npm_registry_expected"
@@ -9404,6 +9406,10 @@ const (
 func (e UpstreamTestResultHintCode) Valid() bool {
 	switch e {
 	case AnsibleApiRootExpected:
+		return true
+	case GoProxyExpected:
+		return true
+	case GoProxyPrivate:
 		return true
 	case HelmIndexExpected:
 		return true
@@ -27552,6 +27558,9 @@ type UpstreamTestResult struct {
 	// URL usually ends in `/simple/`.
 	// `helm_index_expected`: `index.yaml` below the address answered `404` or a web page; a chart repository's URL is the folder of
 	// its `index.yaml`. `helm_index_unreadable`: it answered, but neither YAML nor JSON of an index (formats/helm.md R-HELM-014).
+	// `go_proxy_expected`: `golang.org/x/mod/@v/list` below the address answered a web page; a module proxy's URL is what
+	// `GOPROXY` takes. `go_proxy_private`: it answered `404` or `410` in `text/plain`, a module proxy without that public module,
+	// as a proxy of private modules is (formats/go.md R-GO-013).
 	Hint *struct {
 		Code    UpstreamTestResultHintCode `json:"code"`
 		Message string                     `json:"message"`

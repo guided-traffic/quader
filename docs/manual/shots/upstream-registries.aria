@@ -1,4 +1,4 @@
-- heading "Upstream registries 19" [level=1]
+- heading "Upstream registries 24" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -157,6 +157,100 @@
       - cell "Details GitHub releases":
         - link "Details GitHub releases":
           - /url: /ui/admin/upstream/github
+    - row "Go":
+      - rowheader "Go"
+    - row "Go module mirror upstream/golang Switch on Go module mirror Visibility Internal Internal Size 0 B Details Go module mirror":
+      - rowheader "Go module mirror upstream/golang":
+        - link "Go module mirror":
+          - /url: /ui/admin/upstream/golang
+        - text: upstream/golang
+      - cell "Switch on Go module mirror":
+        - switch "Switch on Go module mirror"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Go module mirror":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Go module mirror":
+        - link "Details Go module mirror":
+          - /url: /ui/admin/upstream/golang
+    - row "Helm":
+      - rowheader "Helm"
+    - row "Prometheus Community upstream/prometheus-community Switch on Prometheus Community Visibility Internal Internal Size 0 B Details Prometheus Community":
+      - rowheader "Prometheus Community upstream/prometheus-community":
+        - link "Prometheus Community":
+          - /url: /ui/admin/upstream/prometheus-community
+        - text: upstream/prometheus-community
+      - cell "Switch on Prometheus Community":
+        - switch "Switch on Prometheus Community"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Prometheus Community":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Prometheus Community":
+        - link "Details Prometheus Community":
+          - /url: /ui/admin/upstream/prometheus-community
+    - row "Jetstack (cert-manager) upstream/jetstack Switch on Jetstack (cert-manager) Visibility Internal Internal Size 0 B Details Jetstack (cert-manager)":
+      - rowheader "Jetstack (cert-manager) upstream/jetstack":
+        - link "Jetstack (cert-manager)":
+          - /url: /ui/admin/upstream/jetstack
+        - text: upstream/jetstack
+      - cell "Switch on Jetstack (cert-manager)":
+        - switch "Switch on Jetstack (cert-manager)"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Jetstack (cert-manager)":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Jetstack (cert-manager)":
+        - link "Details Jetstack (cert-manager)":
+          - /url: /ui/admin/upstream/jetstack
+    - row "Argo upstream/argo Switch on Argo Visibility Internal Internal Size 0 B Details Argo":
+      - rowheader "Argo upstream/argo":
+        - link "Argo":
+          - /url: /ui/admin/upstream/argo
+        - text: upstream/argo
+      - cell "Switch on Argo":
+        - switch "Switch on Argo"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Argo":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Argo":
+        - link "Details Argo":
+          - /url: /ui/admin/upstream/argo
+    - row "Grafana upstream/grafana Switch on Grafana Visibility Internal Internal Size 0 B Details Grafana":
+      - rowheader "Grafana upstream/grafana":
+        - link "Grafana":
+          - /url: /ui/admin/upstream/grafana
+        - text: upstream/grafana
+      - cell "Switch on Grafana":
+        - switch "Switch on Grafana"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Grafana":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Grafana":
+        - link "Details Grafana":
+          - /url: /ui/admin/upstream/grafana
     - row "Hugging Face":
       - rowheader "Hugging Face"
     - row "Hugging Face upstream/huggingface Switch on Hugging Face Visibility Internal Internal Size 0 B Details Hugging Face":

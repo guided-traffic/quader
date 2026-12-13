@@ -44,8 +44,8 @@ const probePath = "golang.org/x/mod/@v/list"
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
-	// The preset golang (Q-GO-11) joins with the repository the product declares for it in the project upstream (R-GO-013,
-	// repositories-and-proxy.md R-REPO-066).
+	// The preset golang (Q-GO-11, presets.go) and its repository in the project upstream (R-GO-013, repositories-and-proxy.md R-REPO-066).
+	d.UpstreamPresets = upstreamPresets()
 	d.ProbePath = probePath
 	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
 	d.MaxDocumentBytes = MaxDocumentBytes

@@ -1997,10 +1997,10 @@ Priority: **MVP** · Covers: quader-only
   repositories the product declares (`wellknown.Declared`, package `internal/wellknown`), and every one of them:
   - one **preset repository** per upstream preset of every registered format (R-REPO-062): the preset's `id` is its key, the preset's
     format its format, the class `remote`, the preset's `url` and `extraHosts`, and the format settings the preset carries
-    (Q-REPO-379); today twenty-three: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
+    (Q-REPO-379); today twenty-four: `docker-hub`, `quay`, `ghcr`, `gitlab` (OCI), `npmjs` (npm), `nuget-org` (NuGet), `debian`,
     `debian-security`, `ubuntu`, `ubuntu-security`, `ubuntu-ports` (Debian), `github` (generic), `galaxy` (Ansible Galaxy), `terraform-registry`,
     `opentofu-registry` (Terraform), `huggingface` (Hugging Face), `ollama`, `huggingface-gguf` (Ollama), `pypi` (PyPI),
-    `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm). A new format's presets appear with the release that brings the format (R-REPO-067);
+    `prometheus-community`, `jetstack`, `argo`, `grafana` (Helm), `golang` (Go). A new format's presets appear with the release that brings the format (R-REPO-067);
   - the **system repositories** the product declares for its own work, today three: `scanner-trivy` (R-REPO-070), a remote of the
     format `oci`, `scanner-grype` (R-REPO-070), a local repository of the format `generic`, and `clamav` (R-REPO-075), a local repository of the format `clamav`, which an administrator may also offer to the
     company's ClamAV installations. A system repository's class is the
@@ -2943,7 +2943,7 @@ Priority: **MVP** · Covers: RMT-004
 | `helm` | `jetstack` | Jetstack (cert-manager) | `https://charts.jetstack.io/` | none | |
 | `helm` | `argo` | Argo | `https://argoproj.github.io/argo-helm/` | none | |
 | `helm` | `grafana` | Grafana | `https://grafana.github.io/helm-charts/` | `github.com`, no credential | |
-| `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org`, no credential (the checksum database the remote checks its modules against and relays to clients, [formats/go.md](formats/go.md) R-GO-012, R-GO-014; not built, GO-6) | yes |
+| `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org`, no credential (the checksum database the remote checks its modules against and relays to clients, [formats/go.md](formats/go.md) R-GO-012, R-GO-014) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`
@@ -4855,6 +4855,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 | generic | `HEAD` of a file ([formats/generic.md](formats/generic.md) Q-GENERIC-26) | the file | A `GET` fetches the file itself |
 | PyPI | `HEAD` of a distribution file | every wheel and sdist of the file's version its project's page lists, and each wheel's `.metadata` the page announces ([formats/pypi.md](formats/pypi.md) R-PYPI-014, R-PYPI-016, Q-PYPI-15) | pip and uv read the project page and the `.metadata` of candidate versions and fetch the file they chose themselves: neither is a probe |
 | Helm | `HEAD` of a chart archive the remote's index lists | the archive, not its `.prov` ([formats/helm.md](formats/helm.md) R-HELM-014) | `helm install` and `helm pull` read the index and fetch the archive themselves; a `HEAD` of the index is none, as it would start a fill of up to 32 MiB (Q-HELM-18) |
+| Go | `HEAD` of a module zip | the version's `.mod` and zip ([formats/go.md](formats/go.md) R-GO-013) | the go command reads `@v/list`, `@latest` and a version's `.info` and `.mod`, then fetches the zip itself: a list names every version and is no probe |
 
 **The decision**, taken on the probe's request when it was answered, in this order; the first that refuses starts nothing and the
 probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-decision-on-a-probe-runs-after-the-answer-on-the-probes-replica)):

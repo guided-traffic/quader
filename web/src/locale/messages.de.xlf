@@ -3778,9 +3778,18 @@
         <target>Öffentliche npm-Registry</target>
       </segment>
     </unit>
-    <unit id="wellknown.repository.scanner-trivy">
+    <unit id="wellknown.repository.golang">
       <notes>
         <note category="location">src/app/core/upstream-project.ts:171</note>
+      </notes>
+      <segment>
+        <source>Go module mirror</source>
+        <target>Go-Modul-Mirror</target>
+      </segment>
+    </unit>
+    <unit id="wellknown.repository.scanner-trivy">
+      <notes>
+        <note category="location">src/app/core/upstream-project.ts:173</note>
       </notes>
       <segment>
         <source>Image scanning database</source>
@@ -3789,7 +3798,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-grype">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:173</note>
+        <note category="location">src/app/core/upstream-project.ts:175</note>
       </notes>
       <segment>
         <source>Image scanning database (Grype)</source>
@@ -3798,7 +3807,7 @@
     </unit>
     <unit id="wellknown.repository.clamav">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:175</note>
+        <note category="location">src/app/core/upstream-project.ts:177</note>
       </notes>
       <segment>
         <source>ClamAV definitions</source>
@@ -50715,6 +50724,24 @@
       <segment>
         <source>The address answered, but not with a chart repository&apos;s index.</source>
         <target>Die Adresse hat geantwortet, aber nicht mit dem Index eines Chart-Repositorys.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.go-proxy-expected">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:124</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as a module proxy. A module proxy&apos;s URL is what GOPROXY takes, such as https://proxy.golang.org/.</source>
+        <target>Die Adresse hat mit einer Webseite geantwortet, nicht als Modul-Proxy. Die URL eines Modul-Proxys ist die, die GOPROXY nimmt, etwa https://proxy.golang.org/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.go-proxy-private">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:126</note>
+      </notes>
+      <segment>
+        <source>The address is a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules.</source>
+        <target>Die Adresse ist ein Modul-Proxy, der golang.org/x/mod nicht hält; das ist bei einem Proxy privater Module zu erwarten.</target>
       </segment>
     </unit>
     <unit id="requests.title">

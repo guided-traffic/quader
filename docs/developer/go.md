@@ -3,7 +3,7 @@
 The format `go` ([formats/go.md](../spec/formats/go.md)) serves Go modules through the module proxy protocol. Built so far are the class
 local (GO-2, [below](#the-local-class)) with its delete and receipt attestation (GO-3), what the package API, the dependencies, the
 advisories and an endpoint read of a stored version (GO-7, [below](#view-dependencies-advisories-and-exposure)), the class remote (GO-4,
-[below](#the-remote-class)) with its checksum database (GO-5, [below](#the-checksum-database)) and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
+[below](#the-remote-class)) with its checksum database (GO-5, [below](#the-checksum-database)) and its preset, hint and mirror (GO-6), and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
 the go command does, so that the format, its data port and its jobs read a module one way. They import golang.org/x/mod, never its `zip`
 (which imports `os/exec`, refused by `CheckProcesses`, R-VULN-036), and declare themselves leaves in
 [layers.go](../../internal/archtest/layers.go). The directory is `go`, a keyword: each leaf's package clause is its directory's name, and
@@ -103,6 +103,8 @@ The state against the checksum database (`checksumDatabase` of a version's detai
 
 A remote repository speaks the module proxy protocol to its upstream (Q-GO-9): the upstream path is the request's own path, so the URL map
 holds no row. The engine owns freshness, collapsing, the negative cache and the circuit; the format adds the answers and the fill's check.
+The shadowing check of a local's first publish (R-REPO-048) needs nothing of the format beyond `PackageDocumentPath`, the module's
+`@v/list`; a mirror pass reads the same list through `u.Document` and fills each release's `.mod` and zip as a client's fetch does.
 
 ```mermaid
 flowchart LR
@@ -120,6 +122,9 @@ flowchart LR
 | [handlers_remote.go](../../internal/formats/go/handlers_remote.go) | The answers of a remote: the list, `@latest`, `.info`, the files and a `HEAD` of a zip as a probe |
 | [remote_fill.go](../../internal/formats/go/remote_fill.go) | `InspectFill`: a zip by `modzip.Read`, refused when it would be written anew; a `.mod` by its module line. `commitFill`: the version, its lead file, its attributes and its `gomod_versions` row |
 | [catalogue.go](../../internal/formats/go/catalogue.go) | The catalogue's `Lookup` by module path over `@v/list` and `VersionProbe`; no search, no levels (R-GO-013) |
+| [presets.go](../../internal/formats/go/presets.go) | The preset `golang`, proxy.golang.org with sum.golang.org as its extra host, and so the repository `upstream/golang` (R-GO-013) |
+| [probe_hint.go](../../internal/formats/go/probe_hint.go) | `ProbeHint`: `go_proxy_expected` for a web page, `go_proxy_private` for a plain-text `404` of the probe's `golang.org/x/mod/@v/list` |
+| [mirror.go](../../internal/formats/go/mirror.go) | `MirrorLister`: the method `names` alone (the include's literal module paths); a module's plan is each listed release's `.mod` and zip |
 | [formatdata/go/remote_purge.go](../../internal/formatdata/go/remote_purge.go), [backup/fixup/gomod.go](../../internal/backup/fixup/gomod.go) | A restore's purge of every remote's cache and its `gomod_versions` rows |
 | [test/gostub](../../test/gostub/stub.go) | The counting upstream: a proxy host and a storage host its zips redirect to, a corpus of one-file modules, a `410`, a `500`, a query |
 
@@ -166,9 +171,9 @@ event `proxy.integrity_mismatch` (`proxy/artifact.go fillRefused`).
 | Kit | `go`: `TestR_GO_001_Conformance` over the kit's in-memory host, with the delete, the trash and the restore (check 9) and a zip attested, a `.mod` not (check 18) | zips of a few hundred bytes | 0.1 |
 | Unit | `go`: what the go command leaves out, a version taken by its hashes in every state, `@latest`'s choice (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the recipe of a module in a folder against x/mod's `zip.CreateFromVCS` in a temporary git repository, no network; the trash and its restore over the in-memory host (`TestR_GO_009_*`) | zips of a few hundred bytes; one commit | 0.3 |
 | Unit | `go`: the marks of the newest version (`TestR_GO_009_TheNewestVersionMarks…`), the advisory names and versions (`TestR_GO_020_…`), the range grammar and its 256-byte bound (`TestR_GO_021_…`); the kit's lines and ranges (check 11) and exposure (check 29). `formatdata/go`: the extractor over a `go.mod`'s facts with an `// indirect` line (`TestR_GO_020_…`) | strings, the in-memory host's zips of a few hundred bytes | under 0.1 |
-| Unit | `go`: a fill stored as the upstream sent it or refused (`TestR_GO_010_*`), the probe's route (`TestR_REPO_065_*`); the kit's remote, delivery and catalogue checks in `TestR_GO_001_Conformance` | zips of one `go.mod` | 0.1 |
+| Unit | `go`: a fill stored as the upstream sent it or refused (`TestR_GO_010_*`), the probe's route (`TestR_REPO_065_*`), the hint and the mirror's names (`TestR_GO_013_*`); the kit's remote, delivery, catalogue and plan checks (a mirror pass's plan against the probe's, check 28) in `TestR_GO_001_Conformance` | zips of one `go.mod`, answers of a few dozen bytes | 0.1 |
 | Unit | [test/gostub](../../test/gostub/): the stub's protocol, hosts and counts | the corpus | 0.3 |
 | Unit | `go`: the gate's decision over every policy, record and answer (`TestR_GO_012_TheChecksumDatabasesPolicies`), a lookup over a fake log of x/mod's `sumdb.TestServer` behind the in-memory remote (`TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`), the refetch of an evicted zip, the setting read as `GOSUMDB`, the relay's answers (`TestR_GO_014_*`); the kit's content cases of `go.sumdb.get` | a key made in the test, records of two `h1:` lines | under 0.01 each |
-| Integration | [goremote](../../test/integration/goremote/): two lists one request, a zip once across the redirect, a `.mod` alone, an absence remembered, `410`, `500`, a query, a rule, a zip with a folder's entry refused, a restore's purge (`TestR_GO_010_*`, one installation) | zips of one `go.mod`, about 200 bytes | 3.8 to 6.4, 1.9 of it requests |
+| Integration | [goremote](../../test/integration/goremote/): two lists one request, a zip once across the redirect, a `.mod` alone, an absence remembered, `410`, `500`, a query, a rule, a zip with a folder's entry refused, a restore's purge (`TestR_GO_010_*`, one installation); in the same installation a mirror pass of one module and the shadowing check of a local's first publish ([catalogue_test.go](../../test/integration/goremote/catalogue_test.go)) | zips of one `go.mod`, about 200 bytes | 3.8 to 6.4, 2.7 of it requests |
 | Integration | [goremote](../../test/integration/goremote/sumdb_test.go): the stub's checksum database with a key made in the test, six remotes (verified after one lookup, a second version and no tile twice, a mismatch with its security events, an absence, `require`, a database that is down, a private module, a note that does not verify; `supported`, the relay's cache, a private lookup refused) (`TestR_GO_012_R_GO_014_*`, one installation) | modules of one `go.mod`; notes and tiles of a few hundred bytes | 1.9 with the installation's setup |
 | Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the delete through the items API and `/files/`, the tombstone, a `.mod` alone refused (`TestR_GO_009_*`, one installation for its five cases); an endpoint with a rule `>=v1.1.0`, the marks and the dependents through the package API (`TestR_GO_021_*`, one installation) | zips of 200 to 700 bytes | about 13, each test's installation 1.3 to 3.9 of it |

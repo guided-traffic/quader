@@ -25,12 +25,13 @@ func want(t *testing.T, a testenv.Answer, status int, words string) {
 
 // Integration, area goremote: one installation, two remotes over the stub (one whose rule holds a version back), five modules of one file
 // (R-GO-010, R-GO-011). The stub's counts show a list asked once per freshness period, a zip once, an absence once per negative period and
-// a query once; the rows show the versions a fill gave rows.
+// a query once; the rows show the versions a fill gave rows. R-GO-013's cases run in the same installation (catalogue_test.go).
 func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T) {
 	e := newEnv(t)
 	e.repo("go-remote")
 	e.repo("go-ruled")
 	e.st.DeliveryRule("go-ruled", testenv.VersionRule(gostub.Hello, "v1.1.0", "block"))
+	deployer := catalogueRepos(e)
 	e.start()
 
 	t.Run("the list twice is asked once", func(t *testing.T) {
@@ -121,6 +122,8 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 			t.Errorf("the versions of %s: %q, want none", gostub.Folders, v)
 		}
 	})
+
+	catalogueCases(t, e, deployer)
 
 	// Last: the purge empties every Go remote of the installation.
 	t.Run("a restore's purge empties the cache and the next fetch asks again", func(t *testing.T) { purgeAndRefetch(t, e, "go-remote") })

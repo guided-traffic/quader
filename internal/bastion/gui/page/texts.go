@@ -78,6 +78,7 @@ func wellKnownEN() map[string]string {
 	return wellKnown(map[string]string{
 		"debian-security": "Debian security updates", "ubuntu-security": "Ubuntu security updates", "ubuntu-ports": "Ubuntu ports",
 		"github": "GitHub releases", "npmjs": "npm public registry", "scanner-trivy": "Image scanning database", "scanner-grype": "Image scanning database (Grype)", "clamav": "ClamAV definitions",
+		"golang": "Go module mirror",
 	})
 }
 
@@ -85,6 +86,7 @@ func wellKnownDE() map[string]string {
 	return wellKnown(map[string]string{
 		"debian-security": "Debian-Sicherheitsupdates", "ubuntu-security": "Ubuntu-Sicherheitsupdates", "ubuntu-ports": "Ubuntu-Ports",
 		"github": "GitHub-Releases", "npmjs": "Öffentliche npm-Registry", "scanner-trivy": "Datenbank der Image-Analyse", "scanner-grype": "Datenbank der Image-Analyse (Grype)", "clamav": "ClamAV-Definitionen",
+		"golang": "Go-Modul-Mirror",
 	})
 }
 

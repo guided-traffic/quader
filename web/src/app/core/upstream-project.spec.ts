@@ -4,6 +4,7 @@ import {
   ANSIBLE_PRESETS,
   DEB_PRESETS,
   GENERIC_FORMAT,
+  GO_PRESETS,
   HELM_PRESETS,
   NPM_PRESETS,
   NUGET_PRESETS,
@@ -109,7 +110,7 @@ function germanUnits(): Record<string, string> {
 
 describe('A text the product writes in the reader\'s language (R-UI-272)', () => {
   const declared = [
-    ...[NPM_PRESETS, NUGET_PRESETS, OCI_PRESETS, DEB_PRESETS, ANSIBLE_PRESETS, PYPI_PRESETS, HELM_PRESETS].flat().map((p) => ({ key: p.id, stored: p.displayName })),
+    ...[NPM_PRESETS, NUGET_PRESETS, OCI_PRESETS, DEB_PRESETS, ANSIBLE_PRESETS, PYPI_PRESETS, HELM_PRESETS, GO_PRESETS].flat().map((p) => ({ key: p.id, stored: p.displayName })),
     { key: 'scanner-trivy', stored: 'Image scanning database' },
     { key: 'scanner-grype', stored: 'Image scanning database (Grype)' },
     { key: 'clamav', stored: 'ClamAV definitions' },
@@ -134,6 +135,7 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
     try {
       expect(repositoryDescription('upstream', 'debian-security', 'Debian security updates')).toBe('Debian-Sicherheitsupdates');
       expect(repositoryDescription('upstream', 'npmjs', 'npm public registry')).toBe('Öffentliche npm-Registry');
+      expect(repositoryDescription('upstream', 'golang', 'Go module mirror')).toBe('Go-Modul-Mirror');
       expect(repositoryDescription('upstream', 'scanner-trivy', 'Image scanning database')).toBe('Datenbank der Image-Analyse');
       expect(repositoryDescription('upstream', 'scanner-grype', 'Image scanning database (Grype)')).toBe('Datenbank der Image-Analyse (Grype)');
       expect(repositoryDescription('upstream', 'clamav', 'ClamAV definitions')).toBe('ClamAV-Definitionen');

@@ -167,6 +167,8 @@ function wellKnownWords(key: string): string | null {
       return $localize`:@@wellknown.repository.github:GitHub releases`;
     case 'npmjs':
       return $localize`:@@wellknown.repository.npmjs:npm public registry`;
+    case 'golang':
+      return $localize`:@@wellknown.repository.golang:Go module mirror`;
     case 'scanner-trivy':
       return $localize`:@@wellknown.repository.scanner-trivy:Image scanning database`;
     case 'scanner-grype':

@@ -77,9 +77,9 @@ Status: **Partly built** (GO-2, GO-3, GO-4, GO-7): the format is registered with
 remote adapter, `FillInspector`, `Catalogue` and `VersionProber` (GO-4); kit `TestR_GO_001_Conformance`. GO-7 added `VersionLiner`,
 `DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). GO-5 added the settings
 schema of the member `go` ([settings.schema.json](../../../internal/formats/go/settings.schema.json)) and the catalog fact
-`ChecksumFormatChecked` (R-GO-012, Q-GO-32). The class virtual with `priorityMembers` joins with its adapter (GO-8), `upstreamPresets`
-with the preset's repository (GO-6); `clients`, `MirrorLister`, `ProbeHinter` and the other interfaces of the list below are not built
-(packages GO-6, GO-8, GO-9).
+`ChecksumFormatChecked` (R-GO-012, Q-GO-32). The class virtual with `priorityMembers` joins with its adapter (GO-8). GO-6 added
+`upstreamPresets` ([presets.go](../../../internal/formats/go/presets.go)) and, on the remote adapter, `MirrorLister` and `ProbeHinter`;
+`clients` and the other interfaces of the list below are not built (packages GO-8, GO-9).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
 `internal/formats/go` with the package clause `gomod`, its data port `internal/formatdata/go` likewise (Q-GO-1). Its descriptor:
@@ -518,9 +518,14 @@ Acceptance criteria:
 ### R-GO-013 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-008
 
-Status: **Partly built** (GO-4): `probePath` ([remote.go](../../../internal/formats/go/remote.go)), the probe's route (unit `TestR_REPO_065_WhatAProbeOfGoIs`), the catalogue's `Lookup` and `VersionProbe` ([catalogue.go](../../../internal/formats/go/catalogue.go),
-kit check 22). The preset with its repository in the project `upstream` (a preset declares its repository, R-REPO-066, so the two land
-together), the hint, the shadowing check over `@v/list` and the mirror are not (package GO-6).
+Status: **Built** (GO-4, GO-6): `probePath` ([remote.go](../../../internal/formats/go/remote.go)), the probe's route (unit
+`TestR_REPO_065_WhatAProbeOfGoIs`), the catalogue's `Lookup` and `VersionProbe` ([catalogue.go](../../../internal/formats/go/catalogue.go),
+kit check 22) (GO-4); the preset and its repository in the project `upstream` ([presets.go](../../../internal/formats/go/presets.go),
+`TestR_REPO_066_…`), the hint ([probe_hint.go](../../../internal/formats/go/probe_hint.go), unit `TestR_GO_013_TheHintNamesTheProxyURL`),
+the mirror ([mirror.go](../../../internal/formats/go/mirror.go), unit `TestR_GO_013_AMirrorNamesTheModulePathsItsIncludeNames`, kit
+check 28) and the integration cases of [catalogue_test.go](../../../test/integration/goremote/catalogue_test.go) (GO-6). The preset carries
+no `checksumDatabase` member until the setting exists (GO-5); the shadowing check needed no code of its own, as `<module>/@v/list` is the
+format's package document (R-GO-001), and its case writes the virtual repository as a row until the class virtual joins (GO-8).
 
 - **The preset** (R-REPO-062, Q-GO-11), a switched-off repository of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -529,21 +534,28 @@ together), the hint, the shadowing check over `@v/list` and the mirror are not (
 |---|---|---|---|---|---|
 | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org`, no credential | `sum.golang.org` | yes |
 
-- **The connection test** asks `<url>golang.org/x/mod/@v/list` (`probePath`). The format's hint (`ProbeHinter`): for an answer of
-  `text/html`, "This address is a web site. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/"; for a `404` in
-  `text/plain`, "This is a module proxy. It does not hold golang.org/x/mod, which is expected of a proxy of private modules".
+- **The connection test** asks `<url>golang.org/x/mod/@v/list` (`probePath`). The format's hint (`ProbeHinter`), each sentence after the
+  address asked:
+
+  | The answer | Code | Sentence |
+  |---|---|---|
+  | a web page with `2xx`, `404` or `410` | `go_proxy_expected` | "answered with a web page. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/." |
+  | `404` or `410` in `text/plain` | `go_proxy_private` | "answered as a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules." |
+  | a list, a refusal, a `5xx` | none | a refusal and a server's failure say nothing of the address |
 - **The probe** (R-REPO-065): `HEAD` of `go.zip.get`, "a HEAD of a module zip".
 - **The catalogue** (R-CUR-007): `Lookup` by exact module path (the module's `@v/list`, newest first, without pseudo-versions); no
   `Search`, as no module proxy offers one. `VersionProbe` names a listed version's `.mod` and zip.
 - **The shadowing check** (R-REPO-048) reads a module's `@v/list` as its package document.
-- **The mirror** (R-REPO-051, `MirrorLister`): `names`, the module paths the include patterns name literally; a pass's plan is their
-  listed versions within the version bounds (R-REPO-052).
+- **The mirror** (R-REPO-051, `MirrorLister`): `names` alone, the module paths the include patterns name literally, as no module proxy
+  lists its modules; a module's plan is its `@v/list` read through the remote and each listed release's `.mod` and zip, newest first,
+  within the version bounds (R-REPO-052). A pseudo-version, which no list names, is never planned.
 
 Acceptance criteria:
 
 - Unit (`go`, `TestR_GO_013_TheHintNamesTheProxyURL`): an HTML page gives the first hint, a plain-text `404` the second, a list none.
-- Kit: checks 19 and 22 run over the probe and the catalogue. Integration (`goremote`): a pass with `include: ["gostub.example/pub/hello"]`
-  stores that module's versions and no other's; a publish to a local whose virtual's remote serves the path is refused as R-REPO-048 says.
+- Kit: check 22 runs over the catalogue, check 28 over the probe's and a mirror pass's plans. Integration (`goremote`): a pass with
+  `include: ["gostub.example/pub/hello"]` stores that module's versions and no other's; a publish to a local whose virtual's remote serves
+  the path is refused as R-REPO-048 says.
 
 ## The checksum database through Quader
 
@@ -791,7 +803,9 @@ adds one installation and twenty requests, 2.7 to 3.3 s, to `golocal` (12.9 s fo
 with its stack's start, 1.9 s of it requests, over zips of one `go.mod` of about 200 bytes (measured 2026-12-13 under a machine load of
 35 on 20 cores) [V]; GO-5's unit cases (the gate's policies, a lookup over x/mod's test log, the relay, the setting) take under 0.01 s each,
 and its one integration case adds one installation, six remotes and about 25 requests of a few hundred bytes each to `goremote`,
-1.9 s with the installation's setup (10.1 s for the area, measured 2026-12-13) [V].
+1.9 s with the installation's setup (10.1 s for the area, measured 2026-12-13) [V]; GO-6's unit cases (the hint, the mirror's names) take
+milliseconds, and its two integration cases (a mirror pass, the shadowing check) add about 0.8 s of requests to `goremote` and no
+installation (6.3 s for the area before GO-5, measured 2026-12-13) [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -819,7 +833,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F6 (the plan's
 checklist): R-ARCH-003's tree and R-API-079's row (GO-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts every
-format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (GO-3, made); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (GO-6); the default of
+format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (GO-3, made); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (GO-6, made); the default of
 `vulnerabilities.matching.public_upstreams` and the default ecosystems in R-VULN-003 and R-VULN-009, the formats R-EP-018 names, Go's
 rows of R-API-085 and R-API-087 and the formats of the task describe (GO-7, made).
 

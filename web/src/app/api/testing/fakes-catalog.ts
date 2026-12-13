@@ -640,6 +640,17 @@ export const HELM_PRESETS: readonly UpstreamPreset[] = [
   },
 ];
 
+/** Go's module mirror with its checksum database as a second host (formats/go.md R-GO-013). */
+export const GO_PRESETS: readonly UpstreamPreset[] = [
+  {
+    id: 'golang',
+    displayName: 'Go module mirror',
+    url: 'https://proxy.golang.org/',
+    extraHosts: [{ pattern: 'sum.golang.org', sendCredentials: false }],
+    default: true,
+  },
+];
+
 /** Helm as the catalog lists it: the three classes, Helm and its push plugin, the mirror and the provenance file (R-HELM-001, R-HELM-020). */
 export const HELM_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,

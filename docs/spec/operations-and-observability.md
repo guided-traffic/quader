@@ -1038,6 +1038,7 @@ this table before it lands:
 | generic | `DownloadUnitFile` | one file a client fetches (formats/generic.md R-GENERIC-023, Q-GENERIC-26) | the row's run (the file a probe named) | — |
 | PyPI | `DownloadUnitVersion` | the files of one version one caller fetches at once: a wheel and its `.metadata`, which classify as the version's (formats/pypi.md R-PYPI-014); the project page is metadata | the row's run (every wheel and sdist of the version) | the version's wheels and sdist (formats/pypi.md R-PYPI-016) |
 | Helm | `DownloadUnitVersion` | a chart version's archive, with its `.prov` where one caller fetches both at once (formats/helm.md R-HELM-013); the index is metadata | the row's run (the version's archive) | — (no mirror mode yet, formats/helm.md R-HELM-016) |
+| Go | `DownloadUnitVersion` | a version's `.mod` and zip one caller fetches at once (formats/go.md R-GO-001); the list, `@latest` and `.info` are metadata | the row's run (the version's `.mod` and zip) | the version's `.mod` and zip (formats/go.md R-GO-013) |
 | the vulnerability database | (OCI) | — | — | the database task's run (origin `scanner_database`), one unit named as its image and tag |
 
 **The key of a unit.** At its begin the engine gives every file the key of its unit (`proxy.DownloadStart.Unit`), and the tracker of the

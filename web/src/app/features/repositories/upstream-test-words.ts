@@ -120,5 +120,9 @@ export function upstreamTestHintText(code: UpstreamTestHintCode): string {
       return $localize`:@@upstream.test.hint.helm-index-expected:The address holds no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo add takes it, such as https://charts.jetstack.io/.`;
     case 'helm_index_unreadable':
       return $localize`:@@upstream.test.hint.helm-index-unreadable:The address answered, but not with a chart repository's index.`;
+    case 'go_proxy_expected':
+      return $localize`:@@upstream.test.hint.go-proxy-expected:The address answered with a web page, not as a module proxy. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/.`;
+    case 'go_proxy_private':
+      return $localize`:@@upstream.test.hint.go-proxy-private:The address is a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules.`;
   }
 }

@@ -19880,10 +19880,13 @@ export interface components {
              *     URL usually ends in `/simple/`.
              *     `helm_index_expected`: `index.yaml` below the address answered `404` or a web page; a chart repository's URL is the folder of
              *     its `index.yaml`. `helm_index_unreadable`: it answered, but neither YAML nor JSON of an index (formats/helm.md R-HELM-014).
+             *     `go_proxy_expected`: `golang.org/x/mod/@v/list` below the address answered a web page; a module proxy's URL is what
+             *     `GOPROXY` takes. `go_proxy_private`: it answered `404` or `410` in `text/plain`, a module proxy without that public module,
+             *     as a proxy of private modules is (formats/go.md R-GO-013).
              */
             hint: {
                 /** @enum {string} */
-                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected" | "pypi_simple_index_expected" | "helm_index_expected" | "helm_index_unreadable";
+                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected" | "pypi_simple_index_expected" | "helm_index_expected" | "helm_index_unreadable" | "go_proxy_expected" | "go_proxy_private";
                 message: string;
             } | null;
             error: {
