@@ -14038,10 +14038,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-30 questions on [spec/formats/go.md](spec/formats/go.md).
+32 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 30 questions</summary>
+<summary>Q-GO: 32 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14075,6 +14075,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-29](spec/formats/go.md#q-go-29--a-retraction-is-the-versions-yank-with-its-rationale-a-modules-deprecation-the-packages) | A retraction is the version's yank with its rationale, a module's deprecation the package's | Decided by the development agent on 2026-12-13 while building GO-7 | (a) A retracted version is `yanked` with the rationale; the `Deprecated:` text is the module's deprecation of `scope: package` | — |
 | [Q-GO-31](spec/formats/go.md#q-go-31--supported-is-answered-by-a-query-of-the-databases-head-that-no-cache-answers) | `supported` is answered by a query of the database's head that no cache answers | Decided by the development agent on 2026-12-13 while building GO-5 | (a) A `Query` of `sumdb/<name>/latest` with no cache period: the engine's populate check answers `ErrOffline` to a caller who may not fill, without a request, and sends the request for one who may | — |
 | [Q-GO-32](spec/formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database) | `require` is the Go format's own; the engine leaves it to the checksum database | Decided by the development agent on 2026-12-13 while building GO-5 | (a), recorded as [ADR-471](#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves). | [ADR-471](#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves) |
+| [Q-GO-35](spec/formats/go.md#q-go-35--a-virtuals-relay-refuses-a-module-any-member-keeps-private-whatever-the-caller-reads) | A virtual's relay refuses a module any member keeps private, whatever the caller reads | Decided by the development agent on 2026-12-13 while building GO-8 | (a) Every active member: a local member that holds a version of the module, or a claim that keeps it from the relaying member, makes it private | — |
+| [Q-GO-36](spec/formats/go.md#q-go-36--a-list-a-remote-member-knows-answers-200-empty-or-not) | A list a remote member knows answers `200`, empty or not | Decided by the development agent on 2026-12-13 while building GO-8 | (a) `200` with an empty body where a remote member's stored list answered, `404` where no member knows the module | — |
 
 </details>
 

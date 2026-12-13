@@ -191,9 +191,10 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routeZip, http.MethodGet, "/{module...}/@v/{version}.zip", formats.Download, read, kindZip, zips, f.handleFile),
 		route(routeZipPut, http.MethodPut, "/{module...}/@v/{version}.zip", formats.Upload, deploy, kindZip, zips, f.handlePut),
 		{
-			// The checksum database through a remote (R-GO-014): passed through per request, never stored.
+			// The checksum database through a remote or a virtual repository's remote member (R-GO-014): passed through per request, never
+			// stored. A local repository answers 404, which sends the go command to the database itself; another status would fail it.
 			Name: routeSumDB, Method: http.MethodGet, Template: "/sumdb/{path...}", Action: read, Kind: formats.Volatile, Match: matchSumDB,
-			Classes: []formats.Class{formats.Remote}, Handler: f.handleSumDB,
+			Handler: f.handleSumDB,
 			Examples: []string{
 				"sumdb/sum.golang.org/supported", "sumdb/sum.golang.org/latest", "sumdb/sum.golang.org/lookup/golang.org/x/text@v0.3.0",
 				"sumdb/sum.golang.org/tile/8/0/x001/234.p/5", "sumdb/sum.golang.org/tile/8/data/000",

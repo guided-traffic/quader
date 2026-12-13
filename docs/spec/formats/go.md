@@ -1,9 +1,9 @@
 # Go modules
 
 Status: specified on 2026-12-13 for block B's F6; the leaves (GO-1), the class local (GO-2), its delete with the receipt attestation
-(GO-3) and the view data, dependencies, advisories and endpoint exposure (GO-7) are built. Every requirement names the package of
-[go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of the platform, and the plan's table
-says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
+(GO-3), the view data, dependencies, advisories and endpoint exposure (GO-7) and the class virtual (GO-8) are built. Every
+requirement names the package of [go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of
+the platform, and the plan's table says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
 
 This page specifies how Quader serves Go modules: the format `go` with the classes `local`, `remote` and `virtual`; the module proxy
 protocol the `go` command speaks to a `GOPROXY` (`@v/list`, `.info`, `.mod`, `.zip`, `@latest`); the upload of a module zip into a local
@@ -70,16 +70,17 @@ proven by the test the requirement names.
 ### R-GO-001 · The Go format and its descriptor
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Partly built** (GO-2, GO-3, GO-4, GO-7): the format is registered with the classes local and remote
+Status: **Partly built** (GO-2, GO-3, GO-4, GO-7, GO-8): the format is registered with the classes local, remote and virtual
 ([format.go](../../../internal/formats/go/format.go)), the remote's rows `probePath`, the TTLs, `MaxDocumentBytes`, `VersionCanon`,
 `DownloadUnit` and `Probes` ([remote.go](../../../internal/formats/go/remote.go)), its data port
 ([formatdata/go](../../../internal/formatdata/go/store.go)), `RawDeployer`, `ScreenPublisher`, `ItemsRestorer`, `RemovalLocker` and, on the
 remote adapter, `FillInspector`, `Catalogue` and `VersionProber` (GO-4); kit `TestR_GO_001_Conformance`. GO-7 added `VersionLiner`,
 `DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). GO-5 added the settings
 schema of the member `go` ([settings.schema.json](../../../internal/formats/go/settings.schema.json)) and the catalog fact
-`ChecksumFormatChecked` (R-GO-012, Q-GO-32). The class virtual with `priorityMembers` joins with its adapter (GO-8). GO-6 added
-`upstreamPresets` ([presets.go](../../../internal/formats/go/presets.go)) and, on the remote adapter, `MirrorLister` and `ProbeHinter`;
-`clients` and the other interfaces of the list below are not built (packages GO-8, GO-9).
+`ChecksumFormatChecked` (R-GO-012, Q-GO-32). GO-6 added
+`upstreamPresets` ([presets.go](../../../internal/formats/go/presets.go)) and, on the remote adapter, `MirrorLister` and `ProbeHinter`.
+GO-8 added the class virtual with `priorityMembers` and its adapter ([virtual.go](../../../internal/formats/go/virtual.go), kit check 5);
+`clients` and the other interfaces of the list below are not built (package GO-9).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
 `internal/formats/go` with the package clause `gomod`, its data port `internal/formatdata/go` likewise (Q-GO-1). Its descriptor:
@@ -123,11 +124,11 @@ Acceptance criteria:
 ### R-GO-002 · The repository URL and the module proxy protocol
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Partly built** (GO-2, GO-4): the five read routes and the `PUT` of a local repository with their `Match`
+Status: **Built** (GO-2, GO-4, GO-5, GO-8): the five read routes and the `PUT` of a local repository with their `Match`
 ([routes.go](../../../internal/formats/go/routes.go)) and the errors in one line ([errors.go](../../../internal/formats/go/errors.go));
 integration `golocal`; the answers of a remote repository (GO-4, [handlers_remote.go](../../../internal/formats/go/handlers_remote.go),
-integration `goremote`); `go.sumdb.get` of a remote (GO-5, [relay.go](../../../internal/formats/go/relay.go)). The answers of a virtual
-repository are not (package GO-8).
+integration `goremote`); `go.sumdb.get` of a remote (GO-5, [relay.go](../../../internal/formats/go/relay.go)); the answers of a
+virtual repository (GO-8, [handlers_virtual.go](../../../internal/formats/go/handlers_virtual.go), integration `govirtual`).
 
 The routes below `/api/go/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005), each matched by the route's own
 `Match` because a module path has any number of segments ([route.go](../../../internal/formats/route.go) [V]):
@@ -140,7 +141,7 @@ The routes below `/api/go/{project}/{key}/`, mounted by the dispatcher as every 
 | `GET`, `HEAD` `<emodule>/@v/<version>.mod` | `go.mod.get` | all | `Download` | the version's `go.mod` |
 | `GET`, `HEAD` `<emodule>/@v/<version>.zip` | `go.zip.get` | all | `Download` | the module zip |
 | `PUT` `<emodule>/@v/<version>.zip` | `go.zip.put` | local, virtual | `Upload` | a version's publish (R-GO-006) |
-| `GET`, `HEAD` `sumdb/<name>/<path>` | `go.sumdb.get` | remote, virtual | `Volatile` | the checksum database through Quader (R-GO-014) |
+| `GET`, `HEAD` `sumdb/<name>/<path>` | `go.sumdb.get` | all | `Volatile` | the checksum database through Quader (R-GO-014); a local answers `404` |
 
 - A route has one kind for every class: `Metadata` is a package document rendered from rows on a local repository and fetched on a
   remote ([route.go](../../../internal/formats/route.go) [V]), which the list, `@latest` and `.info` are.
@@ -380,7 +381,7 @@ Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go) (t
 [handlers_remote.go](../../../internal/formats/go/handlers_remote.go) (the answers), [remote_fill.go](../../../internal/formats/go/remote_fill.go)
 (`InspectFill` and the version rows of a fill), the counting stub [test/gostub](../../../test/gostub/stub.go); unit
 `TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll`, integration `TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream`.
-The lookup in the checksum database of the diagram below is R-GO-012's (GO-5); the priority member is the virtual's (GO-8).
+The lookup in the checksum database of the diagram below is R-GO-012's (GO-5); the priority member is the virtual's (GO-8, R-GO-015).
 
 ```mermaid
 sequenceDiagram
@@ -461,7 +462,8 @@ Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/
 ([test/gostub/sumdb.go](../../../test/gostub/sumdb.go)); unit `TestR_GO_012_TheChecksumDatabasesPolicies`,
 `TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`, `TestR_GO_012_ARefetchOfAnEvictedZipTakesOnlyItsBytes`,
 `TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, integration `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`.
-The roads of a virtual's member and of a mirror pass reach the same `BeforeArtifact` once they exist (GO-8, GO-6).
+A fill through a virtual's remote member and a mirror pass reach the same `BeforeArtifact` (GO-8, GO-6; integration `govirtual` records
+a fill through the virtual as verified).
 
 R-REPO-041 applied to Go (Q-GO-12): the checksum database is where Go announces a version's digests.
 
@@ -523,9 +525,9 @@ Status: **Built** (GO-4, GO-6): `probePath` ([remote.go](../../../internal/forma
 kit check 22) (GO-4); the preset and its repository in the project `upstream` ([presets.go](../../../internal/formats/go/presets.go),
 `TestR_REPO_066_…`), the hint ([probe_hint.go](../../../internal/formats/go/probe_hint.go), unit `TestR_GO_013_TheHintNamesTheProxyURL`),
 the mirror ([mirror.go](../../../internal/formats/go/mirror.go), unit `TestR_GO_013_AMirrorNamesTheModulePathsItsIncludeNames`, kit
-check 28) and the integration cases of [catalogue_test.go](../../../test/integration/goremote/catalogue_test.go) (GO-6). The preset carries
+check 28) and the mirror's integration case of [catalogue_test.go](../../../test/integration/goremote/catalogue_test.go) (GO-6). The preset carries
 `checksumDatabase: sum.golang.org` (Q-GO-13); the shadowing check needed no code of its own, as `<module>/@v/list` is the
-format's package document (R-GO-001), and its case writes the virtual repository as a row until the class virtual joins (GO-8).
+format's package document (R-GO-001); its integration case runs in `govirtual`, beside the virtual repository it reads (GO-8).
 
 - **The preset** (R-REPO-062, Q-GO-11), a switched-off repository of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -554,18 +556,19 @@ Acceptance criteria:
 
 - Unit (`go`, `TestR_GO_013_TheHintNamesTheProxyURL`): an HTML page gives the first hint, a plain-text `404` the second, a list none.
 - Kit: check 22 runs over the catalogue, check 28 over the probe's and a mirror pass's plans. Integration (`goremote`): a pass with
-  `include: ["gostub.example/pub/hello"]` stores that module's versions and no other's; a publish to a local whose virtual's remote serves
-  the path is refused as R-REPO-048 says.
+  `include: ["gostub.example/pub/hello"]` stores that module's versions and no other's. Integration (`govirtual`): a publish to a local
+  whose virtual's remote serves the path is refused as R-REPO-048 says.
 
 ## The checksum database through Quader
 
 ### R-GO-014 · Clients reach the checksum database through Quader
 Priority: **P1** · Covers: PKG-GO-014
 
-Status: **Partly built** (GO-5): the route `go.sumdb.get` of a remote ([relay.go](../../../internal/formats/go/relay.go)); unit
+Status: **Built** (GO-5, GO-8): the route `go.sumdb.get` of a remote ([relay.go](../../../internal/formats/go/relay.go)); unit
 `TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk`, integration
-`TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`. The relay of a virtual repository and its local
-members' private modules join with the virtual adapter (GO-8).
+`TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt` (GO-5); the relay of a virtual repository through
+its first relaying remote member and the refusal of its local members' modules (`virtualSumDB`, Q-GO-35), integration
+`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase` (GO-8). The e2e case is GO-10's.
 
 A client that reaches no internet verifies a public module only if its proxy relays the database: proxy.golang.org relays none [V-live],
 so a go command behind Quader would need a connection to sum.golang.org of its own (Q-GO-14).
@@ -573,13 +576,16 @@ so a go command behind Quader would need a connection to sum.golang.org of its o
 - **`sumdb/<name>/supported`** answers `200` with an empty body when the repository relays the database `<name>` (a remote whose
   `checksumDatabase` names it; a virtual one of whose remote members does) and a query of the database's `latest` that no cache answers
   goes through (Q-GO-31): the caller may fill that remote (`cacheFillAction`, R-AUTHZ-008, the engine's populate check, decided without an
-  audit event) and the database answers; else `404`, and the go command connects to the database itself.
+  audit event) and the database answers; else `404`, and the go command connects to the database itself. A local repository answers
+  every `sumdb/…` path `404`.
 - **`latest`, `lookup/<emodule>@<version>`, `tile/<H>/<L>/<K>[.p/<W>]`, `tile/<H>/data/<K>[.p/<W>]`** are passed to the database's URL
   by `RemoteFetcher.Query` (`Volatile`, bounded by `MaxDocumentBytes`), kept per replica 60 s (`latest`) and one hour (the rest, the
   engine's bound); the database's `404` and `410` answer `404`, a failure answers `502`. Nothing is stored. A virtual sends them
   through its first member in the resolution order that relays the database.
-- **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, or a module a local member of the virtual holds,
-  answers `404` with the line `<module> is private to this repository: add its prefix to GONOSUMDB`, and the database never sees it.
+- **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, a module a local member of the virtual holds,
+  or one a claim keeps from the relaying member, answers `404` with the line `<module> is private to this repository: add its prefix to
+  GONOSUMDB`, and the database never sees it. The check covers every member, whatever the caller may read in it (Q-GO-35); a module that
+  a local member holds is private for every version, the remote member's included.
 - The client checks every signature and proof itself; the relay changes no byte and can withhold an answer, never forge one.
 
 Acceptance criteria:
@@ -595,7 +601,21 @@ Acceptance criteria:
 ### R-GO-015 · Virtual: the merged list, `@latest`, the resolution order and claims
 Priority: **P1** · Covers: PKG-GO-003, PKG-GO-016
 
-Status: **Not built** (package GO-8).
+Status: **Built** (GO-8): the merge ([virtual.go](../../../internal/formats/go/virtual.go), the core's merged-metadata cache), the
+answers ([handlers_virtual.go](../../../internal/formats/go/handlers_virtual.go)); unit `TestR_GO_015_AVersionComesFromTheFirstMemberThatHasIt`,
+`TestR_REPO_065_WhatAProbeOfGoIsThroughAVirtualRepository`, kit check 5 (`TestR_GO_001_Conformance`), integration
+`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase`.
+
+```mermaid
+flowchart LR
+  C["go command"] -->|"@v/list"| V["virtual"]
+  V -->|"claims first"| P["plan"]
+  P --> L["local member:<br/>its version rows"]
+  P --> R["remote member:<br/>stored @v/list"]
+  L --> M["union, first member wins,<br/>read rules per member"]
+  R --> M
+  M -->|"versions, or 200 empty<br/>where a remote knows the module"| C
+```
 
 - **`@v/list`** is the union of the members' lists (strategy `Merge`, R-REPO-019), oldest first, after claims (Q-GO-16).
 - **Claims decide first** (R-REPO-023): a module path a local member holds is claimed, so no remote member is asked for it, and a public
@@ -603,7 +623,9 @@ Status: **Not built** (package GO-8).
   below the prefix from the remote members, the go command's prefix probes included (H-3383).
 - **A canonical `.info`, `.mod` or `.zip`** comes from the first member in the resolution order (tier, position) that has the version;
   a non-canonical `.info` from the first that answers it.
-- **`@latest`** is chosen from the merged list by R-GO-008's order; with nothing listed it is the first member's `@latest` answer.
+- **`@latest`** is chosen from the merged list by R-GO-008's order; with nothing listed it is the first remote member's `@latest` answer
+  the caller may fill. A module a remote member knows with no version listed answers `@v/list` `200` with an empty body, so that the go
+  command asks `@latest`; one no member knows answers `404` (Q-GO-36).
 - **Prefix probes**: for `go get golang.org/x/net/html` the go command asks `golang.org/x/net/html`, `golang.org/x/net`, `golang.org/x`
   and `golang.org` ([features/formats/go.md](../../features/formats/go.md) PKG-GO-016); the absent ones end in `404` at every member and
   are remembered by each remote member for 600 s.
@@ -614,13 +636,14 @@ Status: **Not built** (package GO-8).
 Acceptance criteria:
 
 - Integration (`govirtual`, a local and a remote on the stub): a module in both lists the local's versions and, unclaimed, the remote's;
-  a module published to the local hides the stub's version `v9.9.9` of its path; `@latest` of the merge; a caller who may not fill the
-  remote sees its stored versions only.
+  a module published to the local hides the stub's version `v9.9.9` of its path; `@latest` of the merge; a module without a release
+  listed empty and its `@latest` from the remote; a caller who may not fill the remote sees its stored versions only.
 
 ### R-GO-016 · Virtual: uploads go to the deploy target
 Priority: **P1** · Covers: PKG-GO-016
 
-Status: **Not built** (package GO-8).
+Status: **Built** (GO-8): the dispatcher sends the local route `go.zip.put` to the deploy target (R-REPO-021); integration
+`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase`.
 
 - `PUT <virtual>/<emodule>/@v/<version>.zip` goes to the virtual's deploy target as a publish to that local repository, with its checks;
   without a target it answers `405` (R-REPO-021). One URL serves `GOPROXY` and the publish.
@@ -805,7 +828,10 @@ with its stack's start, 1.9 s of it requests, over zips of one `go.mod` of about
 and its one integration case adds one installation, six remotes and about 25 requests of a few hundred bytes each to `goremote`,
 1.9 s with the installation's setup (10.1 s for the area, measured 2026-12-13) [V]; GO-6's unit cases (the hint, the mirror's names) take
 milliseconds, and its two integration cases (a mirror pass, the shadowing check) add about 0.8 s of requests to `goremote` and no
-installation (6.3 s for the area before GO-5, measured 2026-12-13) [V].
+installation (6.3 s for the area before GO-5, measured 2026-12-13) [V]; GO-8's unit cases (the merge, the probe through a virtual, kit
+check 5) take under 0.01 s each, and the area `govirtual`, one installation, a local and a remote of the stub, about 30 requests of a few
+hundred bytes, takes 7.1 s with the installation's setup (8.1 s for the package, measured 2026-12-13); the shadowing check's case moved
+there from `goremote` [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -814,7 +840,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Unit and kit | paths, versions, the zip rules against x/mod's, `h1:`, `go.mod` facts, the hint, the snippets, the range grammar, the extractor; the kit's checks | strings and zips of a few hundred bytes built in the test | about 5 |
 | Integration `golocal` | R-GO-002, R-GO-005 to R-GO-009, R-GO-021 | zips of 200 to 600 bytes built in the test | about 6 |
 | Integration `goremote` | R-GO-010 to R-GO-014 | the counting stub `test/gostub` with modules of one file and a test checksum database of x/mod's `sumdb.TestServer` | about 8 |
-| Integration `govirtual` | R-GO-014 (the virtual's relay), R-GO-015, R-GO-016 | the same | about 4 |
+| Integration `govirtual` | R-GO-013 (the shadowing check), R-GO-014 (the virtual's relay), R-GO-015, R-GO-016 | the same | about 4 |
 | e2e `e2e (go)` | two cases, one per thing the go command does differently (R-GO-017) | the `go` of the runner; two modules of one file; the stub as upstream | the step about 40 s; the leg about 8 runner-minutes |
 
 - **The e2e cases** (Q-GO-22), each with `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE` in the test's directory, `GOTOOLCHAIN=local`,
@@ -1300,6 +1326,37 @@ behaviour, no other format sets it, `ContractVersion` stays 24 and the surface f
 [contract.txt](../../../internal/formats/testdata/contract.txt) carries the line. **Applied in the spec:** R-GO-012,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041.
 
+### Q-GO-35 · A virtual's relay refuses a module any member keeps private, whatever the caller reads
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-8 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-GO-014 keeps a lookup of a local member's module from the database. The core's plan of a request leaves out a member the caller
+may not read [V], so a check over the plan would let a caller who reads only the remote member send the local module's path to the
+database.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every active member: a local member that holds a version of the module, or a claim that keeps it from the relaying member, makes it private (chosen) | The path never leaves, whoever asks; one read of the version rows per local member | A caller learns that some member holds the path; the same `404` line names no member |
+| (b) Only the members of the caller's plan | The caller learns nothing of a member it may not read | A reader of the remote member alone sends every internal path to the database |
+
+**Choice:** (a). **Applied in the spec:** R-GO-014.
+
+### Q-GO-36 · A list a remote member knows answers `200`, empty or not
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-8 — selected from the options below; it stands until the
+owner objects.
+
+Context: the go command reads `404` on `@v/list` as "no such module" and stops; an empty `200` makes it ask `@latest` [V-doc]. A module
+of pseudo-versions alone lists nothing at its upstream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `200` with an empty body where a remote member's stored list answered, `404` where no member knows the module (chosen) | An untagged module resolves through the virtual as through its remote; a prefix probe still ends in `404` | The merged document carries one flag besides the versions |
+| (b) `404` whenever nothing is listed | One rule | An untagged module cannot be fetched through the virtual |
+
+**Choice:** (a). **Applied in the spec:** R-GO-015.
+
 ## What this does not cover
 
 ### H-3380 · A module the checksum database lacks is stored unverified
@@ -1324,7 +1381,7 @@ should not publish; R-GO-007 keeps a published version from changing, and FULL.m
 ### H-3383 · A module path no claim covers is merged from every member, and probed upstream
 
 Component: the virtual merge (R-GO-015). Subject: an internal module path without a claim, because it was deleted or `autoClaim` is off,
-and the go command's prefix probes of internal paths. Dormant until GO-8 lands. A public module of the same path adds its versions, and a
+and the go command's prefix probes of internal paths. Live since GO-8. A public module of the same path adds its versions, and a
 probe of `git.example.com/acme/lib/sub` reaches the remote members' upstream, which learns the path. What makes it real: a virtual over a
 local and a remote of proxy.golang.org; a manual claim of the organization's prefix (`git.example.com/**`) closes both.
 

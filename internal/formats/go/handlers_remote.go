@@ -37,49 +37,58 @@ func (f *Format) handleRemoteList(ctx context.Context, rq *formats.Request, w ht
 	return writeDoc(w, rq, mediaList, []byte(b.String()))
 }
 
-// handleRemoteLatest answers `<emodule>/@latest` of a remote (R-GO-011, Q-GO-6): the upstream's answer while the version it names is
-// delivered and readable, else the .info of the newest version of the module's list that is (a release, else a pre-release); 404 when
-// there is none.
+// handleRemoteLatest answers `<emodule>/@latest` of a remote (R-GO-011, Q-GO-6): remoteLatest after the read of the module's @latest.
 func (f *Format) handleRemoteLatest(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	module := rq.Params.Get(paramModule)
 	p, _ := latestPath(module)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: module, Path: p, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
+	b, status, err := remoteLatest(ctx, rq, module)
 	if err != nil {
 		return err
+	}
+	setCacheStatus(w, status)
+	return writeDoc(w, rq, mediaInfo, b)
+}
+
+// remoteLatest is a remote's @latest of a module and the Cache-Status of the document it comes from: the upstream's answer while the
+// version it names is delivered and readable, else the .info of the newest version of the module's list that is (a release, else a
+// pre-release); 404 when there is none. The caller decided the read of the module.
+func remoteLatest(ctx context.Context, rq *formats.Request, module string) ([]byte, string, error) {
+	p, _ := latestPath(module)
+	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
+	if err != nil {
+		return nil, "", err
 	}
 	if !doc.Status.Negative {
 		b, err := doc.Bytes(ctx)
 		if err != nil {
-			return err
+			return nil, "", err
 		}
 		if v, err := readInfo(b, module); err == nil {
 			ok, err := readableVersion(ctx, rq, module, v)
 			if err != nil {
-				return err
+				return nil, "", err
 			}
 			if ok {
-				setCacheStatus(w, doc.Status.Header)
-				return writeDoc(w, rq, mediaInfo, b)
+				return b, doc.Status.Header, nil
 			}
 		}
 	}
-	vs, _, err := remoteVersions(ctx, rq, module)
+	vs, _, err := remoteListed(ctx, rq, module)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	v, ok := latestOf(vs)
 	if !ok {
-		return notFound(module, "")
+		return nil, "", notFound(module, "")
 	}
-	return remoteInfo(ctx, rq, w, module, v)
+	return remoteInfoDoc(ctx, rq, module, v)
 }
 
 // handleRemoteInfo answers `<emodule>/@v/<version>.info` of a remote (R-GO-011): a canonical version's .info is a document of the
-// metadata period (Q-GO-27); any other version (`master`) is passed through as a Volatile query, kept per replica for the period, and
-// answered only when the version it names is delivered and readable.
+// metadata period (Q-GO-27, remoteInfoDoc); any other version (`master`) is passed through as a Volatile query (remoteQueryInfo).
 func (f *Format) handleRemoteInfo(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	module, v := rq.Params.Get(paramModule), rq.Params.Get(paramVersion)
 	if version.Check(module, v) == nil {
@@ -87,57 +96,71 @@ func (f *Format) handleRemoteInfo(ctx context.Context, rq *formats.Request, w ht
 		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: module, Version: v, Path: p, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 			return err
 		}
-		return remoteInfo(ctx, rq, w, module, v)
+		b, status, err := remoteInfoDoc(ctx, rq, module, v)
+		if err != nil {
+			return err
+		}
+		setCacheStatus(w, status)
+		return writeDoc(w, rq, mediaInfo, b)
 	}
-	p := rq.Path.Path
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: module, Path: p, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: module, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: formats.Path{Path: p}, TTL: metadataTTL(rq), Package: module})
+	b, err := remoteQueryInfo(ctx, rq, module, v)
 	if err != nil {
 		return err
+	}
+	return writeDoc(w, rq, mediaInfo, b)
+}
+
+// remoteQueryInfo is a remote's .info of a version that is not canonical (`master`): passed through as a Volatile query, kept per
+// replica for the metadata period, and answered only when the version it names is delivered and readable. The caller decided the read
+// of the request's path.
+func remoteQueryInfo(ctx context.Context, rq *formats.Request, module, v string) ([]byte, error) {
+	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: rq.Path, TTL: metadataTTL(rq), Package: module})
+	if err != nil {
+		return nil, err
 	}
 	named, err := readInfo(res.Body, module)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := formats.Undelivered(rq, module, named, rules.KindDocument); err != nil {
-		return err
+		return nil, err
 	}
 	ok, err := readableVersion(ctx, rq, module, named)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !ok {
-		return notFound(module, v)
+		return nil, notFound(module, v)
 	}
-	return writeDoc(w, rq, mediaInfo, res.Body)
+	return res.Body, nil
 }
 
-// remoteInfo answers the .info of a canonical version of a remote: the upstream's, stored as a document of the metadata period (Q-GO-27).
-// A version whose zip the caller may not read is 404, as the list leaves it out.
-func remoteInfo(ctx context.Context, rq *formats.Request, w http.ResponseWriter, module, v string) error {
+// remoteInfoDoc is a remote's .info of a canonical version and the Cache-Status of the document: the upstream's, stored as a document of
+// the metadata period (Q-GO-27). A version whose zip the caller may not read is 404, as the list leaves it out.
+func remoteInfoDoc(ctx context.Context, rq *formats.Request, module, v string) ([]byte, string, error) {
 	p, _ := infoPath(module, v)
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	if doc.Status.Negative {
-		return notFound(module, v)
+		return nil, "", notFound(module, v)
 	}
 	ok, err := readableVersion(ctx, rq, module, v)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	if !ok {
-		return notFound(module, v)
+		return nil, "", notFound(module, v)
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
-	setCacheStatus(w, doc.Status.Header)
-	return writeDoc(w, rq, mediaInfo, b)
+	return b, doc.Status.Header, nil
 }
 
 // handleRemoteFile answers a version's `.mod` or `.zip` of a remote (R-GO-010, R-GO-011): the stored item, or one fetch from the
@@ -152,14 +175,20 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 	return nil
 }
 
-// remoteVersions decides the read of a module's list on a remote and returns the versions it names, oldest first: the upstream's list's
-// canonical versions of the module and the versions the remote holds, delivered by the rules and readable by the caller. The string is
-// the Cache-Status of the stored list. A module the upstream does not have and the remote holds nothing of is 404.
+// remoteVersions decides the read of a module's list on a remote and returns remoteListed.
 func remoteVersions(ctx context.Context, rq *formats.Request, module string) ([]string, string, error) {
 	p, _ := listPath(module)
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: module, Path: p, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return nil, "", err
 	}
+	return remoteListed(ctx, rq, module)
+}
+
+// remoteListed returns the versions a remote's list names, oldest first: the upstream's list's canonical versions of the module and the
+// versions the remote holds, delivered by the rules and readable by the caller. The string is the Cache-Status of the stored list. A
+// module the upstream does not have and the remote holds nothing of is 404. The caller decided the read of the module.
+func remoteListed(ctx context.Context, rq *formats.Request, module string) ([]string, string, error) {
+	p, _ := listPath(module)
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
 	if err != nil {
 		return nil, "", err

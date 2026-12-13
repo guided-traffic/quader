@@ -9930,6 +9930,7 @@ const (
 	VirtualFormatNameAnsible   VirtualFormatName = "ansible"
 	VirtualFormatNameDeb       VirtualFormatName = "deb"
 	VirtualFormatNameGeneric   VirtualFormatName = "generic"
+	VirtualFormatNameGo        VirtualFormatName = "go"
 	VirtualFormatNameHelm      VirtualFormatName = "helm"
 	VirtualFormatNameNpm       VirtualFormatName = "npm"
 	VirtualFormatNameNuget     VirtualFormatName = "nuget"
@@ -9947,6 +9948,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameDeb:
 		return true
 	case VirtualFormatNameGeneric:
+		return true
+	case VirtualFormatNameGo:
 		return true
 	case VirtualFormatNameHelm:
 		return true

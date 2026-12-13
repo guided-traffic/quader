@@ -2,6 +2,7 @@ package gomod
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -20,6 +21,7 @@ import (
 // withhold an answer and never forge one.
 //
 //	GET sumdb/<name>/supported                 ─▶ 200, empty, when the remote relays <name> and the caller may fill it; else 404
+//	                                              (a virtual repository: its first remote member that relays <name>; a local: 404)
 //	GET sumdb/<name>/latest                    ─▶ Query, kept 60 s per replica
 //	GET sumdb/<name>/lookup/<emodule>@<ever>   ─▶ Query, kept an hour; a private path 404 without a request
 //	GET sumdb/<name>/tile/<H>/<L>/<K>[.p/<W>]  ─▶ Query, kept an hour
@@ -83,8 +85,12 @@ func lookupTarget(s string) (module, v string, ok bool) {
 	return m, v, true
 }
 
-// handleSumDB answers `sumdb/<name>/<path>` of a remote (R-GO-014).
+// handleSumDB answers `sumdb/<name>/<path>` of a remote (R-GO-014), of a virtual repository through a member (virtualSumDB), and of a
+// local repository 404, so that the go command connects to the database itself.
 func (f *Format) handleSumDB(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.Repo.Class == formats.Virtual {
+		return f.virtualSumDB(ctx, rq, w)
+	}
 	rest := rq.Params.Get(paramSumPath)
 	s := goSettingsOf(rq.Repo.Config)
 	db, ok, err := databaseOf(s)
@@ -139,6 +145,79 @@ func (f *Format) handleSumDB(ctx context.Context, rq *formats.Request, w http.Re
 		_, _ = w.Write(res.Body)
 	}
 	return nil
+}
+
+// virtualSumDB answers `sumdb/<name>/<path>` of a virtual repository (R-GO-014): through its first remote member in the resolution
+// order whose go.checksumDatabase names <name>, as that member answers it. A lookup of a module a local member holds, or one a claim or a
+// pattern keeps from a member that relays <name>, is refused without a request, whatever the caller may read in that member (Q-GO-35).
+func (f *Format) virtualSumDB(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	name, sub, _ := strings.Cut(rq.Params.Get(paramSumPath), "/")
+	target := formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
+	if lk, ok := strings.CutPrefix(sub, sumLookup); ok {
+		module, _, ok := lookupTarget(lk)
+		if !ok {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The path names no lookup of a module version.")
+		}
+		target.Package = module
+	}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
+	}
+	if target.Package != "" {
+		private, err := virtualPrivate(ctx, rq, target.Package, name)
+		if err != nil {
+			return err
+		}
+		if private {
+			return errs.E(errs.NotFound, errs.CodeNotFound, target.Package+" is private to this repository: add its prefix to GONOSUMDB")
+		}
+	}
+	ms, _, err := f.planMembers(ctx, rq, rq.Path.Path)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		if m.pm.Tier != formats.TierLocal && relays(m.rq.Repo.Config, name) {
+			return f.handleSumDB(ctx, m.rq, w)
+		}
+	}
+	return errs.E(errs.NotFound, errs.CodeNotFound, "This repository relays no checksum database "+name+".")
+}
+
+// relays reports whether a remote's go.checksumDatabase names the database.
+func relays(config json.RawMessage, name string) bool {
+	db, ok, err := databaseOf(goSettingsOf(config))
+	return err == nil && ok && db.Name == name
+}
+
+// virtualPrivate reports whether a module is the virtual repository's own to the database name: a local member holds a version of it, or
+// a claim, a pin rule or a pattern keeps it from a remote member that relays name (R-REPO-023). Every member counts, not only those the
+// caller reads: the database must never see a private path, whoever asks.
+func virtualPrivate(ctx context.Context, rq *formats.Request, module, name string) (bool, error) {
+	for _, m := range rq.Repo.Members() {
+		if m.Disabled || string(m.Lifecycle) != "active" || (m.Class != formats.Local && m.Class != formats.Remote) {
+			continue
+		}
+		mrq, err := rq.Member(&m)
+		if err != nil {
+			return false, err
+		}
+		if m.Class == formats.Local {
+			held, _, err := rq.Host.Packages().Versions(ctx, mrq.RepoRef(), module)
+			if err != nil || len(held) > 0 {
+				return len(held) > 0, err
+			}
+			continue
+		}
+		if !relays(m.Config, name) {
+			continue
+		}
+		away, err := rq.Host.Resolver().KeepsAway(ctx, rq, mrq.RepoRef(), module)
+		if err != nil || away {
+			return away, err
+		}
+	}
+	return false, nil
 }
 
 // sumSupported answers `sumdb/<name>/supported` (R-GO-014, Q-GO-31): 200 with an empty body when the caller may make the remote fetch

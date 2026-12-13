@@ -4,7 +4,7 @@
 // runs on TLS in the test process of the integration area goremote.
 //
 //	GET https://proxy.go.localhost/<emodule>/@v/list        ─▶ the listed versions, one per line
-//	GET https://proxy.go.localhost/<emodule>/@latest        ─▶ the newest listed version's .info
+//	GET https://proxy.go.localhost/<emodule>/@latest        ─▶ the newest listed version's .info, else the newest unlisted one's
 //	GET https://proxy.go.localhost/<emodule>/@v/<v>.info    ─▶ {"Version", "Time"}; a query (`master.info`) the version it names
 //	GET https://proxy.go.localhost/<emodule>/@v/<v>.mod     ─▶ the version's go.mod
 //	GET https://proxy.go.localhost/<emodule>/@v/<v>.zip     ─▶ the module zip; Redirect: 302 to the storage host
@@ -16,6 +16,7 @@ package gostub
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -57,7 +58,8 @@ type Version struct {
 	Version string
 	// Time is the version's time in its .info; zero is a fixed time.
 	Time time.Time
-	// Unlisted leaves the version out of the list and of @latest, as a proxy leaves out a pseudo-version.
+	// Unlisted leaves the version out of the list, and out of @latest while another version is listed, as a proxy treats a
+	// pseudo-version.
 	Unlisted bool
 	// Redirect answers the zip with 302 to the same path on StorageHost.
 	Redirect bool
@@ -244,12 +246,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		body(w, r, "text/plain; charset=utf-8", []byte(b.String()))
 	case KindLatest:
-		var newest *Version
+		// The newest listed version; of a module that lists none, its newest pseudo-version, as proxy.golang.org answers for a module
+		// without a tag.
+		var newest, unlisted *Version
 		for i := range m.Versions {
 			if !m.Versions[i].Unlisted {
 				newest = &m.Versions[i]
+			} else {
+				unlisted = &m.Versions[i]
 			}
 		}
+		newest = cmp.Or(newest, unlisted)
 		if newest == nil {
 			text(w, r, http.StatusNotFound, "not found: module "+rq.module+": no versions")
 			return

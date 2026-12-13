@@ -13,8 +13,8 @@ import (
 // conformance is the fixture of the kit over the local class (R-GO-001, R-GO-002): a publish goes through the PUT route into the
 // in-memory twin of the data port; the list, @latest and .info are computed from the version rows (R-GO-008); a delete, the trash and
 // its restore move the rows (R-GO-009); a zip is attested and a .mod is not, neither judged by the signature gate (R-GO-022); the class
-// remote's checks run over the fixtures of remote_conformance_test.go (R-GO-010, R-GO-011); the virtual class's are skipped until it joins
-// (R-GO-015).
+// remote's checks run over the fixtures of remote_conformance_test.go (R-GO-010, R-GO-011); the merge of the virtual class over the
+// fixture of virtual_test.go (R-GO-015).
 func conformance() formattest.Fixture {
 	const lib = "git.example.com/acme/lib"
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -97,6 +97,7 @@ func conformance() formattest.Fixture {
 				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, zipPath("v1.0.0")) },
 			},
 		},
+		Merge: mergeFixture(),
 		GateCases: []formattest.GateCase{
 			{Name: "a module zip is attested and judged by no gate", Seed: held, Path: zipPath("v1.0.0"), Want: formats.GateNone, Attested: true},
 			{Name: "a .mod is derived and not attested", Seed: held, Path: modPath("v1.0.0"), Want: formats.GateNone},
@@ -137,7 +138,6 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: it joins with R-GO-015 (package GO-8)",
 			formattest.CheckWiki:  "no wiki content: a module's README is inside its zip (R-GO-001)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of the go command and curl are R-GO-017's (package GO-9)",
 		},

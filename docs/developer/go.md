@@ -3,7 +3,8 @@
 The format `go` ([formats/go.md](../spec/formats/go.md)) serves Go modules through the module proxy protocol. Built so far are the class
 local (GO-2, [below](#the-local-class)) with its delete and receipt attestation (GO-3), what the package API, the dependencies, the
 advisories and an endpoint read of a stored version (GO-7, [below](#view-dependencies-advisories-and-exposure)), the class remote (GO-4,
-[below](#the-remote-class)) with its checksum database (GO-5, [below](#the-checksum-database)) and its preset, hint and mirror (GO-6), and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
+[below](#the-remote-class)) with its checksum database (GO-5, [below](#the-checksum-database)) and its preset, hint and mirror (GO-6),
+the class virtual (GO-8, [below](#the-virtual-class)), and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
 the go command does, so that the format, its data port and its jobs read a module one way. They import golang.org/x/mod, never its `zip`
 (which imports `os/exec`, refused by `CheckProcesses`, R-VULN-036), and declare themselves leaves in
 [layers.go](../../internal/archtest/layers.go). The directory is `go`, a keyword: each leaf's package clause is its directory's name, and
@@ -162,6 +163,29 @@ format's check, and a query a background download's work makes runs with the dow
 probe's download looks its version up as the system. A fill the format refuses as `upstream_integrity_mismatch` gets the engine's security
 event `proxy.integrity_mismatch` (`proxy/artifact.go fillRefused`).
 
+## The virtual class
+
+A virtual repository's list is the core's merged-metadata cache over `Virtual().Merge`: the plan applies claims and the caller's read of
+each member first, a local member's part is its version rows (`LocalDocument`), a remote member's its stored `@v/list`. Every other
+answer walks the members in the resolution order (tier, then position) and takes the first that has the version. A `PUT` is the
+dispatcher's: the local route goes to the deploy target, or `405` without one.
+
+```mermaid
+flowchart LR
+  L["GET list"] --> M["Resolver().Metadata → virtual.go Merge:<br/>first member wins; held versions; Known"]
+  M --> F["handlers_virtual.go: readable per member,<br/>200 empty if a remote knows the module (Q-GO-36)"]
+  A["GET @latest, .info"] --> W["walkMembers over the plan:<br/>local rows, or the remote's own answer"]
+  Z["GET .mod, .zip"] --> R["Resolver().Artifact: local, cached,<br/>fill through the remote (BeforeArtifact)"]
+  S["GET sumdb/&lt;name&gt;/…"] --> P["relay.go virtualSumDB: private over every member<br/>(Q-GO-35), else the first relaying remote's handleSumDB"]
+```
+
+| File | Responsibility |
+|---|---|
+| [virtual.go](../../internal/formats/go/virtual.go) | `Virtual()`: `Merge` for the list and `FirstMatch` for the rest, `LocalDocument` (a local member's versions as the merge reads them), `Merge` (each part read, a remote's restricted to what it stored for a caller who may not fill, the first member's version kept, `Known` where a remote member answered) |
+| [handlers_virtual.go](../../internal/formats/go/handlers_virtual.go) | The answers of a virtual: the list through `readable` per member, `@latest` from the list or the first remote's, `.info` from the first member that has it, the files through `Resolver().Artifact`, a `HEAD` of a zip as a probe |
+| [handlers_remote.go](../../internal/formats/go/handlers_remote.go) | `remoteLatest`, `remoteInfoDoc`, `remoteQueryInfo` and `remoteListed`: a remote's answers without the authorization, which a virtual's member request reuses |
+| [relay.go](../../internal/formats/go/relay.go) | `virtualSumDB`, `virtualPrivate` and `relays`; the route serves every class, and a local answers `404` |
+
 ## Tests
 
 | Tier | Package: what | Data | Package seconds (measured 2026-12-13; with `-race` as `make test` about 1.2 each) |
@@ -174,6 +198,8 @@ event `proxy.integrity_mismatch` (`proxy/artifact.go fillRefused`).
 | Unit | `go`: a fill stored as the upstream sent it or refused (`TestR_GO_010_*`), the probe's route (`TestR_REPO_065_*`), the hint and the mirror's names (`TestR_GO_013_*`); the kit's remote, delivery, catalogue and plan checks (a mirror pass's plan against the probe's, check 28) in `TestR_GO_001_Conformance` | zips of one `go.mod`, answers of a few dozen bytes | 0.1 |
 | Unit | [test/gostub](../../test/gostub/): the stub's protocol, hosts and counts | the corpus | 0.3 |
 | Unit | `go`: the gate's decision over every policy, record and answer (`TestR_GO_012_TheChecksumDatabasesPolicies`), a lookup over a fake log of x/mod's `sumdb.TestServer` behind the in-memory remote (`TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`), the refetch of an evicted zip, the setting read as `GOSUMDB`, the relay's answers (`TestR_GO_014_*`); the kit's content cases of `go.sumdb.get` | a key made in the test, records of two `h1:` lines | under 0.01 each |
-| Integration | [goremote](../../test/integration/goremote/): two lists one request, a zip once across the redirect, a `.mod` alone, an absence remembered, `410`, `500`, a query, a rule, a zip with a folder's entry refused, a restore's purge (`TestR_GO_010_*`, one installation); in the same installation a mirror pass of one module and the shadowing check of a local's first publish ([catalogue_test.go](../../test/integration/goremote/catalogue_test.go)) | zips of one `go.mod`, about 200 bytes | 3.8 to 6.4, 2.7 of it requests |
+| Integration | [goremote](../../test/integration/goremote/): two lists one request, a zip once across the redirect, a `.mod` alone, an absence remembered, `410`, `500`, a query, a rule, a zip with a folder's entry refused, a restore's purge (`TestR_GO_010_*`, one installation); in the same installation a mirror pass of one module ([catalogue_test.go](../../test/integration/goremote/catalogue_test.go)) | zips of one `go.mod`, about 200 bytes | 3.8 to 6.4, 2.7 of it requests |
 | Integration | [goremote](../../test/integration/goremote/sumdb_test.go): the stub's checksum database with a key made in the test, six remotes (verified after one lookup, a second version and no tile twice, a mismatch with its security events, an absence, `require`, a database that is down, a private module, a note that does not verify; `supported`, the relay's cache, a private lookup refused) (`TestR_GO_012_R_GO_014_*`, one installation) | modules of one `go.mod`; notes and tiles of a few hundred bytes | 1.9 with the installation's setup |
+| Unit | `go`: the merge over fakes, a version from the first member (`TestR_GO_015_AVersionComesFromTheFirstMemberThatHasIt`), a probe through a virtual (`TestR_REPO_065_WhatAProbeOfGoIsThroughAVirtualRepository`); the kit's merge (check 5) | lists of a few lines | under 0.01 each |
+| Integration | [govirtual](../../test/integration/govirtual/): a local and a remote of the stub with its checksum database in two virtuals (one with a deploy target): the publish through the virtual and `405` without a target, the shadowing check of a first publish to the local, the merged list after a claim, an untagged module, `@latest`, `.info` and files from the first member, a caller who may not fill, the relay and a private lookup refused (`TestR_GO_015_R_GO_016_R_GO_014_*`, one installation) | modules of one `go.mod`, about 200 bytes | 7.1 with the installation's setup |
 | Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the delete through the items API and `/files/`, the tombstone, a `.mod` alone refused (`TestR_GO_009_*`, one installation for its five cases); an endpoint with a rule `>=v1.1.0`, the marks and the dependents through the package API (`TestR_GO_021_*`, one installation) | zips of 200 to 700 bytes | about 13, each test's installation 1.3 to 3.9 of it |

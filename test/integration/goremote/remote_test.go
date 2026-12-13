@@ -31,7 +31,7 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 	e.repo("go-remote")
 	e.repo("go-ruled")
 	e.st.DeliveryRule("go-ruled", testenv.VersionRule(gostub.Hello, "v1.1.0", "block"))
-	deployer := catalogueRepos(e)
+	catalogueRepos(e)
 	e.start()
 
 	t.Run("the list twice is asked once", func(t *testing.T) {
@@ -123,7 +123,7 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 		}
 	})
 
-	catalogueCases(t, e, deployer)
+	catalogueCases(t, e)
 
 	// Last: the purge empties every Go remote of the installation.
 	t.Run("a restore's purge empties the cache and the next fetch asks again", func(t *testing.T) { purgeAndRefetch(t, e, "go-remote") })
