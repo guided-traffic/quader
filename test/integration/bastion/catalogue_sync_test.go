@@ -51,8 +51,8 @@ func TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut(t *
 		Switches: func(string) iface.Switches { return iface.Switches{GUI: true, Docs: true} },
 	})
 	w.anonymousPolicy()
-	// A poll of 2 s (the default is 10 s), so the case waits for the builder's debounce more than for the poll.
-	gui := "  gui:\n    poll_interval: 2s\n"
+	// A poll of 1 s, the least (the default is 10 s), so the case waits for the builder's debounce more than for the poll.
+	gui := "  gui:\n    poll_interval: 1s\n"
 	bucket := w.newBastion(t, bastionOptions{Backend: "bucket", CutsLink: true, Settings: gui}).wait()
 	volume := w.newBastion(t, bastionOptions{CutsLink: true, Settings: gui}).wait()
 	b, v := bucket.reps[0], volume.reps[0]
@@ -83,7 +83,7 @@ func TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut(t *
 	}
 	testenv.WaitFor(t, "a failed round at both Bastions", 20*time.Second, func() bool { return failed(b) && failed(v) })
 	confirmed := b.srv.Catalogue().ConfirmedAt()
-	time.Sleep(2500 * time.Millisecond) // more than a poll
+	time.Sleep(1500 * time.Millisecond) // more than a poll
 	if got := b.srv.Catalogue().ConfirmedAt(); !got.Equal(confirmed) || !listed(t, b, "plain-lib") || !listed(t, v, "plain-lib") {
 		t.Fatalf("with the link cut: confirmedAt %s (was %s), listed %v %v", got, confirmed, listed(t, b, "plain-lib"), listed(t, v, "plain-lib"))
 	}

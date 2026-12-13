@@ -246,11 +246,33 @@ func cloneDatabase(tb testing.TB, cfg config.Database) *pgx.Conn {
 		_ = maint.Close(ctx)
 		tb.Fatalf("create the database %s from the template %s: %v", cfg.Name, tpl, err)
 	}
+	dropAtCleanup(tb, maint, cfg.Name)
+	return maint
+}
+
+// emptyDatabase creates the database cfg.Name from nothing (NewDatabase) and drops it when the test ends. As cloneDatabase, it
+// returns the connection to the maintenance database that drops it.
+func emptyDatabase(tb testing.TB, cfg config.Database) *pgx.Conn {
+	tb.Helper()
+	ctx := context.Background()
+	maint, err := pgx.Connect(ctx, PgDSN(tb, "postgres"))
+	if err != nil {
+		tb.Fatalf("connect to PostgreSQL: %v", err)
+	}
+	if _, err := maint.Exec(ctx, "CREATE DATABASE "+cfg.Name+" "+NewDatabase); err != nil {
+		_ = maint.Close(ctx)
+		tb.Fatalf("create the database %s: %v", cfg.Name, err)
+	}
+	dropAtCleanup(tb, maint, cfg.Name)
+	return maint
+}
+
+// dropAtCleanup drops the database name over maint when the test ends, and closes maint.
+func dropAtCleanup(tb testing.TB, maint *pgx.Conn, name string) {
 	tb.Cleanup(func() {
-		_, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+cfg.Name+" WITH (FORCE)")
+		_, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
 		_ = maint.Close(context.Background())
 	})
-	return maint
 }
 
 // MigratedDatabase creates the database name, migrated to the embedded migrations, for an area that builds its components on

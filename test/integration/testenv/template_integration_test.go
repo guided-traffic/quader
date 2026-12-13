@@ -71,6 +71,27 @@ func TestStacksAreClonesOfTheTemplate(t *testing.T) {
 	})
 }
 
+// An empty stack (StackOptions.Empty) is what a restore starts from: the schema quader without a relation, in a database of its
+// own that is dropped with its test.
+func TestAnEmptyStackHasAnEmptySchemaOfItsOwn(t *testing.T) {
+	var name string
+	t.Run("the stack", func(t *testing.T) {
+		s := NewStack(t, StackOptions{Name: "tplempty", Empty: true})
+		name = s.name
+		if got := s.Text(`SELECT coalesce(current_schema(), '')`); got != "quader" {
+			t.Errorf("current_schema() = %q, want quader", got)
+		}
+		if n := s.Number(`SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'quader'`); n != 0 {
+			t.Errorf("%d relations in the schema quader, want none", n)
+		}
+	})
+	var n int
+	maintQueryRow(t, `SELECT count(*) FROM pg_database WHERE datname = $1`, []any{name}, &n)
+	if n != 0 {
+		t.Errorf("the database %s is left after its test", name)
+	}
+}
+
 func TestTemplateFollowsTheMigrations(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

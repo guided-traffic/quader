@@ -38,7 +38,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 	})
 
 	t.Run("R-BAK-020 a database with one row in repositories exits 6 and names check 4", func(t *testing.T) {
-		_, err := src.destinationOn(src.stack).restore(backup.RestoreOptions{Check: true, SkipRevocationJournal: true})
+		_, err := src.destinationOn(t, src.stack).restore(backup.RestoreOptions{Check: true, SkipRevocationJournal: true})
 		wantExit(t, err, backup.ExitPrecondition, "check 4", "not empty")
 	})
 
@@ -161,10 +161,17 @@ func TestR_BAK_021_Resumption(t *testing.T) {
 	want := fingerprint(ref.stack, tablesOf)
 
 	// Each point stops the restore the way a SIGTERM does (exit 75, rolled back and resumable); the Job's next pod, a fresh
-	// process, finishes it. The kill -9 variants run the quader binary (restore_kill_test.go).
+	// process, finishes it. The kill -9 variants run the quader binary (restore_kill_test.go). The points run side by side, each
+	// restoring into a destination of its own (destinationFor), at most four at a time: a restore's load takes about 1,800 locks in
+	// one transaction (the TRUNCATE and the trigger switch of every table) and the server has room for 12,800 (64 a transaction for
+	// each of its 200 connections), so eight at once, CI's -parallel, could run out of it ("out of shared memory").
+	slots := make(chan struct{}, 4)
 	for _, point := range []string{"step2:anchored", "step2:migrated:20", "step3:copied:5", "load:items", "load:blobs", "step5", "step6", "step8", "step9"} {
 		t.Run("R-BAK-021 interrupted at "+point+" and resumed ends like an uninterrupted restore", func(t *testing.T) {
-			dst := src.destination()
+			t.Parallel()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			dst := src.destinationFor(t)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			fired := false
@@ -199,7 +206,10 @@ func TestR_BAK_021_Resumption(t *testing.T) {
 	}
 
 	t.Run("R-ARCH-024 a replica's schema check waits while restore_in_progress is set, and passes after the restore", func(t *testing.T) {
-		dst := src.destination()
+		t.Parallel()
+		slots <- struct{}{}
+		defer func() { <-slots }()
+		dst := src.destinationFor(t)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		r, _ := dst.restorer(restorerOptions{hook: func(ev string) {

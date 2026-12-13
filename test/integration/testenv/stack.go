@@ -55,6 +55,9 @@ type StackOptions struct {
 	// SignIn lists one login provider (LoginProvider) on every replica, with the https base URL a provider needs, so a test can
 	// open a browser session with BrowserSession.
 	SignIn bool
+	// Empty creates the database from nothing with an empty schema instead of cloning the migrated template: what a restore starts
+	// from. It has no row, so no identity rows and no project either.
+	Empty bool
 }
 
 // Stack is one installation under test.
@@ -120,9 +123,9 @@ func SecretsDir(tb testing.TB, files map[string]string) string {
 
 // NewStack creates the database quader_<Name>_<random> as a clone of the migrated
 // template of the test process (template.go, Q-ARCH-581), gives it identity rows
-// of its own and drops it when the test ends. No replica runs yet: seed the rows
-// the first replica must see (Stack.Repository, Stack.User, Stack.Token) and then
-// Start it.
+// of its own and drops it when the test ends; StackOptions.Empty makes it empty.
+// No replica runs yet: seed the rows the first replica must see (Stack.Repository,
+// Stack.User, Stack.Token) and then Start it.
 func NewStack(tb testing.TB, o StackOptions) *Stack {
 	tb.Helper()
 	if o.Name == "" {
@@ -134,17 +137,29 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 	name := "quader_" + o.Name + "_" + RandHex(5)
 	dir := tb.TempDir()
 	cfg := databaseConfig(tb, dir, name)
-	maint := cloneDatabase(tb, cfg)
+	var maint *pgx.Conn
+	if o.Empty {
+		maint = emptyDatabase(tb, cfg)
+	} else {
+		maint = cloneDatabase(tb, cfg)
+	}
 	conn, err := pgx.Connect(ctx, PgDSN(tb, name))
 	if err != nil {
 		tb.Fatal(err)
 	}
 	tb.Cleanup(func() { _ = conn.Close(context.Background()) })
+	if o.Empty {
+		if _, err := conn.Exec(ctx, "CREATE SCHEMA quader"); err != nil {
+			tb.Fatal(err)
+		}
+	}
 	if _, err := conn.Exec(ctx, "SET search_path TO quader"); err != nil {
 		tb.Fatal(err)
 	}
-	if err := drawIdentity(ctx, conn); err != nil {
-		tb.Fatalf("the identity rows of %s: %v", name, err)
+	if !o.Empty {
+		if err := drawIdentity(ctx, conn); err != nil {
+			tb.Fatalf("the identity rows of %s: %v", name, err)
+		}
 	}
 
 	s := &Stack{tb: tb, name: name, dir: dir, pg: cfg, valkey: o.Valkey, tls: o.TLS, admin: conn, val: apitest.New(tb, v1.EmbeddedYAML())}
@@ -189,7 +204,9 @@ func NewStack(tb testing.TB, o StackOptions) *Stack {
 		s.base = append(s.base, signInEnv(tb, dir)...)
 	}
 	s.base = append(s.base, o.Env...)
-	s.Project(DefaultProject)
+	if !o.Empty {
+		s.Project(DefaultProject)
+	}
 	return s
 }
 

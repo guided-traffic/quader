@@ -77,29 +77,37 @@ type destination struct {
 
 func (s *source) destination(env ...string) *destination {
 	s.t.Helper()
-	dst := testenv.NewStack(s.t, testenv.StackOptions{Name: "bkdst"})
-	dst.Exec("DROP SCHEMA quader CASCADE")
-	dst.Exec("CREATE SCHEMA quader")
-	return s.destinationOn(dst, env...)
+	return s.destinationFor(s.t, env...)
+}
+
+// destinationFor is a destination of t, a subtest's: its stack is cleaned up and its failures are reported with t, so subtests that
+// run side by side (t.Parallel) each restore into one of their own. A destination has its own database, blob prefix and key file,
+// and a restore only reads the source's backup.
+func (s *source) destinationFor(t *testing.T, env ...string) *destination {
+	t.Helper()
+	// An empty database, not a clone whose schema is dropped: the drop of a migrated schema takes 6,918 locks in one transaction, and
+	// two side by side ran out of the server's lock table ("out of shared memory", 64 locks a transaction for each of 200 connections).
+	dst := testenv.NewStack(t, testenv.StackOptions{Name: "bkdst", Empty: true})
+	return s.destinationOn(t, dst, env...)
 }
 
 // destinationOn restores into the database of an existing installation.
-func (s *source) destinationOn(dst *testenv.Stack, env ...string) *destination {
-	s.t.Helper()
-	d := &destination{t: s.t, stack: dst, src: s}
-	t := s.tgtCfg.Target
+func (s *source) destinationOn(t *testing.T, dst *testenv.Stack, env ...string) *destination {
+	t.Helper()
+	d := &destination{t: t, stack: dst, src: s}
+	tg := s.tgtCfg.Target
 	d.environ = append(dst.Environ(),
-		"QUADER_BACKUP_TARGET_ENDPOINT="+t.Endpoint, "QUADER_BACKUP_TARGET_REGION="+t.Region, "QUADER_BACKUP_TARGET_BUCKET="+t.Bucket,
-		"QUADER_BACKUP_TARGET_PREFIX="+t.Prefix, "QUADER_BACKUP_TARGET_FORCE_PATH_STYLE=true", "QUADER_BACKUP_TARGET_CA_FILE="+t.CAFile,
+		"QUADER_BACKUP_TARGET_ENDPOINT="+tg.Endpoint, "QUADER_BACKUP_TARGET_REGION="+tg.Region, "QUADER_BACKUP_TARGET_BUCKET="+tg.Bucket,
+		"QUADER_BACKUP_TARGET_PREFIX="+tg.Prefix, "QUADER_BACKUP_TARGET_FORCE_PATH_STYLE=true", "QUADER_BACKUP_TARGET_CA_FILE="+tg.CAFile,
 		"QUADER_BACKUP_TARGET_CREDENTIALS_SOURCE=static",
-		"QUADER_BACKUP_TARGET_CREDENTIALS_ACCESS_KEY_ID_FILE="+t.Credentials.AccessKeyIDFile,
-		"QUADER_BACKUP_TARGET_CREDENTIALS_SECRET_ACCESS_KEY_FILE="+t.Credentials.SecretAccessKeyFile,
+		"QUADER_BACKUP_TARGET_CREDENTIALS_ACCESS_KEY_ID_FILE="+tg.Credentials.AccessKeyIDFile,
+		"QUADER_BACKUP_TARGET_CREDENTIALS_SECRET_ACCESS_KEY_FILE="+tg.Credentials.SecretAccessKeyFile,
 		"QUADER_BACKUP_TARGET_SSE_MODE=none", "QUADER_BACKUP_DATABASE_MIGRATION_WAIT=2s", "QUADER_BACKUP_STALL_TIMEOUT=5m",
 		"QUADER_BACKUP_COPY_CONCURRENCY=4", "QUADER_BACKUP_TARGET_ALLOW_SAME_BUCKET=false")
 	d.environ = append(d.environ, env...)
 	loaded, err := config.Load(config.Options{Environ: d.environ, Command: config.CommandBackup})
 	if err != nil {
-		s.t.Fatalf("config: %v", err)
+		t.Fatalf("config: %v", err)
 	}
 	d.cfg = loaded.Config
 	return d

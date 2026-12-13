@@ -163,6 +163,9 @@ func newWorld(t *testing.T, o worldOptions) *world {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 		// The download statistics of a cold run are written within a second, so a test that reads them (R-BAS-140) waits no ten.
 		"QUADER_STORAGE_STATS_FLUSH_INTERVAL=1s",
+		// A job due is claimed within 200 ms (the default poll is 2 s): a run of the catalogue's builder starts 5 s after the change it
+		// follows (R-BAS-105), not up to 2 s later.
+		"QUADER_JOBS_POLL_INTERVAL=200ms",
 	}
 	if !o.NoRecordDownloads {
 		env = append(env, "QUADER_AUDIT_RECORD_DOWNLOADS=true")
