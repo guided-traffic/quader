@@ -8,8 +8,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **Block L**, built since 2026-12-11 ([decisions.md](decisions.md#2026-12-11--block-l-starts-now)): Hugging Face L1 landed in full on
    2026-12-11 (FULL.md L1 🟢), the OCI model artifacts L4 and Ollama L2 on 2026-12-12 (FULL.md L4 🟢, L2 🟢; L2 and L4 were this
-   session's scope, [decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)). L3 waits for the owner's
-   word.
+   session's scope, [decisions.md](decisions.md#2026-12-11--ollama-and-oci-model-artifacts-in-this-session)). L3, Hugging Face's local and
+   virtual classes, is the rest of a begun format and is planned in item 5 ([decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)).
    - MAL-MC2 landed on 2026-12-11: only what is malicious is `infected` (the model check's rule, the owner's answer of 2026-12-11).
    - **A hash is a detail** ([decisions.md](decisions.md#2026-12-11--a-hash-is-a-detail)): UI-HASH landed on 2026-12-11
      ([R-UI-283](../spec/api-and-ui.md#r-ui-283--a-hash-is-a-detail), the render check `hash-primary`, a Hugging Face commit named
@@ -256,14 +256,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    runs at once: the Bastion's areas moved to shard d on 2026-12-12 (Q-ARCH-1198,
    [test-cost.md](../developer/test-cost.md#37-the-integration-shards-on-2026-12-12-run-48988237580) section 37); `backup` is
    10.5 minutes of c, most of it the product's own restores and clock waits (`Resumption` 80 s, `RestoreOntoAnExistingBlobStore` 40 s).
-   UT-11 **in work** since 2026-12-13: the first three of what UT-10 left, the shards' weights from the next green run, and what the
-   next run's legs show of the layout seed's load.
+   UT-11 landed on 2026-12-13: `backup`'s installations and journal twins clone the migrated template (the area 360–370 → 256–283 s
+   locally; shard a about 135 s less, derived), the render seed collects a link's downloads at its end (the link phase 10–24 → 0.3 s;
+   about 15 s a layout leg, derived), three states of the npm remote's walk change their query in place (5–9 → 0.4–0.6 s each), and
+   WebKit's flake of `requests.spec.ts` was the test's: under load the act's 200 ms call had been answered before the first look, so
+   five cases hold their call 2.5 s (at background priority 12 and 16 of 32 runs failed before, 0 of 32 after; the fixtures job about
+   17 s longer). The weights wait for a green run that carries UT-9 to UT-11; the layout seed caused none of run 49151232121's reds (§3).
+   UT-12 **in work** since 2026-12-13: the waits of `TestR_VULN_034`, `TestR_OCI_040`, `TestR_BAS_015_…` and `TestMemoryAdmission`
+   follow the state they assert, not a clock, and `TestR_BAK_026_TargetSSE` loses its five retries.
 4. **M8 · copy, move, the trash can and promotion** (the owner's choice of 2026-12-12, [decisions.md](decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)):
    planned on 2026-12-13 ([m8-plan.md](plans/m8-plan.md): eighteen packages, 39 builder-days, no question for the owner; Q-STOR-741 to
    Q-STOR-750, Q-UI-2076, Q-UI-2077, ADR-480, ADR-481). Two lanes: A M8-1 (the formats cascade on every reason, before the trash), M8-P1
    (the trash engine), M8-P2 (restore), M8-P5 (the screens); B M8-P3 (the copy and move engine), M8-2 (npm), M8-4 (OCI's promotion, OC-8),
-   M8-P4 (the dialog); then the copiers of the other formats and M8-P6. The slot FU-7 frees takes lane B's M8-P3, the one UT-11 frees
-   lane A's M8-1.
+   M8-P4 (the dialog); then the copiers of the other formats and M8-P6. M8-P3, M8-1 and M8-P1 **in work** since 2026-12-13 (the owner
+   raised the builders to four the same evening); M8-1 lands before M8-P1.
+5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
+   begun. Two planners **in work** since 2026-12-13: every begun format to completeness, Hugging Face's L3 included
+   (`plans/formats-completion-plan.md`), and the platform's open rest from §2, §3 and the open parts of FULL.md's 🟡 items
+   (`plans/rest-plan.md`). Their packages fill the slots beside M8.
 
 ## 2 · Open work
 
@@ -275,10 +285,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   the screen; the renders of the members screen do not open the remove dialog, so its confirmation is seen only in the states'
   pictures; H-3488 (the fixture of `tall-page` fails only with the clip removed too, the effect of `contain: paint` alone was not
   reproduced outside the page) (the builder of FU-6, 2026-12-13).
-- FU-7 **in work** since 2026-12-13: **The audit log names an Ollama key by its fingerprint** (R-UI-283): registering a key on the Ollama keys page writes `token.created`
-  with the token's name `SHA256:…`, and the audit row shows it as its subject; the German renders of `admin-audit` failed on it after
-  the English walk had registered a key on a fresh instance (the lander's gates of 2026-12-13). Name such a token by what a person
-  recognises (the key's comment, its date) and keep the fingerprint in the row's details.
+- **FU-7 landed on 2026-12-13** (a Go virtual's GONOSUMDB hint reaches only a caller who may read the module; the audit log names an
+  Ollama key by its description and a revoked token as a created one, the fingerprint a detail; a model card on the Upstream tab keeps
+  its images' text; a malware find's file name from `fileWords`; the Downloads tab's failure filter as wide as its longest class; an
+  earlier image's details button beside its row's text; Q-GO-39, Q-UI-2066, Q-UI-2067, ADR-478). **What it left:** the 126 regions
+  that scroll sideways were not reproduced: at 1,024 px and wider they are the designed tables of the reference
+  (`docs-reference div.table-wrap`), the rest are tables and tab strips at 390 px; in German an npm version's download buttons wrap
+  (derived, older than FU-7) (the builder of FU-7, 2026-12-13).
 - **A client case with an altered stored object** (Q-TF-38): built when the client-digest declaration of the zip route is built; until
   then an altered `SHA256SUMS.sig` is cut off by Quader's own download check before a client sees it.
 - **A remote's provider version keeps its upstream's signature only as a fingerprint**
@@ -315,17 +328,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
   client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
   HF-7, 2026-12-11).
-- FU-7 **in work** since 2026-12-13: **Relative images on a model's Upstream tab are dropped without their alternative text** (a card the remote does not hold; FU-5
-  landed the stored card's images on 2026-12-13): render that card through the same images resolver with an empty set of stored
-  files (the builder of FU-5, 2026-12-13).
 - **A module's submodule and example READMEs are not shown** and the inputs and outputs table needs an HCL parser (the builder of
   TF-DOC, 2026-12-11).
 - **A search by a provider's resource name** (Q-TF-82) needs the package search to check the wiki permission (R-AUTHZ-034), which
   Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
 - **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
   MAL-MC2, 2026-12-11).
-- FU-7 **in work** since 2026-12-13: **`findName` of `malware-find-words.ts` repeats the wording "Part of image"** that `fileWords` of `blob-name.ts` now holds: switch
-  it to `fileWords` (the builder of UI-HASH2, 2026-12-11).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
@@ -335,15 +343,20 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **FU-5 landed on 2026-12-13** (every format's item `404` through `errs.NotFoundBecause`, OCI's and Ollama's codes from the
   route, kit check 30 compares a missing and a hidden `404`, the reserved CI issuer names in the API description, the render mock,
   inline code in a guide, a model card's images); **what it and FU-3 left:** H-3045's fix takes effect once the trash's restore
-  (R-STOR-022/023) is built; the Go relay's hint "private to this repository: add its prefix to GONOSUMDB" (Q-GO-35, FU-7 **in work** since 2026-12-13) tells a
-  caller of a virtual repository that a hidden module exists, so it should reach only a caller who may read the module (the builder
-  of FU-5, 2026-12-13).
+  (R-STOR-022/023) is built (the builder of FU-5, 2026-12-13).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49151232121** (5dafd90a1, 2026-12-13) released v0.286.0; jobs that do not gate failed: `integration (shard a)` on
+  `TestR_OCI_040_…`, `(shard b)` on `TestR_VULN_034_…` (`vulnimage/flow_test.go:526`, a 4 s clock wait for the push's scan job), the
+  layout checks' parts 2 to 6 on render and readiness timeouts. Cause, from the runner cluster's scheduling events (the builder of
+  UT-11): five of the six layout legs and shard a ran on one node, `k8s-runner-lambda`, which stalled from 19:26 to 19:31; the small
+  class requests no CPU, so the scheduler stacked them there (shard a at 4.5 times its baseline, shards b to d elsewhere at their pace).
+  The tests' waits are UT-12's, the placement waits for the owner (§4). The failed jobs passed on their rerun. The release's pages deployment timed out at
+  GitHub (`Timeout reached`), so the chart index lacked 0.286.0 until its rerun.
 - **Test and Release 49145918810** (7a59704cb, 2026-12-13) released nothing and was cancelled for the next push: `unit tests` failed on
   `TestR_STOR_003_FoldLoopWaitsTheIntervalAfterAPartialBatchAndAfterAFailure` ("iteration 4 began -499218h after the one before": the
   test waited for the call counter, which rises before the fourth start is stamped; it now waits for the stamp), `Code Linting`'s
@@ -362,10 +375,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   (`EAI_AGAIN` for the artifact and results hosts, `go install` against `GOPROXY` stopped after 300 s in `Code Linting`, `chart`'s tests
   waited 5 minutes on IO), so the unit tests passed and their uploads failed, and Semantic Release did not run. Its commits (UT-9, FU-3)
   go out with the release of the next push.
-- FU-7 **in work** since 2026-12-13: **The English renders of the lander's gates count 126 regions that scroll sideways** (2026-12-13, after FU-2: the creation form's
-  request 137 px at 1,024 px of `new-npm-virtual` and the other creation forms, the Debian mirror's blocks 47–593 px, the reference's
-  tables, the tight tab strips), the number FU-2 reported as brought to 0: whether FU-2's rule reaches these blocks is to be checked;
-  the count fails no gate.
 - **Test and Release 49130110255** (c8595d4de, 2026-12-13) released v0.285.0; `integration (shard a)` and `(shard d)` were stopped
   by their 45-minute limit. Every test of both shards turned 10 to 30 times slower from 16:26 on, on two runners at once (`tfprovider`
   61 s of weight, 18.6 min and not ended; `registry` 18 → 427 s; `vulnaudit` 20 → 308 s; read from the shards' `test-integration-*.json`),
@@ -397,8 +406,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `main` since 2026-12-12 (`e2e (helm)` 6.4 and 8.5 min, `e2e (pypi)` 7.2 min, test-cost.md §36 and §38, both green on the landed
   trees); the first nightly replaces the two in `nightlyMinutes` and §17. `helmvirtual`'s "about 4 s" of the spec still wants a quiet
   measurement (4.4 s in a landing gate at load 30, 2026-12-13).
-- FU-7 **in work** since 2026-12-13: **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
-  2026-12-12; older layout, not GN-4's change): a field is as wide as its expected input (CLAUDE.md).
 - **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
   (`internal/formats/nuget/handlers_publish.go`) and R-STOR-018 refuses a subtree that holds one; PyPI's `.metadata` met the same and
   became an ordinary item guarded by the format's removal hook (Q-PYPI-27). Derived from the code by the builder of PY-3, 2026-12-12, not
@@ -409,28 +416,26 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   object store timed out together; the area took 575 s against 127 s; alone 34 s) and `TestR_ARCH_024_…` of `files` in the gate of OC-2
   (its setup's policy; alone 28 s), and once a statement timeout of `OCIBuildCacheLatest` (EXPLAIN about 1 ms) in a render run of
   the builder of OC-3 at load 87: load, not code; watched in CI, where the runners carry no such load.
-- **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which
+- UT-12 **in work** since 2026-12-13: **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which
   did not end in time once in the landing gate of OM-4/OM-5 at a load of about 100 (the area `oci` took 537 s against 100 s; the test
   passed alone in 37 s on the same tree, 2026-12-12): watched in CI; if it recurs, the wait follows the job's own state, not a clock.
-- **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
+- UT-12 **in work** since 2026-12-13: **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
 - **An endpoint's exposure fingerprint is the ceiling's also where its listener does not restrict** (seen by VF-1, 2026-12-13): a
   configured endpoint in mode `all` gets `fingerprint("all")` and `scan` the fingerprint of an empty rule set, where the doc comment of
   `EndpointFacts` promises `""`; only cache keys and ETag text, no reader sees more or less. Taking it from the ceiling only where the
   listener restricts changes the ETag of every document on the default endpoint; to be decided with the next change of exposure.
-- **`TestMemoryAdmission`'s case of far more slow downloads than the memory holds failed once** (shard b of run 49044184574, 5.2 s; passed
+- UT-12 **in work** since 2026-12-13: **`TestMemoryAdmission`'s case of far more slow downloads than the memory holds failed once** (shard b of run 49044184574, 5.2 s; passed
   in the next run): watched; a second failure is looked into.
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
   (the builder estimates a flake under 1 % a run, not seen in CI): watched in CI; if it fails on the restore phase, the seed rises to
   120,000 rows (about 4 s a run).
-- **`TestR_BAK_026_TargetSSE` spends 12.6 s on five retries** because the local object store answers an SSE write with 500 (the builder of
+- UT-12 **in work** since 2026-12-13: **`TestR_BAK_026_TargetSSE` spends 12.6 s on five retries** because the local object store answers an SSE write with 500 (the builder of
   UT-3, 2026-12-12): a store that refuses with a status that is not retried, or a retry setting of the backup target (a product change).
 - **OCI behind an endpoint with exposure rules is tested for a local repository only** (the builder of OC-6, 2026-12-13): a remote's and
   a virtual's paths and the package screens are wired the same way (read, not run); a remote's referrer is exposed once stored
   (H-3371). One integration step for a virtual behind a range would show it in about a second.
-- FU-7 **in work** since 2026-12-13: **The column Replaced of a tag's earlier images wraps its details button onto a line of its own in German at 1024 px** (the builder
-  of OC-7, 2026-12-13; the layout checks accept it): a wider column would keep it on one line.
 - **Code Linting passed its 25-minute limit under the same load** (run 49022972770, 2026-12-12: golangci-lint ran 17.5 minutes,
   `go vet` was cut at its end; the green runs of that evening took 14 to 20 minutes, test-cost.md's basis is 235 to 251 s): the release
   of that push was skipped; the next push releases both. Overload, not code; the job's limit stays, since raising it would only hide
@@ -486,6 +491,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 4 · Waiting for the owner
 
+- **A CPU request for the small runner class** (the builder of UT-11, 2026-12-13): the class `self-hosted` requests no CPU, so in run
+  49151232121 the scheduler put five of six layout legs and an integration shard on one node, which stalled for five minutes (§3).
+  Proposal: a CPU request for the small class in flux-runner, or the layout legs on `large`. A change of the owner's runner
+  configuration, so it waits for his word.
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)): none open since his answers
 of 2026-12-12 (the German versions tables stay blocks; promotion is built with M8).

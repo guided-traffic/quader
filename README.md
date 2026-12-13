@@ -55,14 +55,14 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Generic files | `curl`, any HTTP client | ✅ local · remote · virtual |
 | ClamAV signatures | `freshclam` | ✅ local |
 | Terraform and OpenTofu: modules and providers | `terraform`, `tofu` | ✅ local · remote · virtual |
-| Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | ✅ remote (local, virtual planned) |
-| Ollama models | `ollama` | ✅ local · remote (registry.ollama.ai, Hugging Face GGUF) · virtual, on a host bound to the repository |
+| Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | ✅ remote · 🚧 local · virtual |
+| Ollama models | `ollama` | ✅ local · remote · virtual |
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | ✅ in the OCI format: local · remote · virtual |
 | WebAssembly components and modules on OCI | `wkg` | ✅ in the OCI format: local · remote · virtual |
-| PyPI | pip, Twine, Poetry, uv | ✅ local · remote (pypi.org) · virtual, with the publishers' attestations (PEP 740) |
+| PyPI | pip, Twine, Poetry, uv | ✅ local · remote · virtual |
 | Helm chart repositories (`index.yaml`) | Helm, `helm cm-push` | ✅ local · remote · virtual |
-| Go modules | `go` | ✅ local · remote (proxy.golang.org, with the checksum database relayed) · virtual |
-| Maven | Maven, Gradle | ✅ local (releases and timestamped snapshots) · remote (Maven Central) · virtual |
+| Go modules | `go` | ✅ local · remote · virtual |
+| Maven | Maven, Gradle | ✅ local · remote · virtual |
 | NuGet v2 (Chocolatey, PowerShell) | `choco`, PowerShellGet | 🗓️ later |
 | Gradle, Ivy, sbt | Gradle, Ivy, sbt | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |

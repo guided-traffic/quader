@@ -5,6 +5,19 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-13 · This session completes what is begun, no new registry
+
+The owner, during the session of 2026-12-13: "Wir fangen keine Registries an die zu "later" gehören. Diese Session ist für die
+vollständige Umsetzung der begonnenen Registries und allem was sonst noch offen oder liegen geblieben ist. Alle angefangenen Formate
+sollen vollständig umgesetzt werden. Alles was offen ist und nicht direkt einer neuen Registry zugeordnet werden kann aber im
+allgemeinen Scope ist, sollst du als Tasks planen und bearbeiten lassen."
+
+Read as: no format of FULL.md block D is begun (Hugging Face datasets and ModelScope included). Every format Quader serves is built
+whole, with what its spec, its plan and FULL.md leave open, Hugging Face's local and virtual classes (L3, which had waited for his
+word) and npm's and NuGet's rest of M6 included. Everything else that is open (open.md §2 and §3, the open parts of FULL.md's 🟡
+items) is planned as packages and built. Not read into it: the ⚪ topics nobody began (webhooks, configuration as code,
+replication, …) and the features he parked; they wait for his word.
+
 ## 2026-12-12 · Promotion is built with M8's copy and move
 
 Shown, when F4's rest was planned ([oci-plan.md](plans/oci-plan.md#questions-for-the-owner)): build promotion, the platform's copy of a
