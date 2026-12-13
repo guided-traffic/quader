@@ -20,16 +20,20 @@ tested, and not yet stable.
 
 ## ✨ Features
 
-- 📦 **Nine formats:** npm, NuGet, container images and Helm charts (OCI), Debian packages (APT), Ansible Galaxy, generic files, ClamAV signatures, Terraform and OpenTofu modules and providers, Hugging Face models.
+- 📦 **Fourteen formats:** npm, NuGet, PyPI, Maven and Gradle, Go modules, container images and Helm charts (OCI), Helm chart repositories, Debian packages (APT), Ansible Galaxy, Terraform and OpenTofu modules and providers, Hugging Face and Ollama models, generic files, ClamAV signatures.
 - 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
 - 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
 - 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
-- 🔐 **Your sign-in, your tokens:** OpenID Connect login, personal and service-account tokens, permission policies down to package names.
+- 🔐 **Your sign-in, your tokens:** OpenID Connect login, users and groups provisioned by SCIM from Entra ID or Okta, personal and service-account tokens, permission policies down to package names.
 - 🪪 **GitLab CI without secrets:** a job trades its ID token for a Quader token that lives for minutes.
-- 🛡️ **Vulnerability scanning:** Quader's own copy of the advisory data, findings with triage, blocked downloads, container images analysed.
+- 🛡️ **Vulnerability scanning:** Quader's own copy of the advisory data, findings with triage, blocked downloads, container images analysed, a runtime's end of life (.NET, Java, Kubernetes) named on every version that needs it.
 - 🦠 **Malware scanning:** ClamAV checks every stored artifact; an infected file is refused.
 - ✍️ **Signatures:** verified against your trust anchors and served the way each client expects; Quader can sign what it receives.
 - 🚦 **Download limits:** per user, group, token, CI project or address, with an overview of who downloads what.
+- 🌐 **Endpoints with exposure rules:** a further listener with its own hosts and credentials that serves only the packages, versions and paths its rules expose.
+- 🧹 **Cleanup rules and storage quotas:** old versions deleted by rule, once or on a schedule; what a project or repository stores bounded.
+- 🏗️ **Configuration as code:** every release publishes a Terraform provider, applied by a provisioning pipeline with its CI token instead of a person's.
+- 🧾 **Audit log:** who did what, filtered and exported, kept as long as you choose.
 - 🧳 **Import:** copy the packages of the npm registry, NuGet feed or Galaxy server you leave.
 - 🏰 **Bastion:** a read-only, internet-facing cache that serves your packages to partners and the public.
 - ⚙️ **Built for high availability:** API, package and worker roles scale apart; any replica answers any request; TLS on every connection.
@@ -48,17 +52,17 @@ Every registry Quader serves today and every one planned. Every format is also s
 | OCI: container images and Helm charts | Docker (with Buildx), Podman, Kubernetes, Helm | ✅ local · remote · virtual |
 | Debian and Ubuntu (APT) | `apt`, `apt-get` | ✅ local · remote · virtual |
 | Ansible Galaxy: collections and roles | `ansible-galaxy` | ✅ local · remote · virtual |
-| Generic files | `curl`, any HTTP client | ✅ local (remote, virtual planned) |
+| Generic files | `curl`, any HTTP client | ✅ local · remote · virtual |
 | ClamAV signatures | `freshclam` | ✅ local |
 | Terraform and OpenTofu: modules and providers | `terraform`, `tofu` | ✅ local · remote · virtual |
 | Hugging Face models | `hf`, transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | ✅ remote (local, virtual planned) |
 | Ollama models | `ollama` | ✅ local · remote (registry.ollama.ai, Hugging Face GGUF) · virtual, on a host bound to the repository |
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | ✅ in the OCI format: local · remote · virtual |
-| PyPI | pip, Twine, Poetry, uv | 🔜 next; built so far: local (the upload, the index in HTML and JSON, the yank) · remote (pypi.org) · virtual (merged pages, uploads to the deploy target) · the setup of pip and Twine, uv and Poetry |
-| Helm chart repositories (`index.yaml`) | Helm | 🔜 next; built so far: local (the upload of `helm cm-push` and `curl`, `/files/`, the archives), without the index Helm installs from |
-| Go modules | `go` | 🔜 next; built so far: local (the `PUT` of a module zip, `/files/`, the list, `@latest`, `.info`, `.mod` and `.zip`) |
-| Maven | Maven, Gradle | 🔜 next |
-| WebAssembly modules on OCI | `wasm-to-oci` | 🔜 next |
+| WebAssembly components and modules on OCI | `wkg` | ✅ in the OCI format: local · remote · virtual |
+| PyPI | pip, Twine, Poetry, uv | ✅ local · remote (pypi.org) · virtual, with the publishers' attestations (PEP 740) |
+| Helm chart repositories (`index.yaml`) | Helm, `helm cm-push` | ✅ local · remote · virtual |
+| Go modules | `go` | ✅ local · remote (proxy.golang.org, with the checksum database relayed) · virtual |
+| Maven | Maven, Gradle | ✅ local (releases and timestamped snapshots) · remote (Maven Central) · virtual |
 | NuGet v2 (Chocolatey, PowerShell) | `choco`, PowerShellGet | 🗓️ later |
 | Gradle, Ivy, sbt | Gradle, Ivy, sbt | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
