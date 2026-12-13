@@ -55,7 +55,8 @@ type rec struct {
 	Header http.Header // the request's headers as the Bastion sent them
 	Answer http.Header // the headers of the main installation's answer
 	Status int
-	Bytes  int64
+	Bytes  int64  // the answer's body bytes, final once Done
+	Done   bool   // the proxy has returned: Bytes holds all the answer sent
 	Kind   string // handshake, check, feed, downloads or forward
 	At     time.Time
 }
@@ -141,6 +142,7 @@ func newFront(t *testing.T, dir, target string) *front {
 		rw.once.Do(rw.record)
 		f.mu.Lock()
 		f.recs[rw.idx].Bytes = rw.n
+		f.recs[rw.idx].Done = true
 		f.mu.Unlock()
 	}))
 	f.srv.TLS = nil
@@ -202,6 +204,27 @@ func (f *front) Records() []rec {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]rec(nil), f.recs...)
+}
+
+// Finished returns the records of path once each is Done. The record is made when the status line goes out, and its Bytes are
+// final only after the proxy returned, which may be after the Bastion has answered its caller from the last byte it read.
+func (f *front) Finished(t *testing.T, path string) []rec {
+	t.Helper()
+	var out []rec
+	testWait(t, "the main installation's answers to "+path+" finished", func() bool {
+		out = out[:0]
+		for _, rc := range f.Records() {
+			if rc.Path != path {
+				continue
+			}
+			if !rc.Done {
+				return false
+			}
+			out = append(out, rc)
+		}
+		return true
+	})
+	return out
 }
 
 // Mark returns a position for Since.

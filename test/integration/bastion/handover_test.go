@@ -299,8 +299,8 @@ func TestR_BAS_070_ALargeFileIsReadFromTheObjectStore(t *testing.T) {
 		if a := answersOf(handed.path); len(a) != 1 || a[0].status != http.StatusOK || a[0].class != string(iface.ClassHandover) || a[0].length != "0" || a[0].handover == "" {
 			t.Fatalf("the main installation's answers: %+v", a)
 		}
-		for _, rc := range w.front.Records() {
-			if rc.Path == handed.path && (rc.Bytes != 0 || rc.Header.Get(iface.HeaderHandover) == "") {
+		for _, rc := range w.front.Finished(t, handed.path) {
+			if rc.Bytes != 0 || rc.Header.Get(iface.HeaderHandover) == "" {
 				t.Fatalf("the forward offered %q and the answer carried %d bytes", rc.Header.Get(iface.HeaderHandover), rc.Bytes)
 			}
 		}
@@ -371,12 +371,7 @@ func TestR_BAS_070_ALargeFileIsReadFromTheObjectStore(t *testing.T) {
 			t.Fatalf("%d, %d bytes\n%s", got.Status, len(got.Body), testenv.Tail(r.logs.String(), 20))
 		}
 		a := answersOf(continued.path)
-		var rng []rec
-		for _, rc := range w.front.Records() {
-			if rc.Path == continued.path {
-				rng = append(rng, rc)
-			}
-		}
+		rng := w.front.Finished(t, continued.path)
 		if len(a) != 2 || a[0].class != string(iface.ClassHandover) || a[1].status != http.StatusPartialContent || len(rng) != 2 {
 			t.Fatalf("the main installation's answers %+v", a)
 		}
@@ -618,8 +613,8 @@ func TestR_BAS_070_AnEncryptedFileIsReadFromTheObjectStoreWithItsDataKey(t *test
 		if !v.Encrypted || !v.DataKey.Present() || v.StoredSize != stored || v.Size != size || v.SHA256 != sealedA.sum || v.Connection != "default" {
 			t.Fatalf("the value %v", v)
 		}
-		for _, rc := range w.front.Records() {
-			if rc.Path == sealedA.path && rc.Bytes != 0 {
+		for _, rc := range w.front.Finished(t, sealedA.path) {
+			if rc.Bytes != 0 {
 				t.Fatalf("the main installation's answer to the handed forward carried %d bytes", rc.Bytes)
 			}
 		}
