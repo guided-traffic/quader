@@ -2,8 +2,8 @@
 
 // Package restoreversions tests the commands of steps 5 and 7 of the restore procedure (R-HA-025), `quader admin storage
 // restore-versions` and `quader admin maintenance pause-deletions` / `resume-deletions`, by running the binary against the
-// integration stack: an installation database, and the versioned blob bucket of the stack's SeaweedFS. The binary it builds runs
-// `quader admin secrets status` too (secrets_status_test.go), so that no other area builds it a second time.
+// integration stack: an installation database, and the versioned blob bucket of the stack's SeaweedFS. The binary runs `quader admin
+// secrets status` too (secrets_status_test.go).
 package restoreversions
 
 import (
@@ -26,24 +26,14 @@ import (
 
 var binary string
 
-// TestMain builds the binary once for the package's tests.
+// TestMain builds the binary once for the run (testenv.QuaderBinary).
 func TestMain(m *testing.M) {
-	os.Exit(func() int {
-		dir, err := os.MkdirTemp("", "quader-restoreversions-")
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-		defer func() { _ = os.RemoveAll(dir) }()
-		binary = filepath.Join(dir, "quader")
-		build := exec.Command("go", "build", "-o", binary, "github.com/guided-traffic/quader/cmd/quader")
-		build.Env = testenv.ChildEnv("CGO_ENABLED=0")
-		if out, err := build.CombinedOutput(); err != nil {
-			fmt.Fprintf(os.Stderr, "go build: %v\n%s", err, out)
-			return 1
-		}
-		return testenv.Main(m)
-	}())
+	var err error
+	if binary, err = testenv.BuildQuader(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Exit(testenv.Main(m))
 }
 
 // run runs `quader admin <args>` with the stack's configuration and returns the exit code and the two streams.

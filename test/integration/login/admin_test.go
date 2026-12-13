@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_AUTH_015_IdentityCommands runs the bootstrap commands of the identity
@@ -18,7 +19,7 @@ import (
 func TestR_AUTH_015_IdentityCommands(t *testing.T) {
 	e := newEnv(t)
 	e.start(2, e.defaultAuth())
-	bin := buildQuader(t)
+	bin := testenv.QuaderBinary(t)
 	cfgEnv := adminEnvFor(t, e)
 	conn := connect(t, e.cfg.Name)
 	count := func(query string, args ...any) int {

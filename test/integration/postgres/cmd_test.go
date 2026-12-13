@@ -16,17 +16,6 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// buildQuader compiles cmd/quader once per test into a temporary directory.
-func buildQuader(t *testing.T) string {
-	t.Helper()
-	bin := filepath.Join(t.TempDir(), "quader")
-	cmd := exec.Command("go", "build", "-o", bin, "github.com/guided-traffic/quader/cmd/quader")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-	return bin
-}
-
 func runQuader(t *testing.T, bin string, env []string, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -46,7 +35,7 @@ func runQuader(t *testing.T, bin string, env []string, args ...string) (code int
 
 func TestMigrateCommand(t *testing.T) {
 	st := getStack(t)
-	bin := buildQuader(t)
+	bin := testenv.QuaderBinary(t)
 	name, admin := st.newDatabase(t)
 	cfg := st.config(t, name)
 	cfgFile := filepath.Join(t.TempDir(), "quader.yaml")

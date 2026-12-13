@@ -16,7 +16,7 @@ import (
 // Q-AUTHZ-170).
 func TestR_AUTHZ_010_MigrateCommandAppliesTheDeclaredBindings(t *testing.T) {
 	st := getStack(t)
-	bin := buildQuader(t)
+	bin := testenv.QuaderBinary(t)
 	name, admin := st.newDatabase(t)
 	cfg := st.config(t, name)
 	env := []string{

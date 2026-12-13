@@ -50,7 +50,7 @@ It also runs [check-pins.sh](../../tools/sbom-generator/check-pins.sh), which ke
 | `integration-up`, `integration-down` | start and stop the integration stack, `INSTANCE=2..9` another instance beside instance 1, see [Instances and their ports](#instances-and-their-ports) |
 | `integration-run` | `ARGS='<packages and flags>'`: one `go test` run on whichever instance of the stack is free, under its lock ([run.sh](../../test/integration/run.sh), see [Integration stack](#integration-stack)) |
 | `lander-gate` | the lander's gate on the checkout: every check of a landing once, each to its end, a log each and a summary in `.out/lander/`; `IT='<integration packages>'` adds an integration run; the renders in English and German are the screens the change shows ([Which screens a landing renders](web-ui.md#which-screens-a-landing-renders)), or `GREP='<screens>'` ([hack/lander](../../hack/lander/README.md)) |
-| `test-integration` | `go test -tags integration ./test/integration/...` with the environment of the main checkout's `.dev/integration/env`, or of `.dev/integration-<n>/env` with `INSTANCE=<n>` (a worktree uses the stacks the main checkout started; the target takes no lock, so a builder runs it as `test/integration/locked.sh make test-integration`, which takes a free instance, see [Integration stack](#integration-stack)); the JSON stream goes to `.out/test-integration.json`, the profile, one line per block, to `.out/coverage/integration-<line>.out`; `SHARD=a\|b\|c\|d` runs one quarter of the packages (the four CI legs, by a rule on the area's name that places a new package without a list being edited, [Q-ARCH-565](../spec/architecture.md#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks); the suffix decides first: every `<format>local` in `a`, every `<format>remote` in `c`, every `<format>virtual` in `d`; then `a` the areas `coordination`, `mirror`, `npm`, `nuget` and `proxy`, `c` the areas `api`, `backup*`, `restore*`, `storage*`, `postgres`, `blob`, `valkey` and `bastion*`, `d` the security checks `ci`, `vuln*`, `malware*` and `sign*`, `b` everything else, every new platform area among them) and adds `-<shard>` to both names; `internal/tools/ciworkflows` checks that every package runs in exactly one shard of the workflow's matrix |
+| `test-integration` | `go test -tags integration ./test/integration/...` with the environment of the main checkout's `.dev/integration/env`, or of `.dev/integration-<n>/env` with `INSTANCE=<n>` (a worktree uses the stacks the main checkout started; the target takes no lock, so a builder runs it as `test/integration/locked.sh make test-integration`, which takes a free instance, see [Integration stack](#integration-stack)); the JSON stream goes to `.out/test-integration.json`, the profile, one line per block, to `.out/coverage/integration-<line>.out`; `SHARD=a\|b\|c\|d` runs one of the four CI legs' packages ([Integration shards](#integration-shards)) and adds `-<shard>` to both names; it first builds the test binaries and the quader binary the tests run (`integration-bin`) |
 | `test-performance` | the P-13 and P-14 latency tests of the integration tier, R-NPM-030's 100 runs of a publish read through a virtual repository on another replica (`TestR_NPM_030_APublishToTheTarget…`, skipped without the switch), the Debian delay bounds `TestR_DEB_010_DelayBound` (R-DEB-010, Q-DEB-59; its mode without Valkey is skipped without the switch) and `TestR_DEB_026_TheDelayOfAVirtualBuildOverALargeIndexStaysWithinItsBound` (70,000 paragraphs; skipped without the switch) and `TestR_EP_013_CeilingPerformance` of `internal/authz` and the wall-clock takeover bound of `TestFlightLockWait` (R-ARCH-033) of `internal/cluster` (skipped without the switch: per change the takeover is asserted on a manual clock, [valkey.md](valkey.md#flightlock)) and the decode time of the slowest accepted avatars (`TestR_API_055_TheWorstCaseInputsAreAccepted` and `TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline` of `internal/avatar`, Q-UI-173; both skip under `-race`, so only this target runs them) with `QUADER_PERF_GATE=1`, which enforces their p99 bounds (for the avatar tests only the least CPU time of seven decodes: the wall time of a decode on a shared runner is the runner's load, so it is logged and not judged) (with Valkey for the first; `test-integration` and `make test` log them only); the JSON stream goes to `.out/test-performance.json`. Run by the nightly workflow "HA and Performance (nightly)" ([releasing.md](releasing.md#ha-and-performance-nightly)) |
 | `silo-up`, `silo-down`, `s3-conformance` | Silo at `SILO_IMAGE`, served over TLS, and the conformance tests against it ([test/integration/silo.sh](../../test/integration/silo.sh)) |
 | `coverage-report` | merges `.out/coverage` into `coverage.txt`, `summary.md` and the badge `coverage.json` ([test/coverage/report.sh](../../test/coverage/report.sh)) |
@@ -846,6 +846,27 @@ process is reached through `QUADER_TEST_VALKEY_CONTAINERS`, the
 certificates from `QUADER_TEST_CERT_DIR`, and every address from the env file; the throwaway Valkey of the `valkey` area has a
 random name and port. So two instances take two runs at once.
 
+### Integration shards
+
+The job `integration` runs the packages in four shards, each on a stack of its own
+([Q-ARCH-1219](../spec/architecture.md#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci)).
+[shards.sh](../../test/integration/shards.sh) places them by the seconds each area took in CI, which
+[weights.txt](../../test/integration/weights.txt) holds: heaviest first, each into the shard with the fewest seconds so far; `c` starts
+with 60 s for the OCI conformance suite its job runs after the packages. An area the file does not name weighs its `default`, the
+median, so a new area lands without an edit.
+
+| Command | What it does |
+|---|---|
+| `make integration-shards` | the plan: a line per package, then each shard's seconds and packages |
+| `test/integration/weights.sh <runs> <report.json>... > test/integration/weights.txt` | the file again, from the shards' `test-integration-<shard>.json` of one or more green runs (`gh run download <run> -n test-integration-<shard>`); when a shard passes 35 minutes green |
+| `make integration-bin SHARD=<shard>` | the test binaries, stripped, and `quader` into `.out/integration-bin`; CI runs it while the stack starts |
+| `make integration-report SHARD=<shard>` | the packages that failed (with their tests), the one a cut stopped in (with its test), those never started |
+
+`make test-integration` runs the binaries `integration-bin` linked (`go test -o` with the same flags): with `-p 1` `go test` otherwise
+links each package again before it runs it, 5 to 11 s a package on a runner. The tests that run quader (`server`, `tls`, `overload`,
+`restoreversions`, `backup`, `login`, `postgres`, `identity`, `bastionreg`) take `testenv.QuaderBinary`, which `go build` keeps up to
+date in `.out/integration-bin/quader`: built once in the job, checked in 0.7 s by each area.
+
 ## The in-process harness
 
 A suite that exercises more than one component runs the production composition root, `app.New`, in the test
@@ -910,7 +931,7 @@ only the harness.
 
 [bastion](../../test/integration/bastion) is the harness with a TLS front of its own in front of the web replica and in-process Bastion replicas next to it (the role started from a
 configuration file, the volume or the bucket backend, with or without Valkey); [developer/bastion.md](bastion.md#the-integration-suite-r-bas-048) describes it. It runs in
-shard `c` of `make test-integration` (about 90 s).
+`make test-integration` (about 90 s).
 
 The OCI registry's suites use the harness as well: [oci](../../test/integration/oci) (the data port against PostgreSQL, the protocol
 criteria over `/v2/` on three replicas, the rows of the action map of R-AUTHZ-007 the kit's check 13 does not reach, the registry with Valkey stopped, and the conformance runner behind
@@ -919,24 +940,23 @@ sweep, the replay and the reinstate), [ociremote](../../test/integration/ociremo
 (against the counting stub registry [test/ocistub](../../test/ocistub) in the test process), [registry](../../test/integration/registry)
 (the walk through the endpoint's handler, the version check, the catalog, the bound host), [uploads](../../test/integration/uploads) (the
 upload sessions against PostgreSQL and S3 on three replicas), and the OCI files of [mirror](../../test/integration/mirror) (`oci_test.go`)
-and [identity](../../test/integration/identity) (`registrytoken_test.go`). `ocilocal` and `mirror` run in shard `a`, `ociremote` in shard `c`, `ocivirtual` in shard
-`d`, `oci`, `registry`, `uploads` and `identity` in shard `b`; `make oci-conformance` builds and runs the distribution conformance suite after `make test-integration` in shard `c`
+and [identity](../../test/integration/identity) (`registrytoken_test.go`). `make oci-conformance` builds and runs the distribution conformance
+suite after `make test-integration` in shard `c`
 ([oci.md](oci.md#the-protocol-tests-and-the-conformance-suite)).
 
 The Debian format's suites use the harness too: [deblocal](../../test/integration/deblocal) (upload, coordinates, deletion and replay, the index
 builder on the real publication port, three replicas, the time rules, the management API's rows of the action map of R-AUTHZ-007, the crafted inputs over HTTP, real `apt-get`
 clients in docker, and the delay bound that `make test-performance` enforces), [debkeys](../../test/integration/debkeys) (the signing keys and the
 reindex), [debremote](../../test/integration/debremote) (the remote class against the counting stub archive [test/debstub](../../test/debstub) in the test
-process) and [itempublish](../../test/integration/itempublish) (the publication port), in shards `a` (`deblocal`), `b` (`debkeys`,
-`itempublish`), `c` (`debremote`) and `d` (`debvirtual`), and the Debian files of
-[mirror](../../test/integration/mirror) (`deb_test.go`, shard `a`), [querybudget](../../test/integration/querybudget) (`deb_test.go`) and
+process) and [itempublish](../../test/integration/itempublish) (the publication port), and the Debian files of
+[mirror](../../test/integration/mirror) (`deb_test.go`), [querybudget](../../test/integration/querybudget) (`deb_test.go`) and
 [postgres](../../test/integration/postgres) (`deb_test.go`, `deb_reseal_test.go`) ([deb.md](deb.md#tests)).
 
 The signing identity's suite [signing](../../test/integration/signing) (signatures.md R-SIG-046 to R-SIG-048, R-SIG-055) starts a web replica
 and a worker per test with an announce period and a reload interval of a second: the identity of the files loaded at the worker's start,
 rotated and refused by writing new files and swapping a link as the kubelet swaps a volume, and the uploaded identity through the API with
-a CA of the test ([signatures.md](signatures.md#stage-2-quader-signs)). It runs in shard `d` by the rule of Q-ARCH-565; the replay of a
-withdrawn identity is in [backup](../../test/integration/backup) (`journal_signing_replay_test.go`, shard `c`).
+a CA of the test ([signatures.md](signatures.md#stage-2-quader-signs)); the replay of a withdrawn identity is in
+[backup](../../test/integration/backup) (`journal_signing_replay_test.go`).
 
 Three things a suite should know. A replica's start is a real start-up: a principal that is named like the local administrator
 account (`auth.break_glass.username`, default `admin`) is refused (the `files` and `api` stacks move the account

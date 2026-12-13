@@ -26,7 +26,7 @@ func TestR_BAK_012_SIGTERMEndsTheRunInterrupted(t *testing.T) {
 		in.mustUpload(in.repo, n, randomBlob(300<<10))
 	}
 	r := in.newRig(t)
-	cmd := exec.Command(quaderBinary(t), "backup", "create", "--no-prune")
+	cmd := exec.Command(testenv.QuaderBinary(t), "backup", "create", "--no-prune")
 	cmd.Env = in.processEnv(t, r, "QUADER_BACKUP_COPY_SERVER_SIDE=never", "QUADER_BACKUP_COPY_BYTES_PER_SECOND=64KiB")
 	var errb bytes.Buffer
 	cmd.Stderr = &errb

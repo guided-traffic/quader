@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,17 +15,6 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
-
-func buildQuader(t *testing.T) string {
-	t.Helper()
-	bin := filepath.Join(t.TempDir(), "quader")
-	cmd := exec.Command("go", "build", "-o", bin, "github.com/guided-traffic/quader/cmd/quader")
-	cmd.Env = testenv.ChildEnv("CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-	return bin
-}
 
 // adminEnv is the environment of a quader admin command against the test's database: the pod's configuration,
 // here as variables.
@@ -62,7 +50,7 @@ func runQuader(t *testing.T, bin string, env []string, args ...string) (code int
 func TestR_BAS_004_AdminCommands(t *testing.T) {
 	e := newEnv(t)
 	r, c := e.newCast("web-1", replicaOpts{})
-	bin := buildQuader(t)
+	bin := testenv.QuaderBinary(t)
 	cfgEnv := e.adminEnv(t)
 	// The replica keeps the audit partitions of a running installation; the command's own writer finds them.
 	_ = r

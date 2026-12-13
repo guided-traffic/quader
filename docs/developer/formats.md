@@ -951,8 +951,8 @@ and writes its row there.
    ([clients_test.go](../../internal/formats/all/clients_test.go)), which fails for a registered format it does not list; the subtest
    "the formats list names the clients" of `TestR_API_053_TheGuideThroughTheStack` ([guide_test.go](../../test/integration/packages/guide_test.go))
    reads them from the registry, so run the integration area `packages` once.
-   Its integration areas are `test/integration/<id>local`, `<id>remote` and `<id>virtual`: the Makefile's rule puts them in shards a, c and
-   d without a list being edited ([Q-ARCH-565](../spec/architecture.md#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks)).
+   Its integration areas are `test/integration/<id>local`, `<id>remote` and `<id>virtual`: each lands in a shard by its weight, the median
+   until the next `weights.sh` measures it, without a list being edited ([build-and-test.md](build-and-test.md#integration-shards)).
    **Held:** kit check 8, `TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages`, `TestR_API_053_EveryFormatNamesItsClients`,
    `TestAFormatsIntegrationAreasCarryTheSuffixes` (an area named after the format without the suffix),
    `TestR_ARCH_010_EveryFormatRunsTheKitAndItsFuzzTarget` (no test of the package calls `formattest.Run` or `formattest.FuzzMatch`).

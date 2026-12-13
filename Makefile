@@ -633,73 +633,85 @@ integration-run: ## go test -count=1 -p 1 -tags integration -timeout 30m ARGS on
 lander-gate: ## The lander's gate on this checkout: every check once, a log each in .out/lander (IT=<integration packages>; the renders the change shows, or GREP=<screens to render in English and German>; STOP=1 at the first failure; hack/lander/README.md)
 	IT="$(IT)" GREP="$(GREP)" STOP="$(STOP)" hack/lander/gate.sh
 
-# SHARD=a|b|c|d splits the packages over the four CI jobs, each with its own stack, by a rule on the area's name that places a new
-# package without anyone editing it (Q-ARCH-544, Q-ARCH-565). A format's areas are <format>local, <format>remote and
-# <format>virtual (as Ansible's, Debian's and OCI's), and the suffix decides first: every area that ends in local goes to a, in
-# remote to c, in virtual to d (the platform area virtual among them), so a new format spreads over three shards instead of filling
-# one. The other areas by name: a takes coordination, mirror, proxy and the single packages of npm and NuGet; c the area api and the
-# stores and their recovery (backup*, restore*, storage*, postgres, blob, valkey); d the security checks (ci, the exchange of CI
-# tokens, and vuln*, malware*, sign*) and the Bastion's areas (bastion*, Q-ARCH-1198); b every other area, every new platform area
-# among them. From the package times of Test and Release 48988237580 (docs/developer/test-cost.md, section 37) the packages take
-# about 23, 29, 25 and 29 minutes (a, b, c, d; c runs the OCI conformance suite as well), the jobs about 8 to 10 minutes more;
-# with the Bastion's areas in c, c ran 41 green and was stopped by its limit of 45 under the load of four runs at once. internal/tools/ciworkflows
-# checks that every package runs in exactly one shard of the workflow's matrix. Unset runs all.
+# SHARD=a|b|c|d splits the packages over the four CI jobs, each with its own stack (Q-ARCH-1219): test/integration/shards.sh places
+# every package by the seconds its area took in CI, which test/integration/weights.txt holds (written by test/integration/weights.sh
+# from the shards' reports), heaviest first into the shard that holds the fewest seconds so far. An area the file does not name yet
+# weighs the file's default, the median of the areas, so a new area lands in a shard without anyone editing a list; the next refresh
+# of the file weighs it. c starts with 60 s for the OCI conformance suite its job runs after the packages. `make integration-shards`
+# prints the plan with each shard's seconds; internal/tools/ciworkflows checks that every package runs in exactly one shard of the
+# workflow's matrix. Unset runs all.
 # The list is read when a recipe needs it, once (the eval replaces the variable by its value): a `make` of any other target runs
 # no `go list`, which in a job without the module cache downloaded every module of the graph (the gating jobs image,
-# container-scan, malware-scan and release-tooling did, seen by the builder of W6 on 2026-11-23). The shards are recursive for the
-# same reason.
+# container-scan, malware-scan and release-tooling did, seen by the builder of W6 on 2026-11-23).
+INTEGRATION_SHARDS := a b c+60 d
+INTEGRATION_SHARD_NAMES := $(foreach s,$(INTEGRATION_SHARDS),$(firstword $(subst +, ,$(s))))
 INTEGRATION_ALL = $(eval INTEGRATION_ALL := $(shell go list -tags integration ./test/integration/...))$(INTEGRATION_ALL)
-INTEGRATION_DIR := $(MODULE)/test/integration/
-INTEGRATION_PLATFORM = $(filter-out $(addprefix $(INTEGRATION_DIR),%local %remote %virtual),$(INTEGRATION_ALL))
-INTEGRATION_SHARD_A = $(filter $(INTEGRATION_DIR)%local,$(INTEGRATION_ALL)) \
-  $(filter $(addprefix $(INTEGRATION_DIR),coordination mirror npm nuget proxy),$(INTEGRATION_PLATFORM))
-INTEGRATION_SHARD_C = $(filter $(INTEGRATION_DIR)%remote,$(INTEGRATION_ALL)) \
-  $(filter-out $(INTEGRATION_SHARD_A),$(filter $(addprefix $(INTEGRATION_DIR),api backup% restore% storage% postgres blob valkey),$(INTEGRATION_PLATFORM)))
-INTEGRATION_SHARD_D = $(filter $(INTEGRATION_DIR)%virtual,$(INTEGRATION_ALL)) \
-  $(filter-out $(INTEGRATION_SHARD_A) $(INTEGRATION_SHARD_C),$(filter $(addprefix $(INTEGRATION_DIR),ci vuln% malware% sign% bastion%),$(INTEGRATION_PLATFORM)))
-INTEGRATION_SHARD_B = $(filter-out $(INTEGRATION_SHARD_A) $(INTEGRATION_SHARD_C) $(INTEGRATION_SHARD_D),$(INTEGRATION_ALL))
+INTEGRATION_PLAN = $(eval INTEGRATION_PLAN := $(shell printf '%s\n' $(INTEGRATION_ALL) | test/integration/shards.sh test/integration/weights.txt $(INTEGRATION_SHARDS) | tr ' ' ':'))$(INTEGRATION_PLAN)
+INTEGRATION_SHARD_PKGS = $(patsubst $(1):%,%,$(filter $(1):%,$(INTEGRATION_PLAN)))
 # The time one integration package may take. The default of 10 minutes is the sum of the area `backup` alone: about 235 tests that run one
 # after the other in one process (8 minutes on an idle host, none of them longer than 45 s and none waiting on a fixed sleep a load could
 # stretch), and coverage instrumentation and a loaded host add to it. A package that hangs is still ended, by this bound.
 INTEGRATION_TIMEOUT ?= 30m
+# How the test binaries are built, the same for the build before the run and for the run (go test -o), so that the run takes the
+# binaries the build linked and links none of them again: with -p 1 a link of the next package's binary stood between every two
+# packages, 5 to 11 s on a runner. Stripped, as go test strips a binary it only runs: the symbol table and DWARF take a third of
+# a binary's 174 MB and most of its link time; a panic's trace reads the function table, which stays.
+INTEGRATION_BUILD := -tags integration -covermode=atomic -coverpkg=./... -ldflags='-s -w'
 
 ifeq ($(SHARD),)
 INTEGRATION_PKGS = ./test/integration/...
-else ifeq ($(SHARD),a)
-INTEGRATION_PKGS = $(INTEGRATION_SHARD_A)
-else ifeq ($(SHARD),c)
-INTEGRATION_PKGS = $(INTEGRATION_SHARD_C)
-else ifeq ($(SHARD),b)
-INTEGRATION_PKGS = $(INTEGRATION_SHARD_B)
-else ifeq ($(SHARD),d)
-INTEGRATION_PKGS = $(INTEGRATION_SHARD_D)
+else ifneq ($(filter $(SHARD),$(INTEGRATION_SHARD_NAMES)),)
+INTEGRATION_PKGS = $(call INTEGRATION_SHARD_PKGS,$(SHARD))
 else ifneq ($(findstring /,$(SHARD)),)
 # SHARD=i/n is a part of the screens of make ui-renders: a recipe that reads the packages with it stops there.
-INTEGRATION_PKGS = $(error SHARD=$(SHARD) is a part of the screens of make ui-renders; the integration packages take a, b, c or d)
+INTEGRATION_PKGS = $(error SHARD=$(SHARD) is a part of the screens of make ui-renders; the integration packages take $(INTEGRATION_SHARD_NAMES))
 else
-$(error SHARD must be a, b, c, d, a part i/n of make ui-renders, or unset, not $(SHARD))
+$(error SHARD must be one of $(INTEGRATION_SHARD_NAMES), a part i/n of make ui-renders, or unset, not $(SHARD))
 endif
+
+.PHONY: integration-shards
+integration-shards: ## Print which shard of the integration job runs which package, and each shard's seconds by test/integration/weights.txt (Q-ARCH-1219)
+	@printf '%s\n' $(INTEGRATION_ALL) | test/integration/shards.sh test/integration/weights.txt $(INTEGRATION_SHARDS)
+	@printf '%s\n' $(INTEGRATION_ALL) | test/integration/shards.sh -s test/integration/weights.txt $(INTEGRATION_SHARDS)
+
+# The test binaries of the run (SHARD as for test-integration) into .out/integration-bin, and beside them the quader binary the tests
+# that run it take (testenv.QuaderBinary, built as the release builds it): one compile without coverage and one link for the whole
+# run, in parallel with the test binaries' build, where nine areas linked a copy of their own inside a test or their TestMain.
+# test-integration runs it first; the job integration runs it while the stack starts.
+.PHONY: integration-bin
+integration-bin: ## Build the integration test binaries of SHARD and the quader binary the tests run into .out/integration-bin (test-integration runs it first)
+	@test -n "$(strip $(INTEGRATION_PKGS))" || { echo "shard $(SHARD) has no packages: test/integration/shards.sh placed none"; exit 1; }
+	@mkdir -p .out/integration-bin
+	@CGO_ENABLED=0 go build -o .out/integration-bin/quader ./cmd/quader & quader=$$!; \
+	  go test -c -o .out/integration-bin/ $(INTEGRATION_BUILD) $(INTEGRATION_PKGS) >/dev/null; status=$$?; \
+	  wait $$quader && exit $$status
+	$(if $(filter ./test/integration/... %/tfprovider,$(INTEGRATION_PKGS)),@$(MAKE) --no-print-directory terraform)
 
 # The coverage profile of the line is named by the Valkey line it ran against (and the shard), so the
 # profiles of the matrix merge into one report; covermerge leaves one line per block in it. Each test binary writes its coverage
 # data into one directory in Go's binary form and no text profile (test/coverage/exec.sh -pods), which covermerge -pods turns into
-# the profile's blocks once; go test's own profile holds the packages without tests. -p 1 serialises the
-# build too, so the test binaries are compiled in parallel first and the run takes them from the build cache.
+# the profile's blocks once; go test's own profile holds the packages without tests. -p 1 runs one package at a time; the binaries
+# are linked in parallel first (integration-bin).
 .PHONY: test-integration
-test-integration: ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>].json and .out/coverage/integration-<line>[-<shard>].out
+test-integration: integration-bin ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>].json and .out/coverage/integration-<line>[-<shard>].out
 	@test -f $(INTEGRATION_ENV) || { echo "$(INTEGRATION_ENV) is missing: run 'make integration-up INSTANCE=$(INSTANCE)' first"; exit 1; }
 	@mkdir -p .out $(COVERAGE_DIR)
-	go test -c -o .out/integration-bin/ -tags integration -covermode=atomic -coverpkg=./... $(INTEGRATION_PKGS) >/dev/null
 	@set -o pipefail; set -a; . $(INTEGRATION_ENV); set +a; \
 	  profile=$(COVERAGE_DIR)/integration-$${QUADER_TEST_VALKEY_LINE:-9.1}$(if $(SHARD),-$(SHARD)).out; \
 	  pods=$(CURDIR)/$(COVERAGE_DIR)/pods-integration$(if $(SHARD),-$(SHARD)); rm -rf $$pods; mkdir -p $$pods; \
-	  go test -count=1 -p 1 -timeout $(INTEGRATION_TIMEOUT) -tags integration -covermode=atomic -coverpkg=./... \
+	  go test -count=1 -p 1 -o .out/integration-bin/ $(INTEGRATION_BUILD) -timeout $(INTEGRATION_TIMEOUT) \
 	    -exec "$(CURDIR)/test/coverage/exec.sh -pods $$pods" -coverprofile=$$profile -json $(INTEGRATION_PKGS) \
 	    | tee .out/test-integration$(if $(SHARD),-$(SHARD)).json | $(TESTLOG); \
 	  status=$$?; if [ -s $$profile ]; then $(COVERMERGE) -o $$profile -pods $$pods $$profile || exit 1; fi; rm -rf $$pods; exit $$status
 
-# The acceptance tests of the Terraform provider with OpenTofu instead of Terraform (R-TFP-001): the area tfprovider runs in shard b
-# with the pinned Terraform, and the nightly runs it once more with the pinned OpenTofu.
+# What a run left red or unfinished (test/integration/report.sh): its failed packages and tests, the package it was in when it was
+# stopped, the packages it never started. The job integration runs it after the tests also when its limit stopped them.
+.PHONY: integration-report
+integration-report: ## Name the packages of the last test-integration [SHARD] that failed, were stopped or never started, from .out/test-integration[-<shard>].json
+	@test/integration/report.sh .out/test-integration$(if $(SHARD),-$(SHARD)).json $(if $(SHARD),$(INTEGRATION_PKGS),$(INTEGRATION_ALL))
+
+# The acceptance tests of the Terraform provider with OpenTofu instead of Terraform (R-TFP-001): the area tfprovider runs in the
+# integration job with the pinned Terraform, and the nightly runs it once more with the pinned OpenTofu.
 .PHONY: test-tfprovider-tofu
 test-tfprovider-tofu: $(TOFU_BIN) ## The area tfprovider with OpenTofu at its pin against the running stack (make integration-up; the nightly runs it); .out/test-tfprovider-tofu.json
 	@test -f $(INTEGRATION_ENV) || { echo "$(INTEGRATION_ENV) is missing: run 'make integration-up' first"; exit 1; }

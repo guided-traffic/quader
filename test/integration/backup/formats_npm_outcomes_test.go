@@ -287,8 +287,8 @@ func TestR_NPM_047_AdminNPMReinstateCommand(t *testing.T) {
 	}
 	_ = integrity
 
-	// The package's one build of the binary (quaderBinary), which the restore and create commands' tests run as well.
-	bin := quaderBinary(t)
+	// The run's one build of the binary (testenv.QuaderBinary), which the restore and create commands' tests run as well.
+	bin := testenv.QuaderBinary(t)
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command(bin, append([]string{"admin", "npm", "reinstate"}, args...)...)
 		cmd.Env = testenv.ChildEnv(append(e.st.Environ(), "QUADER_POD_NAME=admin-cli-test")...)

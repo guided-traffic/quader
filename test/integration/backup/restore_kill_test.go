@@ -5,49 +5,16 @@ package backup
 import (
 	"bytes"
 	"context"
-	"errors"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
-
-var (
-	binOnce sync.Once
-	binPath string
-	binErr  error
-)
-
-// quaderBinary builds cmd/quader once into .out of the repository.
-func quaderBinary(t *testing.T) string {
-	t.Helper()
-	binOnce.Do(func() {
-		_, file, _, _ := runtime.Caller(0)
-		root := filepath.Join(filepath.Dir(file), "..", "..", "..")
-		dir := filepath.Join(root, ".out", "restore-it")
-		if binErr = os.MkdirAll(dir, 0o755); binErr != nil {
-			return
-		}
-		binPath = filepath.Join(dir, "quader")
-		cmd := exec.Command("go", "build", "-o", binPath, "./cmd/quader")
-		cmd.Dir = root
-		if out, err := cmd.CombinedOutput(); err != nil {
-			binErr = errors.New(string(out))
-		}
-	})
-	if binErr != nil {
-		t.Fatalf("build quader: %v", binErr)
-	}
-	return binPath
-}
 
 // proc is a running quader process.
 type proc struct {
@@ -61,7 +28,7 @@ type proc struct {
 func (d *destination) startQuader(t *testing.T, pod string, args ...string) *proc {
 	t.Helper()
 	p := &proc{done: make(chan struct{})}
-	p.cmd = exec.Command(quaderBinary(t), append([]string{"backup"}, args...)...)
+	p.cmd = exec.Command(testenv.QuaderBinary(t), append([]string{"backup"}, args...)...)
 	p.cmd.Env = append(append([]string{}, d.environ...), "QUADER_POD_NAME="+pod)
 	p.cmd.Stdout, p.cmd.Stderr = &p.stdout, &p.stderr
 	if err := p.cmd.Start(); err != nil {

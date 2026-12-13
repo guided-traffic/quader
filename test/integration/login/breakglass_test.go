@@ -108,7 +108,7 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 		}
 	})
 
-	bin := buildQuader(t)
+	bin := testenv.QuaderBinary(t)
 	cfgEnv := adminEnvFor(t, e)
 
 	t.Run("R-AUTH-015 quader admin break-glass status shows the lock and the live sessions", func(t *testing.T) {
@@ -366,18 +366,6 @@ func TestR_AUTH_014_DisabledAccount(t *testing.T) {
 			t.Fatalf("%d %s", resp.StatusCode, body)
 		}
 	})
-}
-
-// buildQuader builds the binary once per test that needs it.
-func buildQuader(t *testing.T) string {
-	t.Helper()
-	bin := filepath.Join(t.TempDir(), "quader")
-	cmd := exec.Command("go", "build", "-o", bin, "github.com/guided-traffic/quader/cmd/quader")
-	cmd.Env = testenv.ChildEnv("CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-	return bin
 }
 
 // adminEnvFor is the environment of a quader admin command against the test's

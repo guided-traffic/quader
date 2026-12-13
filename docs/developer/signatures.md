@@ -561,7 +561,7 @@ Q-SIG-191, those of the second half of the screens Q-SIG-233 to Q-SIG-239.
 | Integration | area `signing` ([signing_test.go](../../test/integration/signing/signing_test.go)): the files loaded, rotated and refused without a restart; the key request, the CA's certificate, a mismatch, an import, the switch, retire and remove, the permissions, the public material, no key material in an answer, an event or a log | 11.6 s for the package (5.8 s and 4.4 s, the rest the stack), shard `d` | certificates of a kilobyte |
 | Integration | area `backup`: the replay of a removal and a retirement into a restored database | 0.7 s, shard `c` | rows |
 
-No end-to-end leg. The integration area `signing` runs in shard `d`, with the other security checks, by the rule of Q-ARCH-565.
+No end-to-end leg. The integration area `signing` runs in the shard its weight gives it (`make integration-shards`).
 
 ### Package 2 of stage 2 (built)
 

@@ -13408,7 +13408,7 @@ the whole run.
 
 ### Q-ARCH-544 · The integration shards are cut by a rule that spreads a format's areas over all three
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks): four shards; the rule on the area's name stays, the suffix decides first.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks): four shards; the rule on the area's name stays, the suffix decides first. Superseded by [Q-ARCH-1219](#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci): the areas' measured seconds place them.
 
 Context: in Test and Release 44693590111 shard b ran 40.9 of its 45 minutes, a 34.8 and c 37.6 ([test-cost.md](../developer/test-cost.md#32-integration-shards-run-2-job-ids-package-level-the-1645-top-level-tests-are-in-dataintegration_tests_run2csv)),
 every new package landed in b, and an average format adds 6.0 minutes. A model from the package times (each job: about 205 s of stack and
@@ -13667,7 +13667,8 @@ development agent would revisit this together with Q-ARCH-562's condition, when 
 
 ### Q-ARCH-565 · The integration tests run in four shards, the fourth takes the virtual areas and the security checks
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by
+[Q-ARCH-1219](#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci): four shards still, placed by the areas' measured seconds instead of their names.
 
 Context: in Test and Release 44948103795 (2026-11-21, the day's last whole run) the shards of [Q-ARCH-544](#q-arch-544--the-integration-shards-are-cut-by-a-rule-that-spreads-a-formats-areas-over-all-three)
 ran 38.2, 43.4 and 42.1 of their 45 minutes (a, b, c; [test-cost.md](../developer/test-cost.md#8-integration-shards-on-2026-11-21-run-44948103795)).
@@ -15424,7 +15425,8 @@ package's new path, with HELM-P2).
 
 ### Q-ARCH-1198 · The Bastion's integration areas run in shard d
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded by
+[Q-ARCH-1219](#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci): no area is placed by its name.
 
 Context: shard c of [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks)
 was stopped by its limit of 45 minutes in Test and Release 49001166612 and 49010042355 (2026-12-12, four runs of main at once on two
@@ -15467,6 +15469,42 @@ Context: the format `oci` shows a chart's images and provenance as the format `h
 
 **Choice:** (a). **Applied in the spec:** [formats/oci.md](formats/oci.md) R-OCI-060; [formats/helm.md](formats/helm.md) R-HELM-022 and
 R-HELM-023 keep their behaviour, their readers' path moves.
+
+### Q-ARCH-1219 · The integration shards are cut by the seconds their areas took in CI
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+Supersedes the rules on the areas' names of [Q-ARCH-544](#q-arch-544--the-integration-shards-are-cut-by-a-rule-that-spreads-a-formats-areas-over-all-three),
+[Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks) and
+[Q-ARCH-1198](#q-arch-1198--the-bastions-integration-areas-run-in-shard-d).
+
+Context: shard d ran 41.4 of its 45 minutes green in Test and Release 49034072626 (a 31.7, b 40.0, c 34.2) and was stopped by its limit
+in 49027831456 (its test binaries took 466 s to build) and in 49045599019, where the cut showed a red area only as "cancelled"
+([test-cost.md](../developer/test-cost.md#41-the-integration-shards-cut-by-their-areas-seconds-2026-12-13) [V]). The rule on the names
+put 2109 s of packages into d and 1423 s into a, and every format and platform area still to come lands by its name, whatever it weighs.
+The jobs also paid twice for work done once: with `-p 1` `go test` linked each package's binary again before it ran it, 48 to 206 s of
+pauses a shard, and nine areas each linked a `cmd/quader` of their own in a test or their `TestMain`, the first in a shard compiling the module (44 to 76 s).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The areas' measured seconds (chosen) | `test/integration/weights.txt` holds each area's mean seconds from the shards' reports; `shards.sh` places the heaviest first into the shard with the fewest seconds; an unnamed area weighs the median | The shards within seconds of each other by the file (1683 to 1684 s); a new area needs no edit | An area's shard moves when the file is written again; the file ages until someone runs `weights.sh` |
+| (b) Another move of names, as Q-ARCH-1198 did | No file | Nothing new | The third move in three weeks; the next heavy area undoes it |
+| (c) A fifth shard | `e` in the matrix | Room | 3 to 7 runner minutes a push for a fifth job's setup, stack and build (3.1 to 7.2 a shard in 49034072626), while the four stay as uneven as the names make them |
+| (d) The limit raised | No move | — | Hides the growth the mark is there to show |
+
+**Choice:** (a), with the work done twice taken out: the run takes the binaries the build linked (`go test -o` with the build's flags,
+stripped, which `go test` does to a binary it only runs), the build runs while the stack starts, and the tests that run quader share one
+binary built beside the test binaries (`testenv.QuaderBinary`). Derived from the fixed parts of run 49034072626, each shard takes about
+30 to 34 minutes on a quiet run, d 11 minutes under its limit [I]. A job that hits its limit names the package and test it stopped in,
+the packages red before it and those it never started (`test/integration/report.sh`, in the log, the annotations and the summary).
+`weights.sh` writes the file again from the reports when a shard passes 35 minutes green; when one still does after that, the
+matrix gets a fifth shard (`INTEGRATION_SHARDS`).
+
+**Applied:** [Makefile](../../Makefile) (`INTEGRATION_SHARDS`, `integration-shards`, `integration-bin`, `integration-report`);
+[shards.sh](../../test/integration/shards.sh), [weights.sh](../../test/integration/weights.sh),
+[weights.txt](../../test/integration/weights.txt), [report.sh](../../test/integration/report.sh),
+[quaderbinary.go](../../test/integration/testenv/quaderbinary.go); the job `integration` of
+[release.yml](../../.github/workflows/release.yml); [integrationplan_test.go](../../internal/tools/ciworkflows/integrationplan_test.go);
+[build-and-test.md](../developer/build-and-test.md#integration-shards), [releasing.md](../developer/releasing.md#ci).
 
 ## What this does not cover
 

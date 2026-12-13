@@ -10,14 +10,12 @@ package server
 import (
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"testing"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// binary is the quader executable built once for the package.
+// binary is the quader executable of the tree under test, built once for the run (testenv.QuaderBinary).
 var binary string
 
 func TestMain(m *testing.M) {
@@ -26,19 +24,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "integration environment: %v\n", err)
 		os.Exit(1)
 	}
-	dir, err := os.MkdirTemp("", "quader-it-server-")
-	if err != nil {
+	var err error
+	if binary, err = testenv.BuildQuader(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	binary = filepath.Join(dir, "quader")
-	cmd := exec.Command("go", "build", "-o", binary, "github.com/guided-traffic/quader/cmd/quader")
-	cmd.Env = testenv.ChildEnv("CGO_ENABLED=0")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "go build: %v\n%s", err, out)
-		os.Exit(1)
-	}
-	code := m.Run()
-	_ = os.RemoveAll(dir)
-	os.Exit(code)
+	os.Exit(m.Run())
 }

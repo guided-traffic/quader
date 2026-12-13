@@ -50,7 +50,7 @@ func (in *install) processEnv(t *testing.T, r *rig, extra ...string) []string {
 // runQuader runs `quader backup create` to its end and returns the exit code, standard output and standard error.
 func runQuader(t *testing.T, env []string, args ...string) (int, string, string) {
 	t.Helper()
-	cmd := exec.Command(quaderBinary(t), append([]string{"backup", "create"}, args...)...)
+	cmd := exec.Command(testenv.QuaderBinary(t), append([]string{"backup", "create"}, args...)...)
 	cmd.Env = env
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
@@ -129,7 +129,7 @@ func TestR_BAK_010_AKilledRunIsTakenOverAfterItsLease(t *testing.T) {
 	r.cfg.FinalizeTimeout = time.Second
 	slow := in.processEnv(t, r, "QUADER_BACKUP_COPY_SERVER_SIDE=never", "QUADER_BACKUP_COPY_BYTES_PER_SECOND=64KiB", "QUADER_JOB_NAME=quader-backup-job-a")
 
-	cmd := exec.Command(quaderBinary(t), "backup", "create", "--no-prune")
+	cmd := exec.Command(testenv.QuaderBinary(t), "backup", "create", "--no-prune")
 	cmd.Env = slow
 	var errb bytes.Buffer
 	cmd.Stderr = &errb

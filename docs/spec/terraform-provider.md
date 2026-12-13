@@ -100,7 +100,7 @@ Built (TFP-3, 2026-12-10): [cmd/terraform-provider-quader](../../cmd/terraform-p
 loopback address only (Q-TFP-17); `TestR_TFP_001_TheServerDoesNotLinkTheProvider`
 ([tfprovider.go](../../internal/archtest/tfprovider.go)) holds both directions. Terraform and OpenTofu at their pins
 (`TERRAFORM_VERSION`, `TOFU_VERSION` of `tools/versions.env`, `make terraform`, `make tofu`) run the area `tfprovider`: Terraform in
-shard b of Test and Release, OpenTofu in the nightly (`make test-tfprovider-tofu`).
+the integration job of Test and Release, OpenTofu in the nightly (`make test-tfprovider-tofu`).
 
 - The provider is the binary `terraform-provider-quader`, type `quader`, built from `cmd/terraform-provider-quader` of this
   repository's Go module with the terraform-plugin-framework on protocol 6

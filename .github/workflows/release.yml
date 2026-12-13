@@ -1339,8 +1339,9 @@ jobs:
 
   integration:
     # Valkey 9.1 only: quader is in development and guarantees no older line (owner, 2026-10-29). The packages run in four
-    # shards with a stack each (make test-integration SHARD=a|b|c|d, the rule in the Makefile, Q-ARCH-544, Q-ARCH-565). A shard
-    # that is stopped by its limit or passes 43.5 minutes is cut again by that rule; the limit is not raised.
+    # shards with a stack each (make test-integration SHARD=a|b|c|d), placed by their areas' seconds in CI
+    # (test/integration/weights.txt, Q-ARCH-1219). When a shard passes 35 minutes green the weights are read again
+    # (test/integration/weights.sh); when one still does, the matrix gets a fifth shard. The limit is not raised.
     name: integration (shard ${{ matrix.shard }})
     runs-on: self-hosted
     timeout-minutes: 45
@@ -1367,8 +1368,9 @@ jobs:
       - name: Install build tools
         uses: ./.github/actions/build-tools
         with:
-          # Terraform's release archive is a zip (make terraform).
-          commands: ${{ matrix.shard == 'b' && 'unzip' || '' }}
+          # Terraform's release archive is a zip (make terraform, which make integration-bin runs for the shard that holds the
+          # area tfprovider).
+          commands: unzip
 
       - name: Install the Docker Compose plugin (the integration stack)
         run: |
@@ -1382,18 +1384,32 @@ jobs:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
-      - name: make integration-up
-        run: make integration-up
-
-      # The acceptance tests of the Terraform provider (the area tfprovider, which the Makefile's rule places in shard b) run the
-      # pinned Terraform CLI (R-TFP-001).
-      - name: Fetch the pinned Terraform
-        if: matrix.shard == 'b'
-        timeout-minutes: 5
-        run: make terraform
+      # The stack starts while the shard's test binaries build: the one waits on images and containers, the other on the CPUs.
+      # make integration-bin also fetches the pinned Terraform when the shard holds the area tfprovider (R-TFP-001).
+      - name: make integration-up, with make integration-bin beside it
+        run: |
+          mkdir -p .out
+          make integration-bin SHARD=${{ matrix.shard }} >.out/integration-bin.log 2>&1 &
+          bins=$!
+          up=0
+          make integration-up || up=$?
+          built=0
+          wait "$bins" || built=$?
+          cat .out/integration-bin.log
+          echo "make integration-up: exit $up; make integration-bin: exit $built"
+          [ "$up" -eq 0 ] && [ "$built" -eq 0 ]
 
       - name: make test-integration SHARD=${{ matrix.shard }}
         run: make test-integration SHARD=${{ matrix.shard }}
+
+      # A shard its limit stops shows only "cancelled": the packages it left red, the one it was in and those it never started
+      # are named here, in the job's annotations and summary.
+      - name: Name the packages that failed, were stopped or never started
+        if: always()
+        run: |
+          make -s integration-report SHARD=${{ matrix.shard }} >.out/integration-report.txt || true
+          cat .out/integration-report.txt
+          grep -v '^::' .out/integration-report.txt >>"$GITHUB_STEP_SUMMARY" || true
 
       # The OCI distribution conformance suite (R-OCI-035) on the stack of shard c: built from the pinned tag by the job's Go, run
       # against one replica through a local and a virtual repository.

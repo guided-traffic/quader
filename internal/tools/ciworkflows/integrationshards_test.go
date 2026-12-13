@@ -156,9 +156,9 @@ func TestEveryIntegrationPackageRunsInExactlyOneShard(t *testing.T) {
 	}
 }
 
-// A format's integration areas carry the suffix that places them (Q-ARCH-565): <format>local in a, <format>remote in c,
-// <format>virtual in d. An area named after a format without one lands in b, the shard every platform area joins, and the format's
-// areas no longer spread. The single areas of npm, NuGet and OCI and Debian's debkeys are older than the rule.
+// A format's integration areas carry the suffix of their class (<format>local, <format>remote, <format>virtual): three areas that the
+// shard plan (Q-ARCH-1219) weighs and places on their own, where one area for all of a format's classes is one heavy package that no
+// shard can take without becoming the longest. The single areas of npm, NuGet and OCI and Debian's debkeys are older than the rule.
 func TestAFormatsIntegrationAreasCarryTheSuffixes(t *testing.T) {
 	t.Parallel()
 	older := map[string]bool{"npm": true, "nuget": true, "oci": true, "debkeys": true}
@@ -174,7 +174,7 @@ func TestAFormatsIntegrationAreasCarryTheSuffixes(t *testing.T) {
 		for _, id := range ids {
 			rest, ok := strings.CutPrefix(e.Name(), id)
 			if ok && rest != "local" && rest != "remote" && rest != "virtual" {
-				t.Errorf("test/integration/%s is named after the format %s without the suffix local, remote or virtual, so it lands in shard b", e.Name(), id)
+				t.Errorf("test/integration/%s is named after the format %s without the suffix local, remote or virtual: one package for the format's classes, which the shard plan cannot spread", e.Name(), id)
 			}
 		}
 	}

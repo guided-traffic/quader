@@ -2281,3 +2281,78 @@ Measured on the development machine (the cluster `linux/arm64` in kind, beside o
 
 npm verifies a provenance only against the public Sigstore, so the case needs the client pod's way to its TUF repository, which the
 set's R-SIG-050 case already needs (H-1184). With 25 formats it stays one case of npm's own set.
+
+## 41. The integration shards cut by their areas' seconds (2026-12-13)
+
+For [Q-ARCH-1219](../spec/architecture.md#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci). Read
+from the job steps and the `test-integration-<shard>.json` of Test and Release 49034072626 (all four shards green) and 49027831456
+[V]; measured on the development machine against instance 1 of the stack, beside other sessions (load 20 to 67) [V]; derived [I].
+
+**Before, run 49034072626 [V].** The seconds of each part of the job:
+
+| shard | job (min) | before the tests | of it the stack | the test binaries' build | packages | their seconds | pauses between them | after them |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| a | 31.7 | 200 | 66 | 209 | 12 | 1423 | 48 | 22 |
+| b | 40.0 | 168 | 51 | 218 | 36 | 1783 | 206 | 24 |
+| c | 34.2 | 136 | 63 | 214 | 16 | 1571 | 67 | 68, the OCI conformance suite 44 |
+| d | 41.4 | 81 | 38 | 84 | 27 | 2109 | 187 | 24 |
+
+In 49027831456 d was stopped at 45.1 minutes after a build of its binaries of 466 s; in 49045599019 it was stopped in `vulnimage`,
+and `vulnimage`'s and `malware`'s failures showed only as "cancelled" [V].
+
+**The work done twice, measured locally [V]:**
+
+| What | Before | After | How |
+|---|---|---|---|
+| the pause between two packages of the run | 37.3 and 33.5 s over 11 pauses | 0.3 and 0.1 s | 12 packages, two rounds alternating: `go test -c` then `go test -p 1` as the Makefile ran them, against `go test -o` with the build's flags, stripped; `go test -x` shows no link in the run |
+| the build of those 12 binaries, warm cache | 16.4 and 22.4 s, 1.9 GB | 7.8 and 9.8 s, 1.4 GB | the same rounds |
+| a cold build of 27 binaries (`GOMAXPROCS=8`) | 80.1 s, 688 CPU s (load 19) | 76.3 s, 452 CPU s with quader beside it (load 58) | an empty `GOCACHE` each |
+| quader for the tests | each area a link of its own (3.3 s) or a compile of the module (14.4 s, 70 CPU s) | one build beside the test binaries (16.3 s, 96 CPU s); each area's check 0.67 s | `go build` into a fresh directory, and into the same file again |
+
+In CI the first build of quader in a shard took most of a test [V, 49034072626]: `identity`'s
+`TestR_AUTH_015_TheTokenCommandNamesAProjectAccount` 74.7 s (b), `bastionreg`'s `TestR_BAS_004_AdminCommands` 76.3 s (d),
+`backup`'s `TestR_BAK_013_TheCommandExitCodes` 43.8 s and `restoreversions`' `TestMain` 43.2 s (c, built again with
+`CGO_ENABLED=0`). About 290 s over the shards [I].
+
+**The areas that run quader, after [V].** `test/integration/locked.sh make test-integration` with the ten areas, through
+`integration-bin` (30 s for the ten binaries and quader, warm cache), all ten green in 1734 s; CI's before beside it, another machine:
+
+| area | test, or the `TestMain` before the first test | CI before (s) | local after (s) |
+|---|---|---:|---:|
+| identity | `TestR_AUTH_015_TheTokenCommandNamesAProjectAccount` | 74.7 | 21.7 |
+| bastionreg | `TestR_BAS_004_AdminCommands` | 76.3 | 4.4 |
+| restoreversions | `TestMain` | 43.2 | 2.3 |
+| server | `TestMain` | 16.6 | 4.0 |
+| overload | `TestMain` | 14.1 | 2.5 |
+| tls | `TestMain` | 9.6 | 3.9 |
+| postgres | `TestMigrateCommand`, `TestR_AUTHZ_010_MigrateCommandAppliesTheDeclaredBindings` | 12.2, 11.8 | 4.7, 4.1 |
+| login | `TestR_AUTH_015_IdentityCommands`, `TestR_AUTH_014_BreakGlass` | 11.0, 13.7 | 4.5, 11.2 |
+| backup | `TestR_BAK_013_TheCommandExitCodes`, `TestR_NPM_047_AdminNPMReinstateCommand` | 43.8, 8.2 | 15.0, 1.3 |
+
+**After, per shard [I].** The plan of `weights.txt` (`make integration-shards`), the fixed parts of 49034072626, pauses of 10 s a
+shard; the range is the build as long as it took then, and at the 452/688 of its CPU measured above:
+
+| shard | packages | their seconds by the weights | job (min) | before (min) | the leg gains (min) |
+|---|---:|---:|---:|---:|---:|
+| a | 22 | 1684 | 33.1 to 34.3 | 31.7 | −1.4 to −2.6: it takes packages of b and d |
+| b | 23 | 1684 | 33.0 to 34.2 | 40.0 | 5.8 to 7.0 |
+| c | 24 | 1624, and 60 for the conformance suite | 31.9 to 33.1 | 34.2 | 1.1 to 2.3 |
+| d | 22 | 1683 | 30.2 to 30.7 | 41.4 | 10.7 to 11.2 |
+
+A push: 147.4 runner minutes before, 128 to 132 after [I]. Besides the packages each leg gains the pauses (a 38, b 196, c 57, d 177 s),
+the stack's start beside the build (66, 51, 63, 38 s) and a third of the links' CPU. The weights still hold the 290 s of quader's
+builds, so the shards' packages run shorter than the plan says until `weights.sh` reads the first runs of this change. The run's
+own number per shard is CI's first run after the push; nothing here was run in CI.
+
+**Tests added.** All in `internal/tools/ciworkflows`, the job `unit tests` gains about 1.5 s:
+
+| Test | Tier | Run time | Data |
+|---|---|---|---|
+| `TestTheShardPlanPlacesTheHeaviestAreaIntoTheLightestShard` | unit, runs `shards.sh` | 10 ms | seven package names, a weights file of six lines |
+| `TestTheWeightsNameIntegrationAreas` | unit | 1 ms | the committed `weights.txt` |
+| `TestTheReportNamesWhatARunLeftRedOrUnfinished` | unit, runs `report.sh` | 30 ms | a report of 12 events |
+| `TestTheIntegrationRunTakesTheBinariesItsBuildLinked` | unit, `make -n` | 1.0 to 1.5 s | none |
+
+Each is held by a mutation that fails [V]: the lightest shard chosen with `<=` (ties to the last) and equal weights sorted backwards;
+an area of `weights.txt` renamed; the stopped package left out of `report.sh`; the run's `go test` without the build's `-ldflags`,
+quader built without `CGO_ENABLED=0`, and `testenv.QuaderBinaryPath` moved.

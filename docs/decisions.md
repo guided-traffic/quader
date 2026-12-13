@@ -12151,10 +12151,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-332 questions on [spec/architecture.md](spec/architecture.md).
+333 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 332 questions</summary>
+<summary>Q-ARCH: 333 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12490,6 +12490,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1195](spec/architecture.md#q-arch-1195--the-reader-of-a-chart-archive-is-one-leaf-that-the-oci-and-helm-formats-import) | The reader of a chart archive is one leaf that the OCI and Helm formats import | Decided by the development agent on 2026-12-12 | (a) The walk moves to a leaf `internal/formats/chartarchive`, listed in `formatAllowed()` and `layers.go`, extended to return `Chart.yaml` and `requirements.yaml`; both formats import it | — |
 | [Q-ARCH-1198](spec/architecture.md#q-arch-1198--the-bastions-integration-areas-run-in-shard-d) | The Bastion's integration areas run in shard d | Decided by the development agent | (a) The Bastion's areas (`bastion*`) to d | — |
 | [Q-ARCH-1210](spec/architecture.md#q-arch-1210--a-charts-image-list-and-provenance-readers-join-the-chart-leaf-both-formats-import) | A chart's image list and provenance readers join the chart leaf both formats import | Decided by the development agent on 2026-12-12 | (a) Both readers move into `internal/formats/chartarchive` | — |
+| [Q-ARCH-1219](spec/architecture.md#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci) | The integration shards are cut by the seconds their areas took in CI | Decided by the development agent on 2026-12-13 | (a), with the work done twice taken out: the run takes the binaries the build linked (`go test -o` with the build's flags, stripped, which `go test` does to a binary it only runs), the build runs while the stack starts, and the tests that run quader share one binary built beside the test binaries (`testenv.QuaderBinary`). | — |
 
 </details>
 
