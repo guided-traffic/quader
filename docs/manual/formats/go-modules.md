@@ -1,6 +1,6 @@
 # Go modules
 
-Fetch modules with the go command, publish a module version from a tag with git and curl or on the page, and cache Go's module mirror.
+Fetch modules with the go command, publish a tagged version with git and curl or on the page, and cache Go's module mirror.
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
