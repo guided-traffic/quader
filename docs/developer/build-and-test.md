@@ -860,9 +860,28 @@ exactly once"); a seed that leaves out one of the 230 icons fails `files-many` (
 that leaves out one layer fails at the push of its platform's manifest.
 
 Not shortened, and why: `TestR_BAK_026_TargetSSE` (23 s) is the backup target's own five attempts at SeaweedFS's 500 to a
-server-side encrypted write; the area's install (`newInstall`) migrates a database of its own, as the template's rule names for
-`backup` (`MigratedDatabase` of [template.go](../../test/integration/testenv/template.go)); the slowest screens of the legs are
-their walks (`repository-npm-remote-upstream` 84 to 150 s), whose entries are not the render machinery's.
+server-side encrypted write; the slowest screens of the legs are their walks (`repository-npm-remote-upstream` 84 to 150 s), whose
+entries are not the render machinery's.
+
+#### The backup's installations
+
+An installation of `backup` (`newInstall`, 29 uses) and a journal twin's source (`newTwin`, 19 uses) migrated a new database, about
+2 s with the 259 steps. They clone the migrated template now (`MigratedDatabase` of
+[template.go](../../test/integration/testenv/template.go)), with identity rows of their own; a restore's destination still starts
+empty. Measured locally, alternating, before and after back to back (binaries built before, 6 CPUs, load 11 to 16):
+
+| What | Before | After |
+|---|---|---|
+| `backup`, the area's 123 tests | 359.6, 370.1 | 256.1, 282.9 |
+| Of it, the 55 tests that build installations or journal twins | 209.7, 195.9 | 108.3, 109.1 |
+
+Derived for CI, not seen on a runner: shard a about 135 s less (the 55 tests took 294.2 s of `backup`'s 629.3 s in Test and Release
+49122528434, scaled by the share left locally).
+
+Each still fails on what it holds: a grant step that leaves the backup login INSERT on `audit_event` fails
+`TestR_BAK_015_TheBackupLoginWritesItsOwnAuditEventsAndNoOthers`, an export that leaves out the table `items` fails
+`TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation`, and a replay that skips a finding's block fails
+`TestR_VULN_013_ABlockSetAfterTheRestorePointIsReplayed`, each on its clone.
 
 ### Architecture test
 
@@ -1250,11 +1269,11 @@ built-in limit profiles, the grants to `quader_app`) is [H-1470](../spec/archite
 A changed migration during development changes the hash: the next stack makes a new template and the old one is dropped; nothing has
 to be cleaned by hand. Between runs each instance's PostgreSQL holds one template, about 17 MB. What tests the migrations or restores
 into fresh databases does not use it: the area `postgres`, the `quader migrate` of `server` and `tls`, the restore targets of `backup`
-(`StackOptions.Empty`; its other stacks on the harness clone the template), the tests of `audit` that read what a migration creates or grants (`newMigratedEnv`),
-and `uploads` with its own template. The areas with a database of their own and no stack clone it as well (`testenv.MigratedDatabase`):
-`authz`, `audit`, `bastioniface`, `bastionreg`, `blob`, `coordination`, `files`, `identity`, `login`, `proxy`, `repository`, `virtual`,
-and the access API of [test/integration/stack](../../test/integration/stack) that `authz`, `audit`, `login`, `projects` and `upstream`
-build on.
+(empty, `StackOptions.Empty`), the tests of `audit` that read what a migration creates or grants (`newMigratedEnv`), and `uploads` with
+its own template. The areas with a database of their own and no stack clone it as well (`testenv.MigratedDatabase`): `authz`, `audit`,
+`backup` (`newInstall`, `newTwin`), `bastioniface`, `bastionreg`, `blob`, `coordination`, `files`, `identity`, `login`, `proxy`,
+`repository`, `virtual`, and the access API of [test/integration/stack](../../test/integration/stack) that `authz`, `audit`, `login`,
+`projects` and `upstream` build on.
 
 The suites on the harness: [transfer](../../test/integration/transfer) (the HTTP surface of the files transfer and the
 repository operations, with the users and grants of `webenv_test.go`),

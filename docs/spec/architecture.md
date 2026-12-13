@@ -13825,8 +13825,8 @@ Nothing else differs between two installations in a way that a stack shares with
 migration 81 get random ids, which no shared store names (Valkey keys carry the keyspace, a stack's objects lie below
 `it/<database>`), so the stacks of a day share those ids; the grants of the schema to `quader_app` are those of the moment the template
 was migrated, and no stack connects as that role (only `postgres` and `audit` do, on databases of their own). What tests the migrations or
-restores into fresh databases keeps its way: the area `postgres`, the restore targets of `backup` (its 54 tests on the harness clone the
-template like every other), the template of `uploads` and the areas with a database of their own. Shown by the harness's own tests ([template_integration_test.go](../../test/integration/testenv/template_integration_test.go)):
+restores into fresh databases keeps its way: the area `postgres` and the restore targets of `backup` (empty, `StackOptions.Empty`; its
+stacks, installations and journal twins clone the template like every other), and `uploads` keeps a template of its own. Shown by the harness's own tests ([template_integration_test.go](../../test/integration/testenv/template_integration_test.go)):
 two stacks differ in every identity row; a clone's bookkeeping is the newest embedded step; a migration added during development makes
 a new template and drops the old one, and back again; a template dropped by another process is made again; a failed migration leaves
 neither a template nor a build; two sessions that start at once build one template.

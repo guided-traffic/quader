@@ -77,37 +77,25 @@ func secretFile(t testing.TB, dir, name, v string) string {
 	return p
 }
 
-// newInstall creates the database, the schema, the canary row the manifest needs and a blob store.
+// newInstall creates the database, the canary row the manifest needs and a blob store. The database is a clone of the migrated
+// template with identity rows of its own (testenv.MigratedDatabase): a backup's source is any installation, and only a restore's
+// destination starts empty.
 func newInstall(t *testing.T) *install {
 	t.Helper()
 	in := &install{t: t}
-	connect := func(database string) *pgx.Conn {
-		c, err := pgx.Connect(context.Background(), testenv.PgDSN(t, database))
-		if err != nil {
-			t.Fatalf("connect to %s: %v", database, err)
-		}
-		t.Cleanup(func() { _ = c.Close(context.Background()) })
-		return c
-	}
 	var err error
 	in.dbName = "quader_bak_" + runID()
-	maint := connect("postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+in.dbName+" "+testenv.NewDatabase); err != nil {
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() { _, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+in.dbName+" WITH (FORCE)") })
+	testenv.MigratedDatabase(t, in.dbName)
 
 	dir := t.TempDir()
 	in.dbCfg = pgConfig(t, dir, in.dbName)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if _, err := postgres.Migrate(ctx, in.dbCfg, postgres.MigrateOptions{
-		Instance: "it-bak-migrate", Version: "0.1.0", Log: quiet,
-		Migrate: config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
-	}); err != nil {
-		t.Fatalf("migrate: %v", err)
+	in.admin, err = pgx.Connect(ctx, testenv.PgDSN(t, in.dbName))
+	if err != nil {
+		t.Fatalf("connect to %s: %v", in.dbName, err)
 	}
-	in.admin = connect(in.dbName)
+	t.Cleanup(func() { _ = in.admin.Close(context.Background()) })
 	in.exec("SET search_path TO quader")
 	in.exec(`INSERT INTO quader.secret_key_canary (key_id, ciphertext) VALUES ('2026-10', 'v1:2026-10:AAAA')`)
 	in.exec(`INSERT INTO quader.project (id, key, display_name) VALUES (gen_random_uuid(), 'it', 'it')`)

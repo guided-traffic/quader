@@ -46,7 +46,8 @@ type twin struct {
 	at time.Time
 }
 
-// newTwin creates and migrates the source database; the copy is made by snapshot.
+// newTwin creates the source database, a clone of the migrated template with identity rows of its own
+// (testenv.MigratedDatabase); the copy is made by snapshot.
 func newTwin(t *testing.T) *twin {
 	t.Helper()
 	ctx := context.Background()
@@ -57,14 +58,10 @@ func newTwin(t *testing.T) *twin {
 	tw := &twin{t: t, maint: maint, src: "quader_jr_" + testenv.RandHex(5)}
 	tw.restored = tw.src + "_t"
 	t.Cleanup(func() {
-		for _, db := range []string{tw.restored, tw.src} {
-			_, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+db+" WITH (FORCE)")
-		}
+		_, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+tw.restored+" WITH (FORCE)")
 		_ = maint.Close(context.Background())
 	})
-	if _, err := maint.Exec(ctx, "CREATE DATABASE "+tw.src+" "+testenv.NewDatabase); err != nil {
-		t.Fatalf("create database: %v", err)
-	}
+	testenv.MigratedDatabase(t, tw.src)
 	dir := t.TempDir()
 	port, err := strconv.Atoi(testenv.Get(t, "QUADER_TEST_PG_PORT"))
 	if err != nil {
@@ -83,14 +80,6 @@ func newTwin(t *testing.T) *twin {
 		Keepalive:       config.DatabaseKeepalive{Idle: 15 * time.Second, Interval: 5 * time.Second, Count: 3, UserTimeout: 30 * time.Second},
 		ServerKeepalive: config.DatabaseServerKeepalive{Idle: 60 * time.Second, Interval: 10 * time.Second, Count: 6},
 		Preflight:       config.DatabasePreflight{ConnectionBudget: "enforce", ReservedConnections: 10, AllowSuperuser: true},
-	}
-	mctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	if _, err := postgres.Migrate(mctx, tw.base, postgres.MigrateOptions{
-		Instance: "it-migrate", Version: "0.1.0", Log: testenv.Quiet(),
-		Migrate: config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
-	}); err != nil {
-		t.Fatalf("migrate: %v", err)
 	}
 	return tw
 }

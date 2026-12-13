@@ -276,10 +276,11 @@ func dropAtCleanup(tb testing.TB, maint *pgx.Conn, name string) {
 }
 
 // MigratedDatabase creates the database name, migrated to the embedded migrations, for an area that builds its components on
-// pools of its own instead of a Stack (blob, repository, identity, files, coordination): a clone of the template of the test
-// process with identity rows of its own (Q-ARCH-581), dropped when the test ends. The clone takes 30 to 70 ms where migrating a
-// new database took 0.6 s on an idle host and more than the areas' minute on a starved one (2026-11-23, at host loads of 30 to
-// 110). An area whose subject is the migration itself (postgres, backup, stack) migrates a database of its own instead.
+// pools of its own instead of a Stack (blob, repository, identity, files, coordination, backup's installations): a clone of the
+// template of the test process with identity rows of its own (Q-ARCH-581), dropped when the test ends. The clone takes 30 to 70 ms
+// where migrating a new database took 0.6 s on an idle host and more than the areas' minute on a starved one (2026-11-23, at host
+// loads of 30 to 110), and about 2 s with the 259 steps of 2026-12-13. A test of the migration itself migrates a database of its
+// own instead (the area postgres), and a restore's destination starts empty (StackOptions.Empty).
 func MigratedDatabase(tb testing.TB, name string) {
 	tb.Helper()
 	cfg := databaseConfig(tb, tb.TempDir(), name)
