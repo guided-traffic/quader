@@ -1143,7 +1143,8 @@ Priority: **P1** · Covers: ART-009
 
 A *checksum file* (sidecar) is the path of a file plus `.sha256`, `.sha512`, `.sha1` or `.md5`, which build tools fetch to check a
 download and upload to state what they deployed. A format opts in with the catalogue fact `ChecksumSidecars`
-([architecture.md](architecture.md) R-ARCH-008); the generic format does ([formats/generic.md](formats/generic.md) R-GENERIC-019),
+([architecture.md](architecture.md) R-ARCH-008); the generic format and Maven do ([formats/generic.md](formats/generic.md) R-GENERIC-019,
+[formats/maven.md](formats/maven.md) R-MVN-012),
 the formats whose clients read their digests from the format's documents (npm, NuGet, OCI, Debian, Ansible Galaxy, the ClamAV
 definitions) do not, and a checksum file is then a path like any other. A format that opts in answers them through `internal/sidecar`:
 the generic layer for `/files/`, the format's own route otherwise; kit check 26 holds it to that ([architecture.md](architecture.md)
