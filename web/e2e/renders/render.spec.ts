@@ -5,7 +5,7 @@ import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judg
 import { inShard, locale, manifestDir, outDir } from './paths';
 import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
-import { debug, resizeAndSettle, settle, settleAct } from './settle';
+import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
 import { staleDocsShots } from './docs-shots';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
@@ -67,8 +67,8 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       forget(kind, screen);
       const failures = watch(page, screen);
       trackRequests(page);
-      // The calls and timers of the page's documents, watched in the page: a resize or an act that begins no call waits for the screen's
-      // frames, not 400 ms of quiet (settle.ts).
+      // The calls and timers of the page's documents, watched in the page: a load once its calls have answered, and a resize or an act
+      // that begins no call, wait for the screen's frames, not 400 ms of quiet (settle.ts).
       await watchCalls(page);
       // A walk's answers changed in the browser end with their own calls: a view's read of itself in flight when the walk unroutes
       // is answered before the handler goes (routes.ts).
@@ -106,7 +106,9 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
           const t0 = Date.now();
           await page.goto(screen.path);
           debug(`goto: ${Date.now() - t0} ms`);
-          await settle(page);
+          const loaded = Date.now();
+          const load = await settleLoad(page);
+          debug(`load at ${width} px: ${load}, ${Date.now() - loaded} ms`);
           // A measurement, not a check (UI_RENDERS_COUNT=1): the calls of the app's API a screen's load sends, the first width's
           // being a cold load of a new browser context, set against the read class of R-API-016 (50 a second, burst 200).
           if (process.env['UI_RENDERS_COUNT'] && width === widths[0]) {

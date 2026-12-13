@@ -4,11 +4,12 @@ import { AddressInfo, Socket } from 'node:net';
 import { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixture-page';
 import { DOCUMENT_HEADER, callsBegun, openCalls, trackRequests, watchCalls } from './requests';
-import { resizeAndSettle, settle, settleAct } from './settle';
+import { holdCalls, isHeld } from './routes';
+import { resizeAndSettle, settle, settleAct, settleLoad } from './settle';
 
 /**
- * The calls `settle` of the render run waits for (requests.ts), and what a resize (`resizeAndSettle`) and a walk's act (`settleAct`)
- * wait for, on pages of a server of this file: no stack, no seed, a second. The server never answers a call of `/api/hold`, as a
+ * The calls `settle` of the render run waits for (requests.ts), and what a screen's load (`settleLoad`), a resize (`resizeAndSettle`)
+ * and a walk's act (`settleAct`) wait for, on pages of a server of this file: no stack, no seed, a second. The server never answers a call of `/api/hold`, as a
  * server still at work on a call does when its document goes, answers `/api/fast` at once and `/api/slow` after 200 ms. Each case
  * follows the requests and navigations of a page of its own (`context.newPage()`), not the worker's page of the checks
  * (fixture-page.ts).
@@ -101,6 +102,23 @@ const actPage = (script: string): string => `<!doctype html><title>act</title>
 <style>.dialog { animation: in 300ms linear; } @keyframes in { from { opacity: 0; } to { opacity: 1; } }</style>
 <link rel="icon" href="data:,"><body><button id="act">Act</button><input id="q"><p id="out"></p><script>${script}</script></body>`;
 
+/** The pages of a screen's load: the script runs as the document loads, and the answer of a call lands in `#out`. */
+const loads: Record<string, string> = {
+  // Begins a call answered after 200 ms: it is open when the load's wait begins.
+  slow: `fetch('/api/slow').then((r) => r.text()).then((t) => (out.textContent = t));`,
+  // Begins a call whose answer begins another 150 ms later, as a screen reads what its first answer names.
+  chained: `fetch('/api/fast').then((r) => r.text()).then(() => setTimeout(() => fetch('/api/slow').then((r) => r.text())
+    .then((t) => (out.textContent = t)), 150));`,
+  // Begins eight calls, each 100 ms after the answer before it.
+  eight: `const next = (n) => fetch('/api/fast').then((r) => r.text()).then(() => { out.textContent = String(n);
+    if (n < 8) setTimeout(() => next(n + 1), 100); }); next(1);`,
+  // Loads its view's module, which arrives after 300 ms and begins its call, as the app's first navigation does.
+  module: `import('/module.js?' + Date.now());`,
+};
+
+const loadPage = (script: string): string =>
+  `<!doctype html><title>load</title><link rel="icon" href="data:,"><body><p id="out"></p><script>${script}</script></body>`;
+
 function serve(req: IncomingMessage, res: ServerResponse): void {
   const path = new URL(req.url ?? '/', base).pathname;
   if (path === '/api/hold') return; // never answered
@@ -120,6 +138,8 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (path === '/quiet') return html('<!doctype html><title>quiet</title>');
   const act = path.startsWith('/act/') ? acts[path.slice(5)] : undefined;
   if (act) return html(actPage(act));
+  const load = path.startsWith('/load/') ? loads[path.slice(6)] : undefined;
+  if (load) return html(loadPage(load));
   if (path === '/module.js') {
     const module = `fetch('/api/fast').then((r) => r.text()).then((t) => (document.querySelector('#out').textContent = t));`;
     return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/javascript' }).end(module), 300);
@@ -327,5 +347,74 @@ test('an act that loads a module waits for it and for the call it begins', async
   const page = await actOn(context, 'module');
   await page.click('#act');
   expect(await settleAct(page)).toBe('calls');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+/** A page of its own, tracked and watched as the render run does. */
+async function watchedPage(context: BrowserContext): Promise<Page> {
+  const page = await context.newPage();
+  trackRequests(page);
+  await watchCalls(page);
+  return page;
+}
+
+// A load waits for its calls, as settle does, and then for the frames, not for 400 ms of quiet.
+test('a load waits for its calls and then until the document stands still', async ({ context }) => {
+  const page = await watchedPage(context);
+  await page.goto(`${base}/load/slow`);
+  expect(await settleLoad(page)).toBe('frames');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+// A call that begins while the load waits for the frames is waited for, as settle waits for one that begins in its quiet.
+test('a load waits for the call its answer begins after a pause', async ({ context }) => {
+  const page = await watchedPage(context);
+  await page.goto(`${base}/load/chained`);
+  expect(await settleLoad(page)).toBe('frames');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+test("a load waits for its view's module and the call the module begins", async ({ context }) => {
+  const page = await watchedPage(context);
+  await page.goto(`${base}/load/module`);
+  expect(await settleLoad(page)).toBe('frames');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+test('a load waits until the first paint is gone', async ({ context }) => {
+  const page = await watchedPage(context);
+  await page.goto(`${base}/boot`);
+  expect(await settleLoad(page)).toBe('frames');
+  expect(await page.locator('.quader-boot').count()).toBe(0);
+});
+
+// Five rounds at most: a load whose calls keep coming waits as settle does. Each round ends when the next call begins, after the
+// answer before it is shown. settle itself may end before the eighth: it looks every 100 ms, and a call answered at once is open
+// between two looks.
+test('a load whose calls keep coming waits as settle does', async ({ context }) => {
+  const page = await watchedPage(context);
+  await page.goto(`${base}/load/eight`);
+  expect(await settleLoad(page)).toBe('calls');
+  expect(Number(await page.locator('#out').textContent())).toBeGreaterThanOrEqual(5);
+});
+
+// A call a walk holds open to picture a load is not waited for (holdCalls of routes.ts): the load waits as settle does, which leaves
+// it out, and not the 15 s a call may take.
+test('a load does not wait for a call the walk holds', async ({ context }) => {
+  const page = await watchedPage(context);
+  const release = await holdCalls(page, '**/api/slow');
+  await page.goto(`${base}/load/slow`);
+  const t0 = Date.now();
+  expect(await settleLoad(page)).toBe('calls');
+  expect(Date.now() - t0).toBeLessThan(5_000);
+  expect([...openCalls(page)].some((r) => isHeld(r))).toBe(true);
+  await release();
+});
+
+test('a load on a page that does not watch its calls waits as settle does', async ({ context }) => {
+  const page = await context.newPage();
+  trackRequests(page);
+  await page.goto(`${base}/load/slow`);
+  expect(await settleLoad(page)).toBe('calls');
   await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
 });

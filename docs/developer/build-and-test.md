@@ -508,8 +508,8 @@ document, every timer of the document due within 500 ms and every idle callback,
 animation was still running, all of it once more. `watchCalls` of [requests.ts](../../web/e2e/renders/requests.ts) keeps the timers,
 the idle callbacks and the calls in the page. It waits as `settle` does when a call began or is open, when a file of the page (a module
 a view loads) is open or began or ended, when the first paint shows or the document loads, when the document changed for 3 s, or on
-a page that does not watch its calls. A load keeps `settle`. Each rule is a case of `requests.spec.ts` in the three engines (one
-second each, no stack):
+a page that does not watch its calls. A load waits as [the next section](#a-screens-loads) says. Each rule is a case of
+`requests.spec.ts` in the three engines (one second each, no stack):
 
 | Case | Waits |
 |---|---|
@@ -542,6 +542,50 @@ pixels differ where the seed's data differs (a time, a count), as much between t
 
 A part of the run above took 630 to 727 pictures after an act (light, a tab or a walk's state). At 0.29 s an act, three workers, a leg
 takes about a minute less (derived, not yet seen on a runner).
+
+#### A screen's loads
+
+A screen's load at each width (`page.goto`) waited as `settle` does: until no call was open, then 400 ms of quiet, looked at every
+100 ms. Measured first (`UI_RENDERS_DEBUG=1`, the runs before of the table below), a load waited 632 ms (median of 81): 209 ms for
+its calls, 417 ms of quiet. Now `settleLoad` of [settle.ts](../../web/e2e/renders/settle.ts) waits as `settle` does until no call
+of the API and no file of the page is open and the first paint is gone, looked at every 20 ms. Then it waits for the frames as
+`settleAct` does. If a call begins, a file loads or the first paint shows in that time, it waits for that and the frames again, at
+most five rounds. It waits as `settle` does when the document changed for 3 s, timers kept coming, a call is held (`holdCalls`), the
+page does not watch its calls, or after the fifth round. Each rule is a case of `requests.spec.ts` in the three engines (half a
+second to a second and a half each, no stack):
+
+| Case | Waits |
+|---|---|
+| A load whose call answers after 200 ms | frames |
+| A load whose answer begins a second call 150 ms later | frames, after the second call |
+| A load of a module that arrives after 300 ms and then begins a call | frames, after the call |
+| A first paint that stands for 1.2 s | frames, after it |
+| A load whose eight calls each begin 100 ms after the answer before | as `settle`, after five rounds |
+| A call the walk holds | as `settle`, which leaves it out: within 5 s, not 15 s |
+| A page that does not watch its calls | as `settle` |
+
+Three alternating runs of `renders.sh --grep` (instance 7, three workers, load 18 to 37): the screens of the acts' table, and the slowest
+of each part of Test and Release 49082680793. Seconds of the three load waits and of the screen as one test:
+
+| Screen | Load waits before | After | Screen before | After |
+|---|---|---|---|---|
+| `repository-npm-remote-upstream` as admin | 1.84, 1.69, 1.75 | 1.32, 1.09, 1.14 | 50.3, 49.1, 49.0 | 60.0, 47.9, 45.1 |
+| `repository-npm-remote-upstream` as power | 1.74, 2.15, 2.09 | 1.51, 1.25, 1.11 | 50.7, 48.8, 46.3 | 52.3, 48.5, 46.8 |
+| `repository-npm-remote-upstream` as plain | 2.43, 2.41, 1.86 | 1.32, 1.31, 1.18 | 45.3, 41.4, 36.1 | 39.4, 35.3, 36.2 |
+| `repository-npm-remote-downloads` as admin | 1.87, 1.76, 1.72 | 1.02, 1.01, 1.00 | 33.5, 28.7, 30.3 | 33.9, 32.2, 27.7 |
+| `repository-npm-remote-downloads` as power | 2.15, 2.00, 1.85 | 1.10, 1.18, 1.07 | 39.8, 37.2, 30.9 | 33.7, 30.3, 30.0 |
+| `admin-settings-storage-links` as admin | 1.76, 1.81, 1.78 | 0.96, 0.90, 0.93 | 27.9, 29.4, 28.5 | 27.9, 25.7, 26.3 |
+| `admin-settings-storage` as admin | 1.84, 1.78, 1.87 | 2.42, 0.93, 0.91 | 34.5, 35.2, 38.0 | 41.6, 32.6, 32.6 |
+| `admin-settings-signatures` as admin | 1.78, 1.92, 2.44 | 1.18, 0.90, 0.82 | 36.0, 36.1, 38.1 | 40.9, 33.4, 33.3 |
+| `repository-failures` as plain | 3.17, 2.93, 2.55 | 1.80, 1.47, 1.51 | 28.2, 23.9, 19.9 | 21.8, 19.4, 19.3 |
+
+All 81 loads after waited for frames, in one round; a load waited 356 ms (median), 964 ms at most. The screens' totals vary with the
+load. In all six runs every picture had the same sideways overflow, offender, regions, findings and allowed findings (582 pictures, 120
+regions). Ten pictures of the downloads screen are 16 px taller in some runs, before and after alike: the seed's time of a rate limit
+wraps onto a second line.
+
+A part of that run rendered 153 screens as a kind of user, about three loads each. At 0.28 s a load, three workers, a leg takes about
+40 s less (derived, not yet seen on a runner).
 
 #### A new document's first call in Firefox
 

@@ -51,6 +51,79 @@ export async function settle(page: Page): Promise<void> {
 export const SOON_MS = 500;
 
 /**
+ * Waits after a screen's load (page.goto) until the screen stands still, without the 400 ms of quiet `settle` asks for after its
+ * last call where they are equivalent. The pointer leaves the screen first, as in `settle`. Then, as `settle` does, until no call of
+ * the app's API is open and the first paint is gone, and besides until no file of the page (a module the first navigation loads) is
+ * open; then the wait of `settleAct`: three frames in a row without a change of the document, every timer due within SOON_MS and every
+ * idle callback run out, the fonts and the finite animations. When a call began or is open, a file began or ended, the first paint
+ * shows or the document loads by then, it waits for that again, as `settle` waits for a call that begins in its quiet; at most five
+ * times. When the document changed for 3 s without a pause, timers kept coming, a call is held (holdCalls of routes.ts), the page
+ * does not watch its calls (watchCalls of requests.ts), or after five times, it waits as `settle` does. Answers which of the two it
+ * waited: `calls` or `frames` (docs/developer/build-and-test.md#a-screens-loads).
+ */
+export async function settleLoad(page: Page): Promise<'calls' | 'frames'> {
+  const t0 = Date.now();
+  await page.mouse.move(0, 0);
+  await page.waitForLoadState('load');
+  let why = '';
+  for (let round = 1; round <= 5; round++) {
+    why = await loadOpen(page, t0 + 15_000);
+    if (why !== '') break;
+    why = await standing(page);
+    if (why === '') {
+      debug(`load: frames ${Date.now() - t0} ms, ${round} ${round === 1 ? 'round' : 'rounds'}`);
+      return 'frames';
+    }
+    if (!AGAIN.has(why)) break;
+  }
+  debug(`load: calls (${why}) after ${Date.now() - t0} ms`);
+  await settle(page);
+  return 'calls';
+}
+
+/** The reasons of `standing` after which a load waits for what is open again: what `settle` waits for as its calls. */
+const AGAIN = new Set(['a call began', 'a call is open', 'a call of the browser is open', 'a file loads', 'the first paint shows', 'the document loads']);
+
+/**
+ * Waits until the page has no call of the app's API and no file open, by the browser's events, and the first paint is gone, at most
+ * until `deadline`. Answers '' then, or why the load waits as `settle` does: a call held, or the deadline passed.
+ */
+async function loadOpen(page: Page, deadline: number): Promise<string> {
+  for (;;) {
+    const calls = [...openCalls(page)];
+    if (calls.some((r) => isHeld(r))) return 'a call is held';
+    if (calls.length === 0 && filesOf(page).open === 0) {
+      const booting = await page.evaluate(() => document.querySelector('.quader-boot') !== null).catch(() => true);
+      if (!booting) return '';
+    }
+    if (Date.now() >= deadline) return 'open after 15 s';
+    await page.waitForTimeout(20);
+  }
+}
+
+/**
+ * The frames' wait of `settleAct` and `settleLoad`: three frames without a change of the document, the timers due within SOON_MS and
+ * the idle callbacks run out (`quiet`, in the page), then the fonts and the finite animations, and all of it once more when an
+ * animation was still running. Answers '' when nothing is left that begins a call, or why the screen may not stand still yet.
+ */
+async function standing(page: Page): Promise<string> {
+  // Why the screen may not stand still yet, from the browser's events: a call of the API open (one that is no fetch), or a file (a
+  // module a view loads, which begins its calls once it has arrived) open, or begun or ended while the page waited.
+  const files = filesOf(page).changes;
+  const busy = (): string =>
+    [...openCalls(page)].some((r) => !isHeld(r)) ? 'a call of the browser is open' : filesOf(page).open > 0 || filesOf(page).changes !== files ? 'a file loads' : '';
+  const still = await page.evaluate(quiet, { soon: SOON_MS, bound: 3_000 }).catch(() => null);
+  if (still === null) return 'not watched';
+  if (still.reason !== '') return still.reason;
+  const why = busy();
+  // What the end of an animation begins or schedules (a dialog that loads once it stands) is waited for as what the act did.
+  if (why !== '' || (await page.evaluate(finished)) === 0) return why;
+  const again = await page.evaluate(quiet, { soon: SOON_MS, bound: 3_000 }).catch(() => null);
+  if (again === null) return 'not watched';
+  return again.reason || (again.begun !== still.begun ? 'a call began' : busy());
+}
+
+/**
  * Waits after a walk's act (a click, a key, a load the walk awaited) until the screen stands still, without the 400 ms of quiet
  * `settle` asks for where they are equivalent: when the act began no call, or every call it began has answered whole, and nothing
  * can begin one within those 400 ms. The pointer leaves the screen first, as in `settle`. Then the document must change in none of
@@ -66,18 +139,7 @@ export const SOON_MS = 500;
 export async function settleAct(page: Page): Promise<'calls' | 'frames'> {
   const t0 = Date.now();
   await page.mouse.move(0, 0);
-  // Why the screen may not stand still yet, from the browser's events: a call of the API open (one that is no fetch), or a file (a
-  // module the act's view loads, which begins its calls once it has arrived) open, or begun or ended while the page waited.
-  const files = filesOf(page).changes;
-  const busy = (): string =>
-    [...openCalls(page)].some((r) => !isHeld(r)) ? 'a call of the browser is open' : filesOf(page).open > 0 || filesOf(page).changes !== files ? 'a file loads' : '';
-  const still = await page.evaluate(quiet, { soon: SOON_MS, bound: 3_000 }).catch(() => null);
-  let why = still === null ? 'not watched' : still.reason || busy();
-  // What the end of an animation begins or schedules (a dialog that loads once it stands) is waited for as what the act did.
-  if (why === '' && (await page.evaluate(finished)) > 0) {
-    const again = await page.evaluate(quiet, { soon: SOON_MS, bound: 3_000 }).catch(() => null);
-    why = again === null ? 'not watched' : again.reason || (again.begun !== still?.begun ? 'a call began' : busy());
-  }
+  const why = await standing(page);
   if (why !== '') {
     debug(`act: calls (${why}) after ${Date.now() - t0} ms`);
     await settle(page);
