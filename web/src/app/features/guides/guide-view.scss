@@ -30,6 +30,19 @@ quader-guide-view {
     overflow-wrap: anywhere;
   }
 
+  // A name (`invalid_module`, `HF_HUB_DOWNLOAD_TIMEOUT`, marked by guide-view.ts) is one word: whole while the rows stand as a table,
+  // its column as wide as the longest; where they stand as blocks, it breaks only after an underscore and only when longer than the line.
+  // Broken inside a word, `invalid_m|odule` read as two codes at 1024 px.
+  .guide-prose .readme :is(th, td) code.guide-name {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  // Chromium breaks at a <wbr> even where white space does not wrap: in a table the breaks are taken out.
+  .guide-prose .readme :is(th, td) code.guide-name wbr {
+    display: none;
+  }
+
   // Where the page is narrow, a table's rows stand as blocks (Q-UI-971), as a list's do (R-UI-174): the first cell, what the client
   // reports, on a line of its own in the weight of a name, then every other cell under it with its column's name before the value
   // (`data-label`, set by guide-view.ts). Three or four columns of sentences cannot be read side by side at 390 px.
@@ -79,6 +92,14 @@ quader-guide-view {
     .guide-prose .readme td + td[data-label]::before {
       content: attr(data-label) ' ';
       color: var(--quader-text-muted);
+    }
+
+    .guide-prose .readme td code.guide-name {
+      white-space: normal;
+    }
+
+    .guide-prose .readme td code.guide-name wbr {
+      display: inline;
     }
   }
 

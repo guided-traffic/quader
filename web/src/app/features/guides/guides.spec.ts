@@ -167,4 +167,28 @@ describe('Guides', () => {
     const cells = [...r.root.querySelectorAll('.readme tbody td')].map((c) => c.getAttribute('data-label'));
     expect(cells).toEqual(['What freshclam reports', 'Why', 'What to do']);
   });
+
+  it('R-UI-125 a name in a table\'s code breaks only after its underscores, and another code is left as it is', async () => {
+    const r = await renderScreen(GuideView, {
+      inputs: {
+        sections: [
+          {
+            id: 'go.troubleshooting',
+            topic: 'troubleshooting',
+            title: 'Troubleshooting',
+            html: '<table><thead><tr><th>Status</th><th>Code</th><th>Why</th></tr></thead><tbody><tr><td>400</td><td><code>invalid_module</code></td><td>Not <code>&lt;module&gt;@&lt;version&gt;/</code></td></tr><tr><td>502</td><td><code>upstream_integrity_mismatch</code></td><td><code>GONOSUMDB</code></td></tr></tbody></table>',
+          },
+        ],
+      },
+    });
+    const codes = [...r.root.querySelectorAll('.readme td code')];
+    expect(codes.map((c) => c.innerHTML)).toEqual([
+      'invalid_<wbr>module',
+      '&lt;module&gt;@&lt;version&gt;/',
+      'upstream_<wbr>integrity_<wbr>mismatch',
+      'GONOSUMDB',
+    ]);
+    expect(codes.map((c) => c.classList.contains('guide-name'))).toEqual([true, false, true, false]);
+    expect(codes.map((c) => c.textContent)).toEqual(['invalid_module', '<module>@<version>/', 'upstream_integrity_mismatch', 'GONOSUMDB']);
+  });
 });

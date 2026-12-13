@@ -9156,7 +9156,9 @@ Priority: **MVP** · Covers: quader-only
 - A line of the prose (paragraphs, lists, the prose's own headings) is at most 70 characters wide; a table or a code block may
   take the page's column, which is the settings measure (56 rem). Every column of a table wraps; where the page is narrower than
   40 rem a table's rows stand as blocks, the first cell on a line of its own, every other cell under it with its column's name
-  before the value ([Q-UI-971](#q-ui-971--a-guides-table-stands-as-blocks-where-the-page-is-narrow)).
+  before the value ([Q-UI-971](#q-ui-971--a-guides-table-stands-as-blocks-where-the-page-is-narrow)). A name in a table's code (letters,
+  digits and underscores: `invalid_module`, `HF_HUB_DOWNLOAD_TIMEOUT`) is one word: whole in a table, its column as wide as the longest,
+  and in a block broken only after an underscore, where it is longer than the line.
 - Every code block of the prose has a copy button (**Copy code**). A line too long for its block wraps instead of being cut off.
   The copy buttons copy the text unchanged.
 - The format's text carries `lang="en"`; the frame is translated (Q-UI-86).
@@ -9164,7 +9166,8 @@ Priority: **MVP** · Covers: quader-only
 Acceptance criteria:
 
 - Unit tests (`guides.spec.ts`): every section is a closed row in the server's order, the first one too, with no second fold; a
-  code block of the prose has **Copy code**; `client-setup.spec.ts`: the heading **Guide**, the class's section first and closed.
+  code block of the prose has **Copy code**; a name in a table's code breaks only after its underscores; `client-setup.spec.ts`: the
+  heading **Guide**, the class's section first and closed.
 - Renders (rule 11): `setup-long-key` and `setup-deb` (`debian-internal-packages-for-bookworm-and-trixie`) at 390 px show every
   address of their snippets whole.
 

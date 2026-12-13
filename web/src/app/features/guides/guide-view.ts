@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { GuideSection } from '../../api/guides-api';
 import { PackageReadme } from '../../api/packages-api';
+import { breakParts } from '../../shared/break-parts';
 import { CopyButton } from '../../shared/copy-button';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { guideTitle } from './guide-titles';
@@ -75,6 +76,15 @@ export class GuideView {
             });
           }
         }
+      }
+      // A name in a table's code, a code or a variable of letters, digits and underscores, is one word that may break only after an
+      // underscore (guide-view.scss).
+      for (const code of this.host.nativeElement.querySelectorAll<HTMLElement>('.readme td code, .readme th code')) {
+        const name = code.textContent ?? '';
+        if (code.classList.contains('guide-name') || code.childElementCount > 0 || !/^\w+_\w+$/.test(name)) continue;
+        code.classList.add('guide-name');
+        const parts = breakParts(name, '_');
+        code.replaceChildren(...parts.flatMap((p, i) => (i < parts.length - 1 ? [p, document.createElement('wbr')] : [p])));
       }
       for (const pre of this.host.nativeElement.querySelectorAll<HTMLPreElement>('.readme pre')) {
         if (pre.parentElement?.classList.contains('prose-code')) continue;

@@ -22737,7 +22737,7 @@
     </unit>
     <unit id="guide.copy-code">
       <notes>
-        <note category="location">src/app/features/guides/guide-view.ts:59</note>
+        <note category="location">src/app/features/guides/guide-view.ts:60</note>
       </notes>
       <segment>
         <source>Copy code</source>
