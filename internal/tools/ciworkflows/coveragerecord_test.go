@@ -158,16 +158,67 @@ type history struct {
 
 func gitIn(t *testing.T, dir string, args ...string) string {
 	t.Helper()
+	return gitInput(t, dir, "", args...)
+}
+
+// gitInput runs git with input on its standard input.
+func gitInput(t *testing.T, dir, input string, args ...string) string {
+	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t",
 		"GIT_COMMITTER_EMAIL=t@example.com", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Stdin = strings.NewReader(input)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 	return strings.TrimSpace(string(out))
 }
+
+// historyImport is the history for git fast-import: c1 holds the files, c2 and c3 follow on main, x on side after c3, c4 on main
+// after c3; the marks 1 to 5 in this order. One process writes the five commits that a commit and a rev-parse each wrote before.
+const historyImport = `commit refs/heads/main
+mark :1
+committer t <t@example.com> 1700000001 +0000
+data 2
+c1
+M 100644 inline docs/coverage/README.md
+data 11
+# Coverage
+
+M 100644 inline .github/workflows/release.yml
+data 9
+on: push
+
+commit refs/heads/main
+mark :2
+committer t <t@example.com> 1700000002 +0000
+data 2
+c2
+from :1
+
+commit refs/heads/main
+mark :3
+committer t <t@example.com> 1700000003 +0000
+data 2
+c3
+from :2
+
+commit refs/heads/side
+mark :4
+committer t <t@example.com> 1700000004 +0000
+data 1
+x
+from :3
+
+commit refs/heads/main
+mark :5
+committer t <t@example.com> 1700000005 +0000
+data 2
+c4
+from :3
+`
 
 func newHistory(t *testing.T) *history {
 	t.Helper()
@@ -178,20 +229,25 @@ func newHistory(t *testing.T) *history {
 	}
 	h := &history{dir: t.TempDir(), sha: map[string]string{}}
 	gitIn(t, h.dir, "init", "-q", "-b", "main")
-	writeFile(t, filepath.Join(h.dir, "docs", "coverage", "README.md"), "# Coverage\n")
-	// A workflow, as main holds them: a commit on the branch coverage that carried main's tree would carry it too.
-	writeFile(t, filepath.Join(h.dir, ".github", "workflows", "release.yml"), "on: push\n")
-	gitIn(t, h.dir, "add", ".")
-	for _, c := range []string{"c1", "c2", "c3"} {
-		gitIn(t, h.dir, "commit", "-q", "--allow-empty", "-m", c)
-		h.sha[c] = gitIn(t, h.dir, "rev-parse", "HEAD")
+	// docs/coverage/README.md, and a workflow, as main holds them: a commit on the branch coverage that carried main's tree would
+	// carry it too.
+	marks := filepath.Join(t.TempDir(), "marks")
+	gitInput(t, h.dir, historyImport, "fast-import", "--quiet", "--export-marks="+marks)
+	raw, err := os.ReadFile(marks)
+	if err != nil {
+		t.Fatal(err)
 	}
-	gitIn(t, h.dir, "checkout", "-q", "-b", "side")
-	gitIn(t, h.dir, "commit", "-q", "--allow-empty", "-m", "x")
-	h.sha["x"] = gitIn(t, h.dir, "rev-parse", "HEAD")
-	gitIn(t, h.dir, "checkout", "-q", "main")
-	gitIn(t, h.dir, "commit", "-q", "--allow-empty", "-m", "c4")
-	h.sha["c4"] = gitIn(t, h.dir, "rev-parse", "HEAD")
+	for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		mark, sha, _ := strings.Cut(l, " ")
+		if name, ok := map[string]string{":1": "c1", ":2": "c2", ":3": "c3", ":4": "x", ":5": "c4"}[mark]; ok {
+			h.sha[name] = sha
+		}
+	}
+	if len(h.sha) != 5 {
+		t.Fatalf("fast-import's marks name %d of the five commits:\n%s", len(h.sha), raw)
+	}
+	// main checked out, as a clone of the run's commit has it.
+	gitIn(t, h.dir, "reset", "-q", "--hard", "main")
 	return h
 }
 
@@ -370,20 +426,20 @@ while read -r old new ref; do
 done
 `
 
-// raceGit stands in front of git on PATH: before each of the first RACE_TIMES pushes another job publishes first, a commit on top
-// of the branch's head with the same files and trailers, so the script's push is no fast-forward of the head it read.
-const raceGit = `#!/usr/bin/env bash
-if [ "${1:-}" = push ]; then
-  n=$(cat "$RACE_COUNT" 2>/dev/null || echo 0)
-  if [ "$n" -lt "$RACE_TIMES" ]; then
-    echo $((n+1)) > "$RACE_COUNT"
-    export GIT_AUTHOR_NAME=other GIT_AUTHOR_EMAIL=other@example.com GIT_COMMITTER_NAME=other GIT_COMMITTER_EMAIL=other@example.com
-    h=$("$REAL_GIT" -C "$RACE_BARE" rev-parse coverage)
-    c=$("$REAL_GIT" -C "$RACE_BARE" commit-tree "$h^{tree}" -p "$h" -m "$("$REAL_GIT" -C "$RACE_BARE" log -1 --format=%B "$h")")
-    "$REAL_GIT" -C "$RACE_BARE" update-ref refs/heads/coverage "$c" "$h"
-  fi
+// raceReceivePack is the program a push of the script starts on the remote (remote.origin.receivepack): before each of the first
+// RACE_TIMES pushes another job publishes first, a commit on top of the branch's head with the same files and trailers, before the
+// remote names its heads, so the script's push is no fast-forward of the head it read and git refuses it (fetch first). It stands in
+// for the push alone: a wrapper in front of git on PATH cost each of the script's other git calls a shell.
+const raceReceivePack = `#!/bin/sh
+n=$(cat "$RACE_COUNT" 2>/dev/null || echo 0)
+if [ "$n" -lt "$RACE_TIMES" ]; then
+  echo $((n+1)) > "$RACE_COUNT"
+  export GIT_AUTHOR_NAME=other GIT_AUTHOR_EMAIL=other@example.com GIT_COMMITTER_NAME=other GIT_COMMITTER_EMAIL=other@example.com
+  h=$(git -C "$RACE_BARE" rev-parse coverage)
+  c=$(git -C "$RACE_BARE" commit-tree "$h^{tree}" -p "$h" -m "$(git -C "$RACE_BARE" log -1 --format=%B "$h")")
+  git -C "$RACE_BARE" update-ref refs/heads/coverage "$c" "$h"
 fi
-exec "$REAL_GIT" "$@"
+exec git receive-pack "$@"
 `
 
 func installHook(t *testing.T, bare, script string) {
@@ -505,10 +561,6 @@ func TestPublishCoverageRecordFromTheNearestRun(t *testing.T) {
 // (Q-ARCH-1040). Every case ends with exit 0.
 func TestPublishCoverageRecordRetriesARaceAndNothingElse(t *testing.T) {
 	t.Parallel()
-	realGit, err := exec.LookPath("git")
-	if err != nil {
-		t.Skip("git is not on PATH")
-	}
 	h := newHistory(t)
 	bare := t.TempDir()
 	gitIn(t, bare, "init", "-q", "--bare")
@@ -526,15 +578,16 @@ func TestPublishCoverageRecordRetriesARaceAndNothingElse(t *testing.T) {
 	f.runs(t, "release.yml",
 		recordedRun{id: 5, sha: h.sha["c4"], artifacts: map[string]string{"coverage-evidence": "R-A-004\n", "coverage-badge": badgeOf("82%")}})
 
-	wrapper := t.TempDir()
-	writeFile(t, filepath.Join(wrapper, "git"), raceGit)
-	if err := os.Chmod(filepath.Join(wrapper, "git"), 0o755); err != nil {
+	receivePack := filepath.Join(t.TempDir(), "receive-pack")
+	writeFile(t, receivePack, raceReceivePack)
+	if err := os.Chmod(receivePack, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	race := func(times int) []string {
 		return []string{
-			"PATH=" + wrapper + string(os.PathListSeparator) + f.dir + string(os.PathListSeparator) + os.Getenv("PATH"),
-			"REAL_GIT=" + realGit, "RACE_BARE=" + bare, "RACE_COUNT=" + filepath.Join(t.TempDir(), "count"), fmt.Sprintf("RACE_TIMES=%d", times),
+			// remote.origin.receivepack for this run of the script alone, from git's configuration in the environment.
+			"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=remote.origin.receivepack", "GIT_CONFIG_VALUE_0=" + receivePack,
+			"RACE_BARE=" + bare, "RACE_COUNT=" + filepath.Join(t.TempDir(), "count"), fmt.Sprintf("RACE_TIMES=%d", times),
 		}
 	}
 

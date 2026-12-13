@@ -2,6 +2,7 @@ package ciworkflows
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -37,6 +38,7 @@ func gitEnv(home string) []string {
 
 type legsRepo struct {
 	dir, home, base string
+	files           map[string]string // the base commit's files, path to content
 }
 
 func (r legsRepo) git(t *testing.T, args ...string) string {
@@ -61,16 +63,14 @@ func readRepoFile(t *testing.T, rel string) string {
 }
 
 // newLegsRepo is a repository whose base commit holds the real release.yml, the leg template e2e-leg.yml and tools/versions.env and
-// a few files of the tree.
+// a few files of the tree. It has no working tree: e2e-legs.sh reads commits only, and the commits are written by git fast-import,
+// the base and the cases of a test each in one process, where a checkout, an add and a commit per case cost a case about 100 ms.
 func newLegsRepo(t *testing.T) legsRepo {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
 	}
-	r := legsRepo{dir: t.TempDir(), home: t.TempDir()}
-	r.git(t, "init", "-q", "-b", "main")
-	r.git(t, "config", "commit.gpgsign", "false")
-	files := map[string]string{
+	r := legsRepo{dir: t.TempDir(), home: t.TempDir(), files: map[string]string{
 		".github/workflows/release.yml":     readRepoFile(t, ".github/workflows/release.yml"),
 		".github/workflows/e2e-leg.yml":     readRepoFile(t, ".github/workflows/e2e-leg.yml"),
 		"tools/versions.env":                readRepoFile(t, "tools/versions.env"),
@@ -80,33 +80,90 @@ func newLegsRepo(t *testing.T) legsRepo {
 		"go.mod":                            "module example\n\ngo 1.27\n\nrequire example.org/x v1.0.0\n",
 		"go.sum":                            "example.org/x v1.0.0 h1:x\n",
 		".github/workflows/performance.yml": "on: schedule\n",
-	}
-	for p, text := range files {
-		write(t, filepath.Join(r.dir, p), text)
-	}
-	r.git(t, "add", "-A")
-	r.git(t, "commit", "-q", "-m", "base")
-	r.base = r.git(t, "rev-parse", "HEAD")
+	}}
+	r.git(t, "init", "-q", "-b", "main")
+	r.base = r.fastImport(t, "refs/heads/main", "", []map[string]string{r.files})[0]
 	return r
 }
 
 // change commits, on top of the base, the files of edit (path to content; an empty content removes the file) and returns the commit.
 func (r legsRepo) change(t *testing.T, edit map[string]string) string {
 	t.Helper()
-	r.git(t, "checkout", "-q", "--detach", r.base)
-	for p, text := range edit {
-		full := filepath.Join(r.dir, p)
-		if text == "" {
-			if err := os.Remove(full); err != nil {
-				t.Fatal(err)
+	return r.changes(t, edit)[0]
+}
+
+// changes commits each edit on top of the base, as change does, and returns the commits in the order of the edits. An edit that
+// changes nothing, or removes a file the base does not hold, fails the test, as the commit of an unchanged tree would.
+func (r legsRepo) changes(t *testing.T, edits ...map[string]string) []string {
+	t.Helper()
+	for i, edit := range edits {
+		same := true
+		for p, text := range edit {
+			old, held := r.files[p]
+			if text == "" && !held {
+				t.Fatalf("edit %d removes %s, which the base does not hold", i, p)
 			}
-			continue
+			same = same && held && text == old
 		}
-		write(t, full, text)
+		if same {
+			t.Fatalf("edit %d changes no file of the base", i)
+		}
 	}
-	r.git(t, "add", "-A")
-	r.git(t, "commit", "-q", "-m", "change")
-	return r.git(t, "rev-parse", "HEAD")
+	return r.fastImport(t, "refs/cases/", r.base, edits)
+}
+
+// fastImport writes one commit per edit with git fast-import, each with the parent from (none when empty) under the ref (followed
+// by the commit's number when it ends in a slash), and returns the commits.
+func (r legsRepo) fastImport(t *testing.T, ref, from string, edits []map[string]string) []string {
+	t.Helper()
+	var in strings.Builder
+	for i, edit := range edits {
+		name := ref
+		if strings.HasSuffix(ref, "/") {
+			name = fmt.Sprintf("%s%d", ref, i)
+		}
+		fmt.Fprintf(&in, "commit %s\nmark :%d\ncommitter test <test@example.invalid> 0 +0000\ndata 7\ncommit\n", name, i+1)
+		if from != "" {
+			fmt.Fprintf(&in, "from %s\n", from)
+		}
+		for _, p := range slices.Sorted(maps.Keys(edit)) {
+			if strings.ContainsAny(p, " \t\n\"\\") {
+				t.Fatalf("fastImport takes no path with a space, a quote or a backslash: %q", p)
+			}
+			if edit[p] == "" {
+				fmt.Fprintf(&in, "D %s\n", p)
+				continue
+			}
+			fmt.Fprintf(&in, "M 100644 inline %s\ndata %d\n%s\n", p, len(edit[p]), edit[p])
+		}
+	}
+	marks := filepath.Join(t.TempDir(), "marks")
+	cmd := exec.Command("git", "fast-import", "--quiet", "--export-marks="+marks)
+	cmd.Dir = r.dir
+	cmd.Env = gitEnv(r.home)
+	cmd.Stdin = strings.NewReader(in.String())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git fast-import: %v\n%s", err, out)
+	}
+	raw, err := os.ReadFile(marks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commits := make([]string, len(edits))
+	for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var n int
+		var sha string
+		if _, err := fmt.Sscanf(l, ":%d %s", &n, &sha); err != nil || n < 1 || n > len(edits) {
+			t.Fatalf("a line of fast-import's marks: %q (%v)", l, err)
+		}
+		commits[n-1] = sha
+	}
+	for i, c := range commits {
+		if c == "" {
+			t.Fatalf("fast-import wrote no commit for edit %d", i)
+		}
+	}
+	return commits
 }
 
 type legsRun struct {
@@ -197,7 +254,7 @@ func TestE2ELegsOfAPush(t *testing.T) {
 	r := newLegsRepo(t)
 	workflow := readRepoFile(t, ".github/workflows/release.yml")
 	pins := readRepoFile(t, "tools/versions.env")
-	for _, c := range []struct {
+	cases := []struct {
 		name string
 		edit map[string]string
 		want []string
@@ -265,9 +322,14 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"versions.env: ClamAV's image", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^CLAMAV_IMAGE=.*$`).ReplaceAllString(pins, "CLAMAV_IMAGE=docker.io/clamav/clamav-debian:0"),
 		}, []string{"vuln"}},
-	} {
-		head := r.change(t, c.edit)
-		res := r.run(t, "push", r.base, head)
+	}
+	var edits []map[string]string
+	for _, c := range cases {
+		edits = append(edits, c.edit)
+	}
+	heads := r.changes(t, edits...)
+	for i, c := range cases {
+		res := r.run(t, "push", r.base, heads[i])
 		got := res.running(t)
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: legs %v, want %v\nlog:\n%s", c.name, got, c.want, res.log)
@@ -282,7 +344,7 @@ func TestE2ELegsOfAPullRequest(t *testing.T) {
 	r := newLegsRepo(t)
 	workflow := readRepoFile(t, ".github/workflows/release.yml")
 	pins := readRepoFile(t, "tools/versions.env")
-	for _, c := range []struct {
+	cases := []struct {
 		name string
 		edit map[string]string
 		want []string
@@ -300,17 +362,23 @@ func TestE2ELegsOfAPullRequest(t *testing.T) {
 			".github/workflows/e2e-leg.yml": strings.ReplaceAll(readRepoFile(t, ".github/workflows/e2e-leg.yml"), "actions/checkout@v7", "actions/checkout@v8"),
 		}, []string{"npm", "bastion", "vuln"}},
 		{"a bump of an action in the nightly alone", map[string]string{".github/workflows/performance.yml": "on: push\n"}, nil},
-	} {
-		head := r.change(t, c.edit)
-		res := r.run(t, "pull_request", r.base, head)
+	}
+	var edits []map[string]string
+	for _, c := range cases {
+		edits = append(edits, c.edit)
+	}
+	// The base branch moved on after the pull request was opened (moved), and the pull request's head: the last two commits.
+	edits = append(edits, map[string]string{"internal/formats/nuget/later.go": "package nuget\n"}, map[string]string{"internal/formats/oci/b.go": "package oci\n"})
+	heads := r.changes(t, edits...)
+	for i, c := range cases {
+		res := r.run(t, "pull_request", r.base, heads[i])
 		got := res.running(t)
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: legs %v, want %v\nlog:\n%s", c.name, got, c.want, res.log)
 		}
 	}
-	// The base branch moved on after the pull request was opened: its own commits are not the pull request's.
-	moved := r.change(t, map[string]string{"internal/formats/nuget/later.go": "package nuget\n"})
-	head := r.change(t, map[string]string{"internal/formats/oci/b.go": "package oci\n"})
+	// The base's own commits are not the pull request's.
+	moved, head := heads[len(cases)], heads[len(cases)+1]
 	res := r.run(t, "pull_request", moved, head)
 	if got := res.running(t); !slices.Equal(got, []string{"oci"}) {
 		t.Errorf("a pull request behind its base: legs %v, want [oci]\n%s", got, res.log)
@@ -359,12 +427,12 @@ func TestE2ELegsWithoutAChangeToJudge(t *testing.T) {
 // Which formats' screens the UI layout checks of a push render whole (Q-ARCH-1096): the formats whose leg the push starts, npm's for
 // shared code and for web/ (a unit test and the browser journeys render none), the format a file under web/ is named after, and the
 // packages of the formats without a leg; the rest of each format's screens renders as far as its budget names them. Each case is a
-// push of its own against the test repository, like the legs' cases; about a second.
+// push of its own against the test repository, like the legs' cases; about 1.4 CPU seconds in the unit job's mode.
 func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 	t.Parallel()
 	r := newLegsRepo(t)
 	workflow := readRepoFile(t, ".github/workflows/release.yml")
-	for _, c := range []struct {
+	cases := []struct {
 		name string
 		edit map[string]string
 		want string
@@ -389,9 +457,14 @@ func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 		{"release.yml: a line of the UI layout job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  ui-layout:", "timeout-minutes: 45", "timeout-minutes: 46"),
 		}, "none"},
-	} {
-		head := r.change(t, c.edit)
-		res := r.run(t, "push", r.base, head)
+	}
+	var edits []map[string]string
+	for _, c := range cases {
+		edits = append(edits, c.edit)
+	}
+	heads := r.changes(t, edits...)
+	for i, c := range cases {
+		res := r.run(t, "push", r.base, heads[i])
 		res.running(t)
 		if got := res.outputs["screens"]; got != c.want {
 			t.Errorf("%s: screens %q, want %q\nlog:\n%s", c.name, got, c.want, res.log)
@@ -528,7 +601,8 @@ func TestTheE2ELegsTakeTheirRunFromTheDecision(t *testing.T) {
 // alone too: its counting test upstream (test/<f>stub/) and its manifest (deploy/dev/<f>stub.yaml), its e2e tests (test/e2e/<f>_) and
 // its browser journeys (web/e2e/formats/<f>/); and the directory of every set of client-images.sh starts exactly one format's leg.
 // Those places are prefix patterns of format_paths, so one file of each stands for the place (about 25 files, milliseconds); a place
-// missing from a format's list would start npm as shared code. About 2.5 s, the bash classification of the packages' files.
+// missing from a format's list would start npm as shared code. About 2.3 CPU seconds in the unit job's mode, the bash classification
+// of the packages' files.
 func TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -638,18 +712,27 @@ func TestE2ELegsCountAPackageSeveralFormatsImportAsSharedCode(t *testing.T) {
 // code otherwise, which starts npm instead of the format's leg).
 func TestE2ELegsOwnEveryFormatsJobAndClientsPins(t *testing.T) {
 	t.Parallel()
-	owner := func(kind, name string) string {
-		cmd := exec.Command("bash", filepath.Join(".github", "scripts", "e2e-legs.sh"), "--owner", kind, name)
+	// owners asks the script once for the owners of the names, one line per name.
+	owners := func(kind string, names []string) []string {
+		cmd := exec.Command("bash", append([]string{filepath.Join(".github", "scripts", "e2e-legs.sh"), "--owner", kind}, names...)...)
 		cmd.Dir = repoRoot
 		cmd.Env = append(os.Environ(), "GITHUB_OUTPUT="+os.DevNull)
 		out, err := cmd.Output()
 		if err != nil {
-			t.Fatalf("e2e-legs.sh --owner %s %s: %v", kind, name, err)
+			t.Fatalf("e2e-legs.sh --owner %s %v: %v", kind, names, err)
 		}
-		return strings.TrimSpace(string(out))
+		got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+		if len(got) != len(names) {
+			t.Fatalf("e2e-legs.sh --owner %s answered %d lines for %d names:\n%s", kind, len(got), len(names), out)
+		}
+		return got
 	}
+	var jobs []string
 	for _, f := range e2eFormats {
-		if got := owner("job", "e2e-"+f); got != f {
+		jobs = append(jobs, "e2e-"+f)
+	}
+	for i, got := range owners("job", jobs) {
+		if f := e2eFormats[i]; got != f {
 			t.Errorf("workflow_job_owner gives the job e2e-%s to %q, want %s", f, got, f)
 		}
 	}
@@ -657,13 +740,16 @@ func TestE2ELegsOwnEveryFormatsJobAndClientsPins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pins := regexp.MustCompile(`(?m)^(?:export )?(E2E_[A-Z]*CLIENTS_[A-Z0-9_]*)=`).FindAllStringSubmatch(string(raw), -1)
+	var pins []string
+	for _, m := range regexp.MustCompile(`(?m)^(?:export )?(E2E_[A-Z]*CLIENTS_[A-Z0-9_]*)=`).FindAllStringSubmatch(string(raw), -1) {
+		pins = append(pins, m[1])
+	}
 	if len(pins) == 0 {
 		t.Fatal("tools/versions.env names no pin of a clients image; the pattern reads it wrongly")
 	}
-	for _, m := range pins {
-		if got := owner("pin", m[1]); got == "shared" || got == "none" {
-			t.Errorf("pin_owner gives the clients pin %s to %s: name the format whose leg loads the image", m[1], got)
+	for i, got := range owners("pin", pins) {
+		if got == "shared" || got == "none" {
+			t.Errorf("pin_owner gives the clients pin %s to %s: name the format whose leg loads the image", pins[i], got)
 		}
 	}
 }

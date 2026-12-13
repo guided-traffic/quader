@@ -267,8 +267,8 @@ file of this list that a leg builds is found by `lint`, which builds every tag.
 
 To see the tree as the rules see it: `git ls-files | .github/scripts/e2e-legs.sh --classify` (the format legs, `shared` or `none`, and
 `bastion` and `vuln`); `.github/scripts/e2e-legs.sh --lists` prints every pattern.
-[e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go) runs the script against git repositories of its own (about 21 s, no
-network) through these cases, each with the legs it runs: documentation only (none; such a push starts no run at all), only
+[e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go) runs the script against git repositories of its own (about 10 CPU
+seconds in the unit job's mode, their commits written by `git fast-import`; no network) through these cases, each with the legs it runs: documentation only (none; such a push starts no run at all), only
 `internal/formats/oci/` (oci), only `internal/formats/npm/` (npm), only `internal/httpserver/` (npm), a new directory under `internal/` on no
 list (npm), a path outside every list (npm), only `web/` (none), a screen named after a format (none), its `.spec.ts` (none), the web
 workspace's lockfile (none), the journeys' harness (none), npm's browser journey (npm), NuGet's and Debian's (both), a format's e2e test (that format), a format's unit test and an integration

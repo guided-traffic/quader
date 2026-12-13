@@ -13,8 +13,9 @@
 #       `git ls-files | .github/scripts/e2e-legs.sh --classify` shows the whole tree as the rules see it
 #   e2e-legs.sh --lists
 #       prints "<list><TAB><pattern>" for every pattern of every list
-#   e2e-legs.sh --owner job|pin <name>
-#       prints the leg that owns a job of release.yml or a pin of tools/versions.env (none or shared when no leg does)
+#   e2e-legs.sh --owner job|pin <name>...
+#       prints the leg that owns each job of release.yml or pin of tools/versions.env, one line per name in their order (none or
+#       shared when no leg does)
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
@@ -60,6 +61,16 @@ SCREEN_FORMATS="ansible clamav deb generic helm huggingface npm nuget oci ollama
 # What a change that cannot be judged runs: what shared code runs, and the legs whose cost does not grow with the formats.
 UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 
+# list: sets LIST to the patterns of the here-document on standard input, one per line, the empty lines left out. A builtin read
+# and no subshell: the lists are read at every start, and a cat in a command substitution for each cost a start about 60 ms.
+list() {
+  local re
+  LIST=""
+  while IFS= read -r re; do
+    if [ -n "$re" ]; then LIST="$LIST${LIST:+$'\n'}$re"; fi
+  done
+}
+
 # The paths that are a format's alone, as extended regular expressions on the path from the repository root, and why each is the
 # format's: its package (internal/formats/<format>) and its data port (internal/formatdata/<format>) hold its protocol and its
 # tables; a file of a shared package under internal/ or cmd/ whose name carries the format's name as a word (its configuration,
@@ -77,7 +88,7 @@ UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 format_paths() {
   case $1 in
     npm)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/npm/
 ^internal/formatdata/npm/
 ^(internal|cmd)/(.*[/_.])?npm([/_.]|$)
@@ -89,7 +100,7 @@ format_paths() {
 EOF
       ;;
     nuget)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/nuget/
 ^internal/formatdata/nuget/
 ^(internal|cmd)/(.*[/_.])?nuget([/_.]|$)
@@ -103,7 +114,7 @@ EOF
 EOF
       ;;
     oci)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/oci/
 ^internal/formatdata/oci/
 ^(internal|cmd)/(.*[/_.])?oci([/_.]|$)
@@ -118,7 +129,7 @@ EOF
 EOF
       ;;
     deb)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/deb/
 ^internal/formatdata/deb/
 ^(internal|cmd)/(.*[/_.])?deb([/_.]|$)
@@ -130,7 +141,7 @@ EOF
 EOF
       ;;
     ansible)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/ansible/
 ^internal/formatdata/ansible/
 ^(internal|cmd)/(.*[/_.])?ansible([/_.]|$)
@@ -142,7 +153,7 @@ EOF
 EOF
       ;;
     terraform)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/terraform/
 ^internal/formatdata/terraform/
 ^(internal|cmd)/(.*[/_.])?terraform([/_.]|$)
@@ -153,7 +164,7 @@ EOF
 EOF
       ;;
     huggingface)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/huggingface/
 ^internal/formatdata/huggingface/
 ^(internal|cmd)/(.*[/_.])?huggingface([/_.]|$)
@@ -164,7 +175,7 @@ EOF
 EOF
       ;;
     ollama)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/ollama/
 ^internal/formatdata/ollama/
 ^(internal|cmd)/(.*[/_.])?ollama([/_.]|$)
@@ -176,7 +187,7 @@ EOF
 EOF
       ;;
     pypi)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/pypi/
 ^internal/formatdata/pypi/
 ^(internal|cmd)/(.*[/_.])?pypi([/_.]|$)
@@ -187,7 +198,7 @@ EOF
 EOF
       ;;
     helm)
-      cat <<'EOF'
+      list <<'EOF'
 ^internal/formats/helm/
 ^internal/formatdata/helm/
 ^(internal|cmd)/(.*[/_.])?helm([/_.]|$)
@@ -201,7 +212,7 @@ EOF
 
 # Inside a format's tree but every format's: the forwarder that every client image copies in.
 shared_inside_format() {
-  cat <<'EOF'
+  list <<'EOF'
 ^test/e2e/clients/fwd/
 EOF
 }
@@ -220,7 +231,7 @@ EOF
 # neighbours (tools/neighbours, which only performance.yml runs). A compile error in a file here that a
 # leg would build is the lint job's (golangci-lint builds every tag).
 no_format_leg() {
-  cat <<'EOF'
+  list <<'EOF'
 ^docs/
 ^[^/]+\.md$
 ^test/integration/
@@ -244,7 +255,7 @@ EOF
 
 # The exceptions to no_format_leg: the manual is embedded in the binary, and the e2e tests are what the legs run.
 no_format_leg_except() {
-  cat <<'EOF'
+  list <<'EOF'
 ^docs/manual/
 ^test/e2e/
 EOF
@@ -255,7 +266,7 @@ EOF
 # and the web workspace's package files are what access-long runs on every change, beside the UI layout checks and the web unit tests;
 # what only a format's journey shows of a change of them is found in the nightly, where every format's set runs.
 web_no_format_leg() {
-  cat <<'EOF'
+  list <<'EOF'
 ^web/
 EOF
 }
@@ -263,7 +274,7 @@ EOF
 # The list of the bastion leg, as its job had it (R-BAS-049): the Bastion's packages, its chart, its spec, its e2e profile and
 # suite and its browser journey.
 bastion_paths() {
-  cat <<'EOF'
+  list <<'EOF'
 ^internal/bastion/
 ^internal/bastionmain/
 ^deploy/helm/quader-bastion/
@@ -285,7 +296,7 @@ EOF
 # database, the chart template of the image scanner's unit (vuln-scanner-grype or vuln-scanner-trivy) and its chart test. The malware scanning's own paths follow, each its alone (R-MAL-030): its packages, its wiring, the templates of
 # malware-scanner-clamav and malware-updater-freshclam and their chart test; its end-to-end case is in the set vuln.
 vuln_paths() {
-  cat <<'EOF'
+  list <<'EOF'
 ^internal/vuln/
 ^cmd/quader-grype/
 ^internal/app/wire_(scanner|vuln)
@@ -363,33 +374,30 @@ pin_owner() {
 }
 
 # The lists, read once.
-L_npm=$(format_paths npm)
-L_nuget=$(format_paths nuget)
-L_oci=$(format_paths oci)
-L_deb=$(format_paths deb)
-L_ansible=$(format_paths ansible)
-L_terraform=$(format_paths terraform)
-L_huggingface=$(format_paths huggingface)
-L_ollama=$(format_paths ollama)
-L_pypi=$(format_paths pypi)
-L_helm=$(format_paths helm)
-L_shared_inside=$(shared_inside_format)
-L_none=$(no_format_leg)
-L_none_except=$(no_format_leg_except)
-L_web=$(web_no_format_leg)
-L_bastion=$(bastion_paths)
-L_vuln=$(vuln_paths)
+format_paths npm; L_npm=$LIST
+format_paths nuget; L_nuget=$LIST
+format_paths oci; L_oci=$LIST
+format_paths deb; L_deb=$LIST
+format_paths ansible; L_ansible=$LIST
+format_paths terraform; L_terraform=$LIST
+format_paths huggingface; L_huggingface=$LIST
+format_paths ollama; L_ollama=$LIST
+format_paths pypi; L_pypi=$LIST
+format_paths helm; L_helm=$LIST
+shared_inside_format; L_shared_inside=$LIST
+no_format_leg; L_none=$LIST
+no_format_leg_except; L_none_except=$LIST
+web_no_format_leg; L_web=$LIST
+bastion_paths; L_bastion=$LIST
+vuln_paths; L_vuln=$LIST
 
-# matches <patterns> <path>: whether one of the patterns (one per line) matches the path.
+# matches <patterns> <path>: whether one of the patterns (one per line, none empty) matches the path. The patterns are tried as one
+# expression of their alternatives, without a here-string or a loop, which cost --classify 2.6 ms a path.
 matches() {
   local re
-  while IFS= read -r re; do
-    [ -n "$re" ] || continue
-    if [[ $2 =~ $re ]]; then
-      return 0
-    fi
-  done <<< "$1"
-  return 1
+  [ -n "$1" ] || return 1
+  re="(${1//$'\n'/)|(})"
+  [[ $2 =~ $re ]]
 }
 
 # format_list <format>: sets LIST to the patterns of the format.
@@ -435,10 +443,10 @@ classify() {
   return 0
 }
 
-# line_owners <workflow|pins> <file>: one owner per line of the file, in order.
-line_owners() {
-  local kind=$1 file=$2 name
-  case $kind in
+# line_names <workflow|pins> <file>: one name per line of the file, in order: in release.yml the job the line belongs to (header
+# above the first), in versions.env the variable the line sets or, for a comment or a blank line, the one below it (empty for none).
+line_names() {
+  case $1 in
     workflow)
       awk '
         { line[NR] = $0 }
@@ -457,7 +465,7 @@ line_owners() {
           }
           cur = "header"
           for (i = 1; i <= NR; i++) { if (i in start) cur = start[i]; print cur }
-        }' "$file" | while IFS= read -r name; do workflow_job_owner "$name"; done
+        }' "$2"
       ;;
     pins)
       awk '
@@ -470,43 +478,52 @@ line_owners() {
             else { own[i] = ""; below = "" }
           }
           for (i = 1; i <= NR; i++) print own[i]
-        }' "$file" | while IFS= read -r name; do
-          if [ -n "$name" ]; then pin_owner "$name"; else echo shared; fi
-        done
+        }' "$2"
       ;;
   esac
 }
 
-# lines_of <ranges> <owners>: the owners at the lines of the ranges ("<first> <count>" per line, an empty count meaning 1).
+# name_owner <workflow|pins> <name>: the owner of a job of release.yml or of a variable of versions.env; a line of versions.env
+# that belongs to no variable is shared.
+name_owner() {
+  case $1 in
+    workflow) workflow_job_owner "$2" ;;
+    pins) if [ -n "$2" ]; then pin_owner "$2"; else echo shared; fi ;;
+  esac
+}
+
+# lines_of <ranges> <names>: the names at the lines of the ranges ("<first> <count>" per line, an empty count meaning 1).
 lines_of() {
   awk 'NR == FNR { n = ($2 == "" ? 1 : $2); for (i = $1; i < $1 + n; i++) want[i] = 1; next } (FNR in want)' "$1" "$2"
 }
 
 # changed_line_owners <workflow|pins> <path>: the owners of the lines the change touched in <path>, old side and new side, one per
-# line, each once.
+# line, each once. The names of the changed lines are mapped to owners, each name once, not every line of the file: a builtin read
+# of release.yml's 3,200 lines cost a run about 400 ms.
 changed_line_owners() {
-  local kind=$1 path=$2 dir
+  local kind=$1 path=$2 dir name
   dir=$(mktemp -d)
   git show "$BEFORE:$path" > "$dir/old" 2>/dev/null || : > "$dir/old"
   git show "$HEAD:$path" > "$dir/new" 2>/dev/null || : > "$dir/new"
   git diff --no-color --no-ext-diff -U0 "$BEFORE" "$HEAD" -- "$path" > "$dir/diff"
   sed -n -E 's/^@@ -([0-9]+)(,([0-9]+))? \+([0-9]+)(,([0-9]+))? @@.*/\1 \3/p' "$dir/diff" > "$dir/old.ranges"
   sed -n -E 's/^@@ -([0-9]+)(,([0-9]+))? \+([0-9]+)(,([0-9]+))? @@.*/\4 \6/p' "$dir/diff" > "$dir/new.ranges"
-  line_owners "$kind" "$dir/old" > "$dir/old.owners"
-  line_owners "$kind" "$dir/new" > "$dir/new.owners"
-  { lines_of "$dir/old.ranges" "$dir/old.owners"; lines_of "$dir/new.ranges" "$dir/new.owners"; } | sort -u
+  line_names "$kind" "$dir/old" > "$dir/old.names"
+  line_names "$kind" "$dir/new" > "$dir/new.names"
+  { lines_of "$dir/old.ranges" "$dir/old.names"; lines_of "$dir/new.ranges" "$dir/new.names"; } | sort -u |
+    while IFS= read -r name; do name_owner "$kind" "$name"; done | sort -u
   rm -rf "$dir"
 }
 
 # The packages of the formats that have no e2e leg, which render their own screens whole and start no leg of their own.
 screen_format_paths() {
-  cat <<'EOF'
+  list <<'EOF'
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
 EOF
 }
-L_screen_only=$(screen_format_paths)
+screen_format_paths; L_screen_only=$LIST
 
 # screens_of <path>: sets SCREENS_OF to the formats whose screens the path renders whole (rule 3), empty for none.
 screens_of() {
@@ -581,16 +598,19 @@ case "${1:-}" in
     exit 0
     ;;
   --owner)
-    case "${2:-}" in
-      job) workflow_job_owner "${3:-}" ;;
-      pin) pin_owner "${3:-}" ;;
-      *) echo "usage: e2e-legs.sh --owner job|pin <name>" >&2; exit 2 ;;
+    if [ $# -lt 3 ]; then echo "usage: e2e-legs.sh --owner job|pin <name>..." >&2; exit 2; fi
+    case $2 in
+      job) kind=workflow ;;
+      pin) kind=pins ;;
+      *) echo "usage: e2e-legs.sh --owner job|pin <name>..." >&2; exit 2 ;;
     esac
+    shift 2
+    for name in "$@"; do name_owner "$kind" "$name"; done
     exit 0
     ;;
   "") ;;
   *)
-    echo "usage: e2e-legs.sh [--classify | --screens | --lists | --owner job|pin <name>]" >&2
+    echo "usage: e2e-legs.sh [--classify | --screens | --lists | --owner job|pin <name>...]" >&2
     exit 2
     ;;
 esac
