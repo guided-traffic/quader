@@ -14946,10 +14946,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-164 questions on [spec/formats/oci.md](spec/formats/oci.md).
+165 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 164 questions</summary>
+<summary>Q-OCI: 165 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15117,6 +15117,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-331](spec/formats/oci.md#q-oci-331--a-tag-that-is-no-version-is-matched-by-globs-alone) | A tag that is no version is matched by globs alone | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The catalog's versioning calls a string its view adapter does not rank a version without pre-release when the format's `VersionCanon` takes it; it lies in no range | — |
 | [Q-OCI-332](spec/formats/oci.md#q-oci-332--the-catalog-names-the-names-a-rule-admits) | The catalog names the names a rule admits | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The names a rule admits by `packages` | — |
 | [Q-OCI-333](spec/formats/oci.md#q-oci-333--a-tags-earlier-image-is-the-content-its-commit-replaced-read-under-the-paths-lock) | A tag's earlier image is the content its commit replaced, read under the path's lock | Decided by the development agent on 2026-12-13 in building package OC-7 | (a), recorded as [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced). | [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced) |
+| [Q-OCI-335](spec/formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run) | A provenance layer not stored yet is a check that could not run | Decided by the development agent on 2026-12-13 in building package OC-9 | (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew | — |
 
 </details>
 

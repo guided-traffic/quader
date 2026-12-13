@@ -85,7 +85,7 @@ func (a remoteAdapter) tagItems(ctx context.Context, u discover.Upstream, name s
 	// The kept tag's manifest asks for its signatures as the background fetch does, and what it finds is stored now (signatures.md
 	// R-SIG-025: "Referrers are not mirrored" is superseded).
 	if !fm.attachment && !IsAttachmentTag(ct.Tag) {
-		if err := fetchImageSignatures(ctx, u, name, fm.m.Digest); err != nil {
+		if err := fetchImageSignatures(ctx, u, name, fm.m.Digest, doc); err != nil {
 			return nil, "", err
 		}
 	}

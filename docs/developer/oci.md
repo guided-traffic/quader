@@ -926,7 +926,7 @@ the job are [signatures.md](signatures.md)'s.
 | A remote lists no attachment tag, also once a client fetched it or in a mirror, and the upstream catalogue offers none (Q-OCI-268): the view `oci_remote_tags` and the statements that restate its rules check the grammar per entry | migration [00122](../../internal/meta/postgres/migrations/00122_oci_attachment_tags_unlisted.sql), [package_view.sql](../../internal/meta/postgres/queries/package_view.sql), [upstream_catalogue.sql](../../internal/meta/postgres/queries/upstream_catalogue.sql), [catalogue.go](../../internal/formats/oci/catalogue.go) `Package`, `hubTags`, `quayTags` |
 | The removal of a local manifest takes its attachment tags and the manifests they point at unless another tag or a kept manifest names them (R-SIG-025); `Store.TagTargets` reads a tag's manifest from the items or a remote's tag document | [hooks_remove.go](../../internal/formats/oci/hooks_remove.go) `attachmentsOf`, `heldElsewhere`; [store_signatures.go](../../internal/formatdata/oci/store_signatures.go) |
 | The removal of a remote's manifest item takes the alias items of its referrers and of its attachment tags' manifests (Q-SIG-101) | [hooks_remove.go](../../internal/formats/oci/hooks_remove.go) `cachedAttachments` |
-| The background fetch of a remote image's signatures: referrers, `HEAD` of `.sig` and `.att`, the referrers tag only without the API, at most four manifests and their layers (R-SIG-026, Q-SIG-98) | [signatures_fetch.go](../../internal/formats/oci/signatures_fetch.go) `fetchImageSignatures`, `FetchSignatures` |
+| The background fetch of a remote image's signatures: referrers, `HEAD` of `.sig` and `.att`, the referrers tag only without the API, at most four manifests and their layers, a Helm chart's provenance layer (R-SIG-026, Q-SIG-98, R-OCI-060) | [signatures_fetch.go](../../internal/formats/oci/signatures_fetch.go) `fetchImageSignatures`, `FetchSignatures` |
 | A fill of a tag's manifest, and of a manifest by digest that no stored index lists, queues the fetch through the data port; a client's revalidated tag queues a refresh (Q-SIG-100) | [remote.go](../../internal/formats/oci/remote.go) `OnFill`, `remoteCommit`; [remote_handlers.go](../../internal/formats/oci/remote_handlers.go) `refreshSignatures` |
 | The mirror's plan runs the same fetch for every kept tag (Q-SIG-99) | [mirror_plan.go](../../internal/formats/oci/mirror_plan.go) `tagItems` |
 | BuildKit's attestation entries stand under `attestations` of the version's data, not under `platforms` (R-SIG-024) | [view.go](../../internal/formats/oci/view.go) `tagMetadata` |
@@ -963,10 +963,14 @@ security view is [oci-image-facts.md](../security/oci-image-facts.md).
 | The images: the annotation `artifacthub.io/images` of the chart's facts, read by `chartarchive.ImagesOf` into the member `images` (`list`, `omitted`, `invalid`), content of the config blob; a cut annotation keeps its whole entries and counts one more as omitted | [view_facts.go](../../internal/formats/oci/view_facts.go) `chartImagesOf` |
 | The provenance layer: a candidate of role `publisher`, subject the chart's manifest, signed content `provenance:sha256:<chart layer>` | [chart_provenance.go](../../internal/formats/oci/chart_provenance.go) `chartProvenanceCandidates` |
 | The binding: the signed text names the chart layer's SHA-256, else `invalid`, `digest_mismatch` (Q-SIG-473) | [content.go](../../internal/signatures/scheme/openpgp/content.go) `provenanceText` |
+| A remote's layer: the background fetch and a mirror's plan store each provenance layer of at most 64 KiB, read from the stored manifest (the plan's own document) | [signatures_fetch.go](../../internal/formats/oci/signatures_fetch.go) `fetchChartProvenance` |
+| Before the read: a layer not stored is a check that could not run (`scheme.ErrTransient`), one above 64 KiB `malformed`, `limits_exceeded`; the layer's commit makes the row due (`BlobArrived`, Q-OCI-335) | [content.go](../../internal/signatures/scheme/openpgp/content.go) `provenanceStored`, [store.go](../../internal/signatures/store/store.go) |
 | The blocks **Images** and **Provenance** of the version page, shared with the format `helm` | [image-facts.ts](../../web/src/app/views/packages/image-facts.ts) `chartImages`, `chartProvenanceStored` |
 
 Tests: `TestR_OCI_060_*` of `internal/formats/oci` and `internal/signatures/scheme/openpgp` (unit), the kit's case "provenance file",
-`TestR_OCI_060_AChartsProvenanceLayerIsCheckedAndGated` (integration, [chart_test.go](../../test/integration/oci/chart_test.go)).
+`TestR_OCI_060_AChartsProvenanceLayerIsCheckedAndGated` (integration, [chart_test.go](../../test/integration/oci/chart_test.go)),
+`TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures` (integration,
+[chart_provenance_test.go](../../test/integration/ociremote/chart_provenance_test.go)).
 
 ## Exposure rules (R-OCI-057)
 

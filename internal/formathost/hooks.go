@@ -132,8 +132,8 @@ func (h *Hooks) OnCommit(ctx context.Context, tx meta.Tx, e items.CommitEvent) e
 }
 
 // signaturesOf records what the commit carries (signatures.md R-SIG-010, R-SIG-011): the origin of an upload, the signatures the
-// format's detector names, and the signatures that waited for this content as their subject. A file Quader derived is its own writing:
-// it carries no signature of a publisher and records no origin (Q-SIG-31, Q-SIG-47).
+// format's detector names, and the signatures that waited for this content as their subject or their object. A file Quader derived is
+// its own writing: it carries no signature of a publisher and records no origin (Q-SIG-31, Q-SIG-47).
 func (h *Hooks) signaturesOf(ctx context.Context, tx meta.Tx, f formats.Format, e items.CommitEvent, ev formats.CommitEvent) error {
 	if e.By == SigningActor {
 		// Quader's own write of an attestation's referrer (signatures.md R-SIG-054): Quader checks no signature it made itself, records
@@ -162,7 +162,7 @@ func (h *Hooks) signaturesOf(ctx context.Context, tx meta.Tx, f formats.Format, 
 			}
 		}
 	}
-	_, err := h.d.Signatures.SubjectArrived(ctx, tx, e.Digests.SHA256)
+	_, err := h.d.Signatures.BlobArrived(ctx, tx, e.Digests.SHA256)
 	return err
 }
 

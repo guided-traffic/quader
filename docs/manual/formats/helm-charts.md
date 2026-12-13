@@ -8,7 +8,7 @@ Install charts with Helm, publish them with Helm and its push plugin, with curl 
 | Remote | the charts of a chart repository such as Prometheus Community, fetched when a client first asks | `helm repo add` takes the repository URL |
 | Virtual | its members' charts in one `index.yaml`; an upload goes to its deploy target | as a local one |
 
-A chart is a package, its SemVer version a version; a version is its archive, and its provenance file where one was uploaded. Charts at an `oci://` address, and `helm push`, belong to an OCI repository: **New Helm repository** links to **New OCI repository** under its title. A chart there shows the same blocks as below, its images and the provenance `helm push` stores with it included; the provenance is checked as a signature of the chart.
+A chart is a package, its SemVer version a version; a version is its archive, and its provenance file where one was uploaded. Charts at an `oci://` address, and `helm push`, belong to an OCI repository: **New Helm repository** links to **New OCI repository** under its title. A chart there shows the same blocks as below, its images and the provenance `helm push` stores with it included. The provenance is checked as a signature of the chart, at a remote also when Helm did not fetch it (without `--verify`).
 
 ## Configure the client
 

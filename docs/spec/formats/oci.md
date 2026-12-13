@@ -1669,7 +1669,7 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-OCI-055 | `TestR_OCI_055_…` of `internal/formats/oci` and its `manifest`: a growing move with `deploy`, decided again after a race, `Extends` | `TestProtocol`: a second signature with `deploy`; `files`: the item store refuses content the commit did not name | — | — |
 | R-OCI-060 (Helm's case) | the readers of `internal/formats/chartarchive` | — | — | `oci`: `TestOCI_R_OCI_060_…`, login, two pushes, `install --verify` without `--version` through a virtual repository, about 2 s |
 | R-OCI-057 | `TestR_OCI_057_…` of `internal/formats/oci`: the range grammar, `InRange` and `Prerelease`, the reach of a fixture graph; the kit's check 29 | `TestProtocol`: an endpoint's range over `app:1.0` and `app:2.0`, a referrer, the catalog, a push refused | — | — |
-| R-OCI-060 (an OCI chart) | `TestR_OCI_060_…` of `internal/formats/oci`: the images, a cut annotation, the provenance candidate and the kit's case; of `internal/signatures/scheme/openpgp`: a provenance held to its chart layer; web unit `chart-facts.spec.ts` | `TestR_OCI_060_AChartsProvenanceLayerIsCheckedAndGated` (area `oci`, about 4 s): a provenance valid, one over another chart invalid, the gate refuses that one | — | — |
+| R-OCI-060 (an OCI chart) | `TestR_OCI_060_…` of `internal/formats/oci`: the images, a cut annotation, the provenance candidate and the kit's case; of `internal/signatures/scheme/openpgp`: a provenance held to its chart layer, a layer not stored a check that could not run; the remote's fetch of the layer; web unit `chart-facts.spec.ts` | `TestR_OCI_060_AChartsProvenanceLayerIsCheckedAndGated` (area `oci`, about 4 s): a provenance valid, one over another chart invalid, the gate refuses that one; `TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures` (area `ociremote`, about 3 s): a remote's chart read without `--verify` valid and gated | — | — |
 | R-OCI-058 | `TestR_OCI_058_…` of `internal/formats/oci`: a moved tag's rows, the view data, the guide; web unit of the block | `TestR_OCI_058_ATagsEarlierImageStandsWithItUntilTheRetentionRemovesIt` (area `oci`, about 2 s) | — | — |
 
 ## Catalog coverage
@@ -2584,7 +2584,7 @@ are listed; the object store counts no request; a dry run without `deploy` on th
 ### R-OCI-060 · A Helm chart's images and provenance, and Helm's case
 Priority: **P1** · Covers: PKG-OCI-018
 
-Status: **Built** (OC-P1, OC-5, OC-4, 2026-12-13): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
+Status: **Built** (OC-P1, OC-5, OC-4, OC-9, 2026-12-13): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
 ([chartarchive](../../../internal/formats/chartarchive/chartarchive.go), Q-ARCH-1210); Helm's case in the set `oci`
 ([oci_helm_test.go](../../../test/e2e/oci_helm_test.go)), which needed no change of Quader; the images (`chartImagesOf` of
 [view_facts.go](../../../internal/formats/oci/view_facts.go)) and the provenance layer as a signature candidate
@@ -2592,8 +2592,10 @@ Status: **Built** (OC-P1, OC-5, OC-4, 2026-12-13): the two readers, `ImagesOf` a
 `provenance:sha256:<chart layer>` ([content.go](../../../internal/signatures/scheme/openpgp/content.go),
 [Q-SIG-473](../signatures.md#q-sig-473--an-oci-charts-provenance-is-held-to-its-chart-layer-by-the-openpgp-checks-locator)). A cut images
 annotation (above 4 KiB, R-OCI-042) lists its whole entries and counts one more as omitted; only a provenance layer's first signature packet
-is named, as Helm writes one. A remote's chart whose provenance layer no client fetched reads as malformed
-([H-3374](../../security/artifact-signatures.md#h-3374--a-remotes-chart-whose-provenance-layer-was-not-stored-reads-as-malformed)).
+is named, as Helm writes one. A remote's chart is checked as a local one: the remote's fetch of its signatures (R-SIG-026) also stores its
+provenance layer, which Helm without `--verify` never fetches (`fetchChartProvenance` of
+[signatures_fetch.go](../../../internal/formats/oci/signatures_fetch.go)), and its commit makes the check due
+([Q-OCI-335](#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run)).
 
 What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`, `pkg/registry/client.go`]:
 
@@ -2612,6 +2614,28 @@ What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`,
   signed text names the SHA-256 of the manifest's chart layer ([signatures.md](../signatures.md) Q-SIG-470). It is verified, shown in the block
   **Provenance** of Q-UI-2030, and judged by a signature gate as Helm's `.prov` is
   ([Q-OCI-320](#q-oci-320--an-oci-chart-shows-its-images-and-its-provenance-as-a-helm-repositorys-chart-does)).
+- **A remote's provenance layer.** The background fetch of a chart's manifest reads the stored manifest and asks the upstream for each
+  provenance layer of at most 64 KiB, one `GET` (R-SIG-026), stored as a client's pull stores it; no other layer is fetched. What the check
+  says meanwhile:
+
+  | The layer | The check |
+  |---|---|
+  | stored | read and verified as above |
+  | not stored yet (the fetch has not run, failed, or the upstream lacks it) | could not run: `pending`, tried again after the back-off of R-SIG-011, `failed` after the last attempt, which the daily retry of failed checks takes up; the layer's commit (the fetch, a client's `--verify`) makes it due at once |
+  | above 64 KiB | not fetched, not read: `malformed`, `limits_exceeded` |
+
+  ```mermaid
+  sequenceDiagram
+    participant H as helm pull (no --verify)
+    participant R as remote
+    participant J as worker
+    participant U as upstream
+    H->>R: manifest, chart layer
+    R->>J: candidate named, fetch queued
+    J->>J: check: no layer, an attempt spent (pending)
+    J->>U: GET provenance layer
+    J->>J: layer committed: check due, valid
+  ```
 - Nothing else changes: the chart's tags keep the format's tag order
   ([Q-OCI-321](#q-oci-321--a-charts-tags-keep-the-formats-tag-order)); a chart is no image.
 
@@ -2621,6 +2645,12 @@ Acceptance criteria:
   list; a provenance whose digest names another layer is invalid.
 - Integration (area `oci`, about 1 s): a chart pushed with its provenance layer lists the publisher's OpenPGP signature, verified against a
   key the repository trusts.
+- Unit (`TestR_OCI_060_TheFetchStoresAChartsProvenanceLayer` of `internal/formats/oci`, `TestR_OCI_060_AProvenanceLayerNotStoredYetIsACheckThatCouldNotRun`
+  of `internal/signatures/scheme/openpgp`, milliseconds): the fetch stores a chart's provenance layer with one request, not one above 64 KiB,
+  none of an image; a layer not stored is a check that could not run, one above the bound `malformed`, `limits_exceeded`.
+- Integration (area `ociremote`, `TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures`, about 3 s, two charts under 1 KiB): a
+  signed chart read through a remote without `--verify` has its provenance layer fetched once, checked `valid` and passed by the gate; at a
+  remote whose fetch is off the check waits with an attempt spent, and a client's fetch of the layer makes it valid at once.
 - e2e (set `oci`, `TestOCI_R_OCI_060_…` of `test/e2e/oci_helm_test.go`, about 2 s, the runner's helm, no client image,
   [Q-OCI-322](#q-oci-322--helms-case-runs-in-the-set-oci-with-the-runners-helm-through-a-virtual-repository)): `helm registry login` with a
   token on standard input; `helm push` of a chart at 0.1.0, and at 0.2.0+b.1 with its `.prov`, to a virtual repository of the set lands in
@@ -5947,6 +5977,22 @@ which.
 
 **Choice:** (a), recorded as [ADR-456](../../decisions.md#adr-456--a-commit-event-names-the-content-it-replaced). **Applied in the
 spec:** R-OCI-058.
+
+### Q-OCI-335 · A provenance layer not stored yet is a check that could not run
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-9 — selected from the options below; it stands until the
+owner objects.
+
+Context: a remote's background fetch stores a chart's provenance layer after the manifest that names it (R-OCI-060), and the job may check
+the candidate first [V, the integration case failed without the step that makes it due]; the fetch can fail, or the upstream lack the layer.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew (chosen) | The badge says "Not checked yet" and the gate refuses it as not checked, never as malformed; a client's `--verify`, a later fetch or the daily retry ends it | A chart whose upstream lacks the layer spends five attempts a day, each a warning in the worker's log |
+| (b) Wait without attempts, as `subject_missing` does, until the layer arrives | No retries | A layer nobody stores leaves the row pending for good, and the daily retry, which takes up `failed` only, never sees it |
+| (c) `malformed`, as before | Nothing to build | A valid provenance is refused, and no retry takes it up (H-3374, closed by this decision) |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-060; [signatures.md](../signatures.md) R-SIG-011, R-SIG-026.
 
 ## What this does not cover
 

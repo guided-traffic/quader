@@ -139,6 +139,24 @@ func (q *Queries) SignatureAttachmentsUnder(ctx context.Context, arg SignatureAt
 	return items, nil
 }
 
+const signatureBlobArrived = `-- name: SignatureBlobArrived :execrows
+UPDATE signatures
+   SET due = true, priority = 2, not_before = now(), attempts = CASE WHEN object_sha256 = $1::bytea THEN 0 ELSE attempts END
+ WHERE (subject_sha256 = $1::bytea AND state = 'pending' AND reason = 'subject_missing')
+    OR (object_sha256 = $1::bytea AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0)))
+`
+
+// A commit of a blob makes due, with the priority of a subject that arrived after its signature (R-SIG-011): the signatures that wait
+// for it as their subject, and those whose object it is that could not be checked without it, a check that could not run or failed (an
+// OCI chart's provenance layer a remote's background fetch stores after the manifest, formats/oci.md R-OCI-060), with their attempts anew.
+func (q *Queries) SignatureBlobArrived(ctx context.Context, blob []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureBlobArrived, blob)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const signatureByID = `-- name: SignatureByID :many
 SELECT id, object_sha256, part, subject_sha256, COALESCE(subject_name, '')::text AS subject_name, role,
        COALESCE(predicate_type, '')::text AS predicate_type, content_sha256, COALESCE(content_locator, '')::text AS content_locator,
@@ -879,22 +897,6 @@ func (q *Queries) SignatureStoredPaths(ctx context.Context, arg SignatureStoredP
 		return nil, err
 	}
 	return items, nil
-}
-
-const signatureSubjectArrived = `-- name: SignatureSubjectArrived :execrows
-UPDATE signatures
-   SET due = true, priority = 2, not_before = now()
- WHERE subject_sha256 = $1::bytea AND state = 'pending' AND reason = 'subject_missing'
-`
-
-// A commit of a subject makes the signatures that wait for it due, with the priority of a subject that arrived after its signature
-// (R-SIG-011).
-func (q *Queries) SignatureSubjectArrived(ctx context.Context, subject []byte) (int64, error) {
-	result, err := q.db.Exec(ctx, signatureSubjectArrived, subject)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const signatureUpsertAttachments = `-- name: SignatureUpsertAttachments :exec

@@ -458,7 +458,7 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 	j := w.j
 	id := c.Signature.ID
 	if waitsForSubject(c) {
-		// Not due until the subject's commit makes it due (R-SIG-011, SubjectArrived).
+		// Not due until the subject's commit makes it due (R-SIG-011, BlobArrived).
 		return j.o.DB.InTx(ctx, func(tx meta.Tx) error {
 			return j.followed(ctx, tx, []int64{id}, func() error {
 				return j.o.Store.Defer(ctx, tx, id, 0, time.Time{}, false, signatures.StatePending, signatures.ReasonSubjectMissing)

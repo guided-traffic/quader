@@ -345,7 +345,8 @@ are system work, charged to no caller and no ceiling
 ([usage-and-limits.md](../spec/usage-and-limits.md) R-LIM-015), bounded by four signature manifests per image and eight layers per manifest,
 and the job's by `signatures.remote.requests_per_hour` per remote on the worker that runs it (600 by default); a mirror's pass asks for the
 signatures of every kept tag in every pass, bounded by the pass's window and slots and not by that hourly budget (Q-SIG-99). An image whose
-tags carry no signature costs one referrers request and two `HEAD`s; against Docker Hub a `GET` of a signature manifest counts as a pull, a
+tags carry no signature costs one referrers request and two `HEAD`s, a Helm chart one more `GET`, of its provenance layer
+([formats/oci.md](../spec/formats/oci.md) R-OCI-060); against Docker Hub a `GET` of a signature manifest counts as a pull, a
 `HEAD` does not, and whether the referrers request counts is not stated. What makes it real: a Docker Hub remote without an account on an
 address shared with other clients, and a mirror of many tags of Docker Hub.
 
@@ -599,13 +600,3 @@ A block of its signer ends both: the endpoint at its next answer, the document w
 (H-3345 closed on 2026-12-13).
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
-
-### H-3374 · A remote's chart whose provenance layer was not stored reads as malformed
-
-Component: the provenance layer of an OCI chart (R-OCI-060,
-[Q-SIG-473](../spec/signatures.md#q-sig-473--an-oci-charts-provenance-is-held-to-its-chart-layer-by-the-openpgp-checks-locator)).
-Subject: readers of a remote OCI repository of Helm charts. The candidate is named when the chart's manifest is stored; a remote stores the
-provenance layer only when a client fetched it (`helm pull --verify`), and the fetch of a remote's signatures reads referrers and attachment
-tags, not a chart's own layers. The check then finds no blob and answers `malformed`, which the daily retry of failed checks does not take
-up again [I, not run against a remote]: the badge says **Malformed** and a gate refuses the chart although its provenance may be valid.
-What makes it real: a remote of signed charts with a signature gate, read by clients that do not verify.

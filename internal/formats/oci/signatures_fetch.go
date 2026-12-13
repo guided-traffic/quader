@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
@@ -23,6 +24,7 @@ import (
 //  4. GET of at most signatures.remote.max_manifests_per_subject (4) signature or attestation manifests, signatures first: a referrer
 //     by digest, an attachment tag as the tag's document.
 //  5. GET of their layers up to signatures.max_object_size, at most maxFetchLayers per manifest; never an SBOM's.
+//  6. A Helm chart's manifest: GET of its provenance layer (formats/oci.md R-OCI-060), which Helm without --verify never asks for.
 
 // maxFetchLayers bounds the layers fetched of one signature manifest: cosign's older layout holds one signature per layer. The other
 // bounds of a fetch are the configuration's (signatures.remote.max_manifests_per_subject, signatures.max_object_size), handed in the
@@ -38,7 +40,7 @@ func (a remoteAdapter) FetchSignatures(ctx context.Context, u discover.Upstream,
 	if !ok || !ValidName(name) || !ValidDigest(dgst) {
 		return nil
 	}
-	return fetchImageSignatures(ctx, u, name, dgst)
+	return fetchImageSignatures(ctx, u, name, dgst, nil)
 }
 
 // SignatureFetchTarget is the target of the background fetch of a top-level manifest (R-SIG-026).
@@ -52,8 +54,9 @@ type fetchRef struct {
 	sbom   bool
 }
 
-// fetchImageSignatures asks the upstream for the signatures of the manifest dgst of the image name, and stores what it finds.
-func fetchImageSignatures(ctx context.Context, u discover.Upstream, name, dgst string) error {
+// fetchImageSignatures asks the upstream for the signatures of the manifest dgst of the image name, and stores what it finds. doc is the
+// manifest's bytes when the caller holds them (a mirror's plan); nil reads the stored manifest.
+func fetchImageSignatures(ctx context.Context, u discover.Upstream, name, dgst string, doc []byte) error {
 	hexPart := strings.TrimPrefix(dgst, "sha256:")
 	base := u.Base()
 	var refs []fetchRef
@@ -103,6 +106,40 @@ func fetchImageSignatures(ctx context.Context, u discover.Upstream, name, dgst s
 	for _, r := range refs {
 		if err := fetchRefAndLayers(ctx, u, name, r); err != nil {
 			return err
+		}
+	}
+	return fetchChartProvenance(ctx, u, name, dgst, doc)
+}
+
+// maxChartManifest bounds the read of a stored manifest for its provenance layers: a chart's manifest of a config and two layers is
+// about a kilobyte; a larger manifest (an index, an image of many layers) is read no further.
+const maxChartManifest = 64 << 10
+
+// fetchChartProvenance stores the provenance layers of a Helm chart's manifest (formats/oci.md R-OCI-060): `helm pull` without --verify
+// fetches the chart layer alone, so the provenance candidate the manifest names would find no blob. A layer of at most the bound the
+// check reads costs one request and is stored as a client's pull stores it; its commit makes the waiting check due (R-SIG-011). A larger
+// one is not fetched: the check refuses it unread. The manifest is the stored one, which costs no request; one that is no chart asks
+// nothing more.
+func fetchChartProvenance(ctx context.Context, u discover.Upstream, name, dgst string, doc []byte) error {
+	if doc == nil {
+		var err error
+		if doc, _, err = u.Artifact(ctx, ManifestPath(name, dgst), maxChartManifest); err != nil || doc == nil {
+			return err
+		}
+	}
+	var m sigManifest
+	if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{JSONDepth: 32, JSONMembers: 100_000}, &m); err != nil {
+		return nil //nolint:nilerr // a manifest that does not parse names no provenance layer
+	}
+	_, provs, _ := chartProvenance(m)
+	for n, i := range provs {
+		if n >= maxFetchLayers {
+			break
+		}
+		if l := m.Layers[i]; l.Size <= chartarchive.MaxProvenanceBytes {
+			if _, _, err := u.Artifact(ctx, BlobPath(name, l.Digest), chartarchive.MaxProvenanceBytes); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

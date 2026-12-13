@@ -7,11 +7,14 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
+	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -98,6 +101,7 @@ func TestR_SIG_026_TheFetchAsksTheReferrersAndTheOlderTags(t *testing.T) {
 		"artifact " + ManifestPath("acme/a", sha(notation)), "artifact " + BlobPath("acme/a", sha(sigEnvelope)),
 		"doc " + TagPath("acme/a", sigTag), "artifact " + BlobPath("acme/a", sha(sigPayload1)), "artifact " + BlobPath("acme/a", sha(sigPayload2)),
 		"artifact " + ManifestPath("acme/a", sha(spdx)),
+		"artifact " + ManifestPath("acme/a", subject), // the stored manifest, read for a chart's provenance layer (R-OCI-060)
 	}
 	if !reflect.DeepEqual(f.asked, wantAsked) {
 		t.Errorf("stored %v, want %v", f.asked, wantAsked)
@@ -126,6 +130,7 @@ func TestR_SIG_026_WithoutTheReferrersAPITheReferrersTagIsAsked(t *testing.T) {
 	}
 	wantAsked := []string{
 		"doc " + TagPath("acme/a", fallback), "artifact " + ManifestPath("acme/a", sha(notation)), "artifact " + BlobPath("acme/a", sha(sigEnvelope)),
+		"artifact " + ManifestPath("acme/a", subject),
 	}
 	if !reflect.DeepEqual(f.asked, wantAsked) {
 		t.Errorf("stored %v, want %v", f.asked, wantAsked)
@@ -151,7 +156,7 @@ func TestR_SIG_026_TheFetchStoresAtMostFourManifests(t *testing.T) {
 		}
 		manifests := 0
 		for _, a := range f.asked {
-			if strings.Contains(a, "/_manifests/") {
+			if strings.Contains(a, "/_manifests/") && a != "artifact "+ManifestPath("acme/a", seedDigest) {
 				manifests++
 			}
 		}
@@ -254,5 +259,60 @@ func TestR_SIG_026_AFillOfATopLevelManifestQueuesTheFetch(t *testing.T) {
 	}
 	if n := len(tw.fetches); n != 2 || tw.fetches[1] != SignatureFetchTarget("acme/a", d2) {
 		t.Errorf("queued %v, want the manifest pulled by digest second", tw.fetches)
+	}
+}
+
+// TestR_OCI_060_TheFetchStoresAChartsProvenanceLayer: the background fetch of a Helm chart's manifest reads the stored manifest and
+// stores its provenance layer, which Helm without --verify never fetches, with one request; a provenance layer above the bound the check
+// reads is not fetched (the check refuses it unread); an image's manifest asks for no layer; a mirror's plan hands over the manifest it
+// holds and reads none. Unit, milliseconds, manifests of a few hundred bytes.
+func TestR_OCI_060_TheFetchStoresAChartsProvenanceLayer(t *testing.T) {
+	content, prov := descOf(manifest.MediaTypeHelmContent, chartContent), descOf(manifest.MediaTypeHelmProv, chartProv)
+	big := prov
+	big.Size = chartarchive.MaxProvenanceBytes + 1
+	image, _ := imageManifest("a", "l")
+	layers := func(f *fakeUpstream) []string {
+		var out []string
+		for _, a := range f.asked {
+			if strings.Contains(a, "/"+dirBlobs+"/") {
+				out = append(out, a)
+			}
+		}
+		return out
+	}
+	stored := []string{"artifact " + BlobPath("charts/app", sha(chartProv))}
+	for name, c := range map[string]struct {
+		body []byte
+		want []string
+	}{
+		"a chart with its provenance layer":  {chartManifest(content, prov), stored},
+		"a provenance layer above its bound": {chartManifest(content, big), nil},
+		"an image":                           {image, nil},
+	} {
+		f := newFake(t, "https://registry.example.com/", ``)
+		f.artifacts[ManifestPath("charts/app", sha(c.body))] = c.body
+		f.artifacts[BlobPath("charts/app", sha(chartProv))] = chartProv
+		if err := adapter().FetchSignatures(context.Background(), f, SignatureFetchTarget("charts/app", sha(c.body))); err != nil {
+			t.Fatal(err)
+		}
+		if got := layers(f); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: layers fetched %v, want %v", name, got, c.want)
+		}
+	}
+
+	// A mirror's plan of the chart's tag stores the provenance layer with the signatures, from the manifest the plan holds.
+	m := chartManifest(content, prov)
+	f := newFake(t, "https://registry.example.com/", `{"mirror":{"tags":["*"]}}`)
+	f.get = func(*url.URL) *discover.Response { return tagsAnswer("0.1.0") }
+	f.docs[TagPath("charts/app", "0.1.0")] = m
+	f.artifacts[BlobPath("charts/app", sha(chartProv))] = chartProv
+	if _, err := adapter().MirrorPlan(context.Background(), f, "charts/app"); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(f.asked, "artifact "+ManifestPath("charts/app", sha(m))) {
+		t.Errorf("the plan read the manifest it holds again: %v", f.asked)
+	}
+	if got := layers(f); !reflect.DeepEqual(got, stored) {
+		t.Errorf("the plan's fetch stored %v, want the provenance layer", got)
 	}
 }

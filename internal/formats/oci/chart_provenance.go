@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 )
 
@@ -18,36 +17,45 @@ import (
 //	manifest (the subject) ── layers[0] chart layer  sha256:9f86…  ◀─┐
 //	                       └─ layers[1] provenance   ── files: app-0.1.0.tgz: sha256:9f86…
 //
-// The detector reads the committed manifest only, never a layer (Q-SIG-48): the check reads the provenance layer by its digest.
+// The detector reads the committed manifest only, never a layer (Q-SIG-48): the check reads the provenance layer by its digest. A
+// remote's background fetch stores the layer, which Helm without --verify never asks for (fetchChartProvenance).
 
-// chartProvenanceCandidates are the signatures a Helm chart's manifest carries in its provenance layers: one each, its first signature
-// packet (`helm package --sign` writes one), of the manifest committed. A manifest that is no chart, or a chart without a chart layer,
-// names none.
-func chartProvenanceCandidates(m sigManifest, self formats.SignatureLocator, location string) []formats.SignatureCandidate {
+// chartProvenance finds a Helm chart's chart layer and its provenance layers in a manifest: ok is false for a manifest that is no chart
+// or a chart without a chart layer.
+func chartProvenance(m sigManifest) (chart [32]byte, provs []int, ok bool) {
 	if m.Config == nil || baseType(m.Config.MediaType) != manifest.MediaTypeHelmConfig {
-		return nil
+		return chart, nil, false
 	}
-	var chart [32]byte
-	found := false
 	for _, l := range m.Layers {
 		if baseType(l.MediaType) == manifest.MediaTypeHelmContent {
-			chart, found = manifest.ParseDigest(l.Digest)
+			chart, ok = manifest.ParseDigest(l.Digest)
 			break
 		}
 	}
-	if !found {
+	if !ok {
+		return chart, nil, false
+	}
+	for i, l := range m.Layers {
+		if _, valid := manifest.ParseDigest(l.Digest); valid && l.Size > 0 && baseType(l.MediaType) == manifest.MediaTypeHelmProv {
+			provs = append(provs, i)
+		}
+	}
+	return chart, provs, true
+}
+
+// chartProvenanceCandidates are the signatures a Helm chart's manifest carries in its provenance layers: one each, its first signature
+// packet (`helm package --sign` writes one), of the manifest committed. A manifest that is no chart, or a chart without a chart layer,
+// names none. A layer above the bound Helm reads is named with its size, and the check refuses it unread (malformed, limits_exceeded).
+func chartProvenanceCandidates(m sigManifest, self formats.SignatureLocator, location string) []formats.SignatureCandidate {
+	chart, provs, ok := chartProvenance(m)
+	if !ok {
 		return nil
 	}
 	held := formats.SignatureLocatorProvenancePrefix + "sha256:" + hex.EncodeToString(chart[:])
-	var out []formats.SignatureCandidate
-	for i, l := range m.Layers {
-		if baseType(l.MediaType) != manifest.MediaTypeHelmProv || l.Size <= 0 || l.Size > chartarchive.MaxProvenanceBytes {
-			continue
-		}
-		prov, ok := manifest.ParseDigest(l.Digest)
-		if !ok {
-			continue
-		}
+	out := make([]formats.SignatureCandidate, 0, len(provs))
+	for _, i := range provs {
+		l := m.Layers[i]
+		prov, _ := manifest.ParseDigest(l.Digest)
 		out = append(out, formats.SignatureCandidate{
 			Object: formats.SignatureLocator{Blob: prov, Size: l.Size, MediaType: manifest.MediaTypeHelmProv}, Subject: self.Blob,
 			Role: formats.SignatureRolePublisher, SchemeHint: formats.SignatureSchemeOpenPGP, Source: formats.SignatureSourceEmbedded,

@@ -86,12 +86,14 @@ SELECT sqlc.arg(repo_id)::bigint, a.id, a.location, NULLIF(a.item_id, 0), a.sour
 ON CONFLICT (repo_id, signature_id, location) DO UPDATE
    SET item_id = EXCLUDED.item_id, source = EXCLUDED.source, name = EXCLUDED.name;
 
--- name: SignatureSubjectArrived :execrows
--- A commit of a subject makes the signatures that wait for it due, with the priority of a subject that arrived after its signature
--- (R-SIG-011).
+-- name: SignatureBlobArrived :execrows
+-- A commit of a blob makes due, with the priority of a subject that arrived after its signature (R-SIG-011): the signatures that wait
+-- for it as their subject, and those whose object it is that could not be checked without it, a check that could not run or failed (an
+-- OCI chart's provenance layer a remote's background fetch stores after the manifest, formats/oci.md R-OCI-060), with their attempts anew.
 UPDATE signatures
-   SET due = true, priority = 2, not_before = now()
- WHERE subject_sha256 = sqlc.arg(subject)::bytea AND state = 'pending' AND reason = 'subject_missing';
+   SET due = true, priority = 2, not_before = now(), attempts = CASE WHEN object_sha256 = sqlc.arg(blob)::bytea THEN 0 ELSE attempts END
+ WHERE (subject_sha256 = sqlc.arg(blob)::bytea AND state = 'pending' AND reason = 'subject_missing')
+    OR (object_sha256 = sqlc.arg(blob)::bytea AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0)));
 
 -- name: SignatureUpsertOrigin :exec
 -- The origin of an uploaded item (R-SIG-010, Q-SIG-40): the principal, the credential's ID and, for a CI token, the claims of its

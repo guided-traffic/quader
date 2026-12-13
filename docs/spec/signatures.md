@@ -576,7 +576,9 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   the committed item or document carries or points at, and inserts what it names (`ON CONFLICT DO NOTHING` on the object and the
   signature, an attachment per place), in the commit's transaction, then wakes the job (`signature-verify`, queue `signatures`,
   `coalesce`). An upload, a remote fill, a mirror pass, a background fetch (R-SIG-026) and a link of every format pass through it. A
-  commit of a subject whose signature waits with `subject_missing` makes that signature due.
+  commit of a subject whose signature waits with `subject_missing` makes that signature due, and so does a commit of an object whose check
+  could not run or failed without it, with its attempts anew (an OCI chart's provenance layer the background fetch stores after the
+  manifest, [formats/oci.md](formats/oci.md) R-OCI-060).
 - **Discovery.** The job's first step and the task `signature-verify` (default `*/5 * * * *`) ask the formats for the signatures of items,
   in batches of 10,000 in item order from a cursor (`signature_settings.discovery_after`): what was stored before stage 1, what a restore
   loaded and a row removed since. A pass that reached the last item starts again from the first once a day
@@ -1207,7 +1209,7 @@ signatures along.
 
   | Format | When | Requests |
   |---|---|---|
-  | OCI | a top-level manifest (one a tag names, or one a client pulled by digest that no stored index lists) was stored by a fill or a pass | `GET referrers/<digest>`; `HEAD` of `sha256-<hex>.sig` and `sha256-<hex>.att`; `HEAD` of `sha256-<hex>` only when the referrers API answered 404; then `GET` of each signature or attestation manifest found (at most `signatures.remote.max_manifests_per_subject`, default 4, signature types first) and of its layers up to `max_object_size`; never an SBOM's layers |
+  | OCI | a top-level manifest (one a tag names, or one a client pulled by digest that no stored index lists) was stored by a fill or a pass | `GET referrers/<digest>`; `HEAD` of `sha256-<hex>.sig` and `sha256-<hex>.att`; `HEAD` of `sha256-<hex>` only when the referrers API answered 404; then `GET` of each signature or attestation manifest found (at most `signatures.remote.max_manifests_per_subject`, default 4, signature types first) and of its layers up to `max_object_size`; never an SBOM's layers; for a Helm chart's manifest, read from the store, the `GET` of its provenance layer of at most 64 KiB ([formats/oci.md](formats/oci.md) R-OCI-060) |
   | npm | a version's tarball was stored and the version names `dist.attestations` | one `GET` of the upstream's attestations for the version; the keys document once per metadata period |
   | PyPI | a wheel or sdist was stored and the project's stored page names a provenance for it ([formats/pypi.md](formats/pypi.md) R-PYPI-029) | one `GET` of the provenance at the address the page's entry names; none for an entry without |
   | NuGet, Debian, Ansible | — | none: the signature comes with what is fetched anyway (the package, the release, the version document) |

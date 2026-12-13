@@ -56,8 +56,8 @@ func chartProvenanceCase() formattest.SignatureCase {
 
 // TestR_OCI_060_AChartsProvenanceLayerIsAPublishersSignatureOfItsManifest: a chart's provenance layer names one OpenPGP signature of the
 // publisher whose subject is the chart's manifest and whose content is the layer's cleartext held to the chart layer's SHA-256
-// (signatures.md Q-SIG-470); a chart without a provenance layer, one without a chart layer, an image with a layer of the provenance type
-// and a provenance layer above 64 KiB name none. Unit, milliseconds, manifests of a few hundred bytes.
+// (signatures.md Q-SIG-470), also one above 64 KiB, which the check refuses unread; a chart without a provenance layer, one without a
+// chart layer and an image with a layer of the provenance type name none. Unit, milliseconds, manifests of a few hundred bytes.
 func TestR_OCI_060_AChartsProvenanceLayerIsAPublishersSignatureOfItsManifest(t *testing.T) {
 	content, prov := descOf(manifest.MediaTypeHelmContent, chartContent), descOf(manifest.MediaTypeHelmProv, chartProv)
 	m := chartManifest(content, prov)
@@ -76,14 +76,17 @@ func TestR_OCI_060_AChartsProvenanceLayerIsAPublishersSignatureOfItsManifest(t *
 		t.Errorf("the signed content: %+v, want the provenance layer under %s", g.SignedContent, want)
 	}
 
+	// A layer above the bound is named with its size: the check refuses it unread (malformed, limits_exceeded) and never waits for it.
 	big := prov
 	big.Size = chartarchive.MaxProvenanceBytes + 1
+	if got := detectOCI(t, p, chartManifest(content, big)); len(got) != 1 || got[0].Object.Size != int64(big.Size) {
+		t.Errorf("a provenance layer above its bound names %+v, want one candidate of its size", got)
+	}
 	image := signatureManifest("", descOf("application/vnd.oci.image.config.v1+json", seedConfig), nil, nil, descOf("application/vnd.oci.image.layer.v1.tar", seedLayer), prov)
 	for name, body := range map[string][]byte{
 		"a chart without a provenance layer": chartManifest(content),
 		"a chart without a chart layer":      chartManifest(prov),
 		"an image with a provenance layer":   image,
-		"a provenance layer above its bound": chartManifest(content, big),
 	} {
 		if got := detectOCI(t, ManifestPath("chart", sha(body)), body); len(got) != 0 {
 			t.Errorf("%s names %+v", name, got)

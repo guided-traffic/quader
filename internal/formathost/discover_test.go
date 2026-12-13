@@ -38,7 +38,7 @@ func (nopRecorder) Resolve(context.Context, meta.Tx, int64, []string) (map[strin
 	return map[string]signatures.Stored{}, nil
 }
 func (nopRecorder) Record(context.Context, meta.Tx, signatures.Batch) error { return nil }
-func (nopRecorder) SubjectArrived(context.Context, meta.Tx, [32]byte) (int64, error) {
+func (nopRecorder) BlobArrived(context.Context, meta.Tx, [32]byte) (int64, error) {
 	return 0, nil
 }
 func (nopRecorder) RecordOrigin(context.Context, meta.Tx, signatures.Origin) error { return nil }

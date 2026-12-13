@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"hash"
 	"strings"
 
@@ -116,6 +117,23 @@ func provenanceText(ctx context.Context, in scheme.Input, obj *object, archive s
 		return nil, pki.Invalid(signatures.ReasonDigestMismatch, "the provenance names %s with another digest than the chart's archive", pf.Archive)
 	}
 	return text, nil
+}
+
+// provenanceStored decides what the check of a Helm provenance does before it reads the layer (formats/oci.md R-OCI-060): a layer above
+// the bound Helm reads is refused unread (malformed, limits_exceeded), and one not stored yet is a check that could not run, since a
+// remote's background fetch stores the layer after the manifest that names it. The job tries it again after its back-off, a commit of
+// the layer makes it due at once, and after the last attempt it is failed, which the daily retry takes up (R-SIG-011).
+func provenanceStored(ctx context.Context, in scheme.Input) error {
+	if in.ObjectSize > chartarchive.MaxProvenanceBytes {
+		return pki.TooLarge("the provenance layer is %d bytes, more than the bound of %d", in.ObjectSize, chartarchive.MaxProvenanceBytes)
+	}
+	if len(in.Raw) > 0 || in.Blobs == nil {
+		return nil
+	}
+	if _, err := in.Blobs.Content(ctx, in.ItemBlob); errors.Is(err, scheme.ErrBlobMissing) {
+		return pki.Transient(errors.New("the provenance layer is not stored yet"))
+	}
+	return nil
 }
 
 // trimEntry spells an archive entry's name without a leading "./".

@@ -3,7 +3,7 @@
 // artifact_origins, signature_settings, signature_anchors, signature_blocks, signature_trust and signature_trust_roots.
 //
 //   - The commit hook of the item store and the fill of a remote's document record through it in their own transaction (Record,
-//     SubjectArrived, RecordOrigin).
+//     BlobArrived, RecordOrigin).
 //   - The jobs of R-SIG-011, R-SIG-012 and R-SIG-017 read the due rows and write what the read and the check found, the trust rows and
 //     the public Sigstore root (job.go, trust.go, roots.go).
 //   - The API's operations (v1.SignatureStore) read and write the settings, the anchors, the blocks, the findings and what a reader sees
@@ -276,13 +276,15 @@ func (s *Store) Detach(ctx context.Context, tx meta.Tx, repoID int64, locations 
 	return qs.SignatureDetach(ctx, q.SignatureDetachParams{RepoID: repoID, Locations: locations})
 }
 
-// SubjectArrived makes the signatures that wait for the subject due (R-SIG-011) and reports how many.
-func (s *Store) SubjectArrived(ctx context.Context, tx meta.Tx, subject [32]byte) (int64, error) {
+// BlobArrived makes the signatures due that a committed blob lets the job check (R-SIG-011): those that wait for it as their subject,
+// and those whose object it is that could not be checked without it (an OCI chart's provenance layer, formats/oci.md R-OCI-060). It
+// reports how many.
+func (s *Store) BlobArrived(ctx context.Context, tx meta.Tx, blob [32]byte) (int64, error) {
 	qs, err := queries(tx)
 	if err != nil {
 		return 0, err
 	}
-	n, err := qs.SignatureSubjectArrived(ctx, subject[:])
+	n, err := qs.SignatureBlobArrived(ctx, blob[:])
 	if err == nil && n > 0 && s.o.Wake != nil {
 		err = s.o.Wake(ctx, tx)
 	}
