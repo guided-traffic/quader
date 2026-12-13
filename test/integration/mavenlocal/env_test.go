@@ -2,9 +2,10 @@
 
 // Package mavenlocal tests what only the integration stack shows of the local class of the Maven format (formats/maven.md): the deploy
 // by one PUT per file as Maven and Gradle send it, through the authentication stage and the grants (R-MVN-006, R-MVN-018), a file stored
-// once (Q-MVN-6), a path outside the layout refused (Q-MVN-3), and a file's checksum files through the platform's sidecars before and
-// after their file (R-MVN-012). The layout, the POM check, the builds and the policy are the unit tests' and the kit's. Files of a few
-// dozen to a few hundred bytes are built in the test.
+// once (Q-MVN-6), a path outside the layout refused (Q-MVN-3), a file's checksum files through the platform's sidecars before and after
+// their file (R-MVN-012), the documents computed from the rows of two snapshot builds with their checksum files (R-MVN-008, R-MVN-010),
+// and a removal through /files/ with its cascade and its tombstone (R-MVN-011, R-MVN-013). The layout, the POM check, the documents'
+// bytes, the policy and the restore are the unit tests' and the kit's. Files of a few dozen to a few hundred bytes are built in the test.
 package mavenlocal
 
 import (
@@ -32,7 +33,8 @@ const (
 	files   = "/files/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private local Maven repository and two people: alice may read and deploy, carol may only read.
+// env is one installation with a private local Maven repository and two people: alice may read, deploy and delete, carol may
+// only read.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -47,7 +49,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "maven", "")
-	st.Policy("maven-writers", []string{"read", "deploy"}, []string{repo}, alice)
+	st.Policy("maven-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("maven-readers", []string{"read"}, []string{repo}, carol)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
@@ -55,8 +57,8 @@ func newEnv(t *testing.T) *env {
 }
 
 // send sends a request to the replica with Basic credentials as Maven's settings.xml sends them, any user name and the token as the
-// password ("" for none).
-func (e *env) send(method, path, token string, body []byte) testenv.Answer {
+// password ("" for none), and the request headers of kv, name and value in turn.
+func (e *env) send(method, path, token string, body []byte, kv ...string) testenv.Answer {
 	e.t.Helper()
 	var rd io.Reader
 	if body != nil {
@@ -70,6 +72,9 @@ func (e *env) send(method, path, token string, body []byte) testenv.Answer {
 	req.Host = testenv.DefaultHost
 	if token != "" {
 		req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("deployer:"+token)))
+	}
+	for i := 0; i+1 < len(kv); i += 2 {
+		req.Header.Set(kv[i], kv[i+1])
 	}
 	c := &http.Client{Timeout: 10 * time.Second}
 	if strings.HasPrefix(origin, "https:") {

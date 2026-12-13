@@ -10,6 +10,38 @@ import (
 	"time"
 )
 
+const mavenDeleteEmptyBuild = `-- name: MavenDeleteEmptyBuild :exec
+DELETE FROM maven_builds b
+WHERE b.repo_id = $1::bigint AND b.group_id = $2::text AND b.artifact_id = $3::text
+  AND b.version = $4::text AND b.number = $5::integer AND b.built_at = $6
+  AND NOT EXISTS (
+    SELECT 1 FROM maven_files f
+    WHERE f.repo_id = b.repo_id AND f.group_id = b.group_id AND f.artifact_id = b.artifact_id AND f.version = b.version
+      AND f.build_number = b.number AND f.build_time = b.built_at AND f.removed_at IS NULL)
+`
+
+type MavenDeleteEmptyBuildParams struct {
+	RepoID     int64
+	GroupID    string
+	ArtifactID string
+	Version    string
+	Number     int32
+	BuiltAt    time.Time
+}
+
+// Removes the row of a snapshot build that holds no live file any more (R-MVN-013).
+func (q *Queries) MavenDeleteEmptyBuild(ctx context.Context, arg MavenDeleteEmptyBuildParams) error {
+	_, err := q.db.Exec(ctx, mavenDeleteEmptyBuild,
+		arg.RepoID,
+		arg.GroupID,
+		arg.ArtifactID,
+		arg.Version,
+		arg.Number,
+		arg.BuiltAt,
+	)
+	return err
+}
+
 const mavenFile = `-- name: MavenFile :many
 
 SELECT group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256, stored_at, removed_at
@@ -67,6 +99,176 @@ func (q *Queries) MavenFile(ctx context.Context, arg MavenFileParams) ([]MavenFi
 		return nil, err
 	}
 	return items, nil
+}
+
+const mavenGroupJARs = `-- name: MavenGroupJARs :many
+SELECT path, artifact_id, version, stored_at
+FROM maven_files
+WHERE repo_id = $1::bigint AND group_id = $2::text AND classifier = '' AND extension = 'jar'
+  AND removed_at IS NULL
+ORDER BY artifact_id, path
+`
+
+type MavenGroupJARsParams struct {
+	RepoID  int64
+	GroupID string
+}
+
+type MavenGroupJARsRow struct {
+	Path       string
+	ArtifactID string
+	Version    string
+	StoredAt   time.Time
+}
+
+// The live main JARs of a group's artifacts (no classifier, extension jar): the candidates of the group's plugin prefixes (R-MVN-010).
+func (q *Queries) MavenGroupJARs(ctx context.Context, arg MavenGroupJARsParams) ([]MavenGroupJARsRow, error) {
+	rows, err := q.db.Query(ctx, mavenGroupJARs, arg.RepoID, arg.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MavenGroupJARsRow{}
+	for rows.Next() {
+		var i MavenGroupJARsRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.ArtifactID,
+			&i.Version,
+			&i.StoredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mavenLiveFiles = `-- name: MavenLiveFiles :many
+SELECT path, version, build_number, build_time, classifier, extension, sha256, stored_at
+FROM maven_files
+WHERE repo_id = $1::bigint AND group_id = $2::text AND artifact_id = $3::text
+  AND ($4::text = '' OR version = $4::text) AND removed_at IS NULL
+ORDER BY path
+`
+
+type MavenLiveFilesParams struct {
+	RepoID     int64
+	GroupID    string
+	ArtifactID string
+	Version    string
+}
+
+type MavenLiveFilesRow struct {
+	Path        string
+	Version     string
+	BuildNumber int32
+	BuildTime   *time.Time
+	Classifier  string
+	Extension   string
+	Sha256      []byte
+	StoredAt    time.Time
+}
+
+// The live files of an artifact, of one version when version is not empty: what the documents and a base-version name are computed from
+// (R-MVN-008, R-MVN-010), by the index maven_files_version.
+func (q *Queries) MavenLiveFiles(ctx context.Context, arg MavenLiveFilesParams) ([]MavenLiveFilesRow, error) {
+	rows, err := q.db.Query(ctx, mavenLiveFiles,
+		arg.RepoID,
+		arg.GroupID,
+		arg.ArtifactID,
+		arg.Version,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MavenLiveFilesRow{}
+	for rows.Next() {
+		var i MavenLiveFilesRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.Version,
+			&i.BuildNumber,
+			&i.BuildTime,
+			&i.Classifier,
+			&i.Extension,
+			&i.Sha256,
+			&i.StoredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mavenMarkRemoved = `-- name: MavenMarkRemoved :many
+UPDATE maven_files SET removed_at = now()
+WHERE repo_id = $1::bigint AND path = $2::text AND removed_at IS NULL
+RETURNING group_id, artifact_id, version, build_number, build_time
+`
+
+type MavenMarkRemovedParams struct {
+	RepoID int64
+	Path   string
+}
+
+type MavenMarkRemovedRow struct {
+	GroupID     string
+	ArtifactID  string
+	Version     string
+	BuildNumber int32
+	BuildTime   *time.Time
+}
+
+// Makes the row of a removed file its tombstone (R-MVN-013); a row that is one already is left. Returns the row it marked.
+func (q *Queries) MavenMarkRemoved(ctx context.Context, arg MavenMarkRemovedParams) ([]MavenMarkRemovedRow, error) {
+	rows, err := q.db.Query(ctx, mavenMarkRemoved, arg.RepoID, arg.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MavenMarkRemovedRow{}
+	for rows.Next() {
+		var i MavenMarkRemovedRow
+		if err := rows.Scan(
+			&i.GroupID,
+			&i.ArtifactID,
+			&i.Version,
+			&i.BuildNumber,
+			&i.BuildTime,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mavenMarkRestored = `-- name: MavenMarkRestored :exec
+UPDATE maven_files SET removed_at = NULL
+WHERE repo_id = $1::bigint AND path = $2::text AND removed_at IS NOT NULL
+`
+
+type MavenMarkRestoredParams struct {
+	RepoID int64
+	Path   string
+}
+
+// Makes the tombstone of a restored file live again (R-MVN-013): the restore brings back the bytes the tombstone holds.
+func (q *Queries) MavenMarkRestored(ctx context.Context, arg MavenMarkRestoredParams) error {
+	_, err := q.db.Exec(ctx, mavenMarkRestored, arg.RepoID, arg.Path)
+	return err
 }
 
 const mavenPutBuild = `-- name: MavenPutBuild :exec

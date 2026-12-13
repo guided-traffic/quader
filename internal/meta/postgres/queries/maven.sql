@@ -32,3 +32,41 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND group_id = sqlc.arg(group_id)::tex
 GROUP BY version
 ORDER BY max(stored_at) DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: MavenLiveFiles :many
+-- The live files of an artifact, of one version when version is not empty: what the documents and a base-version name are computed from
+-- (R-MVN-008, R-MVN-010), by the index maven_files_version.
+SELECT path, version, build_number, build_time, classifier, extension, sha256, stored_at
+FROM maven_files
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND group_id = sqlc.arg(group_id)::text AND artifact_id = sqlc.arg(artifact_id)::text
+  AND (sqlc.arg(version)::text = '' OR version = sqlc.arg(version)::text) AND removed_at IS NULL
+ORDER BY path;
+
+-- name: MavenGroupJARs :many
+-- The live main JARs of a group's artifacts (no classifier, extension jar): the candidates of the group's plugin prefixes (R-MVN-010).
+SELECT path, artifact_id, version, stored_at
+FROM maven_files
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND group_id = sqlc.arg(group_id)::text AND classifier = '' AND extension = 'jar'
+  AND removed_at IS NULL
+ORDER BY artifact_id, path;
+
+-- name: MavenMarkRemoved :many
+-- Makes the row of a removed file its tombstone (R-MVN-013); a row that is one already is left. Returns the row it marked.
+UPDATE maven_files SET removed_at = now()
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text AND removed_at IS NULL
+RETURNING group_id, artifact_id, version, build_number, build_time;
+
+-- name: MavenMarkRestored :exec
+-- Makes the tombstone of a restored file live again (R-MVN-013): the restore brings back the bytes the tombstone holds.
+UPDATE maven_files SET removed_at = NULL
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text AND removed_at IS NOT NULL;
+
+-- name: MavenDeleteEmptyBuild :exec
+-- Removes the row of a snapshot build that holds no live file any more (R-MVN-013).
+DELETE FROM maven_builds b
+WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.group_id = sqlc.arg(group_id)::text AND b.artifact_id = sqlc.arg(artifact_id)::text
+  AND b.version = sqlc.arg(version)::text AND b.number = sqlc.arg(number)::integer AND b.built_at = sqlc.arg(built_at)
+  AND NOT EXISTS (
+    SELECT 1 FROM maven_files f
+    WHERE f.repo_id = b.repo_id AND f.group_id = b.group_id AND f.artifact_id = b.artifact_id AND f.version = b.version
+      AND f.build_number = b.number AND f.build_time = b.built_at AND f.removed_at IS NULL);

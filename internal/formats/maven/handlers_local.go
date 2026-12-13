@@ -44,19 +44,6 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	return rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeStored)
 }
 
-// handleDocument is GET and HEAD of a maven-metadata.xml, a snapshot's base-version name and their checksum files (R-MVN-002). The
-// documents are computed from the rows (R-MVN-010) and the base-version name is read as the newest build's file (R-MVN-008); until
-// they are, every read answers 404, which Maven and Gradle take for a document that does not exist yet: a deploy starts the version's
-// list and a snapshot's build numbers anew. The read needs read on the path, so a caller learns nothing of a package it may not read.
-func (f *Format) handleDocument(ctx context.Context, rq *formats.Request, _ http.ResponseWriter) error {
-	p := rq.Params.Get(paramPath)
-	target := formats.Target{Package: rq.Params.Get(paramPackage), Path: p, Actions: []formats.Action{formats.ActionRead}}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-		return err
-	}
-	return notFound(p)
-}
-
 // writeDigest answers a checksum file with Quader's digest of a stored file, as storage.md R-STOR-010 answers it through /files/: the
 // file's metadata, so no download counts and no gate applies. Its ETag is the SHA-256 of the text, which a 304 answers.
 func writeDigest(rq *formats.Request, w http.ResponseWriter, alg sidecar.Algorithm, d formats.Digests) {

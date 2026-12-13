@@ -1,6 +1,7 @@
 package maven
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"fmt"
@@ -8,25 +9,32 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
+	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
 // twin is the in-memory twin of the data port: the rows of maven_files by path in the order of their deploys, the builds, and the
-// published events.
+// published events. A file is stored a second after the one before it, from t0, unless stamps names its time.
 type twin struct {
 	mu        sync.Mutex
 	files     map[string]rows.File
 	order     []string
 	builds    []rows.Build
 	published []rows.Published
+	stamps    map[string]time.Time
 }
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{files: map[string]rows.File{}} }
+// t0 is when the twin's first file is stored.
+var t0 = time.Date(2026, 12, 13, 10, 15, 0, 0, time.UTC)
+
+func newTwin() *twin { return &twin{files: map[string]rows.File{}, stamps: map[string]time.Time{}} }
 
 func (t *twin) File(_ context.Context, _ formats.Tx, _ int64, path string) (rows.File, bool, error) {
 	t.mu.Lock()
@@ -38,6 +46,10 @@ func (t *twin) File(_ context.Context, _ formats.Tx, _ int64, path string) (rows
 func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	f.StoredAt = t0.Add(time.Duration(len(t.order)) * time.Second)
+	if at, ok := t.stamps[f.Path]; ok {
+		f.StoredAt = at
+	}
 	t.files[f.Path] = f
 	t.order = append(t.order, f.Path)
 	return nil
@@ -66,6 +78,69 @@ func (t *twin) StoredVersions(_ context.Context, _ int64, groupID, artifactID st
 		}
 	}
 	return out, nil
+}
+
+func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, _ int64, groupID, artifactID, version string) ([]rows.File, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.File
+	for _, f := range t.files {
+		if f.GroupID == groupID && f.ArtifactID == artifactID && (version == "" || f.Version == version) && !f.Removed {
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.File) int { return strings.Compare(a.Path, b.Path) })
+	return out, nil
+}
+
+func (t *twin) GroupJARs(_ context.Context, _ int64, groupID string) ([]rows.File, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.File
+	for _, f := range t.files {
+		if f.GroupID == groupID && f.Classifier == "" && f.Extension == "jar" && !f.Removed {
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.File) int { return strings.Compare(a.Path, b.Path) })
+	return out, nil
+}
+
+func (t *twin) MarkRemoved(_ context.Context, _ formats.Tx, _ int64, path string) (rows.File, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	f, ok := t.files[path]
+	if !ok || f.Removed {
+		return rows.File{}, false, nil
+	}
+	f.Removed = true
+	t.files[path] = f
+	return f, true, nil
+}
+
+func (t *twin) MarkRestored(_ context.Context, _ formats.Tx, _ int64, path string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if f, ok := t.files[path]; ok {
+		f.Removed = false
+		t.files[path] = f
+	}
+	return nil
+}
+
+func (t *twin) DeleteEmptyBuild(_ context.Context, _ formats.Tx, b rows.Build) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, f := range t.files {
+		if f.GroupID == b.GroupID && f.ArtifactID == b.ArtifactID && f.Version == b.Version && f.BuildNumber == b.Number &&
+			f.BuildTime.Equal(b.Time) && !f.Removed {
+			return nil
+		}
+	}
+	t.builds = slices.DeleteFunc(t.builds, func(x rows.Build) bool {
+		return x.GroupID == b.GroupID && x.ArtifactID == b.ArtifactID && x.Version == b.Version && x.Number == b.Number && x.Time.Equal(b.Time)
+	})
+	return nil
 }
 
 func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
@@ -145,4 +220,59 @@ func release(group, artifact, version string) func(h *formattest.Host) error {
 		}
 		return deployed(dir+".pom", pomOf(group, artifact, version))(h)
 	}
+}
+
+// pluginJARBytes is a plugin's JAR of a few hundred bytes: its descriptor with the goal prefix and a name.
+func pluginJARBytes(prefix string) []byte { return descriptorJAR("The "+prefix+" plugin", prefix) }
+
+// descriptorJAR is a JAR that holds only a plugin descriptor naming prefix, and name when it is not empty.
+func descriptorJAR(name, prefix string) []byte {
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	w, err := z.Create("META-INF/maven/plugin.xml")
+	if name != "" {
+		name = "<name>" + name + "</name>"
+	}
+	if err == nil {
+		_, err = w.Write([]byte("<plugin>" + name + "<goalPrefix>" + prefix + "</goalPrefix></plugin>"))
+	}
+	if err == nil {
+		err = z.Close()
+	}
+	if err != nil {
+		panic(err)
+	}
+	return b.Bytes()
+}
+
+// plugin is a seed step: a plugin's release, its POM of packaging maven-plugin and its JAR whose descriptor names prefix.
+func plugin(group, artifact, version, prefix string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		dir := folderOf(group, artifact, version) + "/" + artifact + "-" + version
+		pom := bytes.Replace(pomOf(group, artifact, version), []byte("<name>"), []byte("<packaging>maven-plugin</packaging>\n  <name>"), 1)
+		if err := deployed(dir+".pom", pom)(h); err != nil {
+			return err
+		}
+		return deployed(dir+".jar", pluginJARBytes(prefix))(h)
+	}
+}
+
+// detachSign signs data detached with a release key made by the test, armored as Maven's signing plugins write an `.asc`: Ed25519,
+// milliseconds.
+func detachSign(t testing.TB, data []byte) []byte {
+	t.Helper()
+	created := time.Now().Add(-time.Hour)
+	secret, _, _, err := openpgp.Generate("Release key", created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := openpgp.ParseSecret(secret, nil, time.Now(), openpgp.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, err := openpgp.DetachSign(data, []*openpgp.Key{key}, time.Now().Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sig
 }

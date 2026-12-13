@@ -17,14 +17,21 @@ func sha1Hex(b []byte) []byte {
 	return []byte(hex.EncodeToString(s[:]))
 }
 
-// TestR_MVN_006_ADeployByOnePUTPerFile: an anonymous read of a private repository is challenged with Basic and a reader's deploy refused;
-// a release's JAR, POM, checksum files and the client's maven-metadata.xml are taken as mvn deploy sends them, and the JAR and its .sha1
-// read back; the same bytes again answer 200 and other bytes 409 maven_file_exists; a path outside the layout answers 400 invalid_path,
-// through /files/ a checksum file too; a checksum file before its file waits for it and refuses other bytes with 409 checksum_mismatch,
-// one after its file refuses another digest (R-MVN-006, R-MVN-012, R-MVN-018). One installation, about twenty requests of files below
-// 300 bytes.
-func TestR_MVN_006_ADeployByOnePUTPerFile(t *testing.T) {
+// TestR_MVN_002_ALocalRepositoryOnOneInstallation runs the area's cases on one installation, so that each adds its requests and not a
+// stack's start (about 3 s): the deploy, the documents of two snapshot builds, and a removal.
+func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 	e := newEnv(t)
+	t.Run("R-MVN-006 R-MVN-012 R-MVN-018 a deploy by one PUT per file", func(t *testing.T) { deployByOnePUTPerFile(t, e) })
+	t.Run("R-MVN-008 R-MVN-010 R-MVN-012 the documents of two snapshot builds", func(t *testing.T) { documentsOfTwoBuilds(t, e) })
+	t.Run("R-MVN-011 R-MVN-013 a removal and its tombstone", func(t *testing.T) { aRemoval(t, e) })
+}
+
+// deployByOnePUTPerFile: an anonymous read of a private repository is challenged with Basic and a reader's deploy refused; a release's
+// JAR, POM, checksum files and the client's maven-metadata.xml are taken as mvn deploy sends them, and the JAR and its .sha1 read back;
+// the same bytes again answer 200 and other bytes 409 maven_file_exists; a path outside the layout answers 400 invalid_path, through
+// /files/ a checksum file too; a checksum file before its file waits for it and refuses other bytes with 409 checksum_mismatch, one after
+// its file refuses another digest. About twenty requests of files below 300 bytes.
+func deployByOnePUTPerFile(t *testing.T, e *env) {
 	const dir = "org/acme/lib/1.0/"
 	jar := []byte("PK\x03\x04 the classes of org.acme:lib:1.0")
 

@@ -2,7 +2,9 @@ package maven
 
 import (
 	"context"
+	"crypto/sha256"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -11,9 +13,11 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-MVN-001, R-MVN-002): a deploy goes through the PUT route into the
-// in-memory twin of the data port, and a file is read back through the GET route with its checksum files (R-MVN-012); the documents,
-// the view and the checks of the remote and the virtual class are skipped until their packages join.
-func conformance() formattest.Fixture {
+// in-memory twin of the data port, a file is read back through the GET route with its checksum files (R-MVN-012), the documents and a
+// base-version name are computed from the twin's rows (R-MVN-008, R-MVN-010), a removal and a restore run the storage hooks (R-MVN-013)
+// and an `.asc` is a signature of its file (R-MVN-022); the checks of the remote and the virtual class are skipped until their packages
+// join.
+func conformance(t testing.TB) formattest.Fixture {
 	const lib = "org.acme:lib"
 	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
 		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
@@ -22,6 +26,22 @@ func conformance() formattest.Fixture {
 	jar := "org/acme/lib/1.0/lib-1.0.jar"
 	pom := "org/acme/lib/1.0/lib-1.0.pom"
 	build := "org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-7.jar"
+	snapshot := func(h *formattest.Host) error {
+		if err := deployed(build, jarOf("build 7"))(h); err != nil {
+			return err
+		}
+		return deployed(strings.TrimSuffix(build, ".jar")+".pom", pomOf("org.acme", "lib", "4.3-SNAPSHOT"))(h)
+	}
+	asc := detachSign(t, jarOf("org.acme:lib:1.0"))
+	signed := func(h *formattest.Host) error {
+		if err := held(h); err != nil {
+			return err
+		}
+		return deployed(jar+".asc", asc)(h)
+	}
+	remove := func(reason string, paths ...string) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error { return h.Remove(ctx, nil, reason, paths...) }
+	}
 	versions := []string{"0.9", "1.0-beta-2", "1.0-rc1", "1.0", "1.0.1", "4.3-SNAPSHOT"}
 	return formattest.Fixture{
 		Host: hostOptions,
@@ -53,19 +73,29 @@ func conformance() formattest.Fixture {
 			{Name: "a release's JAR", Path: jar, Seed: held},
 			{Name: "a release's POM, HEAD", Method: http.MethodHead, Path: pom, Seed: held},
 			{Name: "a file the repository does not hold", Path: "org/acme/lib/9.0/lib-9.0.jar", Seed: held, Status: http.StatusNotFound},
-			{Name: "an artifact's document", Path: "org/acme/lib/maven-metadata.xml", Seed: held, Status: http.StatusNotFound},
-		},
-		NoContent: map[string]string{
-			routeDocumentGet: "the documents are computed from the rows by R-MVN-010 and the base-version name read by R-MVN-008 (package MVN-3); until then every read answers 404",
+			{Name: "an artifact's document", Path: "org/acme/lib/maven-metadata.xml", Seed: held},
+			{Name: "an artifact's document's .sha1, HEAD", Method: http.MethodHead, Path: "org/acme/lib/maven-metadata.xml.sha1", Seed: held},
+			{Name: "a snapshot version's document", Path: "org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml", Seed: snapshot},
+			{Name: "a snapshot's base-version name", Path: "org/acme/lib/4.3-SNAPSHOT/lib-4.3-SNAPSHOT.jar", Seed: snapshot},
+			{Name: "a group's document", Path: "org/acme/maven-metadata.xml", Seed: plugin("org.acme", "acme-maven-plugin", "1.0", "acme")},
+			{Name: "the document of an artifact the repository does not hold", Path: "org/acme/none/maven-metadata.xml", Seed: held, Status: http.StatusNotFound},
 		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version's JAR (OnCommit)", Package: lib, Do: do(deployed(jar, jarOf("1.0")))},
 			{Name: "a version's POM after its JAR (OnCommit)", Package: lib, Seed: deployed(jar, jarOf("1.0")), Do: do(deployed(pom, pomOf("org.acme", "lib", "1.0")))},
 			{Name: "a second version (OnCommit)", Package: lib, Seed: held, Do: do(release("org.acme", "lib", "1.1"))},
 			{Name: "a snapshot build (OnCommit)", Package: lib, Do: do(deployed(build, jarOf("build 7")))},
-		},
-		NoRevision: map[string]string{
-			"OnItemsRemoved": "the removal of a file, a build or a version and its tombstone are R-MVN-013's (package MVN-3), not built yet",
+			{Name: "the delete of a version's files (OnItemsRemoved)", Package: lib, Seed: held, Do: remove("delete", jar, pom)},
+			{
+				Name: "the restore of a file from the trash (OnItemsRestored)", Package: lib,
+				Seed: func(h *formattest.Host) error {
+					if err := held(h); err != nil {
+						return err
+					}
+					return h.Remove(context.Background(), nil, "trash", jar)
+				},
+				Do: func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, jar) },
+			},
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
@@ -85,6 +115,18 @@ func conformance() formattest.Fixture {
 				return nil
 			},
 		},
+		Signatures: []formattest.SignatureCase{{
+			Kind: kindSignature, Path: jar + ".asc", Commit: signed,
+			Want: []formats.SignatureCandidate{{
+				Object: formats.SignatureLocator{Blob: sha256.Sum256(asc)}, SubjectPath: jar, Role: formats.SignatureRolePublisher,
+				SchemeHint: formats.SignatureSchemeOpenPGP, Source: formats.SignatureSourceSibling, Location: jar + ".asc",
+			}},
+		}},
+		GateCases: []formattest.GateCase{
+			{Name: "a file of a version is an artifact", Seed: held, Path: jar, Want: formats.GateArtifact, Attested: true},
+			{Name: "a snapshot build's file is an artifact", Seed: snapshot, Path: build, Want: formats.GateArtifact, Attested: true},
+			{Name: "an .asc beside a file is a signature file", Seed: signed, Path: jar + ".asc", Want: formats.GateSignatureFile},
+		},
 		Sidecars: []formattest.SidecarCase{
 			{Name: "a release's JAR", Seed: held, Request: jar, File: jar},
 			{Name: "a snapshot build's JAR", Seed: deployed(build, jarOf("build 7")), Request: build, File: build},
@@ -103,10 +145,12 @@ func conformance() formattest.Fixture {
 }
 
 // TestR_MVN_001_Conformance runs the conformance kit over the format (R-MVN-001, R-ARCH-010): the routes and their examples, the error
-// shape, the crafted POMs of check 6, the package rows of a deploy (check 10), the checksum files of a stored file (check 26).
-// Milliseconds; files of a few hundred bytes.
+// shape, the crafted POMs of check 6, the package rows of a deploy and a removal (checks 9 and 10), the documents for every caller alike
+// (check 12), the `.asc` and the gate's classes (check 18), a Bastion's duties of a file and a document (check 19), the packages an
+// answer names (check 21), the 404s it marks absent (check 25), the checksum files of a stored file (check 26). Milliseconds; files of a
+// few hundred bytes and one release key made by the test.
 func TestR_MVN_001_Conformance(t *testing.T) {
-	formattest.Run(t, New(), conformance())
+	formattest.Run(t, New(), conformance(t))
 }
 
 // FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.

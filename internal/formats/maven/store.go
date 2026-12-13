@@ -23,6 +23,19 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, groupID, artifactID string, limit int) ([]string, error)
 	// RecordPublished records package.published of a deploy in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// LiveFiles lists the live files of an artifact, of one version when version is not empty, ordered by path: what the documents and
+	// a base-version name are computed from (R-MVN-008, R-MVN-010).
+	LiveFiles(ctx context.Context, tx formats.Tx, repoID int64, groupID, artifactID, version string) ([]rows.File, error)
+	// GroupJARs lists the live main JARs (no classifier, extension jar) of a group's artifacts: the candidates of its plugin prefixes
+	// (R-MVN-010). Only Path, ArtifactID, Version and StoredAt are set.
+	GroupJARs(ctx context.Context, repoID int64, groupID string) ([]rows.File, error)
+	// MarkRemoved makes the row of a removed file its tombstone in tx (R-MVN-013) and returns its coordinates and build; found is false
+	// for a path without a live row.
+	MarkRemoved(ctx context.Context, tx formats.Tx, repoID int64, path string) (f rows.File, found bool, err error)
+	// MarkRestored makes the tombstone of a restored file live again in tx (R-MVN-013).
+	MarkRestored(ctx context.Context, tx formats.Tx, repoID int64, path string) error
+	// DeleteEmptyBuild removes the row of a snapshot build in tx when no live file holds its stamp any more (R-MVN-013).
+	DeleteEmptyBuild(ctx context.Context, tx formats.Tx, b rows.Build) error
 }
 
 // portOf asserts the data port a hook or a handler was handed.

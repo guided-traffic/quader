@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -105,11 +106,7 @@ func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, pkg for
 	}
 	pom := isPOM(up.file)
 	if cur != nil {
-		lead := pom && (cur.LeadItem == 0 || file.Build.Number > buildOf(cur.Attributes))
-		if err := c.Packages.LinkItem(ctx, c.Item, cur.ID, lead); err != nil || !lead {
-			return "", false, err
-		}
-		return "", false, c.Packages.SetVersionAttributes(ctx, cur.ID, up.facts)
+		return "", false, joinLive(ctx, c, cur, up, pom)
 	}
 	if first {
 		res, err := c.Packages.AutoClaim(ctx, file.Package())
@@ -119,14 +116,46 @@ func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, pkg for
 		claim = res.String()
 	}
 	nv := formats.NewVersion{Version: file.Version, DisplayVersion: file.Version, CreatedBy: c.Actor}
-	if pom {
+	switch {
+	case pom:
 		nv.LeadItem, nv.Attributes = &c.Item, up.facts
+	case up.plugin != nil:
+		if nv.Attributes, _, err = withPlugin(nil, up.plugin); err != nil {
+			return "", false, err
+		}
 	}
 	id, err := c.Packages.InsertVersion(ctx, pkg, nv)
 	if err != nil || pom {
 		return claim, first, err
 	}
 	return claim, first, c.Packages.LinkItem(ctx, c.Item, id, false)
+}
+
+// joinLive links the committed file to its live version cur: a POM becomes its lead with its facts when the version has none or the POM
+// is a newer build's (R-MVN-008), the plugin facts the version holds kept; a main JAR's plugin descriptor joins the version's facts
+// (R-MVN-010).
+func joinLive(ctx context.Context, c formats.CommitEvent, cur *formats.VersionRow, up *upload, pom bool) error {
+	lead := pom && (cur.LeadItem == 0 || up.file.File.Build.Number > buildOf(cur.Attributes))
+	if err := c.Packages.LinkItem(ctx, c.Item, cur.ID, lead); err != nil {
+		return err
+	}
+	var attrs json.RawMessage
+	var err error
+	switch {
+	case lead:
+		attrs, err = withPOM(up.facts, cur.Attributes)
+	case up.plugin != nil:
+		var changed bool
+		if attrs, changed, err = withPlugin(cur.Attributes, up.plugin); !changed {
+			return err
+		}
+	default:
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return c.Packages.SetVersionAttributes(ctx, cur.ID, attrs)
 }
 
 func sum32(b []byte) [32]byte {

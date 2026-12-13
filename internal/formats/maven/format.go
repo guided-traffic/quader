@@ -6,10 +6,11 @@
 //	           ─▶ PUT <repo><g>/<a>/<v>/<file>.sha1, .md5  ─▶ checked against Quader's digests, or kept for the file (R-MVN-012)
 //	           ─▶ PUT <repo>…/maven-metadata.xml(.sha1)    ─▶ 201, nothing stored: Quader's document is computed (Q-MVN-9)
 //	mvn, gradle ─▶ GET <repo><g>/<a>/<v>/<file>[.sha1]      ─▶ the stored file, its checksum from Quader's digests
+//	            ─▶ GET <repo>…/maven-metadata.xml[.sha1]    ─▶ computed from the rows at each read (R-MVN-010)
 //
 // The leaves version, layout, pom, metadata and jar read a version, a path, a POM and a JAR, and write the documents, as Maven does.
-// This package holds the routes, the deploy and the storage hooks over the data port (store.go) that internal/formatdata/maven
-// implements. The class local is built; the documents, removal, the remote and the virtual class come with their packages.
+// This package holds the routes, the deploy, the documents and the storage hooks over the data port (store.go) that
+// internal/formatdata/maven implements. The class local is built; the remote and the virtual class come with their packages.
 package maven
 
 import (
@@ -89,15 +90,6 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 
 // WriteError renders every error of the format's routes as one line of text (Q-MVN-22), with the Basic challenge on a 401 (R-MVN-018).
 func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) { writeText(w, r, err) }
-
-// Signatures declares none yet: the `.asc` beside a file is stored and served as a file of its version, and its declaration and
-// detector come with the documents of the class local (R-MVN-022).
-func (f *Format) Signatures() formats.SignatureAdapter {
-	return formats.NoSignatures(
-		"A Maven file's .asc is stored and served as a file of its version; its declaration as the publisher's signature is not built yet (formats/maven.md R-MVN-022).",
-		"Quader attests no Maven file yet: the receipt attestation of a stored file is not built (formats/maven.md R-MVN-022).",
-	)
-}
 
 // Inspect reads the identity of a file that reached the repository by a path of its layout (R-MVN-003): the path names the coordinates,
 // and a POM must name the same (R-MVN-007). A refusal is 422 content_refused; the deploy answers the same refusals with 400 and 409.

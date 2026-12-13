@@ -201,6 +201,88 @@ func digest(b []byte) [32]byte {
 	return d
 }
 
+// LiveFiles implements the port.
+func (s *Store) LiveFiles(ctx context.Context, tx meta.Tx, repoID int64, groupID, artifactID, version string) ([]rows.File, error) {
+	var out []rows.File
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.MavenLiveFiles(ctx, q.MavenLiveFilesParams{RepoID: repoID, GroupID: groupID, ArtifactID: artifactID, Version: version})
+		if err != nil {
+			return err
+		}
+		out = make([]rows.File, len(rs))
+		for i, r := range rs {
+			out[i] = rows.File{
+				RepoID: repoID, Path: r.Path, GroupID: groupID, ArtifactID: artifactID, Version: r.Version, BuildNumber: int(r.BuildNumber),
+				Classifier: r.Classifier, Extension: r.Extension, SHA256: digest(r.Sha256), StoredAt: r.StoredAt.UTC(),
+			}
+			if r.BuildTime != nil {
+				out[i].BuildTime = r.BuildTime.UTC()
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// GroupJARs implements the port.
+func (s *Store) GroupJARs(ctx context.Context, repoID int64, groupID string) ([]rows.File, error) {
+	var out []rows.File
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.MavenGroupJARs(ctx, q.MavenGroupJARsParams{RepoID: repoID, GroupID: groupID})
+		if err != nil {
+			return err
+		}
+		out = make([]rows.File, len(rs))
+		for i, r := range rs {
+			out[i] = rows.File{
+				RepoID: repoID, Path: r.Path, GroupID: groupID, ArtifactID: r.ArtifactID, Version: r.Version, Extension: "jar",
+				StoredAt: r.StoredAt.UTC(),
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// MarkRemoved implements the port.
+func (s *Store) MarkRemoved(ctx context.Context, tx meta.Tx, repoID int64, path string) (rows.File, bool, error) {
+	var out rows.File
+	var found bool
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.File{}, false
+		rs, err := qs.MavenMarkRemoved(ctx, q.MavenMarkRemovedParams{RepoID: repoID, Path: path})
+		if err != nil || len(rs) == 0 {
+			return err
+		}
+		r := rs[0]
+		out, found = rows.File{
+			RepoID: repoID, Path: path, GroupID: r.GroupID, ArtifactID: r.ArtifactID, Version: r.Version, BuildNumber: int(r.BuildNumber),
+			Removed: true,
+		}, true
+		if r.BuildTime != nil {
+			out.BuildTime = r.BuildTime.UTC()
+		}
+		return nil
+	})
+	return out, found, err
+}
+
+// MarkRestored implements the port.
+func (s *Store) MarkRestored(ctx context.Context, tx meta.Tx, repoID int64, path string) error {
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		return qs.MavenMarkRestored(ctx, q.MavenMarkRestoredParams{RepoID: repoID, Path: path})
+	})
+}
+
+// DeleteEmptyBuild implements the port.
+func (s *Store) DeleteEmptyBuild(ctx context.Context, tx meta.Tx, b rows.Build) error {
+	p := q.MavenDeleteEmptyBuildParams{
+		RepoID: b.RepoID, GroupID: b.GroupID, ArtifactID: b.ArtifactID, Version: b.Version,
+		Number: int32(b.Number), BuiltAt: b.Time.UTC(), //nolint:gosec // G115: a build number has at most nine digits (R-MVN-003)
+	}
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.MavenDeleteEmptyBuild(ctx, p) })
+}
+
 // timestamp is a build's time as a column, NULL for a release's file.
 func timestamp(t time.Time) *time.Time {
 	if t.IsZero() {

@@ -184,3 +184,9 @@ func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
 func isPOM(lp layout.Path) bool {
 	return lp.Kind == layout.KindFile && !lp.Signature && lp.Checksum == "" && lp.File.Classifier == "" && lp.File.Extension == "pom"
 }
+
+// isMainJAR reports whether a path is a version's main JAR, the file without a classifier whose plugin descriptor names a goal prefix
+// (Q-MVN-12).
+func isMainJAR(lp layout.Path) bool {
+	return lp.Kind == layout.KindFile && !lp.Signature && lp.Checksum == "" && lp.File.Classifier == "" && lp.File.Extension == "jar"
+}
