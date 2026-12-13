@@ -2849,7 +2849,8 @@ Priority: **P1** · Covers: ART-036, RET-038
 
 Status: **Not built** (packages M8-P1 and M8-P2 of [m8-plan.md](../projektplan/plans/m8-plan.md)): the columns `trashed_at`, `trashed_by` and
 `trash_operation` and the partial indexes exist [V, [00002_storage_core.sql](../../internal/meta/postgres/migrations/00002_storage_core.sql)];
-a delete removes for good, an overwrite replaces in place, and nothing restores.
+a delete removes for good, an overwrite replaces in place, and nothing restores. The formats' half of Q-STOR-744 is built (package M8-1):
+the six formats that cascade do so on every reason, and OCI's sweeps count what the trash holds as live.
 
 ```mermaid
 flowchart LR
@@ -13400,16 +13401,13 @@ third set that each format keeps in step. **Applied in the spec:** R-STOR-019.
 
 ### Q-STOR-744 · A cascade follows the reason of its removal
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (packages M8-P1 and M8-1).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. The
+formats' part is built (package M8-1); the platform's `Cascade`, which still removes for good, is not (package M8-P1).
 
 Context: the contract says a cascade follows the reason of its event ([formats/hooks.go](../../internal/formats/hooks.go), `ItemsEvent`),
 but `Cascade` removes permanently through `RemoveIn` [V, [formathost/hooks.go](../../internal/formathost/hooks.go)], and each format
-cascades only on a permanent removal (`e.Reason != "trash"`) [V]. So Helm's `.prov`, Go's `.mod` and PyPI's companions stay served while
-their file is in the trash ([H-3320](formats/helm.md#h-3320--a-chart-archive-in-the-trash-leaves-its-provenance-file-served),
-[H-3391](formats/go.md#h-3391--a-module-zip-in-the-trash-leaves-its-mod-served),
-[H-3324](formats/pypi.md#h-3324--a-file-in-the-trash-leaves-its-provenance-served)), and OCI keeps a trashed manifest's tags live,
-whose items hold the manifest's bytes [V, [oci/hooks_remove.go](../../internal/formats/oci/hooks_remove.go)].
+cascaded only on a permanent removal (`e.Reason != "trash"`). So Helm's `.prov`, Go's `.mod` and PyPI's companions stayed served while
+their file was in the trash, and OCI kept a trashed manifest's tags live, whose items hold the manifest's bytes.
 
 | Option | For | Against |
 |---|---|---|
@@ -13420,7 +13418,27 @@ whose items hold the manifest's bytes [V, [oci/hooks_remove.go](../../internal/f
 **Choice:** (a). What a trashed item references stays until it leaves the trash: a format's own retention (OCI's sweeps of unreferenced
 blobs and untagged manifests, [formatdata/oci/sweep.go](../../internal/formatdata/oci/sweep.go)) counts a trashed item's references as
 live, so a restored manifest finds its blobs. **Rationale:** a restore
-is only worth having if it brings back a whole version. **Applied in the spec:** R-STOR-022; the three gaps above.
+is only worth having if it brings back a whole version. **Applied in the spec:** R-STOR-022; the gaps of Helm, Go and PyPI it named are
+closed.
+
+**Built (M8-1).** What a format's removal takes along, on every reason:
+
+| Format | Taken along | Hook |
+|---|---|---|
+| Helm | the `.prov` | [helm/hooks.go](../../internal/formats/helm/hooks.go) |
+| Go | the `.mod` | [go/delete.go](../../internal/formats/go/delete.go) |
+| PyPI | the `.metadata` and the `.provenance` | [pypi/hooks.go](../../internal/formats/pypi/hooks.go) |
+| Maven | the `.asc` | [maven/hooks_remove.go](../../internal/formats/maven/hooks_remove.go) |
+| OCI | the tags, the referrers, the attachment tags, the children nothing else names | [oci/hooks_remove.go](../../internal/formats/oci/hooks_remove.go) |
+| Ollama | the tags, the manifests and blobs only the removed ones name | [ollama/hooks_remove.go](../../internal/formats/ollama/hooks_remove.go) |
+
+- A trash keeps the rows of OCI and Ollama and journals nothing; the purge removes them and writes `oci.manifest.deleted` or
+  `ollama.manifest.deleted`. The refusals hold for every reason; a manifest the same chain of cascades took earlier counts as removed.
+- OCI's untagged sweep counts a tag in the trash and a manifest in the trash as reachable
+  ([queries/oci_untagged.sql](../../internal/meta/postgres/queries/oci_untagged.sql)); its blob sweep reads the references, which the
+  trash keeps, and counted a trashed manifest's blobs as referenced already [V].
+- The kit's check 9 replays every removal of a change with each reason and asserts that the same files and versions go as for `delete`,
+  and that the restore of the trash brings them back ([checks_removal.go](../../internal/formats/formattest/checks_removal.go)).
 
 ### Q-STOR-745 · A person's removal and a cleanup rule's go to the trash can, in a local repository
 
@@ -13545,6 +13563,23 @@ scanned]: most look an item up by its id (a link, a scan's subject, a property w
 | (c) A review by hand when the trash lands | Nothing to build | The next statement added misses it |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-022.
+
+### Q-STOR-757 · A purge leaves a path that holds a live item again
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-1).
+
+Context: a trashed item's path may hold a live item again before the purge (the same OCI manifest pushed, the same Maven file deployed);
+OCI's and Ollama's rows and Maven's file row are keyed by the path or the digest, not by the item [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The purge's hook leaves the rows of a path that holds a live item, and names no live item to its cascade (chosen) | The live item keeps its rows | Each such format checks the path |
+| (b) The purge removes the rows | Nothing to check | The live item loses its rows |
+| (c) A push or deploy of the path purges the trashed item first | One owner per path | Puts a purge on the push path |
+
+**Choice:** (a). The kit's purge fails a cascade that names a path holding a live item
+([formattest/store.go](../../internal/formats/formattest/store.go) `Purge`). **Applied in the spec:** R-STOR-023.
 
 ## What this does not cover
 

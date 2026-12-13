@@ -187,8 +187,9 @@ func sortedProjects(m map[string][]removedFile) []string {
 // OnItemsRemoved runs in the transaction that removed files of a repository (R-PYPI-010, R-PYPI-012): the delete of a file, a version or
 // a project through the items API or /files/, a move out of the repository, the purge of the trash. A removed file's row becomes the
 // tombstone of its name (or goes to the trash with it), a wheel takes its core metadata with it, and a version that keeps no file goes
-// with its last one. The package's revision is raised so the pages stop naming the file. A file's companions go with it, and one removed
-// while its file stays is refused: the page would announce a core metadata or a provenance that answers 404 (R-PYPI-008, R-PYPI-027). A
+// with its last one. The package's revision is raised so the pages stop naming the file. A file's companions go with it into the same
+// removal, whatever its reason (storage.md Q-STOR-744: a trashed file's are trashed and restored with it), and one removed while its
+// file stays is refused: the page would announce a core metadata or a provenance that answers 404 (R-PYPI-008, R-PYPI-027). A
 // remote's removal is its cache's (an eviction, a delete of a cached file): the rows follow its files, and a wheel's core metadata,
 // cached on its own, neither holds nor follows its wheel.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
@@ -216,6 +217,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		state = rows.StateTrashed
 	}
 	var companions []string
+	took := map[formats.VersionID]bool{}
 	for _, project := range sortedProjects(groups) {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, project, project)
 		if err != nil {
@@ -226,15 +228,14 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			if err != nil {
 				return err
 			}
-			if permanent && local {
-				// A trash keeps the companions with the file until the trash's own cascade exists (formats.ItemsEvent.Cascade); a path
-				// that holds nothing (an sdist's core metadata, a file without provenance) is skipped.
+			if local {
+				// A path that holds nothing (an sdist's core metadata, a file without provenance) is skipped by the cascade.
 				companions = append(companions, MetadataPath(r.project, r.filename), ProvenancePath(r.project, r.filename))
 			}
 			if !found {
 				continue
 			}
-			if err := f.dropEmptyVersion(ctx, tx, st, e, r, version, permanent); err != nil {
+			if err := f.dropEmptyVersion(ctx, tx, st, e, r, version, permanent, took); err != nil {
 				return err
 			}
 		}
@@ -290,15 +291,17 @@ func keepsItsFile(ctx context.Context, st Store, tx formats.Tx, repoID int64, or
 	return nil
 }
 
-// dropEmptyVersion removes the version of a removed file when it keeps no live file.
-func (f *Format) dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, r removedFile, version string, purge bool) error {
-	if r.version == 0 {
+// dropEmptyVersion removes the version of a removed file when it keeps no live file, once per event: took holds the versions this event
+// removed already. The purge of a version's files meets every one of them without a live file, and the first takes the version.
+func (f *Format) dropEmptyVersion(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, r removedFile, version string, purge bool, took map[formats.VersionID]bool) error {
+	if r.version == 0 || took[r.version] {
 		return nil
 	}
 	n, err := st.LiveFiles(ctx, tx, e.Repo.ID, r.project, version)
 	if err != nil || n > 0 {
 		return err
 	}
+	took[r.version] = true
 	return e.Packages.TrashOrDeleteVersion(ctx, r.version, purge)
 }
 

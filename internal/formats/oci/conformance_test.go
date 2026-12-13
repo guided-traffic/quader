@@ -414,6 +414,23 @@ func changes() []formattest.ChangeCase {
 		}
 	}
 	d1 := digestText(digestN(1))
+	// seedTagged stores a manifest whose tag item holds its bytes, as a push by tag does: the manifest's removal takes the tag.
+	body := []byte(`{"schemaVersion":2}`)
+	tagged := sha256.Sum256(body)
+	seedTagged := func(h *formattest.Host) error {
+		ctx := context.Background()
+		bind(h).putManifest(rows.Manifest{Name: "app", Digest: tagged})
+		h.PutItem(ManifestPath("app", digestText(tagged)), manifestType, body)
+		tag := h.PutItem(TagPath("app", "1"), manifestType, body)
+		return h.Seed(ctx, func(w formats.PackageWriter) error {
+			pkg, _, err := w.EnsureLocked(ctx, h.Ref(), "app", "app")
+			if err != nil {
+				return err
+			}
+			_, err = w.InsertVersion(ctx, pkg, formats.NewVersion{Version: "1", LeadItem: &tag})
+			return err
+		})
+	}
 	return []formattest.ChangeCase{
 		{Name: "the deletion of a tag (DELETE, OnItemsRemoved)", Package: "app", Seed: seedImage(true), Do: do(http.MethodDelete, "app/manifests/1", http.StatusAccepted)},
 		{Name: "the deletion of a manifest by digest (DELETE, OnItemsRemoved)", Package: "app", Seed: seedImage(false), Do: do(http.MethodDelete, "app/manifests/"+d1, http.StatusAccepted)},
@@ -421,6 +438,12 @@ func changes() []formattest.ChangeCase {
 			Name: "the removal of a manifest through the items (OnItemsRemoved)", Package: "app", Seed: seedImage(false),
 			Do: func(ctx context.Context, h *formattest.Host) error {
 				return h.Remove(ctx, nil, "delete", ManifestPath("app", d1))
+			},
+		},
+		{
+			Name: "a tagged manifest to the trash with its tag (OnItemsRemoved)", Package: "app", Seed: seedTagged,
+			Do: func(ctx context.Context, h *formattest.Host) error {
+				return h.Remove(ctx, nil, "trash", ManifestPath("app", digestText(tagged)))
 			},
 		},
 	}

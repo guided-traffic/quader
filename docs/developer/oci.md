@@ -384,8 +384,10 @@ runs in the same transaction. A raw delete through `/files/`, the items API, a r
 | `<name>/_blobs/<digest>` | Refuses while a manifest of the name references it and is not removed by the same event |
 | any item of a remote repository's `_manifests/` | Removes the manifest rows (Q-OCI-34); no event, no cascade |
 
-An event with the reason `trash` keeps the rows and cascades nothing (the trash can does not exist yet) but still refuses. A
-blob removal changes no row of the format and raises no revision; everything else raises the package's `rev_seq`.
+An event with the reason `trash` cascades as a delete does and refuses the same, but keeps the rows and records no `oci.manifest.deleted`;
+a manifest an earlier step of the same chain of cascades took counts as removed (`withRemoved`), since its references stay. A purge leaves
+what a push stored again at the path (`livedAgain`) and records the event ([Q-STOR-744](../spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). A blob removal changes no row of the format and raises no revision;
+everything else raises the package's `rev_seq`.
 
 The sweep ([sweep.go](../../internal/formatdata/oci/sweep.go)) is built by `startOCISweep` in [wire_formats.go](../../internal/app/wire_formats.go) on a
 replica that claims jobs and handed the item store late (`a.itemStore`), like the job that deletes a subtree; the kind `oci-sweep` and
@@ -1041,5 +1043,5 @@ redirect of a blob download to a signed link of the object store is built at the
 ## What this page does not cover
 
 A mirror's pass asks for the signatures of each kept tag (above, R-SIG-025); the platforms' own signatures stay pull-through (Q-SIG-33). The
-trash's case of an attachment that follows its image waits for the trash can (R-STOR-022). The children of an index inside an index are not read. The end-to-end rows with real clients on several replicas are described
+platform's trash can, which drives the hook's trash of an attachment with its image, is not built (R-STOR-022). The children of an index inside an index are not read. The end-to-end rows with real clients on several replicas are described
 in [e2e.md](e2e.md#the-oci-tests).

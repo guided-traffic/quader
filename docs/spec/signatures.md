@@ -1244,8 +1244,8 @@ copy and mirror.
   manifests those tags point at unless another tag or manifest of the name references them, in the hook's transaction and with the same
   refusals; deleting only a tag of the image leaves the image and its attachments.
 - **Trash:** an image that goes to the trash takes its attachment tags with it (the cascade's reason, Q-OCI-24); a restore from the trash
-  brings them back. Not built: the trash can does not exist yet (R-STOR-022), and the hook keeps every row and cascades nothing on the
-  reason `trash`, as it does for an image's own tags.
+  brings them back. Built in the hook (M8-1): the reason `trash` cascades to them as to an image's own tags and keeps the rows; the
+  platform's trash can is not built (R-STOR-022).
 - **The sweep** of unreferenced blobs and **untagged manifests:** a referrer stays while its subject stays (unchanged); attachment tags are
   tags and keep their manifests.
 - **Eviction of a remote's cache** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045): evicting a manifest evicts its

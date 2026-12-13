@@ -1022,7 +1022,7 @@ of R-PYPI-026.
   the commit of the file: one bundle whose `publisher` is the uploading CI job as R-SIG-082 writes it and whose `attestations` are the
   objects as uploaded, byte for byte. The file's row of `pypi_files` records the provenance's SHA-256 (`provenance_sha256`, NULL for none).
 - **A companion as the `.metadata` is** (R-PYPI-008, Q-PYPI-27): an ordinary item linked to no version, so no download; it goes with its
-  file on a delete and the trash's purge, and stays in place while its file lies in the trash, as a `.metadata` does; a delete of it alone
+  file on every removal, into the trash with a trash and back with its restore, as a `.metadata` does; a delete of it alone
   answers `409 conflict`; a deploy of a `.provenance` through `/files/` is refused as no distribution's name. It is served from its item
   with the file's headers and `Content-Type: application/vnd.pypi.integrity.v1+json`; a remote serves its upstream's as a document
   (R-PYPI-029), a virtual its member's (R-PYPI-029). Quader's receipt attestation (R-PYPI-024) covers the file, never its `.provenance`.
@@ -1774,13 +1774,6 @@ since PY-10. Such an upload answers `400 attestation_invalid` (`publisher_unknow
 attestations of anyone but a Trusted Publisher [V-doc]; the guide says to leave them out (R-PYPI-030). Google Cloud and CircleCI publishers,
 whose kinds the platform reads in a remote's provenance (R-SIG-080), cannot upload with attestations: Quader's CI federation has no issuer of
 those kinds. What makes it real: a team that signs in one job and uploads from another, or uploads from a laptop.
-
-### H-3324 · A file in the trash leaves its provenance served
-
-Component: the local class's companions (R-PYPI-027, `OnItemsRemoved` of [hooks.go](../../../internal/formats/pypi/hooks.go)), live
-since PY-10. A wheel or sdist moved to the trash on its own leaves the page, but its `.provenance` stays in place and is served to a reader
-of its path, as its `.metadata` is: the mechanism of Helm's [H-3320](helm.md#h-3320--a-chart-archive-in-the-trash-leaves-its-provenance-file-served),
-closed by the trash's own cascade (R-STOR-022, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal), package M8-1 of [m8-plan.md](../../projektplan/plans/m8-plan.md)).
 
 ### H-3252 · A project no claim covers is merged from every member
 

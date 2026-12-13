@@ -15,7 +15,8 @@ import (
 // The manifest phase of oci-sweep (formats/oci.md R-OCI-018, R-OCI-019): the retention of untagged manifests in local repositories.
 // Per image name, in a transaction under the lock of its package row (the lock a push takes first, R-OCI-007), the sweep reads the
 // manifest graph, marks what no tag reaches and clears the mark of what a tag reaches again, and removes through the item store each root
-// whose every unreachable manifest is due (untagged.go). The storage hook cascades as for a person's delete: the children nothing else
+// whose every unreachable manifest is due (untagged.go). A tag or a manifest in the trash reaches what it names until its entry leaves the
+// trash (storage.md Q-STOR-744), so a restore finds its image whole. The storage hook cascades as for a person's delete: the children nothing else
 // names, the referrers, the attachment tags, the event oci.manifest.deleted per manifest with its journal entry. The layers the removed
 // manifests referenced fall to the blob phase, in the same run or the next.
 
@@ -192,7 +193,7 @@ func digestBytes(ds [][32]byte) [][]byte {
 
 // readGraph reads the manifest graph of one image name.
 func readGraph(ctx context.Context, qs *q.Queries, repoID int64, name string) (nameGraph, error) {
-	g := nameGraph{Manifests: map[[32]byte]graphManifest{}, Lists: map[[32]byte][][32]byte{}, Tags: map[string][32]byte{}}
+	g := nameGraph{Manifests: map[[32]byte]graphManifest{}, Lists: map[[32]byte][][32]byte{}, Tags: map[string][32]byte{}, Held: map[[32]byte]bool{}}
 	ms, err := qs.OCIUntaggedManifests(ctx, q.OCIUntaggedManifestsParams{RepoID: repoID, Name: name})
 	if err != nil {
 		return g, err
@@ -210,6 +211,9 @@ func readGraph(ctx context.Context, qs *q.Queries, repoID int64, name string) (n
 			gm.Subject = &sub
 		}
 		g.Manifests[d] = gm
+		if m.Trashed {
+			g.Held[d] = true
+		}
 	}
 	edges, err := qs.OCIUntaggedEdges(ctx, q.OCIUntaggedEdgesParams{RepoID: repoID, Name: name})
 	if err != nil {
@@ -227,7 +231,12 @@ func readGraph(ctx context.Context, qs *q.Queries, repoID int64, name string) (n
 		return g, err
 	}
 	for _, t := range tags {
-		if d, ok := digestOf(t.Digest); ok {
+		d, ok := digestOf(t.Digest)
+		switch {
+		case !ok:
+		case t.Trashed:
+			g.Trashed = append(g.Trashed, trashedTag{Tag: t.Tag, Digest: d})
+		default:
 			g.Tags[t.Tag] = d
 		}
 	}

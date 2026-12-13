@@ -198,7 +198,10 @@ const oCIUntaggedManifests = `-- name: OCIUntaggedManifests :many
 SELECT m.digest, m.subject,
        COALESCE((EXTRACT(EPOCH FROM m.unreachable_since) * 1000000)::bigint, 0)::bigint AS unreachable_us,
        (EXTRACT(EPOCH FROM GREATEST(COALESCE(i.created_at, m.created_at), COALESCE(s.last_download_at, i.created_at, m.created_at))) * 1000000)::bigint
-         AS last_use_us
+         AS last_use_us,
+       (i.id IS NULL AND EXISTS (SELECT 1 FROM items x
+                                  WHERE x.repo_id = m.repo_id AND x.path = m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
+                                    AND x.kind = 'file' AND x.trashed_at IS NOT NULL))::boolean AS trashed
 FROM oci_manifests m
 LEFT JOIN items i ON i.repo_id = m.repo_id AND i.path = m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
                  AND i.kind = 'file' AND i.trashed_at IS NULL
@@ -217,11 +220,13 @@ type OCIUntaggedManifestsRow struct {
 	Subject       []byte
 	UnreachableUs int64
 	LastUseUs     int64
+	Trashed       bool
 }
 
 // The manifests of an image name with what the retention decides by: the subject, the mark, and the last use in microseconds since
 // the epoch, the later of the manifest item's creation and its last download (a pull by digest stamps the manifest item, R-STOR-015).
-// A row whose manifest item is gone uses the row's creation.
+// A row whose manifest item is gone uses the row's creation. trashed says that no live item holds the manifest and one in the trash
+// does: the trash keeps the row (R-OCI-007), and the manifest is reachable until its entry leaves the trash (storage.md Q-STOR-744).
 func (q *Queries) OCIUntaggedManifests(ctx context.Context, arg OCIUntaggedManifestsParams) ([]OCIUntaggedManifestsRow, error) {
 	rows, err := q.db.Query(ctx, oCIUntaggedManifests, arg.RepoID, arg.Name)
 	if err != nil {
@@ -236,6 +241,7 @@ func (q *Queries) OCIUntaggedManifests(ctx context.Context, arg OCIUntaggedManif
 			&i.Subject,
 			&i.UnreachableUs,
 			&i.LastUseUs,
+			&i.Trashed,
 		); err != nil {
 			return nil, err
 		}
@@ -369,10 +375,10 @@ func (q *Queries) OCIUntaggedRepositories(ctx context.Context) ([]OCIUntaggedRep
 }
 
 const oCIUntaggedTags = `-- name: OCIUntaggedTags :many
-SELECT substr(t.path, length($1::text) + 8)::text AS tag, t.blob_sha256 AS digest
+SELECT substr(t.path, length($1::text) + 8)::text AS tag, t.blob_sha256 AS digest, (t.trashed_at IS NOT NULL)::boolean AS trashed
 FROM items t
 WHERE t.repo_id = $2::bigint AND t.parent_path = $1::text || '/_tags'
-  AND t.kind = 'file' AND t.trashed_at IS NULL
+  AND t.kind = 'file'
 `
 
 type OCIUntaggedTagsParams struct {
@@ -381,11 +387,13 @@ type OCIUntaggedTagsParams struct {
 }
 
 type OCIUntaggedTagsRow struct {
-	Tag    string
-	Digest []byte
+	Tag     string
+	Digest  []byte
+	Trashed bool
 }
 
-// The live tag items of an image name, attachment tags included, with the digest of the manifest each holds.
+// The tag items of an image name, attachment tags included, with the digest of the manifest each holds: the live ones and those in the
+// trash (trashed), which reach their manifest until their entry leaves the trash (storage.md Q-STOR-744).
 func (q *Queries) OCIUntaggedTags(ctx context.Context, arg OCIUntaggedTagsParams) ([]OCIUntaggedTagsRow, error) {
 	rows, err := q.db.Query(ctx, oCIUntaggedTags, arg.Name, arg.RepoID)
 	if err != nil {
@@ -395,7 +403,7 @@ func (q *Queries) OCIUntaggedTags(ctx context.Context, arg OCIUntaggedTagsParams
 	items := []OCIUntaggedTagsRow{}
 	for rows.Next() {
 		var i OCIUntaggedTagsRow
-		if err := rows.Scan(&i.Tag, &i.Digest); err != nil {
+		if err := rows.Scan(&i.Tag, &i.Digest, &i.Trashed); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -1111,7 +1111,8 @@ func (r *run) versionSpec(t formats.SetupTemplate) {
 }
 
 // revision is check 9: a change leaves the affected package's rev_seq higher, and so does its removal of items without a
-// request (checks_removal.go) and a change of a yank (checks_yank.go).
+// request (checks_removal.go) and a change of a yank (checks_yank.go); a removal takes the same files for every reason, and the
+// restore of the trash brings them back (checks_removal.go).
 func (r *run) revision() {
 	if len(r.fx.Changes) == 0 && !r.hasWriteRoutes() {
 		r.failf("the fixture has no Change and the check is not skipped")
@@ -1140,6 +1141,7 @@ func (r *run) revision() {
 		}
 		r.localRevision(fmt.Sprintf("change %q", c.Name), h, c.Package)
 		r.replayRemovals(c, h, seeded)
+		r.replayReasons(c, h)
 		for _, n := range h.RoutesServed() {
 			covered[n] = true
 		}

@@ -8,11 +8,11 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
-// TestR_GO_009_TheTrashKeepsTheModAndItsRestoreBringsTheRowBack: a zip in the trash moves its version's row to the trash with its hashes
-// and leaves the .mod beside it, and the restore makes the row live again; a delete leaves the tombstone with the version's hashes and
-// takes the .mod (R-GO-007, R-GO-009). The platform has no trash yet (storage.md R-STOR-022), so the in-memory host stands for it; the
-// delete through the items API is the integration area's. Milliseconds; two zips of a few hundred bytes.
-func TestR_GO_009_TheTrashKeepsTheModAndItsRestoreBringsTheRowBack(t *testing.T) {
+// TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack: a zip in the trash moves its version's row to the trash with its hashes
+// and takes the .mod into the same trash operation, and the restore makes the row live and serves the .mod again; a delete leaves the
+// tombstone with the version's hashes and takes the .mod (R-GO-007, R-GO-009, storage.md Q-STOR-744). The in-memory host stands for the
+// platform's trash; the delete through the items API is the integration area's. Milliseconds; two zips of a few hundred bytes.
+func TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack(t *testing.T) {
 	const mod = "git.example.com/acme/lib"
 	ctx := context.Background()
 	h := newHost()
@@ -50,7 +50,7 @@ func TestR_GO_009_TheTrashKeepsTheModAndItsRestoreBringsTheRowBack(t *testing.T)
 	}
 
 	remove("trash", "v1.0.0")
-	row("v1.0.0", rows.StateTrashed, true)
+	row("v1.0.0", rows.StateTrashed, false)
 	zp, _ := ZipPath(mod, "v1.0.0")
 	if err := h.Restore(ctx, nil, zp); err != nil {
 		t.Fatal(err)

@@ -34,11 +34,15 @@ LIMIT sqlc.arg(max_rows)::int;
 -- name: OCIUntaggedManifests :many
 -- The manifests of an image name with what the retention decides by: the subject, the mark, and the last use in microseconds since
 -- the epoch, the later of the manifest item's creation and its last download (a pull by digest stamps the manifest item, R-STOR-015).
--- A row whose manifest item is gone uses the row's creation.
+-- A row whose manifest item is gone uses the row's creation. trashed says that no live item holds the manifest and one in the trash
+-- does: the trash keeps the row (R-OCI-007), and the manifest is reachable until its entry leaves the trash (storage.md Q-STOR-744).
 SELECT m.digest, m.subject,
        COALESCE((EXTRACT(EPOCH FROM m.unreachable_since) * 1000000)::bigint, 0)::bigint AS unreachable_us,
        (EXTRACT(EPOCH FROM GREATEST(COALESCE(i.created_at, m.created_at), COALESCE(s.last_download_at, i.created_at, m.created_at))) * 1000000)::bigint
-         AS last_use_us
+         AS last_use_us,
+       (i.id IS NULL AND EXISTS (SELECT 1 FROM items x
+                                  WHERE x.repo_id = m.repo_id AND x.path = m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
+                                    AND x.kind = 'file' AND x.trashed_at IS NOT NULL))::boolean AS trashed
 FROM oci_manifests m
 LEFT JOIN items i ON i.repo_id = m.repo_id AND i.path = m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
                  AND i.kind = 'file' AND i.trashed_at IS NULL
@@ -53,11 +57,12 @@ FROM oci_references r
 WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AND r.kind = 'manifest';
 
 -- name: OCIUntaggedTags :many
--- The live tag items of an image name, attachment tags included, with the digest of the manifest each holds.
-SELECT substr(t.path, length(sqlc.arg(name)::text) + 8)::text AS tag, t.blob_sha256 AS digest
+-- The tag items of an image name, attachment tags included, with the digest of the manifest each holds: the live ones and those in the
+-- trash (trashed), which reach their manifest until their entry leaves the trash (storage.md Q-STOR-744).
+SELECT substr(t.path, length(sqlc.arg(name)::text) + 8)::text AS tag, t.blob_sha256 AS digest, (t.trashed_at IS NOT NULL)::boolean AS trashed
 FROM items t
 WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.parent_path = sqlc.arg(name)::text || '/_tags'
-  AND t.kind = 'file' AND t.trashed_at IS NULL;
+  AND t.kind = 'file';
 
 -- name: OCIUntaggedMark :execrows
 -- Marks the named manifests unreachable since the sweep's time, those not marked already.

@@ -458,8 +458,9 @@ The screens of a removal and a restore are the platform's, for Maven as for ever
 
 - A file, a build, a version or a folder is removed through the management API, the screens and `/files/`, with `delete` (R-AUTHZ-006).
   The removal's hook, in the removing transaction, makes each removed file's row a tombstone and drops a version row with its last live
-  file (into the trash with a trash, else deleted). A permanent removal also takes a file's `.asc` (`ItemsEvent.Cascade`) and a build's
-  row with its last file; a trash keeps both until the restore or the trash's own removal.
+  file (into the trash with a trash, else deleted). A removal takes a file's `.asc` along whatever its reason, into the trash with a trash
+  (`ItemsEvent.Cascade`, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)); a permanent removal also takes a build's row with its last file, which a trash keeps until the
+  restore or the purge. A purge leaves a path that holds a live file again alone ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
 - A removed file leaves a tombstone of its SHA-256 that stays (storage.md R-STOR-022: a format's tombstone survives the purge): a deploy
   of other bytes at its path answers `409 maven_file_exists`, the same bytes are taken again, so a client's cached copy never meets
   another file of the same name.

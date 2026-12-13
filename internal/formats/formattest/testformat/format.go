@@ -1048,7 +1048,7 @@ func (f Format) fillCommitted(ctx context.Context, c formats.CommitEvent) error 
 }
 
 // OnItemsRemoved implements formats.Format: a removed item takes its version with
-// it.
+// it, into the trash with a trash and away with any other reason.
 func (f Format) OnItemsRemoved(ctx context.Context, _ formats.Tx, e formats.ItemsEvent) error {
 	for _, it := range e.Items {
 		if pkg, _, ok := splitName(it.Item.Path); ok && f.has(string(RemovalNeedsARequest)) {
@@ -1057,7 +1057,7 @@ func (f Format) OnItemsRemoved(ctx context.Context, _ formats.Tx, e formats.Item
 			}
 		}
 		if it.Version != 0 {
-			if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, false); err != nil {
+			if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, e.Reason != "trash"); err != nil {
 				return err
 			}
 		}

@@ -43,9 +43,11 @@ func filesOf(items []formats.RemovedItem) (map[string][]removedFile, []string) {
 // OnItemsRemoved runs in the transaction that removed files of a local repository (R-MVN-013): the delete of a file, a build's files, a
 // version's or an artifact's folder through the items API, the screens or /files/, a move out of the repository, a cleanup rule. Each
 // removed file's row becomes the tombstone of its bytes (Q-MVN-6), so the path takes the same bytes again and no others; a version goes
-// with its last file and, on a permanent removal, a build's row with its build's last file. A permanent removal takes a removed file's
-// `.asc` with it (ItemsEvent.Cascade); a trash keeps the `.asc` beside the trashed file, as Go keeps a .mod, until the trash's own
-// cascade exists. The documents read the live rows, so they follow in the same transaction (R-MVN-011). A remote's removed files are
+// with its last file and, on a permanent removal, a build's row with its build's last file. A removed file takes its `.asc` into the
+// same removal, whatever its reason (ItemsEvent.Cascade, storage.md Q-STOR-744): a trashed file's signature is trashed and restored
+// with it. A purge meets the tombstones the trash left and deletes the build rows; a path that holds a live file again (the same bytes
+// deployed while the old item lay in the trash) is that file's, and the purge of the old item takes nothing of it. The documents read
+// the live rows, so they follow in the same transaction (R-MVN-011). A remote's removed files are
 // recorded the same (R-MVN-014): its cache emptied, a version's files deleted; a file fetched again lives again with the upstream's bytes.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
@@ -68,9 +70,12 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		}
 		versions := map[string]formats.VersionID{}
 		for _, r := range groups[name] {
-			row, found, err := st.MarkRemoved(ctx, tx, e.Repo.ID, r.lp.String())
+			row, found, err := removedRow(ctx, tx, st, e, r.lp.String())
 			if err != nil {
 				return err
+			}
+			if found && !row.Removed {
+				continue // purged while the path holds a live file again
 			}
 			if r.versionID != 0 {
 				versions[r.lp.File.Version] = r.versionID
@@ -83,7 +88,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 					return err
 				}
 			}
-			if permanent && !r.lp.Signature {
+			if !r.lp.Signature {
 				signatures = append(signatures, r.lp.String()+".asc")
 			}
 		}
@@ -98,6 +103,18 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 		return nil
 	}
 	return e.Cascade(ctx, signatures...)
+}
+
+// removedRow makes the row of a removed file its tombstone and returns it, found false for a path without a live row. A purge reads the
+// row instead: the trash made it the tombstone already, and a row that is live again belongs to a file stored since, which the caller
+// leaves alone.
+func removedRow(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, path string) (rows.File, bool, error) {
+	if e.Reason == "purge" {
+		return st.File(ctx, tx, e.Repo.ID, path)
+	}
+	row, found, err := st.MarkRemoved(ctx, tx, e.Repo.ID, path)
+	row.Removed = true
+	return row, found, err
 }
 
 // dropEmptyVersions takes the versions of a package that lost their last live file in this removal (R-MVN-013): a trash keeps the row

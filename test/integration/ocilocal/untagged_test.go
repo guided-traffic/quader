@@ -175,6 +175,50 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 	})
 }
 
+// TestR_OCI_018_WhatTheTrashHoldsIsReachable: a tag in the trash still reaches its manifest, and a manifest in the trash is neither marked
+// nor removed by the sweep: the trash keeps the rows, and the restore must find the image whole until its entry leaves the trash (storage.md
+// Q-STOR-744). The trash is set by SQL, as the trash of a removal leaves the items. Bytes of data.
+func TestR_OCI_018_WhatTheTrashHoldsIsReachable(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	const name = "trashed"
+	trash := func(path string) {
+		e.st.Exec(`UPDATE items SET trashed_at = now() WHERE repo_id = $1 AND path = $2 AND trashed_at IS NULL`, e.repoID(repoLocal), path)
+	}
+	push := func(body string) image {
+		im := e.manifestOf(repoLocal, name, body, manifest, nil, "")
+		e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES ($1, $2, $2) ON CONFLICT DO NOTHING`, e.repoID(repoLocal), name)
+		e.age(repoLocal, 100*days, im.path())
+		return im
+	}
+	viaTrashedTag := push(`{"build":"a trashed tag names it"}`)
+	e.tag(repoLocal, name, "1.0", `{"build":"a trashed tag names it"}`)
+	trash(name + "/_tags/1.0")
+	inTrash := push(`{"build":"in the trash"}`)
+	trash(inTrash.path())
+	untagged := push(`{"build":"untagged"}`)
+
+	first, err := e.untaggedSweeper(nil).Sweep(ctx, ocidata.SweepArgs{})
+	must(t, err)
+	if first.ManifestsMarked != 1 || !e.marked(repoLocal, untagged) || e.marked(repoLocal, viaTrashedTag) || e.marked(repoLocal, inTrash) {
+		t.Fatalf("first run %+v: want the untagged live manifest marked and neither manifest the trash holds", first)
+	}
+	// A mark from before the trash took the items is cleared, not acted on.
+	e.markedLongAgo(repoLocal, 100*days, viaTrashedTag, inTrash, untagged)
+	res, err := e.untaggedSweeper(nil).Sweep(ctx, ocidata.SweepArgs{})
+	must(t, err)
+	if res.ManifestsRemoved != 1 || e.itemCount(repoLocal, untagged.path()) != 0 {
+		t.Errorf("%+v: want the untagged live manifest removed", res)
+	}
+	if e.marked(repoLocal, viaTrashedTag) || e.marked(repoLocal, inTrash) {
+		t.Error("the mark of a manifest the trash holds stayed")
+	}
+	if n := e.st.Number(`SELECT count(*) FROM oci_manifests WHERE repo_id = $1 AND name = $2 AND digest = ANY($3)`,
+		e.repoID(repoLocal), name, [][]byte{viaTrashedTag.digest[:], inTrash.digest[:]}); n != 2 {
+		t.Errorf("%d rows of the manifests the trash holds, want 2", n)
+	}
+}
+
 // TestH_1842_ADiscardTakesWhatOnlyTheExaminationFetched: the discard of an examined OCI tag removes the manifest and the layer only its
 // examination fetched, and keeps a layer another stored tag's image shares and a layer a client downloaded (H-1842, R-CUR-016).
 func TestH_1842_ADiscardTakesWhatOnlyTheExaminationFetched(t *testing.T) {

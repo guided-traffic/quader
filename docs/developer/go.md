@@ -61,7 +61,7 @@ flowchart LR
 | [routes.go](../../internal/formats/go/routes.go) | The route table and `Match`: `<emodule>/@v/list`, `@latest`, `.info`, `.mod`, `.zip`, the `PUT` |
 | [upload.go](../../internal/formats/go/upload.go) | The publish: the checks, the rewrite of the zip, the facts, `admissible` (a version once by its two `h1:` hashes, the trash, the tombstone, the case confusion), `RawDeploy` and the answer of a zip at the wrong path |
 | [hooks.go](../../internal/formats/go/hooks.go) | `OnCommit`: the checks again under the module's advisory lock, the claim, the version and its attributes, the row of `gomod_versions`, the event |
-| [delete.go](../../internal/formats/go/delete.go) | `LockRemoval`, `OnItemsRemoved` (the row to the trash or its tombstone, the version, the `.mod` by `Cascade` on a permanent removal, a `.mod` alone refused) and `OnItemsRestored` (R-GO-009) |
+| [delete.go](../../internal/formats/go/delete.go) | `LockRemoval`, `OnItemsRemoved` (the row to the trash or its tombstone, the version, the `.mod` by `Cascade` on every reason, a `.mod` alone refused) and `OnItemsRestored` (R-GO-009) |
 | [signatures.go](../../internal/formats/go/signatures.go) | No signature kind, `GateNone` for every item, the receipt attestation of every zip and never of a `.mod` (R-GO-022) |
 | [handlers_local.go](../../internal/formats/go/handlers_local.go), [filter.go](../../internal/formats/go/filter.go) | The documents and the files; every list goes through `readable`: the request's document view (an endpoint's exposure rules, a remote's delivery rules), then the caller's read of each version's zip |
 | [errors.go](../../internal/formats/go/errors.go) | Every error as one line of `text/plain` |

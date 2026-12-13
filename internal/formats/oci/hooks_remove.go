@@ -108,9 +108,14 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 //     package's revision, and refuses, rolling the removal back, a manifest that an index of the name lists.
 //   - A removed blob item is refused while a manifest of the name references the blob.
 //
-// A manifest or a blob that another removal of the same event takes as well (a folder deleted with its subtree) is no reference that
-// refuses. The trash can does not exist yet (R-STOR-022): an event with the reason "trash" keeps the rows and cascades nothing, as the
-// reason demands once it does, and the refusals apply to it.
+// A manifest or a blob that another removal of the same event takes as well (a folder deleted with its subtree), or that an event this
+// removal cascaded from took, is no reference that refuses.
+//
+// Every reason takes the same items (storage.md Q-STOR-744): a manifest that goes to the trash takes its tags, its referrers, its
+// attachments and its children into the same trash operation, and a restore brings them back together. The trash keeps the rows
+// (R-OCI-007), so the sweeps keep what a trashed manifest references, and records no oci.manifest.deleted: that is the purge's, which
+// removes the rows. A purge leaves the rows of a manifest or a blob whose path holds a live item again (the same image pushed while the
+// old item lay in the trash): they are that item's.
 //
 // The ownership of the image name was decided before, in the same transaction, by the route and by the generic layer for a raw delete.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
@@ -124,6 +129,11 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	st, err := portOf(e.Data)
 	if err != nil {
 		return err
+	}
+	if e.Reason == "purge" {
+		if groups, err = livedAgain(ctx, tx, st, e, groups); err != nil {
+			return err
+		}
 	}
 	names := make([]string, 0, len(groups))
 	for n := range groups {
@@ -155,14 +165,15 @@ func (f *Format) onCacheRemoved(ctx context.Context, tx formats.Tx, st Store, e 
 	}
 	var paths []string
 	for _, d := range sortedDigests(g.manifests) {
-		if e.Reason != "trash" {
-			// Evicting a manifest evicts its attachments (signatures.md R-SIG-025): the stored referrers and the manifests of its
-			// attachment tags, read before its row goes. The tag documents themselves are cache entries, not items.
-			hang, err := cachedAttachments(ctx, tx, st, e.Repo.ID, name, d, g.manifests)
-			if err != nil {
-				return err
-			}
-			paths = append(paths, hang...)
+		// Evicting a manifest evicts its attachments (signatures.md R-SIG-025): the stored referrers and the manifests of its attachment
+		// tags, read before its row goes. The tag documents themselves are cache entries, not items.
+		hang, err := cachedAttachments(ctx, tx, st, e.Repo.ID, name, d, g.manifests)
+		if err != nil {
+			return err
+		}
+		paths = append(paths, hang...)
+		if e.Reason == "trash" {
+			continue // the rows stay while the item is in the trash
 		}
 		if err := st.RemoveManifest(ctx, tx, e.Repo.ID, name, d); err != nil {
 			return err
@@ -283,6 +294,7 @@ func heldElsewhere(ctx context.Context, tx formats.Tx, e formats.ItemsEvent, st 
 }
 
 func (f *Format) onLocalRemoved(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, name string, g *removedName) error {
+	ctx = withRemoved(ctx, name, g.manifests)
 	// The lock every writer of the name takes first (R-OCI-007), so that a manifest push and a removal of what it references are
 	// ordered, and a refusal reads the references of a push that committed before. A name whose removal holds only blobs has no package
 	// to lock and gets none: the blob rows arbitrate (a push holds them FOR SHARE), and the refusal below reads what the push committed.
@@ -375,9 +387,6 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 	if err := f.removeWithThis(ctx, e, name, scoped); err != nil {
 		return err
 	}
-	if e.Reason == "trash" {
-		return nil // the rows stay while the item is in the trash (R-OCI-007), and so do the tags and the children
-	}
 	// What hangs on the manifest is read before its row goes, because the references go with the row.
 	tagsOf, err := st.TagsPointingAt(ctx, tx, e.Repo.ID, name, d)
 	if err != nil {
@@ -396,8 +405,11 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 	if err != nil {
 		return err
 	}
-	if err := st.RemoveManifest(ctx, tx, e.Repo.ID, name, d); err != nil {
-		return err
+	trash := e.Reason == "trash"
+	if !trash {
+		if err := st.RemoveManifest(ctx, tx, e.Repo.ID, name, d); err != nil {
+			return err
+		}
 	}
 	var paths []string
 	for _, t := range tagsOf {
@@ -454,6 +466,9 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 			return err
 		}
 	}
+	if trash {
+		return nil // the rows stay while the item is in the trash (R-OCI-007); the purge records the deletion
+	}
 	return st.RecordManifestDeleted(ctx, tx, rows.ManifestDeleted{
 		RepoID: e.Repo.ID, RepoKey: e.Repo.Name.String(), Name: name, Digest: d, Deleted: len(paths), Actor: e.Actor,
 	})
@@ -464,7 +479,7 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 // the hook in events of at most 5,000 files, or in the batches of a job, and the blobs of a name sort before its manifests.
 func outside(ctx context.Context, e formats.ItemsEvent, name string, refs [][32]byte, removed map[[32]byte]bool) (held, scoped [][32]byte, err error) {
 	for _, r := range refs {
-		if removed[r] {
+		if removed[r] || removedBefore(ctx, name, r) {
 			continue
 		}
 		if e.InScope != nil {
@@ -505,4 +520,74 @@ func sortedDigests(m map[[32]byte]bool) [][32]byte {
 	}
 	slices.SortFunc(out, func(a, b [32]byte) int { return strings.Compare(string(a[:]), string(b[:])) })
 	return out
+}
+
+// removedKey is the context key of the manifests a removal took in the events a cascade ran from, by image name.
+type removedKey struct{}
+
+// withRemoved adds the manifests of an event to those the removal took before it, for the events its cascade runs: the trash keeps their
+// rows (R-OCI-007), so their references must not refuse what the cascade takes with them (an index's child, a referrer).
+func withRemoved(ctx context.Context, name string, manifests map[[32]byte]bool) context.Context {
+	if len(manifests) == 0 {
+		return ctx
+	}
+	before, _ := ctx.Value(removedKey{}).(map[string]map[[32]byte]bool)
+	out := make(map[string]map[[32]byte]bool, len(before)+1)
+	for n, set := range before {
+		out[n] = set
+	}
+	merged := make(map[[32]byte]bool, len(before[name])+len(manifests))
+	for d := range before[name] {
+		merged[d] = true
+	}
+	for d := range manifests {
+		merged[d] = true
+	}
+	out[name] = merged
+	return context.WithValue(ctx, removedKey{}, out)
+}
+
+// removedBefore reports whether an event the cascade ran from took the manifest d of the name.
+func removedBefore(ctx context.Context, name string, d [32]byte) bool {
+	before, _ := ctx.Value(removedKey{}).(map[string]map[[32]byte]bool)
+	return before[name][d]
+}
+
+// livedAgain leaves out of a purge the manifests and blobs whose path holds a live item again: the same content pushed while the old item
+// lay in the trash. Their rows are the live item's, and the purge of the old item takes none of them. A tag's version row is its own item's
+// and goes with the purge.
+func livedAgain(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, groups map[string]*removedName) (map[string]*removedName, error) {
+	var paths []string
+	for name, g := range groups {
+		for d := range g.manifests {
+			paths = append(paths, ManifestPath(name, digestText(d)))
+		}
+		for d := range g.blobs {
+			paths = append(paths, BlobPath(name, digestText(d)))
+		}
+	}
+	if len(paths) == 0 {
+		return groups, nil
+	}
+	sort.Strings(paths)
+	live, err := st.ExistingItems(ctx, tx, e.Repo.ID, paths)
+	if err != nil || len(live) == 0 {
+		return groups, err
+	}
+	for name, g := range groups {
+		for d := range g.manifests {
+			if _, ok := live[ManifestPath(name, digestText(d))]; ok {
+				delete(g.manifests, d)
+			}
+		}
+		for d := range g.blobs {
+			if _, ok := live[BlobPath(name, digestText(d))]; ok {
+				delete(g.blobs, d)
+			}
+		}
+		if g.empty() {
+			delete(groups, name)
+		}
+	}
+	return groups, nil
 }

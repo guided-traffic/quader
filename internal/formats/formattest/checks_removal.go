@@ -3,6 +3,7 @@ package formattest
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 )
@@ -18,7 +19,12 @@ import (
 //   - every removal of items a route began, again on a fresh Host after the seed as a removal without a request, the way a cleanup
 //     rule, the files API's job or a retention run removes: it runs OnItemsRemoved, raises the package's rev_seq and takes the same
 //     versions away as the route's removal took, and LocalDocument answers the revision it leaves. A hook that needs the request (a
-//     claim, a removal of its own, the caller's identity) fails there, as it fails in production.
+//     claim, a removal of its own, the caller's identity) fails there, as it fails in production;
+//   - every removal of items the change made, again on a fresh Host after the seed for each reason a removal reaches the hook with
+//     ("delete", "trash", "move", and "purge" of what the trash took): each takes the same files and the same versions, so what hangs
+//     on a removed file (a
+//     provenance file, a .mod, a signature, the tags of a manifest) follows it into the same removal whatever its reason (storage.md
+//     Q-STOR-744); and the restore of the trash brings every file and version back (R-STOR-023).
 
 // localRevision is the first rule for the package after a change.
 func (r *run) localRevision(what string, h *Host, name string) {
@@ -111,4 +117,121 @@ func (r *run) replayRemovals(c ChangeCase, done *Host, seeded []string) {
 			what, paths, got, c.Package, want)
 	}
 	r.localRevision(what, h, c.Package)
+}
+
+// removalReasons returns the reasons a removal reaches OnItemsRemoved with (storage.md R-STOR-022, formats.ItemsEvent); "delete" is the one
+// the others are compared with.
+func removalReasons() []string { return []string{"delete", "trash", "move", "purge"} }
+
+// removalOutcome is what a removal replayed for one reason took: the files and the package's versions, sorted, or the error that refused it.
+type removalOutcome struct {
+	files, versions []string
+	err             error
+}
+
+// changeRemovals returns the paths of every removal of items the change began on h, a route's and one without a request, in order.
+func changeRemovals(h *Host) [][]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var out [][]string
+	for _, rm := range h.removals {
+		if len(rm.paths) > 0 {
+			out = append(out, slices.Clone(rm.paths))
+		}
+	}
+	return out
+}
+
+// replayReasons is the third rule for a change case that ran on done: its removals, replayed for every reason, take the same files and
+// versions as for "delete", and the restore of the trash's replay brings them back.
+func (r *run) replayReasons(c ChangeCase, done *Host) {
+	removals := changeRemovals(done)
+	if len(removals) == 0 {
+		return
+	}
+	what := fmt.Sprintf("change %q replayed for each reason", c.Name)
+	var want removalOutcome
+	for _, reason := range removalReasons() {
+		h := r.host("")
+		if c.Seed != nil {
+			if err := c.Seed(h); err != nil {
+				return // the first run reported a failing seed
+			}
+		}
+		paths, versions := h.livePaths(), h.liveVersions(c.Package)
+		got := removalOutcome{err: replay(h, reason, removals)}
+		got.files, got.versions = goneFiles(paths, h.livePaths()), gone(versions, h.liveVersions(c.Package))
+		if reason == "delete" {
+			want = got
+			continue
+		}
+		switch {
+		case (got.err == nil) != (want.err == nil):
+			r.failf("%s: the removal of %v fails with the reason %q (%v) and with \"delete\" (%v): a removal is refused or not whatever its reason (storage.md Q-STOR-744)",
+				what, removals, reason, got.err, want.err)
+			continue
+		case got.err != nil:
+			continue
+		case !slices.Equal(got.files, want.files):
+			r.failf("%s: the removal of %v takes the files %v with the reason %q and %v with \"delete\": what hangs on a removed file follows it into the same removal whatever its reason (storage.md Q-STOR-744)",
+				what, removals, got.files, reason, want.files)
+		case !slices.Equal(got.versions, want.versions):
+			r.failf("%s: the removal of %v takes the versions %v of %q with the reason %q and %v with \"delete\" (storage.md Q-STOR-744)",
+				what, removals, got.versions, c.Package, reason, want.versions)
+		}
+		if reason == "trash" {
+			r.restoreTrash(what, h, c.Package, removals, paths, versions)
+		}
+	}
+}
+
+// replay removes the removals' files on h for the reason, without a request. A purge reaches only what the trash took (storage.md
+// R-STOR-022), so the files go to the trash first and their trash operations are purged.
+func replay(h *Host, reason string, removals [][]string) error {
+	ctx := context.Background()
+	first := reason
+	if reason == "purge" {
+		first = "trash"
+	}
+	var paths []string
+	for _, rm := range removals {
+		if err := h.Remove(ctx, nil, first, rm...); err != nil {
+			return err
+		}
+		paths = append(paths, rm...)
+	}
+	if reason == "purge" {
+		return h.Purge(ctx, nil, paths...)
+	}
+	return nil
+}
+
+// restoreTrash restores what a trash took on h and holds that every file and version is back: before are the live paths and versions
+// before the trash.
+func (r *run) restoreTrash(what string, h *Host, name string, removals [][]string, before map[string]bool, versions []string) {
+	var paths []string
+	for _, rm := range removals {
+		paths = append(paths, rm...)
+	}
+	if err := h.Restore(context.Background(), nil, paths...); err != nil {
+		r.failf("%s: the restore of the trash fails: %v (R-STOR-023)", what, err)
+		return
+	}
+	if missing := goneFiles(before, h.livePaths()); len(missing) > 0 {
+		r.failf("%s: the restore of the trash leaves %v removed: a restore brings back the whole removal, its cascade included (storage.md Q-STOR-744)", what, missing)
+	}
+	if missing := gone(versions, h.liveVersions(name)); len(missing) > 0 {
+		r.failf("%s: the restore of the trash leaves the versions %v of %q removed (R-STOR-023)", what, missing, name)
+	}
+}
+
+// goneFiles returns the paths of before that after does not hold, sorted.
+func goneFiles(before, after map[string]bool) []string {
+	var out []string
+	for _, p := range slices.Sorted(maps.Keys(before)) {
+		if !after[p] {
+			out = append(out, p)
+		}
+	}
+	return out
 }

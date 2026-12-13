@@ -95,11 +95,11 @@ func conformance() formattest.Fixture {
 			{Name: "a provenance file after its archive (api/prov)", Package: "nginx", Seed: nginx, Do: serve(http.MethodPost, pathUploadProv, prov)},
 			{Name: "the removal through the chart repository API", Package: "nginx", Seed: signed, Do: serve(http.MethodDelete, pathDeletePrefix+"nginx/1.0.0", nil)},
 			{Name: "the deletion of a version (OnItemsRemoved)", Package: "nginx", Seed: nginx, Do: remove("delete", ArchivePath("nginx", "1.0.0"))},
-			{Name: "a version to the trash (OnItemsRemoved)", Package: "nginx", Seed: nginx, Do: remove("trash", ArchivePath("nginx", "1.1.0"))},
+			{Name: "a version to the trash with its provenance file (OnItemsRemoved)", Package: "nginx", Seed: signed, Do: remove("trash", ArchivePath("nginx", "1.0.0"))},
 			{
 				Name: "the restore of a version from the trash (OnItemsRestored)", Package: "nginx",
 				Seed: func(h *formattest.Host) error {
-					if err := nginx(h); err != nil {
+					if err := signed(h); err != nil {
 						return err
 					}
 					return remove("trash", ArchivePath("nginx", "1.0.0"))(context.Background(), h)

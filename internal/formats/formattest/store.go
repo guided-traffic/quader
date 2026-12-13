@@ -26,6 +26,9 @@ type itemRec struct {
 	at      time.Time
 	version formats.VersionID
 	removed bool
+	// op is the trash operation a removal with the reason "trash" put the item in, the cascade's files with their lead's (storage.md
+	// Q-STOR-748): a restore brings the whole operation back. 0 for a live item and for a removal of any other reason.
+	op int64
 }
 
 type pkgRec struct {
@@ -295,7 +298,8 @@ func (w *writer) TrashOrDeleteVersion(_ context.Context, v formats.VersionID, pu
 	w.h.mu.Lock()
 	defer w.h.mu.Unlock()
 	rec, ok := w.h.vers[v]
-	if !ok || rec.trashed || rec.deleted {
+	// A trashed version is deleted by its purge, as the production writer deletes the row whatever its trash mark.
+	if !ok || rec.deleted || (rec.trashed && !purge) {
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The version does not exist.")
 	}
 	oldT, oldD := rec.trashed, rec.deleted
@@ -466,21 +470,22 @@ func (w *writer) DeleteItems(ctx context.Context, repo formats.RepoRef, paths ..
 	}
 	w.h.removals = append(w.h.removals, removal{paths: files, reason: "delete", request: true})
 	w.h.mu.Unlock()
-	return w.removeCovered(ctx, paths, "delete", w.rq.Subject.ID, true)
+	return w.removeCovered(ctx, paths, "delete", w.rq.Subject.ID, true, 0)
 }
 
 // removeCovered marks the live files the paths cover as removed and runs OnItemsRemoved for them in this transaction, with a Cascade that
 // does the same for the paths the hook names, as the production host does through the item store. For a request's removal (guarded) the
 // paths of a cascade are decided for `delete` first, as the production host's guard does, and the first refusal refuses the whole removal.
-func (w *writer) removeCovered(ctx context.Context, paths []string, reason, actor string, guarded bool) error {
+// A trash puts every file it removes, a cascade's included, into the trash operation op.
+func (w *writer) removeCovered(ctx context.Context, paths []string, reason, actor string, guarded bool, op int64) error {
 	ev := formats.ItemsEvent{Repo: w.h.ref, Reason: reason, Actor: actor, Data: w.h.opts.Data}
 	w.h.mu.Lock()
 	for _, rec := range w.h.sortedItems() {
 		if rec.removed || !coveredBy(rec.ref.Path, paths) {
 			continue
 		}
-		rec.removed = true
-		w.tx.undo = append(w.tx.undo, func() { rec.removed = false })
+		rec.removed, rec.op = true, op
+		w.tx.undo = append(w.tx.undo, func() { rec.removed, rec.op = false, 0 })
 		ev.Items = append(ev.Items, formats.RemovedItem{Item: rec.ref, Version: rec.version, SHA256: rec.digests.SHA256})
 	}
 	w.h.mu.Unlock()
@@ -496,7 +501,7 @@ func (w *writer) removeCovered(ctx context.Context, paths []string, reason, acto
 				}
 			}
 		}
-		return w.removeCovered(ctx, cascaded, reason, actor, guarded)
+		return w.removeCovered(ctx, cascaded, reason, actor, guarded, op)
 	}
 	w.h.noteHook("OnItemsRemoved")
 	return w.h.f.OnItemsRemoved(ctx, w.tx, ev)
@@ -955,21 +960,26 @@ func (h *Host) Remove(ctx context.Context, rq *formats.Request, reason string, p
 			ev.Actor = rq.Subject.ID
 		}
 		h.mu.Lock()
+		var op int64
+		if reason == "trash" {
+			h.nextID++
+			op = h.nextID
+		}
 		var files []string
 		for _, p := range paths {
 			rec, ok := h.items[p]
 			if !ok || rec.removed {
 				continue
 			}
-			rec.removed = true
-			mt.undo = append(mt.undo, func() { rec.removed = false })
+			rec.removed, rec.op = true, op
+			mt.undo = append(mt.undo, func() { rec.removed, rec.op = false, 0 })
 			ev.Items = append(ev.Items, formats.RemovedItem{Item: rec.ref, Version: rec.version, SHA256: rec.digests.SHA256})
 			files = append(files, p)
 		}
 		h.removals = append(h.removals, removal{paths: files, reason: reason, request: rq != nil})
 		h.mu.Unlock()
 		ev.Cascade = func(ctx context.Context, cascaded ...string) error {
-			return wr.removeCovered(ctx, cascaded, reason, "", false)
+			return wr.removeCovered(ctx, cascaded, reason, "", false, op)
 		}
 		h.noteHook("OnItemsRemoved")
 		return h.f.OnItemsRemoved(ctx, tx, ev)
@@ -977,18 +987,17 @@ func (h *Host) Remove(ctx context.Context, rq *formats.Request, reason string, p
 }
 
 // Restore restores removed items and runs the format's optional OnItemsRestored
-// (formats.ItemsRestorer) in the same transaction.
+// (formats.ItemsRestorer) in the same transaction. A path that went to the trash
+// brings back its whole trash operation, the files its removal's cascade took
+// included, as the platform's restore does (storage.md R-STOR-023, Q-STOR-748).
 func (h *Host) Restore(ctx context.Context, rq *formats.Request, paths ...string) error {
 	return h.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev := formats.ItemsEvent{Repo: h.ref, Reason: "restore", Packages: w, Data: h.opts.Data}
 		h.mu.Lock()
-		for _, p := range paths {
-			rec, ok := h.items[p]
-			if !ok || !rec.removed {
-				continue
-			}
-			rec.removed = false
-			tx.(*memTx).undo = append(tx.(*memTx).undo, func() { rec.removed = true })
+		for _, rec := range h.restorable(paths) {
+			op := rec.op
+			rec.removed, rec.op = false, 0
+			tx.(*memTx).undo = append(tx.(*memTx).undo, func() { rec.removed, rec.op = true, op })
 			// The restore re-links the version row the trash took with the item (storage.md R-STOR-023).
 			if v, ok := h.vers[rec.version]; ok && v.trashed {
 				v.trashed = false
@@ -1004,6 +1013,75 @@ func (h *Host) Restore(ctx context.Context, rq *formats.Request, paths ...string
 		h.noteHook("OnItemsRestored")
 		return r.OnItemsRestored(ctx, tx, ev)
 	})
+}
+
+// Purge removes for good what the trash took at the paths: the whole trash operation each path's trashed item belongs to, in one event
+// with the reason "purge", as the platform's purge of an expired entry does (storage.md R-STOR-022). A path that holds a live item again
+// keeps it: only the trashed items are purged. The event's Cascade takes nothing more, since what the trash's cascade took is in the
+// operation, and it fails for a path that holds a live item: a purge never reaches one.
+func (h *Host) Purge(ctx context.Context, rq *formats.Request, paths ...string) error {
+	return h.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		mt := tx.(*memTx)
+		ev := formats.ItemsEvent{Repo: h.ref, Reason: "purge", Packages: w, Data: h.opts.Data}
+		ev.Cascade = func(_ context.Context, more ...string) error {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			for _, p := range more {
+				if rec, ok := h.items[p]; ok && !rec.removed {
+					return errs.E(errs.Internal, errs.CodeInternal, "formattest: the purge's cascade reached the live item at "+p+": a purge takes only what the trash holds")
+				}
+			}
+			return nil
+		}
+		h.mu.Lock()
+		ops := map[int64]bool{}
+		for _, rec := range h.byID {
+			if rec.removed && rec.op != 0 && slices.Contains(paths, rec.ref.Path) {
+				ops[rec.op] = true
+			}
+		}
+		var recs []*itemRec
+		for _, rec := range h.byID {
+			if rec.removed && ops[rec.op] {
+				recs = append(recs, rec)
+			}
+		}
+		slices.SortFunc(recs, func(a, b *itemRec) int { return strings.Compare(a.ref.Path, b.ref.Path) })
+		for _, rec := range recs {
+			op := rec.op
+			rec.op = 0
+			mt.undo = append(mt.undo, func() { rec.op = op })
+			ev.Items = append(ev.Items, formats.RemovedItem{Item: rec.ref, Version: rec.version, SHA256: rec.digests.SHA256})
+		}
+		h.mu.Unlock()
+		if len(ev.Items) == 0 {
+			return nil
+		}
+		h.noteHook("OnItemsRemoved")
+		return h.f.OnItemsRemoved(ctx, tx, ev)
+	})
+}
+
+// restorable returns the removed items a restore of the paths brings back, by path: each removed path, and every item of the trash
+// operation a path's item went to. The caller holds the Host's lock.
+func (h *Host) restorable(paths []string) []*itemRec {
+	ops := map[int64]bool{}
+	named := map[string]bool{}
+	for _, p := range paths {
+		if rec, ok := h.items[p]; ok && rec.removed {
+			named[p] = true
+			if rec.op != 0 {
+				ops[rec.op] = true
+			}
+		}
+	}
+	var out []*itemRec
+	for _, rec := range h.sortedItems() {
+		if rec.removed && (named[rec.ref.Path] || ops[rec.op]) {
+			out = append(out, rec)
+		}
+	}
+	return out
 }
 
 // MemRemote is an in-memory formats.RemoteFetcher over fixed documents and

@@ -152,3 +152,30 @@ func sorted(ds [][32]byte) [][32]byte {
 	slices.SortFunc(out, func(a, b [32]byte) int { return slices.Compare(a[:], b[:]) })
 	return out
 }
+
+// TestR_OCI_018_WhatTheTrashHoldsReachesItsManifests: a tag in the trash reaches its manifest and that manifest's children as a live tag
+// does, and a manifest in the trash is a root of its own, so the sweep neither marks nor removes what a restore must find whole (storage.md
+// Q-STOR-744); an attachment tag in the trash is no root, as a live one is none.
+func TestR_OCI_018_WhatTheTrashHoldsReachesItsManifests(t *testing.T) {
+	b := newGraph()
+	idx := b.manifest("index", time.Time{}, recent)
+	child := b.manifest("child", time.Time{}, recent)
+	b.lists(idx, child)
+	b.g.Trashed = append(b.g.Trashed, trashedTag{Tag: "1.0", Digest: idx})
+	held := b.manifest("in the trash", long, long)
+	b.g.Held = map[[32]byte]bool{held: true}
+	cosign, gone := b.manifest("cosign signature of nothing kept", time.Time{}, recent), dig("gone")
+	b.g.Trashed = append(b.g.Trashed, trashedTag{Tag: "sha256-" + hex.EncodeToString(gone[:]) + ".sig", Digest: cosign})
+	loose := b.manifest("loose", time.Time{}, recent)
+	got := b.g.reachable()
+	for _, d := range [][32]byte{idx, child, held} {
+		if !got[d] {
+			t.Errorf("%x is not reachable", d[:4])
+		}
+	}
+	for _, d := range [][32]byte{cosign, loose} {
+		if got[d] {
+			t.Errorf("%x is reachable", d[:4])
+		}
+	}
+}

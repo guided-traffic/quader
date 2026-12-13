@@ -87,10 +87,11 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "a second version (OnCommit)", Package: lib, Seed: held, Do: do(release("org.acme", "lib", "1.1"))},
 			{Name: "a snapshot build (OnCommit)", Package: lib, Do: do(deployed(build, jarOf("build 7")))},
 			{Name: "the delete of a version's files (OnItemsRemoved)", Package: lib, Seed: held, Do: remove("delete", jar, pom)},
+			{Name: "a signed JAR to the trash with its signature (OnItemsRemoved)", Package: lib, Seed: signed, Do: remove("trash", jar)},
 			{
 				Name: "the restore of a file from the trash (OnItemsRestored)", Package: lib,
 				Seed: func(h *formattest.Host) error {
-					if err := held(h); err != nil {
+					if err := signed(h); err != nil {
 						return err
 					}
 					return h.Remove(context.Background(), nil, "trash", jar)

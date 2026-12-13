@@ -71,9 +71,9 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 // OnItemsRemoved runs in the transaction that removed files of a local repository (R-GO-009): the delete of a zip, a version or a
 // module's folder through the items API or /files/, a move out of the repository, a cleanup rule, the purge of the trash. A removed
 // zip's row becomes the version's tombstone, which keeps its two h1: hashes (R-GO-007), or goes to the trash with it; its version goes
-// with it, and the list, @latest and .info, computed from the live rows, drop it. A permanent removal takes the version's .mod with it
-// (ItemsEvent.Cascade); a trash keeps the .mod beside the trashed zip until the trash's own cascade exists, as Helm keeps a provenance
-// file. A .mod removed while its zip stays is refused: the list would name a version whose .mod answers 404.
+// with it, and the list, @latest and .info, computed from the live rows, drop it. The zip takes the version's .mod into the same
+// removal, whatever its reason (ItemsEvent.Cascade, storage.md Q-STOR-744): a trashed zip's .mod is trashed with it and restored with
+// it. A .mod removed while its zip stays is refused: the list would name a version whose .mod answers 404.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -103,10 +103,8 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			if !r.zip {
 				continue
 			}
-			if permanent {
-				if p, ok := ModPath(r.module, r.version); ok {
-					mods = append(mods, p)
-				}
+			if p, ok := ModPath(r.module, r.version); ok {
+				mods = append(mods, p)
 			}
 			found, err := st.RemoveVersion(ctx, tx, e.Repo.ID, r.module, r.version, state)
 			if err != nil {

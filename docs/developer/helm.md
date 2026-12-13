@@ -22,7 +22,7 @@ flowchart LR
   C --> H["hooks.go OnCommit: package lock,<br/>revision row, checks again,<br/>version, properties, helm_versions,<br/>runtimes, dependencies, event"]
   PV["POST api/prov<br/>PUT …/&lt;archive&gt;.prov"] --> UP["upload_prov.go: the version live<br/>with the digest, once"] --> HP["OnCommit: package lock,<br/>the version again, LinkItem"]
   X["DELETE api/charts/&lt;name&gt;/&lt;version&gt;"] --> R
-  R["remove, trash, restore"] --> HR["hooks.go: the row's state,<br/>the version, the revision;<br/>Cascade of the .prov when permanent"]
+  R["remove, trash, restore"] --> HR["hooks.go: the row's state,<br/>the version, the revision;<br/>Cascade of the .prov"]
   G["GET charts/&lt;name&gt;/&lt;archive&gt;[.prov]"] --> S["read decision, the stored item"]
   I["GET index.yaml"] --> IX["handlers_local.go: revision → key → 304<br/>or rendition, else IndexRows →<br/>PathsAllowed per batch → index.Writer"]
   DP["PUT/DELETE …/deprecation"] --> DE["deprecation.go: deploy, lock,<br/>helm_versions.chart deprecated,<br/>revision, event"]

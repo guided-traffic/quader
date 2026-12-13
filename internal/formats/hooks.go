@@ -214,10 +214,10 @@ type ItemsEvent struct {
 	// decided the cascade by its own rules before it calls. A path that holds nothing is skipped. It answers an internal error on
 	// a host that cannot remove in the transaction (the restore of a backup replays no hook).
 	//
-	// A cascade follows the Reason of the event. Cascade removes permanently today, because the trash can does not exist yet
-	// (R-STOR-022); once it does, a hook whose event has the reason "trash" must not remove its dependents permanently: a manifest
-	// that goes to the trash takes its tags to the trash, and only "delete" and "purge" remove them for good. A hook that cascades
-	// on every reason would make a trashed manifest unrecoverable.
+	// A cascade follows the Reason of the event (storage.md Q-STOR-744): every format cascades on every reason, a cascade of an
+	// event with the reason "trash" goes to the trash in the same trash operation, and only "delete", "purge" and "move" remove for
+	// good. Cascade removes permanently today, because no removal has the reason "trash" until the trash can exists (R-STOR-022):
+	// the host that sends one makes Cascade trash first, or a trashed manifest would lose its tags for good.
 	Cascade func(ctx context.Context, paths ...string) error
 	// InScope reports whether the live file at a canonical path of Repo belongs to the same removal as this event: the delete of a subtree
 	// reaches a hook in events of at most 5,000 files, or in the batches of a job, and a hook that refuses a removal because something

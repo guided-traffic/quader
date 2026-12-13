@@ -348,7 +348,7 @@ Priority: **P1** · Covers: PKG-GO-006
 
 Status: **Partly built** (GO-3): the delete, its cascade, the tombstone and the restore's hook
 ([delete.go](../../../internal/formats/go/delete.go)); integration `TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone`, unit
-`TestR_GO_009_TheTrashKeepsTheModAndItsRestoreBringsTheRowBack`, kit `TestR_GO_001_Conformance` (check 9). Go's own marks are built
+`TestR_GO_009_TheTrashTakesTheModAndItsRestoreBringsBothBack`, kit `TestR_GO_001_Conformance` (check 9). Go's own marks are built
 (GO-7): [view.go](../../../internal/formats/go/view.go) reads them with the summary, `DeprecatedVersions` answers the package list's filter
 ([queries/gomod_view.sql](../../../internal/meta/postgres/queries/gomod_view.sql)); unit
 `TestR_GO_009_TheNewestVersionMarksRetractedVersionsAndTheDeprecatedModule`, integration
@@ -357,8 +357,8 @@ Status: **Partly built** (GO-3): the delete, its cascade, the tombstone and the 
 | Removal (items API, `/files/`, a cleanup rule, a move) | The `.zip` | The `.mod` | The version's row (`gomod_versions`) |
 |---|---|---|---|
 | delete of the `.zip`, or of the module's folder `<emodule>/` or `<emodule>/@v/` (every version) | removed | removed with it (`ItemsEvent.Cascade`) | the tombstone: both `h1:` hashes kept (R-GO-007) |
-| to the trash (once R-STOR-022 exists) | in the trash | stays beside it (H-3391) | `trashed`; a publish answers `409` |
-| restore from the trash | back | — | `live`, listed again (`ItemsRestorer`) |
+| to the trash (once R-STOR-022 exists) | in the trash | to the trash with it, in the same trash operation (Q-STOR-744) | `trashed`; a publish answers `409` |
+| restore from the trash | back | back with it | `live`, listed again (`ItemsRestorer`) |
 | delete of the `.mod` alone, its zip live | — | refused `409`: it goes with its zip | — |
 
 - The caller needs `delete` (R-AUTHZ-006); the protocol has no delete. A removal takes the package rows of its modules before the item
@@ -381,7 +381,8 @@ Acceptance criteria:
 - Integration (`golocal`): the delete of `v1.0.0.zip` removes its `.mod` and the list drops it; its tombstone refuses other files and takes
   the same ones; a `.mod` alone is refused; the module's folder takes every version; a version `v1.1.0` whose `go.mod` retracts `v1.0.0`
   marks `v1.0.0` in the package API (GO-7).
-- Unit (`go`, the in-memory host until the platform's trash exists): the trash keeps the `.mod` and moves the row, the restore makes it live.
+- Unit (`go`, the in-memory host until the platform's trash exists): the trash takes the `.mod` and moves the row, the restore brings both
+  back.
 
 ## The remote class
 
@@ -1509,11 +1510,3 @@ different versions. Live since GO-7, where the newest version the caller may rea
 the repository does not hold, or the caller may not read, is not shown, while the go command, which reads `@latest`'s `go.mod`, honours
 it. What makes it real: a retracted version fetched through a remote that never stored the retracting one, or a reader whose patterns
 leave out the newest version.
-
-### H-3391 · A module zip in the trash leaves its `.mod` served
-
-Component: the local class (R-GO-009). Subject: a version's `.zip` moved to the trash through the items API or `/files/`. Dormant until the
-trash can (storage.md R-STOR-022) lands. `ItemsEvent.Cascade` removes permanently, so `OnItemsRemoved` takes the `.mod` only on a permanent
-removal, as Helm keeps a provenance file ([H-3320](helm.md#h-3320--a-chart-archive-in-the-trash-leaves-its-provenance-file-served)); the trashed version leaves the list, `@latest` and `.info`, and its
-`.mod` is still served to a reader of its path. What makes it real: a build whose `go.sum` pins the trashed version reads its `.mod` for the
-module graph and fails only at the `.zip`'s `404`. The trash's own cascade closes it ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal), package M8-1 of [m8-plan.md](../../projektplan/plans/m8-plan.md)).

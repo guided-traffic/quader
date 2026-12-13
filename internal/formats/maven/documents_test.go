@@ -248,6 +248,36 @@ func TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem(t *testing.T) {
 	}
 }
 
+// TestR_MVN_013_APurgeLeavesAFileDeployedAgain: a JAR the trash took with its .asc, both deployed again before the entry is purged, keep
+// their rows and their bytes through the purge of the trashed files, and the purge names neither to its cascade (storage.md Q-STOR-744).
+// Unit through the storage hooks of the twin, milliseconds; three small files.
+func TestR_MVN_013_APurgeLeavesAFileDeployedAgain(t *testing.T) {
+	ctx := context.Background()
+	const jar = "org/acme/lib/1.0/lib-1.0.jar"
+	h := newHost()
+	if err := release("org.acme", "lib", "1.0")(h); err != nil {
+		t.Fatal(err)
+	}
+	sig := detachSign(t, jarOf("org.acme:lib:1.0"))
+	mustPut(t, h, jar+".asc", sig, http.StatusCreated, "")
+	if err := h.Remove(ctx, nil, "trash", jar); err != nil {
+		t.Fatal(err)
+	}
+	if stored(t, h, jar) || stored(t, h, jar+".asc") {
+		t.Fatal("the trash of the JAR left the JAR or its .asc")
+	}
+	mustPut(t, h, jar, jarOf("org.acme:lib:1.0"), http.StatusCreated, "")
+	mustPut(t, h, jar+".asc", sig, http.StatusCreated, "")
+	if err := h.Purge(ctx, nil, jar); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{jar, jar + ".asc"} {
+		if f, ok := twinOf(h).files[p]; !ok || f.Removed || !stored(t, h, p) {
+			t.Errorf("%s after the purge: row %+v (%v), want the live row and the file deployed again", p, f, ok)
+		}
+	}
+}
+
 // TestR_MVN_010_APluginsPrefixSurvivesItsPOMAndTheNewerBuildWins: a version's lead POM keeps the plugin facts the version holds, and
 // a JAR's plugin facts replace those of an older build and not those of a newer one. Unit of the pure merge, microseconds.
 func TestR_MVN_010_APluginsPrefixSurvivesItsPOMAndTheNewerBuildWins(t *testing.T) {

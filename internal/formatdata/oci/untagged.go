@@ -33,11 +33,32 @@ type nameGraph struct {
 	Lists map[[32]byte][][32]byte
 	// Tags holds the live tag items, attachment tags included, by tag, with the digest each holds.
 	Tags map[string][32]byte
+	// Trashed are the tag items in the trash, attachment tags included, and Held the manifests whose item is in the trash. Both reach
+	// what they name as a live tag and a tagged manifest do, until their entry leaves the trash (storage.md Q-STOR-744): a restore finds
+	// the image whole.
+	Trashed []trashedTag
+	Held    map[[32]byte]bool
 }
 
-// reachable is the set of manifests a tag reaches (R-OCI-018): a manifest a tag other than an attachment tag names, every manifest an
-// index of that set lists, every referrer whose subject is in the set, and the manifests the attachment tags of a digest in the set
-// name, each to any depth.
+// trashedTag is a tag item in the trash with the digest of the manifest it holds; a live tag of the same name may stand beside it.
+type trashedTag struct {
+	Tag    string
+	Digest [32]byte
+}
+
+// tags calls fn for every tag of the name, the live ones and those in the trash.
+func (g nameGraph) tags(fn func(tag string, d [32]byte)) {
+	for tag, d := range g.Tags {
+		fn(tag, d)
+	}
+	for _, t := range g.Trashed {
+		fn(t.Tag, t.Digest)
+	}
+}
+
+// reachable is the set of manifests a tag reaches (R-OCI-018): a manifest a tag other than an attachment tag names, live or in the
+// trash, a manifest in the trash, every manifest an index of that set lists, every referrer whose subject is in the set, and the
+// manifests the attachment tags of a digest in the set name, each to any depth.
 func (g nameGraph) reachable() map[[32]byte]bool {
 	referrers := g.referrers()
 	attached := g.attached()
@@ -49,10 +70,13 @@ func (g nameGraph) reachable() map[[32]byte]bool {
 			queue = append(queue, d)
 		}
 	}
-	for tag, d := range g.Tags {
+	g.tags(func(tag string, d [32]byte) {
 		if !attachmentTag.MatchString(tag) {
 			visit(d)
 		}
+	})
+	for d := range g.Held {
+		visit(d)
 	}
 	for len(queue) > 0 {
 		d := queue[0]
@@ -84,17 +108,17 @@ func (g nameGraph) referrers() map[[32]byte][][32]byte {
 // attached is, per subject digest, the manifests its attachment tags name.
 func (g nameGraph) attached() map[[32]byte][][32]byte {
 	out := map[[32]byte][][32]byte{}
-	for tag, d := range g.Tags {
+	g.tags(func(tag string, d [32]byte) {
 		m := attachmentTag.FindStringSubmatch(tag)
 		if m == nil {
-			continue
+			return
 		}
 		var subject [32]byte
 		if _, err := hex.Decode(subject[:], []byte(m[1])); err != nil {
-			continue
+			return
 		}
 		out[subject] = append(out[subject], d)
-	}
+	})
 	return out
 }
 

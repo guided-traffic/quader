@@ -853,8 +853,8 @@ Status: **Built** (HELM-3: `ParseProvenance` of [provenance.go](../../../interna
 [signatures.go](../../../internal/formats/helm/signatures.go), [bastion.go](../../../internal/formats/helm/bastion.go); unit
 `TestR_HELM_023_*`, the kit, integration `TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified` with the fixture of
 [testdata/](../../../test/integration/helmlocal/testdata/gen.go): an archive of 211 bytes and its `.prov` of 556 bytes). A provenance file
-taken alone (`api/prov`, `PUT …/<archive>.prov`) is joined to its version in `OnCommit`; one in the trash stays beside its archive until
-the trash's own cascade exists (H-3320).
+taken alone (`api/prov`, `PUT …/<archive>.prov`) is joined to its version in `OnCommit`; it goes with its archive whatever the removal's
+reason, into the trash with a trash, and comes back with its restore ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
 
 - **A provenance file** is an OpenPGP cleartext-signed message: the chart's `Chart.yaml`, then `files:` with `<archive>: sha256:<hex>`
   ([V-live] a file `helm package --sign` wrote with an Ed25519 key, which `helm verify` accepted). On upload Quader reads the text within
@@ -1445,14 +1445,6 @@ manifest it would create. What makes it real: a malicious chart that the scanner
 Component: the local class (R-HELM-006, Q-HELM-5). Subject: concurrent uploads and deletes in one repository. Live since HELM-2.
 Each commit raises the repository's revision in its transaction, so commits to one repository serialize on that row until each commits.
 What makes it real: many pipelines publishing to one repository at the same second; an upload's transaction lasts milliseconds [I].
-
-### H-3320 · A chart archive in the trash leaves its provenance file served
-
-Component: the local class (R-HELM-012). Subject: an archive moved to the trash on its own, through the items API or `/files/`. Live
-since HELM-3. The cascade of `ItemsEvent` removes permanently, so `OnItemsRemoved` takes the `.prov` only on a permanent removal, as PyPI
-keeps a wheel's metadata; the trashed version leaves the index, and its `.prov` is still served to a reader of its path. What makes it
-real: a caller who reads the `.prov` of a version in the trash, which holds a signed text and the archive's digest and no chart. The
-trash's own cascade (R-STOR-022, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)) closes it: package M8-1 of [m8-plan.md](../../projektplan/plans/m8-plan.md).
 
 ### H-3321 · A reader whose grant depends on the chart renders the whole index on every request
 

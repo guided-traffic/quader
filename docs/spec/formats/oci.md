@@ -747,7 +747,7 @@ Priority: **P1** · Covers: PKG-OCI-009, PKG-OCI-010, PKG-OCI-011
   [signatures.md](../signatures.md) R-SIG-024 (built):** that tag and cosign's tags `sha256-<hex>.sig`, `.att` and
   `.sbom` are attachment tags of the digest they name: on the wire unchanged, without a version row (a push of such a tag
   writes no version, [hooks.go](../../../internal/formats/oci/hooks.go)), shown at their image and removed with it (R-SIG-025, built for a
-  delete and an eviction; the trash, retention and copy do not exist yet;
+  delete, an eviction and the hook's side of the trash; the platform's trash, retention and copy do not exist yet;
   [Q-SIG-32](../signatures.md#q-sig-32--an-attachment-tag-is-recognised-by-its-name-and-gets-no-version)).
 - **Quader's own referrer** (stage 2, [signatures.md](../signatures.md) R-SIG-054, built): while the installation has a
   signing identity, Quader stores a receipt attestation of every top-level manifest of a local repository as a referrer of it (a Sigstore
@@ -814,7 +814,8 @@ The content-management category of the distribution specification is supported (
 - Removed items go to the trash can when it is enabled (R-STOR-022). The format's rows stay while an item is in the trash (R-OCI-007),
   so a restore from it brings the item back with its rows and needs no hook. A hook that cascades follows the reason of its
   event: a manifest that goes to the trash takes its tags to the trash with it and not out of the repository for good
-  (`ItemsEvent.Cascade`, Q-OCI-24).
+  (`ItemsEvent.Cascade`, Q-OCI-24, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). The trash writes no `oci.manifest.deleted`; the purge does, and leaves a manifest
+  pushed again alone ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
 - A removal that has no request (a retention run, the purge of the trash, `/files/` through a job) runs the same hook with the same
   cascade, recorded as the system actor `removal` (Q-OCI-24).
 - The refusals and the cascade are the hook's (Q-OCI-73): a manifest an index of the name lists, and a blob a manifest references, are
@@ -827,7 +828,9 @@ The content-management category of the distribution specification is supported (
   once it has been reachable from no tag for at least the window **and** was last pulled by digest (or, never pulled, created) at least
   the window ago, counted from the later of the two: an image still pulled by digest is in use. Reachable is what a tag item other than
   an attachment tag names, what an index reachable from it lists, a referrer whose subject is reachable, and what the attachment tags
-  (`sha256-<hex>` and cosign's `.sig`, `.att`, `.sbom`, R-SIG-024) of a reachable digest name, each to any depth.
+  (`sha256-<hex>` and cosign's `.sig`, `.att`, `.sbom`, R-SIG-024) of a reachable digest name, each to any depth. A tag in the trash
+  reaches as a live one does, and a manifest in the trash is reachable, until its entry leaves the trash: a restore finds the image whole
+  ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
   - The window is the repository's `oci.untaggedManifestRetentionDays` (1 to 3650; empty: the installation's), else
     `oci.untagged_manifest_retention` of the configuration (a whole number of days; `0s`, the default, declares nothing), else the
     administrator's setting (`GET` and `PUT /api/v1/settings/oci`, `90` days until changed). A value the configuration declares is
@@ -886,6 +889,8 @@ Acceptance criteria:
   the window stays and counts as kept; a tag pushed again clears the mark; a dry run changes nothing; a repository's own value wins
   (`TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`, `test/integration/ocilocal`, about 4 s, bytes; the decision
   over the graph `TestR_OCI_018_*` in [untagged_test.go](../../../internal/formatdata/oci/untagged_test.go), milliseconds).
+- A tag in the trash keeps its manifest, and a manifest in the trash is neither marked nor removed; a mark from before the trash is
+  cleared (`TestR_OCI_018_WhatTheTrashHoldsIsReachable`, `test/integration/ocilocal`, about 3 s, bytes).
 
 ### R-OCI-020 · Limits for untrusted content
 Priority: **P1** · Covers: PKG-OCI-007

@@ -152,9 +152,9 @@ func archivesOf(items []formats.RemovedItem) map[string][]removedArchive {
 // OnItemsRemoved runs in the transaction that removed archives of a local repository (R-HELM-010, R-HELM-012): the delete of an archive,
 // a version or a chart through the items API, the package API or /files/, a move out of the repository, the purge of the trash. A
 // removed archive's row becomes the tombstone of its version, which keeps the archive's digest (or goes to the trash with it), its
-// version goes with it, and the repository's revision is raised so that the index drops it. A permanent removal takes the archive's
-// provenance file with it (ItemsEvent.Cascade, R-HELM-012); a trash keeps it with the archive until the trash's own cascade exists, as
-// PyPI keeps a wheel's metadata. A provenance file removed alone takes nothing. A remote's cached archive is removed the same way
+// version goes with it, and the repository's revision is raised so that the index drops it. The archive takes its provenance file into
+// the same removal, whatever its reason (ItemsEvent.Cascade, R-HELM-012, storage.md Q-STOR-744): a trashed archive's `.prov` is trashed
+// with it and restored with it. A provenance file removed alone takes nothing. A remote's cached archive is removed the same way
 // (R-HELM-013): its index lists the version from the upstream's entry again, and the tombstone binds nothing, since a fill is no upload.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
@@ -179,9 +179,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 		for _, r := range groups[name] {
-			if permanent {
-				provs = append(provs, dirCharts+"/"+r.name+"/"+r.file+suffixProvenance)
-			}
+			provs = append(provs, dirCharts+"/"+r.name+"/"+r.file+suffixProvenance)
 			found, err := st.RemoveVersion(ctx, tx, e.Repo.ID, r.name, canonical(r.version), state)
 			if err != nil {
 				return err
