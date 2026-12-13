@@ -111,8 +111,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      the images the tag named before (the item store hands its hooks the content a commit replaced, ADR-456; table `oci_tag_history`,
      migration 00254), each pullable by its digest while the retention keeps it; the guide's part "Set a tag back". OC-4 (an OCI chart's
      Images and Provenance, R-OCI-060) **in work** since 2026-12-13; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
-   - **F6 · Go modules:** its planner **in work** since 2026-12-13: the spec page `formats/go.md` from the catalog, the module proxy
-     protocol, the three classes, the e2e leg's explicit path list (FULL.md F6), and `go-plan.md`.
+   - **F6 · Go modules:** specified on 2026-12-13 ([go-plan.md](plans/go-plan.md), ten packages GO-1 to GO-10, 20 builder-days, no
+     platform package; a format of its own at `/api/go/`, its Go package `gomod`; a version published by `PUT` of its zip and published
+     once; a remote speaks the module proxy protocol only, checks `.zip` and `.mod` against sum.golang.org and relays the checksum
+     database; the e2e set `go` runs the runner's own `go`, no client image). One question for the owner: modules that live only in
+     GitLab (H-3381; recommended: defer, each module's CI publishes its tags). GO-1 (x/mod's leaves: paths, versions, zip rules, `h1:`
+     hashes) **in work** since 2026-12-13; the others follow as slots free, in the plan's order.
    - **F7 · Maven (with Gradle basics):** its planner **in work** since 2026-12-13: the spec page `formats/maven.md` from the catalog,
      releases and snapshots, metadata and checksums, the three classes, Maven's and Gradle's e2e cases (FULL.md F7), and `maven-plan.md`.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
@@ -281,9 +285,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`internal/auth/registrytoken/blob.go` (the malware scanner's blob token) counts as OCI's code in `.github/scripts/e2e-legs.sh`**,
   while the leg `vuln` lists only `registrytoken/scan` (seen by the builder of HELM-10, 2026-12-12): a change there starts `e2e (oci)`,
   not `e2e (vuln)`; `^internal/auth/registrytoken/blob` joins the vuln paths: given to UT-4.
-- **The layout checks on their fixture pages passed their step's 5-minute bound twice under load** (Test and Release 49001166612 and
-  49027831456, 2026-12-12; the green runs of that day took 2 min 48 s to 3 min 26 s; every check passed, the step was cut while WebKit's
-  last ones ran at 1 to 2 s each): given to UT-4 (the three browsers' fixture checks, not the bound).
+- **The layout checks on their fixture pages passed their step's 5-minute bound three times** (Test and Release 49001166612 and
+  49027831456 under load, 2026-12-12, and 49044184574 on a quiet runner, 2026-12-13; the green runs took 2 min 48 s to 3 min 26 s; every
+  check passed, the step was cut while WebKit's last ones ran at 1 to 2 s each): given to UT-4 (the three browsers' fixture checks, not
+  the bound).
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
   (the builder estimates a flake under 1 % a run, not seen in CI): watched in CI; if it fails on the restore phase, the seed rises to
   120,000 rows (about 4 s a run).

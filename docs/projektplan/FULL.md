@@ -191,7 +191,7 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 E2E tests: `helm push` and `helm install oci://…` through a virtual repository (one case in the set `oci`, OC-5)
 
 ### F6 · Go modules
-- ⚪ Spec page `formats/go.md`
+- 🟢 Spec page `formats/go.md` (specified on 2026-12-13, [go-plan.md](plans/go-plan.md))
 - ⚪ Module proxy protocol; local upload path; remote (proxy.golang.org); virtual
 - ⚪ Integration tests
 - ⚪ E2E tests: `go mod download` and `go get` through local, remote and virtual repositories
