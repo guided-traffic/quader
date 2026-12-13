@@ -5,10 +5,14 @@ import { EarlierImage, EarlierImagesBlock, earlierImagesOf } from './earlier-ima
 
 const digest = (n: number): string => `sha256:${n.toString(16).padStart(64, '0')}`;
 
-/** The n newest earlier images of a tag, an hour apart, the first one still named by another tag. */
+/**
+ * The n newest earlier images of a tag, an hour apart from two hours before now, the first one still named by another tag. The times
+ * follow the clock: a row's wording ("3 hours ago", "yesterday") is the relative time's, so a fixed date would change it by the day.
+ */
 function images(n: number): EarlierImage[] {
+  const newest = Date.now() - 2 * 3_600_000;
   return Array.from({ length: n }, (_, i) => ({
-    replacedAt: new Date(Date.UTC(2026, 11, 12, 12) - i * 3_600_000).toISOString(),
+    replacedAt: new Date(newest - i * 3_600_000).toISOString(),
     replacedBy: i % 2 === 0 ? 'mover' : '',
     digest: digest(i + 1),
     size: i === 2 ? null : 1_048_576 + i,
