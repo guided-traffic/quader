@@ -161,7 +161,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `maven_files` and `maven_builds`, migration 00256). MVN-3 landed on 2026-12-13: the three metadata
      documents are computed at each read from the files the caller may read (strong `ETag`, `304`, their checksum files, byte for byte
      MVN-1's golden files), a base-version name reads the newest build, a removed file keeps its tombstone and comes back by restore, and
-     `.asc` is a publisher's OpenPGP signature (Q-MVN-30, H-3442, H-3443). MVN-4 (the remote) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     `.asc` is a publisher's OpenPGP signature (Q-MVN-30, H-3442, H-3443). MVN-4 landed the same day: a remote fetches a file once and keeps
+     it, revalidates documents and checksum files after 600 s, remembers an upstream's `404` for 300 s, checks every fetched file
+     against the upstream's `.sha1` before storing (`502 upstream_integrity_mismatch`), renders an artifact's document from the
+     upstream's versions and the ones it holds, and records what it fetches as a deploy does (Q-MVN-31, Q-MVN-32, H-3454, H-3455).
+     MVN-5 (the presets, the probe, the catalogue and the mirror) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint

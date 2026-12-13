@@ -1,6 +1,6 @@
 # Maven F7 · Maven repositories in the local, remote and virtual class, with Gradle's basics
 
-> **State (2026-12-13):** MVN-P1, MVN-1, MVN-2 and MVN-3 built (Java in the end-of-life data, the leaves, the class local, its reads); MVN-4 in work. Specified in this change:
+> **State (2026-12-13):** MVN-P1 and MVN-1 to MVN-4 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote); MVN-5 in work. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
 > Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a sweep of a snapshot's superseded builds exists and is off by
@@ -59,7 +59,6 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| MVN-4 | The remote: the adapter (files `Download`, documents and base-version names `Metadata`, the `.sha1` read in `BeforeArtifact`), every descriptor field of the classes remote and virtual (periods, `MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` with `Lookup` and `NoLevels`, `VersionCanon`, `DownloadUnit`, `VerifyAnnouncedDigests`), the remote's version rows from fetched documents, the purge of the format's rows, the counting stub; `RemoteFormatName`; R-REPO-065's and R-OPS-049's rows | R-MVN-014 | `internal/formats/maven/{remote,format,handlers_remote}.go`, `internal/formatdata/maven/`, a migration `<n>_maven_remote.sql`, `internal/backup/fixup/maven.go`, `test/mavenstub/` on `test/stubkit`, `test/integration/mavenremote/` | unit: the stub, about 0.3 s; kit remote checks 4, 22, 23, 24, 28; integration `mavenremote` (a file once, a document revalidated, the negative cache, a `.sha1` mismatch, a snapshot upstream), about 3 s | 2.5 | MVN-3 |
 | MVN-5 | The presets (`maven-central`, `google`, `gradle-plugins`), the probe, `ProbeHinter`, the catalogue's `Lookup` and `VersionProbe`, `NameServer`, the mirror's lister; R-REPO-062's and R-REPO-066's rows, the hint `noSearch` | R-MVN-015 | `internal/formats/maven/{presets,probe_hint,catalogue,names_server,mirror}.go`, `test/integration/mavenremote/`, `docs/spec/repositories-and-proxy.md` | unit: the hint, about 0.2 s; kit check 22; integration (a shadowing check, a mirror pass), about 1 s | 2 | MVN-4 |
 | MVN-6 | The virtual: the artifact's and the group's documents merged from rows, the snapshot document of one member, the deploy target, the members skipped by `versionPolicy`; `VirtualFormatName`; kit check 5 | R-MVN-016, R-MVN-017 | `internal/formats/maven/{virtual,handlers_virtual}.go`, `test/integration/mavenvirtual/` | unit: the merge over fakes, 0.2 s; integration `mavenvirtual` (a local and the stub), about 2 s | 1.5 | MVN-4 |
 | MVN-7 | The view and its extractors: the POM's facts, files grouped, dependencies by scope; the Java extractor and its source in `runtimeSources()`; `DependencyRanges`, `VersionLiner`, `VulnerabilityAdapter` (OSV `Maven`); R-STOR-038's row and `TestR_VULN_038_…`'s row | R-MVN-004 (lines), R-MVN-023, R-MVN-025 | `internal/formats/maven/{view,dependencies,cleanup,vulnerability}.go`, `internal/formatdata/maven/facts.go`, `internal/packages/runtimes/runtimes.go`, `internal/formats/all/runtimes_test.go`, `internal/app/wire_remote_describe.go` | unit: the extractor over the JAR of MVN-1, ranges and lines, about 1 s; kit check 11 | 2 | MVN-2, MVN-P1 |
@@ -105,6 +104,14 @@ What MVN-3 left: a group's document runs one version query per artifact with a m
 (`GroupPluginFacts`) before large groups exist (MVN-7); whether Maven and Gradle retry a `503 malware_check_pending` is unverified (the
 e2e set, MVN-11); the plugin prefix lives in the version's facts, read from every main JAR whatever its packaging (Q-MVN-12's note).
 ## The tests and what they cost in CI
+
+What MVN-4 left: a remote reads the upstream's document at each request, so no version rows come from fetched documents and no
+migration was needed; the probe is a `HEAD` of a file, not a document; `ignore` and `pass-through` answer `422` on a Maven remote, as
+the SHA-1 check always runs; the download ahead of a version is its POM alone and the create form offers no preset (both MVN-5); a
+stored file is never checked again, so a release replaced upstream goes unnoticed (H-3454, with MVN-5's mirror pass); a snapshot
+version's document is served as the upstream wrote it and may name builds the caller cannot read (H-3455, once a reader of builds
+exists); the descriptor's virtual slot is wired, its fields and handlers are MVN-6's; `docs/spec/README.md`'s status lines still call
+Maven and Go not built.
 
 | Tier | F7 [I] | Mean of §17 [V] | What every push gains [I] |
 |---|---|---|---|
