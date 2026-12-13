@@ -209,7 +209,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    CUR-HELP **in work** since 2026-12-13 (R-CUR-029: the link to the upstream's search, the disclosure, Terraform's short provider
    address and its modules, the shape's validation error). FU-4 (H-3475 a file's SHA-1, the malware blob's scanner, a model's declared
    size in a list, Ollama's upload codes, the support bundle's pattern, H-3084, proxy.md's table) was stopped for it on 2026-12-13 and
-   resumes in the next free slot from its worktree.
+   **in work** again the same day.
 4. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -250,9 +250,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    template (the areas 106–263 → 26–85 s locally; CI's shards a about 135 s, b 145, c 155, d 25 less, derived), two slow tests wait only
    for what they assert, the Bastion leg runs its two sites side by side, builds the mismatch's images during the grace period and keeps
    its cluster (about 6.5 of 33 min, derived, not yet run on kind), and `settle` counts a call answered between two looks (2,667 pictures
-   compared). UT-9 **in work** since 2026-12-13: UT-8's open points (the Bastion leg's first run, the catalogue's rhythm in
-   `TestR_BAS_104`/`109`, `backup`'s resumption points, a load whose calls keep coming read "frames" 3 of 90 times under load) and the
-   `e2e (access-long)` leg (26 min). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   compared). UT-9 landed the same day: the Bastion's test world claims jobs every 200 ms (`TestR_BAS_104` 24–57 → 20–24 s, `109` 25–40 → 21–25 s
+   locally; the catalogue's 5 s debounce kept, a product setting only tests would use is no option), `backup`'s nine resumption points
+   restore side by side, four at a time, each into an empty database of its own (`testenv.StackOptions.Empty`; 46–69 → 18–24 s; the
+   lock table bounds the four), the check that a load gives up after five rounds loads a chain of twenty calls (201 runs under load, no
+   'frames'), and `e2e (access-long)` starts in the scatter profile and builds its suite while the cluster comes up (about 3.3 min
+   less, `e2e (push)` about 2.8, derived, not yet run on a runner). Left: `TestR_BAK_021_KillNine` (37–48 s) restores one kill after
+   another; access-long's paced sign-ins (220 s under `starts_per_address` 30 a minute) could take a higher limit through the leg's
+   `QUADER_HELM_EXTRA` (about 140 s, derived); E1.13's two rollouts could share one (about 65 s). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
    The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
@@ -377,6 +382,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The integration stack `quader-it3` is unhealthy** (its `valkey-replica`; seen by the builder of UT-9, 2026-12-13): `locked.sh`
+  skips it, so the runs take the other stacks; whoever started it takes it down and up.
 - **`TestThePodsOfTheIntegrationTierHoldTheBlocksOfItsTextProfiles` of `internal/tools/covermerge` failed once under load** (the
   builder of FU-1, 2026-12-13, beside renders and integration runs; it passed alone): to watch in CI's unit job.
 - **Test and Release 49092609248** (5e2302d92, 2026-12-13) released v0.279.0 and failed two jobs, both races of a test, fixed the same
