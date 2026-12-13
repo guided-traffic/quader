@@ -156,7 +156,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      the creation flow with the module mirror's preset and its settings as values in their fields (every format's preset settings, so
      Debian's form now prefills its keys), the version page's module, requirements, retraction, deprecation and checksum blocks, the
      upload on the screen that reads module and version from the zip (Q-GO-38), the manual's page and the renders (ADR-473). GO-11
-     (the Go virtual's creation flow, screens and renders, which GO-9 built without GO-8) **in work** since 2026-12-13.
+     landed the same day: a Go virtual is created on the screen with the platform's generic flow, and its setup page and guide are
+     rendered (`new-go-virtual`, `setup-go-virtual`). F6 is built; what is left is in [go-plan.md](plans/go-plan.md)'s "What … left".
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
@@ -183,7 +184,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      MVN-6 landed the same day: a virtual merges its members' artifact documents (per version the first member that has it, a remote
      member skipped by its `versionPolicy`, a caller who may not fill a remote sees what it stored), assembles a group's document from
      its members at each read (Q-MVN-37, H-3464), takes a snapshot version's document whole from the first member that has it and sends
-     a deploy to its target. MVN-8 (`Exposure`) and MVN-9 (the sweep of superseded snapshot builds) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     a deploy to its target. MVN-8 (`Exposure`), MVN-9 (the sweep of superseded snapshot builds) and MVN-11 (the e2e set `maven`) **in work** since
+     2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint

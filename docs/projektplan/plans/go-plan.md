@@ -1,6 +1,6 @@
 # Go F6 · modules in the local, remote and virtual class
 
-> **State (2026-12-13):** GO-1 to GO-10 built (the leaves, the class local, the delete, the remote, the checksum database, the preset and catalogue, the view data and advisories, the virtual, the screens and the setup, the e2e set); GO-11 in work. Specified in this change:
+> **State (2026-12-13):** GO-1 to GO-11 built (the leaves, the class local, the delete, the remote, the checksum database, the preset and catalogue, the view data and advisories, the virtual, the screens and the setup, the e2e set, the virtual's screens): F6 is built. Specified in this change:
 > [formats/go.md](../../spec/formats/go.md) (R-GO-001 to R-GO-023, Q-GO-1 to Q-GO-22, H-3380 to H-3389) and on the owning pages the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and R-SIG-002's row
 > ([signatures.md](../../spec/signatures.md)). Ten packages, none of the platform. The owner chose on 2026-12-13 that modules in GitLab reach Quader by
@@ -67,7 +67,6 @@ change):
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| GO-11 | The virtual's screens, which GO-9 built before GO-8 landed: the creation flow of a Go virtual (members, deploy target), its setup page and guide section rendered, the web's Go fakes with the class virtual, the render screens `new-go-virtual` and `setup-go-virtual` in Go's budget | R-GO-019 (the virtual) | `web/src/app/api/testing/fakes-catalog.ts`, `web/e2e/renders/go.ts`, `web/e2e/renders/screens.ts`, `web/e2e/renders/selection.ts`, `web/src/app/features/repositories/` | web unit under 1 s; renders, two or three pairs | 0.5 | GO-8, GO-9 |
 
 F6: 20 builder-days [I]. At most four builders, and no two at once in the same file:
 
@@ -124,6 +123,10 @@ What GO-9 left: the virtual's creation flow, screens and renders (GO-11), built 
 `go.virtual.what` was added in both languages when GO-9 landed on GO-8; the private module paths field renders as the platform's
 large textarea for a `maxLength` of 4096 (left so); the preset settings are every format's, so Debian's remote form now shows its preset
 keys in the Upstream keys field (rendered in English by GO-9, looked at by the lander in the gate's renders).
+
+What GO-11 left: at 1024 px the guide's troubleshooting table breaks a code mid-word (`invalid_m|odule`), on the local and the virtual
+setup page alike (GO-9's table): the Code column wants `white-space: nowrap` or a break at underscores only; the render seed adds
+`go-proxy` and the virtual `go` to the project `platform` (the docs shots mask the count, all 72 it reaches matched).
 
 ## The tests and what they cost in CI
 
