@@ -82,7 +82,7 @@ unavailable, pass the floor unchecked ([H-2467](#h-2467--a-release-pair-served-d
 
 - **Saving.** `deb.upstreamKeys` is checked when it is written: a block that does not parse, holds secret key material, or holds a revoked,
   expired or non-signing key or an RSA key below 2048 bits answers 422 `invalid_value` at `/deb/upstreamKeys` with the reason. The
-  fingerprints are derived and shown read-only in `deb.upstreamKeyFingerprints`, so an operator can compare them through a second channel;
+  fingerprints are derived and shown read-only in `deb.upstreamKeyList` with each key's user ID and creation time, so an operator can compare them through a second channel;
   `signing-key.asc` serves the same certificates.
 - **Using.** The stored set is read without the validity check, so a key that expired after it was saved does not break the
   verification by the others; each signature is judged by the key's validity at its time and now (Q-DEB-89).

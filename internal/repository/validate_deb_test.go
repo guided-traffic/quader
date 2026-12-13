@@ -33,7 +33,10 @@ func debDoc(class Class, member map[string]any, remote string) *Document {
 
 func debEntry() catalog.Entry { return catalog.Entry{ID: "deb"} }
 
-func TestValidateDebChecksTheKeysAndDerivesTheFingerprints(t *testing.T) {
+// TestR_DEB_020_ValidateDebChecksTheKeysAndListsThem: a remote's keys are checked when they are saved and listed read-only beside them,
+// each with its fingerprint, its user ID and its creation time, in their order (Q-UI-2064); what a client writes back is dropped and
+// derived again. Two keys made for the test, milliseconds.
+func TestR_DEB_020_ValidateDebChecksTheKeysAndListsThem(t *testing.T) {
 	a, fpA := generated(t)
 	b, fpB := generated(t)
 	d := debDoc(Remote, map[string]any{"upstreamKeys": a + b}, "")
@@ -43,14 +46,20 @@ func TestValidateDebChecksTheKeysAndDerivesTheFingerprints(t *testing.T) {
 		t.Fatalf("a valid block: %+v %+v", v.fields, v.warnings)
 	}
 	var m struct {
-		Fingerprints []string `json:"upstreamKeyFingerprints"`
+		List []struct {
+			Fingerprint, UserID string
+			Created             time.Time
+		} `json:"upstreamKeyList"`
 	}
-	if err := json.Unmarshal(d.Deb, &m); err != nil || len(m.Fingerprints) != 2 || m.Fingerprints[0] != fpA || m.Fingerprints[1] != fpB {
-		t.Errorf("fingerprints = %v, %v", m.Fingerprints, err)
+	if err := json.Unmarshal(d.Deb, &m); err != nil || len(m.List) != 2 || m.List[0].Fingerprint != fpA || m.List[1].Fingerprint != fpB {
+		t.Fatalf("list = %+v, %v", m.List, err)
+	}
+	if k := m.List[0]; k.UserID != "test" || time.Since(k.Created) < time.Hour || time.Since(k.Created) > 3*time.Hour || k.Created.Location() != time.UTC {
+		t.Errorf("the first key = %+v, want the user ID test and a creation two hours ago in UTC", k)
 	}
 	// What a client reads back and writes again is dropped before the schema sees it and derived again.
 	stripDebReadOnly(debEntry(), d)
-	if strings.Contains(string(d.Deb), "upstreamKeyFingerprints") {
+	if strings.Contains(string(d.Deb), "upstreamKeyList") {
 		t.Error("the read-only member stays")
 	}
 
@@ -58,6 +67,16 @@ func TestValidateDebChecksTheKeysAndDerivesTheFingerprints(t *testing.T) {
 	validateDeb(v, debEntry(), debDoc(Remote, map[string]any{"upstreamKeys": "not a key"}, ""))
 	if len(v.fields) != 1 || v.fields[0].Pointer != "/deb/upstreamKeys" || v.fields[0].Code != codeInvalidValue {
 		t.Errorf("a block that is no key: %+v", v.fields)
+	}
+}
+
+func TestR_DEB_020_AListedUserIDIsCutToItsSchemaBound(t *testing.T) {
+	if got := listedUserID("Debian Archive <ftpmaster@debian.org>"); got != "Debian Archive <ftpmaster@debian.org>" {
+		t.Fatalf("a short user ID changed: %q", got)
+	}
+	long := strings.Repeat("ü", listedUserIDMax+5)
+	if got := []rune(listedUserID(long)); len(got) != listedUserIDMax {
+		t.Fatalf("a long user ID kept %d characters, want %d", len(got), listedUserIDMax)
 	}
 }
 

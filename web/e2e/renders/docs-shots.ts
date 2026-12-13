@@ -124,6 +124,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'setup-nuget', screen: 'setup-nuget', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-oci', screen: 'setup-oci-local', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-deb', screen: 'setup-deb', kind: 'power', state: '', region: 'main quader-client-setup' },
+  // A Debian remote's upstream keys (docs/manual/formats/apt-packages.md): the preset's keys by user ID and created date.
+  { id: 'deb-remote-keys', screen: 'repository-settings-deb-remote', kind: 'admin', state: 'sections', region: 'main [data-testid="deb-upstream-keys"]' },
   { id: 'setup-ansible', screen: 'setup-ansible-virtual', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-generic', screen: 'setup-generic', kind: 'power', state: '', region: 'main quader-client-setup' },
   { id: 'setup-terraform', screen: 'setup-terraform-bound', kind: 'power', state: 'terraform', region: 'main quader-client-setup' },

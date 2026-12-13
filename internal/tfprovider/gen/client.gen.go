@@ -1530,7 +1530,7 @@ type CiWarningCode string
 // `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and
 // `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change
 // of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the
-// repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyFingerprints` of a
+// repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyList` of a
 // remote's keys beside it.
 type DebSettings struct {
 	// Architectures Local and virtual. Architectures every suite's indexes are built for; a local repository adds the architectures of its stored files. `all` is not listed, since the files of that architecture are listed under every architecture of the suite.
@@ -1570,8 +1570,10 @@ type DebSettings struct {
 	// Suites Virtual. Suites served besides those of the local members.
 	Suites *[]string `json:"suites,omitempty"`
 
-	// UpstreamKeyFingerprints Remote, read-only. The v4 fingerprints of the certificates in `upstreamKeys`, so that an operator can compare them through a second channel (R-DEB-020).
-	UpstreamKeyFingerprints *[]string `json:"upstreamKeyFingerprints,omitempty"`
+	// UpstreamKeyList Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time and its v4
+	// fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
+	// Q-UI-2064).
+	UpstreamKeyList *[]UpstreamArchiveKey `json:"upstreamKeyList,omitempty"`
 
 	// UpstreamKeys Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the
 	// remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote
@@ -2693,7 +2695,7 @@ type Repository struct {
 	// `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and
 	// `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change
 	// of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the
-	// repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyFingerprints` of a
+	// repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyList` of a
 	// remote's keys beside it.
 	Deb         *DebSettings `json:"deb,omitempty"`
 	Description *string      `json:"description,omitempty"`
@@ -3088,6 +3090,19 @@ type SyncSettings struct {
 
 // TerraformProviderDocKind A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
 type TerraformProviderDocKind string
+
+// UpstreamArchiveKey One OpenPGP key of `deb.upstreamKeys`: what a person recognises it by, its user ID and its creation time, and its fingerprint,
+// the detail to compare with what the archive publishes (Q-UI-2064).
+type UpstreamArchiveKey struct {
+	// Created The creation time of the key's primary key.
+	Created time.Time `json:"created"`
+
+	// Fingerprint The fingerprint of the key, upper-case hexadecimal.
+	Fingerprint string `json:"fingerprint"`
+
+	// UserId The key's primary user ID as the key states it, cut to 1,024 characters; empty for a key without one.
+	UserId string `json:"userId"`
+}
 
 // UpstreamPreset defines model for UpstreamPreset.
 type UpstreamPreset struct {

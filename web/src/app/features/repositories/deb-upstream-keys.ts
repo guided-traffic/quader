@@ -1,67 +1,51 @@
-import { Component, input } from '@angular/core';
-import { CopyButton } from '../../shared/copy-button';
-import { groupedFingerprint } from './deb-signing-keys';
+import { ChangeDetectionStrategy, Component, input, model, signal } from '@angular/core';
+import { ArchiveKey, ArchiveKeys } from '../../shared/archive-keys';
 
 /**
- * The v4 fingerprints of the certificates in a remote Debian repository's `upstreamKeys` (R-DEB-020): read-only, the server computes
- * them (`upstreamKeyFingerprints`), so that an operator can compare them with the archive's published fingerprints through a second
- * channel before trusting the pasted block.
+ * The upstream keys of a remote Debian repository in its format's section (R-DEB-020, Q-UI-2064): the keys the stored block holds, each
+ * by its user ID and the date it was created with its fingerprint behind a button (`deb.upstreamKeyList`, which the server derives from
+ * the block), and **Replace the keys** with a field for a new armored block. The block itself, a keyring of a thousand lines for Debian's
+ * archive, is never shown: it stays the value the remote verifies with. The label and the description are the settings schema's.
  */
 @Component({
   selector: 'quader-deb-upstream-keys',
-  imports: [CopyButton],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ArchiveKeys],
   template: `
-    <section class="fingerprints" aria-labelledby="deb-upstream-fpr-heading" data-testid="deb-upstream-fingerprints">
-      <h3 id="deb-upstream-fpr-heading" i18n="@@deb.upstream.fingerprints">Fingerprints of the upstream keys</h3>
-      <p class="hint" i18n="@@deb.upstream.fingerprints-hint">
-        Read-only. Compare them with the fingerprints the archive publishes, through another channel, before you trust the keys above.
-        They follow the saved keys.
-      </p>
-      <ul class="plain">
-        @for (f of fingerprints(); track f) {
-          <li>
-            <code translate="no" [attr.title]="f">{{ grouped(f) }}</code>
-            <quader-copy-button class="on-line" [value]="f" [label]="copyLabel" />
-          </li>
-        }
-      </ul>
-    </section>
+    <div class="field" role="group" [attr.aria-labelledby]="fieldId() + '-label'" data-testid="deb-upstream-keys">
+      <span class="field-label" [id]="fieldId() + '-label'">{{ label() }}</span>
+      @if (description()) {
+        <p class="hint">{{ description() }}</p>
+      }
+      <quader-archive-keys
+        [keys]="keys()"
+        [replaceable]="canChange()"
+        [fieldId]="fieldId()"
+        [error]="error()"
+        [(replacement)]="replacement"
+        [(open)]="open"
+      />
+    </div>
   `,
   styles: `
-    .fingerprints {
-      margin-block-start: var(--quader-space-4);
-    }
-    h3 {
-      margin-block: 0 var(--quader-space-2);
-      font: var(--quader-type-title-small);
-    }
-    .plain {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    /* A fingerprint and its copy button (R-UI-175, R-UI-176): the button stands on the middle of the fingerprint's first line by
-       its margins (on-line), so the row is as high as its text. A fingerprint that wraps at 390 px breaks inside itself and keeps
-       the button on its first line. */
-    li {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--quader-space-1);
-    }
-    li + li {
-      margin-block-start: var(--quader-space-2);
-    }
-    code {
-      min-inline-size: 0;
-      overflow-wrap: anywhere;
-    }
-    quader-copy-button {
-      flex: none;
+    :host {
+      display: block;
     }
   `,
 })
 export class DebUpstreamKeys {
-  readonly fingerprints = input.required<readonly string[]>();
-  protected readonly copyLabel = $localize`:@@deb.upstream.copy:Copy fingerprint`;
-  protected readonly grouped = groupedFingerprint;
+  /** The stored keys, read back beside the block (`deb.upstreamKeyList`). */
+  readonly keys = input.required<readonly ArchiveKey[]>();
+  /** The setting's label and description in the reader's language (the settings schema's). */
+  readonly label = input.required<string>();
+  readonly description = input('');
+  /** The id of the field, the setting's control id, which the section's error summary links to. */
+  readonly fieldId = input.required<string>();
+  readonly canChange = input(false);
+  /** The server's refusal of a new block. */
+  readonly error = input<string | null>(null);
+  /** The armored block that replaces the keys when the section is saved; empty keeps them. */
+  readonly replacement = model('');
+  /** The fold Replace the keys is open. */
+  protected readonly open = signal(false);
 }

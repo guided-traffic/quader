@@ -85,9 +85,13 @@ func TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown(t 
 	if st != http.StatusCreated {
 		t.Fatalf("%d %s", st, raw)
 	}
-	fps, _ := doc["deb"].(map[string]any)["upstreamKeyFingerprints"].([]any)
-	if len(fps) != 2 || fps[0] != e.fingerprint("a") || fps[1] != e.fingerprint("b") {
-		t.Errorf("fingerprints = %v", fps)
+	// Each key listed read-only with its fingerprint, its user ID and its creation time, in the block's order (Q-UI-2064).
+	list, _ := doc["deb"].(map[string]any)["upstreamKeyList"].([]any)
+	fp := func(i int) any { k, _ := list[i].(map[string]any); return k["fingerprint"] }
+	if len(list) != 2 || fp(0) != e.fingerprint("a") || fp(1) != e.fingerprint("b") {
+		t.Errorf("keys = %v", list)
+	} else if k, _ := list[0].(map[string]any); k["userId"] == "" || k["created"] == nil {
+		t.Errorf("the first key names no user ID or creation time: %v", k)
 	}
 	// A block that is no key, and a key that has expired, answer 422 with the reason at the keys' pointer.
 	expired, err := e.stub.Keyring("d")

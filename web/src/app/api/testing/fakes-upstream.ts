@@ -67,7 +67,7 @@ function raisesLimit(key: string, account: UpstreamRepository['account']): boole
  */
 export function presetRepository(format: string, p: UpstreamPreset, over: Partial<UpstreamRepository> = {}): UpstreamRepository {
   const extraHosts = p.extraHosts.map((h) => ({ pattern: h.pattern, sendCredentials: h.sendCredentials }));
-  const keys = format === 'deb' ? [{ fingerprint: 'A7236886F3CCCAAD148A27F80E98404D386FA1D9', userId: 'Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>' }] : null;
+  const keys = format === 'deb' ? [{ fingerprint: 'A7236886F3CCCAAD148A27F80E98404D386FA1D9', userId: 'Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>', created: '2023-01-21T21:30:12Z' }] : null;
   return {
     key: p.id,
     name: `upstream/${p.id}`,

@@ -1588,6 +1588,19 @@ async function* remoteSections(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A Debian remote's settings (R-DEB-030, Q-UI-2064): after the sections of remoteSections, the upstream keys with **Replace the keys**
+ * open, its field empty. The preset's keyring is the archive's real one, so the list is as long as Debian's.
+ */
+async function* debRemoteKeys(page: Page): AsyncGenerator<string> {
+  for await (const step of remoteSections(page)) yield step;
+  // By its place, not its English name: the German pass renders this walk too.
+  await page.locator('main [data-testid="deb-upstream-keys"] quader-disclosure button.inline-toggle').click();
+  await expect(page.locator('main [data-testid="deb-upstream-keys"] textarea')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'keys-replace';
+}
+
+/**
  * The settings page of a remote whose upstream keeps a sealed password (R-UI-021, Q-REPO-503): after the sections of remoteSections, the
  * line under the password field as it opens and while the URL differs from the stored one, which says that the stored password is not
  * kept for the new address. The seed stores no password, so the read of the repository is answered in the browser with `{"set": true}`;
@@ -5791,7 +5804,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: storedPasswordAddress, de: true },
   // A Go remote's settings (formats/go.md R-GO-012, R-GO-014): its checksum database and its private module paths among the format's.
   { id: 'repository-settings-go-remote', path: `${P}/repositories/${goRepos.cache}/settings`, kinds: admins, walk: remoteSections, de: true },
-  { id: 'repository-settings-deb-remote', path: `${O}/repositories/debian/settings`, kinds: admins, walk: remoteSections },
+  // A Debian remote's upstream keys, each by its user ID and created date, and Replace the keys open (Q-UI-2064).
+  { id: 'repository-settings-deb-remote', path: `${O}/repositories/debian/settings`, kinds: admins, walk: debRemoteKeys, de: true },
   // The section Mirror of an OCI and a Debian remote switched to the mode mirror, with the format's own mirror settings (G5-65).
   { id: 'repository-settings-oci-mirror', path: `${O}/repositories/docker-hub-remote/settings`, kinds: ['admin'], walk: mirrorMode },
   { id: 'repository-settings-deb-mirror', path: `${O}/repositories/debian/settings`, kinds: ['admin'], walk: mirrorMode },

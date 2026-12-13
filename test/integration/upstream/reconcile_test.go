@@ -66,10 +66,10 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-062 the Debian and Ubuntu presets carry their archive keys", func(t *testing.T) {
-		if fps := f.config("debian", "{deb,upstreamKeyFingerprints}"); !strings.Contains(fps, "04B54C3CDCA79751B16BC6B5225629DF75B188BD") {
+		if fps := f.config("debian", "{deb,upstreamKeyList}"); !strings.Contains(fps, "04B54C3CDCA79751B16BC6B5225629DF75B188BD") {
 			t.Errorf("debian keys %s", fps)
 		}
-		if fps := f.config("ubuntu-ports", "{deb,upstreamKeyFingerprints}"); !strings.Contains(fps, "F6ECB3762474EDA9D21B7022871920D1991BC93C") {
+		if fps := f.config("ubuntu-ports", "{deb,upstreamKeyList}"); !strings.Contains(fps, "F6ECB3762474EDA9D21B7022871920D1991BC93C") {
 			t.Errorf("ubuntu-ports keys %s", fps)
 		}
 		// Q-REPO-301: a remote Debian repository is a member of a virtual repository only with deb.upstreamKeys, the armored keys

@@ -118,13 +118,17 @@ A local or virtual repository gets its first key when it is created. Its section
 | Remote | **Upstream keys** | the archive's, for a preset | The archive's public keys; with them Quader verifies every release before it stores it |
 | Remote | **Suites**, **Components**, **Architectures**, **Translations**, **Source packages** | none, `main`, `amd64`, `en`, off | What a mirror copies; **Suites** is required |
 
-A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu**, **Ubuntu security updates** and **Ubuntu ports**; each brings its archive keys. A remote of another archive verifies nothing until you paste its keys as a `PGP PUBLIC KEY BLOCK`, and cannot be a mirror or a virtual member without them:
+A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu**, **Ubuntu security updates** and **Ubuntu ports**; each brings its archive keys. A remote of another archive verifies nothing until **Replace the keys** gets its `PGP PUBLIC KEY BLOCK`, and cannot be a mirror or a virtual member without them:
 
 ```shell
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-Compare the fingerprints behind the fingerprint button beside each key with the ones the archive publishes. When the archive adds a signing key, add it first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
+Each stored key is named by its user ID and created date; a new block replaces all of them.
+
+![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, the fold Replace the keys](../shots/deb-remote-keys.light.png)
+
+Compare each key's fingerprint, behind its button, with the archive's. When the archive adds a signing key, replace the keys with its new keyring first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
 
 In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures, so `apt-get` works while the archive is away. Name what your clients ask for: `Contents`, `dep11`, installer indexes and `.udeb` files stay pull-through. A mirror of `deb.debian.org` needs package patterns that start with a literal part, or a storage limit. The installation's timings are the keys of [`deb`](../reference/configuration.md#deb).
 

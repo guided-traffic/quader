@@ -128,7 +128,7 @@ remote:
     maxBytes: null                      # default; a mirror of https://deb.debian.org/debian/ needs this or include patterns with a literal prefix (422 mirror_unbounded)
 deb:
   upstreamKeys: null                    # default: the releases are stored unverified; an ASCII-armored block of 1 to 32 public certificates, at most 256 KiB
-  upstreamKeyFingerprints: []           # read-only: the fingerprints of upstreamKeys, derived on save
+  upstreamKeyList: []                   # read-only: each key of upstreamKeys with fingerprint, userId and created, derived on save
   mirror:                               # present in both modes, read in mode mirror
     suites: []                          # default; 1 to 32, required in mode mirror (422 deb_mirror_suites_required); example: [trixie, trixie-updates]
     components: [main]                  # default; 1 to 32

@@ -135,20 +135,6 @@
   }
 }
 
-.keys {
-  margin: 0 0 var(--quader-space-2);
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--quader-space-1);
-    margin-block-end: var(--quader-space-1);
-    overflow-wrap: anywhere;
-  }
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

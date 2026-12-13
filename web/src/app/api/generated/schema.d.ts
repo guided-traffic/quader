@@ -17417,11 +17417,20 @@ export interface components {
          * @enum {string}
          */
         UpstreamRepositoryFixed: "state" | "visibility" | "address" | "account";
+        /**
+         * @description One OpenPGP key of `deb.upstreamKeys`: what a person recognises it by, its user ID and its creation time, and its fingerprint,
+         *     the detail to compare with what the archive publishes (Q-UI-2064).
+         */
         UpstreamArchiveKey: {
-            /** @description The fingerprint of an OpenPGP key of `deb.upstreamKeys`, upper-case hexadecimal. */
+            /** @description The fingerprint of the key, upper-case hexadecimal. */
             fingerprint: string;
-            /** @description The key's primary user ID as the key states it. */
+            /** @description The key's primary user ID as the key states it, cut to 1,024 characters; empty for a key without one. */
             userId: string;
+            /**
+             * Format: date-time
+             * @description The creation time of the key's primary key.
+             */
+            created: string;
         };
         /** @description The address the catalog of the running binary declares for the repository (R-REPO-062). */
         UpstreamProductAddress: {
@@ -17437,7 +17446,7 @@ export interface components {
         UpstreamRepositoryAddressInfo: {
             url: string;
             extraHosts: components["schemas"]["RemoteExtraHost"][];
-            /** @description The fingerprints of the stored archive keys of an APT archive; `null` for another format. */
+            /** @description The stored archive keys of an APT archive; `null` for another format. */
             upstreamKeys: components["schemas"]["UpstreamArchiveKey"][] | null;
             /** @description An administrator set an address that differs from the product's; a release keeps it (Q-REPO-377). */
             overridden: boolean;
@@ -18157,6 +18166,12 @@ export interface components {
              *     written by a client.
              */
             reservedPrefixes: string[];
+            /**
+             * @description The reserved keys of every format that describe one file of a version and not the version, such as a provider zip's
+             *     `terraform.os`, `terraform.arch` and `terraform.h1`: a version's properties are its lead file's, and the version's block leaves
+             *     these out (Q-UI-2065). The same list for every item.
+             */
+            fileKeys: string[];
             /** @description Through a virtual repository, the member that holds the item (as `Quader-Resolved-From` names it); absent otherwise. */
             resolvedFrom?: string;
         };
@@ -18166,12 +18181,6 @@ export interface components {
          *     without `= , ; |`.
          */
         PropertiesPatch: {
-            /**
-             * @description The reserved keys of every format that describe one file of a version and not the version, such as a provider zip's
-             *     `terraform.os`, `terraform.arch` and `terraform.h1`: a version's properties are its lead file's, and the version's block leaves
-             *     these out (Q-UI-2065). The same list for every item.
-             */
-            fileKeys: string[];
             [key: string]: string | string[] | null;
         };
         /** @description One property of a set, as the editor offers it (R-STOR-021). */
@@ -24857,7 +24866,7 @@ export interface components {
          *     `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and
          *     `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change
          *     of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the
-         *     repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyFingerprints` of a
+         *     repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyList` of a
          *     remote's keys beside it.
          */
         DebSettings: {
@@ -24900,8 +24909,12 @@ export interface components {
              * @default null
              */
             upstreamKeys: string | null;
-            /** @description Remote, read-only. The v4 fingerprints of the certificates in `upstreamKeys`, so that an operator can compare them through a second channel (R-DEB-020). */
-            readonly upstreamKeyFingerprints?: string[];
+            /**
+             * @description Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time and its v4
+             *     fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
+             *     Q-UI-2064).
+             */
+            readonly upstreamKeyList?: components["schemas"]["UpstreamArchiveKey"][];
             /**
              * @description Remote (R-DEB-024, Q-DEB-17). What a mirror of an APT archive keeps; present in both modes and effective in mode `mirror`.
              *     A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 mirror_restricted`).
@@ -37896,6 +37909,11 @@ export interface operations {
                      *         "pypi.",
                      *         "quader.",
                      *         "terraform."
+                     *       ],
+                     *       "fileKeys": [
+                     *         "terraform.arch",
+                     *         "terraform.h1",
+                     *         "terraform.os"
                      *       ]
                      *     }
                      */
@@ -37909,11 +37927,6 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
-                     *       ],
-                     *       "fileKeys": [
-                     *         "terraform.arch",
-                     *         "terraform.h1",
-                     *         "terraform.os"
         };
     };
     deleteItemProperties: {

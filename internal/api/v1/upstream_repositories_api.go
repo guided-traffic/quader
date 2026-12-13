@@ -152,7 +152,7 @@ func genKeys(in []repository.ArchiveKey) *[]gen.UpstreamArchiveKey {
 	}
 	out := make([]gen.UpstreamArchiveKey, 0, len(in))
 	for _, k := range in {
-		out = append(out, gen.UpstreamArchiveKey{Fingerprint: k.Fingerprint, UserId: k.UserID})
+		out = append(out, gen.UpstreamArchiveKey{Fingerprint: k.Fingerprint, UserId: k.UserID, Created: k.Created})
 	}
 	return &out
 }

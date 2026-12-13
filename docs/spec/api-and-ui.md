@@ -5737,7 +5737,7 @@ Priority: **MVP** · Covers: UI-031
   the UI and the management API are hard deletes whatever the mode (R-NUGET-007).
 - A setting that is an array of strings is a **list control** (Q-UI-200): one entry per line, or, when its items are an enum, one
   checkbox per option; an empty list leaves the setting to its default. A string setting that may be longer than 1 KiB (a pasted key
-  block) is an area. A read-only member of the document that is not in the schema (`deb.upstreamKeyFingerprints`) is shown by the
+  block) is an area. A read-only member of the document that is not in the schema (`deb.upstreamKeyList`) is shown by the
   format's own panel and never written back.
 - Ansible Galaxy repositories ([formats/ansible.md](formats/ansible.md) R-ANS-009, R-ANS-012, R-ANS-026): the operations `listAnsibleImportTasks`
   (`read`; the import tasks of a local repository, of the deployment target for a virtual one, 405 `not_applicable` for a remote one),
@@ -11405,13 +11405,14 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
     is open, so a long text in it (the imprint or the privacy notice, R-UI-226) scrolls only there;
   - a field that takes typed text, but for a text area of a list, a block of keys or a reason: it is as tall as its text, its lines as
     they wrap in its width, at least its rows (`quaderGrow` of [grow-area.ts](../../web/src/app/shared/ui/grow-area.ts)): a list of a
-    format's settings (the Debian repository's suites, the OCI remote's platforms), a remote's upstream keys, **Mirror only these
-    packages**, the include and exclude patterns, the administrator's notes, a description, a `<quader-text-field>` that grows (a reason,
-    a claim). The render check `inner-scroll` reports one that scrolls (`area-grow`). A pasted secret key keeps its rows. A block of
-    text that holds more lines than its eight rows when it is first shown (a Debian remote's upstream keys: the archive keyring is
-    1,170 lines, 38,900 px grown) is a detail: it stands folded behind **Show the whole text** with its number of lines, and grows the
-    page once opened; a block typed past its rows stays open. A closed fold contains its paint, so a tall field in it does not lengthen
-    the page (in Chromium a clipping box alone did not).
+    format's settings (the Debian repository's suites, the OCI remote's platforms), the block that replaces a remote's upstream keys,
+    **Mirror only these packages**, the include and exclude patterns, the administrator's notes, a description, a `<quader-text-field>`
+    that grows (a reason, a claim). The render check `inner-scroll` reports one that scrolls (`area-grow`). A pasted secret key keeps its
+    rows. A block of text that holds more lines than its eight rows when it is first shown is a detail: it stands folded behind **Show
+    the whole text** with its number of lines, and grows the page once opened; a block typed past its rows stays open. A Debian remote's
+    upstream keys are never shown as their block (the archive keyring is 1,170 lines, 38,900 px grown): they are listed as keys
+    ([Q-UI-2064](#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced)). A closed fold contains
+    its paint, so a tall field in it does not lengthen the page (in Chromium a clipping box alone did not).
 - **A side column that is no navigation** (a policy's preview, R-UI-027; an opened audit event, R-UI-037) sticks beside the page only
   while it fits in the panel's view, and never scrolls by itself; taller, it scrolls with the page. Closing an audit event gives the focus
   back to the row it was opened from.
@@ -39100,6 +39101,32 @@ control after the text (`cdkFocusInitial` of the field of the name, the choice o
 does not open with the dialog. **Rationale:** the provisioning pipeline is named by its name on its own page; the issuer and the
 principal are what a reader who reports or looks it up needs, and the card gives both to the pointer, the keyboard and a tap.
 **Applied in the spec:** Q-UI-1915.
+
+### Q-UI-2064 · A Debian remote's upstream keys are shown as keys, the armored block only replaced
+
+Status: **Decided by the development agent** on 2026-12-13 (FU-6) — selected from the options below; it stands until the owner objects.
+Built: `upstreamKeyList` of `DebSettings` and `created` of `UpstreamArchiveKey` ([validate_deb.go](../../internal/repository/validate_deb.go),
+[upstream_ops.go](../../internal/repository/upstream_ops.go)), `<quader-archive-keys>` of
+[archive-keys.ts](../../web/src/app/shared/archive-keys.ts) in the format tab of a Debian remote
+([deb-upstream-keys.ts](../../web/src/app/features/repositories/deb-upstream-keys.ts)) and on the page of an upstream registry; Go unit
+`TestR_DEB_020_ValidateDebChecksTheKeysAndListsThem`, web unit `R-DEB-020 a remote repository has no signing keys … shows its upstream keys by user ID and date …` and
+`R-DEB-020 Replace the keys sends the new block …` of `repository-detail.spec.ts`, the integration case of `test/integration/debremote`
+that reads the list back.
+
+Context: Debian's archive keyring is one armored block of 1,170 lines; the format tab showed it as a text area of that length under the
+settings, and the fingerprints in a list of their own (2026-12-13). A person recognises a key by whose it is and when it was made,
+not by its armored text or its fingerprint (R-UI-283).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One row per key, named by its user ID and its creation date, the fingerprint behind its button with a copy action; **Replace the keys** opens an empty field for a new block; the stored value stays the block (chosen) | The words a person recognises; the block never fills the page; the same component on the remote and on the upstream registry | Removing every key is no longer a step on the screen (the API's `deb.upstreamKeys: null`) |
+| (b) The text area, closed under a disclosure, beside the fingerprints | No new member | The block is still the thing shown, and the keys are still named by fingerprints |
+| (c) One key per row with its own remove and add | Fine-grained changes | A keyring is published and replaced as a whole by its archive; a per-key edit invites a partial keyring |
+
+**Choice:** (a). The list is `deb.upstreamKeyList`, read-only, derived on every save from the block and rewritten by the replay of R-REPO-061
+step 8; a save never writes it. **Rationale:** the key a person compares is the one the archive's page names by its owner and date, and a
+keyring changes as a whole, as the upstream registry's **Replace the keys** already did.
+**Applied in the spec:** [formats/debian.md](formats/debian.md) R-DEB-020, R-DEB-030, Q-DEB-101.
 
 ### Q-UI-2065 · A version's properties leave out the keys that describe its lead file alone
 

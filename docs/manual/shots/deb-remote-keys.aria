@@ -1,0 +1,50 @@
+- group "Upstream keys":
+  - text: Upstream keys
+  - paragraph: The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32 keys. With them Quader checks every release before storing it; a mirror and a member of a virtual repository need them.
+  - list:
+    - listitem:
+      - text: Debian Archive Automatic Signing Key (11/bullseye) <ftpmaster@debian.org>
+      - button "Fingerprints of Debian Archive Automatic Signing Key (11/bullseye) <ftpmaster@debian.org>"
+      - text: Created
+      - time: <time>
+    - listitem:
+      - text: Debian Security Archive Automatic Signing Key (11/bullseye) <ftpmaster@debian.org>
+      - button "Fingerprints of Debian Security Archive Automatic Signing Key (11/bullseye) <ftpmaster@debian.org>"
+      - text: Created
+      - time: <time>
+    - listitem:
+      - text: Debian Stable Release Key (11/bullseye) <debian-release@lists.debian.org>
+      - button "Fingerprints of Debian Stable Release Key (11/bullseye) <debian-release@lists.debian.org>"
+      - text: Created
+      - time: <time>
+    - listitem:
+      - text: Debian Stable Release Key (12/bookworm) <debian-release@lists.debian.org>
+      - button "Fingerprints of Debian Stable Release Key (12/bookworm) <debian-release@lists.debian.org>"
+      - text: Created
+      - time: <time>
+    - listitem:
+      - text: Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>
+      - button "Fingerprints of Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>"
+      - text: Created
+      - time: <time>
+    - listitem:
+      - text: Debian Security Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>
+      - button "Fingerprints of Debian Security Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>"
+      - text: Created
+      - time: <time>
+    - listitem:
+      - text: Debian Archive Automatic Signing Key (13/trixie) <ftpmaster@debian.org>
+      - button "Fingerprints of Debian Archive Automatic Signing Key (13/trixie) <ftpmaster@debian.org>"
+      - text: Created
+      - time: <time>
+    - listitem:
+      - text: Debian Security Archive Automatic Signing Key (13/trixie) <ftpmaster@debian.org>
+      - button "Fingerprints of Debian Security Archive Automatic Signing Key (13/trixie) <ftpmaster@debian.org>"
+      - text: Created
+      - time: <time>
+    - listitem:
+      - text: Debian Stable Release Key (13/trixie) <debian-release@lists.debian.org>
+      - button "Fingerprints of Debian Stable Release Key (13/trixie) <debian-release@lists.debian.org>"
+      - text: Created
+      - time: <time>
+  - button "Replace the keys"

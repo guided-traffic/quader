@@ -452,17 +452,29 @@
           >
             <form (submit)="saveSection('format', $event)" novalidate>
               <fieldset class="plain" [disabled]="!canSave('format')">
-                <quader-format-settings
-                  [nodes]="settingNodes()"
-                  [pointer]="memberPointer()"
-                  [value]="current.formatMember"
-                  (valueChange)="setFormatMember($event)"
-                  [fieldErrors]="errorsOf('format')"
-                />
+                @if (formatFormFields()) {
+                  <quader-format-settings
+                    [nodes]="formatFormNodes()"
+                    [pointer]="memberPointer()"
+                    [value]="current.formatMember"
+                    (valueChange)="setFormatMember($event)"
+                    [fieldErrors]="errorsOf('format')"
+                  />
+                }
+                <!-- A remote Debian repository's keys as keys, not as the armored text the remote verifies with (Q-UI-2064). -->
+                @if (debKeysNode(); as n) {
+                  <quader-deb-upstream-keys
+                    [keys]="debKeys()"
+                    [label]="n.label"
+                    [description]="n.description ?? ''"
+                    [fieldId]="n.id"
+                    [canChange]="canSave('format')"
+                    [error]="debKeysError()"
+                    [replacement]="debKeysReplacement()"
+                    (replacementChange)="replaceDebKeys($event)"
+                  />
+                }
               </fieldset>
-              @if (debUpstreamFingerprints().length > 0) {
-                <quader-deb-upstream-keys [fingerprints]="debUpstreamFingerprints()" />
-              }
               <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'format' }" />
               <ng-container *ngTemplateOutlet="save; context: { $implicit: 'format', suffix: formatHeading() }" />
             </form>

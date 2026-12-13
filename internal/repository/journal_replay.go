@@ -938,15 +938,10 @@ func (r *replayer) debUpstreamKeysRemoved(remove []string) error {
 		if len(kept) != len(certs) {
 			if len(kept) == 0 {
 				delete(m, "upstreamKeys")
-				delete(m, debFingerprints)
+				delete(m, debKeyList)
 			} else {
 				raw, _ := json.Marshal(string(openpgp.ArmorCertificates(kept...))) // a string always marshals
-				fps := make([]string, 0, len(kept))
-				for _, c := range kept {
-					fps = append(fps, c.Fingerprint)
-				}
-				rawFps, _ := json.Marshal(fps) // strings always marshal
-				m["upstreamKeys"], m[debFingerprints] = raw, rawFps
+				m["upstreamKeys"], m[debKeyList] = raw, debKeyListOf(kept)
 			}
 			r.setMember(debFormat, m)
 			r.applied(partDebUpstreamKeysRemoved)

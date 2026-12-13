@@ -461,29 +461,60 @@ describe('Repository edit form', () => {
       expect((reader.get(DebApi) as FakeDebApi).calls).toEqual([]);
     });
 
-    it('R-DEB-020 a remote repository has no signing keys and no index state of its own and shows the fingerprints of its upstream keys read-only', async () => {
-      const r = await openDeb('remote', {
-        upstreamKeys: 'BLOCK',
-        upstreamKeyFingerprints: ['AAAA000000000000000000000000000000001111', 'BBBB000000000000000000000000000000002222'],
-      });
+    const KEYS = [
+      { fingerprint: 'AAAA000000000000000000000000000000001111', userId: 'Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>', created: '2023-01-21T21:30:12Z' },
+      { fingerprint: 'BBBB000000000000000000000000000000002222', userId: '', created: '2025-04-26T10:56:43Z' },
+    ];
+
+    it('R-DEB-020 a remote repository has no signing keys and no index state of its own and shows its upstream keys by user ID and date, the block never', async () => {
+      const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
       const names = tabNames(r);
       expect(names).not.toContain('Signing keys');
       expect(names).not.toContain('Index');
       await openTab(r, 'Debian (APT)');
-      const section = r.root.querySelector('[data-testid="deb-upstream-fingerprints"]')!;
-      expect([...section.querySelectorAll('code')].map((c) => text(c))).toEqual([
-        'AAAA 0000 0000 0000 0000 0000 0000 0000 0000 1111',
-        'BBBB 0000 0000 0000 0000 0000 0000 0000 0000 2222',
+      const section = r.root.querySelector('[data-testid="deb-upstream-keys"]')!;
+      // Each key by what a person recognises; its fingerprint is a detail behind the button (R-UI-283, Q-UI-2064).
+      expect(
+        [...section.querySelectorAll('[data-testid="archive-keys"] li')].map((li) => [
+          text(li.querySelector('.key-name span')!),
+          text(li.querySelector('.key-created')!).startsWith('Created '),
+          li.querySelector('time')?.getAttribute('datetime'),
+        ]),
+      ).toEqual([
+        ['Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>', true, '2023-01-21T21:30:12Z'],
+        ['Key without a user ID', true, '2025-04-26T10:56:43Z'],
       ]);
-      expect(section.querySelector('input, textarea')).toBeNull();
-      expect(r.root.querySelector<HTMLTextAreaElement>('#f-deb-upstreamKeys')?.value).toBe('BLOCK');
+      expect(text(section)).not.toContain('AAAA');
+      expect(section.querySelector('quader-hash-details button')?.getAttribute('aria-label')).toBe(
+        'Fingerprints of Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>',
+      );
+      // The armored block stays the value the remote verifies with: no field shows it, the fold to replace it is closed and empty.
+      const field = r.root.querySelector<HTMLTextAreaElement>('#f-deb-upstreamKeys')!;
+      expect(field.value).toBe('');
+      expect(field.closest('quader-disclosure')?.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false');
+      expect(section.closest('form')?.textContent).not.toContain('BLOCK');
     });
 
-    it('R-DEB-020 the read-only fingerprints are never written back: changing another setting patches that setting only', async () => {
-      const r = await openDeb('remote', {
-        upstreamKeys: 'BLOCK',
-        upstreamKeyFingerprints: ['AAAA000000000000000000000000000000001111'],
-      });
+    it('R-DEB-020 Replace the keys sends the new block, an emptied field keeps the stored one, and the list is never written back', async () => {
+      const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
+      await openTab(r, 'Debian (APT)');
+      const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
+      const field = r.root.querySelector<HTMLTextAreaElement>('#f-deb-upstreamKeys')!;
+      type(field, 'NEW BLOCK');
+      await settle(r.fixture);
+      expect(text(r.root)).toContain('Unsaved changes');
+      type(field, '');
+      await settle(r.fixture);
+      expect(saveButton(r.root, 'Debian (APT)').disabled).toBe(true);
+      type(field, 'NEW BLOCK');
+      await settle(r.fixture);
+      saveButton(r.root, 'Debian (APT)').click();
+      await settle(r.fixture);
+      expect(fake.patches[0]?.patch).toEqual({ deb: { upstreamKeys: 'NEW BLOCK' } });
+    });
+
+    it('R-DEB-020 the read-only list of keys is never written back: changing another setting patches that setting only', async () => {
+      const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
       await openTab(r, 'Mirror');
       const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
       const mirror = r.root.querySelector<HTMLInputElement>('input[name="remote-mode"][value="mirror"]')!;

@@ -425,7 +425,7 @@ export const OCI_FORMAT: FormatDescriptor = {
 /**
  * The settings schema Debian registers (internal/formats/deb/settings.schema.json) with the constructs the form meets in it: arrays of
  * strings, an array whose items are an enum, a long nullable string and a nested object of the remote class. The read-only
- * `upstreamKeyFingerprints` is not part of the registered schema.
+ * `upstreamKeyList` is not part of the registered schema.
  */
 export const DEB_SETTINGS_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',

@@ -38344,14 +38344,23 @@ components:
       enum: [state, visibility, address, account]
     UpstreamArchiveKey:
       type: object
-      required: [fingerprint, userId]
+      description: |
+        One OpenPGP key of `deb.upstreamKeys`: what a person recognises it by, its user ID and its creation time, and its fingerprint,
+        the detail to compare with what the archive publishes (Q-UI-2064).
+      required: [fingerprint, userId, created]
       properties:
         fingerprint:
           type: string
-          description: The fingerprint of an OpenPGP key of `deb.upstreamKeys`, upper-case hexadecimal.
+          pattern: "^[0-9A-F]{40}$"
+          description: The fingerprint of the key, upper-case hexadecimal.
         userId:
           type: string
-          description: The key's primary user ID as the key states it.
+          maxLength: 1024
+          description: The key's primary user ID as the key states it, cut to 1,024 characters; empty for a key without one.
+        created:
+          type: string
+          format: date-time
+          description: The creation time of the key's primary key.
     UpstreamProductAddress:
       type: object
       description: The address the catalog of the running binary declares for the repository (R-REPO-062).
@@ -38389,7 +38398,7 @@ components:
               items:
                 $ref: "#/components/schemas/UpstreamArchiveKey"
             - type: "null"
-          description: The fingerprints of the stored archive keys of an APT archive; `null` for another format.
+          description: The stored archive keys of an APT archive; `null` for another format.
         overridden:
           type: boolean
           description: An administrator set an address that differs from the product's; a release keeps it (Q-REPO-377).
@@ -39432,6 +39441,14 @@ components:
             written by a client.
           items:
             type: string
+        fileKeys:
+          type: array
+          description: |
+            The reserved keys of every format that describe one file of a version and not the version, such as a provider zip's
+            `terraform.os`, `terraform.arch` and `terraform.h1`: a version's properties are its lead file's, and the version's block leaves
+            these out (Q-UI-2065). The same list for every item.
+          items:
+            type: string
         resolvedFrom:
           type: string
           description: Through a virtual repository, the member that holds the item (as `Quader-Resolved-From` names it); absent otherwise.
@@ -39441,14 +39458,6 @@ components:
         A JSON merge patch of an item's properties (RFC 7396): a string sets the key to that one value, an array of strings to those
         values (an empty one removes the key), `null` removes the key. A key is 1 to 255 characters without control characters and
         without `= , ; |`.
-        fileKeys:
-          type: array
-          description: |
-            The reserved keys of every format that describe one file of a version and not the version, such as a provider zip's
-            `terraform.os`, `terraform.arch` and `terraform.h1`: a version's properties are its lead file's, and the version's block leaves
-            these out (Q-UI-2065). The same list for every item.
-          items:
-            type: string
       additionalProperties:
         oneOf:
           - type: string
@@ -49375,7 +49384,7 @@ components:
         `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and
         `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change
         of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the
-        repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyFingerprints` of a
+        repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyList` of a
         remote's keys beside it.
       properties:
         architectures:
@@ -49435,14 +49444,16 @@ components:
             Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the
             remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote
             unverified; a mirror and a member of a virtual repository need them (`422 deb_upstream_keys_required`).
-        upstreamKeyFingerprints:
+        upstreamKeyList:
           type: array
           readOnly: true
           maxItems: 32
-          description: Remote, read-only. The v4 fingerprints of the certificates in `upstreamKeys`, so that an operator can compare them through a second channel (R-DEB-020).
+          description: |
+            Remote, read-only. The certificates of `upstreamKeys` in their order, each with its user ID, its creation time and its v4
+            fingerprint, so that an operator recognises each key and compares its fingerprint through a second channel (R-DEB-020,
+            Q-UI-2064).
           items:
-            type: string
-            pattern: "^[0-9A-F]{40}$"
+            $ref: "#/components/schemas/UpstreamArchiveKey"
         mirror:
           type: object
           additionalProperties: false

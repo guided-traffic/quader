@@ -9905,7 +9905,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Step 8 of R-REPO-061: the named fingerprints leave `deb.upstreamKeys` and `upstreamKeyFingerprints`; a restored document that holds other keys keeps them; a mirror or virtual member left with none is disabled and reported suspended; the keys-removed hook runs (chosen) | A restore never widens what is trusted | Reports like the other parts | A repository can end disabled until an administrator acts |
+| (a) Step 8 of R-REPO-061: the named fingerprints leave `deb.upstreamKeys` and `upstreamKeyList`; a restored document that holds other keys keeps them; a mirror or virtual member left with none is disabled and reported suspended; the keys-removed hook runs (chosen) | A restore never widens what is trusted | Reports like the other parts | A repository can end disabled until an administrator acts |
 | (b) Only report | No change | Safe | The restored remote would trust a key the operator removed |
 | (c) Remove all keys | Simple | Closed | More than the entry says |
 

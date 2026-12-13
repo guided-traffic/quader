@@ -1,0 +1,127 @@
+import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { TimePipe } from './time-pipe';
+import { Disclosure } from './ui/disclosure';
+import { GrowArea } from './ui/grow-area';
+import { HashDetails, HashFact, fingerprintFact, fingerprintsOf } from './ui/hash-details';
+
+/** One OpenPGP key of an archive's keyring as the API lists it (`UpstreamArchiveKey`). */
+export interface ArchiveKey {
+  readonly fingerprint: string;
+  readonly userId: string;
+  readonly created: string;
+}
+
+/**
+ * The keys an APT archive is verified with (R-DEB-020, Q-UI-2064): each named by what a person recognises, its user ID and the date it
+ * was created, its fingerprint a detail behind the button at the end of its name (R-UI-283), to compare with what the archive publishes.
+ * A keyring of a thousand lines is a few lines here. **Replace the keys** takes a new armored block where the reader may change them; an
+ * empty field keeps the keys. The field is the caller's (`replacement`), with the id an error summary links to (`fieldId`).
+ */
+@Component({
+  selector: 'quader-archive-keys',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Disclosure, GrowArea, HashDetails, TimePipe],
+  template: `
+    @if (keys().length === 0) {
+      <p class="hint" i18n="@@wellknown.keys.none">No key is stored.</p>
+    } @else {
+      <ul class="archive-keys" data-testid="archive-keys">
+        @for (k of keys(); track k.fingerprint) {
+          <li>
+            <span class="key-name"
+              ><span translate="no">{{ nameOf(k) }}</span
+              ><quader-hash-details [hashes]="[fact(k.fingerprint)]" [label]="fingerprintsLabel(k)"
+            /></span>
+            <span class="key-created"
+              ><ng-container i18n="@@archive-keys.created">Created</ng-container>&ngsp;<time [attr.datetime]="k.created">{{
+                k.created | time: 'date'
+              }}</time></span
+            >
+          </li>
+        }
+      </ul>
+    }
+    @if (replaceable()) {
+      <quader-disclosure [inline]="true" i18n-heading="@@wellknown.keys.replace" heading="Replace the keys" [(expanded)]="open">
+        <div class="field">
+          <label class="field-label" [for]="fieldId()" i18n="@@wellknown.keys.block">Armored public keys</label>
+          <textarea
+            class="area-input field-w-full"
+            quaderGrow
+            [rows]="rows"
+            [id]="fieldId()"
+            autocomplete="off"
+            spellcheck="false"
+            [value]="replacement()"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            [attr.aria-describedby]="fieldId() + '-hint' + (error() ? ' ' + fieldId() + '-error' : '')"
+            (input)="replacement.set($any($event.target).value)"
+          ></textarea>
+          <p class="hint" [id]="fieldId() + '-hint'" i18n="@@wellknown.keys.block-hint">Paste the archive's public keys as one armored block. Empty keeps the keys above.</p>
+          @if (error(); as e) {
+            <p class="field-error" [id]="fieldId() + '-error'">{{ e }}</p>
+          }
+        </div>
+      </quader-disclosure>
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .archive-keys {
+      margin: 0 0 var(--quader-space-2);
+      padding: 0;
+      list-style: none;
+    }
+    li {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+    li + li {
+      margin-block-start: var(--quader-space-2);
+    }
+    /* The user ID wraps where it must; the fingerprint's button stays at the end of its last line (R-UI-175). */
+    .key-name {
+      overflow-wrap: anywhere;
+    }
+    .key-name quader-hash-details {
+      margin-inline-start: var(--quader-space-1);
+    }
+    .key-created {
+      color: var(--quader-text-muted);
+      font-size: var(--quader-text-muted-size);
+    }
+  `,
+})
+export class ArchiveKeys {
+  /** The stored keys, in their order. */
+  readonly keys = input.required<readonly ArchiveKey[]>();
+  /** The reader may replace them: the fold **Replace the keys** with its field. */
+  readonly replaceable = input(false);
+  /** The id of the field, which an error summary links to. */
+  readonly fieldId = input('archive-keys-block');
+  /** The server's refusal of the replacement, under the field. */
+  readonly error = input<string | null>(null);
+  /** The armored block that replaces the keys; empty keeps them. */
+  readonly replacement = model('');
+  /** The fold is open. */
+  readonly open = model(false);
+
+  /** The least rows of the field; it grows with its lines (R-UI-215, `quaderGrow`). */
+  protected readonly rows = 8;
+  private readonly noUserId = $localize`:@@archive-keys.no-user-id:Key without a user ID`;
+
+  protected nameOf(k: ArchiveKey): string {
+    return k.userId.trim() === '' ? this.noUserId : k.userId;
+  }
+
+  protected fact(fingerprint: string): HashFact {
+    return fingerprintFact(fingerprint);
+  }
+
+  protected fingerprintsLabel(k: ArchiveKey): string {
+    return fingerprintsOf(this.nameOf(k));
+  }
+}

@@ -72,6 +72,9 @@ import { RepositoryVisibilityBlock, VisibilityChange } from './repository-visibi
 import { DistributionMark, distributingBastions } from '../../shared/ui/distribution-mark';
 import { SETTINGS_SECTIONS, SettingsSection, rebaseForm, sectionMembers, sectionPatch, withSection } from './settings-sections';
 import { SettingSchema, errorTarget, settingNodes } from './settings-schema';
+
+/** The member of a remote Debian repository's settings that holds its upstream keys as one armored block. */
+const DEB_KEYS = 'upstreamKeys';
 import { upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
@@ -493,12 +496,46 @@ export class RepositoryDetail implements HasUnsavedChanges {
       (this.session.has('identities:read') || this.session.isOwnerOf(repo.project))
     );
   });
-  /** The fingerprints of a remote Debian repository's upstream keys, read back beside `upstreamKeys` (R-DEB-020). */
-  protected readonly debUpstreamFingerprints = computed<readonly string[]>(() => {
+  /**
+   * The setting `upstreamKeys` of a remote Debian repository, which its own block shows as its keys with **Replace the keys** instead of
+   * the armored text (R-DEB-020, Q-UI-2064); null for any other repository.
+   */
+  protected readonly debKeysNode = computed(() => {
     const repo = this.stored();
-    if (repo?.format !== 'deb' || repo.class !== 'remote') return [];
-    return repo.deb?.upstreamKeyFingerprints ?? [];
+    if (repo?.format !== 'deb' || repo.class !== 'remote') return null;
+    return this.settingNodes().find((n) => n.path.length === 1 && n.path[0] === DEB_KEYS) ?? null;
   });
+  /** The keys of the stored block, read back beside it (`deb.upstreamKeyList`). */
+  protected readonly debKeys = computed(() => (this.debKeysNode() ? (this.stored()?.deb?.upstreamKeyList ?? []) : []));
+  /** The nodes of the format's form: every setting but the upstream keys, which their own block shows. */
+  protected readonly formatFormNodes = computed(() => {
+    const keys = this.debKeysNode();
+    return keys ? this.settingNodes().filter((n) => n !== keys) : this.settingNodes();
+  });
+  /** The form has a field of the format's settings beside the upstream keys. */
+  protected readonly formatFormFields = computed(() => formatPartNodes(this.formatFormNodes(), 'settings').length > 0);
+  /** The block that replaces the upstream keys at the next save: what the form holds where it differs from the stored block, else empty. */
+  protected readonly debKeysReplacement = computed(() => {
+    const now = this.form()?.formatMember[DEB_KEYS];
+    return now !== this.baseline()?.formatMember[DEB_KEYS] && typeof now === 'string' ? now : '';
+  });
+  /** The server's refusal of the block, under its field. */
+  protected readonly debKeysError = computed(() => {
+    const p = this.errorsOf('format').get(`${this.memberPointer()}/${DEB_KEYS}`);
+    return p ? fieldMessage(p) : null;
+  });
+  /** A typed block replaces the stored one at the save; an emptied field keeps the stored block. */
+  protected replaceDebKeys(text: string): void {
+    const stored = this.baseline()?.formatMember[DEB_KEYS];
+    this.form.update((f) => {
+      if (!f) return f;
+      const formatMember = { ...f.formatMember };
+      const value = text.trim() !== '' ? text : stored;
+      if (value === undefined) delete formatMember[DEB_KEYS];
+      else formatMember[DEB_KEYS] = value;
+      return { ...f, formatMember };
+    });
+  }
 
   protected readonly settingNodes = computed(() => {
     const repo = this.stored();

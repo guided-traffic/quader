@@ -999,7 +999,8 @@ Priority: **P2** · Covers: PKG-DEB-021
 - **`deb.upstreamKeys`** holds the upstream archive's public certificates, ASCII-armored (1 to 32, at most 256 KiB: Debian 13's
   archive keyring holds 9 certificates in 75,839 bytes, verified), checked on save: a block that does not parse, holds secret key
   material, or holds a revoked, expired or non-signing key or an RSA key below 2048 bits answers 422 `invalid_value` with the
-  reason. The repository document shows their fingerprints read-only in `deb.upstreamKeyFingerprints`.
+  reason. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
+  creation time ([api-and-ui.md](../api-and-ui.md) Q-UI-2064).
 - **With keys**, a release document is stored only when at least one of its signatures verifies with a key of the set that is
   valid **now** (not expired, not revoked) and was valid at the signature's creation time, whose creation time lies before the
   signature's, with a signature creation time no more than 10 minutes after the PostgreSQL time, and a hash of SHA-256 or
@@ -1569,7 +1570,8 @@ Priority: **P2** · Covers: PKG-DEB-010
   has the tabs **Signing keys** (R-DEB-015, R-DEB-017, R-DEB-032: the list, the next key generated or imported, the promotion, the
   removal of the next key, the confirmation or reinstatement of a withheld key; a private key is never shown) and **Index**
   (R-DEB-014: each suite's state with the reason of a failed build in words, and the full rebuild). A remote repository has neither;
-  its format tab shows the read-only `upstreamKeyFingerprints` beside the editable `upstreamKeys`. The settings of R-DEB-008 and
+  its format tab shows the keys of `upstreamKeys` by user ID and creation date, each fingerprint behind its button, with **Replace the
+  keys** for a new block, never the block itself (Q-UI-2064). The settings of R-DEB-008 and
   R-DEB-024 are the format tab: each list as one entry per line, `compression` as a checkbox.
 - **The member list of a virtual repository** (H-727) shows under each remote member in the effective resolution order, per suite, the
   `Date` of the release the last build merged from it with its age ("Release date (stable): 2 weeks ago · 19.11.2026 08:00:00 (Thu.)",
@@ -3915,14 +3917,17 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The format tab shows `upstreamKeyFingerprints` as a read-only list with copy buttons under the editable `upstreamKeys`; no Signing keys or Index tab for a remote (chosen) | The server-computed fingerprints are the only copy of what the pasted block holds | An operator compares the fingerprints with the archive's published ones before trusting the block (R-DEB-020); a remote has no keys of its own (`GET …/deb/signing-keys` answers 400 `not_applicable`) and builds no index | A remote's cached releases are not visible as suites on this screen |
+| (a) The format tab shows the fingerprints as a read-only list with copy buttons under the editable `upstreamKeys`; no Signing keys or Index tab for a remote (chosen) | The server-computed fingerprints are the only copy of what the pasted block holds | An operator compares the fingerprints with the archive's published ones before trusting the block (R-DEB-020); a remote has no keys of its own (`GET …/deb/signing-keys` answers 400 `not_applicable`) and builds no index | A remote's cached releases are not visible as suites on this screen |
 | (b) Show the fingerprints inside the key panel for every class | One panel | Fewer components | The panel would answer 400 for a remote |
 | (c) Leave the fingerprints to the API | No UI | Less code | The one fact an operator needs to verify the paste is not on the screen |
 
 **Choice:** (a). The list follows the saved document: it is not recomputed from the text being typed, and a save never writes it back (the
-member is read-only; the form's patch carries only what changed).
+member is read-only; the form's patch carries only what changed). Since
+[Q-UI-2064](../api-and-ui.md#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced) the list is
+`upstreamKeyList`, each key named by its user ID and creation date with its fingerprint behind a button, and the armored block is
+replaced through **Replace the keys** instead of edited in place.
 
-**Rationale:** R-DEB-020 gives `upstreamKeyFingerprints` for exactly this comparison. The development agent revisits this when the
+**Rationale:** R-DEB-020 gives the fingerprints for exactly this comparison. The development agent revisits this when the
 remote's index state (the releases it holds and their verification, R-DEB-023) is exposed by an API.
 
 **Applied in the spec:** R-DEB-030.

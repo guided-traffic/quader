@@ -325,34 +325,14 @@
               <div class="field" role="group" aria-labelledby="wk-keys-label">
                 <span id="wk-keys-label" class="field-label" i18n="@@wellknown.keys.heading">Archive keys</span>
                 <p class="hint" i18n="@@wellknown.keys.hint">The keys that sign the archive's indexes. Quader checks every index it fetches against them.</p>
-                @if (keyList.length === 0) {
-                  <p class="hint" i18n="@@wellknown.keys.none">No key is stored.</p>
-                } @else {
-                  <ul class="keys">
-                    @for (k of keyList; track k.fingerprint) {
-                      <!-- A key by its user ID; its fingerprint behind the button, to compare with the archive's (R-UI-283). -->
-                      <li>
-                        <span translate="no">{{ k.userId }}</span>
-                        <quader-hash-details [hashes]="[fingerprint(k.fingerprint)]" [label]="fingerprintsOf(k.userId)" />
-                      </li>
-                    }
-                  </ul>
-                }
-                @if (canWrite()) {
-                  <quader-disclosure [inline]="true" i18n-heading="@@wellknown.keys.replace" heading="Replace the keys" [(expanded)]="keysOpen">
-                    <quader-text-field
-                      width="full"
-                      type="textarea"
-                      i18n-label="@@wellknown.keys.block"
-                      label="Armored public keys"
-                      name="wkKeys"
-                      i18n-hint="@@wellknown.keys.block-hint"
-                      hint="Paste the archive's public keys as one armored block. Empty keeps the keys above."
-                      [value]="keys()"
-                      (valueChange)="keys.set($event)"
-                    />
-                  </quader-disclosure>
-                }
+                <!-- Each key by its user ID and the date it was created; its fingerprint behind the button (R-UI-283, Q-UI-2064). -->
+                <quader-archive-keys
+                  [keys]="keyList"
+                  [replaceable]="canWrite()"
+                  fieldId="wk-keys"
+                  [(replacement)]="keys"
+                  [(open)]="keysOpen"
+                />
               </div>
             }
           </fieldset>

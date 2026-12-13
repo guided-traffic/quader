@@ -13,7 +13,7 @@ import (
 )
 
 // The rules of the Debian format's member of a document that the document alone decides (R-DEB-020): the upstream keys of a remote are
-// checked when they are saved, their fingerprints are stored read-only beside them, a mirror needs them, and a remote without them
+// checked when they are saved, each key's fingerprint, user ID and creation time are stored read-only beside them, a mirror needs them, and a remote without them
 // carries a warning. What needs the other repositories (a remote that is a member of a virtual repository needs keys) is decided with
 // the members (members.go, debMemberUnverified).
 
@@ -23,9 +23,10 @@ const (
 	// warningDebUpstreamUnverified is raised for a remote without upstream keys: it stores what its upstream sends, and its clients
 	// verify with their own keyrings (R-DEB-020).
 	warningDebUpstreamUnverified = "deb_upstream_unverified"
-	// debFingerprints is the read-only member of the deb member that shows the fingerprints of upstreamKeys.
-	debFingerprints = "upstreamKeyFingerprints"
-	debKeysPointer  = "/deb/upstreamKeys"
+	// debKeyList is the read-only member of the deb member that lists the keys of upstreamKeys: each key's fingerprint, user ID and
+	// creation time, in the order they are saved (R-DEB-020, Q-UI-2064).
+	debKeyList     = "upstreamKeyList"
+	debKeysPointer = "/deb/upstreamKeys"
 )
 
 // stripDebReadOnly takes the read-only member out of the deb member before the member is validated against its schema: a client that
@@ -38,13 +39,13 @@ func stripDebReadOnly(info catalog.Entry, d *Document) {
 	if m == nil {
 		return
 	}
-	if _, ok := m[debFingerprints]; ok {
-		delete(m, debFingerprints)
+	if _, ok := m[debKeyList]; ok {
+		delete(m, debKeyList)
 		d.Deb = remarshalMember(m, d.Deb)
 	}
 }
 
-// validateDeb checks deb.upstreamKeys of a remote repository and derives deb.upstreamKeyFingerprints (R-DEB-020). A block that does
+// validateDeb checks deb.upstreamKeys of a remote repository and derives deb.upstreamKeyList (R-DEB-020). A block that does
 // not parse, holds secret key material, or holds a revoked, expired or non-signing key or an RSA key below 2048 bits answers
 // invalid_value at /deb/upstreamKeys with the reason; the keys of a mirror are required (deb_upstream_keys_required).
 func validateDeb(v *validation, info catalog.Entry, d *Document) {
@@ -62,12 +63,7 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 			v.add(debKeysPointer, codeInvalidValue, err.Error())
 			return
 		}
-		fps := make([]string, 0, len(certs))
-		for _, c := range certs {
-			fps = append(fps, c.Fingerprint)
-		}
-		raw, _ := json.Marshal(fps) // strings always marshal
-		m[debFingerprints] = raw
+		m[debKeyList] = debKeyListOf(certs)
 		d.Deb = remarshalMember(m, d.Deb)
 	} else {
 		v.warnings = append(v.warnings, Warning{
@@ -79,6 +75,36 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 	if keys == "" && remoteMode(d) == ModeMirror {
 		v.add(debKeysPointer, errs.CodeDebUpstreamKeysRequired, "a mirror hands the upstream's content on to its clients and needs deb.upstreamKeys to verify it")
 	}
+}
+
+// debListedKey is one key of deb.upstreamKeyList: what a person recognises a key by (its user ID and its creation date), and its
+// fingerprint, the detail that compares it with what the archive publishes (Q-UI-2064).
+type debListedKey struct {
+	Fingerprint string    `json:"fingerprint"`
+	UserID      string    `json:"userId"`
+	Created     time.Time `json:"created"`
+}
+
+// listedUserIDMax is the most characters of a key's user ID that a list of keys shows: OpenPGP bounds a user ID by its packet alone,
+// and the schema's `maxLength` of `UpstreamArchiveKey.userId` is this number.
+const listedUserIDMax = 1024
+
+// listedUserID is a key's user ID as a list of keys shows it, cut to listedUserIDMax characters.
+func listedUserID(id string) string {
+	if r := []rune(id); len(r) > listedUserIDMax {
+		return string(r[:listedUserIDMax])
+	}
+	return id
+}
+
+// debKeyListOf is the read-only list of the certificates of deb.upstreamKeys, in their order.
+func debKeyListOf(certs []openpgp.Certificate) json.RawMessage {
+	list := make([]debListedKey, 0, len(certs))
+	for _, c := range certs {
+		list = append(list, debListedKey{Fingerprint: c.Fingerprint, UserID: listedUserID(c.UserID), Created: c.Created.UTC()})
+	}
+	raw, _ := json.Marshal(list) // strings and times always marshal
+	return raw
 }
 
 // remoteMode reads remote.mode of a document without resolving the whole section.
