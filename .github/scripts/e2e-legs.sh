@@ -19,7 +19,7 @@
 #   e2e-legs.sh --screens
 #       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
-# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi and helm (each format's own leg), bastion and vuln. The legs push,
+# The legs decided here: npm, nuget, oci, deb, ansible, terraform, huggingface, ollama, pypi, helm and go (each format's own leg), bastion and vuln. The legs push,
 # access-long and ci run on every change and are not decided here.
 #
 # 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
@@ -43,7 +43,7 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, go and
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav and
 #    maven until their clients' sets exist) render theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
@@ -52,7 +52,7 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
-FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm"
+FORMATS="npm nuget oci deb ansible terraform huggingface ollama pypi helm go"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
@@ -82,7 +82,9 @@ list() {
 # malware scanner's blob token, shared_inside_format), their wiring and audit event; OpenPGP (internal/openpgp) is on no list, so shared code: Debian, Helm's provenance, Terraform, the repositories
 # and the signature anchors import it; Hugging Face's counting test
 # upstream is test/hfstub, after the Hub's short name; Ollama's key, the credential of its handshake, is read by internal/auth/ollamakey
-# alone; Helm's set runs the push plugin of its pin (HELM_PUSH_VERSION) and no client image. A format's browser
+# alone; Helm's set runs the push plugin of its pin (HELM_PUSH_VERSION) and no client image; Go's word is its package clause gomod
+# (Q-GO-1), as the word go would take nearly every file below internal/ and cmd/, and its set runs the go command of go.mod and no
+# client image. A format's browser
 # journeys (web/e2e/formats/<format>, Q-ARCH-1095) are its leg's own tests, as its e2e tests are; the harness they run on and the
 # screens they open are under web/ and start no format leg (web_no_format_leg).
 format_paths() {
@@ -205,6 +207,16 @@ EOF
 ^test/helmstub/
 ^deploy/dev/helmstub\.yaml$
 ^test/e2e/helm_
+EOF
+      ;;
+    go)
+      list <<'EOF'
+^internal/formats/go/
+^internal/formatdata/go/
+^(internal|cmd)/(.*[/_.])?gomod([/_.]|$)
+^test/gostub/
+^deploy/dev/gostub\.yaml$
+^test/e2e/go_
 EOF
       ;;
   esac
@@ -347,6 +359,7 @@ workflow_job_owner() {
     e2e-ollama) echo ollama ;;
     e2e-pypi) echo pypi ;;
     e2e-helm) echo helm ;;
+    e2e-go) echo go ;;
     e2e-bastion) echo bastion ;;
     e2e-vuln) echo vuln ;;
     header|image|e2e-scope) echo shared ;;
@@ -388,6 +401,7 @@ format_paths huggingface; L_huggingface=$LIST
 format_paths ollama; L_ollama=$LIST
 format_paths pypi; L_pypi=$LIST
 format_paths helm; L_helm=$LIST
+format_paths go; L_go=$LIST
 shared_inside_format; L_shared_inside=$LIST
 no_format_leg; L_none=$LIST
 no_format_leg_except; L_none_except=$LIST
@@ -417,6 +431,7 @@ format_list() {
     ollama) LIST=$L_ollama ;;
     pypi) LIST=$L_pypi ;;
     helm) LIST=$L_helm ;;
+    go) LIST=$L_go ;;
   esac
 }
 
@@ -525,8 +540,6 @@ screen_format_paths() {
 ^internal/formats/generic/
 ^internal/formats/clamav/
 ^internal/formatdata/clamav/
-^internal/formats/go/
-^internal/formatdata/go/
 ^internal/formats/maven/
 ^internal/formatdata/maven/
 EOF
@@ -552,7 +565,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav go maven; do
+    for f in generic clamav maven; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0

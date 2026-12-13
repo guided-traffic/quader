@@ -1561,6 +1561,7 @@ jobs:
       ollama: ${{ steps.decide.outputs.ollama }}
       pypi: ${{ steps.decide.outputs.pypi }}
       helm: ${{ steps.decide.outputs.helm }}
+      go: ${{ steps.decide.outputs.go }}
       bastion: ${{ steps.decide.outputs.bastion }}
       vuln: ${{ steps.decide.outputs.vuln }}
       screens: ${{ steps.decide.outputs.screens }}
@@ -2146,6 +2147,31 @@ jobs:
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< HELM-9 e2e-helm
+
+  # >>> GO-10 e2e-go
+  # The Go acceptance suite (formats/go.md R-GO-017, R-GO-023) on a kind cluster: the runner's go command of go.mod (no client image),
+  # against the default profile, a local repository, a remote of the counting Go module proxy test upstream and a virtual repository over
+  # both (docs/developer/e2e.md#the-go-tests). The leg go runs every TestR_GO_017_... when the push changed Go's own paths (job
+  # e2e-scope), and on every dispatch; the nightly runs it too (job format-go of performance.yml). The job does not hold Semantic Release
+  # back (CLAUDE.md, CI until the first stable release). Port 8126 is the first free one of both workflows.
+  e2e-go:
+    name: e2e (${{ matrix.set }})
+    needs: [image, e2e-scope]
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.go == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - set: go
+            port: "8126"
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: go
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+  # <<< GO-10 e2e-go
 
   # The GitLab CI OIDC suite (R-CI-028, roadmap M4 E4.1 and E4.4 to E4.6) on a kind cluster: the steps of the reference pipeline run with
   # the real npm and .NET clients of the client pods against the issuer double (test/oidcstub), in the scatter profile
@@ -2924,7 +2950,7 @@ jobs:
   # failed image skips every leg, and each is then carried like a leg the change did not start.
   coverage-evidence:
     name: coverage evidence (implemented.txt)
-    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-ci, e2e-bastion, e2e-vuln]
+    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-ci, e2e-bastion, e2e-vuln]
     if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.ui-layout-fixtures.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
     runs-on: self-hosted
     timeout-minutes: 15

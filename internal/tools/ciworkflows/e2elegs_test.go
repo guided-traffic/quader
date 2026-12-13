@@ -19,7 +19,7 @@ import (
 
 // e2eFormats are the formats with a leg of their own; e2eLegs are the legs the script decides, in the order of its outputs.
 var (
-	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm"}
+	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go"}
 	e2eLegs    = append(slices.Clone(e2eFormats), "bastion", "vuln")
 )
 
@@ -262,6 +262,11 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"documentation only (such a push starts no run at all)", map[string]string{"docs/developer/releasing.md": "x\n", "docs/spec/formats/oci.md": "x\n"}, nil},
 		{"only the OCI format's package", map[string]string{"internal/formats/oci/handlers.go": "package oci\n"}, []string{"oci"}},
 		{"only the npm format's package", map[string]string{"internal/formats/npm/handlers.go": "package npm\n"}, []string{"npm"}},
+		{"only the Go format's package", map[string]string{"internal/formats/go/proxy.go": "package gomod\n"}, []string{"go"}},
+		{"Go's file in a shared package, named by its package clause", map[string]string{"internal/backup/fixup/gomod.go": "package fixup\n"}, []string{"go"}},
+		{"Go's test upstream and its e2e test", map[string]string{"test/gostub/stub.go": "package gostub\n", "test/e2e/go_test.go": "package e2e\n"}, []string{"go"}},
+		{"a shared file named go", map[string]string{"internal/app/go.go": "package app\n"}, []string{"npm"}},
+		{"a screen named after Go", map[string]string{"web/src/app/features/repositories/go-settings.ts": "export {};\n"}, nil},
 		{"only the HTTP server, shared code", map[string]string{"internal/httpserver/server.go": "package httpserver\n"}, []string{"npm"}},
 		{"a new directory under internal/ on no list", map[string]string{"internal/brandnew/thing.go": "package brandnew\n"}, []string{"npm"}},
 		{"a path outside every list", map[string]string{"newtopdir/file.txt": "x\n"}, []string{"npm"}},
@@ -451,6 +456,7 @@ func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 		{"a render walk named after a format", map[string]string{"web/e2e/renders/clamav.ts": "export {};\n"}, "clamav"},
 		{"a browser journey", map[string]string{"web/e2e/formats/npm/packages.spec.ts": "export {};\n"}, "none"},
 		{"the package of a format without a leg", map[string]string{"internal/formats/generic/generic.go": "package generic\n"}, "generic"},
+		{"Go's package", map[string]string{"internal/formats/go/proxy.go": "package gomod\n"}, "go"},
 		{"two formats and a screen", map[string]string{
 			"internal/formats/oci/x.go":                    "package oci\n",
 			"web/src/app/views/packages/ansible-docs.html": "<p></p>\n",
@@ -774,12 +780,11 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
-// database, which no client fetches; go has none until the set of the go command and curl exists (formats/go.md R-GO-017, package
-// GO-10), and its publish is tested in process meanwhile (test/integration/golocal); maven has none until the set of Maven and Gradle
-// exists (formats/maven.md R-MVN-026, package MVN-11), and its deploy is tested in process meanwhile (test/integration/mavenlocal).
+// database, which no client fetches; maven has none until the set of Maven and Gradle exists (formats/maven.md R-MVN-026, package
+// MVN-11), and its deploy is tested in process meanwhile (test/integration/mavenlocal).
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "go": true, "maven": true}
+	without := map[string]bool{"generic": true, "clamav": true, "maven": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)

@@ -1562,16 +1562,16 @@ measured: the four moved tests and the longer wrong-digest test on a runner.
 The budget a new format's phase states its own numbers against (CLAUDE.md, "Say what it costs"): the five formats with clients today,
 read once from the records of the pipeline. A format's phase writes its row here; a tier above today's largest says why.
 
-| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Source |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
-| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
-| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
-| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
-| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
-| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
-| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
-| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Hugging Face | Ollama | PyPI | Helm | Go | Source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | 1.7 | 1.8 | 6.8 | 6.8 | 9.7 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
+| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | 0.04 | 0.04 | 0.12 | 0.06 | 0.13 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
+| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | 15 | 23 | 7.3 | 4.8 | 30 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | 0 | 0 | 0 | 0 | 0 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
+| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | 0 | 0 | 0 | 0 | 0 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
+| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | 0 | 0 | 0 | 0 | 0 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | 9 [I] | 9 [I] | 9 [I] | 9 [I] | 9 [I] | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
 
 The Hugging Face column (HF-5, 2026-12-11) is not in the mean: it is measured on the development machine (`darwin/arm64`) [V] unless
 marked [I] (the integration seconds are HF-3's, section 28), and its CI numbers come with its first runs on `main` ([section 29](#29-what-the-hugging-face-formats-e2e-leg-adds-hf-5-2026-12-11)).
@@ -1597,6 +1597,12 @@ its leaves 5.1), the kit's run of `TestR_HELM_001_Conformance`, and the area `he
 first run of a stack took 17 s more for its start). Its leg and its nightly set (HELM-9) are `format-pypi`'s, the leg of the same shape
 without a client pod, until a run on `main` writes their own; locally the set's step took 38 s after a `make dev-up` of 3.4 minutes
 ([section 38](#38-what-the-helm-formats-e2e-leg-adds-helm-9-2026-12-12)). Its screens come with HELM-8.
+
+The Go column (GO-10, 2026-12-13) is not in the mean either, measured on the development machine (`darwin/arm64`) [V]: the unit seconds
+of `go test -race -cover ./internal/formats/go/... ./internal/formatdata/go`, the kit's run of `TestR_GO_001_Conformance`, and the areas
+`golocal`, `goremote` and `govirtual` as [go.md](go.md#tests) records them (about 13, 10 and 7 s). Its leg and its nightly set are
+`format-helm`'s, the leg of the same shape, until a run on `main` writes their own; locally the set's step took 26 to 46 s after a
+`make dev-up` of 3.5 minutes ([section 42](#42-what-the-go-formats-e2e-leg-adds-go-10-2026-12-13)). Its screens come with GO-9.
 
 What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
 seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
@@ -2356,3 +2362,23 @@ own number per shard is CI's first run after the push; nothing here was run in C
 Each is held by a mutation that fails [V]: the lightest shard chosen with `<=` (ties to the last) and equal weights sorted backwards;
 an area of `weights.txt` renamed; the stopped package left out of `report.sh`; the run's `go test` without the build's `-ldflags`,
 quader built without `CGO_ENABLED=0`, and `testenv.QuaderBinaryPath` moved.
+
+## 42. What the Go format's e2e leg adds (GO-10, 2026-12-13)
+
+The format's leg without a client image (the runner's go command of `go.mod`), the Go module proxy test upstream with its checksum
+database in the cluster and the nightly's `format-go`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit
+tests `darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/gostub` | `TestStubOfTheE2ESet`: the Services' hosts, a redirect without the port 443, the database signed with the key the stub makes, its verifier from the control API, the counters | 0.01 s, the package 0.24 s [V] | the corpus of one-file modules | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; five push cases (Go's package, a `gomod` file of a shared package, its stub and e2e test start `go`; a shared file named `go` starts npm alone; a screen named after Go starts none) and one screens case; its job and its minutes in the lanes | the five push cases about 0.6 s of `TestE2ELegsOfAPush`'s 5.6 s, the screens case about 0.13 s [I: the test's time over its cases]; the package 18.5 s [V] | none | the job `unit tests`: under a second [I] |
+| e2e, set `go` | `TestR_GO_017_TheGoCommand`: `go get` through the virtual with the relay, and the `401` without a `.netrc` | go test 2.6, 2.7 and 2.9 s in three runs (the installation about 2 s, the cases 0.6 to 0.7 s and 0.1 s); the driver and the stub's image and start 11 to 26 s; the step 26, 29 and 46 s, the last with the driver and the stub's image built anew [V] | two modules of one `go.mod`, zips of about 200 bytes | no other leg: `e2e (go)` starts only on a change of Go's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | locally about 4 min 5 s to 4 min 25 s (`make dev-up` 3 min 30 s, the step 26 to 46 s, `make dev-down` 9 s, each measured on its own) [V]; in CI about 8 runner minutes [I: `e2e (helm)`'s 6.4 and 8.5, the leg of the same shape] | no client image | a push that changes the format: about 8 runner minutes [I] |
+| Test upstream image | `quader-e2e-gostub`: the stub as its own process, the corpus generated in code | about 3 s to build [V], built by `e2e.sh` in the leg | 9.7 MB | `e2e (go)` only |
+| Nightly, `format-go` | the same leg in lane 3 after `format-pypi` | 9 min [I] in `nightlyMinutes` | as above | lane 3: 160 to 169 minutes, still below lane 1's 260 |
+
+Each case failed first (a remote without `checksumDatabase`; the `.netrc` in the second case), and the leg's new push cases failed when
+the `gomod` pattern was dropped or widened to `go` [V]. With 25 formats the cost stays a constant of the format's own: one leg started by
+its own files alone, no client image and nothing loaded into another format's leg. What the upload, the remote, the database's checks and
+the virtual repository do between the go command and the upstream is tested once, in process, in the format's three integration areas.
