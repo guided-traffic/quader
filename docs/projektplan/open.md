@@ -352,6 +352,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   runs; a second failure is looked into. The nightly `HA and Performance (all legs)` 49132243707 lost `drain-roles` and `npm-ha` in the
   runners' name-resolution outage of 16:48 to about 17:20 (a `kubectl exec` stream closed 1006, 503s in the warm-up, artifact uploads
   refused).
+  Test and Release 49148441397 (156cd1cb2) held its release the same way: `unit tests` failed on `TestServeProcess` (its drain fixture,
+  built since 2026-12-12 with the unit run's race detector and coverage of every package, was not ready within the test's 15 s on a
+  runner carrying two runs; on the failure path the test read the process's output while it was written, a data race of the test).
+  The wait is 60 s now, a bound on a start that never ends, the time to ready is logged (1.9 to 5.2 s locally at load 100), and the
+  output buffer is locked. Its WebKit fixtures failed on `requests.spec.ts:323` with the same `frames` for `calls`: a second failure,
+  so UT-11 takes it.
 - **Test and Release 49134807085** (3a2363b30, 2026-12-13) released nothing: the runners lost their name resolution from about 16:48
   (`EAI_AGAIN` for the artifact and results hosts, `go install` against `GOPROXY` stopped after 300 s in `Code Linting`, `chart`'s tests
   waited 5 minutes on IO), so the unit tests passed and their uploads failed, and Semantic Release did not run. Its commits (UT-9, FU-3)
