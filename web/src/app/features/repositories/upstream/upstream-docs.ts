@@ -82,6 +82,7 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
       case 'ollama':
       case 'pypi':
       case 'helm':
+      case 'go':
         return null;
       default:
         unnamedFormat(f);
@@ -108,6 +109,7 @@ const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version
   ollama: 'none',
   pypi: 'none',
   helm: 'none',
+  go: 'none',
 };
 
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */

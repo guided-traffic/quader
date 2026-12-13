@@ -39,6 +39,9 @@ type info struct {
 // handleList is GET and HEAD of `<emodule>/@v/list` (R-GO-008): the module's releases and pre-releases the caller may read, one per
 // line, oldest first; no pseudo-version (Q-GO-6). A module without a version the caller may read is 404.
 func (f *Format) handleList(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteList(ctx, rq, w)
+	}
 	module := rq.Params.Get(paramModule)
 	vs, err := f.versions(ctx, rq, module, rq.Path.Path, "")
 	if err != nil {
@@ -57,6 +60,9 @@ func (f *Format) handleList(ctx context.Context, rq *formats.Request, w http.Res
 // handleLatest is GET and HEAD of `<emodule>/@latest` (R-GO-008, Q-GO-6): the highest release the caller may read, else the highest
 // pre-release, else the highest pseudo-version.
 func (f *Format) handleLatest(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteLatest(ctx, rq, w)
+	}
 	module := rq.Params.Get(paramModule)
 	vs, err := f.versions(ctx, rq, module, rq.Path.Path, "")
 	if err != nil {
@@ -68,6 +74,9 @@ func (f *Format) handleLatest(ctx context.Context, rq *formats.Request, w http.R
 // handleInfo is GET and HEAD of `<emodule>/@v/<version>.info` (R-GO-008): the version and the time of its publish. A version that is
 // not canonical has no answer in a local repository (R-GO-004).
 func (f *Format) handleInfo(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteInfo(ctx, rq, w)
+	}
 	module, v := rq.Params.Get(paramModule), rq.Params.Get(paramVersion)
 	if version.Check(module, v) != nil {
 		return notFound(module, v)
@@ -175,7 +184,7 @@ func writeDoc(w http.ResponseWriter, rq *formats.Request, contentType string, bo
 }
 
 // handleFile is GET and HEAD of a version's `.mod` and `.zip` (R-GO-008): the stored item, with the ETag and the conditional answers of
-// every download. A version that is not canonical is 404 (R-GO-004).
+// every download; on a remote the item or its one fetch (handleRemoteFile). A version that is not canonical is 404 (R-GO-004).
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	module, v := rq.Params.Get(paramModule), rq.Params.Get(paramVersion)
 	if version.Check(module, v) != nil {
@@ -188,6 +197,9 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	target := formats.Target{Package: module, Version: v, Path: p, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
+	}
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteFile(ctx, rq, w, module, v, p)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: p})
 	if err != nil {

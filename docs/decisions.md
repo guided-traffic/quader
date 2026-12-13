@@ -14013,10 +14013,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-26 questions on [spec/formats/go.md](spec/formats/go.md).
+28 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 26 questions</summary>
+<summary>Q-GO: 28 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14045,6 +14045,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-23](spec/formats/go.md#q-go-23--a-published-zip-is-stored-as-the-go-commands-zip-of-its-files-without-folder-entries) | A published zip is stored as the go command's zip of its files, without folder entries | Decided by the development agent on 2026-12-13 while building GO-1 | (a) The zip is written anew, files only, when it holds a folder entry or a file left out; its `h1:` is that of the kept files | — |
 | [Q-GO-24](spec/formats/go.md#q-go-24--a-module-zips-hash-pass-is-a-streaming-pass-with-the-formats-own-declared-bounds) | A module zip's hash pass is a streaming pass with the format's own declared bounds | Decided by the development agent on 2026-12-13 while building GO-1, revised on 2026-12-13 after GO-4's measurement | (b) The hash pass is a streaming pass of R-ARCH-028 with the format's own declared bounds (`NewZipDeclared`): at most 10,000 entries, folders counted; the declared sizes of all files at most 500 MiB, checked before a byte is inflated; a file's declared ratio at most 1,000:1 plus 128 KiB | — |
 | [Q-GO-25](spec/formats/go.md#q-go-25--a-versions-mod-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | A version's `.mod` is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-13 while building GO-3 | (a) The `.mod` is an ordinary item; `OnCommit` refuses every write of it but the publish's, `OnItemsRemoved` a delete of it without its zip | — |
+| [Q-GO-27](spec/formats/go.md#q-go-27--a-remote-keeps-a-canonical-info-as-a-document-of-the-metadata-period) | A remote keeps a canonical `.info` as a document of the metadata period | Decided by the development agent on 2026-12-13 while building GO-4 | (a) A document of the metadata period: kept `600` s, revalidated after it, served stale while the upstream fails | — |
+| [Q-GO-28](spec/formats/go.md#q-go-28--a-held-back-versions-files-answer-the-platforms-403-not-404) | A held-back version's files answer the platform's `403`, not `404` | Decided by the development agent on 2026-12-13 while building GO-4 | (a) The platform's `403 not_allowed_in_repository` | — |
 | [Q-GO-29](spec/formats/go.md#q-go-29--a-retraction-is-the-versions-yank-with-its-rationale-a-modules-deprecation-the-packages) | A retraction is the version's yank with its rationale, a module's deprecation the package's | Decided by the development agent on 2026-12-13 while building GO-7 | (a) A retracted version is `yanked` with the rationale; the `Deprecated:` text is the module's deprecation of `scope: package` | — |
 
 </details>

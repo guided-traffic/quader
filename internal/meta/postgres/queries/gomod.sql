@@ -1,6 +1,6 @@
--- The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, R-GO-009, Q-GO-2): the row of a module
--- version a publish writes, the checks of a version and of a path's case under the lock of the path's fold, a module's stored versions,
--- and the row's move to the trash or to its tombstone and back. The module path is as written; its fold and the canonical version are
+-- The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, R-GO-009, R-GO-010, Q-GO-2): the row of
+-- a module version a publish or a remote's fill writes, the checks of a version and of a path's case under the lock of the path's fold, a
+-- module's stored versions, the row's move to the trash or to its tombstone and back, and the purge of a remote's rows. The module path is as written; its fold and the canonical version are
 -- built by the format.
 
 -- name: GomodVersion :many
@@ -55,3 +55,8 @@ UPDATE gomod_versions
    SET state = 'live', removed_at = NULL
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND module = sqlc.arg(module)::text AND version = sqlc.arg(version)::text
    AND state = 'trashed';
+
+-- name: BackupGomodDeleteRemoteVersions :execrows
+-- The version rows of one Go remote after its cache was emptied (R-BAK-008, R-GO-010): a remote keeps no tombstone, so a version the
+-- upstream still serves is fetched and recorded again.
+DELETE FROM gomod_versions WHERE repo_id = sqlc.arg(repo_id)::bigint;

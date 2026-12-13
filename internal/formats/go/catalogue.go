@@ -1,0 +1,93 @@
+package gomod
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/go/modpath"
+	"github.com/guided-traffic/quader/internal/formats/go/version"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+)
+
+// The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/go.md R-GO-013): a module is looked up by its exact path, over
+// its list; nothing else is read from the upstream.
+//
+//	Package(module)         ─▶ u.Document(<emodule>/@v/list) ─▶ its versions, newest first, no pseudo-version
+//	VersionProbe(module, v) ─▶ the same ─▶ the version's .mod and .zip (a probe, R-CUR-011)
+
+// The declaration's reasons (formats.CatalogueDeclaration).
+const (
+	noSearch = "no module proxy offers a search; a module is looked up by its path"
+	noLevels = "a module path has no levels the protocol lists"
+)
+
+var (
+	_ formats.Catalogue  = remoteAdapter{}
+	_ discover.Catalogue = remoteAdapter{}
+)
+
+// CatalogueCaps implements [discover.Catalogue].
+func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
+	return discover.CatalogueCaps{Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "unknown"}, nil
+}
+
+// Search implements [discover.Catalogue]: no module proxy offers one.
+func (remoteAdapter) Search(context.Context, discover.Upstream, discover.SearchQuery) (discover.SearchPage, error) {
+	return discover.SearchPage{}, discover.ErrNotOffered
+}
+
+// Children implements [discover.Catalogue]: a module path has no levels.
+func (remoteAdapter) Children(context.Context, discover.Upstream, discover.LevelRequest) (discover.LevelPage, error) {
+	return discover.LevelPage{}, discover.ErrNotOffered
+}
+
+// catalogueList reads a module's list through u, filling it when stale, and returns its canonical versions; found is false for a path
+// that is no module path and for a module the upstream does not have.
+func catalogueList(ctx context.Context, u discover.Upstream, module string) ([]string, bool, error) {
+	module = strings.TrimSpace(module)
+	p, ok := listPath(module)
+	// A path that is no module path names nothing upstream: not found, not an error.
+	if valid := modpath.Check(module) == nil; !valid || !ok {
+		return nil, false, nil
+	}
+	doc, found, err := u.Document(ctx, p, "")
+	if err != nil || !found {
+		return nil, false, err
+	}
+	return listed(doc, module), true, nil
+}
+
+// Package implements [discover.Catalogue]: the versions the upstream's list names, newest first by R-GO-004's order, without
+// pseudo-versions, which no list names (Q-GO-6). The list tells no time and no description.
+func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
+	vs, found, err := catalogueList(ctx, u, name)
+	if err != nil || !found {
+		return discover.PackageInfo{}, err
+	}
+	vs = slices.DeleteFunc(vs, version.IsPseudo)
+	slices.SortFunc(vs, func(a, b string) int { return version.Compare(b, a) })
+	facts := make([]discover.VersionFacts, len(vs))
+	for i, v := range vs {
+		facts[i] = discover.VersionFacts{Version: v}
+	}
+	info := discover.PackageInfo{Found: true, Name: strings.TrimSpace(name)}
+	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(facts, rq)
+	return info, nil
+}
+
+// VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a version the module's list names, by its .mod and
+// .zip. A version the list does not name is not there.
+func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
+	module := strings.TrimSpace(name)
+	vs, found, err := catalogueList(ctx, u, module)
+	if err != nil || !found {
+		return formats.Probe{}, false, err
+	}
+	v = strings.TrimSpace(v)
+	if !slices.Contains(vs, v) {
+		return formats.Probe{}, false, nil
+	}
+	return formats.Probe{Name: module, Version: v, Files: versionFiles(module, v)}, true, nil
+}

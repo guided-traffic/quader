@@ -12,6 +12,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const backupGomodDeleteRemoteVersions = `-- name: BackupGomodDeleteRemoteVersions :execrows
+DELETE FROM gomod_versions WHERE repo_id = $1::bigint
+`
+
+// The version rows of one Go remote after its cache was emptied (R-BAK-008, R-GO-010): a remote keeps no tombstone, so a version the
+// upstream still serves is fetched and recorded again.
+func (q *Queries) BackupGomodDeleteRemoteVersions(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupGomodDeleteRemoteVersions, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const gomodConfused = `-- name: GomodConfused :many
 SELECT module
 FROM gomod_versions
@@ -210,9 +224,9 @@ type GomodVersionRow struct {
 	PublishedAt pgtype.Timestamptz
 }
 
-// The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, R-GO-009, Q-GO-2): the row of a module
-// version a publish writes, the checks of a version and of a path's case under the lock of the path's fold, a module's stored versions,
-// and the row's move to the trash or to its tombstone and back. The module path is as written; its fold and the canonical version are
+// The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, R-GO-009, R-GO-010, Q-GO-2): the row of
+// a module version a publish or a remote's fill writes, the checks of a version and of a path's case under the lock of the path's fold, a
+// module's stored versions, the row's move to the trash or to its tombstone and back, and the purge of a remote's rows. The module path is as written; its fold and the canonical version are
 // built by the format.
 // The row of a module version, whatever its state: a deleted row is the version's tombstone.
 func (q *Queries) GomodVersion(ctx context.Context, arg GomodVersionParams) ([]GomodVersionRow, error) {

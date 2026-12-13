@@ -1,0 +1,104 @@
+package gomod
+
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+)
+
+// The kit's remote of the class remote (R-GO-010, R-GO-011): an upstream module proxy that holds one module with the version the delivery
+// checks keep and the one they refuse, its list, @latest, each version's .info, .mod and zip of a few hundred bytes.
+
+const (
+	kitUpstream = "https://proxy.kit.test/"
+	kitModule   = "git.example.com/acme/kit"
+	kitKept     = "v1.2.0"
+	kitRefused  = "v1.9.7"
+)
+
+// kitPaths are the canonical paths of the kit's module.
+func kitPath(kind fileKind, v string) string {
+	var p string
+	switch kind {
+	case kindList:
+		p, _ = listPath(kitModule)
+	case kindLatest:
+		p, _ = latestPath(kitModule)
+	case kindInfo:
+		p, _ = infoPath(kitModule, v)
+	case kindMod:
+		p, _ = ModPath(kitModule, v)
+	case kindZip:
+		p, _ = ZipPath(kitModule, v)
+	}
+	return p
+}
+
+// kitInfo is a version's .info as a module proxy answers it.
+func kitInfo(v string) []byte { return []byte(`{"Version":"` + v + `","Time":"2026-12-01T10:00:00Z"}`) }
+
+// kitRemote is the fake upstream over the versions, the newest last: the list names them, @latest the newest, and each has its .info,
+// .mod and zip.
+func kitRemote(versions ...string) *formattest.MemRemote {
+	m := &formattest.MemRemote{Docs: map[string][]byte{}, Artifacts: map[string][]byte{}}
+	list := ""
+	for _, v := range versions {
+		list += v + "\n"
+		m.Docs[kitPath(kindInfo, v)] = kitInfo(v)
+		m.Artifacts[kitPath(kindMod, v)] = []byte("module " + kitModule + "\n\ngo 1.24\n")
+		m.Artifacts[kitPath(kindZip, v)] = moduleZip(kitModule, v, v, nil)
+	}
+	m.Docs[kitPath(kindList, "")] = []byte(list)
+	if len(versions) > 0 {
+		m.Docs[kitPath(kindLatest, "")] = kitInfo(versions[len(versions)-1])
+	}
+	return m
+}
+
+// holdRefused stores what the remote holds of the refused version once its zip was cached: the version's row.
+func holdRefused(h *formattest.Host) error {
+	ctx := context.Background()
+	return h.Write(ctx, nil, func(_ formats.Tx, w formats.PackageWriter) error {
+		pkg, _, err := w.EnsureLocked(ctx, h.Ref(), kitModule, kitModule)
+		if err != nil {
+			return err
+		}
+		_, err = w.InsertVersion(ctx, pkg, formats.NewVersion{Version: kitRefused, DisplayVersion: kitRefused})
+		return err
+	})
+}
+
+// remoteConformance adds the class remote's fixtures to the kit's: check 4 (Rewrite is the identity), 22 (the lookup over the list),
+// 23 and 24 (the delivery rules and the held version over the list and @latest) and 28 (the version plan: a version's .mod and zip).
+func remoteConformance(fx *formattest.Fixture) {
+	up := kitRemote(kitKept, kitRefused)
+	fx.Remote = &formattest.RemoteFixture{
+		Upstream: "https://proxy.kit.test",
+		Docs: []formattest.RemoteDoc{
+			{Name: "a module's list", Path: kitPath(kindList, ""), Body: up.Docs[kitPath(kindList, "")]},
+			{Name: "a module's @latest", Path: kitPath(kindLatest, ""), Body: up.Docs[kitPath(kindLatest, "")]},
+			{Name: "a version's .info", Path: kitPath(kindInfo, kitKept), Body: up.Docs[kitPath(kindInfo, kitKept)]},
+		},
+		Identity: "the module proxy protocol's documents name versions and times, never an address: a remote serves them as the upstream sent them",
+	}
+	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
+		Name: "a module proxy", Base: kitUpstream, Limit: 1, Package: kitModule, Absent: "git.example.com/acme/absent",
+		// Three versions: the list is past the kit's bound of 16 bytes.
+		Documents: map[string][]byte{kitPath(kindList, ""): []byte("v1.0.0\n" + kitKept + "\n" + kitRefused + "\n")},
+	}}}
+	fx.Delivery = &formattest.DeliveryFixture{
+		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
+		Upstream: kitUpstream,
+		Package:  kitModule, Refused: kitRefused, Kept: kitKept,
+		Documents:    []string{kitPath(kindList, ""), kitPath(kindLatest, "")},
+		Artifact:     kitPath(kindZip, kitRefused),
+		KeptArtifact: kitPath(kindZip, kitKept),
+		Held: &formattest.HeldFixture{
+			Dropped: func() *formattest.MemRemote { return kitRemote(kitKept) },
+			Hold:    holdRefused,
+			Lists:   []string{kitPath(kindList, "")},
+		},
+	}
+	fx.Download = []string{kitPath(kindMod, kitRefused)}
+}

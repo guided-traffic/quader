@@ -6279,6 +6279,7 @@ const (
 	RemoteFormatNameAnsible     RemoteFormatName = "ansible"
 	RemoteFormatNameDeb         RemoteFormatName = "deb"
 	RemoteFormatNameGeneric     RemoteFormatName = "generic"
+	RemoteFormatNameGo          RemoteFormatName = "go"
 	RemoteFormatNameHelm        RemoteFormatName = "helm"
 	RemoteFormatNameHuggingface RemoteFormatName = "huggingface"
 	RemoteFormatNameNpm         RemoteFormatName = "npm"
@@ -6297,6 +6298,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameDeb:
 		return true
 	case RemoteFormatNameGeneric:
+		return true
+	case RemoteFormatNameGo:
 		return true
 	case RemoteFormatNameHelm:
 		return true

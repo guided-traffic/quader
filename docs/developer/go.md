@@ -2,7 +2,8 @@
 
 The format `go` ([formats/go.md](../spec/formats/go.md)) serves Go modules through the module proxy protocol. Built so far are the class
 local (GO-2, [below](#the-local-class)) with its delete and receipt attestation (GO-3), what the package API, the dependencies, the
-advisories and an endpoint read of a stored version (GO-7, [below](#view-dependencies-advisories-and-exposure)) and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
+advisories and an endpoint read of a stored version (GO-7, [below](#view-dependencies-advisories-and-exposure)), the class remote (GO-4,
+[below](#the-remote-class)) and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
 the go command does, so that the format, its data port and its jobs read a module one way. They import golang.org/x/mod, never its `zip`
 (which imports `os/exec`, refused by `CheckProcesses`, R-VULN-036), and declare themselves leaves in
 [layers.go](../../internal/archtest/layers.go). The directory is `go`, a keyword: each leaf's package clause is its directory's name, and
@@ -55,7 +56,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/go/format.go) | The descriptor (class local, `FetchLeadFile`, the data port, `go.` properties), `Inspect`, the name rule |
+| [format.go](../../internal/formats/go/format.go) | The descriptor (class local, `FetchLeadFile`, the data port, `go.` properties; the remote's rows from `remoteFacts`), `Inspect`, the name rule |
 | [routes.go](../../internal/formats/go/routes.go) | The route table and `Match`: `<emodule>/@v/list`, `@latest`, `.info`, `.mod`, `.zip`, the `PUT` |
 | [upload.go](../../internal/formats/go/upload.go) | The publish: the checks, the rewrite of the zip, the facts, `admissible` (a version once by its two `h1:` hashes, the trash, the tombstone, the case confusion), `RawDeploy` and the answer of a zip at the wrong path |
 | [hooks.go](../../internal/formats/go/hooks.go) | `OnCommit`: the checks again under the module's advisory lock, the claim, the version and its attributes, the row of `gomod_versions`, the event |
@@ -98,6 +99,30 @@ flowchart LR
 The state against the checksum database (`checksumDatabase` of a version's details) is read where the store keeps one; the remote's check
 (GO-5) writes it, so a local version has none.
 
+## The remote class
+
+A remote repository speaks the module proxy protocol to its upstream (Q-GO-9): the upstream path is the request's own path, so the URL map
+holds no row. The engine owns freshness, collapsing, the negative cache and the circuit; the format adds the answers and the fill's check.
+
+```mermaid
+flowchart LR
+  L["GET list, @latest,<br/>canonical .info"] --> M["RemoteFetcher.Metadata:<br/>documents of 600 s (Q-GO-10, Q-GO-27)"]
+  M --> A["handlers_remote.go: list ∪ held versions,<br/>delivery rules, readable; @latest's fallback"]
+  Q["GET master.info"] --> V["RemoteFetcher.Query (Volatile, 600 s per replica)"]
+  F["GET .mod, .zip"] --> S["RemoteFetcher.Artifact: spooled whole"]
+  S --> I["remote_fill.go InspectFill: modzip.Read,<br/>Rewritten or another module → 502"]
+  I --> C["hooks.go OnCommit → commitFill: version row,<br/>zip leads, gomod_versions with both h1:"]
+```
+
+| File | Responsibility |
+|---|---|
+| [remote.go](../../internal/formats/go/remote.go) | The descriptor rows of the class remote (`probePath`, the TTLs, `MaxDocumentBytes`, the probe, `VersionCanon`, `DownloadUnitVersion`); `UpstreamRequest`, `UpstreamQuery` (a non-canonical `.info`), `PrepareFill` (an `@latest` or `.info` that names another module or version is `502`), `ProbeContent` |
+| [handlers_remote.go](../../internal/formats/go/handlers_remote.go) | The answers of a remote: the list, `@latest`, `.info`, the files and a `HEAD` of a zip as a probe |
+| [remote_fill.go](../../internal/formats/go/remote_fill.go) | `InspectFill`: a zip by `modzip.Read`, refused when it would be written anew; a `.mod` by its module line. `commitFill`: the version, its lead file, its attributes and its `gomod_versions` row |
+| [catalogue.go](../../internal/formats/go/catalogue.go) | The catalogue's `Lookup` by module path over `@v/list` and `VersionProbe`; no search, no levels (R-GO-013) |
+| [formatdata/go/remote_purge.go](../../internal/formatdata/go/remote_purge.go), [backup/fixup/gomod.go](../../internal/backup/fixup/gomod.go) | A restore's purge of every remote's cache and its `gomod_versions` rows |
+| [test/gostub](../../test/gostub/stub.go) | The counting upstream: a proxy host and a storage host its zips redirect to, a corpus of one-file modules, a `410`, a `500`, a query |
+
 ## Tests
 
 | Tier | Package: what | Data | Package seconds (measured 2026-12-13; with `-race` as `make test` about 1.2 each) |
@@ -107,4 +132,7 @@ The state against the checksum database (`checksumDatabase` of a version's detai
 | Kit | `go`: `TestR_GO_001_Conformance` over the kit's in-memory host, with the delete, the trash and the restore (check 9) and a zip attested, a `.mod` not (check 18) | zips of a few hundred bytes | 0.1 |
 | Unit | `go`: what the go command leaves out, a version taken by its hashes in every state, `@latest`'s choice (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the recipe of a module in a folder against x/mod's `zip.CreateFromVCS` in a temporary git repository, no network; the trash and its restore over the in-memory host (`TestR_GO_009_*`) | zips of a few hundred bytes; one commit | 0.3 |
 | Unit | `go`: the marks of the newest version (`TestR_GO_009_TheNewestVersionMarks…`), the advisory names and versions (`TestR_GO_020_…`), the range grammar and its 256-byte bound (`TestR_GO_021_…`); the kit's lines and ranges (check 11) and exposure (check 29). `formatdata/go`: the extractor over a `go.mod`'s facts with an `// indirect` line (`TestR_GO_020_…`) | strings, the in-memory host's zips of a few hundred bytes | under 0.1 |
+| Unit | `go`: a fill stored as the upstream sent it or refused (`TestR_GO_010_*`), the probe's route (`TestR_REPO_065_*`); the kit's remote, delivery and catalogue checks in `TestR_GO_001_Conformance` | zips of one `go.mod` | 0.1 |
+| Unit | [test/gostub](../../test/gostub/): the stub's protocol, hosts and counts | the corpus | 0.3 |
+| Integration | [goremote](../../test/integration/goremote/): two lists one request, a zip once across the redirect, a `.mod` alone, an absence remembered, `410`, `500`, a query, a rule, a zip with a folder's entry refused, a restore's purge (`TestR_GO_010_*`, one installation) | zips of one `go.mod`, about 200 bytes | 3.8 to 6.4, 1.9 of it requests |
 | Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the delete through the items API and `/files/`, the tombstone, a `.mod` alone refused (`TestR_GO_009_*`, one installation for its five cases); an endpoint with a rule `>=v1.1.0`, the marks and the dependents through the package API (`TestR_GO_021_*`, one installation) | zips of 200 to 700 bytes | about 13, each test's installation 1.3 to 3.9 of it |

@@ -12,8 +12,9 @@ import (
 
 // conformance is the fixture of the kit over the local class (R-GO-001, R-GO-002): a publish goes through the PUT route into the
 // in-memory twin of the data port; the list, @latest and .info are computed from the version rows (R-GO-008); a delete, the trash and
-// its restore move the rows (R-GO-009); a zip is attested and a .mod is not, neither judged by the signature gate (R-GO-022); the checks
-// of the remote and the virtual class are skipped until those classes join (R-GO-011, R-GO-015).
+// its restore move the rows (R-GO-009); a zip is attested and a .mod is not, neither judged by the signature gate (R-GO-022); the class
+// remote's checks run over the fixtures of remote_conformance_test.go (R-GO-010, R-GO-011); the virtual class's are skipped until it joins
+// (R-GO-015).
 func conformance() formattest.Fixture {
 	const lib = "git.example.com/acme/lib"
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -44,7 +45,7 @@ func conformance() formattest.Fixture {
 	modPath := func(v string) string { p, _ := ModPath(lib, v); return p }
 	pseudo := "v1.0.1-0.20261213101500-0123456789ab"
 	versions := []string{"v0.9.0", "v1.0.0-rc.1", "v1.0.0", pseudo, "v1.1.0"}
-	return formattest.Fixture{
+	fx := formattest.Fixture{
 		Host: hostOptions,
 		Rejects: []string{
 			"git.example.com/acme/lib/@v/v1.0.0.tar", "git.example.com/acme/lib/@v/list/extra", "git.example.com/acme/lib/@latest/x",
@@ -136,16 +137,13 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-GO-011 (package GO-4)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-GO-015 (package GO-6)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a module's README is inside its zip (R-GO-001)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of the go command and curl are R-GO-017's (package GO-9)",
+			formattest.CheckMerge: "no virtual class yet: it joins with R-GO-015 (package GO-8)",
+			formattest.CheckWiki:  "no wiki content: a module's README is inside its zip (R-GO-001)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of the go command and curl are R-GO-017's (package GO-9)",
 		},
 	}
+	remoteConformance(&fx)
+	return fx
 }
 
 // TestR_GO_001_Conformance runs the conformance kit over the format (R-GO-001, R-ARCH-010): the routes and their examples, the error

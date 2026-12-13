@@ -22,13 +22,17 @@ type upload struct {
 // modCommit is the payload of the .mod, the companion of the zip's commit.
 type modCommit struct{ up *upload }
 
-// OnCommit runs in the transaction that wrote an item (R-GO-006, R-GO-007). The zip of a publish takes the module's package row lock
+// OnCommit runs in the transaction that wrote an item (R-GO-006, R-GO-007). A remote's fill gives its version the rows (commitFill,
+// R-GO-010). The zip of a publish takes the module's package row lock
 // and then the lock of its path's case fold, so that the checks after them run alone among the commits that could break them: the
 // version once and the path's case (another publish may have taken either meanwhile). It creates the version (claiming the module for
 // its first one), sets the zip's properties and records the version's row and package.published. The .mod joins its version. Anything
 // else is refused: a module enters a Go repository through its publish, the deploy through /files/ included, and a file that reached
 // it any other way would be one no list names.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
+	}
 	switch p := c.Payload.(type) {
 	case *upload:
 		return f.commitZip(ctx, tx, c, p)

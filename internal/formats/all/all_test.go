@@ -80,7 +80,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"pypi": {"HEAD pypi.file.get"},
 		// A HEAD of a chart archive names its version; the index is no probe (formats/helm.md Q-HELM-18).
 		"helm": {"HEAD helm.chart.get"},
-		"go":   nil, // no class remote yet; the probe is GO-4's (formats/go.md R-GO-013)
+		// A HEAD of a module zip names its version's .mod and zip; a list is no probe (formats/go.md R-GO-013).
+		"go": {"HEAD go.zip.get"},
 		// No class remote yet; the probe of the artifact's document is MVN-4's (formats/maven.md R-MVN-015).
 		"maven": nil,
 	}
@@ -168,8 +169,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"ollama":      formats.DownloadUnitImage,   // a tag pulled with its manifest, its config and its layers (R-OLL-016)
 		"pypi":        formats.DownloadUnitVersion, // the files of one version one caller fetches (R-PYPI-014)
 		"helm":        formats.DownloadUnitVersion, // a chart archive and its .prov one caller fetches (R-HELM-001)
-		// No class remote yet; R-OPS-049's row comes with the remote (formats/go.md R-GO-001, package GO-4).
-		"go": formats.DownloadUnitUndeclared,
+		"go":          formats.DownloadUnitVersion, // a version's .mod and zip one caller fetches (formats/go.md R-GO-001)
 		// No class remote yet; R-OPS-049's row comes with the remote (formats/maven.md R-MVN-001, package MVN-4).
 		"maven": formats.DownloadUnitUndeclared,
 	}

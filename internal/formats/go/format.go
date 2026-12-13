@@ -46,9 +46,10 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-GO-001, with the class local.
+// Descriptor returns the catalog entry of R-GO-001: the class local here, the class remote and its rows from remoteFacts (remote.go),
+// the class virtual once the format has its virtual adapter.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			ID:               ID,
 			DisplayName:      "Go",
@@ -70,6 +71,13 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
 	}
+	remoteFacts(&d)
+	if f.Virtual() != nil {
+		// A mirror remote may be a priority member, so that public modules never reach a later member (R-GO-010, R-REPO-022).
+		d.Classes = append(d.Classes, formats.Virtual)
+		d.PriorityMembers = true
+	}
+	return d
 }
 
 // Routes returns the endpoint map of R-GO-002.

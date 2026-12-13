@@ -70,12 +70,14 @@ proven by the test the requirement names.
 ### R-GO-001 · The Go format and its descriptor
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Partly built** (GO-2, GO-3): the format is registered with the class local ([format.go](../../../internal/formats/go/format.go)),
-its descriptor without the rows of the classes remote and virtual (`upstreamPresets`, `probePath`, the TTLs, `priorityMembers`, `clients`,
-`MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`), its data port ([formatdata/go](../../../internal/formatdata/go/store.go)),
-`RawDeployer`, `ScreenPublisher`, `ItemsRestorer` and `RemovalLocker`; kit `TestR_GO_001_Conformance`. GO-7 added `VersionLiner`,
-`DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). The classes remote and
-virtual and the remote adapter's interfaces of the list below are not (packages GO-4 to GO-6 and GO-8).
+Status: **Partly built** (GO-2, GO-3, GO-4, GO-7): the format is registered with the classes local and remote
+([format.go](../../../internal/formats/go/format.go)), the remote's rows `probePath`, the TTLs, `MaxDocumentBytes`, `VersionCanon`,
+`DownloadUnit` and `Probes` ([remote.go](../../../internal/formats/go/remote.go)), its data port
+([formatdata/go](../../../internal/formatdata/go/store.go)), `RawDeployer`, `ScreenPublisher`, `ItemsRestorer`, `RemovalLocker` and, on the
+remote adapter, `FillInspector`, `Catalogue` and `VersionProber` (GO-4); kit `TestR_GO_001_Conformance`. GO-7 added `VersionLiner`,
+`DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). The class virtual with
+`priorityMembers` joins with its adapter (GO-8), `upstreamPresets` with the preset's repository (GO-6); `clients`, `MirrorLister`,
+`ProbeHinter` and the other interfaces of the list below are not built (packages GO-5, GO-6, GO-8, GO-9).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
 `internal/formats/go` with the package clause `gomod`, its data port `internal/formatdata/go` likewise (Q-GO-1). Its descriptor:
@@ -117,9 +119,10 @@ Acceptance criteria:
 ### R-GO-002 · The repository URL and the module proxy protocol
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Partly built** (GO-2): the five read routes and the `PUT` of a local repository with their `Match`
+Status: **Partly built** (GO-2, GO-4): the five read routes and the `PUT` of a local repository with their `Match`
 ([routes.go](../../../internal/formats/go/routes.go)) and the errors in one line ([errors.go](../../../internal/formats/go/errors.go));
-integration `golocal`. `go.sumdb.get` and the answers of a remote and a virtual repository are not (packages GO-4, GO-5).
+integration `golocal`; the answers of a remote repository (GO-4, [handlers_remote.go](../../../internal/formats/go/handlers_remote.go),
+integration `goremote`). `go.sumdb.get` and the answers of a virtual repository are not (packages GO-5, GO-8).
 
 The routes below `/api/go/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005), each matched by the route's own
 `Match` because a module path has any number of segments ([route.go](../../../internal/formats/route.go) [V]):
@@ -368,7 +371,11 @@ Acceptance criteria:
 ### R-GO-010 · A remote speaks the module proxy protocol to its upstream
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-008
 
-Status: **Not built** (package GO-4).
+Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go) (the upstream requests),
+[handlers_remote.go](../../../internal/formats/go/handlers_remote.go) (the answers), [remote_fill.go](../../../internal/formats/go/remote_fill.go)
+(`InspectFill` and the version rows of a fill), the counting stub [test/gostub](../../../test/gostub/stub.go); unit
+`TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll`, integration `TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream`.
+The lookup in the checksum database of the diagram below is GO-5's (R-GO-012); the priority member is the virtual's (GO-8).
 
 ```mermaid
 sequenceDiagram
@@ -392,9 +399,17 @@ sequenceDiagram
 - **The upstream URL is a module proxy's URL** (Q-GO-9), normalized with a trailing slash: proxy.golang.org, another Quader's repository,
   any server of the protocol. The upstream path of a request is the request's path; the format derives every address and the URL map holds
   no row. Upstream kinds that are a version control host (GitHub, GitLab, Bitbucket) are deferred (the Deferred table).
-- **What a remote stores**: the `.zip`, the `.mod` and a canonical `.info` as items, the `@v/list` and `@latest` as documents; a version
-  row with the first stored file of a version, the `.mod` or the `.zip`, so that the screens and the cleanup rules see a remote's
-  versions as a local's; the facts of R-GO-005 from a stored `.zip` and `.mod`.
+- **What a remote stores**: the `.zip` and the `.mod` as items; the `@v/list`, `@latest` and a canonical `.info` as documents of the
+  metadata period (Q-GO-27); a version row with the first stored file of a version, the `.mod` or the `.zip`, so that the screens and the
+  cleanup rules see a remote's versions as a local's; the facts of R-GO-005 from a stored `.zip` and `.mod`, and the version's `h1:`
+  hashes once its zip is stored.
+- **A fill is stored as the upstream sent it or not at all**: a zip that breaks the rules of R-GO-005, that names another module or that
+  `modzip.Read` would have to write anew (a folder's entry, a file the go command leaves out) answers `502` and stores nothing, so that no
+  item carries another hash than the upstream's bytes; a `.mod` whose module line names another module likewise.
+- **The list a remote answers** is the upstream's list joined with the versions the remote holds that the upstream no longer lists
+  ([Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)), less pseudo-versions,
+  held-back versions and those the caller may not read; `@latest` is the upstream's answer, or, when the version it names is held back or
+  unreadable, the newest version of that list.
 - **Priority resolution** (R-REPO-022): a mirror remote may be a priority member, so that public modules never reach a later member.
 - **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, a module is
   read by whoever the remote's members, visibility and grants allow ([CLAUDE.md](../../../CLAUDE.md), "A remote's restrictions end where
@@ -408,23 +423,27 @@ Acceptance criteria:
 ### R-GO-011 · Remote: periods, immutables, `404` and `410`, queries
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-016
 
-Status: **Not built** (package GO-4).
+Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go),
+[handlers_remote.go](../../../internal/formats/go/handlers_remote.go); integration
+`TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream` (its subtests of absence, `410`, `500`, the query and the rule); the
+kit's remote, delivery and catalogue checks (`TestR_GO_001_Conformance`).
 
-- **Periods** (Q-GO-10): `@v/list` and `@latest` are fresh for `cache.metadataTtlSeconds` (`600`) and revalidated after it; an answer of
-  `404` or `410` is remembered `cache.notFoundTtlSeconds` (`600`), so that the go command's prefix probes (R-GO-015) stay cheap.
-- **Immutables**: a `.zip`, a `.mod` and the `.info` of a canonical version never change; a stored one is never fetched again
-  (R-REPO-041, "immutable stays immutable").
+- **Periods** (Q-GO-10): `@v/list`, `@latest` and a canonical `.info` are fresh for `cache.metadataTtlSeconds` (`600`) and revalidated
+  after it (Q-GO-27); an answer of `404` or `410` is remembered `cache.notFoundTtlSeconds` (`600`), so that the go command's prefix probes
+  (R-GO-015) stay cheap.
+- **Immutables**: a `.zip` and a `.mod` never change; a stored one is never fetched again (R-REPO-041, "immutable stays immutable").
 - **A non-canonical `.info`** (`master.info`) is passed through as a `Volatile` query, kept per replica for the metadata period
   (`RemoteFetcher.Query`, [remote.go](../../../internal/formats/remote.go) [V]); the version it names is then fetched as any.
 - **`404` and `410`** of the upstream are the module's absence, answered `404`; any other failure answers `502` with one line naming the
   upstream, never `404`, so that a client does not move on to a `direct` it may have kept.
 - **Delivery rules** (R-CUR-001) act on the module path and the canonical version: a held-back version is left out of the list and of
-  `@latest`'s choice, and its files answer `404`.
+  `@latest`'s choice, and its `.info`, `.mod` and `.zip` answer the platform's refusal `403 not_allowed_in_repository` (R-CUR-003,
+  Q-GO-28) before the upstream is asked.
 
 Acceptance criteria:
 
 - Integration (`goremote`): an unknown module `404`, then no request for 600 s; the stub's `410` `404`; its `500` `502`; `master.info`
-  passed through and kept; a rule that holds back `v1.1.0` leaves it out of the list.
+  passed through and kept; a rule that holds back `v1.1.0` leaves it out of the list and of `@latest`, and its zip answers `403`.
 
 ### R-GO-012 · Remote: what Quader checks against the checksum database
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-014
@@ -477,7 +496,9 @@ Acceptance criteria:
 ### R-GO-013 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-008
 
-Status: **Not built** (packages GO-4, GO-6).
+Status: **Partly built** (GO-4): `probePath` ([remote.go](../../../internal/formats/go/remote.go)), the probe's route (unit `TestR_REPO_065_WhatAProbeOfGoIs`), the catalogue's `Lookup` and `VersionProbe` ([catalogue.go](../../../internal/formats/go/catalogue.go),
+kit check 22). The preset with its repository in the project `upstream` (a preset declares its repository, R-REPO-066, so the two land
+together), the hint, the shadowing check over `@v/list` and the mirror are not (package GO-6).
 
 - **The preset** (R-REPO-062, Q-GO-11), a switched-off repository of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -490,8 +511,8 @@ Status: **Not built** (packages GO-4, GO-6).
   `text/html`, "This address is a web site. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/"; for a `404` in
   `text/plain`, "This is a module proxy. It does not hold golang.org/x/mod, which is expected of a proxy of private modules".
 - **The probe** (R-REPO-065): `HEAD` of `go.zip.get`, "a HEAD of a module zip".
-- **The catalogue** (R-CUR-007): `Lookup` by exact module path (the module's `@v/list` and `@latest`); no `Search`, as no module proxy
-  offers one. `VersionProbe` names a version's zip.
+- **The catalogue** (R-CUR-007): `Lookup` by exact module path (the module's `@v/list`, newest first, without pseudo-versions); no
+  `Search`, as no module proxy offers one. `VersionProbe` names a listed version's `.mod` and zip.
 - **The shadowing check** (R-REPO-048) reads a module's `@v/list` as its package document.
 - **The mirror** (R-REPO-051, `MirrorLister`): `names`, the module paths the include patterns name literally; a pass's plan is their
   listed versions within the version bounds (R-REPO-052).
@@ -739,7 +760,10 @@ Status: **Partly built** (each package lands its own cases): the unit and kit ca
 2026-12-13) and the integration area `golocal` of GO-2 (about 10 s measured under a machine load of 20 to 40 on 20 cores, its stack's start
 included; the estimate below assumes a calm runner) [V]; GO-3's delete case adds about 0.9 s of requests and one installation's setup of
 1.3 to 3.9 s to `golocal` (12 s for the area, measured 2026-12-13) [V]; GO-7's unit cases take under 0.1 s, and its one integration case
-adds one installation and twenty requests, 2.7 to 3.3 s, to `golocal` (12.9 s for the area, measured 2026-12-13) [V].
+adds one installation and twenty requests, 2.7 to 3.3 s, to `golocal` (12.9 s for the area, measured 2026-12-13) [V]; GO-4's unit cases
+(the fill's refusals, the probe, the kit's remote checks) about 0.1 s, the stub's own test 0.3 s, and the area `goremote` 3.8 to 6.4 s
+with its stack's start, 1.9 s of it requests, over zips of one `go.mod` of about 200 bytes (measured 2026-12-13 under a machine load of
+35 on 20 cores) [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1147,6 +1171,39 @@ format holds for every format.
 
 **Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-020.
 
+### Q-GO-27 · A remote keeps a canonical `.info` as a document of the metadata period
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-4 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-GO-010 named a canonical `.info` an item, never fetched again. The route `go.info.get` is of the kind `Metadata` for every class
+(R-GO-002), and the kit refuses a `Metadata` route whose path classifies as content (`formattest`, the route rule [V]).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A document of the metadata period: kept `600` s, revalidated after it, served stale while the upstream fails (chosen) | The route keeps one kind; no item, no scan and no download for a few bytes of JSON; the engine's collapsing, negative cache and circuit act on it as on the list | One upstream request per version and 600 s while it is asked |
+| (b) An item, as R-GO-010 said | Never asked again | The route's kind becomes `Download` for every class: each `.info` the go command reads is a download, scanned and gated |
+| (c) Derived from the stored zip | No upstream request | The zip holds no commit time; the `Time` would be Quader's fetch time, not the version's |
+
+**Choice:** (a). **Applied in the spec:** R-GO-010, R-GO-011.
+
+### Q-GO-28 · A held-back version's files answer the platform's `403`, not `404`
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-4 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-GO-011 said a held-back version's files answer `404`. The remote engine refuses a document or file the delivery rules hold back
+with `403 not_allowed_in_repository` before the upstream is asked, for every format (remote-curation.md R-CUR-003 [V]), and the kit's
+delivery check expects that refusal. The go command moves on to the next entry of a `GOPROXY` list joined by `,` only on `404` and `410`
+[V-doc].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's `403 not_allowed_in_repository` (chosen) | A rule cannot be bypassed by a `GOPROXY` of `<quader>,direct`; one refusal for every format; the go command prints the line that names the rule | A build that lists Quader before another proxy stops at a held-back version |
+| (b) `404` as R-GO-011 said | The go command moves on | Moving on is the rule's bypass; a format's own answer beside the engine's refusal |
+
+**Choice:** (a). **Applied in the spec:** R-GO-011.
+
 ### Q-GO-29 · A retraction is the version's yank with its rationale, a module's deprecation the package's
 
 Status: **Decided by the development agent** on 2026-12-13 while building GO-7 — selected from the options below; it stands until the
@@ -1193,8 +1250,9 @@ local and a remote of proxy.golang.org; a manual claim of the organization's pre
 
 ### H-3384 · A remote's zip is spooled whole before its first byte goes out
 
-Component: the remote's check (R-GO-012). Subject: large module zips. Dormant until GO-5 lands. The client waits for the whole fetch and
-the hash; a zip of up to 500 MiB is held on the replica's spool. What makes it real: modules of hundreds of megabytes fetched through a slow
+Component: the remote's fill (R-GO-010) and its check (R-GO-012). Subject: large module zips. Live since GO-4: `InspectFill` reads the
+whole zip for its rules and its `h1:` hash before the first byte goes out. The client waits for the whole fetch and the hash; a zip of up
+to 500 MiB is held on the replica's spool. What makes it real: modules of hundreds of megabytes fetched through a slow
 upstream by a client with a short timeout.
 
 ### H-3385 · A client committed to the relay fails while Quader cannot reach the database

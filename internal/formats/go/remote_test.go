@@ -1,0 +1,136 @@
+package gomod
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/go/rows"
+)
+
+// remoteHost is a host of a remote repository over the fake upstream.
+func remoteHost(up *formattest.MemRemote) *formattest.Host {
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
+	return formattest.NewHost(New(), o)
+}
+
+// inspectFill runs the remote's fill hook over the bytes as the engine runs it on a spooled file.
+func inspectFill(h *formattest.Host, p string, data []byte) (*formats.Inspection, error) {
+	base, _ := url.Parse(kitUpstream)
+	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: base, Data: h.FormatData(ID)}
+	return h.Format().Remote().(formats.FillInspector).InspectFill(context.Background(), rc, formats.Path{Path: p}, formattest.Spool(data))
+}
+
+// TestR_REPO_065_WhatAProbeOfGoIs: a HEAD of a module zip tells the host of a probe of its version with the version's .mod and zip; a GET
+// of the zip, a HEAD of its .mod, the list and a HEAD of a zip the upstream does not have do not (R-GO-013). Milliseconds; zips of a few
+// hundred bytes.
+func TestR_REPO_065_WhatAProbeOfGoIs(t *testing.T) {
+	up := kitRemote(kitKept, kitRefused)
+	h := remoteHost(up)
+	ctx := context.Background()
+	serve := func(method, path string) int {
+		t.Helper()
+		resp, err := h.Serve(ctx, method, path, nil, false)
+		if err != nil {
+			t.Fatalf("%s %s: %v", method, path, err)
+		}
+		return resp.Code
+	}
+	seen := func() []formats.Probe { p := up.ProbesSeen(); up.Probes = nil; return p }
+
+	if code := serve(http.MethodHead, kitPath(kindZip, kitKept)); code != http.StatusOK {
+		t.Fatalf("HEAD: %d", code)
+	}
+	got := seen()
+	want := []formats.Path{{Path: kitPath(kindMod, kitKept)}, {Path: kitPath(kindZip, kitKept)}}
+	if len(got) != 1 || got[0].Name != kitModule || got[0].Version != kitKept || !reflect.DeepEqual(got[0].Files, want) {
+		t.Fatalf("probes %+v, want one of %s %s with %v", got, kitModule, kitKept, want)
+	}
+	for _, c := range []struct {
+		method, path string
+		code         int
+	}{
+		{http.MethodGet, kitPath(kindZip, kitKept), http.StatusOK},
+		{http.MethodHead, kitPath(kindMod, kitKept), http.StatusOK},
+		{http.MethodGet, kitPath(kindList, ""), http.StatusOK},
+		{http.MethodHead, kitPath(kindZip, "v3.0.0"), http.StatusNotFound},
+	} {
+		if code := serve(c.method, c.path); code != c.code {
+			t.Errorf("%s %s: %d, want %d", c.method, c.path, code, c.code)
+		}
+		if got := seen(); len(got) != 0 {
+			t.Errorf("%s %s told %d probes, want none", c.method, c.path, len(got))
+		}
+	}
+}
+
+// TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll: a remote's zip that the go command would write anew (a folder entry) is refused
+// with 502 and nothing to store, never kept under another h1: hash than the upstream's; so are a zip of another module and a .mod whose
+// module line names another. A .mod stored first gives the version its row; the zip after it becomes the version's lead and gives it
+// both hashes. Milliseconds; zips of a few hundred bytes.
+func TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll(t *testing.T) {
+	h := remoteHost(kitRemote())
+	v := "v1.0.0"
+	zip, mod := kitPath(kindZip, v), kitPath(kindMod, v)
+	at := time.Date(2026, 12, 13, 10, 15, 0, 0, time.UTC)
+	refused := map[string]struct {
+		path string
+		data []byte
+	}{
+		"a zip with a folder entry": {zip, zipOf(
+			zipEntry{name: kitModule + "@" + v + "/", modified: at},
+			zipEntry{name: kitModule + "@" + v + "/go.mod", body: "module " + kitModule + "\n", modified: at},
+		)},
+		"a zip of another module":         {zip, moduleZip("git.example.com/acme/other", v, "x", nil)},
+		"a .mod of another module":        {mod, []byte("module git.example.com/acme/other\n")},
+		"a .mod that is no go.mod at all": {mod, []byte("<html>not found</html>\n")},
+	}
+	for name, c := range refused {
+		_, err := inspectFill(h, c.path, c.data)
+		if errs.KindOf(err) != errs.UpstreamFailed {
+			t.Errorf("%s: %v, want 502 upstream_error", name, err)
+		}
+	}
+
+	ctx := context.Background()
+	modBytes := []byte("module " + kitModule + "\n\ngo 1.24\n")
+	ins, err := inspectFill(h, mod, modBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Fill(ctx, formats.Path{Path: mod}, mediaMod, modBytes, ins); err != nil {
+		t.Fatal(err)
+	}
+	vs, _, err := h.Packages().Versions(ctx, h.Ref(), kitModule)
+	if err != nil || len(vs) != 1 || vs[0].Version != v {
+		t.Fatalf("after the .mod: %+v %v, want the version's row", vs, err)
+	}
+	if _, found, _ := twinOf(h).Version(ctx, nil, 1, kitModule, v); found {
+		t.Error("the .mod alone wrote the version's row of both hashes, which only the zip knows")
+	}
+	zipBytes := moduleZip(kitModule, v, "a", nil)
+	if ins, err = inspectFill(h, zip, zipBytes); err != nil {
+		t.Fatal(err)
+	}
+	c, err := h.Fill(ctx, formats.Path{Path: zip}, mediaZip, zipBytes, ins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vs, _, _ = h.Packages().Versions(ctx, h.Ref(), kitModule)
+	var fx rows.Facts
+	if len(vs) != 1 || vs[0].LeadItem != c.Item.ID || json.Unmarshal(vs[0].Attributes, &fx) != nil || fx.ZipHash == "" || fx.ModHash == "" {
+		t.Errorf("after the zip: %+v, want one version led by the zip with both hashes in its facts", vs)
+	}
+	row, found, _ := twinOf(h).Version(ctx, nil, 1, kitModule, v)
+	if !found || row.ZipHash != fx.ZipHash || row.ModHash != fx.ModHash {
+		t.Errorf("the version's row %+v, want the zip's hashes %s %s", row, fx.ZipHash, fx.ModHash)
+	}
+}

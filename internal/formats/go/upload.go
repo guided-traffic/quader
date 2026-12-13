@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/go/gomodfile"
 	"github.com/guided-traffic/quader/internal/formats/go/modpath"
 	"github.com/guided-traffic/quader/internal/formats/go/modzip"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
@@ -297,8 +298,14 @@ func rewrite(ctx context.Context, rq *formats.Request, m *modzip.Module) (format
 // factsOf is what a version keeps of its go.mod (R-GO-005), the version's attributes: the lines the screens, the dependencies and the
 // retractions read, and the two h1: hashes of go.sum (rows.Facts).
 func factsOf(m *modzip.Module) ([]byte, error) {
-	fx := rows.Facts{Module: m.Path, Version: m.Version, ZipHash: m.ZipHash, ModHash: m.ModHash}
-	if g := m.GoMod; g != nil {
+	return modFacts(m.Path, m.Version, m.GoMod, m.ZipHash, m.ModHash)
+}
+
+// modFacts is the JSON of a version's facts from its go.mod (nil for a zip without one) and its two h1: hashes; a remote that stored the
+// version's .mod alone knows no zipHash yet.
+func modFacts(module, v string, g *gomodfile.File, zipHash, modHash string) ([]byte, error) {
+	fx := rows.Facts{Module: module, Version: v, ZipHash: zipHash, ModHash: modHash}
+	if g != nil {
 		fx.Go, fx.Toolchain, fx.Deprecated = g.Go, g.Toolchain, g.Deprecated
 		for _, r := range g.Requires {
 			fx.Requires = append(fx.Requires, rows.Require{Path: r.Path, Version: r.Version, Indirect: r.Indirect})
