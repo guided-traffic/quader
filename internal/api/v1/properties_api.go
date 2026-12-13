@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -54,7 +55,10 @@ func (s *Server) GetItemProperties(w http.ResponseWriter, r *http.Request, proje
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := gen.ItemProperties{Path: view.Path, Properties: map[string][]string(view.Properties), ReservedPrefixes: view.Reserved}
+	out := gen.ItemProperties{
+		Path: view.Path, Properties: map[string][]string(view.Properties), ReservedPrefixes: view.Reserved,
+		FileKeys: catalog.Default().FileProperties(),
+	}
 	if out.Properties == nil {
 		out.Properties = map[string][]string{}
 	}

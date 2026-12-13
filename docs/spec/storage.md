@@ -2713,11 +2713,14 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
   answers `409 generated_item`.
 - A package version's properties are those of its lead item (`package_versions.lead_item_id`): the version page edits the lead file's
   path; there are no package-wide properties ([Q-STOR-621](#q-stor-621--a-versions-properties-are-its-lead-files-the-root-has-none)).
+  A format's keys that describe one file and not the version (its `Descriptor.FileProperties`: a provider zip's `terraform.os`,
+  `terraform.arch`, `terraform.h1`) stay on the file; the read names them in `fileKeys` and the version's block leaves them out
+  ([api-and-ui.md](api-and-ui.md) Q-UI-2065).
 - API (permission: `read` for reading, `annotate` for writing):
 
   | Method | Path | Body | Result |
   |---|---|---|---|
-  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=a&keys=b` | — | `200 {"path": …, "properties": {"stage": ["qa"]}, "reservedPrefixes": [...]}`; `properties` is `{}` when none |
+  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=a&keys=b` | — | `200 {"path": …, "properties": {"stage": ["qa"]}, "reservedPrefixes": [...], "fileKeys": [...]}`; `properties` is `{}` when none |
   | `PATCH` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&recursive=false` | `application/merge-patch+json` ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)): `{"stage": "qa", "targets": ["linux", "darwin"], "obsolete": null}` | `204`; a string or array replaces the key's values (an empty array removes the key), `null` removes the key, absent keys stay |
   | `DELETE` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=a&keys=b&recursive=false` | — | `204` |
 
@@ -2741,7 +2744,7 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
 - Visibility: whoever reads an item reads its properties, by the repository's visibility level too
   ([docs/security/item-properties.md](../security/item-properties.md)).
 - UI ([api-and-ui.md](api-and-ui.md) Q-UI-1840, Q-UI-1841): the block **Properties** in the closed section **Details** of a file and of a
-  folder, and in a version's tab **Details** for its lead file (`PackageFile.lead`), the same in every format, a format's keys read only
+  folder, and in a version's tab **Details** for its lead file (`PackageFile.lead`) without its `fileKeys`, the same in every format, a format's keys read only
   under **Set by Quader**; **Edit properties** for a holder of `annotate`, the editor with the repository's sets. A Bastion shows none.
 
 Configuration:

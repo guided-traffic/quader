@@ -36464,8 +36464,8 @@
     </unit>
     <unit id="props.heading">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:58,60</note>
-        <note category="location">src/app/features/properties/item-properties.ts:60,62</note>
+        <note category="location">src/app/features/properties/item-properties.ts:59,61</note>
+        <note category="location">src/app/features/properties/item-properties.ts:61,63</note>
       </notes>
       <segment>
         <source>Properties</source>
@@ -36474,7 +36474,7 @@
     </unit>
     <unit id="props.edit">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:65,66</note>
+        <note category="location">src/app/features/properties/item-properties.ts:66,67</note>
       </notes>
       <segment>
         <source>Edit properties</source>
@@ -36483,7 +36483,7 @@
     </unit>
     <unit id="props.from">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:74,75</note>
+        <note category="location">src/app/features/properties/item-properties.ts:75,76</note>
       </notes>
       <segment>
         <source>From</source>
@@ -36492,7 +36492,7 @@
     </unit>
     <unit id="props.from-read-only">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:78,80</note>
+        <note category="location">src/app/features/properties/item-properties.ts:79,81</note>
       </notes>
       <segment>
         <source>: read only here, change them in that repository.</source>
@@ -36501,8 +36501,8 @@
     </unit>
     <unit id="props.reserved">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:97</note>
-        <note category="location">src/app/features/properties/item-properties.ts:212</note>
+        <note category="location">src/app/features/properties/item-properties.ts:98</note>
+        <note category="location">src/app/features/properties/item-properties.ts:219</note>
       </notes>
       <segment>
         <source>Set by Quader</source>
@@ -36511,7 +36511,7 @@
     </unit>
     <unit id="props.loading">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:115,117</note>
+        <note category="location">src/app/features/properties/item-properties.ts:116,118</note>
       </notes>
       <segment>
         <source>Loading the properties.</source>
@@ -36520,7 +36520,7 @@
     </unit>
     <unit id="props.none-folder">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:211</note>
+        <note category="location">src/app/features/properties/item-properties.ts:218</note>
       </notes>
       <segment>
         <source>This folder has no properties.</source>
@@ -36529,7 +36529,7 @@
     </unit>
     <unit id="props.none">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:211</note>
+        <note category="location">src/app/features/properties/item-properties.ts:218</note>
       </notes>
       <segment>
         <source>No properties.</source>
@@ -36538,7 +36538,7 @@
     </unit>
     <unit id="props.reserved-help">
       <notes>
-        <note category="location">src/app/features/properties/item-properties.ts:213</note>
+        <note category="location">src/app/features/properties/item-properties.ts:220</note>
       </notes>
       <segment>
         <source>Quader and the format write the keys below quader. and below the format&apos;s own namespace. Nobody changes them.</source>

@@ -61,7 +61,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 	}
 	events := func() int { return len(r.rec.ofType(audit.EventArtifactPropertiesChanged)) }
 
-	t.Run("R-STOR-020 R-API-026 a merge patch sets, replaces and removes keys; a read returns them and the reserved namespaces", func(t *testing.T) {
+	t.Run("R-STOR-020 R-API-026 a merge patch sets, replaces and removes keys; a read returns them, the reserved namespaces and the keys of one file", func(t *testing.T) {
 		before := events()
 		if res := patch("writer", "?path=a/one.bin", `{"stage":"qa","targets":["linux","darwin"]}`); res.status != 204 {
 			t.Fatalf("%d %s", res.status, res.body)
@@ -75,10 +75,14 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 		if got, want := read("reader", "?path=a/one.bin&keys=stage&keys=targets"), map[string][]string{"stage": {"prod"}}; !reflect.DeepEqual(got, want) {
 			t.Errorf("properties = %v, want %v", got, want)
 		}
-		var v struct{ ReservedPrefixes []string }
+		var v struct{ ReservedPrefixes, FileKeys []string }
 		_ = json.Unmarshal(r.get("reader", props+"?path=a/one.bin").body, &v)
 		if !slices.Contains(v.ReservedPrefixes, "quader.") || !slices.Contains(v.ReservedPrefixes, "npm.") {
 			t.Errorf("reservedPrefixes = %v", v.ReservedPrefixes)
+		}
+		// The keys that describe one file of a version and not the version, which a version's block leaves out (Q-UI-2065).
+		if !slices.Contains(v.FileKeys, "terraform.os") {
+			t.Errorf("fileKeys = %v", v.FileKeys)
 		}
 		problemOf(t, r.get("reader", props+"?path=a/one.bin&keys=stage,targets"), 400, "malformed_request")
 		if got := events() - before; got != 2 {

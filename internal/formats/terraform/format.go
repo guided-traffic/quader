@@ -140,6 +140,8 @@ func (Format) Descriptor() formats.Descriptor {
 			{ID: ClientTofu, DisplayName: "OpenTofu"},
 		},
 		PropertyPrefix: "terraform.",
+		// A provider zip's platform and h1: hash are its own; the version shows kind, namespace and type (Q-UI-2065).
+		FileProperties: []string{"terraform.arch", "terraform.h1", "terraform.os"},
 		DataPort:       reflect.TypeFor[Store](),
 		// A fetch of a version is the fetch of its archive (R-API-079); the version list and the download answer are documents.
 		VersionFetch: formats.FetchLeadFile,

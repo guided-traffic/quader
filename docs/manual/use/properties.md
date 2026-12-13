@@ -14,8 +14,9 @@ flowchart LR
 
 ## On the screens
 
-Open **Details** of a file or a folder, or the tab **Details** of a package version, which shows the properties of its main file. The
-keys Quader and the format write stand under **Set by Quader**. **Edit properties** opens the editor: change a value, add a key, or take
+Open **Details** of a file or a folder, or the tab **Details** of a package version, which shows the properties of its main file. Keys
+that describe one file alone stand on that file only: a Terraform provider zip's `terraform.os`, `terraform.arch` and `terraform.h1`.
+The keys Quader and the format write stand under **Set by Quader**. **Edit properties** opens the editor: change a value, add a key, or take
 a key of the repository's property sets with one click; a folder's change can reach everything below it. Through a virtual repository you
 see the member's properties, named, and change them in that member. The files of the system repositories `clamav`, `scanner-grype` and `scanner-trivy`,
 which Quader writes for its own work, show none.

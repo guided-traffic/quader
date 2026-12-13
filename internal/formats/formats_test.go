@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -979,5 +980,30 @@ func TestR_EP_022_RegisterHoldsBoundRegistryToItsRules(t *testing.T) {
 	}
 	if err := Validate(withRoutes("reg-ok", route("x.get", http.MethodGet, "/v2/{name}/x", "v2/a/x"))); err != nil {
 		t.Fatalf("a GET route below v2/: %v", err)
+	}
+}
+
+// TestR_STOR_020_AFormatsFileKeysLieBelowItsNamespace: the keys a format declares as describing one file of a version and not the
+// version (FileProperties, Q-UI-2065) are keys below its property namespace; one outside it, the namespace itself or a declaration without
+// a namespace is refused, and the catalog entry carries what the descriptor declares. Microseconds, no data.
+func TestR_STOR_020_AFormatsFileKeysLieBelowItsNamespace(t *testing.T) {
+	for name, c := range map[string]struct{ prefix, key string }{
+		"outside":      {"probe.", "other.os"},
+		"no namespace": {"", "probe.os"},
+		"the prefix":   {"probe.", "probe."},
+	} {
+		d := valid("file-keys")
+		d.PropertyPrefix, d.FileProperties = c.prefix, []string{c.key}
+		if err := Validate(fake{d: d}); err == nil || !strings.Contains(err.Error(), "is no key below") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	d := valid("file-keys-ok")
+	d.PropertyPrefix, d.FileProperties = "probe.", []string{"probe.os", "probe.arch"}
+	if err := Validate(fake{d: d}); err != nil {
+		t.Fatal(err)
+	}
+	if got := CatalogEntry(fake{d: d}).FileProperties; !slices.Equal(got, []string{"probe.os", "probe.arch"}) {
+		t.Fatalf("catalog entry: %v", got)
 	}
 }

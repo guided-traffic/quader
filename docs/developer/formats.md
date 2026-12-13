@@ -846,7 +846,7 @@ and writes its row there.
    carrier of a signature), or `formats.NoSignatures(reason, attestsNone)`, plus its cases of kit check 18 (`Signatures` and `GateCases` with
    `Attested`), its row in the table, which
    `TestR_SIG_002_EveryFormatDeclaresItsRowOfTheSpecification` holds, and its row in R-SIG-063's table; [signatures.md](signatures.md)) and `Descriptor` (facts, `ContractVersion: formats.ContractVersion`,
-   `Names` if it has package names, `PropertyPrefix`, `DataPort` if it has side tables, `VersionFetch` if it has package screens: what a client
+   `Names` if it has package names, `PropertyPrefix`, `FileProperties` if a version's files carry keys of their own (a platform, Q-UI-2065), `DataPort` if it has side tables, `VersionFetch` if it has package screens: what a client
    fetches to install a version, and add the format with its rule to the test of [all_test.go](../../internal/formats/all/all_test.go)), `Routes`, `Match` (one call of `formats.MatchRoutes`), `Classify` and
    `PackageDocumentPath`, then what it needs of the hooks, the adapters (`Remote()` exactly when `Classes` lists `Remote`, `Virtual()` likewise), `Exposure()` and `WriteError`.
    A format with the class `remote` declares its probes in `Descriptor.Probes`, calls `rq.Host.Remote().Probed` in each probe's handler once

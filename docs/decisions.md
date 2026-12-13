@@ -16558,10 +16558,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1015 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1016 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1015 questions</summary>
+<summary>Q-UI: 1016 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17580,6 +17580,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2061](spec/api-and-ui.md#q-ui-2061--a-charts-dependency-links-to-its-package-only-when-it-comes-from-a-chart-repository) | A chart's dependency links to its package only when it comes from a chart repository | Decided by the development agent on 2026-12-12 (HELM-8) | (a) A dependency at an `oci://` address or a `file://` folder stands as text with its qualifiers; one of a chart repository links by name | — |
 | [Q-UI-2062](spec/api-and-ui.md#q-ui-2062--a-block-a-reader-copies-whole-wraps-its-lines-where-it-would-scroll-sideways-and-a-key-panels-armored-keys-stand-below-its-table) | A block a reader copies whole wraps its lines where it would scroll sideways, and a key panel's armored keys stand below its table | Decided by the development agent on 2026-12-13 (FU-2) | (a) A document block wraps its long lines everywhere; the armored keys of a key panel stand below its table at its full width, one fold per key named by its state, in a document block with its copy button; a README's code block wraps on a phone and keeps its lines from 40 rem | — |
 | [Q-UI-2063](spec/api-and-ui.md#q-ui-2063--a-marked-objects-notice-names-the-provisioning-pipeline-and-its-principal-is-the-notices-detail) | A marked object's notice names the provisioning pipeline, and its principal is the notice's detail | Decided by the development agent on 2026-12-13 (FU-2) | (a), in the notice and in the sentence of `managedConfirmLine` that a confirmation adds before access is taken away: "This is managed by the pipeline `platform-infrastructure`. …", the name the same button. | — |
+| [Q-UI-2065](spec/api-and-ui.md#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone) | A version's properties leave out the keys that describe its lead file alone | Decided by the development agent on 2026-12-13 (FU-6) | (a) A format declares the keys of its namespace that describe one file; the read names them in `fileKeys`; a version's block leaves them out | — |
 
 </details>
 

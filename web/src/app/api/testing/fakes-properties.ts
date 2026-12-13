@@ -3,7 +3,9 @@ import { ApiError } from '../problem';
 import { ItemProperties, LoadedPropertySet, PropertiesApi, PropertiesPatch, PropertySet, PropertySetInput } from '../properties-api';
 
 /** The namespaces the fake reserves, as an installation with the six formats does (Q-STOR-620). */
-export const FAKE_RESERVED = ['ansible.', 'clamav.', 'deb.', 'npm.', 'nuget.', 'oci.', 'quader.'];
+export const FAKE_RESERVED = ['ansible.', 'clamav.', 'deb.', 'npm.', 'nuget.', 'oci.', 'quader.', 'terraform.'];
+/** The keys that describe one file of a version, as the Terraform format declares them (Q-UI-2065). */
+export const FAKE_FILE_KEYS = ['terraform.arch', 'terraform.h1', 'terraform.os'];
 
 /** A stored set: the CI's facts of a build, a free key and one of a list with a default. */
 export function propertySet(over: Partial<PropertySet> = {}): PropertySet {
@@ -54,7 +56,7 @@ export class FakePropertiesApi extends PropertiesApi {
     const at = member ?? repository;
     if (this.missing.has(`${at}\n${path}`)) throw new ApiError(404, { code: 'not_found', detail: 'The resource does not exist.' }, null);
     const properties = this.items.get(`${at}\n${path}`) ?? {};
-    return { path, properties, reservedPrefixes: FAKE_RESERVED, ...(member ? { resolvedFrom: member } : {}) };
+    return { path, properties, reservedPrefixes: FAKE_RESERVED, fileKeys: FAKE_FILE_KEYS, ...(member ? { resolvedFrom: member } : {}) };
   }
 
   async change(repository: string, path: string, patch: PropertiesPatch, recursive: boolean): Promise<void> {

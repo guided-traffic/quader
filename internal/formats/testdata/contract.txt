@@ -156,6 +156,7 @@ formats.Descriptor: field Clients []Client
 formats.Descriptor: field ContractVersion int
 formats.Descriptor: field DataPort reflect.Type
 formats.Descriptor: field DownloadUnit DownloadUnit
+formats.Descriptor: field FileProperties []string
 formats.Descriptor: field Limits Limits
 formats.Descriptor: field MaxDocumentBytes int64
 formats.Descriptor: field Names catalog.Names
@@ -1030,6 +1031,7 @@ catalog.Entry: field DocumentPath func(string) (string, bool)
 catalog.Entry: field DocumentRewrite []Rewrite
 catalog.Entry: field Ecosystem string
 catalog.Entry: field Exposure Exposure
+catalog.Entry: field FileProperties []string
 catalog.Entry: field Hint func(ProbeAnswer) (ProbeHint, bool)
 catalog.Entry: field ImageEcosystem string
 catalog.Entry: field InPackage func(string) (string, bool)
@@ -1106,6 +1108,7 @@ catalog.ProbeAnswer: method WebPage() bool
 catalog.ProbeHint: field Code string
 catalog.ProbeHint: field Message string
 catalog.Registry: method CanonicalVersion(string, string) (string, bool)
+catalog.Registry: method FileProperties() []string
 catalog.Registry: method Freeze()
 catalog.Registry: method List() []Entry
 catalog.Registry: method Lookup(string) (Entry, bool)

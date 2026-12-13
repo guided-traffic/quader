@@ -1607,6 +1607,7 @@ type Descriptor struct {
 	Clients          []Client        // native clients and tested versions (FMT-002, FMT-003)
 	// SettingsSchema ([]byte, JSON Schema 2020-12 of the settings member named after the format) is a catalog fact: catalog.Facts, Q-ARCH-229
 	PropertyPrefix   string          // reserved property namespace, e.g. "npm." (FMT-008)
+	FileProperties   []string        // its keys that describe one file of a version, not the version; a version's block leaves them out (api-and-ui.md Q-UI-2065)
 	MaxDocumentBytes int64           // bound for documents held in memory (R-ARCH-028)
 	Limits           Limits          // tightenings of the defaults of R-ARCH-028
 	// NotifyAreas are the signal areas the format may name in PackageWriter.Notify (catalog.FormatAreas); the writer raises the

@@ -446,6 +446,9 @@ type Entry struct {
 	// formats.Register derives it; the properties of items read it to refuse a client's key below it (storage.md R-STOR-020, ADR-335):
 	// the format replaces its keys there on its next write of the item, and a client must not state a fact the format states.
 	PropertyPrefix string
+	// FileProperties are the descriptor's keys below PropertyPrefix that describe one file of a version and not the version; a version's
+	// properties, its lead file's, leave them out in the UI (storage.md R-STOR-020, api-and-ui.md Q-UI-2065).
+	FileProperties []string
 	// Mirror is true for a format whose remote adapter can discover the packages of its upstream (the optional mirror
 	// interface, repositories-and-proxy.md R-REPO-050, ADR-152). formats.Register derives it; the repository model reads
 	// it to refuse remote.mode mirror where it is false.
@@ -795,6 +798,17 @@ func (r *Registry) CanonicalVersion(format, version string) (string, bool) {
 		return "", false
 	}
 	return e.VersionCanon.Canonical(version)
+}
+
+// FileProperties returns the keys of every format that describe one file of a version and not the version, in byte order
+// (storage.md R-STOR-020, api-and-ui.md Q-UI-2065).
+func (r *Registry) FileProperties() []string {
+	out := []string{}
+	for _, e := range r.List() {
+		out = append(out, e.FileProperties...)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // PropertyPrefixes returns the property namespace of every format that has one, by the format's ID (storage.md R-STOR-020): the

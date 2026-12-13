@@ -37883,7 +37883,8 @@ format when discussing one" (2026-11-19); it stands until the owner objects. [st
 | (b) A tab or a column of their own | Seen at once | A setting of experts on the plain path; a column of keys no list has room for |
 
 **Choice:** (a): [item-properties.ts](../../web/src/app/features/properties/item-properties.ts). The block reads again while it is seen
-(R-UI-213). The version's block is an act of the main installation (`VERSION_PROPERTIES` of
+(R-UI-213). The version's block leaves out the lead file's keys that describe that file alone
+([Q-UI-2065](#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone)). The version's block is an act of the main installation (`VERSION_PROPERTIES` of
 [acts.ts](../../web/src/app/views/acts.ts)): a Bastion's view draws none (Q-BAS-338). A virtual repository's own files and folders, which
 it generates, show none; a version whose holder answers its properties `404` to the reader is read through a virtual repository that holds
 it, and the block names the member it read and offers no edit (Q-STOR-626). The files, folders and versions of a system repository
@@ -39099,6 +39100,29 @@ control after the text (`cdkFocusInitial` of the field of the name, the choice o
 does not open with the dialog. **Rationale:** the provisioning pipeline is named by its name on its own page; the issuer and the
 principal are what a reader who reports or looks it up needs, and the card gives both to the pointer, the keyboard and a tap.
 **Applied in the spec:** Q-UI-1915.
+
+### Q-UI-2065 · A version's properties leave out the keys that describe its lead file alone
+
+Status: **Decided by the development agent** on 2026-12-13 (FU-6) — selected from the options below; it stands until the owner objects.
+Built: `Descriptor.FileProperties` of [formats.go](../../internal/formats/formats.go) (Terraform's `terraform.os`, `terraform.arch`,
+`terraform.h1`), `fileKeys` of `GET …/properties`, the input `version` of
+[item-properties.ts](../../web/src/app/features/properties/item-properties.ts); Go unit
+`TestR_STOR_020_AFormatsFileKeysLieBelowItsNamespace`, web unit `R-STOR-020 a version's block leaves out the keys …`, the integration
+case `R-STOR-020 R-API-026 a merge patch sets …` of `test/integration/files`.
+
+Context: a version's properties are its lead file's (Q-STOR-621, Q-UI-1840). The lead of a Terraform provider version of two platforms is
+its first zip, so the version's **Set by Quader** showed `terraform.os darwin`, `terraform.arch arm64` and that zip's `h1:` as the
+version's (TF-5, 2026-12-11). Each zip needs them: the stored `terraform.h1` is what a rebuild of the version's rows reads.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A format declares the keys of its namespace that describe one file; the read names them in `fileKeys`; a version's block leaves them out (chosen) | The keys stay on every zip; the version shows kind, namespace and type; one list per format, read with the properties | One declaration more in the format contract |
+| (b) The lead zip carries no platform keys | No new declaration | The lead zip lacks what the other zips carry, and the rebuild that reads `terraform.h1` loses the lead's |
+| (c) `SHA256SUMS`, which names every platform, is the version's lead | A file of the whole version | The lead decides a version's download, fetch count, scan and cleanup in every format's queries: a change far beyond the screen |
+
+**Choice:** (a). **Rationale:** what a key describes is the format's to say, as its namespace is; the screen needs no list of its own, and
+a format whose files differ by more than their platform declares its keys the same way. **Applied in the spec:**
+[storage.md](storage.md) R-STOR-020, Q-UI-1840.
 
 ## What this does not cover
 

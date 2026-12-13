@@ -220,6 +220,11 @@ type Descriptor struct {
 	// PropertyPrefix is the reserved property namespace, "npm."; Inspect and
 	// SetProperties write only below it (FMT-008).
 	PropertyPrefix string
+	// FileProperties are the keys below PropertyPrefix that describe one file of a
+	// version and not the version (a provider zip's platform and h1: hash): the
+	// version's properties, which are its lead file's, leave them out in the UI
+	// (storage.md R-STOR-020, api-and-ui.md Q-UI-2065).
+	FileProperties []string
 	// MaxDocumentBytes bounds a document held in memory; the smaller of it and
 	// proxy.max_metadata_bytes applies (R-ARCH-028).
 	MaxDocumentBytes int64
@@ -582,7 +587,7 @@ func CapabilitiesFor(id ID) Capabilities {
 // path inside a package, and the exposure facts of its adapter.
 func CatalogEntry(f Format) catalog.Entry {
 	d := f.Descriptor()
-	e := catalog.Entry{Facts: d.Facts, Names: d.Names, VersionCanon: d.VersionCanon, PropertyPrefix: d.PropertyPrefix}
+	e := catalog.Entry{Facts: d.Facts, Names: d.Names, VersionCanon: d.VersionCanon, PropertyPrefix: d.PropertyPrefix, FileProperties: d.FileProperties}
 	if v := f.View(); v != nil {
 		e.VersionOrder = v
 	}
@@ -624,6 +629,19 @@ func CatalogEntry(f Format) catalog.Entry {
 	return e
 }
 
+// validateProperties refuses a property prefix that does not end in a dot and a file property that is no key below it.
+func validateProperties(id ID, d Descriptor) error {
+	if d.PropertyPrefix != "" && !strings.HasSuffix(d.PropertyPrefix, ".") {
+		return fmt.Errorf("%q: property prefix %q does not end in a dot", id, d.PropertyPrefix)
+	}
+	for _, k := range d.FileProperties {
+		if d.PropertyPrefix == "" || !strings.HasPrefix(k, d.PropertyPrefix) || len(k) == len(d.PropertyPrefix) {
+			return fmt.Errorf("%q: file property %q is no key below the format's property prefix %q", id, k, d.PropertyPrefix)
+		}
+	}
+	return nil
+}
+
 // Validate runs the contract checks of Register on a format without registering
 // it: the checks that need no registry. The conformance kit runs it too, so a
 // format's own tests fail with the message the process would exit with.
@@ -636,8 +654,8 @@ func Validate(f Format) error {
 	case d.ContractVersion != ContractVersion:
 		return fmt.Errorf("%q was written against contract version %d, this is %d", id, d.ContractVersion, ContractVersion)
 	}
-	if d.PropertyPrefix != "" && !strings.HasSuffix(d.PropertyPrefix, ".") {
-		return fmt.Errorf("%q: property prefix %q does not end in a dot", id, d.PropertyPrefix)
+	if err := validateProperties(id, d); err != nil {
+		return err
 	}
 	if d.VerifyAnnouncedDigests != d.ChecksumAlwaysVerified {
 		return fmt.Errorf("%q: VerifyAnnouncedDigests (%t) and Facts.ChecksumAlwaysVerified (%t) must agree", id, d.VerifyAnnouncedDigests, d.ChecksumAlwaysVerified)

@@ -18711,6 +18711,11 @@ type ItemKind string
 type ItemProperties struct {
 	// Path The item's path.
 	Path string `json:"path"`
+	// FileKeys The reserved keys of every format that describe one file of a version and not the version, such as a provider zip's
+	// `terraform.os`, `terraform.arch` and `terraform.h1`: a version's properties are its lead file's, and the version's block leaves
+	// these out (Q-UI-2065). The same list for every item.
+	FileKeys []string `json:"fileKeys"`
+
 
 	// Properties Each key with its values, in byte order; the keys below a reserved namespace included.
 	Properties map[string][]string `json:"properties"`

@@ -5020,7 +5020,8 @@ export interface paths {
          * @description The properties of the item at `path` (R-STOR-020, R-API-026): each key with its values, in byte order, `{}` when it has none;
          *     with `keys`, only the keys named (repeat the parameter per key; a comma cannot occur in a key, so `keys=a,b` answers `400`).
          *     The keys below a reserved namespace are shown with the others: `reservedPrefixes` names the namespaces (`quader.` and every
-         *     format's, `npm.` and so on), whose keys Quader writes and no client does. Through a virtual repository the answer is the
+         *     format's, `npm.` and so on), whose keys Quader writes and no client does; `fileKeys` names those that describe one file of a
+         *     version and not the version, which a version's block of its lead file's properties leaves out. Through a virtual repository the answer is the
          *     properties of the item it serves, from the first member that holds the path and that the caller may read (the local members
          *     in order, then the remote members' caches; no upstream is asked), named by `resolvedFrom`. Needs `read` on the path; a path the
          *     caller may not read answers `404`, like a missing one.
@@ -18165,6 +18166,12 @@ export interface components {
          *     without `= , ; |`.
          */
         PropertiesPatch: {
+            /**
+             * @description The reserved keys of every format that describe one file of a version and not the version, such as a provider zip's
+             *     `terraform.os`, `terraform.arch` and `terraform.h1`: a version's properties are its lead file's, and the version's block leaves
+             *     these out (Q-UI-2065). The same list for every item.
+             */
+            fileKeys: string[];
             [key: string]: string | string[] | null;
         };
         /** @description One property of a set, as the editor offers it (R-STOR-021). */
@@ -37902,6 +37909,11 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
+                     *       ],
+                     *       "fileKeys": [
+                     *         "terraform.arch",
+                     *         "terraform.h1",
+                     *         "terraform.os"
         };
     };
     deleteItemProperties: {

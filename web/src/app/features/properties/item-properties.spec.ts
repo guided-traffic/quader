@@ -43,6 +43,33 @@ describe('The properties of a file, a folder and a version (R-STOR-020)', () => 
     expect(root.querySelector('[data-testid="props-edit"]')).not.toBeNull();
   });
 
+  it("R-STOR-020 a version's block leaves out the keys that describe its lead file alone; the file's own block shows them", async () => {
+    // A provider version of two platforms: its lead zip carries its platform and h1: hash, which are not the version's (Q-UI-2065).
+    const zip = { repository: 'platform/terraform', path: 'providers/acme/dns/1.4.0/terraform-provider-dns_1.4.0_darwin_arm64.zip' };
+    const lead = {
+      'terraform.kind': ['provider'],
+      'terraform.namespace': ['acme'],
+      'terraform.type': ['dns'],
+      'terraform.os': ['darwin'],
+      'terraform.arch': ['arm64'],
+      'terraform.h1': ['h1:Ab3+placeholder='],
+      'qa.status': ['passed'],
+    };
+    const setup = (api: FakePropertiesApi): void => void api.items.set(`${zip.repository}\n${zip.path}`, lead);
+    const version = await render({ inputs: { ...zip, version: true }, setup });
+    expect(facts(version.root, 'props-own')).toEqual([['qa.status', 'passed']]);
+    expect(facts(version.root, 'props-reserved').map(([key]) => key)).toEqual(['terraform.kind', 'terraform.namespace', 'terraform.type']);
+    const file = await render({ inputs: zip, setup });
+    expect(facts(file.root, 'props-reserved').map(([key]) => key).sort()).toEqual([
+      'terraform.arch',
+      'terraform.h1',
+      'terraform.kind',
+      'terraform.namespace',
+      'terraform.os',
+      'terraform.type',
+    ]);
+  });
+
   it('R-STOR-020 reads nothing while its section is closed and offers no edit without the permission annotate', async () => {
     const closed = await render({ inputs: { shown: false } });
     expect(fake(closed.get).calls.filter((c) => c.op === 'read')).toEqual([]);

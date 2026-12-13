@@ -43,7 +43,8 @@ async function readProperties(api: PropertiesApi, r: Read): Promise<ItemProperti
 
 /**
  * The block **Properties** of a file, a folder or a version (storage.md R-STOR-020, Q-UI-1840): the item's own keys with their
- * values, then under **Set by Quader** the keys below a reserved namespace (`quader.`, `npm.`), read only, the same for every format. It
+ * values, then under **Set by Quader** the keys below a reserved namespace (`quader.`, `npm.`), read only, the same for every format. A
+ * version's block, its lead file's properties, leaves out the keys that describe one file (`fileKeys`: a provider zip's platform, Q-UI-2065). It
  * reads when it is shown (in a closed section, only once that is open) and again while it is seen (R-UI-213). A holder of `annotate`
  * gets **Edit properties**, the editor with the repository's property sets. Through a virtual repository the keys are its member's,
  * named with a link, and nothing is changed here.
@@ -189,6 +190,8 @@ export class ItemPropertiesBlock {
   readonly writable = input(true);
   /** Virtual repositories that serve the item, read where the repository refuses the reader (a version's holders). */
   readonly through = input<readonly string[]>([]);
+  /** The block of a version, its lead file's properties: the keys that describe one file are left out (Q-UI-2065). */
+  readonly version = input(false);
 
   private readonly params = computed<Read | undefined>(() =>
     this.shown() ? { repository: this.repository(), path: this.path(), through: this.through() } : undefined,
@@ -198,7 +201,11 @@ export class ItemPropertiesBlock {
   protected readonly failure = failureOf(this.read);
   protected readonly split = computed(() => {
     const v = this.value();
-    return v ? splitProperties(v.properties, v.reservedPrefixes) : { own: [], reserved: [] };
+    if (!v) return { own: [], reserved: [] };
+    const shown = this.version()
+      ? Object.fromEntries(Object.entries(v.properties).filter(([key]) => !v.fileKeys.includes(key)))
+      : v.properties;
+    return splitProperties(shown, v.reservedPrefixes);
   });
 
   /** Whether the reader may set properties here (`annotate` on the path, R-UI-005), never through a virtual repository. */
