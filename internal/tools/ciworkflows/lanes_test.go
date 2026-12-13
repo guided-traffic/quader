@@ -19,13 +19,15 @@ import (
 // are format-ollama's, the leg of the same shape (a fresh cluster, one client pod, a stub, a set of half a minute), until a nightly writes
 // its own. format-helm's 9 are format-pypi's, the leg of the same shape without a client pod (a fresh cluster, a stub, a set of half a
 // minute), until a nightly writes its own. format-go's 9 are format-helm's, the leg of the same shape (a fresh cluster, a stub, the
-// runner's go command, a set of seconds), until a nightly writes its own.
+// runner's go command, a set of seconds), until a nightly writes its own. format-maven's 10 are format-pypi's 9, the leg of the same
+// shape (a fresh cluster, one client pod, a stub), and the minute its larger client image and its longer set add, until a nightly
+// writes its own.
 var nightlyMinutes = map[string]int{
 	"e2e-npm": 150, "e2e-nuget": 110,
 	"e2e": 38, "npm-ha-soak": 40, "e2e-edge": 28, "e2e-drain-pooler": 24,
 	"e2e-vuln": 34, "e2e-backup": 28, "e2e-oci": 19, "format-oci": 20, "format-deb": 11, "format-ansible": 15, "format-npm": 24,
 	"format-terraform": 11, "format-huggingface": 9, "format-ollama": 9, "format-pypi": 9,
-	"format-helm": 9, "format-go": 9,
+	"format-helm": 9, "format-go": 9, "format-maven": 10,
 }
 
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).

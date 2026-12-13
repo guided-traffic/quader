@@ -19,7 +19,7 @@ import (
 
 // e2eFormats are the formats with a leg of their own; e2eLegs are the legs the script decides, in the order of its outputs.
 var (
-	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go"}
+	e2eFormats = []string{"npm", "nuget", "oci", "deb", "ansible", "terraform", "huggingface", "ollama", "pypi", "helm", "go", "maven"}
 	e2eLegs    = append(slices.Clone(e2eFormats), "bastion", "vuln")
 )
 
@@ -267,6 +267,13 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"Go's test upstream and its e2e test", map[string]string{"test/gostub/stub.go": "package gostub\n", "test/e2e/go_test.go": "package e2e\n"}, []string{"go"}},
 		{"a shared file named go", map[string]string{"internal/app/go.go": "package app\n"}, []string{"npm"}},
 		{"a screen named after Go", map[string]string{"web/src/app/features/repositories/go-settings.ts": "export {};\n"}, nil},
+		{"only the Maven format's package", map[string]string{"internal/formats/maven/deploy.go": "package maven\n"}, []string{"maven"}},
+		{"Maven's file in a shared package, named after it", map[string]string{"internal/config/maven.go": "package config\n"}, []string{"maven"}},
+		{"Maven's test upstream, its e2e test, its clients and their manifests", map[string]string{
+			"test/mavenstub/stub.go": "package mavenstub\n", "test/e2e/maven_test.go": "package e2e\n", "test/e2e/mavenclients/Dockerfile": "FROM scratch\n",
+			"deploy/dev/mavenstub.yaml": "x: 1\n", "deploy/dev/maven-clients.yaml": "x: 1\n",
+		}, []string{"maven"}},
+		{"a screen named after Maven", map[string]string{"web/src/app/features/repositories/maven-settings.ts": "export {};\n"}, nil},
 		{"only the HTTP server, shared code", map[string]string{"internal/httpserver/server.go": "package httpserver\n"}, []string{"npm"}},
 		{"a new directory under internal/ on no list", map[string]string{"internal/brandnew/thing.go": "package brandnew\n"}, []string{"npm"}},
 		{"a path outside every list", map[string]string{"newtopdir/file.txt": "x\n"}, []string{"npm"}},
@@ -320,6 +327,12 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"versions.env: the Docker image of the OCI clients", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_OCICLIENTS_DOCKER_IMAGE=.*$`).ReplaceAllString(pins, "E2E_OCICLIENTS_DOCKER_IMAGE=docker:0"),
 		}, []string{"oci"}},
+		{"versions.env: Gradle's version of the Maven clients", map[string]string{
+			"tools/versions.env": regexp.MustCompile(`(?m)^GRADLE_VERSION=.*$`).ReplaceAllString(pins, "GRADLE_VERSION=0.0.0"),
+		}, []string{"maven"}},
+		{"release.yml: a line of the Maven job", map[string]string{
+			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-maven:", `port: "8127"`, `port: "8128"`),
+		}, []string{"maven"}},
 		{"versions.env: a pin every leg uses", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^KIND_VERSION=.*$`).ReplaceAllString(pins, "KIND_VERSION=v0.0.0"),
 		}, []string{"npm"}},
@@ -457,6 +470,7 @@ func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 		{"a browser journey", map[string]string{"web/e2e/formats/npm/packages.spec.ts": "export {};\n"}, "none"},
 		{"the package of a format without a leg", map[string]string{"internal/formats/generic/generic.go": "package generic\n"}, "generic"},
 		{"Go's package", map[string]string{"internal/formats/go/proxy.go": "package gomod\n"}, "go"},
+		{"Maven's package", map[string]string{"internal/formats/maven/deploy.go": "package maven\n"}, "maven"},
 		{"two formats and a screen", map[string]string{
 			"internal/formats/oci/x.go":                    "package oci\n",
 			"web/src/app/views/packages/ansible-docs.html": "<p></p>\n",
@@ -780,11 +794,10 @@ func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
 
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
-// database, which no client fetches; maven has none until the set of Maven and Gradle exists (formats/maven.md R-MVN-026, package
-// MVN-11), and its deploy is tested in process meanwhile (test/integration/mavenlocal).
+// database, which no client fetches.
 func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	t.Parallel()
-	without := map[string]bool{"generic": true, "clamav": true, "maven": true}
+	without := map[string]bool{"generic": true, "clamav": true}
 	for _, id := range registeredFormats(t) {
 		if !without[id] && !slices.Contains(e2eFormats, id) {
 			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)

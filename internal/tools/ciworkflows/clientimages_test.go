@@ -488,7 +488,7 @@ func TestClientImagesAFailedBuildNamesTheFetch(t *testing.T) {
 func TestClientImagesAnUnknownSetIsAUsageError(t *testing.T) {
 	t.Parallel()
 	root := clientTree(t)
-	for _, args := range [][]string{{"key", "maven"}, {"load-or-build", "npm", "x.tar"}, {"build", "npm"}, {"load", "npm"}, {"load", "maven", "x.tar"}, {"key"}} {
+	for _, args := range [][]string{{"key", "no-such-set"}, {"load-or-build", "npm", "x.tar"}, {"build", "npm"}, {"load", "npm"}, {"load", "no-such-set", "x.tar"}, {"key"}} {
 		if r := runClientImages(t, root, nil, args...); r.status != 2 || len(r.calls) != 0 {
 			t.Errorf("%q: status %d, calls %q, want 2 and none", args, r.status, r.calls)
 		}
