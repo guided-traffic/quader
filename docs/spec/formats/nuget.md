@@ -467,7 +467,7 @@ Priority: **MVP** · Covers: PKG-NUGET-005, PKG-NUGET-006, PKG-NUGET-021, FMT-01
 Every `.nupkg` that enters a NuGet repository goes through the upload pipeline of
 [storage.md](../storage.md) (R-STOR-004, R-STOR-005: admission with the repository's maximum upload
 size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers protocol push
-(R-NUGET-006), its upload on the screen (the same push, R-NUGET-006), copy and move, and remote cache fills. A raw deploy is not an ingestion path of NuGet (Q-NUGET-13). The NuGet plug-in adds these steps between spooling and commit:
+(R-NUGET-006), its upload on the screen (the same push, R-NUGET-006) and remote cache fills; a copy and a move link the stored bytes and read none (below). A raw deploy is not an ingestion path of NuGet (Q-NUGET-13). The NuGet plug-in adds these steps between spooling and commit:
 
 1. Open the archive as ZIP within the archive limits below (400 on violation). Entries are read
    through the central directory only. An archive with an encrypted entry, a split or multi-disk
@@ -538,14 +538,26 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
   `/api/nuget/<projectKey>/<repoKey>/` (Q-NUGET-13). A package enters through the protocol push (also from the screen, R-NUGET-006), a remote's fill, copy and move. The derived files, which only the plug-in writes, are never a raw deploy's.
 - The upload on the screen is the protocol push with a token of the session (R-NUGET-006, **Upload package**); the UI's
   deploy dialog writes `/files/`, which a NuGet repository refuses (Q-NUGET-13).
-- Copy and move (R-STOR-019, P1): the plug-in hooks copy or move the NuGet side rows in the same
-  transaction. A version that the target holds with other bytes, or that is tombstoned there
-  (R-NUGET-006), is refused as a per-item conflict with the code `nuget_version_exists` or
-  `nuget_version_deleted`, whatever `overwrite` says; a version the target holds with identical
-  bytes counts as `unchanged`. Sources may be NuGet local repositories and remote caches; a target
-  local repository applies the local ID rule of R-NUGET-003. A move removes the version from its
-  source repository and therefore writes a tombstone there (R-NUGET-006), because clients of the
-  source may have cached the version.
+- **A copy is a push of the same package.** Built (package M8-3): `OnItemsCopied` of
+  [copy.go](../../../internal/formats/nuget/copy.go) stores a version copied into a local repository (R-STOR-019, R-STOR-119) from the
+  source's rows, in the copy's transaction; the platform links its `.nupkg`, `.nuspec`, `.snupkg` and extracted PDBs to the same blobs.
+  Sources are local repositories and remote caches; the target applies the local ID rule of R-NUGET-003.
+
+  | Target holds | Outcome, whatever `overwrite` says |
+  |---|---|
+  | the version, same `.nupkg` | `unchanged`; files it lacked (a symbol package) are linked with their rows ([Q-NUGET-189](#q-nuget-189--a-copy-onto-a-stored-version-completes-it-and-a-reserved-number-admits-its-bytes)) |
+  | the version, other bytes of the `.nupkg` or `.nuspec` | `nuget_version_exists` |
+  | the version, another symbol package | `nuget_symbol_package_exists` |
+  | a tombstone of the number | `nuget_version_deleted`; a `reserved` one admits only its bytes, else `nuget_version_reserved` |
+  | the ID, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
+  | nothing of the ID | the first version, auto-claimed for the caller (R-REPO-023) |
+
+  The version keeps its listing state and its deprecation
+  ([Q-NUGET-188](#q-nuget-188--a-copied-version-keeps-its-listing-and-its-deprecation)) and its symbol rows: a key the source serves the
+  target serves at once ([Q-NUGET-187](#q-nuget-187--a-copied-symbol-package-takes-its-indexing-state-and-its-keys-along)). Its row has
+  origin `copy`; `package.published` names the source (`copiedFrom`) with the journal entry of R-NUGET-033. A move removes the version from
+  its source through `OnItemsRemoved` and so writes its tombstone there (R-NUGET-006): clients of the source may have cached the version,
+  and a move back is refused with `nuget_version_deleted`.
 - Raw delete (R-STOR-018) of a `.nupkg` removes the whole version: the `OnItemsRemoved` hook removes
   the derived items, the symbol package and the side rows and writes the version's tombstone
   (R-NUGET-006) in the same transaction; with the trash can enabled (R-STOR-022) the version is
@@ -6551,7 +6563,65 @@ every format.
 [handlers_publish.go](../../../internal/formats/nuget/handlers_publish.go). Tests: `TestR_NUGET_007_AFolderDeleteTakesTheVersionWithItsNuspec`
 (integration), `TestR_NUGET_006_APushIsStoredAuditedAndJournaled`.
 
+### Q-NUGET-187 · A copied symbol package takes its indexing state and its keys along
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-3) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: a copy links a version's items to the same blobs and reads no byte (R-STOR-019). The keys of the symbol server are rows of
+`nuget_symbol_file` on the extracted PDBs, written by the job `nuget-symbol-index`, which reads the `.snupkg` from object storage (R-NUGET-021).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The source's `nuget_symbol_package` and `nuget_symbol_file` rows on the copied items; a package that waits for its indexing gets the target's own job (chosen) | A key the source serves the target serves at once; no byte read | Two statements per copied version with symbols |
+| (b) The target's indexing job for every copy | One indexing path | Reads the `.snupkg` again; the key answers 404 until a worker ran |
+| (c) No symbols | Nothing to build | A promoted version cannot be debugged from the target |
+
+**Choice:** (a). The copied PDBs stay generated items of the version: the engine copies the mark
+([storage.md](../storage.md) Q-STOR-770). **Applied in the spec:** R-NUGET-005. Code: `copySymbols` of
+[formatdata/nuget/copy.go](../../../internal/formatdata/nuget/copy.go). Tests: `TestR_NUGET_021_ACopiedVersionsPdbIsServedByItsKeyInTheTarget`,
+`TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides` (integration).
+
+### Q-NUGET-188 · A copied version keeps its listing and its deprecation
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-3) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: a push lists a new version; an unlist and a deprecation are later acts on the source's version (R-NUGET-007, R-NUGET-036), kept in
+`nuget_version.listed` and `metadata`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The target's row repeats the source's listing and metadata (chosen) | The target's documents read the version as the source's do, as kit check 31 asks; a move does not bring back what its owner hid | A promotion of an unlisted version arrives unlisted |
+| (b) Listed and without a deprecation, as a push | A promoted version is found by search | A move would relist a version its owner unlisted |
+
+**Choice:** (a). A relist or a deprecation change in the target is its own act. **Applied in the spec:** R-NUGET-005.
+
+### Q-NUGET-189 · A copy onto a stored version completes it, and a reserved number admits its bytes
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-3) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: R-STOR-019 names `nuget_version_exists` and `nuget_version_deleted` and counts identical bytes as `unchanged`. A target may hold the
+version without the symbol package the source holds, and a restore's replay may have reserved the number for the source's bytes
+(R-NUGET-033, Q-NUGET-10).
+
+| Option | For | Against |
+|---|---|---|
+| (a) As a push decides: the same `.nupkg` links the files the target lacked with their rows; other bytes of the package, its `.nuspec` or its symbols are refused, overwrite or not; a reserved number admits its bytes and releases the reservation (chosen) | One rule for the push and the copy; a repeated copy completes a version, never replaces part of it | — |
+| (b) A stored version is left as it is | Simpler | A symbol package copied after the package never arrives |
+
+**Choice:** (a). **Applied in the spec:** R-NUGET-005. Test: `TestR_NUGET_006_ACopyIsDecidedAsAPushIntoTheTarget`.
+
 ## What this does not cover
+
+### H-3541 · A version copied from a remote has no `.nuspec` in the target
+
+A remote stores the `.nuspec` it caches as it came, linked to no version (R-NUGET-015, `OnCommit` of
+[hooks.go](../../../internal/formats/nuget/hooks.go)), so a copy from a remote takes the `.nupkg` alone and the target's flat container
+answers its `.nuspec` with 404. A copy from a local repository takes it. Read in the code, not run. Dormant today: no installation is in use.
+Real for a client or a tool that reads a version's `.nuspec` from the flat container of a repository the version was promoted into from a
+remote; `dotnet restore` reads the `.nupkg`.
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
 

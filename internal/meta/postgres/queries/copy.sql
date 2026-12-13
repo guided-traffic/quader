@@ -70,12 +70,13 @@ SELECT id, path, blob_sha256, COALESCE(size, 0)::bigint AS size, COALESCE(versio
    FOR UPDATE;
 
 -- name: InsertCopiedFile :many
--- A copied file: a new item row of the target on the source's blob, with the source's media type, declared digests and upstream URL;
--- the caller is its creator, now its time (R-STOR-019). A concurrent write that took the path wins, and no row comes back.
+-- A copied file: a new item row of the target on the source's blob, with the source's media type, declared digests, upstream URL and
+-- generated mark (a version's generated item, a NuGet PDB, stays Quader's writing in the target); the caller is its creator, now its
+-- time (R-STOR-019). A concurrent write that took the path wins, and no row comes back.
 INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
-                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, created_by, modified_by)
+                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, generated, created_by, modified_by)
 SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(parent)::text, sqlc.arg(name_fold)::text, 'file',
-       s.blob_sha256, s.size, s.media_type, s.declared_sha256, s.declared_sha512, s.declared_sha1, s.declared_md5, s.upstream_url,
+       s.blob_sha256, s.size, s.media_type, s.declared_sha256, s.declared_sha512, s.declared_sha1, s.declared_md5, s.upstream_url, s.generated,
        NULLIF(sqlc.arg(actor)::text, '')::uuid, NULLIF(sqlc.arg(actor)::text, '')::uuid
   FROM items s
  WHERE s.id = sqlc.arg(source_id)::bigint

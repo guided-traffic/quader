@@ -2582,8 +2582,8 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- Only npm, OCI and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers
-  `422 copy_not_supported` (M8-3 onward).
+- Only npm, OCI, NuGet and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and
+  answers `422 copy_not_supported` (M8-5 onward).
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
 `FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check
@@ -2601,6 +2601,11 @@ evaluation, the malware scan's row, the image scan and the grade, in the hook wr
 ([Q-STOR-765](#q-stor-765--a-copy-is-judged-by-the-targets-gates-as-a-publish-there-is)); the target's configuration document reaches the
 copier as `CopyEvent.TargetConfig` ([formats/npm.md](formats/npm.md) Q-NPM-101), and an overwrite's replaced content as
 `CopiedItem.Replaced`.
+
+Built (package M8-3): NuGet's copier ([formats/nuget.md](formats/nuget.md) R-NUGET-005); a copied item keeps the source's generated mark,
+and a target item with the same bytes counts as `unchanged` before a generated target refuses, in `InsertCopiedFile` of
+[queries/copy.sql](../../internal/meta/postgres/queries/copy.sql) and `linkCopy` of [items/copy.go](../../internal/items/copy.go)
+([Q-STOR-770](#q-stor-770--a-copied-generated-item-stays-generated-and-the-same-bytes-are-unchanged)).
 
 ```mermaid
 flowchart LR
@@ -2731,8 +2736,8 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2) and OCI's closure (M8-4, OC-8); the
-other formats' copiers (M8-3 to M8-12) and the screen (M8-P4) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2), NuGet's (M8-3) and OCI's closure (M8-4,
+OC-8); the other formats' copiers (M8-5 to M8-12) and the screen (M8-P4) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
@@ -13378,8 +13383,8 @@ decision at one format holds for every format (rules.md §5).
 ### Q-STOR-741 · A copied item's format rows are written by the target's format from the source's rows, decided there as a publish
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-in part: the interface, `NoCopy` and the engine's call (package M8-P3); each format's copier (M8-2 to M8-12 of
-[m8-plan.md](../projektplan/plans/m8-plan.md)) is not built.
+in part: the interface, `NoCopy` and the engine's call (package M8-P3); npm's (M8-2), NuGet's (M8-3) and OCI's (M8-4) copiers; the other
+formats' copiers (M8-5 to M8-12 of [m8-plan.md](../projektplan/plans/m8-plan.md)) are not built.
 
 Context: R-STOR-019 says "format plug-in hooks run for both repositories in the same transaction", but the format contract has no hook for
 a copy: the item store's `Hooks` carry `OnCommit` and `OnItemsRemoved` [V, [items/hooks.go](../../internal/items/hooks.go)]. Every format
@@ -13907,6 +13912,24 @@ repository whose policy let it pass into one whose policy blocks it was served b
 
 **Choice:** (a). **Applied in the spec:** R-STOR-019; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011;
 [malware-scanning.md](malware-scanning.md) R-MAL-004.
+
+### Q-STOR-770 · A copied generated item stays generated, and the same bytes are unchanged
+
+Status: **Decided by the development agent** on 2026-12-14 (package M8-3) — selected from the options below; it stands until the owner
+objects. Built.
+
+Context: a version's closure may hold an item Quader generated from the version's own bytes, a PDB extracted from a NuGet symbol package
+(R-NUGET-021). `InsertCopiedFile` wrote every copied item as an upload, and `linkCopy` refused a generated target with `generated_item`
+before it compared the bytes: a second copy of such a version was refused, and the target's PDBs were uploads a delete of their folder
+took alone, where the source refuses it (R-STOR-018, ADR-484).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copied row keeps the source's `generated` mark; the same bytes count as `unchanged` before a generated target refuses (chosen) | The target holds the version as a push would have written it; copying again is `unchanged`, as for every other item | Two lines in the engine |
+| (b) The format marks its items after the copy | Only formats with generated version items touch it | The second copy is still refused before the format runs |
+| (c) Generated items never travel; the target generates its own | One rule with Q-STOR-742 | The target reads the bytes again, which R-STOR-019 rules out |
+
+**Choice:** (a). Other bytes on a generated target are still refused, overwrite or not. **Applied in the spec:** R-STOR-019.
 
 ## What this does not cover
 

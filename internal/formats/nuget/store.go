@@ -81,6 +81,17 @@ type Store interface {
 	// InsertSymbolPackage records the symbol package of a version (R-NUGET-020); it
 	// reports false when the version holds one already.
 	InsertSymbolPackage(ctx context.Context, tx formats.Tx, in rows.SymbolPackageInput) (bool, error)
+	// CopySource reads, in the transaction of a copy, what the copy decides on of a source's live version (storage.md R-STOR-019);
+	// found is false when the source keeps no NuGet row of it (a remote's package that could not be read).
+	CopySource(ctx context.Context, tx formats.Tx, versionID int64) (src rows.CopySource, found bool, err error)
+	// CopyVersion stores the NuGet row of a version a copy gives a local repository: the source's row with the target's ids, its
+	// listing, metadata and search document, origin copy, published at in.PublishedAt; the rows CopySymbols writes; and
+	// package.published with the journal entry (R-NUGET-033) and the source it names. found is false when the source's row is gone.
+	CopyVersion(ctx context.Context, tx formats.Tx, in rows.CopyInput) (found bool, err error)
+	// CopySymbols writes the symbol rows of the items a copy linked anew (in.Items): the source's symbol package on its copy, with
+	// its indexing state (a package that waits gets its own indexing job, Q-NUGET-11), and the key of every indexed PDB on its copy,
+	// so that the target's symbol server serves it (R-NUGET-021). An item the source keeps no symbol row of writes nothing.
+	CopySymbols(ctx context.Context, tx formats.Tx, in rows.CopyInput) error
 
 	// >>> M3 nuget-read
 

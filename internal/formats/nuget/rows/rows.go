@@ -154,3 +154,31 @@ type SymbolPackageInput struct {
 	// name it (Q-NUGET-11).
 	RepositoryID int64
 }
+
+// CopySource is what a copy decides on of the source's version (storage.md R-STOR-019, R-NUGET-005): the ID and the version as its
+// .nuspec declares them, and the SHA-512 of its .nupkg, which a reserved number of the target compares (R-NUGET-006).
+type CopySource struct {
+	DeclaredID, OriginalVersion string
+	SHA512                      []byte
+}
+
+// CopyInput is a version a copy stores in a local repository from the source's rows (R-STOR-019, R-NUGET-005), with the target's
+// package row locked and its core version row inserted.
+type CopyInput struct {
+	// SourceVersionID is the source's version row; VersionID and RepoID are the target's.
+	SourceVersionID, VersionID, RepoID int64
+	LowerID, LowerVersion              string
+	// PublishedAt is PostgreSQL's clock read after the target's row lock.
+	PublishedAt time.Time
+	// Items maps each source item the copy linked anew in the target to its target item: the symbol package and the extracted PDBs
+	// among them take their rows along (R-NUGET-020, R-NUGET-021).
+	Items map[int64]int64
+	// SHA512 is the digest of the .nupkg for the journal entry of package.published (R-NUGET-033); Files the files the event lists.
+	SHA512 []byte
+	Files  []File
+	Audit  Audit
+	// Claim is the outcome of the namespace auto claim of the target's first version, "" for none.
+	Claim string
+	// CopiedFrom is the source repository ("<projectKey>/<repoKey>"), which package.published names.
+	CopiedFrom string
+}

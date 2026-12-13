@@ -55,7 +55,8 @@ func storeOf(data any) (Store, error) {
 // writes the audit event; the generated .nuspec is linked to the version. Anything else
 // is refused: a NuGet repository holds the versions that a push created, on their
 // canonical paths, and a file that reached it any other way would be one no document
-// lists. The upload of the management API, copy and move are not served yet (Q-NUGET-32).
+// lists. A copy reaches the format through OnItemsCopied (copy.go); the upload of the
+// management API is not served (Q-NUGET-32).
 //
 // The package a remote repository cached (OriginFill) is recorded with the rows of origin
 // cache when its inspection accepted it; an unreadable one, and the files that are no package
@@ -102,10 +103,10 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 		if v.Version == in.lowerVersion {
 			// The path of the item was free and the number is stored: another push took the
 			// number meanwhile, with other bytes.
-			return versionExists(in)
+			return versionExists(in.number())
 		}
 	}
-	reserved, err := f.tombstoneVerdict(ctx, tx, st, c.Repo.ID, in, c.Digests.SHA512)
+	reserved, err := f.tombstoneVerdict(ctx, tx, st, c.Repo.ID, in.number(), c.Digests.SHA512)
 	if err != nil {
 		return err
 	}
@@ -169,12 +170,17 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 	return nil
 }
 
-// tombstoneVerdict applies the tombstone of the number to a push of the given bytes
-// (R-NUGET-006): none lets it pass; a removal refuses it whatever the bytes are; a
+// number is the identity of a version a write decides on: the ID as the package declares it, the package name and the URL form.
+type number struct{ declaredID, lowerID, lowerVersion string }
+
+func (in *incoming) number() number { return number{in.declaredID, in.lowerID, in.lowerVersion} }
+
+// tombstoneVerdict applies the tombstone of the number to a push or a copy of the given
+// bytes (R-NUGET-006): none lets it pass; a removal refuses it whatever the bytes are; a
 // reservation admits the bytes it was made for (reserved is then true: the caller deletes
 // the tombstone in the same transaction) and refuses any other.
-func (f *Format) tombstoneVerdict(ctx context.Context, tx formats.Tx, st Store, repoID int64, in *incoming, sha512 []byte) (reserved bool, err error) {
-	t, found, err := st.Tombstone(ctx, tx, repoID, in.lowerID, in.lowerVersion)
+func (f *Format) tombstoneVerdict(ctx context.Context, tx formats.Tx, st Store, repoID int64, n number, sha512 []byte) (reserved bool, err error) {
+	t, found, err := st.Tombstone(ctx, tx, repoID, n.lowerID, n.lowerVersion)
 	switch {
 	case err != nil:
 		return false, err
@@ -184,19 +190,19 @@ func (f *Format) tombstoneVerdict(ctx context.Context, tx formats.Tx, st Store, 
 		return true, nil
 	case t.Kind == rows.TombstoneReserved:
 		return false, errs.E(errs.Conflict, errs.CodeNuGetVersionReserved,
-			in.declaredID+" "+in.lowerVersion+" is reserved for the package that was published before a restore; a rebuilt package needs a new version.")
+			n.declaredID+" "+n.lowerVersion+" is reserved for the package that was published before a restore; a rebuilt package needs a new version.")
 	}
-	return false, versionDeleted(in)
+	return false, versionDeleted(n)
 }
 
-func versionExists(in *incoming) error {
+func versionExists(n number) error {
 	return errs.E(errs.Conflict, errs.CodeNuGetVersionExists,
-		in.declaredID+" "+in.lowerVersion+" is stored already; a version is never accepted again with other bytes.")
+		n.declaredID+" "+n.lowerVersion+" is stored already; a version is never accepted again with other bytes.")
 }
 
-func versionDeleted(in *incoming) error {
+func versionDeleted(n number) error {
 	return errs.E(errs.Conflict, errs.CodeNuGetVersionDeleted,
-		in.declaredID+" "+in.lowerVersion+" was deleted and is never accepted again; push the package under a new version.")
+		n.declaredID+" "+n.lowerVersion+" was deleted and is never accepted again; push the package under a new version.")
 }
 
 // commitNuspec links the generated .nuspec to the version of the package. The .nuspec is
@@ -222,5 +228,5 @@ func (f *Format) commitNuspec(ctx context.Context, c formats.CommitEvent, p *nus
 		}
 		return c.Packages.SetProperties(ctx, c.Item, map[string]string{"nuget.id": in.lowerID, "nuget.version": in.lowerVersion})
 	}
-	return versionExists(in)
+	return versionExists(in.number())
 }

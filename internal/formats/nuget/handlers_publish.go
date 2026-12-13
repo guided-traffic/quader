@@ -174,13 +174,13 @@ func (f *Format) numberTaken(ctx context.Context, rq *formats.Request, w http.Re
 	}
 	if found {
 		if !bytes.Equal(facts.SHA512, sha512) {
-			return false, versionExists(in)
+			return false, versionExists(in.number())
 		}
 		rep.writes.replayed(rq.Repo.Name.String())
 		pushed(w, in)
 		return true, nil
 	}
-	_, err = f.tombstoneVerdict(ctx, nil, st, repo.ID, in, sha512)
+	_, err = f.tombstoneVerdict(ctx, nil, st, repo.ID, in.number(), sha512)
 	return false, err
 }
 

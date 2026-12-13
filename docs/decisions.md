@@ -7747,7 +7747,7 @@ client: the private key would leave the data port, which opens it for one signat
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
 owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
-(package M8-P3); npm's copier (package M8-2); OCI's copier and closure (package M8-4, ADR-489); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
+(package M8-P3); npm's copier (package M8-2); NuGet's copier (package M8-3); OCI's copier and closure (package M8-4, ADR-489); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
 formats' copiers are not built.
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
@@ -15310,10 +15310,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-146 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+149 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 146 questions</summary>
+<summary>Q-NUGET: 149 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15463,6 +15463,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-183](spec/formats/nuget.md#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself) | The reindex section reads the repository's newest reindex by itself | Decided by the development agent on 2026-12-10 | — | — |
 | [Q-NUGET-184](spec/formats/nuget.md#q-nuget-184--a-closed-package-metadata-section-says-in-its-heading-that-a-reindex-runs) | A closed Package metadata section says in its heading that a reindex runs | Decided by the development agent on 2026-12-10 | — | — |
 | [Q-NUGET-185](spec/formats/nuget.md#q-nuget-185--the-nuspec-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | The `.nuspec` is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-13 | (a) An ordinary item; `OnCommit` refuses any write but the push's, `OnItemsRemoved` a removal without its `.nupkg` | [ADR-484](#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead) |
+| [Q-NUGET-187](spec/formats/nuget.md#q-nuget-187--a-copied-symbol-package-takes-its-indexing-state-and-its-keys-along) | A copied symbol package takes its indexing state and its keys along | Decided by the development agent on 2026-12-14 (package M8-3) | (a) The source's `nuget_symbol_package` and `nuget_symbol_file` rows on the copied items; a package that waits for its indexing gets the target's own job | — |
+| [Q-NUGET-188](spec/formats/nuget.md#q-nuget-188--a-copied-version-keeps-its-listing-and-its-deprecation) | A copied version keeps its listing and its deprecation | Decided by the development agent on 2026-12-14 (package M8-3) | (a) The target's row repeats the source's listing and metadata | — |
+| [Q-NUGET-189](spec/formats/nuget.md#q-nuget-189--a-copy-onto-a-stored-version-completes-it-and-a-reserved-number-admits-its-bytes) | A copy onto a stored version completes it, and a reserved number admits its bytes | Decided by the development agent on 2026-12-14 (package M8-3) | (a) As a push decides: the same `.nupkg` links the files the target lacked with their rows; other bytes of the package, its `.nuspec` or its symbols are refused, overwrite or not; a reserved number admits its bytes and releases the reservation | — |
 
 </details>
 
@@ -16453,10 +16456,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-329 questions on [spec/storage.md](spec/storage.md).
+330 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 329 questions</summary>
+<summary>Q-STOR: 330 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16789,6 +16792,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-763](spec/storage.md#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint) | A refused unit takes what its hooks registered for the commit with its savepoint | Decided by the development agent on 2026-12-13 | (a) Each unit marks the transaction's hooks and values at its savepoint and a refused unit discards back to the mark (`TxState.Mark`, `Discard`, which now restores the values too) | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 | [Q-STOR-764](spec/storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along) | A copy takes the signatures of its items along | Decided by the development agent on 2026-12-13 | (a) The platform copies the unit's source attachments onto the target items in the copy's transaction, with the target's path and package name; the installation's trust row of a checked signature the target's repository held no attachment of goes, and the job `signature-trust` is woken to compute it with the projects that reach it then | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 | [Q-STOR-765](spec/storage.md#q-stor-765--a-copy-is-judged-by-the-targets-gates-as-a-publish-there-is) | A copy is judged by the target's gates as a publish there is | Decided by the development agent on 2026-12-13 | (a) Each wrapper's `OnItemsCopied` runs after the format's, for every format: the vulnerability evaluation of each copied item in the target with its policy, as a publish (Q-VULN-369); the malware row of each blob it linked anew in a scannable target (Q-MAL-158); the image scan's wake-up for a copied manifest; the grade's wake-up | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
+| [Q-STOR-770](spec/storage.md#q-stor-770--a-copied-generated-item-stays-generated-and-the-same-bytes-are-unchanged) | A copied generated item stays generated, and the same bytes are unchanged | Decided by the development agent on 2026-12-14 (package M8-3) | (a) The copied row keeps the source's `generated` mark; the same bytes count as `unchanged` before a generated target refuses | [ADR-484](#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead) |
 
 </details>
 

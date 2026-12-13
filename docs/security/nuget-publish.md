@@ -57,6 +57,10 @@ A version number of a local repository is immutable for the life of the reposito
 - **A repeated push of identical bytes** answers 201 and writes nothing: no row, no revision, no audit event; the counter
   `quader_nuget_push_replayed_total` counts it. The caller needs `deploy` and the ownership of the ID for it like for any push, so the answer tells a
   caller nothing it does not hold the right to learn.
+- **A copy or a move into the repository** (R-STOR-019, R-NUGET-005) is decided as this push, in `OnItemsCopied` of
+  [copy.go](../../internal/formats/nuget/copy.go): the number rules above, the ownership of the ID for the caller of the copy, and a
+  `reserved` tombstone that admits only its own bytes. It links the stored bytes and the source's symbol keys and reads no byte; the keys were
+  computed from those bytes, so the target serves only what the source's index found in them (Q-NUGET-187).
 - **The lock order** is the package row first, the number second. A push racing a hard delete of the same number sees the version or its tombstone, never
   neither. The reads of the hook run in its own transaction (Q-NUGET-40); the integration test `TestR_NUGET_006_APushRacingAHardDeleteSeesTheVersionOrItsTombstone`
   ends every run in a state with exactly one of the two. A hard delete never waits inside its transaction for a folder that a push holds until its

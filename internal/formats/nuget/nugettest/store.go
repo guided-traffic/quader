@@ -463,6 +463,91 @@ func (s *Store) InsertSymbolPackage(_ context.Context, tx formats.Tx, in rows.Sy
 	return true, nil
 }
 
+// CopySource reads what a copy decides on of a source's version.
+func (s *Store) CopySource(_ context.Context, _ formats.Tx, versionID int64) (rows.CopySource, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.byID[versionID]
+	if !ok {
+		return rows.CopySource{}, false, nil
+	}
+	return rows.CopySource{DeclaredID: rec.in.DeclaredID, OriginalVersion: rec.in.OriginalVersion, SHA512: rec.in.SHA512}, true, nil
+}
+
+// CopyVersion stores a copied version: the source's row with the target's ids, its listing, origin copy, and its symbol rows.
+func (s *Store) CopyVersion(ctx context.Context, tx formats.Tx, in rows.CopyInput) (bool, error) {
+	s.mu.Lock()
+	src, ok := s.byID[in.SourceVersionID]
+	if !ok {
+		s.mu.Unlock()
+		return false, nil
+	}
+	vi := src.in
+	vi.RepoID, vi.VersionID, vi.PublishedAt, vi.Origin = in.RepoID, in.VersionID, in.PublishedAt, rows.OriginCopy
+	vi.SHA512, vi.Files, vi.Audit, vi.Claim, vi.Shadowing = in.SHA512, in.Files, in.Audit, in.Claim, rows.Shadowing{}
+	k := vkey{vi.RepoID, vi.LowerID, vi.LowerVersion}
+	if _, dup := s.versions[k]; dup {
+		s.mu.Unlock()
+		return false, errs.E(errs.Conflict, errs.CodeNuGetVersionExists, "The version is stored already.")
+	}
+	s.insert(vi).listed = src.listed
+	s.setListed(vi.VersionID, src.listed)
+	rev := fmt.Sprintf("%d/%s", vi.RepoID, vi.LowerID)
+	published := len(s.Published)
+	s.Published = append(s.Published, vi)
+	s.Journal = append(s.Journal, journal(vi.RepoID, vi.LowerID, vi.LowerVersion, vi.SHA512))
+	undo(tx, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.versions, k)
+		delete(s.byID, vi.VersionID)
+		s.drop(vi.VersionID)
+		s.revs[rev]--
+		s.Published, s.Journal = s.Published[:published], s.Journal[:published]
+	})
+	s.mu.Unlock()
+	return true, s.CopySymbols(ctx, tx, in)
+}
+
+// CopySymbols copies the source version's symbol package, when the copy linked it anew, and the files of its keys into the target.
+func (s *Store) CopySymbols(_ context.Context, tx formats.Tx, in rows.CopyInput) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	src, ok := s.byID[in.SourceVersionID]
+	item, has := s.symbols[in.SourceVersionID]
+	if !ok || !has {
+		return nil
+	}
+	target, linked := in.Items[item]
+	if _, dup := s.symbols[in.VersionID]; !linked || dup {
+		return nil
+	}
+	s.symbols[in.VersionID] = target
+	var added []symbolKey
+	for k, files := range s.symbolFiles {
+		if k.repo != src.in.RepoID {
+			continue
+		}
+		for _, f := range files {
+			if f.LowerID == src.in.LowerID && f.LowerVersion == src.in.LowerVersion {
+				tk := symbolKey{in.RepoID, k.key}
+				f.LowerID, f.LowerVersion = in.LowerID, in.LowerVersion
+				s.symbolFiles[tk] = append(s.symbolFiles[tk], f)
+				added = append(added, tk)
+			}
+		}
+	}
+	undo(tx, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.symbols, in.VersionID)
+		for _, tk := range added {
+			s.symbolFiles[tk] = s.symbolFiles[tk][:len(s.symbolFiles[tk])-1]
+		}
+	})
+	return nil
+}
+
 // AddSymbolFile records a PDB the indexing job would have extracted (R-NUGET-021): the file of a lower-cased key in a
 // repository. Files of one key are answered in the order they were added, which a test gives newest first, as the database
 // store orders them.

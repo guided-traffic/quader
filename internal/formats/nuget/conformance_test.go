@@ -230,6 +230,8 @@ func conformance(f *Format) formattest.Fixture {
 			{Name: "symbols", Path: feed("symbols/acme.widgets.pdb/0123456789abcdef0123456789abcdefFFFFFFFF/acme.widgets.pdb"), Seed: seedSymbols},
 		},
 		Changes: nugetChanges(f),
+		// Check 31 (R-STOR-019): a version with its .nuspec and its symbol package; the View fixture's versions hold no files.
+		Copy: &formattest.CopyFixture{Package: "acme.widgets", Version: "1.0.0", Seed: seedCopy},
 		// The package beside every content case's own, for check 21 (R-BAS-086): no case reads it.
 		OtherPackage: &formattest.OtherPackage{Name: "newtonsoft.json", Seed: seedOtherPackage},
 		Names: []formattest.NameCase{
