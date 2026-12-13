@@ -59,6 +59,32 @@ func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error
 	return nil
 }
 
+func (t *twin) RemoveVersion(_ context.Context, _ formats.Tx, _ int64, module, version, state string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := [2]string{module, version}
+	v, ok := t.versions[k]
+	if !ok || v.State == rows.StateDeleted {
+		return false, nil
+	}
+	v.State = state
+	t.versions[k] = v
+	return true, nil
+}
+
+func (t *twin) RestoreVersion(_ context.Context, _ formats.Tx, _ int64, module, version string) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := [2]string{module, version}
+	v, ok := t.versions[k]
+	if !ok || v.State != rows.StateTrashed {
+		return false, nil
+	}
+	v.State = rows.StateLive
+	t.versions[k] = v
+	return true, nil
+}
+
 func (t *twin) StoredVersions(_ context.Context, _ int64, module string, limit int) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

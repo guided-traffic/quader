@@ -22,6 +22,11 @@ type Store interface {
 	Confused(ctx context.Context, tx formats.Tx, repoID int64, module, folded string) (held string, found bool, err error)
 	// PutVersion records a stored version as live in tx; a tombstone of the version becomes live with the new row's facts.
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
+	// RemoveVersion moves a version's row in tx to state, rows.StateTrashed or rows.StateDeleted (R-GO-009): a tombstone keeps the
+	// version's hashes, and a row that is one already stays one. found is false for a version without a row or one deleted before.
+	RemoveVersion(ctx context.Context, tx formats.Tx, repoID int64, module, version, state string) (found bool, err error)
+	// RestoreVersion brings a version's row back from the trash in tx; found is false for a row that is not in the trash.
+	RestoreVersion(ctx context.Context, tx formats.Tx, repoID int64, module, version string) (found bool, err error)
 	// StoredVersions lists at most limit live versions of a module, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, module string, limit int) ([]string, error)
 	// RecordPublished records package.published of a publish in tx.

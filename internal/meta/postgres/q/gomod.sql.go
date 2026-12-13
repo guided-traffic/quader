@@ -105,6 +105,56 @@ func (q *Queries) GomodPutVersion(ctx context.Context, arg GomodPutVersionParams
 	return err
 }
 
+const gomodRemoveVersion = `-- name: GomodRemoveVersion :execrows
+UPDATE gomod_versions
+   SET state = $1::text, removed_at = COALESCE(removed_at, now())
+ WHERE repo_id = $2::bigint AND module = $3::text AND version = $4::text
+   AND state <> 'deleted'
+`
+
+type GomodRemoveVersionParams struct {
+	State   string
+	RepoID  int64
+	Module  string
+	Version string
+}
+
+// Moves a version's row to the trash or to its tombstone (R-GO-009); a row that is a tombstone already stays one, with its hashes.
+func (q *Queries) GomodRemoveVersion(ctx context.Context, arg GomodRemoveVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, gomodRemoveVersion,
+		arg.State,
+		arg.RepoID,
+		arg.Module,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const gomodRestoreVersion = `-- name: GomodRestoreVersion :execrows
+UPDATE gomod_versions
+   SET state = 'live', removed_at = NULL
+ WHERE repo_id = $1::bigint AND module = $2::text AND version = $3::text
+   AND state = 'trashed'
+`
+
+type GomodRestoreVersionParams struct {
+	RepoID  int64
+	Module  string
+	Version string
+}
+
+// Brings a version's row back from the trash (R-GO-009).
+func (q *Queries) GomodRestoreVersion(ctx context.Context, arg GomodRestoreVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, gomodRestoreVersion, arg.RepoID, arg.Module, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const gomodStoredVersions = `-- name: GomodStoredVersions :many
 SELECT version
 FROM gomod_versions
@@ -160,9 +210,10 @@ type GomodVersionRow struct {
 	PublishedAt pgtype.Timestamptz
 }
 
-// The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, Q-GO-2): the row of a module version a
-// publish writes, the checks of a version and of a path's case under the lock of the path's fold, and a module's stored versions. The
-// module path is as written; its fold and the canonical version are built by the format.
+// The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, R-GO-009, Q-GO-2): the row of a module
+// version a publish writes, the checks of a version and of a path's case under the lock of the path's fold, a module's stored versions,
+// and the row's move to the trash or to its tombstone and back. The module path is as written; its fold and the canonical version are
+// built by the format.
 // The row of a module version, whatever its state: a deleted row is the version's tombstone.
 func (q *Queries) GomodVersion(ctx context.Context, arg GomodVersionParams) ([]GomodVersionRow, error) {
 	rows, err := q.db.Query(ctx, gomodVersion, arg.RepoID, arg.Module, arg.Version)

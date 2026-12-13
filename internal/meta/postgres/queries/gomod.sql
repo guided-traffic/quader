@@ -1,6 +1,7 @@
--- The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, Q-GO-2): the row of a module version a
--- publish writes, the checks of a version and of a path's case under the lock of the path's fold, and a module's stored versions. The
--- module path is as written; its fold and the canonical version are built by the format.
+-- The statements of the Go data port (internal/formatdata/go; formats/go.md R-GO-005, R-GO-007, R-GO-009, Q-GO-2): the row of a module
+-- version a publish writes, the checks of a version and of a path's case under the lock of the path's fold, a module's stored versions,
+-- and the row's move to the trash or to its tombstone and back. The module path is as written; its fold and the canonical version are
+-- built by the format.
 
 -- name: GomodVersion :many
 -- The row of a module version, whatever its state: a deleted row is the version's tombstone.
@@ -40,3 +41,17 @@ FROM gomod_versions
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND module = sqlc.arg(module)::text AND state = 'live'
 ORDER BY published_at DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: GomodRemoveVersion :execrows
+-- Moves a version's row to the trash or to its tombstone (R-GO-009); a row that is a tombstone already stays one, with its hashes.
+UPDATE gomod_versions
+   SET state = sqlc.arg(state)::text, removed_at = COALESCE(removed_at, now())
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND module = sqlc.arg(module)::text AND version = sqlc.arg(version)::text
+   AND state <> 'deleted';
+
+-- name: GomodRestoreVersion :execrows
+-- Brings a version's row back from the trash (R-GO-009).
+UPDATE gomod_versions
+   SET state = 'live', removed_at = NULL
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND module = sqlc.arg(module)::text AND version = sqlc.arg(version)::text
+   AND state = 'trashed';

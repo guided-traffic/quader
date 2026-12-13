@@ -1,6 +1,7 @@
 # Go modules
 
-Status: specified on 2026-12-13 for block B's F6; the leaves (GO-1) and the class local (GO-2) are built. Every requirement names the package of
+Status: specified on 2026-12-13 for block B's F6; the leaves (GO-1), the class local (GO-2) and its delete with the receipt attestation
+(GO-3) are built. Every requirement names the package of
 [go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of the platform, and the plan's table
 says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
 
@@ -69,11 +70,11 @@ proven by the test the requirement names.
 ### R-GO-001 · The Go format and its descriptor
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Partly built** (GO-2): the format is registered with the class local ([format.go](../../../internal/formats/go/format.go)),
+Status: **Partly built** (GO-2, GO-3): the format is registered with the class local ([format.go](../../../internal/formats/go/format.go)),
 its descriptor without the rows of the classes remote and virtual (`upstreamPresets`, `probePath`, the TTLs, `priorityMembers`, `clients`,
 `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`), its data port ([formatdata/go](../../../internal/formatdata/go/store.go)),
-`RawDeployer` and `ScreenPublisher`; kit `TestR_GO_001_Conformance`. The classes remote and virtual and the other interfaces of the list
-below are not (packages GO-3 to GO-8).
+`RawDeployer`, `ScreenPublisher`, `ItemsRestorer` and `RemovalLocker`; kit `TestR_GO_001_Conformance`. The classes remote and virtual and
+the other interfaces of the list below are not (packages GO-4 to GO-8).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
 `internal/formats/go` with the package clause `gomod`, its data port `internal/formatdata/go` likewise (Q-GO-1). Its descriptor:
@@ -278,11 +279,11 @@ Acceptance criteria:
 ### R-GO-007 · A version is published once
 Priority: **P1** · Covers: PKG-GO-006
 
-Status: **Partly built** (GO-2): the version once by its two `h1:` hashes for every caller, the holder of `overwrite` included
+Status: **Built** (GO-2, GO-3): the version once by its two `h1:` hashes for every caller, the holder of `overwrite` included
 ([upload.go](../../../internal/formats/go/upload.go) `admissible`, again under the module's lock in [hooks.go](../../../internal/formats/go/hooks.go));
 integration `TestR_GO_007_AVersionIsPublishedOnce`; the rule over a trashed row and a tombstone, unit
-`TestR_GO_007_AVersionIsTakenByItsHashesInEveryState`. The delete that writes the tombstone is R-GO-009's (GO-3), so the integration case
-after a delete is GO-3's (H-3390).
+`TestR_GO_007_AVersionIsTakenByItsHashesInEveryState`; the tombstone R-GO-009's delete writes, integration
+`TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone`.
 
 - A version is published once (Q-GO-5): `go.sum` pins its `h1:` hashes in every consumer. A second `PUT` whose zip and `.mod` have the
   same `h1:` hashes answers `200` and changes nothing (a pipeline's retry); other files answer `409` `<module> <version> is published; a
@@ -321,11 +322,21 @@ Acceptance criteria:
 ### R-GO-009 · Deleting a version; Go's retractions and deprecations
 Priority: **P1** · Covers: PKG-GO-006
 
-Status: **Not built** (package GO-3).
+Status: **Partly built** (GO-3): the delete, its cascade, the tombstone and the restore's hook
+([delete.go](../../../internal/formats/go/delete.go)); integration `TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone`, unit
+`TestR_GO_009_TheTrashKeepsTheModAndItsRestoreBringsTheRowBack`, kit `TestR_GO_001_Conformance` (check 9). Go's own marks are GO-7's.
 
-- The platform's delete of a version, of a module's folder or of the `.zip` removes the `.zip` and the `.mod` together
-  (`ItemsEvent.Cascade`) and leaves the tombstone of R-GO-007. The caller needs `delete` (R-AUTHZ-006). The protocol has no delete.
-- The trash's restore brings both back with their rows (`ItemsRestorer`).
+| Removal (items API, `/files/`, a cleanup rule, a move) | The `.zip` | The `.mod` | The version's row (`gomod_versions`) |
+|---|---|---|---|
+| delete of the `.zip`, or of the module's folder `<emodule>/` or `<emodule>/@v/` (every version) | removed | removed with it (`ItemsEvent.Cascade`) | the tombstone: both `h1:` hashes kept (R-GO-007) |
+| to the trash (once R-STOR-022 exists) | in the trash | stays beside it (H-3391) | `trashed`; a publish answers `409` |
+| restore from the trash | back | — | `live`, listed again (`ItemsRestorer`) |
+| delete of the `.mod` alone, its zip live | — | refused `409`: it goes with its zip | — |
+
+- The caller needs `delete` (R-AUTHZ-006); the protocol has no delete. A removal takes the package rows of its modules before the item
+  rows (`RemovalLocker`), the order a publish takes them in. The list, `@latest` and `.info` drop a removed version at the next request:
+  they are computed from the live rows (R-GO-008). A module path is also the prefix of others': the folder `…/lib/` holds `…/lib/v2`
+  too, and its delete takes both; `…/lib/@v/` is the one module's.
 - **Go's own marks** (Q-GO-21): a module author retracts versions with `retract` in a later version's `go.mod` and deprecates a module
   with a `// Deprecated:` comment; the go command reads both from the newest version's `.mod`. Quader serves them as stored and shows them:
   a retracted version carries the mark and the rationale, a deprecated module the banner with the comment, both read from the newest
@@ -333,8 +344,10 @@ Status: **Not built** (package GO-3).
 
 Acceptance criteria:
 
-- Integration (`golocal`): the delete of `v1.0.0.zip` removes its `.mod`, the list drops it, the restore lists it again; a version
-  `v1.1.0` whose `go.mod` retracts `v1.0.0` marks `v1.0.0` in the package API.
+- Integration (`golocal`): the delete of `v1.0.0.zip` removes its `.mod` and the list drops it; its tombstone refuses other files and takes
+  the same ones; a `.mod` alone is refused; the module's folder takes every version; a version `v1.1.0` whose `go.mod` retracts `v1.0.0`
+  marks `v1.0.0` in the package API (GO-7).
+- Unit (`go`, the in-memory host until the platform's trash exists): the trash keeps the `.mod` and moves the row, the restore makes it live.
 
 ## The remote class
 
@@ -636,8 +649,9 @@ Status: **Not built** (package GO-7).
   `replace` and `exclude` of a dependency's `go.mod` change nothing: the go command applies them only in the main module [I].
 - **Cleanup rules** read the order of R-GO-004; `VersionLiner` gives major, minor, patch and the line `v<major>.<minor>`; a pseudo-version
   is a pre-release. No version is protected by the format. Quotas count a module's `.zip` and `.mod` as every stored file.
-- **Malware**: every `.zip` and `.mod` is scanned and gated as every stored file (R-MAL-013); ClamAV reads zip. When the gate holds a file
-  back the answer is `403` in one line of text (R-MAL-016's row, GO-3).
+- **Malware**: every `.zip` and `.mod` is scanned and gated as every stored file (R-MAL-013; the `.mod` is an ordinary item, Q-GO-25);
+  ClamAV reads zip. When the gate holds a file back the answer is `403` in one line of text (R-MAL-016's row, built with GO-3: the
+  format's `WriteError`, kit check 17).
 
 Acceptance criteria:
 
@@ -669,13 +683,16 @@ Acceptance criteria:
 ### R-GO-022 · Signatures and the Bastion
 Priority: **P1** · Covers: quader-only
 
-Status: **Partly built** (GO-2): no signature kind (`formats.NoSignatures`, [format.go](../../../internal/formats/go/format.go)) and the
-Bastion facts ([bastion.go](../../../internal/formats/go/bastion.go)); kit `TestR_GO_001_Conformance`. The receipt attestation of a
-stored zip (`Attests`) is GO-3's.
+Status: **Built** (GO-2, GO-3): the signature adapter ([signatures.go](../../../internal/formats/go/signatures.go)) and the Bastion facts
+([bastion.go](../../../internal/formats/go/bastion.go)); kit `TestR_GO_001_Conformance` (checks 12, 18, 19, 21, 25). The `sumdb/…` routes
+are GO-5's.
 
-- **Signatures** (R-SIG-022): the format declares none (Q-GO-18). The checksum database is a transparency log of `h1:` hashes, signed by
-  its operator, not by a module's author: a checksum Quader checks (R-GO-012), no signature. R-SIG-002's row is made with this page.
-  `Attests` "every module zip": Quader's receipt attestation of each stored `.zip` (R-SIG-044's row), never of a `.mod`.
+- **Signatures** (R-SIG-022): the format declares no kind (Q-GO-18), detects nothing, and the signature gate judges none of its items
+  (`GateNone`, R-SIG-063's row). The checksum database is a transparency log of `h1:` hashes, signed by its operator, not by a module's
+  author: a checksum Quader checks (R-GO-012), no signature.
+- **The receipt attestation** (R-SIG-044's row): `Attests` "every module zip", each under its module path and canonical version; never
+  a `.mod`, which Quader writes from the zip. Go is the first format that declares no signature kind and is attested; kit check 18 holds
+  such a format to `GateCases` with an attested one.
 - **The Bastion** (bastion.md) serves a Go repository by its rules alone: `.zip` and `.mod` are Downloads, immutable, with
   `Content-Length` and a strong `ETag` of their SHA-256; `@v/list`, `@latest` and `.info` are documents with an `ETag` and `304`;
   `sumdb/…` is `Volatile`, passed through to the main installation; a `PUT` is refused `403 read_only` in one line of text without its
@@ -692,7 +709,8 @@ Priority: **P1** · Covers: quader-only
 
 Status: **Partly built** (each package lands its own cases): the unit and kit cases of GO-1 and GO-2 (about 1 s together, measured
 2026-12-13) and the integration area `golocal` of GO-2 (about 10 s measured under a machine load of 20 to 40 on 20 cores, its stack's start
-included; the estimate below assumes a calm runner) [V].
+included; the estimate below assumes a calm runner) [V]; GO-3's delete case adds about 0.9 s of requests and one installation's setup of
+1.3 to 3.9 s to `golocal` (12 s for the area, measured 2026-12-13) [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -720,7 +738,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F6 (the plan's
 checklist): R-ARCH-003's tree and R-API-079's row (GO-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts every
-format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (GO-3); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (GO-6); the default of
+format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (GO-3, made); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (GO-6); the default of
 `vulnerabilities.matching.public_upstreams` in R-VULN-009 and the formats R-EP-018 names (GO-7).
 
 ## Deferred
@@ -1075,6 +1093,25 @@ never raise them (`Limits.Tighten`) [V]. The go command has neither bound [V-doc
 
 **Choice:** (a). **Applied in the spec:** R-GO-005.
 
+### Q-GO-25 · A version's `.mod` is an ordinary item, and a delete of it alone is refused
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-3 — selected from the options below; it stands until the
+owner objects.
+
+Context: GO-2 committed the `.mod` as a generated companion of the zip. A delete of a folder refuses the whole subtree with
+`409 generated_item` when it holds an item Quader generated ([storage.md](../storage.md) R-STOR-018 [V]), so a module's folder could not be
+deleted (measured in `golocal` on 2026-12-13). PyPI met the same with a wheel's core metadata and chose (a)
+([Q-PYPI-27](pypi.md#q-pypi-27--a-wheels-core-metadata-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused)); a decision at one
+format holds for every format.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The `.mod` is an ordinary item; `OnCommit` refuses every write of it but the publish's, `OnItemsRemoved` a delete of it without its zip (chosen) | A module's folder is deleted in one request; the zip's delete still takes it (R-GO-009); a raw write of it is still refused | The malware gate and the signing job see it as an item: it is scanned and gated (R-MAL-016's row), and attested by no one (R-SIG-044) |
+| (b) Generated, as NuGet's `.nuspec` | The platform's mark of what Quader wrote | A module can be deleted only version by version, by its zips |
+| (c) The platform's folder delete skips generated items whose source goes with them | Right for NuGet too | A change of the storage contract for every format, outside F6's packages |
+
+**Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-020.
+
 ## What this does not cover
 
 ### H-3380 · A module the checksum database lacks is stored unverified
@@ -1140,10 +1177,10 @@ different versions. Dormant until GO-7 lands. A retraction published in a versio
 command, which reads `@latest`'s `go.mod`, honours it. What makes it real: a retracted version fetched through a remote that never stored
 the retracting one.
 
-### H-3390 · A deleted zip leaves its version listed until the delete is built
+### H-3391 · A module zip in the trash leaves its `.mod` served
 
-Component: the local class (R-GO-007, R-GO-009). Subject: the delete of a version's `.zip` through the items API, `/files/` or a package
-screen. Live with GO-2, closed by GO-3. The format has no `OnItemsRemoved` yet: the version's row and its `gomod_versions` row stay live,
-so the list still names the version, its `.zip` answers `404`, and a publish of the same files answers `200` without storing them again
-(the kit's host shows the row staying; the stack's delete was not run). What makes it real: a person deletes a module version in a GO-2
-installation; the trash and its restore behave the same way.
+Component: the local class (R-GO-009). Subject: a version's `.zip` moved to the trash through the items API or `/files/`. Dormant until the
+trash can (storage.md R-STOR-022) lands. `ItemsEvent.Cascade` removes permanently, so `OnItemsRemoved` takes the `.mod` only on a permanent
+removal, as Helm keeps a provenance file ([H-3320](helm.md#h-3320--a-chart-archive-in-the-trash-leaves-its-provenance-file-served)); the trashed version leaves the list, `@latest` and `.info`, and its
+`.mod` is still served to a reader of its path. What makes it real: a build whose `go.sum` pins the trashed version reads its `.mod` for the
+module graph and fails only at the `.zip`'s `404`. The trash's own cascade closes it.

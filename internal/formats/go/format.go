@@ -6,10 +6,11 @@
 //	curl -T         ─▶ PUT /files/<p>/<r>/<emodule>/@v/<version>.zip            ─▶ the same publish
 //	go get          ─▶ GET <repo><emodule>/@v/list, @latest, @v/<version>.info  ─▶ computed from the version rows (R-GO-008)
 //	                   GET <repo><emodule>/@v/<version>.mod, .zip               ─▶ the stored items
+//	items API, /files/ ─▶ DELETE of a zip or a module's folder                  ─▶ the .mod with it, the row a tombstone (R-GO-009)
 //
 // The leaves modpath, version, gomodfile and modzip read a module path, a version, a go.mod and a module zip as the go command does.
-// This package holds the routes, the publish, the documents and the storage hooks over the data port (store.go) that
-// internal/formatdata/go implements.
+// This package holds the routes, the publish, the documents, the storage hooks (hooks.go, delete.go) over the data port (store.go) that
+// internal/formatdata/go implements, and the signature adapter (signatures.go).
 package gomod
 
 import (
@@ -81,15 +82,6 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 
 // WriteError renders every error of the format's routes as one line of text (Q-GO-8), with the Basic challenge on a 401 (R-GO-002).
 func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) { writeText(w, r, err) }
-
-// Signatures declares that the format keeps none (R-GO-022, Q-GO-18): the checksum database signs a log of hashes, not a module. The
-// receipt attestation of a module zip is not built yet.
-func (f *Format) Signatures() formats.SignatureAdapter {
-	return formats.NoSignatures(
-		"Go has no signature of a module: the go command checks a module's h1: hashes against go.sum and the checksum database, a log its operator signs (formats/go.md Q-GO-18).",
-		"Quader attests no module zip yet: the receipt attestation of a stored zip is not built (formats/go.md R-GO-022).",
-	)
-}
 
 // Inspect reads the identity of a module zip that reached the repository by a path of its layout (R-GO-005): the path names the module
 // and the version, and the zip must hold that module's files below `<module>@<version>/` with a go.mod that names it. A .mod is named

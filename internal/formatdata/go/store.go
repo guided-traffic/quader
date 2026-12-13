@@ -1,4 +1,4 @@
-// Package gomod is the data port of the Go format (Q-ARCH-193, formats/go.md R-GO-005, R-GO-007, Q-GO-2): the statements on
+// Package gomod is the data port of the Go format (Q-ARCH-193, formats/go.md R-GO-005, R-GO-007, R-GO-009, Q-GO-2): the statements on
 // gomod_versions (internal/meta/postgres/queries/gomod.sql, migration 00255) behind the Store interface that internal/formats/go
 // declares, and the event package.published of a publish. The format runs no SQL; this package holds it, and the composition root binds
 // one value per replica. The values that cross it are those of internal/formats/go/rows, a leaf. Its directory is go, a keyword: the
@@ -131,6 +131,29 @@ func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) erro
 		Facts: v.Facts, ReadmeName: v.Readme.Name, Readme: readme, ReadmeCut: v.Readme.Cut,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.GomodPutVersion(ctx, p) })
+}
+
+// RemoveVersion implements the port.
+func (s *Store) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64, module, version, state string) (bool, error) {
+	if state != rows.StateTrashed && state != rows.StateDeleted {
+		return false, errs.E(errs.Internal, errs.CodeInternal, "go: a version is removed to the trash or to its tombstone")
+	}
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.GomodRemoveVersion(ctx, q.GomodRemoveVersionParams{State: state, RepoID: repoID, Module: module, Version: version})
+		return err
+	})
+	return n > 0, err
+}
+
+// RestoreVersion implements the port.
+func (s *Store) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, module, version string) (bool, error) {
+	var n int64
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		n, err = qs.GomodRestoreVersion(ctx, q.GomodRestoreVersionParams{RepoID: repoID, Module: module, Version: version})
+		return err
+	})
+	return n > 0, err
 }
 
 // StoredVersions implements the port.

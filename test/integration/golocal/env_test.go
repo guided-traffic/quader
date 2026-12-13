@@ -2,9 +2,10 @@
 
 // Package golocal tests what only the integration stack shows of the local class of the Go format (formats/go.md): the publish by PUT
 // of a module zip as curl sends it, through the authentication stage and the grants (R-GO-006), the routes and their answers with the
-// go command's one line of text (R-GO-002), a version published once by its h1: hashes (R-GO-007), the deploy through /files/, and the
-// list, @latest, .info, .mod and .zip a local repository serves with their validators (R-GO-008). The grammars, the zip rules and the
-// hooks are the unit tests' and the kit's. Module zips of 200 to 600 bytes are built in the test.
+// go command's one line of text (R-GO-002), a version published once by its h1: hashes (R-GO-007), the deploy through /files/, the
+// list, @latest, .info, .mod and .zip a local repository serves with their validators (R-GO-008), and the delete with its tombstone
+// (R-GO-009). The grammars, the zip rules, the hooks and the trash's restore are the unit tests' and the kit's. Module zips of 200 to 600
+// bytes are built in the test.
 package golocal
 
 import (
@@ -33,8 +34,8 @@ const (
 	files   = "/files/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private local Go repository and three people: alice may read and deploy, carol may only read, ops is
-// the administrator and holds overwrite.
+// env is one installation with a private local Go repository and three people: alice may read, deploy and delete, carol may only read,
+// ops is the administrator and holds overwrite.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -49,7 +50,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
 	st.Repository(repo, "local", "go", "")
-	st.Policy("go-writers", []string{"read", "deploy"}, []string{repo}, alice)
+	st.Policy("go-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("go-readers", []string{"read"}, []string{repo}, carol)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
 	admin := st.User("ops")

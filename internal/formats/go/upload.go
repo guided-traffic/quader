@@ -207,8 +207,10 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, module, v str
 	c := formats.Commit{
 		Path: formats.Path{Path: zipPath}, MediaType: mediaZip, Payload: up,
 		Inspection: &formats.Inspection{Package: module, Version: v, Properties: properties(in.m)},
+		// The .mod is an ordinary item, not a generated one (Q-GO-25): a module's folder holding it can be deleted in one request, and
+		// OnCommit refuses any write of it but this one, delete.go its removal without its zip.
 		Companions: []formats.Companion{{
-			Spooled: in.mod, Path: formats.Path{Path: modPath}, MediaType: mediaMod, Generated: true, Payload: &modCommit{up: up},
+			Spooled: in.mod, Path: formats.Path{Path: modPath}, MediaType: mediaMod, Payload: &modCommit{up: up},
 		}},
 	}
 	done, err := rq.Host.Ingest().Commit(ctx, rq, in.sp, c)

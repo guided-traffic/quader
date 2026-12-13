@@ -251,7 +251,8 @@ type Fixture struct {
 	Sidecars []SidecarCase
 	// GateCases are the stored items check 18 asks the format's Gate about (signatures.md R-SIG-063): one per row of the format's
 	// classification, each with the kind and the covering items it expects. A format that declares signature kinds names at least
-	// one; a format without signatures needs none, and the kit holds it to GateNone over every content case.
+	// one; a format without signatures is held to GateNone over every content case and needs none, unless Quader attests its artifacts
+	// (Go's module zips): then it names what is attested and what is not, each GateNone.
 	GateCases []GateCase
 	// Exposure is the fixture of check 29 (endpoints.md R-EP-012): ranges of the format's syntax and texts it refuses, for a format whose
 	// exposure adapter narrows versions; a format whose adapter narrows none gives none.

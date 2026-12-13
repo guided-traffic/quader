@@ -4988,7 +4988,9 @@ export interface paths {
          *     removes such items (R-REPO-005). A subtree of at most `storage.delete.max_sync_items` items is
          *     removed at once (`204`); a larger one by a background job (`202` with the job to poll). Items
          *     are deleted permanently; their blobs are collected later. The root of the repository cannot be
-         *     deleted here (`400 invalid_path`): delete the repository.
+         *     deleted here (`400 invalid_path`): delete the repository. A subtree that holds an item Quader
+         *     generated (`409 generated_item`) and a file its format keeps with another (`409 conflict`, a Go
+         *     module's `.mod` without its zip) are refused and nothing changes.
          */
         delete: operations["deleteItem"];
         options?: never;
@@ -37700,6 +37702,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

@@ -142,6 +142,10 @@ func (r *run) signatures() {
 	decl := sa.Declaration()
 	if decl.None != "" {
 		r.signaturesNone(sa)
+		if decl.Attests != "" {
+			// A format without signatures whose artifacts Quader attests (Go's module zips) names them as one with signatures does.
+			r.gateCases(sa, "the format attests artifacts")
+		}
 		return
 	}
 	cases := map[string]int{}
@@ -164,8 +168,14 @@ func (r *run) signatures() {
 		}
 		r.signatureCase(sa, c)
 	}
+	r.gateCases(sa, "the format declares signature kinds")
+}
+
+// gateCases asks Gate and AttestationSubjects about every GateCase of the fixture (R-SIG-063, R-SIG-044) and holds a format that attests
+// something to at least one attested case; why says why the fixture needs cases.
+func (r *run) gateCases(sa formats.SignatureAdapter, why string) {
 	if len(r.fx.GateCases) == 0 {
-		r.failf("the format declares signature kinds and its fixture has no GateCases: every format names what the gate of a repository judges (R-SIG-063)")
+		r.failf("%s and its fixture has no GateCases: every such format names what the gate of a repository judges and what Quader attests (R-SIG-063, R-SIG-044)", why)
 	}
 	attested := false
 	for _, c := range r.fx.GateCases {

@@ -10,8 +10,9 @@ import (
 )
 
 // conformance is the fixture of the kit over the local class (R-GO-001, R-GO-002): a publish goes through the PUT route into the
-// in-memory twin of the data port; the list, @latest and .info are computed from the version rows (R-GO-008); the checks of the remote
-// and the virtual class are skipped until those classes join (R-GO-011, R-GO-015).
+// in-memory twin of the data port; the list, @latest and .info are computed from the version rows (R-GO-008); a delete, the trash and
+// its restore move the rows (R-GO-009); a zip is attested and a .mod is not, neither judged by the signature gate (R-GO-022); the checks
+// of the remote and the virtual class are skipped until those classes join (R-GO-011, R-GO-015).
 func conformance() formattest.Fixture {
 	const lib = "git.example.com/acme/lib"
 	seed := func(steps ...func(h *formattest.Host) error) func(h *formattest.Host) error {
@@ -26,6 +27,16 @@ func conformance() formattest.Fixture {
 	}
 	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
 		return func(_ context.Context, h *formattest.Host) error { return fn(h) }
+	}
+	// remove removes files as the item store does, for a reason: "delete", "trash" (R-GO-009).
+	remove := func(reason string, paths ...string) func(context.Context, *formattest.Host) error {
+		return func(ctx context.Context, h *formattest.Host) error {
+			rq, err := h.NewRequest(ctx, http.MethodGet, paths[0], nil)
+			if err != nil {
+				return err
+			}
+			return h.Remove(ctx, rq, reason, paths...)
+		}
 	}
 	held := seed(publish(lib, "v1.0.0"), publish(lib, "v1.1.0"))
 	zipPath := func(v string) string { p, _ := ZipPath(lib, v); return p }
@@ -72,9 +83,21 @@ func conformance() formattest.Fixture {
 		Changes: []formattest.ChangeCase{
 			{Name: "a first version (OnCommit)", Package: lib, Do: do(publish(lib, "v1.0.0"))},
 			{Name: "a second version (OnCommit)", Package: lib, Seed: publish(lib, "v1.0.0"), Do: do(publish(lib, "v1.1.0"))},
+			{Name: "the deletion of a version (OnItemsRemoved)", Package: lib, Seed: held, Do: remove("delete", zipPath("v1.0.0"))},
+			{
+				Name: "the deletion of a module's files (OnItemsRemoved)", Package: lib, Seed: held,
+				Do: remove("delete", zipPath("v1.0.0"), modPath("v1.0.0"), zipPath("v1.1.0"), modPath("v1.1.0")),
+			},
+			{Name: "a version to the trash (OnItemsRemoved)", Package: lib, Seed: held, Do: remove("trash", zipPath("v1.1.0"))},
+			{
+				Name: "the restore of a version from the trash (OnItemsRestored)", Package: lib,
+				Seed: seed(held, func(h *formattest.Host) error { return remove("trash", zipPath("v1.0.0"))(context.Background(), h) }),
+				Do:   func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, zipPath("v1.0.0")) },
+			},
 		},
-		NoRevision: map[string]string{
-			"OnItemsRemoved": "the delete of a version, its tombstone and its restore are R-GO-009's (package GO-3), not built yet",
+		GateCases: []formattest.GateCase{
+			{Name: "a module zip is attested and judged by no gate", Seed: held, Path: zipPath("v1.0.0"), Want: formats.GateNone, Attested: true},
+			{Name: "a .mod is derived and not attested", Seed: held, Path: modPath("v1.0.0"), Want: formats.GateNone},
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
