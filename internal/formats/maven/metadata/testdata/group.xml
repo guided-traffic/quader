@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata modelVersion="1.1.0">
+  <plugins>
+    <plugin>
+      <name>Acme Maven Plugin</name>
+      <prefix>acme</prefix>
+      <artifactId>acme-maven-plugin</artifactId>
+    </plugin>
+    <plugin>
+      <prefix>bare</prefix>
+      <artifactId>bare-maven-plugin</artifactId>
+    </plugin>
+    <plugin>
+      <name>Lint &lt;Acme> &amp; Co ]]&gt;</name>
+      <prefix>lint</prefix>
+      <artifactId>lint-maven-plugin</artifactId>
+    </plugin>
+  </plugins>
+</metadata>

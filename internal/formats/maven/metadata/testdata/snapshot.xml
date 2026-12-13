@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata modelVersion="1.1.0">
+  <groupId>org.acme.tools</groupId>
+  <artifactId>http-client</artifactId>
+  <versioning>
+    <lastUpdated>20261213101502</lastUpdated>
+    <snapshot>
+      <timestamp>20261213.101500</timestamp>
+      <buildNumber>7</buildNumber>
+    </snapshot>
+    <snapshotVersions>
+      <snapshotVersion>
+        <extension>jar</extension>
+        <value>4.11-20261213.101500-7</value>
+        <updated>20261213101502</updated>
+      </snapshotVersion>
+      <snapshotVersion>
+        <extension>pom</extension>
+        <value>4.11-20261213.101500-7</value>
+        <updated>20261213101500</updated>
+      </snapshotVersion>
+      <snapshotVersion>
+        <classifier>bin</classifier>
+        <extension>tar.gz</extension>
+        <value>4.11-20261211.090000-5</value>
+        <updated>20261211090000</updated>
+      </snapshotVersion>
+      <snapshotVersion>
+        <classifier>sources</classifier>
+        <extension>jar</extension>
+        <value>4.11-20261212.090000-6</value>
+        <updated>20261212090001</updated>
+      </snapshotVersion>
+    </snapshotVersions>
+  </versioning>
+  <version>4.11-SNAPSHOT</version>
+</metadata>

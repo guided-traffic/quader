@@ -1,8 +1,8 @@
 # Maven repositories
 
-Status: specified on 2026-12-13 for block B's F7; built is only the product Java of the end-of-life data (MVN-P1). Every
-requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it (`MVN-<n>` the format's, `MVN-P<n>`
-the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
+Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1) and the product Java of the end-of-life data
+(MVN-P1), the format is not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+(`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
 Maven 2 layout that Maven, the Maven Wrapper and Gradle read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
@@ -135,10 +135,12 @@ Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MV
 ### R-MVN-003 · Coordinates, names and the Maven 2 layout
 Priority: **P1** · Covers: PKG-MAVEN-002, PKG-MAVEN-038
 
-Status: **Not built** (MVN-1 the parse; MVN-2 the rows and properties).
+Status: **Partly built**: the parse is built (MVN-1): `Parse`, `Path.String` (its inverse) and `ParseBuild` of
+[layout/layout.go](../../../internal/formats/maven/layout/layout.go); unit `TestR_MVN_003_*`. The rows, the properties and the `400` are
+not (package MVN-2).
 
 ```text
-<g>/<a>/<v>/<a>-<v>[-<c>].<ext>[.<sha1|md5|sha256|sha512|asc>]          a release or a snapshot build's file
+<g>/<a>/<v>/<a>-<v>[-<c>].<ext>[.asc][.<sha1|md5|sha256|sha512>]        a release or a snapshot build's file
 <g>/<a>/<base>-SNAPSHOT/<a>-<base>-<yyyyMMdd.HHmmss>-<n>[-<c>].<ext>     a snapshot build (Q-MVN-7)
 <g>/<a>/maven-metadata.xml                                               the artifact's document
 <g>/<a>/<base>-SNAPSHOT/maven-metadata.xml                               the snapshot version's document
@@ -146,11 +148,15 @@ Status: **Not built** (MVN-1 the parse; MVN-2 the rows and properties).
 ```
 
 - **The package** is `groupId:artifactId` (`org.acme.tools:http-client`), kept as written, case included (Q-MVN-2). The group is the path
-  up to the artifact's folder with `/` read as `.`; a group or artifact segment is 1 to 255 characters of `A-Za-z0-9._-`, not `.` or `..`.
+  up to the artifact's folder with `/` read as `.`; an artifact segment is 1 to 255 characters of `A-Za-z0-9._-`, not `.` or `..`, a
+  group segment the same without `.`: Maven writes a group ID's dots as slashes, so `org.acme/lib/` would be a second path of
+  `org.acme:lib`.
 - **The version** is the version folder (R-MVN-004). A file belongs to it when its name starts with `<a>-<v>` (a release) or
-  `<a>-<base>-<build>` (a snapshot, `<build>` matching `\d{8}\.\d{6}-\d+`); the rest is `-<c>` and `.<ext>`, where the extension is the
-  longest of the known double extensions (`tar.gz`, `tar.bz2`, `tar.xz`) or the text after the last dot. A file name that fits neither is
-  outside the layout (`400 invalid_path` on a `PUT`).
+  `<a>-<base>-<build>` (a snapshot, `<build>` matching `\d{8}\.\d{6}-\d+`, a UTC time that exists and a number from 1 without a leading
+  zero, at most nine digits); the rest is `-<c>` and `.<ext>`, where the extension is the longest of the known double extensions (`tar.gz`,
+  `tar.bz2`, `tar.xz`) or the text after the last dot, and never a checksum's or `asc`. A file name of more than 255 bytes or other
+  characters than `A-Za-z0-9._+-`, one that fits neither, and a folder named by a build's version (`4.3-20261213.101500-7`, whose files
+  lie in `4.3-SNAPSHOT`) are outside the layout (`400 invalid_path` on a `PUT`).
 - Every stored file gets the properties `maven.groupId`, `maven.artifactId`, `maven.version`, `maven.classifier` (when it has one) and,
   for a build, `maven.build` (R-STOR-020).
 - A checksum file and an `.asc` are files of the file they name; a Gradle `.module` file is a version file with the extension `module`
@@ -159,7 +165,12 @@ Status: **Not built** (MVN-1 the parse; MVN-2 the rows and properties).
 ### R-MVN-004 · Versions, their order, pre-releases and lines
 Priority: **P1** · Covers: PKG-MAVEN-013
 
-Status: **Not built** (MVN-1 the order; MVN-7 the lines).
+Status: **Partly built**: the order is built (MVN-1): `Check`, `Base`, `IsSnapshot`, `IsPrerelease`, `Order`, `Compare` and `Sort` of
+[version/version.go](../../../internal/formats/maven/version/version.go), `SortKey` of
+[version/sortkey.go](../../../internal/formats/maven/version/sortkey.go), `ParseRange` and `ParseConstraint` of
+[version/ranges.go](../../../internal/formats/maven/version/ranges.go); unit `TestR_MVN_004_*` over 1,184 pairs of Maven's reference
+tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 comparisons without a difference [V, run on 2026-12-13]. The
+`400` is not (MVN-2), nor the lines (MVN-7).
 
 - **Order** is Maven Resolver's generic version scheme ([version order](https://maven.apache.org/pom.html#version-order-specification)):
   numbers compared as numbers, the qualifiers `alpha` < `beta` < `milestone` < `rc` = `cr` < `snapshot` < the release < `sp`, other
@@ -219,15 +230,20 @@ flowchart LR
 ### R-MVN-007 · The POM and its consistency check
 Priority: **P1** · Covers: PKG-MAVEN-005
 
-Status: **Not built** (MVN-1 the reader; MVN-2 the check).
+Status: **Partly built**: the reader is built (MVN-1): `Read`, `Coordinates` and `Resolve` of
+[pom/pom.go](../../../internal/formats/maven/pom/pom.go); unit `TestR_MVN_007_*`. The check and its answers are not (package MVN-2).
 
 - A `.pom` of a version (not a build's other files) is read within R-ARCH-028's bounds (1 MiB, XML without DTDs or entities,
   [xml.go](../../../internal/formats/untrusted/xml.go) [V]): `groupId`, `artifactId`, `version`, `packaging`, `parent`'s `groupId` and
   `version`, `name`, `description`, `url`, `licenses`, `scm`, `dependencies` with `scope` and `optional`, and `distributionManagement/relocation`.
+  A POM declared ISO-8859-1 or US-ASCII is read as such (Q-MVN-26); an element of the identity (`groupId`, `artifactId`, `version`,
+  `packaging`, `parent` and the parent's three) given twice is `400 invalid_pom`: Maven 3.10.3's reader refuses a duplicated tag, strict or
+  not [V, run on 2026-12-13].
 - **The check** (Q-MVN-8): the POM's `groupId` (else its parent's), `artifactId` and `version` (else its parent's) equal the path's; a
   snapshot build's POM names `<base>-SNAPSHOT`. A difference answers `409 pom_coordinates` with both triples in the detail; a POM that does
-  not parse answers `400 invalid_pom`. A property in a coordinate (`${revision}`) is compared after the POM's own `<properties>` are
-  applied; one it cannot resolve is `400 invalid_pom`.
+  not parse answers `400 invalid_pom`. A property in a coordinate (`${revision}`) is compared after the names `project.groupId`,
+  `project.artifactId`, `project.version`, `project.parent.*` (also as `pom.*`) and then the POM's own `<properties>` are applied; one it
+  cannot resolve, a cycle, and a resolution past 1,000 references, 32 levels or 4,096 bytes are `400 invalid_pom`.
 - There is no switch to turn the check off. A remote's POMs are not checked: they are the upstream's (R-MVN-014).
 
 ## Snapshots
@@ -272,7 +288,10 @@ Status: **Not built** (MVN-9). Off by default, the owner's choice ([Q-MVN-27](#q
 ### R-MVN-010 · The computed `maven-metadata.xml`
 Priority: **P1** · Covers: PKG-MAVEN-014, PKG-MAVEN-037
 
-Status: **Not built** (MVN-1 the writer; MVN-3 the documents of the class local; MVN-6 the virtual's).
+Status: **Partly built**: the writer is built (MVN-1): `Render` and `Newest` of
+[metadata/metadata.go](../../../internal/formats/maven/metadata/metadata.go), and `Plugin` of [jar/jar.go](../../../internal/formats/maven/jar/jar.go), the
+read of a plugin's `goalPrefix`; unit `TestR_MVN_010_*` with three golden documents, the bytes Maven 3.10.3's own writer writes of them
+[V, run on 2026-12-13]. The documents of the class local are not (MVN-3), nor the virtual's (MVN-6).
 
 Quader computes the three documents of a local repository from its rows at each read and stores none of them (Q-MVN-9):
 
@@ -284,6 +303,8 @@ Quader computes the three documents of a local repository from its rows at each 
 
 - `modelVersion="1.1.0"`; times are UTC, `lastUpdated` and `updated` as `yyyyMMddHHmmss`, from the newest row the document reads, so the same
   rows render the same bytes. A document lists a version once a file of it is stored; a level with nothing to list answers `404`.
+- The order is fixed and the form is Maven's writer's (its element order, two spaces of indent): versions once each in R-MVN-004's order;
+  a snapshot's file kinds the main files first, then by classifier and extension; plugins by prefix, one per prefix, the first given.
 - Each answer is `text/xml`, with an `ETag` of its bytes and `304` to `If-None-Match`. Its checksum files are the digests of the same
   rendered bytes (R-MVN-012).
 - A path that is both an artifact's folder and another group's (`org/acme/maven-metadata.xml` where `org.acme:x` and `org.acme.x:y` exist)
@@ -466,15 +487,18 @@ Status: **Not built** (MVN-3).
 Priority: **P1** · Covers: PKG-MAVEN-001
 
 Status: **Partly built**: the runtime's product is built (MVN-P1): `runtimeeol.ProductJava`, shown as "Java", judged by `targetRule` in
-[runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_VULN_038_TheVerdictOnARuntime`. The adapter, the extractor
-and the dependencies are not (MVN-7), nor the gate's answer (MVN-3).
+[runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_VULN_038_TheVerdictOnARuntime`. The read of the class-file
+version is built (MVN-1): `ClassVersion` of [jar/jar.go](../../../internal/formats/maven/jar/jar.go), and a range's read by
+`ParseConstraint` of the version leaf; unit `TestR_MVN_023_*`. The adapter and the extractors are not (MVN-7), nor the gate's answer (MVN-3).
 
 - **Vulnerabilities** (`VulnerabilityAdapter`): the OSV ecosystem `Maven`; an advisory's name `groupId:artifactId` as stored, its versions
   in R-MVN-004's order. A snapshot version is matched by its place in that order (`4.3-SNAPSHOT` below `4.3`).
 - **The runtime** (Q-MVN-20, R-VULN-056): a version declares Java by the class-file version of its main JAR (the file without a
-  classifier, extension `jar`): the highest `major_version` of the first 64 `.class` entries outside `META-INF/versions/`, read as the
-  line `major_version − 44` (52 is `8`, 65 is `21`). The product is `eclipse-temurin` (`runtimeeol.ProductJava`), whose lines endoflife.date
-  names `8` to `27` [V-live], shown as "Java" and judged as a target: every line from it runs it, as .NET's.
+  classifier, extension `jar`): the highest `major_version` of the first 64 `.class` entries outside `META-INF/versions/` and other than
+  `module-info.class` (Q-MVN-25), read as the line `major_version − 44` (52 is `8`, 65 is `21`). An entry that does not start as a class
+  file is not counted; a JAR the zip reader refuses, more than 10,000 entries among them, declares nothing (H-3427). The product is
+  `eclipse-temurin` (`runtimeeol.ProductJava`), whose lines endoflife.date names `8` to `27` [V-live], shown as "Java" and judged as a
+  target: every line from it runs it, as .NET's.
   A version without a main JAR declares nothing. The row of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` is
   `{runtimeeol.ProductJava}` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V]).
 - **Dependencies** (`DependencyRanges`, R-API-086): the POM's `dependencies` with their scopes; a version range in Maven's syntax
@@ -518,7 +542,8 @@ Status: **Not built** (MVN-7).
 ### R-MVN-026 · Tests and what they cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (each package its own tier; MVN-11 the e2e set).
+Status: **Partly built**: the unit tier of the leaves is built (MVN-1): five packages, 0.5 s together, 6.1 s as `make test` runs them
+with the race detector and coverage [measured 2026-12-13]. The other tiers are not (each package its own; MVN-11 the e2e set).
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
@@ -612,7 +637,7 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 | Option | For | Against |
 |---|---|---|
 | (a) Maven Resolver's generic scheme, which Maven 3 and 4 use for ranges and metadata; a tie broken by the string (chosen) | The order the clients resolve by; `1.0` and `1` stay two folders | A tie order Maven does not define |
-| (b) `maven-artifact`'s ComparableVersion | The older class | It differs from the resolver's in edge cases of qualifiers [I] |
+| (b) `maven-artifact`'s ComparableVersion | The older class | It differs from the resolver's in 5 of the 655 pairs of its own tests, each a hyphen before a number (`2-1` and `2.1.0`) [V, both run on 2026-12-13] |
 | (c) SemVer | Shared code | Most Maven versions are not SemVer |
 
 **Choice:** (a). **Applied in the spec:** R-MVN-004.
@@ -854,6 +879,48 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-MVN-001.
 
+### Q-MVN-25 · `module-info.class` does not declare Java
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-1 — selected from the options below; it stands until the
+owner objects.
+
+Context: a library built for Java 8 that names a module carries a `module-info.class` built for Java 9 or later, which Java 8 never loads:
+`maven-resolver-api` 2.0.27 has 167 classes of major version 52 and a `module-info.class` of 53 [V, read on 2026-12-13].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `module-info.class`, at the root or in a folder, is not read (chosen) | The Java a library runs on, not the one its module descriptor needs | A JAR whose only class is its module descriptor declares nothing |
+| (b) Read like any class | One rule | A Java 8 library declared as needing Java 9 wherever its descriptor comes first |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-023.
+
+### Q-MVN-26 · A POM in ISO-8859-1 or US-ASCII is read
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-1 — selected from the options below; it stands until the
+owner objects.
+
+Context: untrusted's XML reader takes UTF-8 only [V] [xml.go](../../../internal/formats/untrusted/xml.go); older POMs on Maven Central
+declare another encoding, `org.apache.commons:commons-parent:22` among them `encoding="ISO-8859-1"` [V-live].
+
+```mermaid
+flowchart LR
+  D["declaration's encoding"] -->|"ISO-8859-1, latin1"| C["each byte its code point in UTF-8;<br/>the declaration names UTF-8"]
+  D -->|"US-ASCII"| A["no byte above 0x7F, else refused;<br/>the declaration names UTF-8"]
+  D -->|"UTF-8, none"| U["as it is"]
+  D -->|"another"| R["refused by untrusted's reader"]
+  C --> X["untrusted.UnmarshalXML"]
+  A --> X
+  U --> X
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) ISO-8859-1 and US-ASCII converted before the reader; any other encoding refused (chosen) | Each byte of ISO-8859-1 is its code point, so the conversion is exact and needs no new module; a migrated old artifact or a remote's POM is read | A POM in another charset is `400 invalid_pom` |
+| (b) UTF-8 only | Nothing to convert | An old Apache POM cannot be deployed or read for its facts |
+| (c) Every charset by a charset library | Any POM | A new module dependency for a handful of charsets |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-007.
+
 ### Q-MVN-27 · A superseded snapshot build is removed only where the repository turns it on
 
 Status: **Decided by the owner on 2026-12-13**: "Es soll schon eine automatisiertere Entfernung geben. Aber der Default dafür ist off".
@@ -964,3 +1031,10 @@ Component: R-MVN-017. Subject: a build whose settings have no `mirrorOf *`. Live
 
 Component: the screens (R-MVN-021). Subject: a POM with `distributionManagement/relocation`. Dormant until MVN-10 lands; the version page
 names the new coordinates and links nothing.
+
+### H-3427 · A JAR of more than 10,000 entries declares no Java and no plugin prefix
+
+Component: the JAR's reads (R-MVN-010, R-MVN-023). Subject: a version whose main JAR has more entries than the zip reader's bound of
+R-ARCH-028, or declares more than 2 GiB in all. Dormant until MVN-3 (the prefix) and MVN-7 (Java) land. The JAR is stored and served; only
+its facts are not read, so such a plugin's prefix is missing from the group's document and such a version declares no Java. What makes it
+real: a fat JAR or a large SDK bundle published to a local repository.

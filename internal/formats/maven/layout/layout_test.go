@@ -1,0 +1,217 @@
+package layout
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/maven/version"
+)
+
+func build(stamp string) Build {
+	b, err := ParseBuild(stamp)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+func coords(g, a, v string) Coordinates { return Coordinates{GroupID: g, ArtifactID: a, Version: v} }
+
+func TestR_MVN_003_AFileIsReadByItsCoordinatesBuildClassifierAndExtension(t *testing.T) {
+	lib := coords("org.acme.tools", "http-client", "4.2.0")
+	snap := coords("org.acme", "lib", "4.3-SNAPSHOT")
+	cases := []struct {
+		path string
+		want Path
+	}{
+		{"org/acme/tools/http-client/4.2.0/http-client-4.2.0.jar", Path{Kind: KindFile, File: File{Coordinates: lib, Extension: "jar"}}},
+		{"org/acme/tools/http-client/4.2.0/http-client-4.2.0.pom", Path{Kind: KindFile, File: File{Coordinates: lib, Extension: "pom"}}},
+		{"org/acme/tools/http-client/4.2.0/http-client-4.2.0.module", Path{Kind: KindFile, File: File{Coordinates: lib, Extension: "module"}}},
+		{
+			"org/acme/tools/http-client/4.2.0/http-client-4.2.0-sources.jar",
+			Path{Kind: KindFile, File: File{Coordinates: lib, Classifier: "sources", Extension: "jar"}},
+		},
+		{
+			"org/acme/tools/http-client/4.2.0/http-client-4.2.0-bin.tar.gz",
+			Path{Kind: KindFile, File: File{Coordinates: lib, Classifier: "bin", Extension: "tar.gz"}},
+		},
+		{"org/acme/tools/http-client/4.2.0/http-client-4.2.0.tar.bz2", Path{Kind: KindFile, File: File{Coordinates: lib, Extension: "tar.bz2"}}},
+		{"org/acme/tools/http-client/4.2.0/http-client-4.2.0.tar.xz", Path{Kind: KindFile, File: File{Coordinates: lib, Extension: "tar.xz"}}},
+		{
+			"org/acme/tools/http-client/4.2.0/http-client-4.2.0-linux.x86_64.gz",
+			Path{Kind: KindFile, File: File{Coordinates: lib, Classifier: "linux.x86_64", Extension: "gz"}},
+		},
+		{
+			"org/acme/tools/http-client/4.2.0/http-client-4.2.0.jar.sha1",
+			Path{Kind: KindFile, File: File{Coordinates: lib, Extension: "jar"}, Checksum: "sha1"},
+		},
+		{
+			"org/acme/tools/http-client/4.2.0/http-client-4.2.0.pom.sha512",
+			Path{Kind: KindFile, File: File{Coordinates: lib, Extension: "pom"}, Checksum: "sha512"},
+		},
+		{
+			"org/acme/tools/http-client/4.2.0/http-client-4.2.0.jar.asc",
+			Path{Kind: KindFile, File: File{Coordinates: lib, Extension: "jar"}, Signature: true},
+		},
+		{
+			"org/acme/tools/http-client/4.2.0/http-client-4.2.0-sources.jar.asc.md5",
+			Path{Kind: KindFile, File: File{Coordinates: lib, Classifier: "sources", Extension: "jar"}, Signature: true, Checksum: "md5"},
+		},
+		{
+			"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-7.jar",
+			Path{Kind: KindFile, File: File{Coordinates: snap, Build: build("20261213.101500-7"), Extension: "jar"}},
+		},
+		{
+			"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-12-tests.jar.sha256",
+			Path{
+				Kind: KindFile, File: File{Coordinates: snap, Build: build("20261213.101500-12"), Classifier: "tests", Extension: "jar"},
+				Checksum: "sha256",
+			},
+		},
+		{"org/acme/lib/4.3-SNAPSHOT/lib-4.3-SNAPSHOT.pom", Path{Kind: KindSnapshotName, File: File{Coordinates: snap, Extension: "pom"}}},
+		{
+			"org/acme/lib/4.3-SNAPSHOT/lib-4.3-SNAPSHOT-sources.jar.sha1",
+			Path{Kind: KindSnapshotName, File: File{Coordinates: snap, Classifier: "sources", Extension: "jar"}, Checksum: "sha1"},
+		},
+		// A release folder's file whose classifier looks like a stamp is a classifier: only a snapshot's folder holds builds.
+		{
+			"org/acme/lib/4.3/lib-4.3-20261213.101500-7.jar",
+			Path{Kind: KindFile, File: File{Coordinates: coords("org.acme", "lib", "4.3"), Classifier: "20261213.101500-7", Extension: "jar"}},
+		},
+		{
+			"com/Acme/My_Lib/1.0+build.5/My_Lib-1.0+build.5.jar",
+			Path{Kind: KindFile, File: File{Coordinates: coords("com.Acme", "My_Lib", "1.0+build.5"), Extension: "jar"}},
+		},
+		{
+			"org/acme/lib.core/2.0.0-rc-1/lib.core-2.0.0-rc-1.jar",
+			Path{Kind: KindFile, File: File{Coordinates: coords("org.acme", "lib.core", "2.0.0-rc-1"), Extension: "jar"}},
+		},
+	}
+	for _, c := range cases {
+		got, err := Parse(c.path)
+		if err != nil {
+			t.Errorf("Parse(%q): %v", c.path, err)
+			continue
+		}
+		if got != c.want {
+			t.Errorf("Parse(%q) = %+v, want %+v", c.path, got, c.want)
+		}
+		if s := got.String(); s != c.path {
+			t.Errorf("Parse(%q).String() = %q", c.path, s)
+		}
+	}
+	if p := lib.Package(); p != "org.acme.tools:http-client" {
+		t.Errorf("Package() = %q", p)
+	}
+}
+
+func TestR_MVN_003_ADocumentIsReadByEveryLevelItsFolderCanBe(t *testing.T) {
+	cases := []struct {
+		path string
+		want Document
+		sum  string
+	}{
+		{"org/maven-metadata.xml", Document{Folder: "org", Group: "org"}, ""},
+		{"org/acme/maven-metadata.xml", Document{Folder: "org/acme", Group: "org.acme", Artifact: coords("org", "acme", "")}, ""},
+		{"org/acme/lib.core/maven-metadata.xml.sha1", Document{Folder: "org/acme/lib.core", Artifact: coords("org.acme", "lib.core", "")}, "sha1"},
+		{"org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml", Document{
+			Folder:   "org/acme/lib/4.3-SNAPSHOT",
+			Artifact: coords("org.acme.lib", "4.3-SNAPSHOT", ""),
+			Snapshot: coords("org.acme", "lib", "4.3-SNAPSHOT"),
+		}, ""},
+		{"org/acme/lib/4.3/maven-metadata.xml.md5", Document{Folder: "org/acme/lib/4.3", Artifact: coords("org.acme.lib", "4.3", "")}, "md5"},
+	}
+	for _, c := range cases {
+		got, err := Parse(c.path)
+		if err != nil {
+			t.Errorf("Parse(%q): %v", c.path, err)
+			continue
+		}
+		if got.Kind != KindDocument || got.Document != c.want || got.Checksum != c.sum {
+			t.Errorf("Parse(%q) = %+v, want the document %+v", c.path, got, c.want)
+		}
+		if s := got.String(); s != c.path {
+			t.Errorf("Parse(%q).String() = %q", c.path, s)
+		}
+	}
+}
+
+func TestR_MVN_003_APathOutsideTheLayoutIsRefused(t *testing.T) {
+	long := "org/acme/lib/1.0/lib-1.0-" + strings.Repeat("c", MaxSegmentBytes) + ".jar"
+	for _, p := range []string{
+		"", "maven-metadata.xml", "archetype-catalog.xml", ".index/index.gz", ".meta/prefixes.txt",
+		"org.acme/lib/1.0/lib-1.0.jar",          // a dot in a group's folder
+		"org//lib/1.0/lib-1.0.jar",              // an empty segment
+		"org/acme/../1.0/..-1.0.jar",            // a parent segment
+		"org/acme lib/1.0/acme lib-1.0.jar",     // a space
+		"acme/lib/1.0/lib-1.0.jar/",             // a folder
+		"acme/lib/1.0",                          // too short for a file
+		"org/acme/lib/1.0/other-1.0.jar",        // another artifact's name
+		"org/acme/lib/1.0/lib-1.0.1.jar",        // another version's name
+		"org/acme/lib/1.0/lib-1.0",              // no extension
+		"org/acme/lib/1.0/lib-1.0-.jar",         // an empty classifier
+		"org/acme/lib/1.0/lib-1.0.jar.sha1.md5", // a checksum's checksum
+		"org/acme/lib/1.0/lib-1.0.asc",
+		"org/acme/lib/1.0/lib-1.0.sha256",
+		"org/acme/lib/1.0/lib-1.0%2Ejar",
+		"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261313.101500-7.jar", // month 13
+		"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.246000-7.jar", // hour 24
+		"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-0.jar",
+		"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-07.jar",
+		"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-1234567890.jar",
+		"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213101500-7.jar",
+		"org/acme/lib/4.3-SNAPSHOT/lib-4.4-20261213.101500-7.jar",
+		"org/acme/lib/4.3-20261213.101500-7/lib-4.3-20261213.101500-7.jar", // a build's version as a folder
+		"org/acme/maven-metadata.xml/x",
+		"org/acme.tools/1.0/maven-metadata.xml/lib-1.0.jar",
+		"org.acme/lib.core/maven-metadata.xml/..",
+		"o%rg/maven-metadata.xml",
+		long,
+	} {
+		if got, err := Parse(p); !errors.Is(err, ErrInvalidPath) {
+			t.Errorf("Parse(%q) = %+v, %v; want ErrInvalidPath", p, got, err)
+		}
+	}
+	for _, p := range []string{"org/acme/lib/1.0./lib-1.0..jar", "org/acme/lib/" + strings.Repeat("1", 129) + "/lib-1.jar"} {
+		if _, err := Parse(p); !errors.Is(err, version.ErrInvalid) {
+			t.Errorf("Parse(%q): %v, want version.ErrInvalid", p, err)
+		}
+	}
+}
+
+func TestR_MVN_008_ABuildStampIsReadAndWrittenAsItCame(t *testing.T) {
+	b, err := ParseBuild("20261213.101500-7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := time.Date(2026, 12, 13, 10, 15, 0, 0, time.UTC); !b.Time.Equal(want) || b.Number != 7 {
+		t.Errorf("ParseBuild = %+v", b)
+	}
+	if b.String() != "20261213.101500-7" || b.Timestamp() != "20261213.101500" {
+		t.Errorf("String() = %q, Timestamp() = %q", b.String(), b.Timestamp())
+	}
+	for _, s := range []string{
+		"", "20261213.101500", "20261213.101500-", "20261230.101500-1x", "20260230.101500-1", "2026121.3101500-1",
+		"+0261213.101500-1", "20261213.101560-1", "20261213.101500-123456789-",
+	} {
+		if _, err := ParseBuild(s); !errors.Is(err, ErrInvalidPath) {
+			t.Errorf("ParseBuild(%q): %v", s, err)
+		}
+	}
+	if _, err := ParseBuild("20261213.101500-999999999"); err != nil {
+		t.Errorf("nine digits: %v", err)
+	}
+	if !(Build{}).IsZero() || b.IsZero() {
+		t.Error("IsZero")
+	}
+	later, next := build("20261213.101501-7"), build("20261212.101500-8")
+	if b.Compare(later) >= 0 || b.Compare(next) >= 0 || next.Compare(later) <= 0 || b.Compare(b) != 0 {
+		t.Error("Compare orders by number, then by time")
+	}
+	f := File{Coordinates: coords("org.acme", "lib", "4.3-SNAPSHOT"), Build: b, Classifier: "sources", Extension: "jar"}
+	if got := f.Path(); got != "org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-7-sources.jar" {
+		t.Errorf("Path() = %q", got)
+	}
+}
