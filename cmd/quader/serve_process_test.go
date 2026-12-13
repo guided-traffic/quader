@@ -93,9 +93,27 @@ func freeAddr(t *testing.T) string {
 
 type proc struct {
 	cmd         *exec.Cmd
-	out         *bytes.Buffer
+	out         *lockedBuffer
 	client, ops string
 	exited      chan error
+}
+
+// lockedBuffer collects a process's output: exec's copier writes it while a failing test reads it.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }
 
 func startProc(t *testing.T, bin, role string, extra ...string) *proc {
@@ -109,7 +127,7 @@ func startProc(t *testing.T, bin, role string, extra ...string) *proc {
 	if err := os.WriteFile(cfg, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p := &proc{client: freeAddr(t), ops: freeAddr(t), out: &bytes.Buffer{}, exited: make(chan error, 1)}
+	p := &proc{client: freeAddr(t), ops: freeAddr(t), out: &lockedBuffer{}, exited: make(chan error, 1)}
 	p.cmd = exec.Command(bin, "serve", "--role", role, "--config", cfg)
 	p.cmd.Env = append([]string{
 		"PATH=" + os.Getenv("PATH"),
@@ -129,11 +147,15 @@ func startProc(t *testing.T, bin, role string, extra ...string) *proc {
 	}
 	go func() { p.exited <- p.cmd.Wait() }()
 	t.Cleanup(func() { _ = p.cmd.Process.Kill() })
-	for end := time.Now().Add(15 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	// The binary carries the unit run's race detector and coverage of every package, so a loaded runner starts it slowly; the
+	// wait bounds a start that never ends, it asserts no start-up time.
+	began := time.Now()
+	for end := began.Add(60 * time.Second); ; time.Sleep(50 * time.Millisecond) {
 		resp, err := http.Get("http://" + p.ops + "/readyz")
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == 200 {
+				t.Logf("%s ready %v after its start", role, time.Since(began).Round(time.Millisecond))
 				return p
 			}
 		}
