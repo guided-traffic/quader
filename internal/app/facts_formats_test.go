@@ -15,7 +15,7 @@ func TestR_OPS_004_FormatsComeFromTheRegistry(t *testing.T) {
 			t.Fatalf("formats = %v, want %s among them", got, want)
 		}
 	}
-	if slices.Contains(got, "maven") {
+	if slices.Contains(got, "unregistered") {
 		t.Fatalf("formats = %v, a format that is not registered is reported", got)
 	}
 }

@@ -1092,6 +1092,25 @@ const (
 	CodeGoPathConfused = "go_path_confused"
 )
 
+// Codes of the Maven format (formats/maven.md R-MVN-005 to R-MVN-008). A deploy answers each as one line of text, "<code>: <detail>"
+// (Q-MVN-22): Maven prints the status line, curl the text.
+const (
+	// CodeMavenFileExists: maven_file_exists (Conflict), a release file, or a snapshot build's, stored or removed with other bytes
+	// (R-MVN-006, Q-MVN-6).
+	CodeMavenFileExists = "maven_file_exists"
+	// CodePOMCoordinates: pom_coordinates (Conflict), a POM whose coordinates, its parent's applied, are not its path's (R-MVN-007).
+	CodePOMCoordinates = "pom_coordinates"
+	// CodeInvalidPOM: invalid_pom (Invalid), a POM Quader cannot read: no XML of a project, an element of its identity given twice, a
+	// coordinate missing or a `${…}` the POM alone does not resolve (R-MVN-007).
+	CodeInvalidPOM = "invalid_pom"
+	// CodeVersionPolicy: version_policy (Invalid), a release deployed to a repository that takes snapshots only, or the other way
+	// round (R-MVN-005).
+	CodeVersionPolicy = "version_policy"
+	// CodeSnapshotNotTimestamped: snapshot_not_timestamped (Invalid), a snapshot's file deployed by its base-version name instead of a
+	// build's stamp (R-MVN-008, Q-MVN-7).
+	CodeSnapshotNotTimestamped = "snapshot_not_timestamped"
+)
+
 // CodeInfo documents one code for the problem catalog.
 type CodeInfo struct {
 	Code   string
@@ -1598,6 +1617,11 @@ var registry = []CodeInfo{
 	{CodeInvalidModule, Invalid, "Invalid module", "The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside <module>@<version>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored."},
 	{CodeGoVersionExists, Conflict, "Go module version exists", "The module version is published with other files, is in the trash, or was published with other files and deleted. A published version is never replaced, since every go.sum that uses it pins its h1: hashes: publish a new version."},
 	{CodeGoPathConfused, Conflict, "Module path differs only by case", "The repository holds a module whose path differs from the publish's only by case. A module path is its identity, case and all, and two paths a person reads as one are refused: publish under the held module's path."},
+	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
+	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
+	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},
+	{CodeVersionPolicy, Invalid, "Version kind not taken", "The repository takes releases only or snapshots only, and the file is of the other kind. Deploy it to a repository that takes it."},
+	{CodeSnapshotNotTimestamped, Invalid, "Snapshot not timestamped", "A snapshot's file is deployed under its build's stamp, as Maven and Gradle deploy it; the name with -SNAPSHOT is only read, never deployed."},
 }
 
 // Codes returns a copy of the registry in declaration order.

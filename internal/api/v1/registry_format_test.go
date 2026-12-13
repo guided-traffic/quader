@@ -142,10 +142,10 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	// (formats/huggingface.md, the vulnerability matching is none in L1); an Ollama model never goes to the image scanner
 	// (formats/ollama.md R-OLL-017); a PyPI version is matched by its normalized name (formats/pypi.md R-PYPI-023); a Helm chart has no
 	// advisory source, its vulnerabilities are its images' (formats/helm.md R-HELM-022); a Go module is matched by its module path
-	// (formats/go.md R-GO-020).
+	// (formats/go.md R-GO-020); a Maven version is matched with MVN-7 (formats/maven.md R-MVN-023).
 	want := map[string]bool{
 		"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false,
-		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true,
+		"huggingface": false, "ollama": false, "pypi": true, "helm": false, "go": true, "maven": false,
 	}
 	seen := 0
 	for _, f := range body.Formats {

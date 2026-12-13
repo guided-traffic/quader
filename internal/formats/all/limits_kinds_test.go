@@ -176,6 +176,13 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"go.zip.get":    formats.Download,
 			"go.zip.put":    formats.Upload,
 		},
+		// A file never changes under its name; the documents and the base-version name are computed from the rows at each request
+		// (formats/maven.md R-MVN-002).
+		"maven": {
+			"maven.file.get":     formats.Download,
+			"maven.metadata.get": formats.Computed,
+			"maven.put":          formats.Upload,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

@@ -288,6 +288,7 @@ formats.IngestOptions: field MaxSize int64
 formats.IngestOptions: field MediaType string
 formats.Ingestor: method Close(Spooled)
 formats.Ingestor: method Commit(context.Context, *Request, Spooled, Commit) (Committed, error)
+formats.Ingestor: method DeclareChecksum(context.Context, *Request, Path, io.Reader) (bool, error)
 formats.Ingestor: method Link(context.Context, *Request, SourceRef, Commit) (Committed, error)
 formats.Ingestor: method Spool(context.Context, *Request, io.Reader, IngestOptions) (Spooled, error)
 formats.InspectInput: field Body Spooled

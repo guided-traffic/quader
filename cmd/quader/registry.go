@@ -13,6 +13,7 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formatdata/deb"
 	_ "github.com/guided-traffic/quader/internal/formatdata/go"
 	_ "github.com/guided-traffic/quader/internal/formatdata/helm"
+	_ "github.com/guided-traffic/quader/internal/formatdata/maven"
 	_ "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	_ "github.com/guided-traffic/quader/internal/formatdata/oci"
 	_ "github.com/guided-traffic/quader/internal/formatdata/ollama"

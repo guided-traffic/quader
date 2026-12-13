@@ -50,6 +50,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `ollama` | custom, pending | no permission recorded for Ollama's logo |
  * | `pypi` | custom, pending | no permission recorded for the Python Software Foundation's logos |
  * | `go` | custom, pending | no permission recorded for the Go project's logo |
+ * | `maven` | custom, pending | no permission recorded for the Apache Software Foundation's Maven logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -65,6 +66,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   ollama: custom('O', true),
   pypi: custom('P', true),
   go: custom('G', true),
+  maven: custom('M', true),
   generic: custom('', false),
 };
 

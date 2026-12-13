@@ -391,6 +391,8 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 			Payload: &commitPayload{req: rq, payload: cc.Payload},
 		}
 	}
+	// The checksum files the uploader sent before the file are checked in the commit (R-STOR-010).
+	pending := i.h.pendingChecksums(rq, s.s)
 	res, err := i.h.o.Items.Commit(ctx, items.CommitSpec{
 		Repo: *rq.Repo, Path: c.Path, Spooled: s.s, MediaType: c.MediaType, Declared: s.expect, Companions: companions,
 		Origin: items.OriginUpload, CreateOnly: c.CreateOnly, MayOverwrite: c.MayOverwrite, MayReplace: c.MayReplace,
@@ -399,6 +401,11 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		Extra: func(ctx context.Context, tx meta.Tx, ref items.Ref) error {
 			if err := st.record(ctx, tx, i.h.o.Decider, rq.Subject); err != nil {
 				return err
+			}
+			if pending != nil {
+				if err := pending(ctx, tx, ref); err != nil {
+					return err
+				}
 			}
 			if also != nil {
 				return also(ctx, tx, ref)

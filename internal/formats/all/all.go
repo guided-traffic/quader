@@ -14,6 +14,7 @@ import (
 	gomod "github.com/guided-traffic/quader/internal/formats/go"
 	"github.com/guided-traffic/quader/internal/formats/helm"
 	"github.com/guided-traffic/quader/internal/formats/huggingface"
+	"github.com/guided-traffic/quader/internal/formats/maven"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/oci"
@@ -36,4 +37,5 @@ func init() {
 	formats.Register(pypi.New())
 	formats.Register(helm.New())
 	formats.Register(gomod.New())
+	formats.Register(maven.New())
 }

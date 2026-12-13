@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/maven/settings.schema.json",
+  "title": "Maven repository settings",
+  "description": "The maven member of a repository document. An omitted setting takes its default.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "versionPolicy": {
+      "title": "Versions taken",
+      "description": "Which versions the repository takes: releases and snapshots side by side, or only one of the two kinds. A file of the other kind is refused.",
+      "type": "string",
+      "enum": ["releasesAndSnapshots", "releases", "snapshots"],
+      "default": "releasesAndSnapshots",
+      "x-quader-enum-titles": {
+        "releasesAndSnapshots": "Releases and snapshots",
+        "releases": "Releases only",
+        "snapshots": "Snapshots only"
+      }
+    }
+  }
+}

@@ -489,6 +489,7 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   helm: false,
   // A module path is the identity as written, case and all (formats/go.md R-GO-003).
   go: false,
+  maven: false,
 };
 
 /**

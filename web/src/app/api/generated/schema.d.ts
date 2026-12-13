@@ -17659,13 +17659,13 @@ export interface components {
          *     fails on any difference.
          * @enum {string}
          */
-        FormatName: "ansible" | "clamav" | "deb" | "generic" | "go" | "helm" | "huggingface" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        FormatName: "ansible" | "clamav" | "deb" | "generic" | "go" | "helm" | "huggingface" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
         /**
          * @description The formats whose classes contain `local`, without a system-only format (`systemOnly`, R-CLAMAV-001), of which no repository
          *     is created. The create form offers these for a local repository.
          * @enum {string}
          */
-        LocalFormatName: "ansible" | "deb" | "generic" | "go" | "helm" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        LocalFormatName: "ansible" | "deb" | "generic" | "go" | "helm" | "maven" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
         /**
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
@@ -17865,6 +17865,7 @@ export interface components {
             deb?: components["schemas"]["DebSettings"];
             ansible?: components["schemas"]["AnsibleSettings"];
             huggingface?: components["schemas"]["HuggingfaceSettings"];
+            maven?: components["schemas"]["MavenSettings"];
             vulnerabilities?: components["schemas"]["VulnerabilitySettings"];
             malware?: components["schemas"]["RepositoryMalwareSettings"];
             signatures?: components["schemas"]["RepositorySignatureSettings"];
@@ -24673,6 +24674,21 @@ export interface components {
              *     ]
              */
             downloadFiles: string[];
+        };
+        /**
+         * @description The settings of the Maven format, the `maven` member of a repository document (R-REPO-004, formats/maven.md R-MVN-005). The
+         *     document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+         *     `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes
+         *     its default.
+         */
+        MavenSettings: {
+            /**
+             * @description Local repositories (R-MVN-005). Which versions the repository takes: releases and snapshots side by side, or only one of
+             *     the two kinds. A deploy of a file of the other kind, or of its checksum file, answers 400 version_policy.
+             * @default releasesAndSnapshots
+             * @enum {string}
+             */
+            versionPolicy: "releasesAndSnapshots" | "releases" | "snapshots";
         };
         /** @description The import task of a publish (R-ANS-009), final when it is created. */
         AnsibleImportTask: {

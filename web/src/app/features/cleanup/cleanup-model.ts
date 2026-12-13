@@ -53,6 +53,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   // Semantic versions have pre-releases, and a pseudo-version is one; the release line is the server's once the format declares it
   // (formats/go.md R-GO-020).
   go: { versioned: true, lines: false, prereleases: true },
+  // Maven's order has pre-releases, every snapshot version among them; the release line is the server's once the format declares it
+  // (formats/maven.md R-MVN-004).
+  maven: { versioned: true, lines: false, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

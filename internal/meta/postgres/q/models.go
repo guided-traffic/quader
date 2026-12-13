@@ -1374,6 +1374,32 @@ type ManagedMarker struct {
 	WrittenAt         pgtype.Timestamptz
 }
 
+type MavenBuild struct {
+	RepoID     int64
+	GroupID    string
+	ArtifactID string
+	Version    string
+	Number     int32
+	BuiltAt    time.Time
+	StoredAt   pgtype.Timestamptz
+	Uploader   string
+}
+
+type MavenFile struct {
+	RepoID      int64
+	Path        string
+	GroupID     string
+	ArtifactID  string
+	Version     string
+	BuildNumber int32
+	BuildTime   *time.Time
+	Classifier  string
+	Extension   string
+	Sha256      []byte
+	StoredAt    time.Time
+	RemovedAt   *time.Time
+}
+
 type MirrorPending struct {
 	RepoID    int64
 	Name      string

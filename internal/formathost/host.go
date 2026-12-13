@@ -157,8 +157,21 @@ type Options struct {
 	// Refusals records the refusals of the delivery rules answered to clients (remote-curation.md R-CUR-004): the event, the metric and
 	// the count in the request list. nil records none.
 	Refusals *rulestore.Recorder
-	Log      *slog.Logger
+	// Sidecars keep the checksum files a format's route takes beside a file (storage.md R-STOR-010, Ingestor.DeclareChecksum) and
+	// check those sent before their file in its commit, for SidecarTTL (storage.sidecars.pending_ttl). nil takes none: a declaring
+	// format's checksum upload is an internal error and a commit checks none.
+	Sidecars   SidecarOps
+	SidecarTTL time.Duration
+	Log        *slog.Logger
 }
+
+// SidecarOps is the part of the item store that keeps checksum files (storage.md R-STOR-010); *items.Store implements it.
+type SidecarOps interface {
+	DeclareSidecar(ctx context.Context, spec items.SidecarSpec) (items.SidecarResult, error)
+	ApplyPendingSidecars(ctx context.Context, tx meta.Tx, it items.Ref, uploader string, ttl time.Duration, sp *items.Spooled) error
+}
+
+var _ SidecarOps = (*items.Store)(nil)
 
 // Host implements formats.Host.
 type Host struct {

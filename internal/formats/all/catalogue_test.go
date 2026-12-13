@@ -34,8 +34,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name; pypi.org answers no search, and a project name has no levels (R-PYPI-014).
 		"pypi": {built: true},
 		// A lookup by exact name and the search over the rows of the stored index; a chart name has no levels (formats/helm.md R-HELM-014).
-		"helm": {search: "search", built: true},
-		"go":   nil, // no class remote yet (formats/go.md R-GO-011, package GO-4)
+		"helm":  {search: "search", built: true},
+		"go":    nil, // no class remote yet (formats/go.md R-GO-011, package GO-4)
+		"maven": nil, // no class remote yet (formats/maven.md R-MVN-015, package MVN-4)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

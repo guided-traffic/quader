@@ -116,6 +116,15 @@ type Ingestor interface {
 	// the same transaction: everything one client request writes commits as a unit
 	// (R-ARCH-009), so a failure of any file leaves none of them.
 	Commit(ctx context.Context, rq *Request, sp Spooled, c Commit) (Committed, error)
+	// DeclareChecksum takes the upload of a checksum file at p, `<file>.sha256`, `.sha512`, `.sha1` or `.md5`, on a route of a format
+	// that declares catalog.Facts.ChecksumSidecars, by the rule /files/ applies to one (storage.md R-STOR-010, formats/maven.md
+	// Q-MVN-29): deploy is decided on the file's path, with the package and version the format's Classify gives it; at most 4096
+	// bytes of body are read and the digest parsed (400 checksum_invalid); the write is decided again after the body (R-AUTHZ-015); and
+	// the declaration is recorded with the request's write decisions in one transaction: checked against the live file (409
+	// checksum_mismatch) and kept as its declared digest, or, while no file lives at the path, kept for the same uploader's commit of
+	// the file, which [Ingestor.Commit] then refuses with 409 checksum_mismatch for other content. pending says that it waits for its
+	// file. A path that names no checksum file, and a format that does not declare the fact, are internal errors.
+	DeclareChecksum(ctx context.Context, rq *Request, p Path, body io.Reader) (pending bool, err error)
 	// Close removes the spool file. The dispatcher closes every spool of a request
 	// on every path.
 	Close(sp Spooled)

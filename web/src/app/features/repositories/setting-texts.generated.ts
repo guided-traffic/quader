@@ -84,6 +84,15 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.huggingface.downloadFiles.title:Files to download ahead`,
       description: $localize`:@@format-setting.huggingface.downloadFiles.description:When a client reads a model's information, the files of its commit that match one of these patterns are downloaded ahead; a star matches within one folder, two stars across folders. Leave it empty to download nothing ahead when a client reads a model's information.`,
     },
+    '/maven/versionPolicy': {
+      title: $localize`:@@format-setting.maven.versionPolicy.title:Versions taken`,
+      description: $localize`:@@format-setting.maven.versionPolicy.description:Which versions the repository takes: releases and snapshots side by side, or only one of the two kinds. A file of the other kind is refused.`,
+      values: {
+        releases: $localize`:@@format-setting.maven.versionPolicy.value.releases:Releases only`,
+        releasesAndSnapshots: $localize`:@@format-setting.maven.versionPolicy.value.releasesAndSnapshots:Releases and snapshots`,
+        snapshots: $localize`:@@format-setting.maven.versionPolicy.value.snapshots:Snapshots only`,
+      },
+    },
     '/npm/audit': {
       title: $localize`:@@format-setting.npm.audit.title:Security audit`,
       description: $localize`:@@format-setting.npm.audit.description:How npm audit, pnpm audit and yarn npm audit are answered for this repository.`,

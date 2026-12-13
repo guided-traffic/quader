@@ -23,6 +23,7 @@ const LEADS_WITH_DOCUMENTATION: Readonly<Record<FormatName, boolean>> = {
   pypi: false,
   helm: false,
   go: false,
+  maven: false,
 };
 
 /** Whether the packages of `format` lead with their documentation (R-UI-218): the routes and the links ask it without a shape. */

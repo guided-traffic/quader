@@ -90,6 +90,10 @@ export function notScannedText(format: string | null | undefined): string {
     case 'go':
       // A Go module is matched against OSV's ecosystem Go once the format declares it (formats/go.md R-GO-020): until then the sentence below.
       break;
+    case 'maven':
+      // A Maven version is matched against OSV's ecosystem Maven once the format declares it (formats/maven.md R-MVN-023): until then
+      // the sentence below.
+      break;
     default:
       unnamedFormat(f);
   }

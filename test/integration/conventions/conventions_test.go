@@ -63,7 +63,7 @@ var (
 		"gomod_versions", "helm_index_revisions", "helm_remote_entries", "helm_versions",
 		"items", "mirror_pending", "mirror_state", "npm_packages", "npm_remote_packages", "npm_tombstones", "nuget_symbol_file",
 		"nuget_tombstone", "nuget_version", "oci_manifests", "oci_tombstones", "ollama_manifests", "ollama_tombstones", "packages", "pypi_files", "remote_cache_entries", "remote_download",
-		"remote_download_bulks", "remote_download_limits", "remote_examinations",
+		"maven_builds", "maven_files", "remote_download_bulks", "remote_download_limits", "remote_examinations",
 		"remote_cache_invalidations", "remote_upstream_state", "remote_url_map", "repository_usage", "signature_attachments", "signature_fetches",
 		"signature_refusals", "status_badge", "tf_tombstones", "tf_versions",
 		"upload_sessions", "upstream_download_finished", "usage_bucket", "usage_daily_summary", "usage_limit_event", "vuln_finding",

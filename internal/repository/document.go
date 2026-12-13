@@ -79,6 +79,8 @@ type Settings struct {
 	Ansible json.RawMessage `json:"ansible,omitempty"`
 	// HuggingFace is the settings member of the Hugging Face format (R-HF-012), under the same rules as NPM.
 	HuggingFace json.RawMessage `json:"huggingface,omitempty"`
+	// Maven is the settings member of the Maven format (R-MVN-005), under the same rules as NPM.
+	Maven json.RawMessage `json:"maven,omitempty"`
 	// Vulnerabilities is the member owned by vulnerability-scanning.md (R-VULN-002): local and remote repositories of a
 	// format with the vulnerability adapter. It is absent until set, and an absent member means the defaults of
 	// [vuln.DefaultSettings]; a member set with a few fields takes the defaults of the others (Q-VULN-26). Virtual
@@ -289,6 +291,7 @@ func (s *Settings) normalize() {
 	s.Deb = canonicalObject(emptyToNil(s.Deb))
 	s.Ansible = canonicalObject(emptyToNil(s.Ansible))
 	s.HuggingFace = canonicalObject(emptyToNil(s.HuggingFace))
+	s.Maven = canonicalObject(emptyToNil(s.Maven))
 }
 
 // formatMembers are the members of a document that hold the settings of one format,
@@ -301,6 +304,7 @@ func formatMembers() []formatMember {
 		{"deb", func(s *Settings) json.RawMessage { return s.Deb }, func(s *Settings, v json.RawMessage) { s.Deb = v }},
 		{"ansible", func(s *Settings) json.RawMessage { return s.Ansible }, func(s *Settings, v json.RawMessage) { s.Ansible = v }},
 		{"huggingface", func(s *Settings) json.RawMessage { return s.HuggingFace }, func(s *Settings, v json.RawMessage) { s.HuggingFace = v }},
+		{"maven", func(s *Settings) json.RawMessage { return s.Maven }, func(s *Settings, v json.RawMessage) { s.Maven = v }},
 	}
 }
 

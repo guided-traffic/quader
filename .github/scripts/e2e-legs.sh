@@ -43,8 +43,8 @@
 # 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
 #    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
 #    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
-#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, and go
-#    until its clients' set exists) render theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav, go and
+#    maven until their clients' sets exist) render theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
 # the bash 3.2 of macOS (no associative arrays, no mapfile); the fail-open on an error inside a command substitution needs
@@ -57,7 +57,7 @@ NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
 # The formats of the render set (web/e2e/renders/selection.ts): every registered format, those without a leg among them.
-SCREEN_FORMATS="ansible clamav deb generic go helm huggingface npm nuget oci ollama pypi terraform"
+SCREEN_FORMATS="ansible clamav deb generic go helm huggingface maven npm nuget oci ollama pypi terraform"
 # What a change that cannot be judged runs: what shared code runs, and the legs whose cost does not grow with the formats.
 UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 
@@ -527,6 +527,8 @@ screen_format_paths() {
 ^internal/formatdata/clamav/
 ^internal/formats/go/
 ^internal/formatdata/go/
+^internal/formats/maven/
+^internal/formatdata/maven/
 EOF
 }
 screen_format_paths; L_screen_only=$LIST
@@ -550,7 +552,7 @@ screens_of() {
       ;;
   esac
   if matches "$L_screen_only" "$p"; then
-    for f in generic clamav go; do
+    for f in generic clamav go maven; do
       if [[ $p =~ /$f/ ]]; then
         SCREENS_OF=$f
         return 0

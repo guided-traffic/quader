@@ -324,6 +324,23 @@ func repositoryFields() []field {
 			},
 		},
 		{
+			name:        "maven",
+			json:        "maven",
+			kind:        kindObject,
+			block:       blockFormat,
+			description: "The settings of the Maven format, the `maven` member of a repository document (R-REPO-004, formats/maven.md R-MVN-005). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default.",
+			fields: []field{
+				{
+					name:        "version_policy",
+					json:        "versionPolicy",
+					kind:        kindString,
+					description: "Local repositories (R-MVN-005). Which versions the repository takes: releases and snapshots side by side, or only one of the two kinds. A deploy of a file of the other kind, or of its checksum file, answers 400 version_policy.",
+					def:         "\"releasesAndSnapshots\"",
+					enum:        []string{"releasesAndSnapshots", "releases", "snapshots"},
+				},
+			},
+		},
+		{
 			name:        "npm",
 			json:        "npm",
 			kind:        kindObject,

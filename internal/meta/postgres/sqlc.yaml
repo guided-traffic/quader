@@ -53,6 +53,21 @@ sql:
           # The clamav format's data port reads the time a version was stored as a plain time (R-ARCH-002).
           - column: "clamav_version.stored_at"
             go_type: "time.Time"
+          # The Maven format's data port reads and writes a file's and a build's times as plain times (R-ARCH-002).
+          - column: "maven_files.build_time"
+            nullable: true
+            go_type:
+              type: "time.Time"
+              pointer: true
+          - column: "maven_files.stored_at"
+            go_type: "time.Time"
+          - column: "maven_files.removed_at"
+            nullable: true
+            go_type:
+              type: "time.Time"
+              pointer: true
+          - column: "maven_builds.built_at"
+            go_type: "time.Time"
           # A transaction-mode pooler runs the main pool in pgx's Exec mode (R-ARCH-019, Q-ARCH-14), which sends no parameter
           # types: pgx then encodes a []byte as bytea ("\\x7b..."), which a ::jsonb cast refuses. json.RawMessage is sent as the
           # JSON text it holds.

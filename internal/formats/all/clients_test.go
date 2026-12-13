@@ -28,6 +28,8 @@ func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 		"helm":        {"helm", "helm-push"},   // curl's upload is a publish snippet of helm (formats/helm.md R-HELM-020)
 		// The go command and curl join with their setup snippets (formats/go.md R-GO-017, package GO-9).
 		"go": nil,
+		// Maven and Gradle join with their setup snippets (formats/maven.md R-MVN-020, package MVN-10).
+		"maven": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

@@ -173,6 +173,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   helm: true,
   // A require line names a module, which a Go repository holds by its path (formats/go.md R-GO-020).
   go: true,
+  // A dependency names groupId:artifactId, which a Maven repository holds by that name (formats/maven.md R-MVN-023).
+  maven: true,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -634,6 +636,9 @@ export class PackageVersionView {
       case 'go':
         // A Go module's require lines are not read for the screens yet (formats/go.md R-GO-020).
         return [];
+      case 'maven':
+        // A POM's dependencies are not read for the screens yet (formats/maven.md R-MVN-023).
+        return [];
       default:
         unnamedFormat(f);
         return [];
@@ -686,6 +691,7 @@ export class PackageVersionView {
       case 'ollama':
       case 'helm':
       case 'go':
+      case 'maven':
         return [];
       default:
         unnamedFormat(f);

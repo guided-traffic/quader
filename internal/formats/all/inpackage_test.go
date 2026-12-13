@@ -72,6 +72,12 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 			inside: []string{"git.example.com/acme/lib/@v/v1.0.0.zip", "git.example.com/acme/lib/@v/*.zip", "github.com/!azure/sdk/@v/v1.0.0.mod"},
 			taken:  []string{"git.example.com/acme/lib/@v/list", "git.example.com/acme/lib/**", "git.example.com/**", "**"},
 		},
+		// A version's files lie in its folder <g>/<a>/<v>/; the artifact's document is <g>/<a>/maven-metadata.xml (formats/maven.md
+		// R-MVN-003).
+		"maven": {
+			inside: []string{"org/acme/lib/1.0/lib-1.0.jar", "org/acme/lib/1.0/lib-1.0.jar.sha1", "org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml"},
+			taken:  []string{"org/acme/lib/maven-metadata.xml", "org/acme/lib/**", "org/acme/**", "**"},
+		},
 	}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
@@ -106,7 +112,7 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 // (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
 // definitions; every other format with package names has a document per package and takes path patterns as before.
 func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
-	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false}
+	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false, "maven": false}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
 		want, ok := without[string(e.ID)]

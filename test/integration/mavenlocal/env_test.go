@@ -1,0 +1,121 @@
+//go:build integration
+
+// Package mavenlocal tests what only the integration stack shows of the local class of the Maven format (formats/maven.md): the deploy
+// by one PUT per file as Maven and Gradle send it, through the authentication stage and the grants (R-MVN-006, R-MVN-018), a file stored
+// once (Q-MVN-6), a path outside the layout refused (Q-MVN-3), and a file's checksum files through the platform's sidecars before and
+// after their file (R-MVN-012). The layout, the POM check, the builds and the policy are the unit tests' and the kit's. Files of a few
+// dozen to a few hundred bytes are built in the test.
+package mavenlocal
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
+
+const (
+	project = testenv.DefaultProject
+	repo    = "maven-local"
+	base    = "/api/maven/" + project + "/" + repo + "/"
+	files   = "/files/" + project + "/" + repo + "/"
+)
+
+// env is one installation with a private local Maven repository and two people: alice may read and deploy, carol may only read.
+type env struct {
+	t  *testing.T
+	st *testenv.Stack
+	r  *testenv.Replica
+
+	tokA, tokC string
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "mavenlocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	e := &env{t: t, st: st}
+	alice, carol := st.User("alice"), st.User("carol")
+	st.Repository(repo, "local", "maven", "")
+	st.Policy("maven-writers", []string{"read", "deploy"}, []string{repo}, alice)
+	st.Policy("maven-readers", []string{"read"}, []string{repo}, carol)
+	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	return e
+}
+
+// send sends a request to the replica with Basic credentials as Maven's settings.xml sends them, any user name and the token as the
+// password ("" for none).
+func (e *env) send(method, path, token string, body []byte) testenv.Answer {
+	e.t.Helper()
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	origin := e.st.Origin(e.r.Addr("default"))
+	req, err := http.NewRequestWithContext(context.Background(), method, origin+path, rd)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req.Host = testenv.DefaultHost
+	if token != "" {
+		req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("deployer:"+token)))
+	}
+	c := &http.Client{Timeout: 10 * time.Second}
+	if strings.HasPrefix(origin, "https:") {
+		c.Transport = &http.Transport{TLSClientConfig: testenv.TLSConfig(e.t)}
+	}
+	res, err := c.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return testenv.Answer{Status: res.StatusCode, Header: res.Header, Body: b}
+}
+
+// put deploys body at a path of the layout, as Maven's HTTP transport does.
+func (e *env) put(token, p string, body []byte) testenv.Answer {
+	e.t.Helper()
+	return e.send(http.MethodPut, base+p, token, body)
+}
+
+// get reads a path below the repository.
+func (e *env) get(token, p string) testenv.Answer {
+	e.t.Helper()
+	return e.send(http.MethodGet, base+p, token, nil)
+}
+
+// status checks an answer's status, and for a refusal its one line of text/plain that starts with code (formats/maven.md Q-MVN-22).
+func status(t *testing.T, a testenv.Answer, want int, code string) {
+	t.Helper()
+	body := string(a.Body)
+	if a.Status != want {
+		t.Fatalf("got %d %q, want %d %s", a.Status, body, want, code)
+	}
+	if code != "" && (!strings.HasPrefix(a.Header.Get("Content-Type"), "text/plain") || strings.Contains(body, "\n") || !strings.HasPrefix(body, code+": ")) {
+		t.Fatalf("got %d %q (%s), want one line that starts with %s", a.Status, body, a.Header.Get("Content-Type"), code)
+	}
+}
+
+// pom is the POM of org.acme:lib at version v, a few hundred bytes.
+func pom(v string) []byte {
+	return []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.acme</groupId>
+  <artifactId>lib</artifactId>
+  <version>` + v + `</version>
+</project>
+`)
+}

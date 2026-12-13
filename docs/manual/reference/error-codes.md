@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>121 codes</summary>
+<summary>124 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -60,6 +60,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_module` | **Invalid module.** The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside \<module\>@\<version\>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored. |
 | `invalid_path` | **Invalid path.** The path has an empty, "." or ".." segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits. |
 | `invalid_pattern` | **Invalid pattern or selector.** A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005. |
+| `invalid_pom` | **Invalid POM.** The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored. |
 | `invalid_provenance` | **Invalid provenance file.** The provenance file is not one Helm verifies: not an OpenPGP cleartext-signed message within 64 KiB, no chart name and version in its signed text, or a files entry that does not name the stored archive's SHA-256. Nothing was stored. |
 | `invalid_schedule` | **Invalid schedule.** The schedule is not an expression of five fields in UTC (minute, hour, day of month, month, day of week 0-6 or SUN-SAT); seconds, `?` and `7` are not accepted. |
 | `invalid_scope` | **Invalid scope.** The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits. |
@@ -109,6 +110,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `role_not_allowed` | **Role not allowed.** System roles are bound to users, groups and service accounts only; never to anonymous, authenticated or CI identity mappings. |
 | `schedule_too_frequent` | **Schedule too frequent.** Two consecutive runs of the schedule lie closer than cleanup.min\_schedule\_interval; choose a schedule that runs less often. |
 | `secret_value_required` | **Secret value required.** A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect. |
+| `snapshot_not_timestamped` | **Snapshot not timestamped.** A snapshot's file is deployed under its build's stamp, as Maven and Gradle deploy it; the name with -SNAPSHOT is only read, never deployed. |
 | `template_invalid` | **Template invalid.** The template has a syntax error, an unknown filter or source, or a bad argument. |
 | `template_unanchored` | **Template unanchored.** A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository. |
 | `ttl_exceeds_maximum` | **Lifetime exceeds the maximum.** The requested lifetime is above the maximum for the token type; Quader does not clamp it. |
@@ -129,6 +131,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `upload_digest_invalid` | **Upload digest invalid.** The received bytes do not hash to the digest the closing request names. The session stays open. |
 | `username_invalid` | **Invalid username.** The username does not match the name rule or is reserved. |
 | `validation_failed` | **Validation failed.** The request parsed but one or more fields are invalid; see errors. |
+| `version_policy` | **Version kind not taken.** The repository takes releases only or snapshots only, and the file is of the other kind. Deploy it to a repository that takes it. |
 | `virtual_action_not_applicable` | **Action not applicable to a virtual repository.** A key selector that names a virtual repository accepts only read and manage. |
 | `visibility_above_project` | **Level above the project.** The artifacts level of a repository is never above its project's level. |
 | `visibility_wiki_above_artifacts` | **Wiki above the artifacts.** The wiki level of a repository is never above its artifacts level. |
@@ -244,7 +247,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>108 codes</summary>
+<summary>110 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -301,6 +304,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `mappings_outside_delegation` | **Mappings outside the delegation.** The change of a delegation would leave mappings of its tier outside its new bounds; the problem lists them in mappings. Change or delete them first. |
 | `mappings_unpinned` | **Mappings unpinned.** The issuer change would leave mappings that pin none of the issuer's pin\_claims where the pin rules require one (pin\_required on a public issuer, unpinned\_write on a private one), or would make public an issuer that has an every-job mapping; the problem lists them in mappings. Pin them, or delete them, first. |
 | `mappings_widened` | **Mappings widened.** The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin\_required, unprotected\_write, unpinned\_write), or an every-job mapping anything but read (every\_job\_read\_only); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is. |
+| `maven_file_exists` | **Maven file exists.** The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build. |
 | `mirror_off` | **Mirror off.** The remote repository runs in mode pullThrough, so it has no mirror to run. Set remote.mode to mirror first. |
 | `mirror_pass_running` | **Mirror pass running.** A pass of the repository's mirror is queued or running; the extension job names it. Wait for it to end, or read its job. |
 | `mirror_pass_too_soon` | **Mirror pass too soon.** The last pass of the mirror ended a short while ago; the extension until names when a pass may be requested again. |
@@ -319,6 +323,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `offline` | **Repository offline.** The remote repository is offline (its own mode or the global switch): the upstream catalogue sends no request to its upstream. A document the repository has stored is still shown. |
 | `ollama_referenced` | **Ollama blob or model referenced.** The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first. |
 | `path_conflict` | **Path conflict.** A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists. |
+| `pom_coordinates` | **POM coordinates differ from the path.** The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates. |
 | `priority_taken` | **Priority taken.** Another mapping of the same tier has this priority; priorities are unique per tier. |
 | `project_not_empty` | **Project not empty.** The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first. |
 | `property_set_in_use` | **Property set in use.** The property set is assigned to repositories; the member repositories names them. Remove it from them first. |

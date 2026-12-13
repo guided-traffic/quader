@@ -189,7 +189,7 @@ func TestR_API_053_TheGuideOfAFormat(t *testing.T) {
 		t.Errorf("%+v", conf)
 	}
 	for q, want := range map[string]int{
-		"/api/v1/formats/maven/guide?class=local&client=mvn":          404,
+		"/api/v1/formats/unregistered/guide?class=local&client=x":     404,
 		"/api/v1/formats/nuget/guide?class=local&client=dotnet":       200,
 		"/api/v1/formats/npm/guide?class=bogus&client=npm":            400,
 		"/api/v1/formats/npm/guide?class=local&client=bun":            400,

@@ -30,6 +30,8 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		"helm": formats.FetchLeadFile,
 		// The module zip; its .mod, which the module graph reads of many versions, its .info and the list are none (formats/go.md R-GO-001).
 		"go": formats.FetchLeadFile,
+		// The POM, which every resolve reads; the JARs, the checksum files and the documents are none (formats/maven.md Q-MVN-24).
+		"maven": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -79,6 +81,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		// A HEAD of a chart archive names its version; the index is no probe (formats/helm.md Q-HELM-18).
 		"helm": {"HEAD helm.chart.get"},
 		"go":   nil, // no class remote yet; the probe is GO-4's (formats/go.md R-GO-013)
+		// No class remote yet; the probe of the artifact's document is MVN-4's (formats/maven.md R-MVN-015).
+		"maven": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -166,6 +170,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"helm":        formats.DownloadUnitVersion, // a chart archive and its .prov one caller fetches (R-HELM-001)
 		// No class remote yet; R-OPS-049's row comes with the remote (formats/go.md R-GO-001, package GO-4).
 		"go": formats.DownloadUnitUndeclared,
+		// No class remote yet; R-OPS-049's row comes with the remote (formats/maven.md R-MVN-001, package MVN-4).
+		"maven": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -206,6 +212,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		// The go command checks a zip and a .mod against go.sum and the checksum database; which routes may hand a download to a signed
 		// link is decided with the class remote (formats/go.md R-GO-011, package GO-4).
 		"go": nil,
+		// Maven checks a download against its .sha1, by default with a warning only; which routes may hand a download to a signed link
+		// is decided with the class remote (formats/maven.md R-MVN-012, package MVN-4).
+		"maven": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

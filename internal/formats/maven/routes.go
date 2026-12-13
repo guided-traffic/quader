@@ -1,0 +1,186 @@
+package maven
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/maven/layout"
+	"github.com/guided-traffic/quader/internal/sidecar"
+)
+
+// The names of the routes: "maven.<resource>.<operation>" (R-MVN-002).
+const (
+	routeFileGet     = "maven.file.get"
+	routeDocumentGet = "maven.metadata.get"
+	routePut         = "maven.put"
+
+	paramPath    = "path"
+	paramPackage = "package"
+)
+
+// fileExamples are paths of files of the layout: a release's, a snapshot build's, a classified one, a signature and checksum files.
+func fileExamples() []string {
+	return []string{
+		"org/acme/lib/1.0/lib-1.0.jar", "org/acme/lib/1.0/lib-1.0.pom", "org/acme/lib/1.0/lib-1.0-sources.jar",
+		"org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-7.jar", "org/acme/lib/1.0/lib-1.0.jar.sha1", "org/acme/lib/1.0/lib-1.0.pom.asc",
+		"org/acme/lib/1.0/lib-1.0.jar.asc.md5", "com/example/tools/http-client/2.1.0/http-client-2.1.0.tar.gz",
+	}
+}
+
+// documentExamples are paths of the documents: an artifact's, a snapshot version's, a group's, a checksum file of one and a snapshot's
+// base-version name.
+func documentExamples() []string {
+	return []string{
+		"org/acme/lib/maven-metadata.xml", "org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml", "org/acme/maven-metadata.xml",
+		"org/acme/lib/maven-metadata.xml.sha1", "org/acme/lib/4.3-SNAPSHOT/lib-4.3-SNAPSHOT.jar",
+	}
+}
+
+// decoded unescapes the segments of an escaped repository path; ok is false for a malformed escape and a segment that decodes to a
+// slash, which no path of the layout holds.
+func decoded(escaped string) (string, bool) {
+	parts := strings.Split(strings.TrimPrefix(escaped, "/"), "/")
+	for i, s := range parts {
+		d, err := url.PathUnescape(s)
+		if err != nil || d == "" || strings.Contains(d, "/") {
+			return "", false
+		}
+		parts[i] = d
+	}
+	return strings.Join(parts, "/"), true
+}
+
+// matchFile matches a file of the layout, its signature and their checksum files (R-MVN-002): what a GET of a local repository serves.
+func matchFile(escaped string) (formats.Params, bool) {
+	p, ok := decoded(escaped)
+	if !ok {
+		return nil, false
+	}
+	lp, err := layout.Parse(p)
+	if err != nil || lp.Kind != layout.KindFile {
+		return nil, false
+	}
+	return formats.Params{paramPath: p, paramPackage: lp.File.Package()}, true
+}
+
+// matchDocument matches a maven-metadata.xml at any level, a snapshot's base-version name and their checksum files (R-MVN-002): what a
+// GET computes from the rows.
+func matchDocument(escaped string) (formats.Params, bool) {
+	p, ok := decoded(escaped)
+	if !ok {
+		return nil, false
+	}
+	lp, err := layout.Parse(p)
+	if err != nil || lp.Kind == layout.KindFile {
+		return nil, false
+	}
+	ps := formats.Params{paramPath: p}
+	if pkg := packageOf(p); pkg != "" {
+		ps[paramPackage] = pkg
+	}
+	return ps, true
+}
+
+// matchAny matches every clean path: a deploy answers a path outside the layout itself, with 400 invalid_path (Q-MVN-3).
+func matchAny(escaped string) (formats.Params, bool) {
+	p, ok := decoded(escaped)
+	if !ok {
+		return nil, false
+	}
+	ps := formats.Params{paramPath: p}
+	if pkg := packageOf(p); pkg != "" {
+		ps[paramPackage] = pkg
+	}
+	return ps, true
+}
+
+// packageOf is the package a path of the layout acts on, "" for none.
+func packageOf(p string) string {
+	lp, err := layout.Parse(p)
+	if err != nil {
+		return ""
+	}
+	if lp.Kind == layout.KindDocument {
+		return documentPackage(lp.Document)
+	}
+	return lp.File.Package()
+}
+
+// documentPackage is the package of a document's folder: the snapshot version's artifact, else the artifact's; a group's document has
+// none.
+func documentPackage(d layout.Document) string {
+	switch {
+	case d.Snapshot.ArtifactID != "":
+		return d.Snapshot.GroupID + ":" + d.Snapshot.ArtifactID
+	case d.Artifact.ArtifactID != "":
+		return d.Artifact.GroupID + ":" + d.Artifact.ArtifactID
+	}
+	return ""
+}
+
+func (f *Format) buildRoutes() []formats.Route {
+	puts := append([]string{"org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml.sha1", "archetype-catalog.xml"}, documentExamples()...)
+	puts = append(puts, fileExamples()...)
+	return []formats.Route{
+		{
+			Name: routeFileGet, Method: http.MethodGet, Template: "/{path...}", Examples: fileExamples(), Action: formats.ActionRead,
+			Kind: formats.Download, Match: matchFile, PackageParam: paramPackage, Handler: f.handleFile,
+		},
+		{
+			Name: routeDocumentGet, Method: http.MethodGet, Template: "/{path...}", Examples: documentExamples(), Action: formats.ActionRead,
+			Kind: formats.Computed, Match: matchDocument, PackageParam: paramPackage, Handler: f.handleDocument,
+		},
+		{
+			Name: routePut, Method: http.MethodPut, Template: "/{path...}", Examples: puts, Action: formats.ActionDeploy,
+			Kind: formats.Upload, Classes: []formats.Class{formats.Local}, Match: matchAny, PackageParam: paramPackage, Handler: f.handlePut,
+		},
+	}
+}
+
+// Classify says how a path behaves (R-MVN-003): a file of a version, its signature and their checksum files are content of the
+// version, which never changes (R-MVN-006, R-MVN-012); a snapshot's base-version name and a maven-metadata.xml are documents of their
+// package, a snapshot version's document of its version too (R-MVN-008, R-MVN-010). A folder names no package: `org/acme/lib` is the
+// group org.acme.lib and the artifact org.acme:lib alike, and only the rows say which holds anything. Any other path names nothing.
+func (f *Format) Classify(p formats.Path) formats.PathInfo {
+	if p.Folder {
+		return formats.PathInfo{Kind: formats.PathMetadata}
+	}
+	lp, err := layout.Parse(p.Path)
+	if err != nil {
+		if _, _, ok := sidecar.Split(p.Path); ok {
+			// The checksum file of a path outside the layout is content, as every file's is (R-STOR-010): no file is stored there,
+			// so it names nothing either way.
+			return formats.PathInfo{Kind: formats.Content}
+		}
+		return formats.PathInfo{Kind: formats.PathMetadata}
+	}
+	switch lp.Kind {
+	case layout.KindFile:
+		return formats.PathInfo{Kind: formats.Content, Package: lp.File.Package(), Version: lp.File.Version}
+	case layout.KindSnapshotName:
+		return formats.PathInfo{Kind: formats.PathMetadata, Package: lp.File.Package(), Version: lp.File.Version}
+	}
+	d := lp.Document
+	info := formats.PathInfo{Kind: formats.PathMetadata, Package: documentPackage(d)}
+	if d.Snapshot.ArtifactID != "" {
+		info.Version = d.Snapshot.Version
+	}
+	return info
+}
+
+// PackageDocumentPath is the artifact's maven-metadata.xml `<g>/<a>/maven-metadata.xml`, the document that stands for the package
+// upstream (R-MVN-001, R-MVN-010).
+func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
+	p, ok := documentPath(name)
+	if !ok {
+		return formats.Path{}, false
+	}
+	return formats.Path{Path: p}, true
+}
+
+// isPOM reports whether a path is a version's POM, not its signature or a checksum file.
+func isPOM(lp layout.Path) bool {
+	return lp.Kind == layout.KindFile && !lp.Signature && lp.Checksum == "" && lp.File.Classifier == "" && lp.File.Extension == "pom"
+}

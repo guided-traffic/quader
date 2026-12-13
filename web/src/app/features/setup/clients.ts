@@ -27,7 +27,8 @@ export interface ClientChoice {
  * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013). Ollama offers its own CLI, which pulls
  * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001). PyPI offers pip with Twine, uv and Poetry
  * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers none yet: the go command
- * and curl join with their setup (formats/go.md R-GO-017).
+ * and curl join with their setup (formats/go.md R-GO-017). Maven offers none yet: Maven and Gradle join with their setup (formats/maven.md
+ * R-MVN-020).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -80,6 +81,7 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'helm-push', label: $localize`:@@setup.client.helm-push:Helm push plugin (helm cm-push)`, tab: 'cm-push' },
   ],
   go: [],
+  maven: [],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {

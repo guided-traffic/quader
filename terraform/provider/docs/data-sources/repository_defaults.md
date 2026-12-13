@@ -77,6 +77,7 @@ Read-Only:
 - `include_patterns` (List of String) Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
 - `local` (Attributes) The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims. (see [below for nested schema](#nestedatt--repository--local))
 - `malware` (Attributes) The member `malware` of a repository document (R-MAL-020, R-REPO-004), on every class of every format. It only adds strictness: with the installation's switch on it changes nothing, with it off `onlyChecked: true` serves only checked artifacts from this repository, and through a virtual repository that names it or lists it. Switching it on records `repository.narrowed`; switching it off needs `repositories:write-config` or `vulnerabilities:triage` (`403 malware_weakening_refused` for a project Owner). An absent member is the default. (see [below for nested schema](#nestedatt--repository--malware))
+- `maven` (Attributes) The settings of the Maven format, the `maven` member of a repository document (R-REPO-004, formats/maven.md R-MVN-005). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default. (see [below for nested schema](#nestedatt--repository--maven))
 - `npm` (Attributes) The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default. (see [below for nested schema](#nestedatt--repository--npm))
 - `nuget` (Attributes) The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default. (see [below for nested schema](#nestedatt--repository--nuget))
 - `oci` (Attributes) The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted setting takes its default. (see [below for nested schema](#nestedatt--repository--oci))
@@ -150,6 +151,14 @@ Read-Only:
 Read-Only:
 
 - `only_checked` (Boolean)
+
+
+<a id="nestedatt--repository--maven"></a>
+### Nested Schema for `repository.maven`
+
+Read-Only:
+
+- `version_policy` (String) Local repositories (R-MVN-005). Which versions the repository takes: releases and snapshots side by side, or only one of the two kinds. A deploy of a file of the other kind, or of its checksum file, answers 400 version_policy.
 
 
 <a id="nestedatt--repository--npm"></a>

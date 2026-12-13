@@ -846,6 +846,10 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		}
 		rec := h.putLocked(c.Path.Path, c.MediaType, s.data, &mt.undo)
 		h.mu.Unlock()
+		// The checksum files sent before the file are checked in its commit (storage.md R-STOR-010).
+		if err := h.takePending(c.Path.Path, rec.digests); err != nil {
+			return err
+		}
 		replaced := old != nil && !old.removed
 		var prior []byte
 		if replaced {

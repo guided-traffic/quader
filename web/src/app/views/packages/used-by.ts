@@ -44,6 +44,7 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   pypi: 'pip',
   helm: null,
   go: null,
+  maven: null,
 };
 
 /**

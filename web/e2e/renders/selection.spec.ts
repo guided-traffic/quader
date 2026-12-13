@@ -46,6 +46,6 @@ test('the nightly, which names no format, renders every screen', () => {
     const all = parseSelection(value);
     expect(screens.every((s) => rendered(s.id, all))).toBe(true);
   }
-  expect(() => parseSelection('maven')).toThrow(/maven is no format of the render set/);
+  expect(() => parseSelection('cargo')).toThrow(/cargo is no format of the render set/);
   expect([...(parseSelection('npm,deb') as ReadonlySet<string>)].sort()).toEqual(['deb', 'npm']);
 });

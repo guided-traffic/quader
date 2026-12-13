@@ -18,9 +18,10 @@ func TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape(t *testing.T) {
 	want := map[formats.ID]int{
 		"npm": 507, "nuget": 507, "ansible": 507, "deb": 507, "generic": 507, "clamav": 507, "terraform": 507, "huggingface": 507,
 		"oci": http.StatusRequestEntityTooLarge, "ollama": http.StatusRequestEntityTooLarge,
-		"pypi": 507, // Twine and uv print the answer's line (formats/pypi.md Q-PYPI-19)
-		"helm": 507, // the push plugin prints the answer's {"error": …} (formats/helm.md Q-HELM-22)
-		"go":   507, // one line of text, which the go command prints (formats/go.md Q-GO-8)
+		"pypi":  507, // Twine and uv print the answer's line (formats/pypi.md Q-PYPI-19)
+		"helm":  507, // the push plugin prints the answer's {"error": …} (formats/helm.md Q-HELM-22)
+		"go":    507, // one line of text, which the go command prints (formats/go.md Q-GO-8)
+		"maven": 507, // one line of text; Maven prints the status line, curl the text (formats/maven.md Q-MVN-22)
 	}
 	refusal := quota.Exceeded(quota.ScopeRepository, "web-frontend/npm-local", 10<<30, 10<<30, -1)
 	seen := map[formats.ID]bool{}

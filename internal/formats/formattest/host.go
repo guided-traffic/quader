@@ -125,6 +125,9 @@ type Host struct {
 	txMu        sync.Mutex
 	interleaved []func()
 
+	// sums are the checksum files of Ingest().DeclareChecksum (checksums.go).
+	sums checksums
+
 	mu        sync.Mutex
 	nextID    int64
 	items     map[string]*itemRec // by path

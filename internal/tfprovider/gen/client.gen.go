@@ -435,6 +435,27 @@ func (e LocalSettingsPackageOwnership) Valid() bool {
 	}
 }
 
+// Defines values for MavenSettingsVersionPolicy.
+const (
+	Releases             MavenSettingsVersionPolicy = "releases"
+	ReleasesAndSnapshots MavenSettingsVersionPolicy = "releasesAndSnapshots"
+	Snapshots            MavenSettingsVersionPolicy = "snapshots"
+)
+
+// Valid indicates whether the value is a known member of the MavenSettingsVersionPolicy enum.
+func (e MavenSettingsVersionPolicy) Valid() bool {
+	switch e {
+	case Releases:
+		return true
+	case ReleasesAndSnapshots:
+		return true
+	case Snapshots:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberKind.
 const (
 	Group MemberKind = "group"
@@ -1866,6 +1887,20 @@ type ManagedBy struct {
 	Principal string `json:"principal"`
 }
 
+// MavenSettings The settings of the Maven format, the `maven` member of a repository document (R-REPO-004, formats/maven.md R-MVN-005). The
+// document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes
+// its default.
+type MavenSettings struct {
+	// VersionPolicy Local repositories (R-MVN-005). Which versions the repository takes: releases and snapshots side by side, or only one of
+	// the two kinds. A deploy of a file of the other kind, or of its checksum file, answers 400 version_policy.
+	VersionPolicy *MavenSettingsVersionPolicy `json:"versionPolicy,omitempty"`
+}
+
+// MavenSettingsVersionPolicy Local repositories (R-MVN-005). Which versions the repository takes: releases and snapshots side by side, or only one of
+// the two kinds. A deploy of a file of the other kind, or of its checksum file, answers 400 version_policy.
+type MavenSettingsVersionPolicy string
+
 // Member A member of a project (Q-AUTHZ-207). Only users and groups are members; a service account reaches a project through its policies.
 type Member struct {
 	// AvatarUrl The path of a user's avatar image, `null` for none. Not on the answer of a write.
@@ -2675,6 +2710,12 @@ type Repository struct {
 
 	// ManagedBy The pipeline that wrote the repository last (R-TFP-013); on the read of one repository and on the answer of its save.
 	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
+
+	// Maven The settings of the Maven format, the `maven` member of a repository document (R-REPO-004, formats/maven.md R-MVN-005). The
+	// document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes
+	// its default.
+	Maven *MavenSettings `json:"maven,omitempty"`
 
 	// Npm The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
 	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`

@@ -23,6 +23,7 @@ import (
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
 	hfdata "github.com/guided-traffic/quader/internal/formatdata/huggingface"
+	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	"github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -38,6 +39,7 @@ import (
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
 	hfformat "github.com/guided-traffic/quader/internal/formats/huggingface"
+	mavenformat "github.com/guided-traffic/quader/internal/formats/maven"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
@@ -253,6 +255,9 @@ var _ helmformat.Store = (*helmdata.Store)(nil)
 // The same for the Go data port.
 var _ gomodformat.Store = (*gomoddata.Store)(nil)
 
+// The same for the Maven data port.
+var _ mavenformat.Store = (*mavendata.Store)(nil)
+
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
@@ -407,10 +412,18 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: go data port: %w", err)
 	}
+	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
+	maven, err := mavendata.New(mavendata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
+	if err != nil {
+		return nil, fmt.Errorf("formats: maven data port: %w", err)
+	}
 	return map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi, helmformat.ID: helm,
-		gomodformat.ID: gomod,
+		gomodformat.ID: gomod, mavenformat.ID: maven,
 	}, nil
 }
 
@@ -559,6 +572,9 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 		Refusals: a.deliveryRecorder(),
 		// The storage quotas admit a client's upload before its body (storage.md R-STOR-029, wire_quota.go).
 		Quota: a.quotaService(),
+		// The checksum files a format's own route takes beside a file (storage.md R-STOR-010, formats/maven.md Q-MVN-29), kept as
+		// /files/ keeps them.
+		Sidecars: fa.items, SidecarTTL: a.cfg.Storage.Sidecars.PendingTTL,
 	}
 	// The download grants on the URLs of a route that declares them (R-EP-021, wire_grants.go), set only where the ring is.
 	grants, err := a.downloadGrants()

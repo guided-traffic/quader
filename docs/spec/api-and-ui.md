@@ -2087,6 +2087,7 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
   | `FetchAnyFile` | PyPI | every wheel and the source distribution linked to the version, each the whole version for its platform | the project list and pages, a wheel's `.metadata` beside it ([formats/pypi.md](formats/pypi.md) R-PYPI-008) |
   | `FetchLeadFile` | Helm | the chart archive | the index, the provenance file ([formats/helm.md](formats/helm.md) R-HELM-001) |
   | `FetchLeadFile` | Go | the module zip | the list, `@latest`, the `.info`, the `.mod` ([formats/go.md](formats/go.md) R-GO-001) |
+  | `FetchLeadFile` | Maven | the POM, which every resolve reads and a version of packaging `pom` has alone | the JARs and other files, the checksum files, the documents ([formats/maven.md](formats/maven.md) R-MVN-001, Q-MVN-24) |
   | none | generic | (no package screens: each file has its own statistics, R-STOR-015) | |
 
 - One pull is one download: a client that resolves a tag with a `HEAD` and pulls the index by its digest (containerd, Docker with the

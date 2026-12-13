@@ -1,0 +1,179 @@
+package maven
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/maven/rows"
+)
+
+func newHost() *formattest.Host { return formattest.NewHost(New(), hostOptions()) }
+
+// mustPut sends PUT of body to p and holds the answer to status and, for a refusal, to the code its one line of text starts with.
+func mustPut(t *testing.T, h *formattest.Host, p string, body []byte, status int, code string) {
+	t.Helper()
+	r, err := put(h, p, body)
+	if err != nil {
+		t.Fatalf("PUT %s: %v", p, err)
+	}
+	if r.Code != status || (code != "" && !strings.HasPrefix(r.Body.String(), code+": ")) {
+		t.Fatalf("PUT %s = %d %q, want %d %s", p, r.Code, r.Body.String(), status, code)
+	}
+}
+
+// stored reports whether the repository holds an item at p.
+func stored(t *testing.T, h *formattest.Host, p string) bool {
+	t.Helper()
+	_, found, err := h.Items().Stat(context.Background(), h.Ref(), formats.Path{Path: p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+// versionRow is the live version v of org.acme:lib.
+func versionRow(t *testing.T, h *formattest.Host, v string) formats.VersionRow {
+	t.Helper()
+	vs, _, err := h.Packages().Versions(context.Background(), h.Ref(), "org.acme:lib")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range vs {
+		if r.Version == v {
+			return r
+		}
+	}
+	t.Fatalf("org.acme:lib holds no version %s among %d", v, len(vs))
+	return formats.VersionRow{}
+}
+
+// TestR_MVN_006_ARemovedFilesPathTakesItsOwnBytesAlone: a path whose file is gone and whose row is the tombstone of its bytes refuses
+// other bytes with 409 maven_file_exists and takes the same bytes again (Q-MVN-6, R-MVN-013). Milliseconds; files of a few dozen bytes.
+func TestR_MVN_006_ARemovedFilesPathTakesItsOwnBytesAlone(t *testing.T) {
+	const p = "org/acme/lib/1.0/lib-1.0.jar"
+	h := newHost()
+	held := jarOf("1.0")
+	twinOf(h).files[p] = rows.File{Path: p, GroupID: "org.acme", ArtifactID: "lib", Version: "1.0", Extension: "jar", SHA256: sha256.Sum256(held), Removed: true}
+	mustPut(t, h, p, jarOf("other"), http.StatusConflict, "maven_file_exists")
+	mustPut(t, h, p, held, http.StatusCreated, "")
+	if !stored(t, h, p) {
+		t.Fatal("the same bytes were not stored at the tombstone's path")
+	}
+}
+
+// TestR_MVN_006_AClientsMetadataIsTakenAndNothingIsStored: a maven-metadata.xml at the artifact's and the snapshot's level and its
+// checksum file answer 201 and store nothing (Q-MVN-9); one larger than 4 MiB is 413. Milliseconds; bodies of bytes, one of 4 MiB.
+func TestR_MVN_006_AClientsMetadataIsTakenAndNothingIsStored(t *testing.T) {
+	h := newHost()
+	doc := []byte("<metadata><groupId>org.acme</groupId><artifactId>lib</artifactId></metadata>")
+	for _, p := range []string{
+		"org/acme/lib/maven-metadata.xml", "org/acme/lib/maven-metadata.xml.sha1", "org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml",
+		"org/acme/maven-metadata.xml.md5",
+	} {
+		mustPut(t, h, p, doc, http.StatusCreated, "")
+		if stored(t, h, p) {
+			t.Fatalf("%s was stored", p)
+		}
+	}
+	mustPut(t, h, "org/acme/lib/maven-metadata.xml", make([]byte, maxDocumentBytes+1), http.StatusRequestEntityTooLarge, "payload_too_large")
+}
+
+// TestR_MVN_006_APathOutsideTheLayoutIsRefused: a deploy of a path that is no file of the Maven 2 layout answers 400 invalid_path, of a
+// version folder that is no version 400 invalid_version (Q-MVN-3, R-MVN-004). Milliseconds; bytes.
+func TestR_MVN_006_APathOutsideTheLayoutIsRefused(t *testing.T) {
+	h := newHost()
+	for _, p := range []string{"archetype-catalog.xml", ".index/nexus-maven-repository-index.gz", "org/acme/lib/1.0/other-1.0.jar", "lib-1.0.jar"} {
+		mustPut(t, h, p, jarOf(p), http.StatusBadRequest, "invalid_path")
+	}
+	mustPut(t, h, "org/acme/lib/1.0./lib-1.0..jar", jarOf("x"), http.StatusBadRequest, "invalid_version")
+}
+
+// TestR_MVN_007_APOMNamesItsPathsCoordinates: a POM whose coordinates, its parent's applied, differ from its path's answers 409
+// pom_coordinates; one that names them through its parent and a property is stored; one that does not parse, and one that gives an
+// element of its identity twice (Q-MVN-28), answer 400 invalid_pom. The version keeps the stored POM's facts. Milliseconds; POMs of a few
+// hundred bytes.
+func TestR_MVN_007_APOMNamesItsPathsCoordinates(t *testing.T) {
+	const p = "org/acme/lib/1.0/lib-1.0.pom"
+	h := newHost()
+	mustPut(t, h, p, pomOf("org.acme", "lib", "1.1"), http.StatusConflict, "pom_coordinates")
+	mustPut(t, h, p, []byte("not a POM"), http.StatusBadRequest, "invalid_pom")
+	twice := strings.Replace(string(pomOf("org.acme", "lib", "1.0")), "<name>", "<groupId>org.other</groupId><name>", 1)
+	mustPut(t, h, p, []byte(twice), http.StatusBadRequest, "invalid_pom")
+	inherited := []byte(`<project><modelVersion>4.0.0</modelVersion>
+  <parent><groupId>org.acme</groupId><artifactId>parent</artifactId><version>1.0</version></parent>
+  <artifactId>lib</artifactId><packaging>pom</packaging><description>${project.artifactId} of ${project.groupId}</description>
+</project>`)
+	mustPut(t, h, p, inherited, http.StatusCreated, "")
+	var fx facts
+	if err := json.Unmarshal(versionRow(t, h, "1.0").Attributes, &fx); err != nil {
+		t.Fatal(err)
+	}
+	if fx.Packaging != "pom" || fx.Parent == nil || fx.Parent.ArtifactID != "parent" {
+		t.Fatalf("the version's facts are %+v", fx)
+	}
+}
+
+// TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp: the base-version name answers 400 snapshot_not_timestamped (Q-MVN-7); two builds
+// are two rows below one version, and the version's lead is the newest build's POM whichever arrives last (R-MVN-008). Milliseconds;
+// files of a few hundred bytes.
+func TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp(t *testing.T) {
+	const dir = "org/acme/lib/4.3-SNAPSHOT/"
+	h := newHost()
+	mustPut(t, h, dir+"lib-4.3-SNAPSHOT.jar", jarOf("base"), http.StatusBadRequest, "snapshot_not_timestamped")
+	mustPut(t, h, dir+"lib-4.3-20261213.101500-8.jar", jarOf("8"), http.StatusCreated, "")
+	mustPut(t, h, dir+"lib-4.3-20261213.101500-8.pom", pomOf("org.acme", "lib", "4.3-SNAPSHOT"), http.StatusCreated, "")
+	mustPut(t, h, dir+"lib-4.3-20261212.090000-7.pom", pomOf("org.acme", "lib", "4.3-SNAPSHOT"), http.StatusCreated, "")
+	if got := buildOf(versionRow(t, h, "4.3-SNAPSHOT").Attributes); got != 8 {
+		t.Fatalf("the version's facts are build %d's, want build 8's", got)
+	}
+	if n := len(twinOf(h).builds); n != 2 {
+		t.Fatalf("%d builds recorded, want 2", n)
+	}
+	if f := twinOf(h).files[dir+"lib-4.3-20261212.090000-7.pom"]; f.BuildNumber != 7 || f.BuildTime.IsZero() {
+		t.Fatalf("the build's file row is %+v", f)
+	}
+}
+
+// TestR_MVN_005_AVersionPolicyRefusesTheOtherKind: a repository that takes releases only refuses a snapshot build's file and its
+// checksum file with 400 version_policy and takes a release; one that takes snapshots only refuses the release (R-MVN-005). Milliseconds;
+// bytes.
+func TestR_MVN_005_AVersionPolicyRefusesTheOtherKind(t *testing.T) {
+	const build = "org/acme/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-7.jar"
+	const rel = "org/acme/lib/1.0/lib-1.0.jar"
+	h := newHost()
+	h.Repo().Config = json.RawMessage(`{"maven":{"versionPolicy":"releases"}}`)
+	mustPut(t, h, build, jarOf("7"), http.StatusBadRequest, "version_policy")
+	mustPut(t, h, build+".sha1", []byte(strings.Repeat("0", 40)), http.StatusBadRequest, "version_policy")
+	mustPut(t, h, rel, jarOf("1.0"), http.StatusCreated, "")
+	h = newHost()
+	h.Repo().Config = json.RawMessage(`{"maven":{"versionPolicy":"snapshots"}}`)
+	mustPut(t, h, rel, jarOf("1.0"), http.StatusBadRequest, "version_policy")
+	mustPut(t, h, build, jarOf("7"), http.StatusCreated, "")
+}
+
+// TestR_MVN_019_GradlesModuleFileIsAVersionFile: Gradle's publication, its .module beside the POM and the JAR, is stored as a file of its
+// version, its own row's extension `module`, and read back with its bytes as JSON (R-MVN-019, H-3424). Milliseconds; files of bytes.
+func TestR_MVN_019_GradlesModuleFileIsAVersionFile(t *testing.T) {
+	const dir = "org/acme/lib/1.0/"
+	module := []byte(`{"formatVersion":"1.1","component":{"group":"org.acme","module":"lib","version":"1.0"}}`)
+	h := newHost()
+	mustPut(t, h, dir+"lib-1.0.jar", jarOf("1.0"), http.StatusCreated, "")
+	mustPut(t, h, dir+"lib-1.0.module", module, http.StatusCreated, "")
+	mustPut(t, h, dir+"lib-1.0.pom", pomOf("org.acme", "lib", "1.0"), http.StatusCreated, "")
+	if f := twinOf(h).files[dir+"lib-1.0.module"]; f.Extension != "module" || f.Version != "1.0" {
+		t.Fatalf("the .module's row is %+v", f)
+	}
+	r, err := get(h, dir+"lib-1.0.module")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Code != http.StatusOK || r.Body.String() != string(module) || !strings.HasPrefix(r.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("GET the .module = %d %q (%s)", r.Code, r.Body.String(), r.Header().Get("Content-Type"))
+	}
+}

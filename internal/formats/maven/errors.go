@@ -1,0 +1,98 @@
+package maven
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/maven/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven/pom"
+	"github.com/guided-traffic/quader/internal/formats/maven/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/observability"
+)
+
+// challenge is the WWW-Authenticate of every 401 on a Maven endpoint (R-MVN-018): Maven and Gradle send their credentials on a read
+// only after a Basic challenge, any user name and a token as the password (R-AUTH-001).
+const challenge = `Basic realm="Quader"`
+
+// writeText writes an error as one line "<code>: <detail>" of text/plain; charset=utf-8 (Q-MVN-22, catalog.ShapeText): Maven prints
+// the status line, curl and a browser the text. The headers of the error (Retry-After, Allow) go with it.
+func writeText(w http.ResponseWriter, r *http.Request, err error) {
+	p, e := errs.ProblemFor(r, err, "")
+	text := p.Detail
+	if text == "" {
+		text = p.Title
+	}
+	h := w.Header()
+	for k, v := range e.Headers {
+		h.Set(k, v)
+	}
+	h.Set("Content-Type", "text/plain; charset=utf-8")
+	h.Set("X-Content-Type-Options", "nosniff")
+	switch e.Kind {
+	case errs.Unauthenticated:
+		// The stage's own challenge (Bearer for a browser-shaped request) is not used: Maven answers a Basic challenge alone.
+		h.Set("WWW-Authenticate", challenge)
+	case errs.MethodNotAllowed:
+		if len(e.Allow) > 0 {
+			h.Set("Allow", strings.Join(e.Allow, ", "))
+		}
+	}
+	if e.RetryAfter > 0 {
+		h.Set("Retry-After", strconv.FormatInt(max(1, int64((e.RetryAfter+time.Second-1)/time.Second)), 10))
+	}
+	body := oneLine(p.Code + ": " + text)
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(p.Status)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write([]byte(body))
+	}
+	if p.Status >= 500 && e.Kind != errs.NotImplemented {
+		attrs := []any{"request_id", w.Header().Get("X-Request-Id"), "status", p.Status, "code", p.Code, "kind", e.Kind.String()}
+		if e.Op != "" {
+			attrs = append(attrs, "op", e.Op)
+		}
+		if e.Err != nil {
+			attrs = append(attrs, "cause", e.Err.Error())
+		}
+		observability.LoggerFrom(r.Context()).Error("maven request failed", attrs...)
+	}
+}
+
+// oneLine keeps a body to one line: a detail that carries a line break would end the "<code>: <detail>" form.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// refusal maps what the leaves refuse to its one line (Q-MVN-22): a path outside the layout is 400 invalid_path, a version folder that
+// is no version 400 invalid_version (R-MVN-003, R-MVN-004), a POM the reader refuses or one past untrusted's bounds 400 invalid_pom
+// (R-MVN-007); a cancelled request is a failure to retry; anything else passes through.
+func refusal(err error) error {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the deploy was complete.",
+			errs.WithCause(err), errs.WithRetryAfter(time.Second))
+	case errors.Is(err, layout.ErrInvalidPath):
+		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The path is outside the Maven 2 layout: "+err.Error()+".")
+	case errors.Is(err, version.ErrInvalid):
+		return errs.E(errs.Invalid, errs.CodeInvalidVersion, "The version folder is no Maven version: "+err.Error()+".")
+	case errors.Is(err, pom.ErrInvalid), untrusted.IsTooLarge(err), untrusted.IsRefused(err):
+		return errs.E(errs.Invalid, errs.CodeInvalidPOM, "The POM is refused: "+err.Error()+".")
+	}
+	return err
+}
+
+// notFound is the 404 of a path the repository holds no file at.
+func notFound(p string) error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no file at "+p+".")
+}
