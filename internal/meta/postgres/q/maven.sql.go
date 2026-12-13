@@ -174,6 +174,53 @@ func (q *Queries) MavenGroupJARs(ctx context.Context, arg MavenGroupJARsParams) 
 	return items, nil
 }
 
+const mavenGroupPluginFacts = `-- name: MavenGroupPluginFacts :many
+SELECT v.artifact_id::text AS artifact_id, pv.attributes::text AS attributes
+FROM (SELECT unnest($1::text[]) AS artifact_id, unnest($2::text[]) AS version) v
+JOIN packages p ON p.repo_id = $3::bigint AND p.name = $4::text || ':' || v.artifact_id
+JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+ORDER BY v.artifact_id
+`
+
+type MavenGroupPluginFactsParams struct {
+	ArtifactIds []string
+	Versions    []string
+	RepoID      int64
+	GroupID     string
+}
+
+type MavenGroupPluginFactsRow struct {
+	ArtifactID string
+	Attributes string
+}
+
+// The attributes of one live version per artifact of a group, by the unique keys of packages and package_versions: the facts a group's
+// document reads its plugin prefixes from (R-MVN-010), in one statement whatever the group's size.
+func (q *Queries) MavenGroupPluginFacts(ctx context.Context, arg MavenGroupPluginFactsParams) ([]MavenGroupPluginFactsRow, error) {
+	rows, err := q.db.Query(ctx, mavenGroupPluginFacts,
+		arg.ArtifactIds,
+		arg.Versions,
+		arg.RepoID,
+		arg.GroupID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MavenGroupPluginFactsRow{}
+	for rows.Next() {
+		var i MavenGroupPluginFactsRow
+		if err := rows.Scan(&i.ArtifactID, &i.Attributes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mavenLiveFiles = `-- name: MavenLiveFiles :many
 SELECT path, version, build_number, build_time, classifier, extension, sha256, stored_at
 FROM maven_files

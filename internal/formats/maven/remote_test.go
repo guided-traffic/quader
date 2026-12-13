@@ -21,7 +21,7 @@ import (
 func remoteHost(up *formattest.MemRemote) *formattest.Host {
 	o := hostOptions()
 	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
-	return formattest.NewHost(New(), o)
+	return newHostOf(o)
 }
 
 // fill stores a fetched file as the engine does: the fill hook for a POM, then the fill commit.

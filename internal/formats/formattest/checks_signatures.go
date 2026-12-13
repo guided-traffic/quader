@@ -3,6 +3,7 @@ package formattest
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"slices"
@@ -75,12 +76,14 @@ func (b byteContent) Bytes(max int64) ([]byte, error) {
 
 func (b byteContent) ReaderAt() (io.ReaderAt, error) { return bytes.NewReader(b), nil }
 
-// StoredVersion is a live version of the in-memory host with the path of its lead item.
+// StoredVersion is a live version of the in-memory host with the path of its lead item and its attributes.
 type StoredVersion struct {
 	Package, Version, LeadPath string
+	Attributes                 json.RawMessage
 }
 
-// StoredVersions returns the live versions of the host's packages, for check 18 and a format's own tests.
+// StoredVersions returns the live versions of the host's packages, for check 18, a format's own tests and a twin of a data port that
+// reads the version rows; it is no read of the package store.
 func (h *Host) StoredVersions() []StoredVersion {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -89,7 +92,7 @@ func (h *Host) StoredVersions() []StoredVersion {
 		if v.trashed || v.deleted {
 			continue
 		}
-		sv := StoredVersion{Version: v.version}
+		sv := StoredVersion{Version: v.version, Attributes: v.attrs}
 		if p, ok := h.pkgByID[v.pkg]; ok {
 			sv.Package = p.name
 		}

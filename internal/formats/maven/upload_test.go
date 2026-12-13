@@ -13,7 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
 )
 
-func newHost() *formattest.Host { return formattest.NewHost(New(), hostOptions()) }
+func newHost() *formattest.Host { return newHostOf(hostOptions()) }
 
 // mustPut sends PUT of body to p and holds the answer to status and, for a refusal, to the code its one line of text starts with.
 func mustPut(t *testing.T, h *formattest.Host, p string, body []byte, status int, code string) {

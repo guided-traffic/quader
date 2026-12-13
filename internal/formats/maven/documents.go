@@ -185,7 +185,8 @@ func versionsOf(files []rows.File) []metadata.Version {
 
 // plugins are a group's plugin prefixes (R-MVN-010, Q-MVN-12): per artifact whose main JAR the request may see and the caller may read,
 // the newest version that has one, and its goal prefix as the upload read it from the JAR's descriptor, with the POM's name (else the
-// descriptor's). An artifact whose newest version names no prefix is no plugin, so a prefix is always the newest version's (H-3423).
+// descriptor's). An artifact whose newest version names no prefix is no plugin, so a prefix is always the newest version's (H-3423). The
+// read costs two statements of the data port whatever the group's size: the main JARs, then the facts of each artifact's newest version.
 func plugins(ctx context.Context, rq *formats.Request, st Store, group string) ([]metadata.Plugin, error) {
 	repo := rq.RepoRef()
 	jars, err := st.GroupJARs(ctx, repo.ID, group)
@@ -209,23 +210,19 @@ func plugins(ctx context.Context, rq *formats.Request, st Store, group string) (
 			newest[r.ArtifactID] = r.Version
 		}
 	}
-	artifacts := make([]string, 0, len(newest))
-	for a := range newest {
+	held, err := st.GroupPluginFacts(ctx, repo.ID, group, newest)
+	if err != nil {
+		return nil, err
+	}
+	artifacts := make([]string, 0, len(held))
+	for a := range held {
 		artifacts = append(artifacts, a)
 	}
 	slices.Sort(artifacts)
 	var out []metadata.Plugin
 	for _, a := range artifacts {
-		live, _, err := rq.Host.Packages().Versions(ctx, repo, group+":"+a)
-		if err != nil {
-			return nil, err
-		}
-		i := slices.IndexFunc(live, func(r formats.VersionRow) bool { return r.Version == newest[a] })
-		if i < 0 {
-			continue
-		}
 		var fx facts
-		if json.Unmarshal(live[i].Attributes, &fx) != nil || fx.GoalPrefix == "" {
+		if json.Unmarshal(held[a], &fx) != nil || fx.GoalPrefix == "" {
 			continue
 		}
 		name := fx.Name

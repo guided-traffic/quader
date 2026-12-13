@@ -174,6 +174,8 @@ type Host struct {
 	keep     bool
 	running  int
 	answered []answer
+	// packageReads counts the reads of the package store (PackageReads).
+	packageReads int
 }
 
 // removal is one removal of items the Host began: the files its first event named, its reason, and whether a request made it.

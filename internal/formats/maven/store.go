@@ -29,6 +29,10 @@ type Store interface {
 	// GroupJARs lists the live main JARs (no classifier, extension jar) of a group's artifacts: the candidates of its plugin prefixes
 	// (R-MVN-010). Only Path, ArtifactID, Version and StoredAt are set.
 	GroupJARs(ctx context.Context, repoID int64, groupID string) ([]rows.File, error)
+	// GroupPluginFacts reads, in one statement whatever the group's size, the facts of one version per artifact of a group: versions
+	// maps an artifact ID to the version asked for, the answer an artifact ID to the attributes of that version (R-MVN-010). An
+	// artifact whose version is not live is absent.
+	GroupPluginFacts(ctx context.Context, repoID int64, groupID string, versions map[string]string) (map[string][]byte, error)
 	// MarkRemoved makes the row of a removed file its tombstone in tx (R-MVN-013) and returns its coordinates and build; found is false
 	// for a path without a live row.
 	MarkRemoved(ctx context.Context, tx formats.Tx, repoID int64, path string) (f rows.File, found bool, err error)

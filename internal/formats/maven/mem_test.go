@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -20,7 +21,8 @@ import (
 
 // twin is the in-memory twin of the data port: the rows of maven_files by path in the order of their deploys, the builds, the
 // published events, and the facts of each version by its id as PutVersionFacts wrote them (view_test.go). A file is stored a second
-// after the one before it, from t0, unless stamps names its time.
+// after the one before it, from t0, unless stamps names its time. host is the Host whose version rows GroupPluginFacts reads, as the
+// PostgreSQL port reads package_versions (bound by newHostOf); reads counts the calls that read the port.
 type twin struct {
 	mu        sync.Mutex
 	files     map[string]rows.File
@@ -29,6 +31,8 @@ type twin struct {
 	published []rows.Published
 	stamps    map[string]time.Time
 	facts     map[int64][]byte
+	host      *formattest.Host
+	reads     int
 }
 
 var _ Store = (*twin)(nil)
@@ -43,6 +47,7 @@ func newTwin() *twin {
 func (t *twin) File(_ context.Context, _ formats.Tx, _ int64, path string) (rows.File, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.reads++
 	f, ok := t.files[path]
 	return f, ok, nil
 }
@@ -74,6 +79,7 @@ func (t *twin) PutBuild(_ context.Context, _ formats.Tx, b rows.Build) error {
 func (t *twin) StoredVersions(_ context.Context, _ int64, groupID, artifactID string, limit int) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.reads++
 	var out []string
 	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
 		f := t.files[t.order[i]]
@@ -87,6 +93,7 @@ func (t *twin) StoredVersions(_ context.Context, _ int64, groupID, artifactID st
 func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, _ int64, groupID, artifactID, version string) ([]rows.File, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.reads++
 	var out []rows.File
 	for _, f := range t.files {
 		if f.GroupID == groupID && f.ArtifactID == artifactID && (version == "" || f.Version == version) && !f.Removed {
@@ -100,6 +107,7 @@ func (t *twin) LiveFiles(_ context.Context, _ formats.Tx, _ int64, groupID, arti
 func (t *twin) GroupJARs(_ context.Context, _ int64, groupID string) ([]rows.File, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.reads++
 	var out []rows.File
 	for _, f := range t.files {
 		if f.GroupID == groupID && f.Classifier == "" && f.Extension == "jar" && !f.Removed {
@@ -107,6 +115,24 @@ func (t *twin) GroupJARs(_ context.Context, _ int64, groupID string) ([]rows.Fil
 		}
 	}
 	slices.SortFunc(out, func(a, b rows.File) int { return strings.Compare(a.Path, b.Path) })
+	return out, nil
+}
+
+func (t *twin) GroupPluginFacts(_ context.Context, _ int64, groupID string, versions map[string]string) (map[string][]byte, error) {
+	t.mu.Lock()
+	t.reads++
+	h := t.host
+	t.mu.Unlock()
+	if h == nil {
+		return nil, errors.New("maven twin: GroupPluginFacts reads the version rows of a Host, and none is bound (newHostOf)")
+	}
+	out := map[string][]byte{}
+	for _, v := range h.StoredVersions() {
+		g, a, _ := strings.Cut(v.Package, ":")
+		if want, ok := versions[a]; ok && g == groupID && v.Version == want {
+			out[a] = v.Attributes
+		}
+	}
 	return out, nil
 }
 
@@ -164,6 +190,27 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 // hostOptions is a fresh host over the twin and a resolver that lets every deploy through.
 func hostOptions() formattest.HostOptions {
 	return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+}
+
+// newHostOf is the Host of the options with its twin bound to it.
+func newHostOf(o formattest.HostOptions) *formattest.Host {
+	h := formattest.NewHost(New(), o)
+	twinOf(h).bind(h)
+	return h
+}
+
+// portReads is how often the port was read.
+func (t *twin) portReads() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.reads
+}
+
+// bind makes the twin read the version rows of h.
+func (t *twin) bind(h *formattest.Host) {
+	t.mu.Lock()
+	t.host = h
+	t.mu.Unlock()
 }
 
 func twinOf(h *formattest.Host) *twin { return h.FormatData(ID).(*twin) }
@@ -249,9 +296,11 @@ func descriptorJAR(name, prefix string) []byte {
 	return b.Bytes()
 }
 
-// plugin is a seed step: a plugin's release, its POM of packaging maven-plugin and its JAR whose descriptor names prefix.
+// plugin is a seed step: a plugin's release, its POM of packaging maven-plugin and its JAR whose descriptor names prefix. It binds the
+// twin to the Host, which the kit builds itself.
 func plugin(group, artifact, version, prefix string) func(h *formattest.Host) error {
 	return func(h *formattest.Host) error {
+		twinOf(h).bind(h)
 		dir := folderOf(group, artifact, version) + "/" + artifact + "-" + version
 		pom := bytes.Replace(pomOf(group, artifact, version), []byte("<name>"), []byte("<packaging>maven-plugin</packaging>\n  <name>"), 1)
 		if err := deployed(dir+".pom", pom)(h); err != nil {

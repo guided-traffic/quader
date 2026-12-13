@@ -27,6 +27,7 @@ func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID int64,
 func (t *twin) ViewVersions(_ context.Context, vs []rows.VersionRef, files bool) (map[int64]rows.ViewVersion, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.reads++
 	out := map[int64]rows.ViewVersion{}
 	for _, v := range vs {
 		r := rows.ViewVersion{Attributes: t.facts[v.ID]}
@@ -83,6 +84,7 @@ func (t *twin) earlierBuilds(v rows.VersionRef) ([]rows.ViewBuild, int) {
 func (t *twin) ViewFind(_ context.Context, _ []string, text string, limit int) ([]int64, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.reads++
 	var out []int64
 	for id, b := range t.facts {
 		var fx rows.Facts

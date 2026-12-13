@@ -50,6 +50,15 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND group_id = sqlc.arg(group_id)::tex
   AND removed_at IS NULL
 ORDER BY artifact_id, path;
 
+-- name: MavenGroupPluginFacts :many
+-- The attributes of one live version per artifact of a group, by the unique keys of packages and package_versions: the facts a group's
+-- document reads its plugin prefixes from (R-MVN-010), in one statement whatever the group's size.
+SELECT v.artifact_id::text AS artifact_id, pv.attributes::text AS attributes
+FROM (SELECT unnest(sqlc.arg(artifact_ids)::text[]) AS artifact_id, unnest(sqlc.arg(versions)::text[]) AS version) v
+JOIN packages p ON p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(group_id)::text || ':' || v.artifact_id
+JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+ORDER BY v.artifact_id;
+
 -- name: MavenMarkRemoved :many
 -- Makes the row of a removed file its tombstone (R-MVN-013); a row that is one already is left. Returns the row it marked.
 UPDATE maven_files SET removed_at = now()

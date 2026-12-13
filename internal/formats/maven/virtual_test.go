@@ -146,7 +146,7 @@ func TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt(t *testing.T) {
 		}
 		o.Members = append(o.Members, r)
 	}
-	h := formattest.NewHost(New(), o)
+	h := newHostOf(o)
 	rq, err := h.NewRequest(context.Background(), http.MethodGet, mergeDocument, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -266,7 +266,7 @@ func TestR_REPO_065_WhatAProbeOfMavenIsThroughAVirtualRepository(t *testing.T) {
 	walk := &tiers{}
 	o := hostOptions()
 	o.Class, o.RepoKey, o.Resolver, o.Remote = formats.Virtual, "maven-all", walk, up
-	h := formattest.NewHost(New(), o)
+	h := newHostOf(o)
 	jar, pom := "org/acme/lib/1.0/lib-1.0.jar", "org/acme/lib/1.0/lib-1.0.pom"
 	for _, c := range []struct{ method, path string }{{http.MethodGet, jar}, {http.MethodHead, jar}} {
 		resp, err := h.Serve(context.Background(), c.method, c.path, nil, false)

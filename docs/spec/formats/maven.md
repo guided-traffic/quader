@@ -365,8 +365,9 @@ read of a plugin's `goalPrefix`; unit `TestR_MVN_010_*` with three golden docume
 [V, run on 2026-12-13]. The documents of the class local are built (MVN-3): `handleDocument` and `renderDocument` of
 [documents.go](../../../internal/formats/maven/documents.go), the prefix taken at the upload by `readPlugin` of
 [facts.go](../../../internal/formats/maven/facts.go); unit `TestR_MVN_010_TheLocalsDocumentsAreTheWritersGoldenBytes` (the three documents
-through the route equal the golden files), `TestR_MVN_010_ASnapshotFolderIsReadAsItsVersionsLevel`, kit check 12, integration
-`TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The virtual's are built (MVN-6, R-MVN-016).
+through the route equal the golden files), `TestR_MVN_010_ASnapshotFolderIsReadAsItsVersionsLevel`,
+`TestR_MVN_010_AGroupsDocumentReadsAsMuchForTwentyPluginsAsForOne` (a group's read does not grow with its plugins), kit check 12,
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The virtual's are built (MVN-6, R-MVN-016).
 
 Quader computes the three documents of a local repository from its rows at each read and stores none of them (Q-MVN-9):
 
@@ -393,6 +394,8 @@ Quader computes the three documents of a local repository from its rows at each 
   untrusted's bounds and keeps the prefix and the descriptor's name in the version's facts beside the POM's, with the build it came from;
   a prefix of other than 1 to 128 letters, digits and `._-`, a name that is not text of at most 1,024 bytes, and a JAR the reader refuses
   name no plugin and are stored as they are. A newer build's prefix replaces an older one's; the POM's arrival keeps it.
+- **A group's document costs two statements whatever its size**: the group's main JARs, then the facts of each artifact's newest
+  readable version in one statement (`GroupPluginFacts` of the data port).
 
 ```mermaid
 flowchart LR
@@ -400,7 +403,7 @@ flowchart LR
   az -- no --> e401["401 / 403"]
   az -- yes --> lv["levels of the path<br/>(snapshot first, Q-MVN-30)"]
   lv --> rows["live maven_files rows<br/>PathsAllowed per file"]
-  lv --> pl["group: main JARs' versions<br/>goalPrefix of their facts"]
+  lv --> pl["group: main JARs, then the facts<br/>of each newest version, one statement"]
   rows --> r["metadata.Render"]
   pl --> r
   r -- "nothing to list" --> e404["404 not_found"]
@@ -1616,14 +1619,6 @@ Component: the raw deploy (`RawDeployer`, R-MVN-006). Subject: a `curl -T` of `l
 `/files/<p>/<r>/…` of a Maven repository. Live since MVN-2: the answer names the format's own route; there it is answered as R-MVN-012 and
 Q-MVN-9 say, because the files API has no answer to describe a checksum file it keeps for a later file or a document it discards. What
 makes it real: a script that uploads a whole local `~/.m2` folder through `/files/`.
-
-### H-3442 · A group's document reads one version list per artifact of the group
-
-Component: the group's document (R-MVN-010, `plugins` of [documents.go](../../../internal/formats/maven/documents.go)). Subject: a read of
-`<g>/maven-metadata.xml` (or of an artifact's document whose folder is also a group) in a group of many artifacts. Live since MVN-3: the
-read takes the group's main JARs in one query, then the version list of each artifact that has one, to find the newest version's prefix;
-a group of hundreds of artifacts costs hundreds of queries per read. What makes it real: a group such as a company's `com.acme` that
-holds every library, read by a client resolving a plugin prefix.
 
 ### H-3443 · An artifact named like a snapshot version has no document beside that snapshot
 

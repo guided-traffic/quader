@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha1" //nolint:gosec // Maven's checksum file of a document, compared as a client compares it
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -104,6 +105,36 @@ func TestR_MVN_010_TheLocalsDocumentsAreTheWritersGoldenBytes(t *testing.T) {
 		pluginRelease(t, h, g, "lint-maven-plugin", "Lint &lt;Acme&gt; &amp; Co ]]&gt;", "lint")
 		assertDocument(t, h, strings.ReplaceAll(g, ".", "/")+"/maven-metadata.xml", golden(t, "group"))
 	})
+}
+
+// TestR_MVN_010_AGroupsDocumentReadsAsMuchForTwentyPluginsAsForOne: the group's document of one plugin and the same group's of twenty
+// cost the same reads of the data port and of the package store, so a read takes a constant number of statements whatever the group's
+// size; the twenty plugins are all named. Unit through the GET route over the twin; 40 files of a few hundred bytes; milliseconds.
+func TestR_MVN_010_AGroupsDocumentReadsAsMuchForTwentyPluginsAsForOne(t *testing.T) {
+	const g = "org.acme.plugins"
+	doc := strings.ReplaceAll(g, ".", "/") + "/maven-metadata.xml"
+	h := newHost()
+	tw := twinOf(h)
+	reads := func() (port, packages int) {
+		t.Helper()
+		port, packages = tw.portReads(), h.PackageReads()
+		read(t, h, doc)
+		return tw.portReads() - port, h.PackageReads() - packages
+	}
+	pluginRelease(t, h, g, "p00-maven-plugin", "", "p00")
+	port1, packages1 := reads()
+	for i := 1; i < 20; i++ {
+		a := fmt.Sprintf("p%02d", i)
+		pluginRelease(t, h, g, a+"-maven-plugin", "", a)
+	}
+	port20, packages20 := reads()
+	if port20 != port1 || packages20 != packages1 {
+		t.Errorf("a group of 20 plugins reads the data port %d times and the package store %d times, one plugin %d and %d: a read must not grow with the group",
+			port20, packages20, port1, packages1)
+	}
+	if got := strings.Count(string(read(t, h, doc)), "<prefix>"); got != 20 {
+		t.Errorf("the group's document names %d prefixes, want 20", got)
+	}
 }
 
 // assertDocument holds the document at p to want, its .sha1 to want's digest and an If-None-Match of its ETag to 304.

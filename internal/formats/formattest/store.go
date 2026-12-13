@@ -539,6 +539,7 @@ func (w *writer) Notify(area string, payload any) error {
 type packageStore struct{ h *Host }
 
 func (s packageStore) Package(ctx context.Context, repo formats.RepoRef, name string) (formats.PackageRow, bool, error) {
+	s.h.countPackageRead()
 	if err := formats.RepositoryAllowed(ctx, repo); err != nil {
 		return formats.PackageRow{}, false, err
 	}
@@ -563,6 +564,7 @@ func (s packageStore) Package(ctx context.Context, repo formats.RepoRef, name st
 }
 
 func (s packageStore) Versions(ctx context.Context, repo formats.RepoRef, name string) ([]formats.VersionRow, formats.RevSeq, error) {
+	s.h.countPackageRead()
 	if err := formats.RepositoryAllowed(ctx, repo); err != nil {
 		return nil, 0, err
 	}
@@ -577,6 +579,7 @@ func (s packageStore) Versions(ctx context.Context, repo formats.RepoRef, name s
 }
 
 func (s packageStore) RevSeqs(ctx context.Context, repos []formats.RepoRef, name string) (map[int64]formats.RevSeq, error) {
+	s.h.countPackageRead()
 	for _, r := range repos {
 		if err := formats.RepositoryAllowed(ctx, r); err != nil {
 			return nil, err
@@ -594,6 +597,21 @@ func (s packageStore) RevSeqs(ctx context.Context, repos []formats.RepoRef, name
 		}
 	}
 	return out, nil
+}
+
+// countPackageRead records a read of the package store.
+func (h *Host) countPackageRead() {
+	h.mu.Lock()
+	h.packageReads++
+	h.mu.Unlock()
+}
+
+// PackageReads returns how often the format read the package store (Package, Versions, RevSeqs): what a format's test counts where a
+// read must cost a constant number of statements.
+func (h *Host) PackageReads() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.packageReads
 }
 
 // RevSeq returns packages.rev_seq of a package of the addressed repository, 0 when

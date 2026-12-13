@@ -244,6 +244,30 @@ func (s *Store) GroupJARs(ctx context.Context, repoID int64, groupID string) ([]
 	return out, err
 }
 
+// GroupPluginFacts implements the port.
+func (s *Store) GroupPluginFacts(ctx context.Context, repoID int64, groupID string, versions map[string]string) (map[string][]byte, error) {
+	if len(versions) == 0 {
+		return nil, nil
+	}
+	arg := q.MavenGroupPluginFactsParams{RepoID: repoID, GroupID: groupID}
+	for a, v := range versions {
+		arg.ArtifactIds, arg.Versions = append(arg.ArtifactIds, a), append(arg.Versions, v)
+	}
+	var out map[string][]byte
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.MavenGroupPluginFacts(ctx, arg)
+		if err != nil {
+			return err
+		}
+		out = make(map[string][]byte, len(rs))
+		for _, r := range rs {
+			out[r.ArtifactID] = []byte(r.Attributes)
+		}
+		return nil
+	})
+	return out, err
+}
+
 // MarkRemoved implements the port.
 func (s *Store) MarkRemoved(ctx context.Context, tx meta.Tx, repoID int64, path string) (rows.File, bool, error) {
 	var out rows.File
