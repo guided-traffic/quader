@@ -136,8 +136,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      remote speaks the module proxy protocol to its upstream (lists, `@latest` and `.info` fresh 600 s, `.mod` and `.zip` once, a fill
      stored as sent or not at all; Q-GO-27, Q-GO-28), with a counting stub `test/gostub`; its measurement of 39 popular module zips found
      one refused by the reader's ratio bound (klauspost/compress, a test file at 121.9:1), so Q-GO-24 is revised to option (b): the
-     `h1:` pass is R-ARCH-028's streaming pass with the format's own declared bounds. GO-5 (the checksum database) **in work** since
-     2026-12-13; the others as slots free, in the plan's order.
+     `h1:` pass is R-ARCH-028's streaming pass with the format's own declared bounds. GO-5 (the checksum database) and GO-6 (the preset,
+     the probe and the catalogue) **in work** since 2026-12-13; the others as slots free, in the plan's order.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
@@ -148,8 +148,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      the resolver itself, the golden documents read and written back byte-identical by Maven 3.10.3. MVN-2 landed on 2026-12-13: a local Maven
      repository takes one `PUT` per file as Maven and Gradle deploy, keeps a release file once, checks a POM against its path and serves
      each file with its checksum files; a checksum file on the format's route is taken by the format host (ADR-470, Q-MVN-29; tables
-     `maven_files` and `maven_builds`, migration 00256). MVN-3 (the local's reads: the metadata documents, removal, signatures)
-     **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     `maven_files` and `maven_builds`, migration 00256). MVN-3 landed on 2026-12-13: the three metadata
+     documents are computed at each read from the files the caller may read (strong `ETag`, `304`, their checksum files, byte for byte
+     MVN-1's golden files), a base-version name reads the newest build, a removed file keeps its tombstone and comes back by restore, and
+     `.asc` is a publisher's OpenPGP signature (Q-MVN-30, H-3442, H-3443). MVN-4 (the remote) waits until no GO package that edits the
+     shared registration files runs beside it. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
