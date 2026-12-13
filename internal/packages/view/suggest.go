@@ -228,8 +228,7 @@ func suggestStatements(ctx context.Context, qs *q.Queries, sq SuggestQuery, repo
 
 // markDeprecated marks the suggestions whose package's latest version in the repository they are placed in is deprecated (R-API-085):
 // the candidates of the latest version by the stored sort key (PackageViewLatest) for the suggestions placed in a repository the caller
-// reads whole, the latest of them by latestOf, and the formats' summaries of those versions. It reads nothing for an answer without such
-// a suggestion.
+// reads whole, and markLatestDeprecated over them. It reads nothing for an answer without such a suggestion.
 func (s *Service) markDeprecated(ctx context.Context, topo Topology, out []Suggestion, whole map[int64]bool, withheld []int64) error {
 	var pkgs []string
 	var repos []int64
@@ -251,30 +250,48 @@ func (s *Service) markDeprecated(ctx context.Context, topo Topology, out []Sugge
 	}); err != nil {
 		return err
 	}
+	sc := Scope{topo: topo, whole: repos}
+	return markLatestDeprecated(ctx, s.adapters, topo, out, rows, func(ctx context.Context, pkgIDs []int64, versions []string) ([]q.PackageViewVersionsRow, error) {
+		return s.versionRows(ctx, sc, pkgIDs, versions, false, withheld)
+	})
+}
+
+// markLatestDeprecated marks each suggestion by its package's latest version among the candidates rows: the latest by latestOf, or the
+// version its format names (namedLatest), as the list and the package's page choose it, and the formats' summaries of those versions.
+func markLatestDeprecated(ctx context.Context, adapters Adapters, topo Topology, out []Suggestion, rows []q.PackageViewLatestRow, read rowsReader) error {
 	byPkg := map[string][]q.PackageViewVersionsRow{}
+	pkgOf := map[int64]int64{}
 	for _, r := range rows {
 		k := r.Format + "\x1f" + r.Name + "\x1f" + topo.Name(r.RepoID).String()
 		byPkg[k] = append(byPkg[k], q.PackageViewVersionsRow{
 			VersionID: r.VersionID, Format: r.Format, Name: r.Name, Version: r.Version, CreatedAt: r.CreatedAt, RepoID: r.RepoID,
 		})
+		pkgOf[r.VersionID] = r.PackageID
+	}
+	var picks []latestPick
+	var picked []int
+	for i, sg := range out {
+		a, ok := adapters.For(sg.Format)
+		if !ok {
+			continue
+		}
+		if l, ok := latestOf(a, byPkg[sg.Format+"\x1f"+sg.Key+"\x1f"+sg.Repo.String()]); ok {
+			picks, picked = append(picks, latestPick{pkgID: pkgOf[l.VersionID], row: l}), append(picked, i)
+		}
+	}
+	if err := namedLatest(ctx, adapters, topo, picks, read); err != nil {
+		return err
 	}
 	latest := make([]int64, len(out))
 	byFormat := map[string][]Version{}
-	for i, sg := range out {
-		a, ok := s.adapters.For(sg.Format)
-		if !ok {
-			continue
-		}
-		l, ok := latestOf(a, byPkg[sg.Format+"\x1f"+sg.Key+"\x1f"+sg.Repo.String()])
-		if !ok {
-			continue
-		}
+	for j, i := range picked {
+		l := picks[j].row
 		latest[i] = l.VersionID
-		byFormat[sg.Format] = append(byFormat[sg.Format], Version{ID: l.VersionID, Format: l.Format, Repo: sg.Repo.String(), Package: l.Name, Version: l.Version})
+		byFormat[l.Format] = append(byFormat[l.Format], Version{ID: l.VersionID, Format: l.Format, Repo: out[i].Repo.String(), Package: l.Name, Version: l.Version})
 	}
 	deprecated := map[int64]bool{}
 	for format, vs := range byFormat {
-		a, _ := s.adapters.For(format)
+		a, _ := adapters.For(format)
 		got, err := a.Describe(ctx, vs, FieldSummary, func(string) bool { return true })
 		if err != nil {
 			return err

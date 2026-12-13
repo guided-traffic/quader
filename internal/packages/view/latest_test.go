@@ -3,6 +3,7 @@ package view
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -126,5 +127,90 @@ func TestR_API_029_AFormatThatNamesItsLatestVersionIsAskedAndEveryOtherKeepsTheO
 	only := []latestPick{pick(8, 18, "npm", "left-pad", "1.2.0"), pick(4, 14, "huggingface", "acme/current", "zzz")}
 	if err := namedLatest(context.Background(), adapters, topo, only, read); err != nil || reads != 0 || only[0].row.Version != "1.2.0" {
 		t.Errorf("a page without a named version: %v, %d reads, %q", err, reads, only[0].row.Version)
+	}
+}
+
+// deprecations is a summary that marks the versions it holds deprecated.
+type deprecations map[string]bool
+
+func (d deprecations) describe(vs []Version) map[int64]Data {
+	out := map[int64]Data{}
+	for _, v := range vs {
+		if d[v.Version] {
+			out[v.ID] = Data{Deprecation: &Deprecation{Message: "use another"}}
+		}
+	}
+	return out
+}
+
+// deprecatingAdapter is a format without the hook whose summary marks deprecations; namingDeprecatingAdapter one with it.
+type deprecatingAdapter struct {
+	fakeAdapter
+	deprecated deprecations
+}
+
+func (d deprecatingAdapter) Describe(_ context.Context, vs []Version, _ Fields, _ func(string) bool) (map[int64]Data, error) {
+	return d.deprecated.describe(vs), nil
+}
+
+type namingDeprecatingAdapter struct {
+	namingAdapter
+	deprecated deprecations
+}
+
+func (d namingDeprecatingAdapter) Describe(_ context.Context, vs []Version, _ Fields, _ func(string) bool) (map[int64]Data, error) {
+	return d.deprecated.describe(vs), nil
+}
+
+// TestR_API_085_ASuggestionIsMarkedByTheLatestVersionItsFormatNames: a package suggestion is marked deprecated by the latest version the
+// list and the package's page show, which a format with the hook names itself (namedLatest, ADR-370): a named version that is deprecated
+// marks the suggestion although the order's latest is not, and an order's latest that is deprecated marks nothing when the format names a
+// version that is not; a format without the hook keeps the order's latest. Unit tier, in memory, microseconds.
+func TestR_API_085_ASuggestionIsMarkedByTheLatestVersionItsFormatNames(t *testing.T) {
+	remote := repository.Repository{ID: "3", Name: qr("hf-remote"), Class: repository.Remote, Format: "huggingface"}
+	topo := NewTopology([]repository.Repository{remote})
+	repo := topo.ID(remote.Name)
+	asked := 0
+	adapters := adapterSet{
+		"npm": deprecatingAdapter{deprecated: map[string]bool{"1.2.0": true}},
+		"huggingface": namingDeprecatingAdapter{
+			namingAdapter: namingAdapter{asked: &asked, named: map[string][]string{"acme/named-deprecated": {"main-a"}, "acme/order-deprecated": {"main-b"}}},
+			deprecated:    map[string]bool{"main-a": true, "zzz-b": true},
+		},
+	}
+	// The candidates PackageViewLatest reads: the order's latest of each package row.
+	rows := []q.PackageViewLatestRow{
+		{PackageID: 11, Format: "huggingface", Name: "acme/named-deprecated", RepoID: repo, VersionID: 1, Version: "zzz-a"},
+		{PackageID: 12, Format: "huggingface", Name: "acme/order-deprecated", RepoID: repo, VersionID: 2, Version: "zzz-b"},
+		{PackageID: 13, Format: "npm", Name: "left-pad", RepoID: repo, VersionID: 3, Version: "1.2.0"},
+	}
+	named := map[string]int64{"main-a": 101, "main-b": 102}
+	read := func(_ context.Context, pkgIDs []int64, versions []string) ([]q.PackageViewVersionsRow, error) {
+		var out []q.PackageViewVersionsRow
+		for _, r := range rows {
+			for _, v := range versions {
+				if id, ok := named[v]; ok && slices.Contains(pkgIDs, r.PackageID) && strings.HasSuffix(v, r.Version[len(r.Version)-1:]) {
+					out = append(out, q.PackageViewVersionsRow{VersionID: id, Format: r.Format, Name: r.Name, Version: v, RepoID: repo})
+				}
+			}
+		}
+		return out, nil
+	}
+	out := []Suggestion{
+		{Format: "huggingface", Key: "acme/named-deprecated", Repo: remote.Name},
+		{Format: "huggingface", Key: "acme/order-deprecated", Repo: remote.Name},
+		{Format: "npm", Key: "left-pad", Repo: remote.Name},
+	}
+	if err := markLatestDeprecated(context.Background(), adapters, topo, out, rows, read); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"acme/named-deprecated": true, "acme/order-deprecated": false, "left-pad": true}
+	for _, sg := range out {
+		if sg.Deprecated != want[sg.Key] {
+			t.Errorf("%s: deprecated %v, want %v", sg.Key, sg.Deprecated, want[sg.Key])
+		}
+	}
+	if asked != 1 {
+		t.Errorf("the format was asked %d times, want once for the answer", asked)
 	}
 }

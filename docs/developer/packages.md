@@ -275,7 +275,8 @@ document, `ReadScope.MayRead(repo, name, "")`, and the repository's patterns, `T
 repositories is one `Suggestion`, in the first readable repository by qualified name; its rank is computed on the name
 (`suggestionRank`), and the API builds the query (`SuggestQuery`: the text, the bounds, the tsquery) from
 [search_match.go](../../internal/api/v1/search_match.go). `markDeprecated` then marks the shown suggestions placed in a repository read whole
-whose latest version is deprecated: one `PackageViewLatest` for them and one summary read per format (R-API-085, Q-API-443).
+whose latest version is deprecated, the latest as the list chooses it (`latestOf`, then `namedLatest`): one `PackageViewLatest` for them,
+one `PackageViewVersions` when a format names another version, and one summary read per format (R-API-085, Q-API-443).
 
 **Deprecation** (R-API-085). The summary of a version (`Data.Deprecation`, `Data.Unlisted`) carries it, so the list's rows (their latest
 version's), every page of the version list (`fillFromMetadata` reads the summary always and the details only for `include=digest|state`)
