@@ -127,6 +127,23 @@ func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 	if a := e.publishProviderAt("0.3.0", docsArchive(t, false)); a.Status != http.StatusCreated {
 		t.Fatalf("the publish with documentation: %d %s", a.Status, a.Body)
 	}
+	// The pages' Markdown counts into the repository's usage beside the files' bytes, so the quota measures it (R-STOR-049): the gross
+	// figure, the folded row and the deltas, is the stored files' sizes and the pages' bodies, after every write of a set.
+	usage := func(when string) {
+		t.Helper()
+		gross := e.st.Number(`SELECT COALESCE((SELECT logical_bytes FROM repository_usage WHERE repo_id = $1), 0)
+			+ COALESCE((SELECT sum(logical_bytes) FROM storage_usage_deltas WHERE repo_id = $1), 0)`, id)
+		want := e.st.Number(`SELECT COALESCE((SELECT sum(size) FROM items WHERE repo_id = $1 AND kind = 'file' AND trashed_at IS NULL), 0)
+			+ COALESCE((SELECT sum(octet_length(body)) FROM tf_doc_pages WHERE repo_id = $1), 0)`, id)
+		pages := e.st.Number(`SELECT COALESCE(sum(octet_length(body)), 0) FROM tf_doc_pages WHERE repo_id = $1`, id)
+		if gross != want {
+			t.Errorf("%s: the repository's usage is %d bytes, its files and its pages' %d bytes (%d of pages)", when, gross, want, pages)
+		}
+	}
+	usage("after the publish with documentation")
+	if n := e.st.Number(`SELECT COALESCE(sum(octet_length(body)), 0) FROM tf_doc_pages WHERE repo_id = $1`, id); n == 0 {
+		t.Fatal("the publish stored no page")
+	}
 
 	type entry struct{ Slug, Title, Name string }
 	type index struct {
@@ -191,6 +208,7 @@ func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 
 	// The reindex rebuilds a lost set from the stored archive.
 	e.st.Exec(`DELETE FROM tf_doc_sets WHERE repo_id = $1`, id)
+	usage("after the set's removal")
 	if a := e.st.Do(e.r, http.MethodPost, mgmt+"/reindex", e.tokAdmin, nil); a.Status != http.StatusAccepted {
 		t.Fatalf("reindex: %d %s", a.Status, a.Body)
 	}
@@ -200,6 +218,7 @@ func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 	if idx := readIndex(); idx.Pages != 3 || idx.Source != "publish" {
 		t.Errorf("the index after the reindex %+v", idx)
 	}
+	usage("after the reindex")
 
 	// A delete removes the set with the version.
 	if a := e.st.Do(e.r, http.MethodDelete, mgmt+"/items?path="+url.QueryEscape("providers/"+providerName+"/0.3.0/"+providerRel+"linux_amd64.zip"), e.tokAdmin, nil); a.Status != http.StatusNoContent {
@@ -208,6 +227,7 @@ func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 	if n := e.st.Number(`SELECT (SELECT count(*) FROM tf_doc_sets WHERE repo_id = $1) + (SELECT count(*) FROM tf_doc_pages WHERE repo_id = $1)`, id); n != 0 {
 		t.Errorf("%d rows of the documentation after the delete", n)
 	}
+	usage("after the delete")
 	if a := e.st.Do(api, http.MethodGet, pkg+"0.3.0/provider-docs", e.tokAdmin, nil); a.Status != http.StatusNotFound {
 		t.Errorf("the index of a deleted version: %d", a.Status)
 	}

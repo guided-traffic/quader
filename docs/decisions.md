@@ -4616,7 +4616,8 @@ the management API read the index and a page; both, and the version details' `pr
 
 **Consequences.** The screens, the API and a virtual repository's member resolution are the same for both sources, so R-TF-024 adds a
 writer and no reader. The set is written in the version's transaction and removed by the cascade of its row; a reindex rebuilds a
-publish's set from the stored archive. The pages are database rows that no quota counts (H-3084 of the security page).
+publish's set from the stored archive. The pages are database rows; their Markdown counts into the repository's usage beside the
+files (storage.md R-STOR-049).
 
 **Alternatives considered.** Serving pages out of the stored archive: no archive exists for a remote, and every read would unpack it.
 One JSON document per version: a page read would load the whole set, tens of MB for the largest provider. The version's read permission

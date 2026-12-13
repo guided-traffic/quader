@@ -436,7 +436,8 @@ Reference rules (normative for every page that adds a reference to a blob):
 
 Usage counters (`repository_usage` per repository, `storage_usage_totals` for the physical
 totals) are maintained by statement-level triggers on `items` and `blobs` that append to
-`storage_usage_deltas`. Writers never update a shared counter row, so concurrent uploads to one
+`storage_usage_deltas`; the triggers on `tf_doc_pages` (migration 00259) add a Terraform provider's
+documentation pages to the logical bytes the same way ([terraform.md](formats/terraform.md) R-TF-023). Writers never update a shared counter row, so concurrent uploads to one
 repository from any number of `web` replicas do not contend on it (Q-STOR-12). The physical
 totals count `live` blob rows: a row inserted as `live` adds to them, and a row leaving `live`
 (R-STOR-024 step 3) subtracts; a row that the orphan sweep inserts as `deleting` (R-STOR-026)
@@ -480,7 +481,7 @@ never counts.
   `storage_usage_deltas_repo` (migration 00203, measured in Q-REPO-159); the readers of every
   repository's deltas (the storage summary, the upstream list) sum the whole table.
 - **Recount.** `storage_usage_recount()` recomputes `repository_usage` and `storage_usage_totals`
-  from `items` and `blobs` and empties `storage_usage_deltas`, in one transaction. It runs only
+  from `items`, `tf_doc_pages` and `blobs` and empties `storage_usage_deltas`, in one transaction. It runs only
   where no writer runs: as a fix-up of a backup restore (R-STOR-047), because a backup exports
   only referenced blob rows and the physical totals would otherwise still count rows the restore
   never loads.
@@ -3683,7 +3684,8 @@ figure of the installation.
 
 - **The figure.** `logicalBytes` is the sum, over the repositories of the project, of their `repository_usage.logical_bytes`
   (R-STOR-003) and the deltas the fold has not taken yet: the sizes of the untrashed files, each in full, whether the same content
-  is also referenced by another repository of the project or by a repository of another project (INV-4). It is read with one
+  is also referenced by another repository of the project or by a repository of another project (INV-4), and the bytes of the
+  Markdown of a Terraform provider's documentation pages, which are rows, not files ([terraform.md](formats/terraform.md) R-TF-023). It is read with one
   primary-key read and one index probe per repository; no item is scanned, and no counter of its own is kept per project
   (Q-STOR-158, Q-STOR-576). It is the number a quota is measured against (R-STOR-029). A repository that is being deleted counts until its row is
   gone (R-REPO-013).

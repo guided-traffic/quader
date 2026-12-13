@@ -1144,6 +1144,8 @@ flowchart LR
 - **The stored set** ([Q-TF-78](#q-tf-78--the-set-is-a-head-row-and-a-row-per-page-whatever-its-source)) is `tf_doc_sets` (`source`
   `publish` or `registry`, the counts, `built_at`) and `tf_doc_pages`, written in the publish's transaction, keyed by the version and
   removed with its row; delete, restore and reindex carry it (R-TF-011). Nothing in it depends on the source: R-TF-024 writes the same.
+  A page's Markdown counts into the repository's usage and so against the storage quota (storage.md R-STOR-049), written and removed
+  with the rows by triggers as a file's size is; a version in the trash keeps its set for a restore, so its pages count until the purge.
 - **A re-publish** of the same zips is the same version only with the same archive, or again without one
   ([Q-TF-80](#q-tf-80--a-re-publish-is-the-same-version-only-with-the-same-documentation)).
 - **The operations** of the screens, both `x-quader-part: wiki`

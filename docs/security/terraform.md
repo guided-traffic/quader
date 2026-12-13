@@ -101,7 +101,8 @@ preamble and part rules, then read once by the documentation reader, never extra
 
 A refusal publishes nothing: the check runs before the commit, and the rows are written in the commit's transaction. The front matter is
 read by a small parser of its own (keys `page_title`, `subcategory`, `description`, one line each, bounded); no YAML library sees the
-bytes. A page's Markdown is cut at 500 KB and stored as text.
+bytes. A page's Markdown is cut at 500 KB and stored as text, and its bytes count into the repository's usage beside the files', so the
+storage quota measures what the archive expands to, not only the compressed archive (R-STOR-049).
 
 **What a reader gets.** A page is rendered by the README renderer of R-UI-008, which sanitizes the HTML and turns an external image into
 a link; nothing of the archive is served as a file (the archive lies below `publisher/`, which no route matches). The pages are wiki
@@ -374,13 +375,6 @@ Live with R-TF-023 (TF-PDOC), real for a repository whose signature gate is `onl
 `SHA256SUMS` signature, but the documentation's archive is no artifact of the gate (`GateNone`) and the publisher's `SHA256SUMS` does not
 name it. Whoever holds `deploy` and publishes a version whose zips an anchor signed can put any text beside them, links included. The
 re-publish rule (Q-TF-80) keeps it from changing afterwards.
-
-### H-3084 · The pages of a provider's documentation are not counted against the repository's quota
-
-Live with R-TF-023 (TF-PDOC). The quota counts the stored files' bytes, which is the compressed archive; the pages it expands to are
-rows of the database, up to 64 MiB of Markdown per version at a compression ratio of up to 100. Real for a holder of `deploy` who
-publishes many versions with large documentation: the database grows past what the quota admits. Bounded by the reader's limits per
-version and by `deploy`.
 
 ### H-2963 · Remote module locations outside GitHub bypass Quader
 
