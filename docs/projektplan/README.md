@@ -15,6 +15,7 @@ directory or a local memory ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)
 
 | File | What it is | Kept how |
 |---|---|---|
+| [promt.md](promt.md) | The file a new session is pointed at: the task in short and where to start | Holds only references, so it changes only when a file it names moves |
 | [rules.md](rules.md) | Every rule that governs the work, with the owner's words and dates | A new rule or a changed one in the same step he gives it |
 | [open.md](open.md) | Open work, findings, what waits for the owner, the list for later, what is not verified | Every landing, finding and decision in the same step; closed items are deleted |
 | [decisions.md](decisions.md) | The owner's words that decide plan or process and have no spec decision block | An entry moves to the spec once a decision block holds it |

@@ -258,6 +258,9 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   the agent decides alone for the product, and by morning everything is landed (code, docs, plan). What only he can close is named.
   A timer checks every 30 minutes that the work goes on, by looking itself, not through a watcher (2026-11-19: "Ich möchte auf
   keinen Fall morgen aufwachen und du hast vergessen nach dem subagent weiter zu machen."); it ends when nothing is open.
+  Its prompt: "Night-mode check (rules.md §7): look yourself whether the work goes on. List the running builders/planners and
+  background watchers of this session; for every agent that has reported, land or refill its slot from the decided queue (open.md
+  §1); check CI of the last push per job; keep docs/projektplan current. If nothing is open any more, delete this cron job."
 - **The plan is current at every step** (the owner, 2026-12-09: "Bitte halte stehts die Dateien unter docs/projektplan auf dem
   aktuellen Stand. Insbesondere nach dem abarbeiten einer Aufgabe sind die Referenzen auf diese Aufgabe auch im Projektplan und ggf.
   der Doku nachzuziehen"): the landing that finishes a task carries, in the same push, every reference to it brought up to date: its
@@ -272,8 +275,8 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   readiness plan's steps were worked off in their order and its gate held on 2026-12-10, checked item by item (the plan is in git
   history). The next formats of [FULL.md](FULL.md) are planned and built in its order, each a phase of its own (its spec page
   written from [its catalog page](../features/formats/README.md), FULL.md 🟡 at start and 🟢 with evidence).
-- **The plan is kept current, always** (the owner, 2026-11-20: "halte bitte immer die docs/projektplan/promt.md auf Stand", the
-  file now [open.md](open.md)): every decision of his, every landing, every start and end of a builder's work and every finding
+- **The plan is kept current, always** (the owner, 2026-11-20: "halte bitte immer die docs/projektplan/promt.md auf Stand", that
+  file's open work now in [open.md](open.md); [promt.md](promt.md) is again the start of a session, references only): every decision of his, every landing, every start and end of a builder's work and every finding
   goes into [open.md](open.md) in the same step, and what no longer holds is taken out in that step; closed items are deleted, not
   collected ("Abgeschlossenes kann gelöscht werden", 2026-12-08). Anything untested or to refactor is one line there too; listing
   starts nothing.
