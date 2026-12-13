@@ -13977,10 +13977,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-22 questions on [spec/formats/go.md](spec/formats/go.md).
+24 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 22 questions</summary>
+<summary>Q-GO: 24 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14006,6 +14006,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-20](spec/formats/go.md#q-go-20--exposure-by-module-path-version-and-a-range-of-gos-comparisons) | Exposure by module path, version and a range of Go's comparisons | Decided by the development agent on 2026-12-13 | (a) `ExposureAdapter` with packages, versions and a range of comparisons joined by spaces, OCI's grammar with Go's versions | — |
 | [Q-GO-21](spec/formats/go.md#q-go-21--no-deprecation-or-yank-of-quaders-own-gos-are-shown) | No deprecation or yank of Quader's own; Go's are shown | Decided by the development agent on 2026-12-13 | (a) No `Deprecator`, no `Yanker`; `retract` and `// Deprecated:` of the newest `go.mod` shown | — |
 | [Q-GO-22](spec/formats/go.md#q-go-22--one-e2e-set-of-two-cases-on-the-runners-go-command) | One e2e set of two cases on the runner's go command | Decided by the development agent on 2026-12-13 | (a) The set `go`: one case through a virtual over a local and a remote with the relay, one of the anonymous `401`; the go command of the runner | — |
+| [Q-GO-23](spec/formats/go.md#q-go-23--a-published-zip-is-stored-as-the-go-commands-zip-of-its-files-without-folder-entries) | A published zip is stored as the go command's zip of its files, without folder entries | Decided by the development agent on 2026-12-13 while building GO-1 | (a) The zip is written anew, files only, when it holds a folder entry or a file left out; its `h1:` is that of the kept files | — |
+| [Q-GO-24](spec/formats/go.md#q-go-24--a-module-zip-is-read-within-the-bounds-of-every-untrusted-archive) | A module zip is read within the bounds of every untrusted archive | Decided by the development agent on 2026-12-13 while building GO-1 | (a) The reader's bounds as they stand: at most 10,000 entries, folders counted; a file past the ratio refused before it inflates | — |
 
 </details>
 

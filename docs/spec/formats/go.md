@@ -143,7 +143,9 @@ Acceptance criteria:
 ### R-GO-003 · Module paths
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Not built** (package GO-1).
+Status: **Partly built**: the rules are built (GO-1): `Check`, `Escape`, `Unescape`, `EscapeVersion`, `UnescapeVersion`, `SplitMajor`,
+`Fold`, `Confused` and `MatchPrefix` of [modpath/modpath.go](../../../internal/formats/go/modpath/modpath.go); unit `TestR_GO_003_*`. The
+path as the identity of patterns, claims and screens, the storage path and the `409` of a local repository are not (package GO-2).
 
 - A module path is what `module.CheckPath` of golang.org/x/mod accepts: a valid import path whose first element is a host name in lower
   case with a dot, a major version suffix `/vN` (N ≥ 2) or gopkg.in's `.vN`, no element that begins with a dot; at most 512 bytes.
@@ -162,7 +164,9 @@ Acceptance criteria:
 ### R-GO-004 · Versions
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Not built** (package GO-1).
+Status: **Partly built**: the rules are built (GO-1): `Check`, `Canonical`, `CheckIncompatible`, `IsPseudo`, `IsPrerelease`, `Compare`,
+`Sort` and `SortKey` of [version/version.go](../../../internal/formats/go/version/version.go); unit `TestR_GO_004_*`. The `404` of a read,
+the `400` of an upload and a pseudo-version left out of a list are not (package GO-2), nor the non-canonical query of a remote (GO-4).
 
 - **Canonical only.** A version is a canonical semantic version with a leading `v` ([V-doc] `module.CanonicalVersion`, `semver`): `v1.2`,
   `1.2.3` and `v1.2.3+build` are not versions of a module and answer `404` on a read and `400` on an upload. At most 128 bytes.
@@ -184,7 +188,11 @@ Acceptance criteria:
 ### R-GO-005 · A module zip and what is read of it
 Priority: **P1** · Covers: PKG-GO-002, PKG-GO-006
 
-Status: **Not built** (packages GO-1, GO-2).
+Status: **Partly built**: the read is built (GO-1): `Read`, `WriteZip`, `Rewritten` and `LeftOut` of
+[modzip/modzip.go](../../../internal/formats/go/modzip/modzip.go), the zip written anew without folder entries (Q-GO-23) within the
+reader's bounds (Q-GO-24); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
+unit `TestR_GO_005_*`, each zip also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`. The `400`,
+the answer that names what was left out and what is kept (items, properties, the version's facts) are not (package GO-2).
 
 - **The zip** is read through `internal/formats/untrusted`'s zip reader with x/mod's rules of a module zip (Q-GO-3): every name below
   `<module>@<version>/` of the module and version the request names, a valid file path ([V-doc] `module.CheckFilePath`), no two equal
@@ -989,6 +997,48 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 | (c) A client image of several Go versions | Old clients tested | An image to build and load for a protocol that has not changed since 1.13 |
 
 **Choice:** (a). **Applied in the spec:** R-GO-023.
+
+### Q-GO-23 · A published zip is stored as the go command's zip of its files, without folder entries
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-1 — selected from the options below; it stands until the
+owner objects.
+
+Context: `git archive --format=zip --prefix=…` writes an entry for the prefix and for every folder before its files [V, run on
+2026-12-13]; `dirhash.HashZip`, by which the go command hashes a zip it downloads, hashes every entry, a folder's included, and the zip
+the go command writes of a tree holds files only [V-doc] x/mod `sumdb/dirhash`, `zip.Create`. Q-GO-4 writes a zip anew only when a file
+is left out.
+
+```mermaid
+flowchart LR
+  A["git archive zip<br/>prefix/, a/, a/b.go, go.mod"] --> R["modzip.Read: the rules,<br/>the files kept"]
+  R --> H["h1: over a/b.go, go.mod"]
+  R --> W["WriteZip: files only"]
+  W --> S["stored zip; dirhash.HashZip = the same h1:"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The zip is written anew, files only, when it holds a folder entry or a file left out; its `h1:` is that of the kept files (chosen) | The `h1:` Quader records is the one `go mod download` computes of the same tag and the one every client computes of the zip it gets; one tree zipped with or without folders is one version (R-GO-007) | Almost every publish from `git archive` is stored in other bytes than it came |
+| (b) Folder entries kept, the `h1:` over every entry | The stored bytes are the uploaded bytes when nothing is left out | One tree has two `h1:` hashes; a version published from `git archive` disagrees with the go command's zip of the tag, and a pipeline that changes its zip tool meets R-GO-007's `409` |
+| (c) Every zip written anew | One path | The go command's own zip and every fill deflated again for nothing; a fill must keep the upstream's bytes for the checksum database (R-GO-012) |
+
+**Choice:** (a). **Applied in the spec:** R-GO-005 (the rewrite of Q-GO-4 extends to a folder's entry).
+
+### Q-GO-24 · A module zip is read within the bounds of every untrusted archive
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-1 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-GO-005 bounds a zip at 10,000 files as Quader's bound of R-ARCH-028. The bounded reader of `internal/formats/untrusted` counts
+entries, a folder's entry included, and refuses a file that inflates by more than 100:1 plus 128 KiB; a format may lower its limits and
+never raise them (`Limits.Tighten`) [V]. The go command has neither bound [V-doc] x/mod `zip`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reader's bounds as they stand: at most 10,000 entries, folders counted; a file past the ratio refused before it inflates (chosen) | One set of bounds for every archive Quader reads; a zip bomb is refused by its declaration | A `git archive` zip of close to 10,000 files and their folders is refused where the go command's zip of the tree would pass; a module with a file that deflates past 100:1 (long runs of one byte) is refused at a publish and at a remote's fill |
+| (b) Bounds of the format's own (`NewZipDeclared`): 10,000 files, a higher ratio | No module the go command takes is refused but by size | Raises a bound of R-ARCH-028, which no format decides for itself |
+
+**Choice:** (a). **Applied in the spec:** R-GO-005.
 
 ## What this does not cover
 

@@ -1,0 +1,448 @@
+package modzip
+
+import (
+	"archive/zip"
+	"bytes"
+	"compress/flate"
+	"context"
+	"encoding/binary"
+	"errors"
+	"hash/crc32"
+	"io"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"golang.org/x/mod/module"
+	"golang.org/x/mod/sumdb/dirhash"
+	modzip "golang.org/x/mod/zip"
+
+	"github.com/guided-traffic/quader/internal/formats/go/gomodfile"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// The module of the tests and the tree a version of it is zipped from, a few hundred bytes.
+const (
+	testPath    = "example.com/lib"
+	testVersion = "v1.4.0"
+	testPrefix  = testPath + "@" + testVersion + "/"
+)
+
+type tree map[string]string
+
+func baseTree(goLine string) tree {
+	return tree{
+		"go.mod":        "module example.com/lib\n\ngo " + goLine + "\n",
+		"lib.go":        "package lib\n\nfunc Answer() int { return 42 }\n",
+		"internal/x.go": "package internal\n",
+		"README.md":     "# lib\n\nThe answer.\n",
+		"LICENSE":       "Permission is granted.\n",
+	}
+}
+
+// gitArchive is the zip `git archive --format=zip --prefix=<module>@<version>/` writes of a tree: an entry for the prefix and for every
+// folder before its files, the commit as the archive's comment.
+func gitArchive(t *testing.T, modPath, v string, files tree) []byte {
+	t.Helper()
+	prefix := modPath + "@" + v + "/"
+	folders := map[string]bool{"": true}
+	for name := range files {
+		for d := path.Dir(name); d != "."; d = path.Dir(d) {
+			folders[d+"/"] = true
+		}
+	}
+	var names []string
+	for d := range folders {
+		names = append(names, d)
+	}
+	names = append(names, slices.Collect(maps.Keys(files))...)
+	slices.Sort(names)
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, n := range names {
+		if strings.HasSuffix(n, "/") || n == "" {
+			if _, err := zw.CreateHeader(&zip.FileHeader{Name: prefix + n, Method: zip.Store}); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		w, err := zw.Create(prefix + n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(w, files[n]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.SetComment("6fe3fd25390e056918b59500a41eea4c876bc672"); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// goZip is the zip the go command writes of the same tree: golang.org/x/mod/zip.CreateFromDir over the tree written to a folder.
+func goZip(t *testing.T, modPath, v string, files tree) ([]byte, error) {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	err := modzip.CreateFromDir(&buf, module.Version{Path: modPath, Version: v}, dir)
+	return buf.Bytes(), err
+}
+
+// onDisk writes a zip to a file of the test, for the functions of golang.org/x/mod that read a zip by its name.
+func onDisk(t *testing.T, data []byte) string {
+	t.Helper()
+	f := filepath.Join(t.TempDir(), "m.zip")
+	if err := os.WriteFile(f, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func hashZip(t *testing.T, data []byte) string {
+	t.Helper()
+	h, err := dirhash.HashZip(onDisk(t, data), dirhash.Hash1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func checkZip(t *testing.T, data []byte, modPath, v string) error {
+	t.Helper()
+	_, err := modzip.CheckZip(module.Version{Path: modPath, Version: v}, onDisk(t, data))
+	return err
+}
+
+func read(data []byte, modPath, v string) (*Module, error) {
+	return Read(context.Background(), bytes.NewReader(data), int64(len(data)), modPath, v, untrusted.Limits{})
+}
+
+// names lists the names of a zip's entries below prefix.
+func names(t *testing.T, data []byte, prefix string) []string {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, f := range zr.File {
+		out = append(out, strings.TrimPrefix(f.Name, prefix))
+	}
+	slices.Sort(out)
+	return out
+}
+
+func fileNames(m *Module) []string {
+	var out []string
+	for _, f := range m.Files {
+		out = append(out, f.Name)
+	}
+	return out
+}
+
+func rewrite(t *testing.T, m *Module) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := m.WriteZip(&buf); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// TestR_GO_005_AZipIsReadAsTheGoCommandZipsTheSameTree: the zip `git archive` writes of a tree is read to the files, the h1: hash and
+// the zip the go command writes of it (zip.CreateFromDir, dirhash.HashZip); the go command's own zip is read as it is, its hash
+// dirhash.HashZip's of the same file.
+func TestR_GO_005_AZipIsReadAsTheGoCommandZipsTheSameTree(t *testing.T) {
+	if MaxZipBytes != modzip.MaxZipFile || MaxGoModBytes != modzip.MaxGoMod || MaxLicenseBytes != modzip.MaxLICENSE {
+		t.Fatal("the bounds differ from golang.org/x/mod/zip's")
+	}
+	files := baseTree("1.24")
+	ref, err := goZip(t, testPath, testVersion, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := hashZip(t, ref)
+
+	archived := gitArchive(t, testPath, testVersion, files)
+	m, err := read(archived, testPath, testVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fileNames(m); !slices.Equal(got, names(t, ref, testPrefix)) {
+		t.Errorf("the files %v, the go command's %v", got, names(t, ref, testPrefix))
+	}
+	if m.ZipHash != want || !m.Rewritten() || m.Folders != 2 || m.LeftOut() != nil {
+		t.Errorf("hash %s want %s, rewritten %v, folders %d, left out %v", m.ZipHash, want, m.Rewritten(), m.Folders, m.LeftOut())
+	}
+	written := rewrite(t, m)
+	if err := checkZip(t, written, testPath, testVersion); err != nil {
+		t.Errorf("zip.CheckZip of the zip written anew: %v", err)
+	}
+	if got := hashZip(t, written); got != want {
+		t.Errorf("dirhash.HashZip of the zip written anew %s, want %s", got, want)
+	}
+	if string(m.Mod) != files["go.mod"] || m.GoMod == nil || m.GoMod.Module != testPath || m.GoMod.Go != "1.24" {
+		t.Errorf("the go.mod: %q, %+v", m.Mod, m.GoMod)
+	}
+	if h, _ := gomodfile.Hash([]byte(files["go.mod"])); m.ModHash != h {
+		t.Errorf("ModHash %s, want %s", m.ModHash, h)
+	}
+	if m.README.Name != "README.md" || string(m.README.Text) != files["README.md"] || m.README.Cut {
+		t.Errorf("README %+v", m.README)
+	}
+
+	own, err := read(ref, testPath, testVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own.Rewritten() || own.ZipHash != want {
+		t.Errorf("the go command's zip: rewritten %v, hash %s want %s", own.Rewritten(), own.ZipHash, want)
+	}
+}
+
+// TestR_GO_005_TheGoCommandsOmissionsAreLeftOut: a folder with a go.mod of its own and the files of vendored packages are left out by
+// the rule of the go line, with the files and the hash of zip.CreateFromDir; the folders left out are named.
+func TestR_GO_005_TheGoCommandsOmissionsAreLeftOut(t *testing.T) {
+	for _, c := range []struct {
+		goLine  string
+		leftOut []string
+	}{
+		// Go 1.24 left out vendor/modules.txt and stopped reading pkg/vendor/vendor.go as vendored (x/mod's isVendoredPackage).
+		{"1.24", []string{"tools", "tools/inner", "vendor/example.org/dep", "vendor/modules.txt"}},
+		{"1.23", []string{"pkg/vendor", "tools", "tools/inner", "vendor/example.org/dep"}},
+	} {
+		files := baseTree(c.goLine)
+		maps.Copy(files, tree{
+			"tools/go.mod":                  "module example.com/lib/tools\n",
+			"tools/tools.go":                "package tools\n",
+			"tools/inner/go.mod":            "module example.com/lib/tools/inner\n",
+			"tools/inner/i.go":              "package inner\n",
+			"vendor/modules.txt":            "# example.org/dep v1.0.0\n",
+			"vendor/example.org/dep/dep.go": "package dep\n",
+			"pkg/vendor/vendor.go":          "package vendor\n",
+			"vendorless/v.go":               "package vendorless\n",
+		})
+		ref, err := goZip(t, testPath, testVersion, files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := read(gitArchive(t, testPath, testVersion, files), testPath, testVersion)
+		if err != nil {
+			t.Fatalf("go %s: %v", c.goLine, err)
+		}
+		if got, want := fileNames(m), names(t, ref, testPrefix); !slices.Equal(got, want) {
+			t.Errorf("go %s: the files %v, the go command's %v", c.goLine, got, want)
+		}
+		if got := m.LeftOut(); !slices.Equal(got, c.leftOut) {
+			t.Errorf("go %s: left out %v, want %v", c.goLine, got, c.leftOut)
+		}
+		if want := hashZip(t, ref); m.ZipHash != want || hashZip(t, rewrite(t, m)) != want {
+			t.Errorf("go %s: hash %s, want %s", c.goLine, m.ZipHash, want)
+		}
+	}
+}
+
+// TestR_GO_005_AZipWithoutGoModHasTheSynthesizedMod: the `.mod` of a zip without go.mod is the one the go command synthesizes; only such
+// a zip carries a version `+incompatible` (Q-GO-7).
+func TestR_GO_005_AZipWithoutGoModHasTheSynthesizedMod(t *testing.T) {
+	files := baseTree("1.24")
+	delete(files, "go.mod")
+	m, err := read(gitArchive(t, testPath, "v3.1.0+incompatible", files), testPath, "v3.1.0+incompatible")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(m.Mod) != "module example.com/lib\n" || m.GoMod != nil {
+		t.Errorf("Mod %q, GoMod %+v", m.Mod, m.GoMod)
+	}
+	if _, err := read(gitArchive(t, testPath, "v3.1.0+incompatible", baseTree("1.24")), testPath, "v3.1.0+incompatible"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("+incompatible with a go.mod: %v", err)
+	}
+}
+
+// TestR_GO_005_TheREADMEIsCut: a README longer than 64 KiB is kept up to 64 KiB and marked.
+func TestR_GO_005_TheREADMEIsCut(t *testing.T) {
+	files := baseTree("1.24")
+	delete(files, "README.md")
+	files["README"] = strings.Repeat("a", MaxReadmeBytes+10)
+	m, err := read(gitArchive(t, testPath, testVersion, files), testPath, testVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.README.Name != "README" || len(m.README.Text) != MaxReadmeBytes || !m.README.Cut {
+		t.Errorf("README %s, %d bytes, cut %v", m.README.Name, len(m.README.Text), m.README.Cut)
+	}
+}
+
+// entry is one entry of a zip built for a case: its content, or a declared size with a few bytes of deflated content, or a mode.
+type entry struct {
+	name     string
+	content  string
+	declared uint64
+	mode     os.FileMode
+}
+
+func craft(t *testing.T, entries ...entry) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, e := range entries {
+		if e.declared == 0 {
+			h := &zip.FileHeader{Name: e.name, Method: zip.Deflate}
+			if e.mode != 0 {
+				h.SetMode(e.mode)
+			}
+			w, err := zw.CreateHeader(h)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.WriteString(w, e.content); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		var raw bytes.Buffer
+		fw, _ := flate.NewWriter(&raw, flate.BestCompression)
+		_, _ = io.WriteString(fw, e.content)
+		_ = fw.Close()
+		h := &zip.FileHeader{
+			Name: e.name, Method: zip.Deflate, CRC32: crc32.ChecksumIEEE([]byte(e.content)),
+			CompressedSize64: uint64(raw.Len()), UncompressedSize64: e.declared,
+		}
+		w, err := zw.CreateRaw(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(raw.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// manyEntries is the end record of a zip that declares more entries than the reader takes: 22 bytes.
+func manyEntries(n uint16) []byte {
+	b := make([]byte, 22)
+	binary.LittleEndian.PutUint32(b, 0x06054b50)
+	binary.LittleEndian.PutUint16(b[8:], n)
+	binary.LittleEndian.PutUint16(b[10:], n)
+	return b
+}
+
+// TestR_GO_005_HostileZipsAreRefused: every zip the go command refuses is refused (zip.CheckZip, or zip.Unzip for content that
+// inflates past its declared size); Quader refuses besides a link (the go command leaves one out of the zip it writes), more entries
+// than the reader's bound, a file past the reader's ratio, a go.mod of another module and `+incompatible` with a go.mod.
+func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
+	gomod := entry{name: testPrefix + "go.mod", content: "module example.com/lib\n"}
+	for _, c := range []struct {
+		name    string
+		zip     []byte
+		version string
+		// goRefuses is whether the go command refuses the zip; false where the rule is Quader's alone.
+		goRefuses bool
+	}{
+		{"a path outside the prefix", craft(t, gomod, entry{name: "example.com/other@v1.4.0/a.go", content: "package a\n"}), "", true},
+		{"a path outside the prefix's version", craft(t, entry{name: "example.com/lib@v1.4.1/a.go", content: "package a\n"}), "", true},
+		{"a path that is not clean", craft(t, entry{name: testPrefix + "a/./b.go", content: "package b\n"}), "", true},
+		{"a file name the go command refuses", craft(t, entry{name: testPrefix + "a:b.go", content: "package b\n"}), "", true},
+		{"a case collision", craft(t, entry{name: testPrefix + "a.go", content: "package a\n"}, entry{name: testPrefix + "A.go", content: "package a\n"}), "", true},
+		{"a case collision of folders", craft(t, entry{name: testPrefix + "x/a.go", content: "package x\n"}, entry{name: testPrefix + "X/b.go", content: "package x\n"}), "", true},
+		{"a go.mod not spelt so", craft(t, entry{name: testPrefix + "GO.MOD", content: "module example.com/lib\n"}), "", true},
+		{"a go.mod above 16 MiB declared", craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/lib\n", declared: MaxGoModBytes + 1}), "", true},
+		{"a LICENSE above 16 MiB declared", craft(t, gomod, entry{name: testPrefix + "LICENSE", content: "x", declared: MaxLicenseBytes + 1}), "", true},
+		{"files above 500 MiB declared", craft(t, gomod,
+			entry{name: testPrefix + "a.bin", content: "x", declared: 300 << 20}, entry{name: testPrefix + "b.bin", content: "x", declared: 300 << 20}), "", true},
+		{"a file that inflates past its declared size", craft(t, gomod, entry{name: testPrefix + "a.go", content: strings.Repeat("a", 1000), declared: 10}), "", true},
+		{"a version that is not canonical", craft(t, entry{name: "example.com/lib@v1.4/a.go", content: "package a\n"}), "v1.4", true},
+		{"a major version the path does not carry", craft(t, entry{name: "example.com/lib@v2.0.0/a.go", content: "package a\n"}), "v2.0.0", true},
+		{"a link", craft(t, gomod, entry{name: testPrefix + "link", content: "lib.go", mode: os.ModeSymlink | 0o777}), "", false},
+		// 1 MiB of zeros deflates to about 1 KiB: past 100:1 and the reader's allowance of 128 KiB.
+		{"a file past the reader's ratio", craft(t, gomod, entry{name: testPrefix + "zeros.bin", content: strings.Repeat("\x00", 1<<20)}), "", false},
+		{"a go.mod of another module", craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/other\n"}), "", false},
+		{"a go.mod that does not parse", craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/lib\nrequire (\n"}), "", false},
+		{"+incompatible with a go.mod", craft(t, entry{name: "example.com/lib@v3.1.0+incompatible/go.mod", content: "module example.com/lib\n"}), "v3.1.0+incompatible", false},
+	} {
+		v := testVersion
+		if c.version != "" {
+			v = c.version
+		}
+		m, err := read(c.zip, testPath, v)
+		if !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: read %+v, %v; want ErrInvalid", c.name, m, err)
+			continue
+		}
+		var e *Error
+		if !errors.As(err, &e) || e.Rule == "" {
+			t.Errorf("%s: %v names no rule", c.name, err)
+		}
+		if got := goRefuses(t, c.zip, v); got != c.goRefuses {
+			t.Errorf("%s: the go command refuses %v, want %v", c.name, got, c.goRefuses)
+		}
+	}
+	// The end record of a zip that declares 10,001 entries, 22 bytes: the reader refuses it before it reads a record. The go command has
+	// no bound of entries; the bound is Quader's (R-ARCH-028, Q-GO-24).
+	if _, err := read(manyEntries(10_001), testPath, testVersion); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) {
+		t.Errorf("10,001 entries: %v", err)
+	}
+	if _, err := read(manyEntries(10_000), testPath, testVersion); errors.Is(err, ErrInvalid) && untrusted.IsTooLarge(err) {
+		t.Errorf("10,000 entries crossed the bound of entries: %v", err)
+	}
+}
+
+// goRefuses reports whether the go command refuses a zip: zip.CheckZip, then zip.Unzip, which inflates every file to its declared size.
+func goRefuses(t *testing.T, data []byte, v string) bool {
+	t.Helper()
+	m := module.Version{Path: testPath, Version: v}
+	file := onDisk(t, data)
+	if _, err := modzip.CheckZip(m, file); err != nil {
+		return true
+	}
+	return modzip.Unzip(filepath.Join(t.TempDir(), "out"), m, file) != nil
+}
+
+// TestR_GO_005_TheGoCommandLeavesALinkOut: of a tree with a link the go command zips the files without it, so the go command's zip of
+// a module never holds the link Quader refuses.
+func TestR_GO_005_TheGoCommandLeavesALinkOut(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range baseTree("1.24") {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("lib.go", filepath.Join(dir, "link.go")); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	var buf bytes.Buffer
+	if err := modzip.CreateFromDir(&buf, module.Version{Path: testPath, Version: testVersion}, dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(t, buf.Bytes(), testPrefix); slices.Contains(got, "link.go") {
+		t.Errorf("the go command's zip holds the link: %v", got)
+	}
+	if _, err := read(buf.Bytes(), testPath, testVersion); err != nil {
+		t.Errorf("the go command's zip of the tree: %v", err)
+	}
+}

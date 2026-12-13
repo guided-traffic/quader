@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/chartarchive, formats/terraform/{version,moduledoc,providerdocs}, formats/pypi/{pep440,names,dist}, formats/helm/version, formats/go/{modpath,version,gomodfile,modzip}, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -203,6 +203,14 @@ func layerTable() []layerRule {
 		// leaf so that the format (edge) and its data port's extractor of kubeVersion read a constraint one way (formats/helm.md
 		// R-HELM-004, R-HELM-022).
 		{"internal/formats/helm/version", layerLeaf},
+		// The Go module rule libraries import only golang.org/x/mod (never its zip, which starts processes), internal/formats/untrusted,
+		// internal/formats/versionkey, errs, the standard library and each other: module paths and their case escape (modpath),
+		// versions and their order (version), a go.mod's facts (gomodfile) and the module zip with its h1: hash (modzip). Leaves so that
+		// the format (edge) and its data port read a module one way (formats/go.md R-GO-003 to R-GO-005).
+		{"internal/formats/go/modpath", layerLeaf},
+		{"internal/formats/go/version", layerLeaf},
+		{"internal/formats/go/gomodfile", layerLeaf},
+		{"internal/formats/go/modzip", layerLeaf},
 		{"internal/auth/scope", layerLeaf},
 		// The CI federation's pure parts (R-CI-004, R-CI-010 to R-CI-014): reason names, the claim engine
 		// and the subject-token validation import only the standard library and each other, so that the
