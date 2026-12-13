@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // The virtual class (R-TF-020). The virtual engine plans a request (the repository's patterns, the pin rules and namespace claims of
@@ -284,16 +285,11 @@ func remoteEntries(ctx context.Context, rq *formats.Request, d formats.MemberDoc
 	if err != nil {
 		return nil, err
 	}
-	for _, h := range held {
-		if !slices.ContainsFunc(es, func(e listEntry) bool { return e.version == h.version }) {
-			es = append(es, h)
-		}
+	var set *rules.Set
+	if mr := formats.MemberDelivery(rq, d.Member); mr != nil {
+		set = mr.Set
 	}
-	rules := formats.MemberDelivery(rq, d.Member)
-	if rules == nil {
-		return es, nil
-	}
-	return slices.DeleteFunc(es, func(e listEntry) bool { return !rules.Set.Decide(l.pkg, e.version).Delivered }), nil
+	return remoteList(l.pkg, slices.Concat(es, held), set), nil
 }
 
 // heldEntries are the versions a remote member holds of the package, read from its rows (R-TF-016), as entries of the list: a module's

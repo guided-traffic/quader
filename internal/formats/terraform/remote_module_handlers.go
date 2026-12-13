@@ -30,23 +30,36 @@ func (f Format) remoteModuleVersions(ctx context.Context, rq *formats.Request, w
 	if err != nil {
 		return err
 	}
-	set := formats.Delivery(rq)
-	var vs []string
-	add := func(v string) {
-		if !slices.Contains(vs, v) && (set == nil || set.Decide(pkg, v).Delivered) {
-			vs = append(vs, v)
-		}
-	}
+	entries := make([]listEntry, 0, len(up)+len(held))
 	for _, v := range up {
-		add(v)
+		entries = append(entries, listEntry{version: v})
 	}
 	for _, v := range held {
-		add(v.Version)
+		entries = append(entries, listEntry{version: v.Version})
 	}
-	if len(vs) == 0 {
+	entries = remoteList(pkg, entries, formats.Delivery(rq))
+	if len(entries) == 0 {
 		return notFound("The upstream has no version of the module " + m.Display() + " this repository serves.")
 	}
+	vs := make([]string, len(entries))
+	for i, e := range entries {
+		vs[i] = e.version
+	}
 	return writeModuleVersions(rq, w, vs)
+}
+
+// remoteList is a remote's version list as the remote answers it (R-TF-017): the entries in order, the upstream's first and then those
+// of the versions the remote holds, each version once, less every version the delivery rules refuse (R-TF-019, remote-curation.md
+// R-CUR-003 point 3; set nil refuses none). The remote's own list answers it, and a virtual repository's merge takes it as a remote
+// member's part (remoteEntries), so the two never differ.
+func remoteList(pkg string, entries []listEntry, set *rules.Set) []listEntry {
+	out := make([]listEntry, 0, len(entries))
+	for _, e := range entries {
+		if !slices.ContainsFunc(out, func(o listEntry) bool { return o.version == e.version }) && (set == nil || set.Decide(pkg, e.version).Delivered) {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // upstreamModuleVersions reads the upstream's version list of a module through the engine; a list the upstream does not have is none.
