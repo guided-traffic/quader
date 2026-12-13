@@ -139,7 +139,7 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckWiki:  "no wiki content: a module's README is inside its zip (R-GO-001)",
+			formattest.CheckWiki: "no wiki content: a module's README is inside its zip (R-GO-001)",
 		},
 	}
 	remoteConformance(&fx)
