@@ -1,6 +1,6 @@
 # Go modules
 
-Status: specified on 2026-12-13 for block B's F6; nothing of it is built. Every requirement names the package of
+Status: specified on 2026-12-13 for block B's F6; GO-1's leaves are built, the format is not. Every requirement names the package of
 [go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of the platform, and the plan's table
 says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
 
