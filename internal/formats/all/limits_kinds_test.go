@@ -62,6 +62,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"npm.ping":              formats.Volatile,
 			"npm.publish":           formats.Upload,
 			"npm.root":              formats.Computed,
+			"npm.search":            formats.Volatile, // the search (R-NPM-037): a document per caller
 			"npm.tarball.get":       formats.Download,
 			"npm.unpublish.delete":  formats.Delete,
 			"npm.unpublish.put":     formats.Delete,

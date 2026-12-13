@@ -42,6 +42,9 @@ type Doc struct {
 	Versions []rows.RemoteVersion
 	// Tarballs maps a version to the tarball URL the document names for it.
 	Tarballs map[string]string
+	// Search is what npm's search finds the stored document by and shows of it (R-NPM-037): the top-level description, keywords and
+	// maintainers, the version latest names with its time and publisher.
+	Search rows.SearchSource
 }
 
 // versionEntry is the part of a version entry the checks read; every other member is
@@ -51,6 +54,7 @@ type versionEntry struct {
 	Version    json.RawMessage `json:"version"`
 	Dist       json.RawMessage `json:"dist"`
 	Repository json.RawMessage `json:"repository"`
+	NpmUser    json.RawMessage `json:"_npmUser"`
 }
 
 type distEntry struct {
@@ -75,8 +79,10 @@ func Check(r io.Reader, name string) (*Doc, error) {
 	}
 	doc := &Doc{Tarballs: map[string]string{}}
 	var gotName bool
-	var timeRaw json.RawMessage
+	var timeRaw, tagsRaw, descriptionRaw, keywordsRaw, maintainersRaw json.RawMessage
 	var versions []rows.RemoteVersion
+	publishers := map[string]string{}
+	tops := map[string]*json.RawMessage{"dist-tags": &tagsRaw, "description": &descriptionRaw, "keywords": &keywordsRaw, "maintainers": &maintainersRaw}
 	for dec.More() {
 		keyTok, err := dec.Token()
 		if err != nil {
@@ -99,8 +105,12 @@ func Check(r io.Reader, name string) (*Doc, error) {
 				return nil, invalid("it is not valid JSON")
 			}
 		case "versions":
-			if versions, err = readVersions(dec, name, doc.Tarballs); err != nil {
+			if versions, err = readVersions(dec, name, doc.Tarballs, publishers); err != nil {
 				return nil, err
+			}
+		case "dist-tags", "description", "keywords", "maintainers":
+			if err := dec.Decode(tops[key]); err != nil {
+				return nil, invalid("it is not valid JSON")
 			}
 		default:
 			var skip json.RawMessage
@@ -136,12 +146,40 @@ func Check(r io.Reader, name string) (*Doc, error) {
 		versions[i].PublishedAt = ParseTime(times[versions[i].Version])
 	}
 	doc.Versions = versions
+	doc.Search = searchSource(tagsRaw, descriptionRaw, keywordsRaw, maintainersRaw, times, publishers)
 	return doc, nil
+}
+
+// searchSource is what npm's search reads of a checked document (R-NPM-037): what the members hold where they hold it, nothing where
+// they do not; a member of another shape than the registry's is none, never an invalid document.
+func searchSource(tags, description, keywords, maintainers json.RawMessage, times, publishers map[string]string) rows.SearchSource {
+	var src rows.SearchSource
+	var t map[string]json.RawMessage
+	if json.Unmarshal(tags, &t) == nil {
+		src.Latest, _ = asString(t["latest"])
+	}
+	src.Description, _ = asString(description)
+	src.Keywords = manifest.Keywords(keywords)
+	src.Date = ParseTime(times[src.Latest])
+	src.Publisher = publishers[src.Latest]
+	var ms []json.RawMessage
+	_ = json.Unmarshal(maintainers, &ms) //nolint:errcheck // a member of another shape lists no maintainer
+	for _, m := range ms {
+		var named struct {
+			Name string `json:"name"`
+		}
+		if s, ok := asString(m); ok && s != "" {
+			src.Maintainers = append(src.Maintainers, s)
+		} else if json.Unmarshal(m, &named) == nil && named.Name != "" {
+			src.Maintainers = append(src.Maintainers, named.Name)
+		}
+	}
+	return src
 }
 
 // readVersions walks the versions object, decoding each entry on its own so that a
 // document of tens of megabytes is never held as a tree.
-func readVersions(dec *json.Decoder, name string, tarballs map[string]string) ([]rows.RemoteVersion, error) {
+func readVersions(dec *json.Decoder, name string, tarballs, publishers map[string]string) ([]rows.RemoteVersion, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, invalid("it is not valid JSON")
@@ -198,6 +236,12 @@ func readVersions(dec *json.Decoder, name string, tarballs map[string]string) ([
 			rv.Repository, rv.NamesRepository = manifest.RepositoryURL(e.Repository), true
 		}
 		tarballs[v] = tarball
+		var u struct {
+			Name string `json:"name"`
+		}
+		if len(e.NpmUser) > 0 && json.Unmarshal(e.NpmUser, &u) == nil && u.Name != "" {
+			publishers[v] = u.Name
+		}
 		out = append(out, rv)
 	}
 	if _, err := dec.Token(); err != nil {

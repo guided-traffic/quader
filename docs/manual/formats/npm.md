@@ -50,6 +50,7 @@ npm dist-tag add <name>@<version> <tag>      # pnpm dist-tag add, yarn npm tag a
 npm unpublish <name>@<version>               # pnpm unpublish --force; Yarn has none
 npm deprecate <name>@<range> "<message>"     # pnpm deprecate; Yarn has none
 npm audit                                    # pnpm audit (pnpm 11 and later), yarn npm audit; not Yarn Classic
+npm search <words> [scope:<scope>] [keywords:<k1,k2>]   # pnpm search; Yarn has none
 ```
 
 Installing needs read, publishing and dist-tags deploy, unpublishing delete ([Permissions](../administer/permissions.md)); through a virtual repository you also need read on the members you install from.
@@ -59,6 +60,16 @@ Installing needs read, publishing and dist-tags deploy, unpublishing delete ([Pe
 | Local | A name and version is published once (`409 npm_version_exists`); an unpublished number stays blocked (`409 npm_version_unpublished`). `latest` can be moved, never removed |
 | Remote | No writes (`405 npm_class_not_writable`); a package document is asked again after its metadata period |
 | Virtual | Publish, dist-tags and unpublish go to the deployment target; without one `405 no_deploy_target`. pnpm 11 and 12 cannot unpublish through it: unpublish at the target |
+
+`npm search` finds a package by the start of each word of its name, keywords and description, as soon as it is published, and lists only what you may read:
+
+| Class | What the search lists |
+|---|---|
+| Local | Every package by its `latest` version |
+| Remote | Only packages whose document it has fetched; it never asks the upstream |
+| Virtual | Each name once, from the first member in order that has it |
+
+A search that would have to check more than 50,000 matches one by one answers `400`; add a word.
 
 ### Publish without the npm client
 

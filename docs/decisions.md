@@ -8973,6 +8973,34 @@ versions.
 **Spec:** [R-NPM-025](spec/formats/npm.md#r-npm-025--tarball-urls-and-tarball-fetching), [R-NPM-026](spec/formats/npm.md#r-npm-026--versions-removed-upstream), [R-NPM-047](spec/formats/npm.md#r-npm-047--npm-data-in-backups-and-restores), [R-BAK-022](spec/backup-and-restore.md#r-bak-022--state-a-restore-rebuilds-or-invalidates); decided:
 [Q-NPM-13](spec/formats/npm.md#q-npm-13--removal-marks-after-a-restore-and-for-cached-tarballs).
 
+### ADR-488 · npm's search columns are written with every write of a package's latest
+
+**Status:** Decided by the development agent on 2026-12-13, building package FC-1 of
+[formats-completion-plan.md](projektplan/plans/formats-completion-plan.md) — it stands until the owner objects.
+
+**Context.** R-NPM-037 asks that a package be found as soon as its publish returns, by the name, description and keywords of its
+`latest`, in local repositories and in a remote's stored documents. `latest` moves with a publish, a dist-tag write, an unpublish, a
+restore from the trash and a journal replay; a remote's document changes with each fill. Text is folded in Go, never by the database
+(R-HA-013).
+
+**Decision.** `npm_packages` and `npm_remote_packages` gain `search_vector` (name weight A, keywords B, description C, each folded by
+`internal/textfold`), `search_scope` and `search_keywords`; the remote rows also `search_hit`, the hit's fields read from the stored
+document. The local columns are written by `setTags`, the one writer of `dist_tags`, in the transaction of every write of `latest`;
+the remote columns by the fill's `ApplyFill`, in the fill's transaction. A local row whose vector is NULL (written before the step) is
+filled by `quader migrate`'s text folds; a remote row recorded before the step is found after its document's next fill.
+
+**Consequences.** No path that moves `latest` can leave the vector behind, and a search costs one GIN lookup per member. A remote
+package whose document has not been fetched again since the upgrade is not found until it is.
+
+**Alternatives considered.** A trigger over `dist_tags`: it would fold text in the database, which R-HA-013 forbids. A job that indexes
+after the commit: a window in which a published package is not found, against R-NPM-037. Building the vector at search time from the
+manifests: one JSON read per package of the repository on every search.
+
+**Spec:** [R-NPM-037](spec/formats/npm.md#r-npm-037--search), [R-NPM-006](spec/formats/npm.md#r-npm-006--storage-model),
+[R-NPM-024](spec/formats/npm.md#r-npm-024--package-document-fetch-and-validation); decided with
+[Q-NPM-99](spec/formats/npm.md#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-name-first) and
+[Q-NPM-100](spec/formats/npm.md#q-npm-100--size-from-and-the-scans-of-a-search-are-bounded).
+
 ## NuGet
 
 ### ADR-073 · NuGet v3 only, every resource below the feed root
@@ -15130,10 +15158,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-94 questions on [spec/formats/npm.md](spec/formats/npm.md).
+96 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 94 questions</summary>
+<summary>Q-NPM: 96 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15231,6 +15259,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-96](spec/formats/npm.md#q-npm-96--a-tarball-deployed-through-files-is-a-publish-the-format-runs-answered-as-the-files-api-answers) | A tarball deployed through `/files/` is a publish the format runs, answered as the files API answers | Decided by the development agent on 2026-12-10 | (a) The files handler hands the PUT to the format dispatcher, which decides it as a route of npm's (kind Upload, action `deploy`, a local repository's) and calls the format's `RawDeploy`; the publish code is shared with `PUT {name}` and the answer is written by the files handler | [ADR-337](#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself) |
 | [Q-NPM-97](spec/formats/npm.md#q-npm-97--a-copied-version-is-stored-from-the-sources-row-and-recorded-as-a-publish-with-the-reason-copied) | A copied version is stored from the source's row and recorded as a publish with the reason `copied` | Decided by the development agent on 2026-12-13 | (a) The copier reads the source's row (`Store.CopySource`), writes the target's rows as `commitVersion` does, and records `npm.publish` with `reason: copied` and the source repository | — |
 | [Q-NPM-98](spec/formats/npm.md#q-npm-98--a-copy-moves-latest-with-the-latest-guard-on) | A copy moves `latest` with the latest guard on | Decided by the development agent on 2026-12-13 | (a) The copy tags `latest` with the guard on, whatever the target's setting: `latest` moves unless that moves it backwards or puts a pre-release before a release | — |
+| [Q-NPM-99](spec/formats/npm.md#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-name-first) | A search matches word prefixes and scores the exact name first | Decided by the development agent on 2026-12-13 | (a) Every free word is a prefix that must occur in the folded name, keywords or description (`'w1':* & 'w2':*`); the exact name or a text of qualifiers only scores 1, every other hit PostgreSQL's `ts_rank` of the weighted vector (name A, keywords B, description C) normalized below 1; ties by name in byte order | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
+| [Q-NPM-100](spec/formats/npm.md#q-npm-100--size-from-and-the-scans-of-a-search-are-bounded) | Size, from and the scans of a search are bounded | Decided by the development agent on 2026-12-13 | (a) `from` up to 5,000 (a later page is empty, with the total); a local repository read whole is counted and paged by the database; every other search reads the matches of its members in resolution order, decides each name, keeps it from the first member that supplies it, orders the kept by score, member and name, and stops at 50,000 matches with a 400 that asks for a narrower text | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
 
 </details>
 

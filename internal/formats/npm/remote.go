@@ -155,7 +155,7 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 	rep := a.f.replicaOfPort(ev.Data)
 	res, err := st.ApplyFill(ctx, tx, rows.RemoteFill{
 		RepoID: ev.Repo.ID, Name: doc.Name, DocSHA256: ev.Digest, DocModified: doc.Modified, FetchedAt: ev.FetchedAt,
-		Versions: doc.Versions, Audit: rows.Audit{RepoKey: ev.Repo.Name.String()},
+		Versions: doc.Versions, Search: doc.Search, Audit: rows.Audit{RepoKey: ev.Repo.Name.String()},
 	})
 	if err != nil {
 		return formats.FillByFetchTime, err

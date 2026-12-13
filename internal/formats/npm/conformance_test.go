@@ -164,7 +164,8 @@ func conformance(t *testing.T) formattest.Fixture {
 			{Name: "the dist-tags", Path: "-/package/lodash/dist-tags", Status: 200, Seed: publish("lodash", "4.17.21")},
 			{Name: "ping", Path: "-/ping", Status: 200},
 			{Name: "whoami", Path: "-/whoami", Status: 200},
-			{Name: "an endpoint npm defines and quader does not implement", Path: "-/v1/search", Status: 404},
+			{Name: "an endpoint npm defines and quader does not implement", Path: "-/all", Status: 404},
+			{Name: "the search (R-NPM-037)", Path: "-/v1/search", Status: 200, Seed: publish("lodash", "4.17.21")},
 			{Name: "the keys of a local repository (R-SIG-028)", Path: KeysPath, Status: 200},
 			{
 				Name: "the attestations of a local version whose bundle the trust step vouches for (R-SIG-028)", Path: "-/npm/v1/attestations/lodash@4.17.21",

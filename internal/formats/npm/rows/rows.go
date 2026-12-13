@@ -282,7 +282,9 @@ type RemoteFill struct {
 	DocModified time.Time
 	FetchedAt   time.Time
 	Versions    []RemoteVersion
-	Audit       Audit
+	// Search is what the search finds the document by and what its hit shows (R-NPM-037).
+	Search SearchSource
+	Audit  Audit
 }
 
 // RemoteApplied is what applying a fill did. Stale says that the document is a stale
@@ -339,4 +341,46 @@ type HeldVersion struct {
 type AuditName struct {
 	Name                            string
 	Proxied, Local, Claimed, Pinned bool
+}
+
+// SearchSource is what a remote's stored document is found by and what a hit of it shows (R-NPM-037): the document's top-level
+// description and keywords, which a registry writes from the version latest names, that version, its time, its publisher
+// (`_npmUser.name`) and the maintainers' names. Every field may be empty.
+type SearchSource struct {
+	Latest, Description string
+	Keywords            []string
+	Date                time.Time
+	Publisher           string
+	Maintainers         []string
+}
+
+// SearchQuery is one search of one repository's packages (R-NPM-037, Q-NPM-99), its text already folded by the format: TSQuery is the
+// to_tsquery text of the free words, each a prefix ("" for none: every package matches), Exact the free text as sent (a name equal to it
+// scores 1), Scopes and Keywords the folded values of the qualifiers (empty for none). Remote searches the stored documents of a remote
+// repository; WithGone keeps the documents of packages the upstream deleted (npm.serveRemovedVersions). Offset and Limit cut the page of
+// the matches in their order: the score, then the name in byte order.
+type SearchQuery struct {
+	RepoID           int64
+	Remote, WithGone bool
+	TSQuery, Exact   string
+	Scopes, Keywords []string
+	Offset, Limit    int
+}
+
+// SearchMatch is one match of a search: the package, the version its latest tag names and the score in (0, 1]. Total is the number
+// of matches of the query, the same on every match of a page.
+type SearchMatch struct {
+	Name, Version string
+	Score         float64
+	Total         int
+}
+
+// SearchHit is what a search's answer shows of a package (R-NPM-037): the version latest names, its description, keywords, time and
+// publisher, and the maintainers' names.
+type SearchHit struct {
+	Name, Version, Description string
+	Keywords                   []string
+	Date                       time.Time
+	Publisher                  string
+	Maintainers                []string
 }

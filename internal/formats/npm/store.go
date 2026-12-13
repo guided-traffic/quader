@@ -130,4 +130,15 @@ type Store interface {
 	// live version of the package.
 	QueueDescribe(ctx context.Context, tx formats.Tx, repoID int64, name string, ifHeld bool) error
 	// <<< M2 npm-remote
+
+	// >>> FC-1 npm-search
+
+	// Search reads, outside a transaction and in one statement, one page of the matches of a search of one repository (R-NPM-037):
+	// a local repository's packages by the version latest names, a remote's stored documents, in the order of the score and the
+	// name, each with the number of matches.
+	Search(ctx context.Context, q rows.SearchQuery) ([]rows.SearchMatch, error)
+	// SearchHits reads, outside a transaction and in one statement, what the hits of a page show of the named packages of one
+	// repository; a name the repository no longer finds is absent.
+	SearchHits(ctx context.Context, repoID int64, remote bool, names []string) ([]rows.SearchHit, error)
+	// <<< FC-1 npm-search
 }

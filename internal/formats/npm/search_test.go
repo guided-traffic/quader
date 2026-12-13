@@ -1,0 +1,96 @@
+package npm
+
+import (
+	"encoding/json"
+	"net/url"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+)
+
+// TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch: scope: and keywords: are qualifiers, every other term free text whose words are
+// prefixes; size and from stay inside their bounds (Q-NPM-99, Q-NPM-100).
+func TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch(t *testing.T) {
+	cases := []struct {
+		name, query string
+		want        searchParams
+	}{
+		{"free words are prefixes", "text=acme+UI-Kit", searchParams{size: 20, query: rows.SearchQuery{
+			TSQuery: "'acme':* & 'ui':* & 'kit':*", Exact: "acme UI-Kit",
+		}}},
+		{"scope with and without @, folded", "text=scope:%40Acme+scope:acme+scope:Ölmann+ui", searchParams{size: 20, query: rows.SearchQuery{
+			TSQuery: "'ui':*", Exact: "ui", Scopes: []string{"acme", "ölmann"},
+		}}},
+		{"keywords of every qualifier are alternatives", "text=keywords:React,Hooks,+keywords:react,cli", searchParams{
+			size:  20,
+			query: rows.SearchQuery{Keywords: []string{"react", "hooks", "cli"}},
+		}},
+		{"another qualifier is free text", "text=author:alice", searchParams{size: 20, query: rows.SearchQuery{
+			TSQuery: "'author':* & 'alice':*", Exact: "author:alice",
+		}}},
+		{"an empty qualifier is none", "text=scope:+keywords:,", searchParams{size: 20}},
+		{"no text matches every package", "", searchParams{size: 20}},
+		{"size and from", "text=a&size=50&from=40", searchParams{size: 50, from: 40, query: rows.SearchQuery{TSQuery: "'a':*", Exact: "a"}}},
+		{"size above the bound", "size=1000", searchParams{size: 250}},
+		{"size below the bound", "size=0", searchParams{size: 1}},
+		{"size no number", "size=many&from=-3", searchParams{size: 20}},
+		{"from at the window", "from=5000", searchParams{size: 20, from: 5000}},
+		{"from beyond the window", "from=5001", searchParams{size: 20, from: 5001, beyond: true}},
+		{"the weights npm sends are ignored", "text=x&quality=0.65&popularity=0.98&maintenance=0.5", searchParams{
+			size:  20,
+			query: rows.SearchQuery{TSQuery: "'x':*", Exact: "x"},
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			v, err := url.ParseQuery(c.query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := parseSearch(v); !reflect.DeepEqual(got, c.want) {
+				t.Fatalf("parseSearch(%q)\n got %+v\nwant %+v", c.query, got, c.want)
+			}
+		})
+	}
+	// Only the first 32 terms count.
+	v := url.Values{"text": {strings.Repeat("w ", 40) + "scope:late"}}
+	if got := parseSearch(v); len(got.query.Scopes) != 0 || strings.Count(got.query.TSQuery, "'w':*") != searchMaxTerms {
+		t.Fatalf("%+v", got.query)
+	}
+}
+
+// TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead: objects[].package with the members npm's search output and pnpm 11's read
+// (maintainers on every hit, a date as text), score, searchScore, total and time.
+func TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead(t *testing.T) {
+	at := time.Date(2026, 10, 28, 9, 12, 44, 512_000_000, time.UTC)
+	hits := []shownHit{
+		{SearchHit: rows.SearchHit{
+			Name: "@acme/ui", Version: "1.2.0", Description: "Acme UI kit", Keywords: []string{"ui"}, Date: at,
+			Publisher: "alice", Maintainers: []string{"alice"},
+		}, score: 1, project: "web"},
+		{SearchHit: rows.SearchHit{Name: "left-pad", Version: "1.3.0"}, score: 0.25, project: "web"},
+	}
+	b, err := json.Marshal(renderSearch("https://quader.example.com", hits, 7, at))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"objects":[` +
+		`{"package":{"name":"@acme/ui","scope":"acme","version":"1.2.0","description":"Acme UI kit","keywords":["ui"],` +
+		`"date":"2026-10-28T09:12:44.512Z","links":{"npm":"https://quader.example.com/projects/web/packages/npm/@acme/ui"},` +
+		`"publisher":{"username":"alice"},"maintainers":[{"username":"alice"}]},` +
+		`"score":{"final":1,"detail":{"maintenance":1,"popularity":1,"quality":1}},"searchScore":1},` +
+		`{"package":{"name":"left-pad","scope":"unscoped","version":"1.3.0","keywords":[],` +
+		`"links":{"npm":"https://quader.example.com/projects/web/packages/npm/left-pad"},"maintainers":[]},` +
+		`"score":{"final":0.25,"detail":{"maintenance":1,"popularity":1,"quality":1}},"searchScore":0.25}],` +
+		`"total":7,"time":"2026-10-28T09:12:44.512Z"}`
+	if string(b) != want {
+		t.Fatalf("got  %s\nwant %s", b, want)
+	}
+	empty, _ := json.Marshal(renderSearch("https://quader.example.com", nil, 0, at)) //nolint:errcheck // a struct of plain values
+	if !strings.HasPrefix(string(empty), `{"objects":[],"total":0,`) {
+		t.Fatalf("%s", empty)
+	}
+}

@@ -1490,18 +1490,25 @@ type NamespaceClaimOwner struct {
 }
 
 type NpmPackage struct {
-	PackageID  int64
-	RepoID     int64
-	NameFold   string
-	DistTags   json.RawMessage
-	ModifiedAt pgtype.Timestamptz
+	PackageID      int64
+	RepoID         int64
+	NameFold       string
+	DistTags       json.RawMessage
+	ModifiedAt     pgtype.Timestamptz
+	SearchVector   interface{}
+	SearchScope    string
+	SearchKeywords []string
 }
 
 type NpmRemotePackage struct {
-	RepoID      int64
-	Name        string
-	DocSha256   []byte
-	DocModified pgtype.Timestamptz
+	RepoID         int64
+	Name           string
+	DocSha256      []byte
+	DocModified    pgtype.Timestamptz
+	SearchVector   interface{}
+	SearchScope    string
+	SearchKeywords []string
+	SearchHit      json.RawMessage
 }
 
 type NpmRemoteVersion struct {

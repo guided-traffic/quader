@@ -2,7 +2,7 @@
 
 Status: built (M2): the publish, the unpublish and the dist-tags of a local npm repository with the immutability of a version number and
 its tombstones, the remote class with its document checks, takedown marks and tarball digests, the merge of a virtual repository, the
-audit forward of R-NPM-038, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
+audit forward of R-NPM-038, the search of R-NPM-037, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
 [vulnerability-scanning.md](vulnerability-scanning.md#client-audits), the mirror passes of a remote (phase 6b) on [mirror.md](mirror.md).
 Not built: the trusted-publishing exchange of R-NPM-022. A deprecation is set by `npm deprecate` (R-NPM-018) or the management operation of
 R-API-085 ([below](#deprecation)). The registry signatures, the keys and the
@@ -306,6 +306,34 @@ through the remote's upstream client with its egress, TLS, redirect and credenti
 circuit ([internal/proxy/exchange.go](../../internal/proxy/exchange.go)). The provider's answer is passed to the client within 128 MiB with
 `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and an `npm-notice` naming the count of withheld names.
 
+## The search
+
+`GET -/v1/search` ([R-NPM-037](../spec/formats/npm.md#r-npm-037--search), [search.go](../../internal/formats/npm/search.go)) needs `read` on
+the repository addressed and tells a caller only of names it could fetch there. Every match is decided before it is counted, so neither
+the hits nor `total` tell of a name the caller may not see:
+
+```mermaid
+flowchart LR
+  Q[text, scope:, keywords:] --> M[matches of each member<br/>in resolution order]
+  M --> V{exposure and<br/>delivery rules admit<br/>name and latest?}
+  V -- no --> X[dropped]
+  V -- yes --> R{caller reads<br/>the name there?}
+  R -- no --> X
+  R -- yes --> K{patterns, claims,<br/>pin rules keep it away?}
+  K -- yes --> X
+  K -- no --> H[hit, from the first member<br/>that supplies it]
+```
+
+- A remote searches only the documents it stores and never sends the text upstream; the upstream catalogue is the management API's
+  ([remote-curation.md](remote-curation.md)).
+- The text never reaches the database as text: it is folded in Go into words of letters and digits, so no operator of PostgreSQL's
+  query syntax passes ([textfold](../../internal/textfold/textfold.go) `PrefixQuery`). At most 32 terms count, `size` is at most 250 and
+  `from` beyond 5,000 reads nothing (Q-NPM-100).
+- A search decided name by name reads at most 50,000 matches and answers 400 beyond
+  ([H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches)); only a local
+  repository the caller reads whole, without a view or patterns, is counted and paged by the database.
+- The answer carries `Cache-Control: no-store`: it is per caller.
+
 ## What the audit trail and the journal record
 
 The state changes are written in the transaction of the change ([R-NPM-044](../spec/formats/npm.md#r-npm-044--npm-audit-events-and-metrics),
@@ -335,6 +363,8 @@ is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
 - [H-33](../spec/formats/npm.md#h-33--takedown-delay-and-earlier-downloads): with the default, an upstream's takedown never reaches the cache and a malicious version none of the gates knows stays served; with `serveRemovedVersions` false a takedown takes effect after the metadata period; earlier downloads stay.
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): audit forwarding discloses the dependency set.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-reverts-npm-metadata-changes-made-after-the-backups-snapshot): a restore reverts npm metadata changes made after the backup's snapshot.
+- [H-3530](../spec/formats/npm.md#h-3530--a-package-whose-latest-a-view-hides-is-not-found-by-the-search): a package whose `latest` a view hides is not found by the search; nothing hidden is shown.
+- [H-3531](../spec/formats/npm.md#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches): a search whose hits are decided name by name reads at most 50,000 matches.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.
 - [H-301](data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory): a replica holds up to four audit bodies in memory.
 - [H-302](data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial): pnpm and Yarn do not show that an audit was partial.

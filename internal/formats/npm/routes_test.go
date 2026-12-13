@@ -43,7 +43,8 @@ func TestR_NPM_001_RouteTable(t *testing.T) {
 		{"GET", "-/ping", "npm.ping", ""},
 		{"GET", "-/whoami", "npm.whoami", ""},
 		{"POST", "-/v1/login", "npm.login.web", ""},
-		{"GET", "-/v1/search", "npm.deferred.get", ""},
+		{"GET", "-/v1/search", "npm.search", ""},
+		{"POST", "-/v1/search", "npm.deferred.post", ""},
 		{"PUT", "-/user/org.couchdb.user:alice", "npm.login.legacy", "alice"},
 		{"GET", "-/user/org.couchdb.user:alice", "npm.user.get", "alice"},
 		{"DELETE", "-/user/token/abc", "npm.logout", ""},
@@ -152,8 +153,8 @@ func TestR_NPM_043_UnimplementedEndpointsAnswerPredictably(t *testing.T) {
 			if m == "POST" {
 				want = 501
 			}
-			if r, _, err := f.Match(m, p); err == nil && r.Identity {
-				continue // the login of R-NPM-020 and R-NPM-021 (login_test.go)
+			if r, _, err := f.Match(m, p); err == nil && (r.Identity || r.Name == "npm.search") {
+				continue // the login of R-NPM-020 and R-NPM-021 (login_test.go), the search of R-NPM-037 (search_test.go)
 			}
 			t.Run("R-NPM-043 "+m+" "+p, func(t *testing.T) {
 				w := serve(t, f, request(t, f, &fakeHost{}, m, p, ""))

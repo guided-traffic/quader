@@ -324,7 +324,7 @@ func TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage(t *te
 		})
 	}
 	t.Run("npm's registry root and an endpoint npm defines and Quader does not serve name no package", func(t *testing.T) {
-		for path, status := range map[string]int{"/api/npm/web/npm-local/": http.StatusOK, "/api/npm/web/npm-local/-/v1/search?text=x": http.StatusNotFound} {
+		for path, status := range map[string]int{"/api/npm/web/npm-local/": http.StatusOK, "/api/npm/web/npm-local/-/all": http.StatusNotFound} {
 			rec, _ := e.get(t, path, "", false)
 			mk, ok, err := iface.ParseMarking(rec.Header())
 			if rec.Code != status || !ok || err != nil || mk.Package != "" || rec.Header().Get(iface.HeaderPackageRead) != "" {

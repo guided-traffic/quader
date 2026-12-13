@@ -9,8 +9,8 @@ rules (R-NPM-048), the format's settings as the `npm` member of the repository d
 from Quader's own advisory data and in mode `forward` through remote and virtual repositories (R-NPM-038, R-VULN-017), the keys and
 attestations endpoints with Quader's registry signatures of local versions ([Signatures](#signatures-signaturesmd-r-sig-028)), the
 record of a remote fill's version ([Remote fills record the version](#remote-fills-record-the-version)), and the guide of every npm
-variant (R-NPM-041, R-UI-049), and `npm deprecate` (R-NPM-018, the metadata `PUT`). Not built: the endpoints R-NPM-043 defers, the search `-/v1/search` (R-NPM-037)
-among them, which answer 404 to a `GET`, `PUT` or `DELETE` and 501 to a `POST` (`handleDeferred` in
+variant (R-NPM-041, R-UI-049), `npm deprecate` (R-NPM-018, the metadata `PUT`) and the search `-/v1/search` ([Search](#search), R-NPM-037).
+Not built: the endpoints R-NPM-043 defers, which answer 404 to a `GET`, `PUT` or `DELETE` and 501 to a `POST` (`handleDeferred` in
 [routes.go](../../internal/formats/npm/routes.go)).
 
 ## Package layout
@@ -36,6 +36,7 @@ internal/formats/npm/
 ├── handlers_audit.go     the security audit: the dispatch by mode, the forwarder, the bounds of the body, the forwarded set, the forward and npm 6's endpoints (R-NPM-038)
 ├── handlers_audit_local.go   the audit in mode local, from Quader's own advisory data: the mode of a repository, the answer and its notice (R-VULN-017)
 ├── handlers_audit_ranges.go  vulnerable_versions as node-semver text, the pre-release completion, the adapter the audit hands to the matcher (R-VULN-017)
+├── search.go        the search (R-NPM-037): the qualifiers and bounds, the members, the decision of each name, the answer
 ├── tags.go          the dist-tag rules of R-NPM-016 on the SemVer order
 ├── exposure.go      the exposure adapter (ranges, dimensions) and the filter of rows and documents (R-NPM-048)
 ├── versions.go      filterOf: the endpoint's filter of a local document's rows (R-NPM-048)
@@ -50,7 +51,8 @@ internal/formats/npm/
 ├── publish/         the streaming reader of the request body and the checks of R-NPM-007 step 3 that need no state
 ├── rows/            the values of the data port: a leaf the format and the data package share
 └── npmtest/         the in-memory twin of the data port, for the conformance kit and tests without PostgreSQL
-internal/formatdata/npm/   the data port's implementation (SQL in internal/meta/postgres/queries/npm_local.sql)
+internal/formatdata/npm/   the data port's implementation (SQL in internal/meta/postgres/queries/npm_local.sql; the search's columns
+                           and statements in search.go and npm_search.sql)
 internal/audit/events_npm.go   every audit event type of R-NPM-044
 ```
 
@@ -87,10 +89,11 @@ with `tarball.ReadFile`), which it may not do with any other package of the form
 | `ping`, `whoami` | GET `-/ping`, `-/whoami` | volatile, read (they answer by who asks, kit check 12) | `handlePing`, `handleWhoami` | built |
 | `audit.bulk` | POST `-/npm/v1/security/advisories/bulk` | volatile, read | `handleAudit` | built ([Security audit](#security-audit)) |
 | `audit.legacy` | POST `-/npm/v1/security/audits`, `…/audits/quick` | volatile, read | `handleAuditLegacy` | built (501) |
+| `search` | GET `-/v1/search` | volatile, read (the hits are the caller's) | `handleSearch` | built ([Search](#search)) |
 | `deferred.get`, `.put`, `.delete`, `.post` | every path of the families npm defines and Quader does not implement | computed or admin, read | `handleDeferred` | built (404; 501 for POST) |
 
 The deferred families (R-NPM-043) are one matcher (`matchDeferred`): `-/user`, `-/v1`, `-/npm`, `-/org`, `-/team`, `-/all`, `-/external`, `-/stage` and `-/package/{name}/access|visibility|collaborators`,
-without the audit paths, which have routes of their own (`isAudit`); a `GET` of an audit path is 405 with `Allow: POST`.
+without the audit paths and `GET -/v1/search`, which have routes of their own (`isAudit`, `matchOp("v1", "search")`); a `GET` of an audit path is 405 with `Allow: POST`.
 Each family answers GET, PUT and DELETE with 404 and POST with 501, because npm's fetch layer retries a GET and a PUT on a 5xx and never a POST.
 
 The reads serve every class of the format (local, remote, virtual). Every route whose action is not `read` has `Classes: local` (`buildRoutes`): a remote
@@ -397,6 +400,31 @@ and for one the egress policy refuses, no session idle in a transaction while th
 own 1 s, the credential only for the upstream origin, the settings through the management API); the advisory endpoint of the stub
 ([audit.go](../../test/npmstub/audit.go)); the matrix scenario `audit` ([e2e.md](e2e.md#the-npm-tests)).
 
+## Search
+
+`GET -/v1/search` ([search.go](../../internal/formats/npm/search.go), R-NPM-037, Q-NPM-99, Q-NPM-100). `parseSearch` reads `size`, `from`
+and the text: `scope:` and `keywords:` become the store's alternatives, the other terms the folded prefix query
+(`textfold.PrefixQuery`). `runSearch` then takes one of two roads:
+
+```mermaid
+flowchart TD
+  P[parseSearch] --> W{one local repository,<br/>read whole, no view,<br/>no patterns?}
+  W -- yes --> DB[store pages and counts<br/>OFFSET/LIMIT, count over]
+  W -- no --> S[scan each member in resolution order<br/>1,000 a batch, 50,000 at most]
+  S --> A[admits: view, delivery rules,<br/>read scope, patterns, KeepsAway]
+  A --> D[each name from the first member,<br/>order score, member, name]
+  DB --> H[SearchHits of the page]
+  D --> H
+  H --> R[renderSearch]
+```
+
+The columns are written where `latest` is written ([decisions.md](../decisions.md) ADR-488): `setTags` in
+[store.go](../../internal/formatdata/npm/store.go) ends with `setSearch` (the name, keywords and description of `latest` folded by
+`foldSearch`), and a remote's `ApplyFill` calls `setRemoteSearch` with the `rows.SearchSource` that `remote.Check` read from the
+document's top level and the `latest` version's `_npmUser`. `FillSearch` writes the local rows whose vector is still NULL; it is one of
+`quader migrate`'s text folds ([text_folds.go](../../internal/app/text_folds.go)). The statements read `package_versions` only through a
+live (untrashed) `latest`, and no item.
+
 ## The guide
 
 R-NPM-041 (the guide of npm), [R-UI-049](../spec/api-and-ui.md), decisions Q-NPM-66, Q-NPM-67. [guide.go](../../internal/formats/npm/guide.go) returns twelve
@@ -457,6 +485,7 @@ complete tag map.
 | `Tombstoned` | one lookup, for `ServeCheck` when the item lookup did not read the tombstone with the item (R-ARCH-027) |
 | `ClearTombstone` | a restore: removes the tombstone when the stored version has the integrity it holds |
 | `QueueDescribe` | in the fill's transaction: queues `npm-remote-describe` for a package of a remote (R-NPM-050); with `ifHeld` only while the repository holds a live version of it |
+| `Search`, `SearchHits` | the matches of one member, ordered by score and name with the count of all ([Search](#search)); the fields of the page's hits |
 | `AuditNames` | one statement (`NPMAuditNames`): per name of an audit body, the record of the forwarding remote, a package row or tombstone of any npm local repository, a claim of an npm local repository, a pin rule of the requesting virtual repository (R-NPM-038) |
 
 Add to the port in the `>>> M2 npm-read` and `>>> M2 npm-remote` blocks of `store.go` and `npm_local.sql`/`npm_remote.sql` (the reads of the local class are in [read.go](../../internal/formatdata/npm/read.go)); add the method to the twin in `npmtest` in the same change.
@@ -472,10 +501,11 @@ cleaned for the columns (valid UTF-8, no NUL, 64 KiB) in `Publish`.
 | Unit, exposure | [exposure_test.go](../../internal/formats/npm/exposure_test.go) | the ranges of rules (`TestR_NPM_048_RangesOfRules`: strict syntax, `includePrerelease`, the catalog facts, the bounded memo); the rows of the R-EP-012 fixture (`TestR_NPM_048_TheFilterOfALocalDocument`, with the bytes filter of the rendered document compared to the rendering of the filtered rows); upstream-shaped documents with duplicate members, unpublished times, e-mails and a moved `latest` (`TestR_NPM_048_TheFilterOfAMergedOrRewrittenDocument`); the handlers on the kit's Host with endpoint facts (`TestR_NPM_048_HandlersOnAnEndpointWithRules`) |
 | Unit | [internal/formats/npm](../../internal/formats/npm/) `*_test.go` | the route table and every status (`TestR_NPM_001_RouteTable`, `TestR_NPM_043_UnimplementedEndpointsAnswerPredictably`), classification (`TestR_NPM_003_Classification`), the error shape over all routes and all statuses (R-NPM-005), no `otp` (R-NPM-004), the access-log fields and the metrics, the hook's order and refusals with a fake writer, the dist-tag rules, the snippet lint (R-NPM-041) |
 | Conformance | `TestR_ARCH_010_Conformance` | the thirteen checks of the kit (check 13 over the targets of every content and change case, Q-NPM-80; check 11 over a package published in an order that is not the SemVer order); check 7 over every document, tarball, tag and identity route (a subject is set in `HostOptions.Subject`), check 9 over a change case for publish, tag set and remove, the unpublish `PUT` and `DELETE` and the removal hook; checks 4 (rewrite) and 5 (merge) over the fixtures `Remote` (an unscoped and a scoped upstream document) and `Merge` (a local and a remote member sharing a version; a remote member with a cached tarball before one without) |
+| Unit, search | [search_test.go](../../internal/formats/npm/search_test.go), [remote/search_test.go](../../internal/formats/npm/remote/search_test.go), [manifest/keywords_test.go](../../internal/formats/npm/manifest/keywords_test.go), [formatdata/npm/search_test.go](../../internal/formatdata/npm/search_test.go) | the qualifiers and bounds (`TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch`), the answer's bytes (`TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead`), what a fill reads of a document, the keywords of a manifest, the folded columns |
 | Unit, deploy | [deploy_test.go](../../internal/formats/npm/deploy_test.go) | the request read from tiny tarballs (`TestR_NPM_036_ADeployReadsThePublishFromTheTarball`: the normalized manifest, the canonical path, the name, version, tag and archive refusals), and the refusals before the body (`TestR_NPM_036_ADeployOfAnotherFileIsRefusedBeforeTheBody`) |
 | Scanner | [publish](../../internal/formats/npm/publish/) | the body rules, the 96 MiB streaming bound, `FuzzPublishScanner` |
 | Fuzz | `FuzzMatch` (own, escaped-path properties), `FuzzKitMatch` and `FuzzInspect` (the kit's, R-ARCH-028), `FuzzPublishScanner` | no panic, canonical names, classified errors |
-| Integration | [test/integration/npm](../../test/integration/npm/) | against PostgreSQL and the object store, with replicas started through `app.New` (`testenv.NewStack`, `Start`, `Do`): publish rows and item, tags and the latest guard, immutability, the retry on another replica, concurrent publishes of two versions, of one new name and of look-alike names, ownership races, auto claim, archive rules, limits, a slow 64 MiB publish (no transaction held while the body arrives, a live heap below the tarball's size), the route contract over the real chain and the store's writes; [documents_test.go](../../test/integration/npm/documents_test.go): publish then view on another of three replicas 100 times with Valkey reachable, 50 iterations of publish, tag and unpublish with Valkey unreachable, validators and `304` on every replica, the clock rules, 1,000 versions; [mutations_test.go](../../test/integration/npm/mutations_test.go): tag writes and concurrent writes of all kinds; [deploy_files_test.go](../../test/integration/npm/deploy_files_test.go): a tarball through `/files/` at another path and at its own, then the package document and the byte-identical tarball, then other bytes refused (R-NPM-036); [exposure_test.go](../../test/integration/npm/exposure_test.go): R-NPM-048 and R-EP-018 on a second endpoint `customers` with the rule of R-EP-012 (see [endpoints.md](endpoints.md#tests)) |
+| Integration | [test/integration/npm](../../test/integration/npm/) | against PostgreSQL and the object store, with replicas started through `app.New` (`testenv.NewStack`, `Start`, `Do`): publish rows and item, tags and the latest guard, immutability, the retry on another replica, concurrent publishes of two versions, of one new name and of look-alike names, ownership races, auto claim, archive rules, limits, a slow 64 MiB publish (no transaction held while the body arrives, a live heap below the tarball's size), the route contract over the real chain and the store's writes; [documents_test.go](../../test/integration/npm/documents_test.go): publish then view on another of three replicas 100 times with Valkey reachable, 50 iterations of publish, tag and unpublish with Valkey unreachable, validators and `304` on every replica, the clock rules, 1,000 versions; [mutations_test.go](../../test/integration/npm/mutations_test.go): tag writes and concurrent writes of all kinds; [deploy_files_test.go](../../test/integration/npm/deploy_files_test.go): a tarball through `/files/` at another path and at its own, then the package document and the byte-identical tarball, then other bytes refused (R-NPM-036); [search_test.go](../../test/integration/npm/search_test.go): a package found right after its publish, `scope:`, a caller without `read` on a member, one name of two members, a remote's stored document and no search upstream (R-NPM-037); [exposure_test.go](../../test/integration/npm/exposure_test.go): R-NPM-048 and R-EP-018 on a second endpoint `customers` with the rule of R-EP-012 (see [endpoints.md](endpoints.md#tests)) |
 
 ```sh
 go test ./internal/formats/npm/...

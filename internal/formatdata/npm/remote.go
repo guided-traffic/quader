@@ -75,6 +75,10 @@ func (s *Store) ApplyFill(ctx context.Context, tx meta.Tx, f rows.RemoteFill) (r
 			return rows.RemoteApplied{}, err
 		}
 	}
+	// What the search finds the stored document by and shows of it (R-NPM-037): the record of the document stored now.
+	if err := setRemoteSearch(ctx, qs, f); err != nil {
+		return rows.RemoteApplied{}, err
+	}
 	names := make([]string, len(f.Versions))
 	integrities := make([]string, len(f.Versions))
 	shasums := make([]string, len(f.Versions))

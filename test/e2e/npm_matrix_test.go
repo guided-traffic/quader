@@ -257,7 +257,7 @@ var npmScenarios = []npmScenario{
 		}
 		return ""
 	}, run: scenarioAudit},
-	{id: "search", reqs: "R-NPM-037-unbuilt R-NPM-043 R-NPM-045", na: naUnless("neither Yarn 1.22 nor Yarn 4 has a search command", "npm", "pnpm"), run: scenarioSearch},
+	{id: "search", reqs: "R-NPM-037 R-NPM-040 R-NPM-045", na: naUnless("neither Yarn 1.22 nor Yarn 4 has a search command", "npm", "pnpm"), run: scenarioSearch},
 	{id: "deferred-endpoints", reqs: "R-NPM-043", na: naUnless("the commands of the criterion (token, profile, org, access) are npm's", "npm"), run: scenarioDeferred},
 	{id: "lockfile-reinstall", reqs: "R-NPM-040 R-NPM-045", run: scenarioLockfileReinstall},
 	{id: "yarn4-lockfile", reqs: "R-NPM-042", na: naUnless("the conventional-URL lockfile is Yarn 2+ behaviour", "yarn4"), run: scenarioYarn4Lockfile},
@@ -630,13 +630,21 @@ func scenarioAudit(t *testing.T, c *npmClient) {
 	}
 }
 
-// scenarioSearch: search is P1 (R-NPM-037) and not built; the endpoint answers 404 as R-NPM-043 prescribes for a GET. The
-// scenario names R-NPM-037 with the marker -unbuilt, so it proves the refusal and never the search (Q-ARCH-811).
+// scenarioSearch: the client's search finds the row's packages right after their publish, and scope: narrows the hits to the
+// scope (R-NPM-037). --json prints every hit's whole name, which the table cuts to the terminal's width; npm, pnpm 10 (which
+// hands search to npm) and pnpm 11 (its own command, the same answer read the same way) all take it.
 func scenarioSearch(t *testing.T, c *npmClient) {
+	plain, scoped := c.ensurePublished()
 	dir := c.project("search", nil)
 	c.configure(dir)
-	r := c.run(dir, "search", "e2e")
-	c.expectRefusal(t, c.row+" search", r, "404", 20*time.Second)
+	all := c.must(dir, "search", "--json", c.tag).Out
+	if !strings.Contains(all, `"`+plain+`"`) || !strings.Contains(all, `"`+scoped+`"`) {
+		t.Errorf("%s search %s lists neither or one of %s and %s:\n%s", c.row, c.tag, plain, scoped, tailLines(all, 20))
+	}
+	inScope := c.must(dir, "search", "--json", "scope:e2e", c.tag).Out
+	if !strings.Contains(inScope, `"`+scoped+`"`) || strings.Contains(inScope, `"`+plain+`"`) {
+		t.Errorf("%s search scope:e2e %s lists not only %s:\n%s", c.row, c.tag, scoped, tailLines(inScope, 20))
+	}
 }
 
 // scenarioDeferred is the acceptance criterion of R-NPM-043: the commands of endpoints the registry does not

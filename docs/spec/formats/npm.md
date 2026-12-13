@@ -1,8 +1,8 @@
 # npm registry
 
 Status: built, except R-NPM-022 (trusted
-publishing), R-NPM-034 (the external dependency rewrite), R-NPM-035 (the recalculation of npm metadata), R-NPM-037 (search) and
-R-NPM-039 (the build-tool lookup); R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
+publishing), R-NPM-034 (the external dependency rewrite), R-NPM-035 (the recalculation of npm metadata) and
+R-NPM-039 (the build-tool lookup); R-NPM-037 (search, built on 2026-12-13), R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) and R-NPM-036 (a deploy of a tarball without the npm client, through `/files/` and the
 screen's **Upload package**) are built
 
@@ -355,7 +355,10 @@ CREATE TABLE npm_packages (
                                                   -- no rev_seq here: packages.rev_seq (R-NPM-009)
   dist_tags      jsonb       NOT NULL DEFAULT '{}'::jsonb,  -- {"latest": "1.2.0", "next": "2.0.0-rc.1"}
   modified_at    timestamptz NOT NULL DEFAULT now(),
-  -- search_vector tsvector: added with R-NPM-037 (P1) as an expand step (Q-ARCH-191)
+  search_vector  tsvector,                        -- R-NPM-037: folded name, keywords, description of
+                                                  -- latest; NULL until written (ADR-488)
+  search_scope   text        NOT NULL DEFAULT '', -- folded scope without '@', '' unscoped
+  search_keywords text[]     NOT NULL DEFAULT '{}', -- folded keywords of latest
   UNIQUE (repo_id, name_fold)
 );
 
@@ -1455,7 +1458,10 @@ CREATE TABLE npm_remote_packages (
   doc_sha256     bytea       NOT NULL,            -- digest of the stored upstream document
   doc_modified   timestamptz,                     -- its time.modified, capped at the store time
                                                   -- (PostgreSQL clock); NULL if absent or unparseable
-  -- search_vector tsvector: added with R-NPM-037 (P1) as an expand step (Q-ARCH-191)
+  search_vector  tsvector    NOT NULL DEFAULT ''::tsvector, -- R-NPM-037, of the document's latest
+  search_scope   text        NOT NULL DEFAULT '',
+  search_keywords text[]     NOT NULL DEFAULT '{}',
+  search_hit     jsonb,                           -- the hit the search answers; NULL until the next fill
   PRIMARY KEY (repo_id, name)
 );
 -- "Gone from the upstream" is not an npm column: it is the core's upstream_gone_at on the package
@@ -2073,6 +2079,12 @@ Acceptance criteria:
 ### R-NPM-037 · Search
 Priority: **P1** · Covers: PKG-NPM-048, SRCH-050
 
+Built on 2026-12-13: [search.go](../../../internal/formats/npm/search.go) (the route, the qualifiers, the decisions per name, the
+answer), [formatdata/npm/search.go](../../../internal/formatdata/npm/search.go) and
+[npm_search.sql](../../../internal/meta/postgres/queries/npm_search.sql) (the columns and the statements); the matching and the scores
+are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-name-first), the bounds
+[Q-NPM-100](#q-npm-100--size-from-and-the-scans-of-a-search-are-bounded), the writes [decisions.md](../../decisions.md) ADR-488.
+
 `GET -/v1/search?text=<query>&size=<n>&from=<n>` (`npm search`, `pnpm search`):
 
 ```json
@@ -2082,7 +2094,7 @@ Priority: **P1** · Covers: PKG-NPM-048, SRCH-050
       "package": {
         "name": "@acme/ui", "scope": "acme", "version": "1.2.0", "description": "Acme UI kit",
         "keywords": ["ui"], "date": "2026-10-28T09:12:44.512Z",
-        "links": { "npm": "https://quader.example.com/ui/packages/npm-all/@acme/ui" },
+        "links": { "npm": "https://quader.example.com/projects/web/packages/npm/@acme/ui" },
         "publisher": { "username": "alice" }, "maintainers": [ { "username": "alice" } ]
       },
       "score": { "final": 1.0, "detail": { "quality": 1.0, "popularity": 1.0, "maintenance": 1.0 } },
@@ -2094,10 +2106,11 @@ Priority: **P1** · Covers: PKG-NPM-048, SRCH-050
 }
 ```
 
-- `size` defaults to 20, maximum 250; `from` defaults to 0; `quality`, `popularity` and
-  `maintenance` are accepted and ignored.
+- `size` defaults to 20, maximum 250 (a larger one is cut to 250, one below 1 is 1, an unreadable one is the default); `from` defaults to 0, and
+  a `from` beyond 5,000 answers an empty page with the total (Q-NPM-100); `quality`, `popularity` and `maintenance` are accepted and
+  ignored. `links.npm` is the package's page in the project of the repository that supplied the hit.
 - Qualifiers `scope:<scope>` and `keywords:<k1,k2>` MUST be honoured; other qualifiers are free
-  text.
+  text. The free words are prefixes, every one required; a text of qualifiers only lists every package they admit (Q-NPM-99).
 - Index: PostgreSQL full-text over name, description and keywords of each package's `latest`
   version (`search_vector` of R-NPM-006 and R-NPM-024), updated inside the publish, unpublish and
   dist-tag transactions, so a package is searchable as soon as its publish returns. Remote
@@ -2106,7 +2119,9 @@ Priority: **P1** · Covers: PKG-NPM-048, SRCH-050
   a person, never this route ([remote-curation.md](../remote-curation.md) R-CUR-007). Virtual
   repositories search the members selected as in R-NPM-030, deduplicate by name in member order,
   and rank by text relevance, returned as score.
-- Permission: `read`, results filtered per name (R-AUTHZ-007).
+- Permission: `read`, results filtered per name (R-AUTHZ-007), with the endpoint's exposure (R-NPM-048) and the claims, pin rules and
+  patterns that keep a name away from a member (R-NPM-033). Where these are decided in the format, a request reads at most 50,000
+  matches and answers 400 beyond ([H-3531](#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches)).
 
 Acceptance criteria:
 
@@ -2283,7 +2298,8 @@ Acceptance criteria:
 - Every pnpm gate row of R-NPM-045: `pnpm install` of a workspace with 3 internal and 300 public
   packages through `npm-all` succeeds with an empty store and again with a warm store and
   `--frozen-lockfile`; `pnpm publish`, `pnpm dist-tag add`, `pnpm unpublish`, `pnpm whoami`,
-  `pnpm search` and `pnpm audit` behave as specified.
+  `pnpm search` and `pnpm audit` behave as specified. `pnpm search` sends npm's request (pnpm 10 hands the command to npm, pnpm 11 sends
+  `text` and `size` and reads `objects[].package` as npm does), so R-NPM-037's one answer serves both.
 - Yarn 1.22: `yarn install` with `always-auth=true` against a repository without anonymous read
   succeeds for scoped and unscoped packages; `yarn publish` publishes.
 
@@ -2864,7 +2880,8 @@ document and before compression:
 - **Other documents.** `GET -/package/{name}/dist-tags` returns the filtered tags. The
   single-version document (R-NPM-014, P1) answers 404 for a hidden version or a dropped tag, and a
   tag names the version of the filtered tags, so `{name}/latest` is the moved `latest`. Search
-  (R-NPM-037, P1) returns only exposed packages, with the filtered `latest` as their version.
+  (R-NPM-037, P1) returns only exposed packages; a package whose stored `latest` the rules hide is not listed
+  ([H-3530](#h-3530--a-package-whose-latest-a-view-hides-is-not-found-by-the-search)).
 - **Tarballs** of hidden versions answer the 404 of R-EP-013; the version is the one R-NPM-015
   parses from the file name.
 - **No writes.** `?write=true`, publish, dist-tag writes, deprecation and unpublish answer 403
@@ -5580,6 +5597,48 @@ no repository settings [V, `formats.CopyEvent`].
 
 **Choice:** (a). **Applied in the spec:** R-NPM-008.
 
+### Q-NPM-99 · A search matches word prefixes and scores the exact name first
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+Context: R-NPM-037 asks for a text search over name, description and keywords of `latest`, with `scope:` and `keywords:` honoured and
+a score per hit, and leaves open how words match, how hits are ranked and what a text without words lists. npm's client sends the
+words as typed (lowercased), shows the hits in the order of the answer and reads `score` nowhere; pnpm reads neither. Text is folded in
+Go, never by the database (R-HA-013, Q-HA-511).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every free word is a prefix that must occur in the folded name, keywords or description (`'w1':* & 'w2':*`); the exact name or a text of qualifiers only scores 1, every other hit PostgreSQL's `ts_rank` of the weighted vector (name A, keywords B, description C) normalized below 1; ties by name in byte order (chosen) | One GIN index, the same rule as the package search of the screens | `npm search reac` finds `react` as one types; the package one names stands first; deterministic pages | A popular package ranks with an unknown one of the same words |
+| (b) Whole words only | `to_tsquery` without `:*` | Fewer hits | A partial word finds nothing, unlike the public registry |
+| (c) Rank by popularity (downloads) as the public registry does | A download count per package | Familiar order | Quader's downloads of a package are not the world's, and the count would be read per hit |
+
+**Choice:** (a). `scope:a scope:b` and `keywords:x,y` are alternatives (any one of them admits a package), the first 32 terms of a
+text count, other qualifiers (`author:`, `maintainer:`, `is:`, `not:`) are free text, and the score's `detail` is 1 for `quality`,
+`popularity` and `maintenance`, which Quader does not measure.
+**Rationale:** the clients show the order and nothing else, so an order a person predicts (the name typed first, then the best text
+match) is the whole value of the score; (c) would rank by a number that means something else here.
+**Applied in the spec:** R-NPM-037. Code: `parseSearch` in `internal/formats/npm/search.go`, `NPMSearchLocal` and `NPMSearchRemote` in
+`internal/meta/postgres/queries/npm_search.sql`.
+
+### Q-NPM-100 · Size, from and the scans of a search are bounded
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+Context: R-NPM-037 sets `size` to 20 by default and 250 at most and says nothing of `from`, of the order across the members of a
+virtual repository or of a search whose hits have to be decided name by name (a caller who reads some names only, an endpoint's
+exposure, a remote's delivery rules, patterns, claims and pin rules): those names cannot be counted by the database.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `from` up to 5,000 (a later page is empty, with the total); a local repository read whole is counted and paged by the database; every other search reads the matches of its members in resolution order, decides each name, keeps it from the first member that supplies it, orders the kept by score, member and name, and stops at 50,000 matches with a 400 that asks for a narrower text (chosen) | The public registry's window; one bound per request | Every total is exact; the cost of a request is bounded; the virtual order is the resolution order the clients install by | A text that matches more than 50,000 packages through a virtual repository is refused instead of answered |
+| (b) Decide only the page's names and estimate the total | — | Any number of matches | A total and a page that disagree; pages that skip or repeat names a caller may not see |
+| (c) No bound | — | Never refused | One request reads every package of every member |
+
+**Choice:** (a).
+**Rationale:** a page of a search is shown once and seldom followed past a few pages; an exact answer with a bound beats an estimate
+without one. The bound is [H-3531](#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches).
+**Applied in the spec:** R-NPM-037. Code: `runSearch` in `internal/formats/npm/search.go`.
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -5675,3 +5734,17 @@ busy with index builds.
 Component: the package screens (R-NPM-051). Subject: a tarball whose README comes late in a large archive. Each README request of a
 cached version streams the stored tarball up to the file, within the bounds of R-ARCH-028 and 20 seconds, as an Ansible Galaxy version without a stored README row
 does (formats/ansible.md H-853). Live for every remote npm package page; the cost is the size of what precedes the README in the archive.
+
+### H-3530 · A package whose latest a view hides is not found by the search
+
+Component: the search (R-NPM-037) on an endpoint with exposure rules (R-NPM-048) or through a remote with delivery rules (R-NPM-049).
+Subject: a package whose stored `latest` the rules hide while they expose another of its versions. The index holds the text of the
+stored `latest` only, so the search drops the package where R-NPM-048 would list it with the filtered `latest`. Live wherever such
+rules hide a `latest`; nothing hidden is shown, a visible package is missing from the hits, and `npm view` and installs still serve it.
+
+### H-3531 · A search whose hits are decided name by name reads at most 50,000 matches
+
+Component: the search (R-NPM-037, Q-NPM-100). Subject: a search through a virtual repository or a remote, by a caller whose read is
+decided per name, on an endpoint with exposure rules, or of a repository with patterns. Such a request reads the matches of its members
+up to 50,000 and answers 400 "The search matches too many packages to decide which you may see. Narrow the search." beyond, also when
+the caller would see few of them. Live; reached by a text of one or two letters, or of qualifiers only, over a large remote cache.

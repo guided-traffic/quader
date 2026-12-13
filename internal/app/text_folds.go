@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
+	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -30,6 +31,7 @@ func textFolds() []textFold {
 		{"Ansible collection search vectors", ansibledata.FillCollectionSearch},
 		{"Ansible role search vectors", ansibledata.FillRoleSearch},
 		{"NuGet search fields", nugetdata.FillSearchFields},
+		{"npm search vectors", npmdata.FillSearch},
 		{"package names of vulnerability findings", vulnstore.FillFolds},
 		{"file names", items.FillFolds},
 	}

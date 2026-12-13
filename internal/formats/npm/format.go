@@ -193,6 +193,9 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 		if isAudit(p.Path) || isIdentity(p.Path) { // forwarded and never cached (R-NPM-038, R-NPM-019)
 			return formats.PathInfo{Kind: formats.PathVolatile}
 		}
+		if _, search := matchOp("v1", "search")(p.Path); search { // an answer per caller, never cached (R-NPM-037)
+			return formats.PathInfo{Kind: formats.PathVolatile}
+		}
 		// The keys and a version's attestations are documents a remote stores (R-SIG-028); the attestations belong to their version.
 		if n, version, keys, ok := signaturePath(p.Path); ok {
 			if keys {

@@ -373,7 +373,8 @@ func (s *Store) Tombstone(ctx context.Context, tx meta.Tx, in rows.TombstoneInpu
 		map[string]any{"package": in.Name, "version": in.Version, "integrity": integrity, "unit": in.Name}, "", journal)
 }
 
-// setTags stores the complete dist-tags map.
+// setTags stores the complete dist-tags map and the search columns of the version latest names (R-NPM-037, ADR-488): every write of
+// a package's dist-tags passes here, in its transaction, so a package is found by its latest version as soon as the write commits.
 func setTags(ctx context.Context, qs *q.Queries, packageID int64, tags map[string]string, at time.Time) error {
 	if tags == nil {
 		tags = map[string]string{}
@@ -389,7 +390,7 @@ func setTags(ctx context.Context, qs *q.Queries, packageID int64, tags map[strin
 	if n != 1 {
 		return errs.E(errs.Internal, errs.CodeInternal, "The npm row of the package is missing.")
 	}
-	return nil
+	return setSearch(ctx, qs, packageID, tags["latest"])
 }
 
 // record writes a transactional event.

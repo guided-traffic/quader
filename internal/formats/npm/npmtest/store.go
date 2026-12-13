@@ -5,7 +5,7 @@
 // look-alike name is refused, the tags are stored as given, and a document holds the
 // versions that are neither removed nor tombstoned.
 //
-// It imports the rows leaf only, so the format's own tests can import it.
+// It imports the rows leaf and internal/textfold only, so the format's own tests can import it.
 package npmtest
 
 import (
@@ -93,7 +93,9 @@ type Store struct {
 	HeldQueries int
 	// AuditQueries counts the calls of AuditNames.
 	AuditQueries int
-	audit        AuditFacts
+	// SearchQueries counts the calls of Search (R-NPM-037).
+	SearchQueries int
+	audit         AuditFacts
 }
 
 // New creates an empty store.

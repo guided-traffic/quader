@@ -119,8 +119,9 @@ sample IDs, because CI feeds them to the generator too.
 **A test that holds a refusal** names the requirement it holds plainly and the requirement that is not built with the marker
 `-unbuilt` directly after the ID, `_unbuilt` in a Go function name
 ([Q-ARCH-811](../spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)):
-the search case of the npm client matrix is `search R-NPM-037-unbuilt R-NPM-043 R-NPM-045`, so it proves R-NPM-043 (an unimplemented
-endpoint answers predictably) and R-NPM-045, and keeps R-NPM-037 (search) out of the record while it passes. A failing refusal test says
+the subtest `R-REPO-024 R-REPO-037-unbuilt an Owner chooses no outbound path of its own` of
+[owner_repositories_test.go](../../test/integration/projects/owner_repositories_test.go) proves R-REPO-024 (a remote's settings) and keeps
+R-REPO-037 (outbound proxies) out of the record while it passes. A failing refusal test says
 nothing about the marked requirement (its refusal may be gone because the requirement was built); a marked ID the specification does not
 define fails like any unknown ID. When the requirement is built, the test changes: it asserts the behaviour and names the ID plainly.
 `unbuiltIn` in [evidence.go](../../internal/tools/coverage/evidence.go) reads the marker; the cases are in `TestEvidence`.
