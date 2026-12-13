@@ -2369,6 +2369,8 @@ jobs:
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
       # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
       QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
+      # The cluster is deleted after the set: removing the Bastions and returning to the default profile would cost 72 s for nothing.
+      QUADER_E2E_BASTION_KEEP: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v7

@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -68,10 +69,15 @@ type basPhase struct {
 // send every tarball and package to the main installation once; a second run with an empty client cache within the
 // revalidation period sends nothing for a tarball, a .nupkg or a document; after it, only conditional requests that
 // transfer no artifact (R-BAS-021, R-BAS-022, R-BAS-023, R-BAS-033, R-BAS-040).
+//
+// The two sites run side by side, so that the revalidation period one site waits out is spent on the runs of the other. Their client
+// runs take turns: a window of the main installation's request log counts the requests of the pods of both Bastions.
 func TestBastion_R_BAS_049_ColdAndWarmCache(t *testing.T) {
 	env := basFx(t)
+	var turn sync.Mutex
 	for _, site := range env.sites() {
 		t.Run(site.variant, func(t *testing.T) {
+			t.Parallel()
 			type run struct {
 				name    string
 				cold    func() basPhase
@@ -81,6 +87,8 @@ func TestBastion_R_BAS_049_ColdAndWarmCache(t *testing.T) {
 			}
 			var runs []run
 			measure := func(f func()) basPhase {
+				turn.Lock()
+				defer turn.Unlock()
 				w := openMainWindow(t)
 				f()
 				a, d := splitKinds(w.done())
@@ -125,6 +133,9 @@ func TestBastion_R_BAS_049_ColdAndWarmCache(t *testing.T) {
 				return basSum(t, site, "quader_bastion_requests_total", `class="artifact"`, `result="hit"`)
 			}
 			warmDocs := map[string]int{}
+			// a run's "after the period" waits out the revalidation period from the end of its own warm run, not from the end of the
+			// site's last one
+			periodOver := map[string]time.Time{}
 			for _, r := range runs {
 				t.Run(r.name+" cold then warm", func(t *testing.T) {
 					cold := r.cold()
@@ -157,10 +168,11 @@ func TestBastion_R_BAS_049_ColdAndWarmCache(t *testing.T) {
 						t.Errorf("%s: the Bastion served %v artifacts from its cache on the warm run, want %d: the client did not ask for them", r.name, got, r.artsCnt)
 					}
 				})
+				periodOver[r.name] = time.Now().Add(basRevalidate + 5*time.Second)
 			}
-			t.Logf("waiting out the revalidation period of %s", basRevalidate)
-			time.Sleep(basRevalidate + 5*time.Second)
+			t.Logf("waiting out the revalidation period of %s after each warm run", basRevalidate)
 			for _, r := range runs {
+				time.Sleep(time.Until(periodOver[r.name]))
 				t.Run(r.name+" after the period", func(t *testing.T) {
 					after := r.after()
 					if len(after.artifacts) != r.artsCnt {

@@ -12,12 +12,15 @@ package e2e
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -39,70 +42,123 @@ func upBastionImage() string {
 	return "guidedtraffic/quader-bastion:dev"
 }
 
-// buildIfaceImage builds guidedtraffic/quader:iface from the release image and guidedtraffic/quader-bastion:iface from the Bastion's
-// image, each with its binary of the overlay, and loads both into the kind cluster.
-func buildIfaceImage(t testing.TB) {
+// The build of the two images of the mismatch takes one and a half minutes. TestBastion_R_BAS_049_MainUnreachable starts it before it
+// waits out the grace period, when this run selects TestBastion_R_BAS_049_InterfaceMismatch; the mismatch waits for it, and starts it
+// itself when nothing did.
+var ifaceBuild struct {
+	once sync.Once
+	done chan struct{}
+	err  error
+}
+
+// startIfaceBuild begins buildIfaceImages in the background, once per run.
+func startIfaceBuild() {
+	ifaceBuild.once.Do(func() {
+		ifaceBuild.done = make(chan struct{})
+		go func() {
+			defer close(ifaceBuild.done)
+			ifaceBuild.err = buildIfaceImages()
+		}()
+	})
+}
+
+// waitIfaceImages returns when both images of the mismatch are built and loaded.
+func waitIfaceImages(t testing.TB) {
 	t.Helper()
+	startIfaceBuild()
+	<-ifaceBuild.done
+	if ifaceBuild.err != nil {
+		t.Fatal(ifaceBuild.err)
+	}
+}
+
+// selected says whether this run's -run and -skip select the top-level test name. Only the first element of a pattern is read: a
+// wrong answer costs a build that nobody waits for, or a mismatch that builds its images itself.
+func selected(name string) bool {
+	if f := flag.Lookup("test.run"); f != nil && f.Value.String() != "" {
+		if re, err := regexp.Compile(strings.Split(f.Value.String(), "/")[0]); err == nil && !re.MatchString(name) {
+			return false
+		}
+	}
+	// a -skip with a slash skips subtests, not the test itself
+	if f := flag.Lookup("test.skip"); f != nil && f.Value.String() != "" && !strings.Contains(f.Value.String(), "/") {
+		if re, err := regexp.Compile(f.Value.String()); err == nil && re.MatchString(name) {
+			return false
+		}
+	}
+	return true
+}
+
+// buildIfaceImages builds guidedtraffic/quader:iface from the release image and guidedtraffic/quader-bastion:iface from the Bastion's
+// image, each with its binary of the overlay, and loads both into the kind cluster.
+func buildIfaceImages() error {
 	src, err := os.ReadFile(filepath.Join(cfg.repo, "internal/bastion/iface/version.go"))
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	from := fmt.Sprintf("const InterfaceVersion = %d", iface.InterfaceVersion)
 	if !strings.Contains(string(src), from) {
-		t.Fatalf("internal/bastion/iface/version.go no longer holds %q: adapt the overlay of the mismatch scenario", from)
+		return fmt.Errorf("internal/bastion/iface/version.go no longer holds %q: adapt the overlay of the mismatch scenario", from)
 	}
-	tmp := t.TempDir()
+	tmp, err := os.MkdirTemp("", "quader-e2e-iface-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
 	version := filepath.Join(tmp, "version.go")
 	if err := os.WriteFile(version, []byte(strings.Replace(string(src), from, fmt.Sprintf("const InterfaceVersion = %d", iface.InterfaceVersion+1), 1)), 0o644); err != nil {
-		t.Fatal(err)
+		return err
 	}
 	// the embedded OpenAPI document names the interface version of the operations and the main installation refuses to start when it
 	// differs from the constant (internal/api/v1/document.go), so the copy that is embedded says the next version as well
 	doc, err := os.ReadFile(filepath.Join(cfg.repo, "internal/api/v1/openapi.yaml"))
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	docPath := filepath.Join(tmp, "openapi.yaml")
 	if err := os.WriteFile(docPath, []byte(strings.ReplaceAll(string(doc), fmt.Sprintf("x-quader-bastion-interface: %d", iface.InterfaceVersion), fmt.Sprintf("x-quader-bastion-interface: %d", iface.InterfaceVersion+1))), 0o644); err != nil {
-		t.Fatal(err)
+		return err
 	}
 	overlay, _ := json.Marshal(map[string]any{"Replace": map[string]string{
 		filepath.Join(cfg.repo, "internal/bastion/iface/version.go"): version,
 		filepath.Join(cfg.repo, "internal/api/v1/openapi.yaml"):      docPath,
 	}})
 	if err := os.WriteFile(filepath.Join(tmp, "overlay.json"), overlay, 0o644); err != nil {
-		t.Fatal(err)
+		return err
 	}
-	ctx := filepath.Join(tmp, "ctx")
-	if err := os.MkdirAll(ctx, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	run := func(env []string, name string, args ...string) {
-		t.Helper()
+	run := func(env []string, name string, args ...string) error {
 		cmd := exec.Command(name, args...)
 		cmd.Dir = cfg.repo
 		cmd.Env = append(os.Environ(), env...)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, tail(string(out), 1500))
+			return fmt.Errorf("%s %s: %w\n%s", name, strings.Join(args, " "), err, tail(string(out), 1500))
 		}
+		return nil
 	}
 	for _, img := range []struct{ binary, from, tag string }{
 		{"quader", upImage(), basIfaceImage},
 		{"quader-bastion", upBastionImage(), basIfaceBastionImage},
 	} {
-		dir := filepath.Join(ctx, img.binary)
+		dir := filepath.Join(tmp, "ctx", img.binary)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
+			return err
 		}
-		run([]string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + runtime.GOARCH}, "go", "build", "-overlay", filepath.Join(tmp, "overlay.json"),
-			"-trimpath", "-buildvcs=false", "-o", filepath.Join(dir, img.binary), "./cmd/"+img.binary)
+		if err := run([]string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + runtime.GOARCH}, "go", "build", "-overlay", filepath.Join(tmp, "overlay.json"),
+			"-trimpath", "-buildvcs=false", "-o", filepath.Join(dir, img.binary), "./cmd/"+img.binary); err != nil {
+			return err
+		}
 		dockerfile := "FROM " + img.from + "\nCOPY " + img.binary + " /usr/local/bin/" + img.binary + "\n"
 		if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(dockerfile), 0o644); err != nil {
-			t.Fatal(err)
+			return err
 		}
-		run(nil, "docker", "build", "-t", img.tag, dir)
-		run(nil, "kind", "load", "docker-image", img.tag, "--name", strings.TrimPrefix(cfg.kubeContext, "kind-"))
+		if err := run(nil, "docker", "build", "-t", img.tag, dir); err != nil {
+			return err
+		}
+		if err := run(nil, "kind", "load", "docker-image", img.tag, "--name", strings.TrimPrefix(cfg.kubeContext, "kind-")); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // upMainTry runs up.sh in the bastion profile with more environment (QUADER_HELM_EXTRA, or QUADER_IMAGE for another image); it
@@ -145,7 +201,7 @@ func basMismatch(t testing.TB, s *basSite) (mismatch []float64, mainVersion []fl
 func TestBastion_R_BAS_049_InterfaceMismatch(t *testing.T) {
 	env := basFx(t)
 	site := env.bkt
-	buildIfaceImage(t)
+	waitIfaceImages(t)
 	cold := "bas" + env.run + "-cold-mismatch"
 	env.publishNPM(t, basNPMRepo, cold, "1.0.0", nil)
 	setN := env.npmSets["pnpm"]
@@ -153,10 +209,24 @@ func TestBastion_R_BAS_049_InterfaceMismatch(t *testing.T) {
 	dir := env.basNPMProject(t, c, setN, "mismatch", site)
 
 	t.Cleanup(func() {
-		upMain(t)
-		if out, err := basScriptTry("install", site.variant); err != nil {
-			t.Errorf("restoring the Bastion: %v\n%s", err, tail(out, 1000))
+		// The main installation and the Bastion return to the builds under test side by side: a Bastion's readiness is its cache's,
+		// and a replica that meets the other version on the way handshakes again at its next poll.
+		bastion := make(chan error, 1)
+		go func() {
+			out, err := basScriptTry("install", site.variant)
+			if err != nil {
+				err = fmt.Errorf("restoring the Bastion: %w\n%s", err, tail(out, 1000))
+			}
+			bastion <- err
+		}()
+		mainErr := upMainTry()
+		if err := <-bastion; err != nil {
+			t.Error(err)
 		}
+		if mainErr != nil {
+			t.Fatal(mainErr)
+		}
+		waitServingSettled(t)
 		waitFor(t, "the mismatch to be gone after the restore", 3*time.Minute, 2*time.Second, func() bool { m, _ := basMismatch(t, site); return allEqual(m, 0) })
 	})
 

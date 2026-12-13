@@ -151,7 +151,11 @@ func TestBastion_R_BAS_049_MainUnreachable(t *testing.T) {
 		}
 	})
 
-	// everything 503 once period + grace_period have passed since the last answer was obtained
+	// everything 503 once period + grace_period have passed since the last answer was obtained; the images of the interface
+	// mismatch are built meanwhile
+	if selected("TestBastion_R_BAS_049_InterfaceMismatch") {
+		startIfaceBuild()
+	}
 	until := obtained.Add(basAnswerPeriod + basGrace + 15*time.Second)
 	t.Logf("waiting until %s after the last answer for the grace to end", time.Until(until).Round(time.Second))
 	time.Sleep(time.Until(until))
@@ -163,7 +167,8 @@ func TestBastion_R_BAS_049_MainUnreachable(t *testing.T) {
 			}
 		}
 		c.wipeClientState(dir) // the client cache would serve the packages
-		r := c.run(dir, "ci")
+		// npm's two retries wait 1 s and 2 s instead of its default 10 s and 60 s: the same three attempts, 67 s sooner
+		r := c.run(dir, "ci", "--fetch-retry-mintimeout=1000", "--fetch-retry-maxtimeout=2000")
 		// the 503 is asserted above on the requests themselves; npm retries a 503 and, after its retries, may report the last attempt's
 		// reset instead (seen once: ECONNRESET), so the client's verdict is that the install failed
 		if r.Code == 0 {
