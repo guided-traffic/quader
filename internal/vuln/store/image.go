@@ -126,8 +126,8 @@ func (s *Images) DueCount(ctx context.Context, dbDigest string) (n int64, err er
 	return n, err
 }
 
-// NextNew reports how long until the first discovered manifest that waits out its scan delay becomes due, and false when none waits
-// (Q-VULN-268).
+// NextNew reports how long until the first discovered manifest that waits out its scan delay becomes due, 0 when its delay ended since
+// the last Due, and false when none waits (Q-VULN-268, Q-VULN-367). It reads only rows Due takes once they are due.
 func (s *Images) NextNew(ctx context.Context) (wait time.Duration, ok bool, err error) {
 	var secs float64
 	err = s.tx(ctx, func(qs *q.Queries) (err error) {

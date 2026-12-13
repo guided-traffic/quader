@@ -889,15 +889,20 @@ func (q *Queries) VulnImageMoveTool(ctx context.Context, tool string) (int64, er
 }
 
 const vulnImageNextNew = `-- name: VulnImageNextNew :one
-SELECT COALESCE(EXTRACT(EPOCH FROM min(s.not_before) - now()), -1)::float8 AS wait_seconds
+SELECT (CASE WHEN min(s.not_before) IS NULL THEN -1 ELSE GREATEST(EXTRACT(EPOCH FROM min(s.not_before) - now()), 0) END)::float8 AS wait_seconds
   FROM vuln_image_scan s
- WHERE s.state = 'pending' AND (s.error_code IS NULL OR s.error_code = 'blobs_pending') AND s.not_before > now()
+  JOIN repositories r ON r.id = s.repo_id
+ WHERE r.lifecycle = 'active' AND NOT COALESCE((r.config->>'disabled')::boolean, false)
+   AND s.state = 'pending' AND (s.error_code IS NULL OR s.error_code = 'blobs_pending')
 `
 
-// The seconds until the first manifest that was discovered and still waits out its scan delay becomes due, or -1 when none waits
-// (Q-VULN-268): a run that finds nothing due runs again at that time instead of at the task's next slot. A row that was put off keeps
-// its code and is left to the schedule, so an outage of the scanners does not wake a run per deferral; a row that waits for its blobs
-// (blobs_pending, Q-VULN-282) is the image's own wait, like the scan delay, and wakes the run as a discovered one does.
+// The seconds until the first discovered manifest becomes due, 0 when one is due already, or -1 when none waits (Q-VULN-268): a run that
+// finds nothing due runs again at that time instead of at the task's next slot. The rows are those VulnImageDue takes once their delay
+// ends, of repositories that are active and enabled (Q-VULN-367): one whose delay ended after the run's look at the due rows is due now
+// and wakes the next run at once, and a row VulnImageDue leaves out never sets a wait, which for a passed one would wake run after run.
+// A row that was put off keeps its code and is left to the schedule, so an outage of the scanners does not wake a run per deferral; a
+// row that waits for its blobs (blobs_pending, Q-VULN-282) is the image's own wait, like the scan delay, and wakes the run as a
+// discovered one does.
 func (q *Queries) VulnImageNextNew(ctx context.Context) (float64, error) {
 	row := q.db.QueryRow(ctx, vulnImageNextNew)
 	var wait_seconds float64

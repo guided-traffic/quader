@@ -828,7 +828,9 @@ database in use for a run and checks that its repository holds the layer (`datab
 `coalesce`) reads its work from `vuln_image_scan`; a push only wakes it (`imagescan.Hooks`), and `vuln-sync-grype-db` or `vuln-sync-trivy-db` (the tool's; the other one skips) makes the
 database's repository hold the database ([the database's repository](#the-databases-repository-r-vuln-044-r-vuln-045) below). The rows without a
 detection come before the re-detections of a new database (`VulnImageDue`, Q-VULN-200). A run that finds nothing due while a manifest it
-discovered waits out `scan_delay` enqueues itself for the moment that manifest is due (`Service.ended`, `VulnImageNextNew`, Q-VULN-268);
+discovered waits out `scan_delay` enqueues itself for the moment that manifest is due, at once when its delay ended after the run's look at
+the due rows, and a row of a disabled repository or one being deleted sets no wait (`Service.ended`, `VulnImageNextNew`, Q-VULN-268,
+Q-VULN-367);
 a manifest pushed while a run goes is discovered by the next run, which the push's wake-up queues behind it. Every path that stores a manifest
 (a push, a client's fill, a mirror pass, a row of the download queue) wakes the job through the item store's commit alone (R-VULN-050).
 **What is scanned** (`VulnImageDiscover`, Q-VULN-269): a manifest whose `oci_manifests.image` the format set at the commit

@@ -17830,10 +17830,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-236 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+237 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 236 questions</summary>
+<summary>Q-VULN: 237 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18073,6 +18073,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-356](spec/vulnerability-scanning.md#q-vuln-356--e2e-vuln-runs-grype-and-each-real-analyser-is-tested-once-below-it) | `e2e (vuln)` runs Grype, and each real analyser is tested once below it | Decided by the planner of the package on 2026-12-11 ("e2e (vuln) runs Grype. Trivy keeps one real-binary test at the cheapest tier. No second e2e installation and no new leg") | (a) The end-to-end case runs the default tool; both real analysers run in `container-scan` | — |
 | [Q-VULN-357](spec/vulnerability-scanning.md#q-vuln-357--grypes-identifiers-are-normalized-to-the-cve) | Grype's identifiers are normalized to the CVE | Decided by the development agent | (a) The detection normalizes to the CVE where Grype knows one (its option `--by-cve`) | — |
 | [Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan) | A model and an artifact of the empty config are no image to scan | Decided by the development agent on 2026-12-11 | (a) No image: the state `not_an_image`, **Not an image** | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
+| [Q-VULN-367](spec/vulnerability-scanning.md#q-vuln-367--an-image-whose-scan-delay-ends-while-the-run-ends-wakes-the-next-run-at-once) | An image whose scan delay ends while the run ends wakes the next run at once | Decided by the development agent on 2026-12-13 | (a) The second statement reads the rows the first takes once their delay ends: `pending`, no code or `blobs_pending`, of a repository that is active and enabled; a row whose delay ended reports a wait of 0 | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

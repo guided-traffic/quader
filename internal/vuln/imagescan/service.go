@@ -242,8 +242,8 @@ func (s *Service) waitForDatabase(ctx context.Context, run Run, digest string, d
 }
 
 // ended closes a run that found nothing due (Q-VULN-268): a manifest it discovered still waits out its scan delay, so the run hands it to
-// a job of its own at the time it becomes due, instead of leaving it to the task's next slot. A push during a run is discovered by the
-// next run and waits there the same way.
+// a job of its own at the time it becomes due, instead of leaving it to the task's next slot; at once when the delay ended since the
+// run's look at the due rows (Q-VULN-367). A push during a run is discovered by the next run and waits there the same way.
 func (s *Service) ended(ctx context.Context, run Run, result map[string]any) error {
 	wait, ok, err := s.o.Images.NextNew(ctx)
 	if err != nil {
