@@ -151,7 +151,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      on the kind cluster, fetching a published and a remote module and checking them through the virtual's relay of the stub's
      checksum database, and a fetch without credentials fails with Quader's one-line answer; a change of Go's own files (the word
      `gomod` for shared files) starts the leg, the nightly runs `format-go` in its third lane (about 9 runner-minutes, derived).
-     GO-9 (the screens and the setup) **in work** since 2026-12-13.
+     GO-9 landed the same day: the setup page's `go` snippets for the three classes (`.netrc` keyed by host and port, `GOPROXY`,
+     `GONOSUMDB` with the prefixes of the modules the local members hold, the publish by `git archive` and `curl`, Q-GO-37), the guide,
+     the creation flow with the module mirror's preset and its settings as values in their fields (every format's preset settings, so
+     Debian's form now prefills its keys), the version page's module, requirements, retraction, deprecation and checksum blocks, the
+     upload on the screen that reads module and version from the zip (Q-GO-38), the manual's page and the renders (ADR-473). GO-11
+     (the Go virtual's creation flow, screens and renders, which GO-9 built without GO-8) **in work** since 2026-12-13.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin

@@ -1,6 +1,6 @@
 # Go F6 · modules in the local, remote and virtual class
 
-> **State (2026-12-13):** GO-1 to GO-8 and GO-10 built (the leaves, the class local, the delete, the remote, the checksum database, the preset and catalogue, the view data and advisories, the virtual, the e2e set); GO-9 in work. Specified in this change:
+> **State (2026-12-13):** GO-1 to GO-10 built (the leaves, the class local, the delete, the remote, the checksum database, the preset and catalogue, the view data and advisories, the virtual, the screens and the setup, the e2e set); GO-11 in work. Specified in this change:
 > [formats/go.md](../../spec/formats/go.md) (R-GO-001 to R-GO-023, Q-GO-1 to Q-GO-22, H-3380 to H-3389) and on the owning pages the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and R-SIG-002's row
 > ([signatures.md](../../spec/signatures.md)). Ten packages, none of the platform. The owner chose on 2026-12-13 that modules in GitLab reach Quader by
@@ -67,7 +67,7 @@ change):
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| GO-9 | The screens and the setup: the snippets of `go` and `curl` for three classes with `GONOSUMDB`'s prefixes, the guide, the clients in the web's list, the creation flows with the preset, the version page's blocks, the upload on the screen, the renders and the manual's shot | R-GO-006 (the screen), R-GO-018, R-GO-019 | `internal/formats/go/setup.go`, `internal/formats/go/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/` (creation), `web/src/app/views/packages/` (the module blocks), `docs/manual/` | unit (`go`): every snippet, 0.2 s; web unit under 1 s; renders `go-*` and `setup-go-*`, about 10 tests | 2 | GO-6, GO-7 |
+| GO-11 | The virtual's screens, which GO-9 built before GO-8 landed: the creation flow of a Go virtual (members, deploy target), its setup page and guide section rendered, the web's Go fakes with the class virtual, the render screens `new-go-virtual` and `setup-go-virtual` in Go's budget | R-GO-019 (the virtual) | `web/src/app/api/testing/fakes-catalog.ts`, `web/e2e/renders/go.ts`, `web/e2e/renders/screens.ts`, `web/e2e/renders/selection.ts`, `web/src/app/features/repositories/` | web unit under 1 s; renders, two or three pairs | 0.5 | GO-8, GO-9 |
 
 F6: 20 builder-days [I]. At most four builders, and no two at once in the same file:
 
@@ -119,6 +119,11 @@ port 443 (GO-9 writes `host:port`); `go.mod` is shared code and starts the npm l
 is exercised only in the nightly (left so on purpose); the leg's CI minutes and the nightly's 9 minutes are derived until the first
 `e2e (go)` runs, then `nightlyMinutes` and test-cost.md §17 and §42 take the measured ones; the publish builds its zip in code
 (`gostub.Zip`) and `curl -T` sends it, the `git archive` path stays at the integration tier.
+
+What GO-9 left: the virtual's creation flow, screens and renders (GO-11), built without GO-8; its guide section's heading
+`go.virtual.what` was added in both languages when GO-9 landed on GO-8; the private module paths field renders as the platform's
+large textarea for a `maxLength` of 4096 (left so); the preset settings are every format's, so Debian's remote form now shows its preset
+keys in the Upstream keys field (rendered in English by GO-9, looked at by the lander in the gate's renders).
 
 ## The tests and what they cost in CI
 
