@@ -85,8 +85,9 @@ type Env struct {
 	people sync.Map   // name -> Person
 }
 
-// New creates a database quader_stack_<random>, migrates it (audit retention 365
-// days) and drops it when the test ends.
+// New creates a database quader_stack_<random>, a clone of the migrated template
+// (testenv.MigratedDatabase, audit retention 365 days), and drops it when the test
+// ends.
 func New(t *testing.T) *Env {
 	t.Helper()
 	port, err := strconv.Atoi(testenv.Get(t, "QUADER_TEST_PG_PORT"))
@@ -108,14 +109,11 @@ func New(t *testing.T) *Env {
 		t.Cleanup(func() { _ = conn.Close(context.Background()) })
 		return conn
 	}
+	// A clone of the test process's migrated template, dropped when the test ends: migrating a new database took about 3 s of
+	// each test of the areas that build on this stack, the clone takes tens of milliseconds.
 	name := "quader_stack_" + RandHex(5)
+	testenv.MigratedDatabase(t, name)
 	maint := connect("postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		_, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
-	})
 	dir := t.TempDir()
 	userFile, passFile := filepath.Join(dir, "username"), filepath.Join(dir, "password")
 	if err := os.WriteFile(userFile, []byte(user+"\n"), 0o600); err != nil {
@@ -140,15 +138,6 @@ func New(t *testing.T) *Env {
 		Keepalive:       config.DatabaseKeepalive{Idle: 15 * time.Second, Interval: 5 * time.Second, Count: 3, UserTimeout: 30 * time.Second},
 		ServerKeepalive: config.DatabaseServerKeepalive{Idle: 60 * time.Second, Interval: 10 * time.Second, Count: 6},
 		Preflight:       config.DatabasePreflight{ConnectionBudget: "enforce", ReservedConnections: 10, AllowSuperuser: true},
-	}
-	days := 365
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	if _, err := postgres.Migrate(ctx, cfg, postgres.MigrateOptions{
-		Instance: "it-migrate", Version: "0.1.0", Log: quiet(), AuditRetentionDays: &days,
-		Migrate: config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
-	}); err != nil {
-		t.Fatalf("migrate: %v", err)
 	}
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)

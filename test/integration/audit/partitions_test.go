@@ -26,7 +26,7 @@ func currentMonth(t testing.TB, e *env) string {
 }
 
 func TestR_OPS_015_StartUpMaintainsThePartitionsThroughTheRuntimeRole(t *testing.T) {
-	e := newEnv(t)
+	e := newMigratedEnv(t)
 	// A replica that starts months after the last maintenance finds the window
 	// gone: simulate it by dropping the partitions of this month and the next.
 	mustExec(t, e.admin, "DROP TABLE quader.audit_event_"+currentMonth(t, e))
@@ -60,7 +60,7 @@ func TestR_OPS_015_StartUpMaintainsThePartitionsThroughTheRuntimeRole(t *testing
 }
 
 func TestR_OPS_017_ARuntimeRoleCannotShortenTheRetentionAndAReplicaWarnsNamingMigrate(t *testing.T) {
-	e := newEnv(t)
+	e := newMigratedEnv(t)
 	var logs bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&logs, nil))
 	store := audit.NewStore(e.openWith(e.runtimeCfg()))
@@ -126,7 +126,7 @@ func TestR_OPS_015_MigrateWritesTheRetentionOnEveryRunAndAppliesIt(t *testing.T)
 // (23514, no partition for the row), creates the partitions through audit_maintain_partitions() and stores the event instead
 // of dropping it, and says so in its log. Integration tier, about 1 s (the database's migration); one event.
 func TestR_OPS_015_AWriterCreatesTheMissingPartitionOfItsEventAndStoresIt(t *testing.T) {
-	e := newEnv(t)
+	e := newMigratedEnv(t)
 	mustExec(t, e.admin, "DROP TABLE quader.audit_event_"+currentMonth(t, e))
 	mustExec(t, e.admin, `DO $$ BEGIN EXECUTE format('DROP TABLE quader.audit_event_%s',
 		to_char(date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month', 'YYYYMM')); END $$`)

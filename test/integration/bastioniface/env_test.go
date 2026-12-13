@@ -108,12 +108,11 @@ func newEnv(t *testing.T) *env {
 		t.Fatalf("QUADER_TEST_PG_PORT: %v", err)
 	}
 	host, user, secret := testenv.Get(t, "QUADER_TEST_PG_HOST"), testenv.Get(t, "QUADER_TEST_PG_USER"), testenv.Get(t, "QUADER_TEST_PG_PASSWORD")
+	// A clone of the test process's migrated template (audit retention 365 days), dropped when the test ends: migrating a new
+	// database took about 3 s of each of the area's environments, the clone takes tens of milliseconds.
 	name := "quader_bif_" + randHex(5)
+	testenv.MigratedDatabase(t, name)
 	maint := connect(t, "postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() { _, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)") })
 	cfg := config.Database{
 		Host: host, Port: port, Name: name, Schema: schemaName,
 		UsernameFile: writeFile(t, "username", user+"\n"), PasswordFile: writeFile(t, "password", secret+"\n"),
@@ -130,15 +129,6 @@ func newEnv(t *testing.T) *env {
 		Keepalive:       config.DatabaseKeepalive{Idle: 15 * time.Second, Interval: 5 * time.Second, Count: 3, UserTimeout: 30 * time.Second},
 		ServerKeepalive: config.DatabaseServerKeepalive{Idle: 60 * time.Second, Interval: 10 * time.Second, Count: 6},
 		Preflight:       config.DatabasePreflight{ConnectionBudget: "enforce", ReservedConnections: 10, AllowSuperuser: true},
-	}
-	days := 365
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	if _, err := postgres.Migrate(ctx, cfg, postgres.MigrateOptions{
-		Instance: "it-migrate", Version: "0.1.0", Log: quiet, AuditRetentionDays: &days,
-		Migrate: config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
-	}); err != nil {
-		t.Fatalf("migrate: %v", err)
 	}
 	if testenv.PgPooled(t) {
 		cfg = testenv.ThroughPgBouncer(t, cfg, user, maint)

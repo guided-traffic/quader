@@ -76,7 +76,8 @@ type env struct {
 	cfg config.Database
 }
 
-// newEnv creates a database quader_virt_<random>, migrates it and drops it when the test ends.
+// newEnv creates a database quader_virt_<random>, a clone of the test process's migrated template, and drops it when the test
+// ends.
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	host, user, secret := testenv.Get(t, "QUADER_TEST_PG_HOST"), testenv.Get(t, "QUADER_TEST_PG_USER"), testenv.Get(t, "QUADER_TEST_PG_PASSWORD")
@@ -85,13 +86,8 @@ func newEnv(t *testing.T) *env {
 		t.Fatalf("QUADER_TEST_PG_PORT: %v", err)
 	}
 	name := "quader_virt_" + randHex(5)
+	testenv.MigratedDatabase(t, name)
 	maint := admin(t, "postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() {
-		_, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
-	})
 	dir := t.TempDir()
 	userFile, passFile := filepath.Join(dir, "username"), filepath.Join(dir, "password")
 	if err := os.WriteFile(userFile, []byte(user+"\n"), 0o600); err != nil {
@@ -116,14 +112,6 @@ func newEnv(t *testing.T) *env {
 		Keepalive:       config.DatabaseKeepalive{Idle: 15 * time.Second, Interval: 5 * time.Second, Count: 3, UserTimeout: 30 * time.Second},
 		ServerKeepalive: config.DatabaseServerKeepalive{Idle: 60 * time.Second, Interval: 10 * time.Second, Count: 6},
 		Preflight:       config.DatabasePreflight{ConnectionBudget: "enforce", ReservedConnections: 10, AllowSuperuser: true},
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	if _, err := postgres.Migrate(ctx, cfg, postgres.MigrateOptions{
-		Instance: "it-migrate", Version: "0.1.0", Log: quiet,
-		Migrate: config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
-	}); err != nil {
-		t.Fatalf("migrate: %v", err)
 	}
 	// Every repository belongs to a project (Q-AUTHZ-206): the tests use the project it.
 	if _, err := admin(t, name).Exec(context.Background(), "INSERT INTO "+schemaName+".project (id, key, display_name) VALUES (gen_random_uuid(), 'it', 'it')"); err != nil {

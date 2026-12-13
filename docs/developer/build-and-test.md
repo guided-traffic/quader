@@ -669,6 +669,66 @@ cross-replica flight fails `TestCollapse` (two upstream GETs); a seed that folds
 one that writes no fold fails the package prefix (0 of 11 findings); a page that reads its pairs twice fails the first, the sixth and
 the tenth of the ten requests.
 
+#### Areas that migrated a database for each environment
+
+Eight areas still created a database for each environment (`newEnv`, `stack.New`) and migrated it from scratch, 2 to 4 s each
+under load. Their environments are clones of the test process's migrated template now (`testenv.MigratedDatabase`, tens of
+milliseconds), with the template's audit retention of 365 days that `stack.New`, `login` and `bastioniface` set themselves before.
+Four tests of `audit` keep a database migrated for them (`newMigratedEnv`): the partitions' tests read what the migration creates,
+and the privilege test needs the grants a migration gives the runtime role only when the role exists. Three alternating runs of each
+whole area (`run.sh -count=1 ./test/integration/<area>/`, load 17 to 76), in seconds of the package:
+
+| Area | Before | After | Test and Release 49097373643 (shard) | Derived for it |
+|---|---|---|---|---|
+| `virtual` | 22.8, 60.6, 50.4 | 10.0, 12.0, 7.5 | 17.9 (d) | about 15 s less |
+| `upstream` | 21.3, 35.7, 35.0 | 13.4, 12.3, 14.1 | 20.2 (d) | about 10 s less |
+| `bastionreg` | 96.1, 178.9, 121.4 | 20.9, 19.3, 69.2 | 65.4 (a) | about 45 s less |
+| `audit` | 125.7, 132.0, 105.8 | 36.3, 30.1, 75.8 | 77.1 (b) | about 45 s less |
+| `projects` | 110.9, 156.8, 131.3 | 42.0, 27.7, 26.2 | 82.2 (a) | about 60 s less |
+| `bastioniface` | 164.7, 105.6, 108.3 | 43.9, 33.3, 31.8 | 98.9 (c) | about 70 s less |
+| `login` | 262.3, 201.2, 148.8 | 62.0, 67.8, 85.2 | 133.9 (c) | about 85 s less |
+| `authz` | 235.8, 213.7, 235.6 | 69.1, 75.8, 64.3 | 140.4 (b) | about 100 s less |
+
+The derivation scales the area's seconds in that run by its share left locally (after over before, the means of the three runs).
+All runs passed. The third runs after of `bastionreg` and `audit` met a load of 62 to 76 from outside the run. Each shard runs its areas one after the other, so it saves what they save: about 110 s of shard a, 145 of b, 155 of c
+and 25 of d (derived, not seen on a runner; the run's shards took 1,503, 1,562, 1,437 and 1,536 s of packages). The stage ends with
+its slowest shard, and the shards are cut by `test/integration/weights.txt` until it is written again from green runs.
+
+Two tests waited longer than what they wait for:
+
+| Test (area) | Before | After | What changed |
+|---|---|---|---|
+| `TestR_DEB_025_UnchangedInputsPublishNothingNew` (`debvirtual`) | 16.3, 21.6, 25.0 | 14.1, 12.1, 14.3 | It slept 4 s after the refresh and then compared the generations. It waits for the refresh's build to end now (`buildsEnded`) and asserts that one ended after the refresh: a refresh that enqueues nothing passed the sleep, since the generation stays as well. |
+| `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | 34.8, 63.0, 29.7 | 14.5, 27.3, 7.8 | Without the performance gate it publishes 30 versions, not 300, three of them of names the advisory data holds; each is still asserted to be evaluated. Only `QUADER_PERF_GATE` bounds the p99, and with it the test still publishes 300. No job sets it for this package: the nightly performance run bounds the same p99 in `perf/vuln` (V-4, 300 publishes in each of three rounds). |
+
+In Test and Release 49097373643 they took 15.4 and 38.5 s of shard a. The first saves at most the 4 s it slept there; the second
+about 23 s, scaled by its local share left (derived, not seen on a runner).
+
+The slowest areas left in that run took their time where it is asserted:
+
+| Area (shard, s) | Its slowest tests | Why nothing was cut |
+|---|---|---|
+| `backup` (a, 599) | `TestR_BAK_021_Resumption` 64, `…_KillNine` 49 | Each of the nine points of the resumption and each kill is a restore of its own; a restore migrates its empty destination, which is what it tests, so no template stands in. Running the points side by side was not tried. |
+| `coordination` (d, 222) | `TestChangePropagation` 45, `TestJobPickup` 31, `TestReplicaLostWithDefaults` 30 | The first two are the spread of the samples whose bounds hold without the gate (the share of woken changes, the p99 of the modes without Valkey: the maximum of 30 and 40 samples); the third asserts the shipped 30 s, so it waits them out. |
+| `bastion` (c, 258) | `TestR_BAS_109_…` 25, `TestR_BAS_104_…` 25 | Most of each is the catalogue job's cadence the test reports (6.2 s for the versions, 8.6 s for the documents in that run). Not examined further: whether the world can run the job sooner without another code path. |
+| `ci`, `npm`, `vulnsync`, `mirror` (d, c, c, d; 176 to 234) | none above 15 s | 56 to 118 tests each, on stacks that clone the template already; the slowest of `mirror` wait out the pauses they assert (a `Retry-After`, a wait named as a date). |
+| `postgres` (b, 183) | `TestR_HA_021_UpgradePreparation` 14 | It tests the migrations, so it migrates. |
+
+Each area and test still fails on what it holds, checked by planting it in the product (one plant at a time, `-failfast`):
+
+| Planted | Fails |
+|---|---|
+| an authorization that admits every request (`DecideOn`) | `authz` (`TestE1_3_AuthorizationAgainstPostgreSQL`), `audit` (a denied deploy of `TestE1_5_PolicyChangesAndDeniedDeploysAreFoundAndLogged`) |
+| `Decision.Allowed` always true | `login` (`TestE1_5_EveryProducerIsAuditedAndLogged`) |
+| a project with repositories deleted | `projects` (`TestR_AUTHZ_026_DeleteNeedsAnEmptyProject`) |
+| a change that shadows a remote package never asked about | `virtual` (`TestR_REPO_048_ConfigurationChangesThatShadowAskFirst`) |
+| a reconcile that retires no dropped preset | `upstream` (`TestR_REPO_067_Reconcile`) |
+| a revoked or expired Bastion token accepted | `bastionreg` (`TestR_BAS_004_AdminCommands`) |
+| 257 contact rows kept for a registration | `bastioniface` (`TestR_BAS_010_TheContactRowsOfARegistrationAreBounded`) |
+| a check of unchanged inputs that publishes a new generation | `TestR_DEB_025_UnchangedInputsPublishNothingNew` (generation 3 to 4) |
+| a refresh that enqueues no build | `TestR_DEB_025_UnchangedInputsPublishNothingNew` ("no build of apt ended after the refresh"); the test before passed it |
+| an evaluation whose duration is not observed | `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` at the first publish |
+
 ### Architecture test
 
 [internal/archtest](../../internal/archtest) turns the structural rules of the specification into tests.
@@ -1054,9 +1114,12 @@ stacks never share a Valkey keyspace. What a clone keeps from the template's mig
 built-in limit profiles, the grants to `quader_app`) is [H-1470](../spec/architecture.md#h-1470--a-stack-of-the-in-process-harness-carries-what-the-templates-migration-wrote-with-the-time-of-its-run).
 A changed migration during development changes the hash: the next stack makes a new template and the old one is dropped; nothing has
 to be cleaned by hand. Between runs each instance's PostgreSQL holds one template, about 17 MB. What tests the migrations or restores
-into fresh databases does not use it: the area `postgres`, the restore targets of `backup` (its stacks on the harness clone the template),
-and the areas with databases of their own (`uploads` with its own template, `authz`, `audit`, `coordination` and the others the paragraph
-above names).
+into fresh databases does not use it: the area `postgres`, the `quader migrate` of `server` and `tls`, the restore targets of `backup`
+(its stacks on the harness clone the template), the tests of `audit` that read what a migration creates or grants (`newMigratedEnv`),
+and `uploads` with its own template. The areas with a database of their own and no stack clone it as well (`testenv.MigratedDatabase`):
+`authz`, `audit`, `bastioniface`, `bastionreg`, `blob`, `coordination`, `files`, `identity`, `login`, `proxy`, `repository`, `virtual`,
+and the access API of [test/integration/stack](../../test/integration/stack) that `authz`, `audit`, `login`, `projects` and `upstream`
+build on.
 
 The suites on the harness: [transfer](../../test/integration/transfer) (the HTTP surface of the files transfer and the
 repository operations, with the users and grants of `webenv_test.go`),

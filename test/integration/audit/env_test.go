@@ -94,24 +94,36 @@ type env struct {
 	admin *pgx.Conn
 }
 
-// newEnv creates a database quader_audit_<random>, migrates it with the retention
-// of the default configuration and drops it when the test ends.
-func newEnv(t *testing.T) *env {
+// newEnv creates a database quader_audit_<random>, a clone of the test process's migrated template (its retention is the
+// default configuration's), and drops it when the test ends. Migrating a new database took about 3 s of each of the area's
+// environments, the clone takes tens of milliseconds.
+func newEnv(t *testing.T) *env { return openEnv(t, false) }
+
+// newMigratedEnv creates the database by migrating it with the retention of the default configuration, the runtime role
+// quader_app in place first: a test of what the migrations grant the runtime role (Q-OPS-4) reads a database the migrations made
+// with the role there, which a clone of a template made before the role existed is not.
+func newMigratedEnv(t *testing.T) *env { return openEnv(t, true) }
+
+func openEnv(t *testing.T, migrate bool) *env {
 	t.Helper()
 	st := getStack(t)
-	// The migrations grant the schema to quader_app only if the role exists when they run
-	// (two-role mode creates it first, 00001_foundation.sql). On a fresh cluster the first
-	// test of the package would otherwise migrate without the grant and the runtime role
-	// would not see the schema (the missing USAGE reads as "relation does not exist").
-	ensureRuntimeRole(t, st)
 	name := "quader_audit_" + randHex(5)
-	maint := st.admin(t, "postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
-		t.Fatalf("create database: %v", err)
+	if migrate {
+		// The migrations grant the schema to quader_app only if the role exists when they run
+		// (two-role mode creates it first, 00001_foundation.sql). On a fresh cluster the first
+		// test of the package would otherwise migrate without the grant and the runtime role
+		// would not see the schema (the missing USAGE reads as "relation does not exist").
+		ensureRuntimeRole(t, st)
+		maint := st.admin(t, "postgres")
+		if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
+			t.Fatalf("create database: %v", err)
+		}
+		t.Cleanup(func() {
+			_, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+		})
+	} else {
+		testenv.MigratedDatabase(t, name)
 	}
-	t.Cleanup(func() {
-		_, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
-	})
 	cfg := config.Database{
 		Host: st.host, Port: st.port, Name: name, Schema: schemaName,
 		UsernameFile: writeFile(t, "username", st.user+"\n"), PasswordFile: writeFile(t, "password", st.secret+"\n"),
@@ -129,14 +141,16 @@ func newEnv(t *testing.T) *env {
 		ServerKeepalive: config.DatabaseServerKeepalive{Idle: 60 * time.Second, Interval: 10 * time.Second, Count: 6},
 		Preflight:       config.DatabasePreflight{ConnectionBudget: "enforce", ReservedConnections: 10, AllowSuperuser: true},
 	}
-	days := 365
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	if _, err := postgres.Migrate(ctx, cfg, postgres.MigrateOptions{
-		Instance: "it-migrate", Version: "0.1.0", Log: quiet, AuditRetentionDays: &days,
-		Migrate: config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
-	}); err != nil {
-		t.Fatalf("migrate: %v", err)
+	if migrate {
+		days := 365
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if _, err := postgres.Migrate(ctx, cfg, postgres.MigrateOptions{
+			Instance: "it-migrate", Version: "0.1.0", Log: quiet, AuditRetentionDays: &days,
+			Migrate: config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
+		}); err != nil {
+			t.Fatalf("migrate: %v", err)
+		}
 	}
 	return &env{t: t, st: st, db: name, cfg: cfg, admin: st.admin(t, name)}
 }

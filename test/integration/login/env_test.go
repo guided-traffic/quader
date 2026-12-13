@@ -108,8 +108,10 @@ type env struct {
 	served []string // replica of each request, in order
 }
 
-// newEnv creates a database quader_login_<random>, migrates it, starts the fake
-// provider and the edge, and drops the database when the test ends.
+// newEnv creates a database quader_login_<random>, a clone of the test process's migrated template (testenv.MigratedDatabase,
+// audit retention 365 days: the audit partitions the real audit writer of e1_5_test.go inserts into), starts the fake provider and
+// the edge, and drops the database when the test ends. Migrating a new database took about 4 s of each of the area's
+// environments, the clone takes tens of milliseconds.
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	port, err := strconv.Atoi(testenv.Get(t, "QUADER_TEST_PG_PORT"))
@@ -118,11 +120,8 @@ func newEnv(t *testing.T) *env {
 	}
 	host, user, pass := testenv.Get(t, "QUADER_TEST_PG_HOST"), testenv.Get(t, "QUADER_TEST_PG_USER"), testenv.Get(t, "QUADER_TEST_PG_PASSWORD")
 	name := "quader_login_" + randHex(5)
+	testenv.MigratedDatabase(t, name)
 	maint := connect(t, "postgres")
-	if _, err := maint.Exec(context.Background(), "CREATE DATABASE "+name+" "+testenv.NewDatabase); err != nil {
-		t.Fatalf("create database: %v", err)
-	}
-	t.Cleanup(func() { _, _ = maint.Exec(context.Background(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)") })
 	dir := t.TempDir()
 	userFile, passFile := filepath.Join(dir, "username"), filepath.Join(dir, "password")
 	writeFile(t, userFile, user+"\n")
@@ -139,15 +138,6 @@ func newEnv(t *testing.T) *env {
 		Keepalive:       config.DatabaseKeepalive{Idle: 15 * time.Second, Interval: 5 * time.Second, Count: 3, UserTimeout: 30 * time.Second},
 		ServerKeepalive: config.DatabaseServerKeepalive{Idle: 60 * time.Second, Interval: 10 * time.Second, Count: 6},
 		Preflight:       config.DatabasePreflight{ConnectionBudget: "enforce", ReservedConnections: 10, AllowSuperuser: true},
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	retention := 365 // the audit partitions the real audit writer (e1_5_test.go) inserts into
-	if _, err := postgres.Migrate(ctx, cfg, postgres.MigrateOptions{
-		Instance: "it-migrate", Version: "0.1.0", Log: quiet, AuditRetentionDays: &retention,
-		Migrate: config.Migrate{AdvisoryLockWait: 20 * time.Second, DDLLockTimeout: 2 * time.Second, DDLLockRetries: 3},
-	}); err != nil {
-		t.Fatalf("migrate: %v", err)
 	}
 	direct := cfg
 	if testenv.PgPooled(t) {

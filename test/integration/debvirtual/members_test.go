@@ -368,8 +368,14 @@ func TestR_DEB_025_UnchangedInputsPublishNothingNew(t *testing.T) {
 	e := newEnv(t, options{mergeTTL: 1})
 	e.ready("local-tool")
 	first := mustSuite(t, e, rApt)
+	before := e.mark()
 	e.rebuild()
-	time.Sleep(4 * time.Second)
+	// the build the refresh enqueued has ended, and it is the check of the unchanged inputs
+	e.buildsEnded(rApt, e.mark())
+	if e.st.Number(`SELECT count(*) FROM job WHERE kind = $1 AND dedup_key = 'index:' || (SELECT id::text FROM repositories WHERE key = $2)
+		AND state = 'succeeded' AND finished_at > $3::timestamptz`, debdata.IndexJobKind, rApt, before) == 0 {
+		t.Fatalf("no build of %s ended after the refresh:\n%s", rApt, e.builds(rApt))
+	}
 	again := mustSuite(t, e, rApt)
 	if again.Generation != first.Generation || again.State == "failed" {
 		t.Errorf("a check of unchanged inputs: generation %d -> %d, state %s %s", first.Generation, again.Generation, again.State, again.Reason)

@@ -35,8 +35,8 @@ func histogramTotals(text, name, selector string) (sum float64, count int64, ok 
 
 // TestR_VULN_028_TheEvaluationOfAPublishIsMeasured: the evaluation a publish adds (V-4 of R-VULN-028, p99 5 ms) against
 // advisory data at the size of the npm archive (231,000 records, one affected entry each, so that the name lookup reads an index
-// of the real depth). 300 versions of names the data does not hold and of names it holds at another version are published to a
-// repository that claims a name at its first publish, so that the name is internal and an advisory that names it is recorded
+// of the real depth). 300 versions (30 without the gate) of names the data does not hold and of names it holds at another version are
+// published to a repository that claims a name at its first publish, so that the name is internal and an advisory that names it is recorded
 // as a claimed-name match (R-VULN-010), as in the performance run; the evaluation of each is read from the change of the duration histogram's sum
 // between two scrapes, as the performance run does (Q-VULN-76). The median and the p99 are logged and bounded with the
 // performance gate (QUADER_PERF_GATE) only: the shared stack's load is not the reference environment's. The evaluation reads in
@@ -56,8 +56,16 @@ func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
 	const metric, series = "quader_vuln_evaluation_duration_seconds", `trigger="publish"`
 	e.publish("npm-local", "quader-test-filler-warm", "1.0.0")
 	sum, count, _ := histogramTotals(e.rep.Metrics(t), metric, series)
+	// The gate's p99 takes 300 publishes, as the performance run. Without the gate the p99 bounds nothing, and 30 (three of names
+	// the data holds) show that every publish is evaluated as 300 do: the test took 30 to 63 s with 300 on a loaded development
+	// machine, 8 to 27 s with 30.
+	gate := os.Getenv("QUADER_PERF_GATE") != ""
+	n := 30
+	if gate {
+		n = 300
+	}
 	var samples []time.Duration
-	for i := range 300 {
+	for i := range n {
 		name := fmt.Sprintf("quader-test-filler-%04d", 100000+i)
 		if i%10 == 0 {
 			name = fmt.Sprintf("quader-test-filler-%04d", i)
@@ -73,7 +81,7 @@ func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
 	slices.Sort(samples)
 	p := func(q float64) time.Duration { return samples[min(int(q*float64(len(samples))), len(samples)-1)] }
 	t.Logf("evaluation of a publish: median %s, p90 %s, p99 %s, max %s", p(0.5), p(0.9), p(0.99), p(1))
-	if os.Getenv("QUADER_PERF_GATE") != "" && p(0.99) > 5*time.Millisecond {
+	if gate && p(0.99) > 5*time.Millisecond {
 		t.Errorf("the p99 of the evaluation of a publish is %s, the bound is 5ms", p(0.99))
 	}
 }
