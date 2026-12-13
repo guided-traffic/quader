@@ -1,6 +1,6 @@
 # Maven F7 · Maven repositories in the local, remote and virtual class, with Gradle's basics
 
-> **State (2026-12-13):** MVN-P1 and MVN-1 to MVN-7 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote, the presets and the mirror, the virtual, the view and its extractors); MVN-8, MVN-9 and MVN-11 in work. Specified in this change:
+> **State (2026-12-13):** MVN-P1 and MVN-1 to MVN-8 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote, the presets and the mirror, the virtual, the view and its extractors, the exposure); MVN-9 and MVN-11 in work. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
 > Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a sweep of a snapshot's superseded builds exists and is off by
@@ -59,7 +59,6 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| MVN-8 | `Exposure`: packages, paths, versions with Maven ranges, pre-releases; the documents filtered by it; R-EP-018's row; `exposure_test.go`'s unregistered name | R-MVN-024 | `internal/formats/maven/exposure.go`, `internal/formats/maven/documents.go` (the filter), `internal/authz/exposure_test.go`, `docs/spec/endpoints.md` | unit: ranges and globs, 0.2 s; integration `mavenlocal` (an endpoint's rule), about 1 s | 1 | MVN-3 |
 | MVN-9 | The sweep of superseded builds: `maven-sweep` hourly, the switch `maven.snapshotBuildSweep` (off by default) and its window `maven.snapshotBuildRetentionDays` (the field holding 7), the dry run, the earlier builds in the version's API data | R-MVN-009 | `internal/formatdata/maven/sweep.go`, `internal/formats/maven/settings.go`, `internal/app/wire_formats.go` | unit: the sweep over fakes, 0.3 s; integration `mavenlocal` (a window of one day under a test clock), about 1 s | 1.5 | MVN-3 |
 | MVN-10 | The screens and the setup: the snippets of `maven` and `gradle` for three classes, the guide, the clients in the web's lists, the creation flow with the presets and the advanced settings, the version page (the POM's facts, files, dependencies, **Earlier builds**), the renders; the two web specs' unregistered name | R-MVN-020, R-MVN-021 | `internal/formats/maven/{setup,guide}.go`, `internal/formats/maven/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/`, `web/src/app/views/packages/`, `web/e2e/renders/selection.ts` | kit check 8; web unit specs; the renders of hard rule 11 | 2 | MVN-5, MVN-7, MVN-9 |
 | MVN-11 | The e2e set `maven`: the client image `test/e2e/mavenclients` (Temurin JDK 21, Maven 3.10.3, Gradle 9.9.4, the deploy and dependency plugins prefetched; pins `E2E_MAVENCLIENTS_IMAGE`, `MAVEN_VERSION`, `GRADLE_VERSION` with checksums, kept current by Renovate), the stub in the cluster, the four cases, the leg's paths, `e2e-maven`, the nightly's `format-maven`, test-cost.md's section | R-MVN-019, R-MVN-026 | `test/e2e/maven_test.go`, `test/e2e/mavenclients/`, `deploy/dev/{mavenstub,maven-clients}.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/{e2e-legs,client-images}.sh`, `tools/versions.env`, `renovate.json`, `.github/workflows/{release,performance}.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, four cases with the stub's three artifacts and the test's JARs of about 600 bytes; the step about 2 min | 1.5 | MVN-5, MVN-6 |
@@ -129,6 +128,11 @@ releases-only remote member still asks its upstream for a snapshot folder's docu
 checked (if it does, a lookup of a member's configuration beside `MemberDelivery`, for every format); a group's document carries no partial
 mark when a member is missing (H-3464, with the next change of the virtual engine); the kit host has no members, so `partialMark` and
 check 21 check nothing for Maven, as for Go.
+
+What MVN-8 left: a remote's hidden file and its file missing upstream answer different `404` texts ("The item does not exist upstream."
+comes from the shared remote engine in `internal/proxy`, every format's remote); a rule that names packages only hides a group's
+document, a rule by paths serves it (H-3470, with the authorization spec if prefix resolution through such rules matters); R-EP-018's
+ETag of a filtered document is computed from the filtered bytes, as Go's, not from the endpoint's name and fingerprint.
 
 | Tier | F7 [I] | Mean of §17 [V] | What every push gains [I] |
 |---|---|---|---|
