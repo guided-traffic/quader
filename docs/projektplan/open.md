@@ -113,7 +113,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      chart's version page shows its **Images** and **Provenance**; the provenance layer is the publisher's OpenPGP signature of the
      manifest, held to the chart layer's SHA-256 (Q-SIG-473) and judged by the signature gate. OC-9 landed the same day: a remote fetches a
      chart's provenance layer with its signatures, and a layer not stored yet is a check that could not run, taken up again (Q-OCI-335;
-     H-3374 closed). OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     H-3374 closed). OC-10 landed the same day: the race was real (a remote stores a cosign or Notation signature manifest before its
+     layer); a missing layer is a check that could not run, and the layer's commit makes it due through the manifests that name it
+     (`formats.SignatureCarriers`, ADR-461, Q-SIG-474). OC-11 (H-3393: an upstream without the referrers API, whose referrers tag is
+     stored before the manifests it lists, read by OC-10's builder and not run) follows when a slot frees. OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
    - **F6 · Go modules:** specified on 2026-12-13 ([go-plan.md](plans/go-plan.md), ten packages GO-1 to GO-10, 20 builder-days, no
      platform package; a format of its own at `/api/go/`, its Go package `gomod`; a version published by `PUT` of its zip and published
      once; a remote speaks the module proxy protocol only, checks `.zip` and `.mod` against sum.golang.org and relays the checksum
@@ -123,7 +126,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      every test; x/mod direct at v0.43.0 in both modules. GO-2 landed on 2026-12-13: a local Go repository takes a module zip by `PUT` or
      `/files/` and serves the go command's list, `@latest`, `.info`, `.mod` and `.zip` (table `gomod_versions`, migration 00255); a
      version is published once, by the `h1:` hashes of its zip and `go.mod`. GO-3 (the delete, the restore and the tombstone, which close
-     H-3390) **in work** since 2026-12-13; the others follow as slots free, in the plan's order.
+     H-3390) and GO-4 (the remote: the module proxy protocol against proxy.golang.org) **in work** since 2026-12-13; GO-7 next, the others
+     as slots free, in the plan's order.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
@@ -131,10 +135,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      owner's answer of 2026-12-13 (Q-MVN-27, after "(b) 7 Tage" and the case of a build a `pom.xml` pins by its stamp); turned on, its
      window holds 7 days after the last read. MVN-1 landed on 2026-12-13: the leaves `layout`, `version`, `pom`, `metadata` and `jar`
      under `internal/formats/maven/`; the version order is a port of Maven Resolver 2.0.27, 0 differences in 205,984 comparisons against
-     the resolver itself, the golden documents read and written back byte-identical by Maven 3.10.3. MVN-2 waits until GO-2 lands (both
-     edit `all.go` and `wire_formats.go`). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
-     end-of-life data, a line judged as a .NET target is. OC-10 (a remote's cosign and Notation signature whose layer is not stored
-     yet: a check that could not run, as OC-9 made it for a chart's provenance) **in work** since 2026-12-13.
+     the resolver itself, the golden documents read and written back byte-identical by Maven 3.10.3. MVN-2 (the format with the class local)
+     **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -153,7 +156,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    three engines' checks 15/39/35 → 10/8/7 s), a render's resize that begins no call waits for three quiet frames, not for 400 ms of
    quiet (the slow screens 80 → 54 s, 66 → 40 s, 57 → 38 s, every recorded field identical), the CI scripts' tests write their git
    history in one `git fast-import` (97 → 74 CPU-s) and `registrytoken/blob` is the vuln leg's; measured on the development machine,
-   CI's gains derived. UT-5 **in work** since 2026-12-13: shard d over its 45-minute limit and the two stale docs shots. UT-6 **in work** since
+   CI's gains derived. UT-5 landed on 2026-12-13: the integration shards are cut by
+   the seconds their areas took (`test/integration/weights.txt`, heaviest first into the lightest shard; a new area weighs the median),
+   the run reuses the binaries its build linked and the areas share one quader binary (pauses between packages 37 → 0.3 s, shard d's
+   packages 2,109 → about 1,683 s, derived), a shard stopped by its limit names the package it was in, and a render of hand-chosen
+   screens compares every docs shot the change reaches; the two stale shots are regenerated. Next from its report: refresh the weights
+   after the first green run, the slowest areas (`valkey` `TestFailover` 77 s, `proxy` `TestCollapse` 56 s, `vulnapi`'s scale tests),
+   and `upstream-registries`' docs shot, stale on a fresh local instance and green in CI (cause not found). UT-6 **in work** since
    2026-12-13: the renders' waits after a walk's act (47 load waits, about 20 s, on `repository-npm-remote-upstream`), the Firefox flake
    of `requests.spec.ts` and the two next `ciworkflows` tests. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
@@ -301,13 +310,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
-- **Integration shard d passes its 45-minute limit** (runs 49027831456, 49044184574 and 49045599019, 2026-12-12 and 13; shard c
-  ran 43 minutes in the last): UT-5 cuts it under its limit with room, and with it the two docs shots OC-3 left stale
-  (`repository-images`, `setup-oci`: a chart reads "no image", the setup's client list gained wkg) that fail screen parts 2 and 4.
 - **An endpoint's exposure fingerprint is the ceiling's also where its listener does not restrict** (seen by VF-1, 2026-12-13): a
   configured endpoint in mode `all` gets `fingerprint("all")` and `scan` the fingerprint of an empty rule set, where the doc comment of
   `EndpointFacts` promises `""`; only cache keys and ETag text, no reader sees more or less. Taking it from the ceiling only where the
   listener restricts changes the ETag of every document on the default endpoint; to be decided with the next change of exposure.
+- **Code Linting lost its runner in Test and Release 49082680793** (07cba01a4, 2026-12-13: "The self-hosted runner lost communication
+  with the server"), so that run's Semantic Release was skipped; the next push releases. Screen part 1 failed there on
+  `namespace-oci-deep` at 1024 px ("Platform engineering" in two lines while "Latest" has 75 px), green the run before: given to UT-6
+  (whether UT-4's frame wait measures too early or the screen is cramped).
 - **`TestMemoryAdmission`'s case of far more slow downloads than the memory holds failed once** (shard b of run 49044184574, 5.2 s; passed
   in the next run): watched; a second failure is looked into.
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
