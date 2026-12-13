@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
 import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, stackedFits } from './layout';
 import { inShard, locale, manifestDir, outDir } from './paths';
-import { countCalls, getsOf, trackRequests } from './requests';
+import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
-import { resizeAndSettle, settle } from './settle';
+import { debug, resizeAndSettle, settle, settleAct } from './settle';
 import { staleDocsShots } from './docs-shots';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
@@ -67,8 +67,9 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       forget(kind, screen);
       const failures = watch(page, screen);
       trackRequests(page);
-      // The calls a resize begins, counted in the page: a resize that begins none waits for the screen's frames, not 400 ms of quiet.
-      await countCalls(page);
+      // The calls and timers of the page's documents, watched in the page: a resize or an act that begins no call waits for the screen's
+      // frames, not 400 ms of quiet (settle.ts).
+      await watchCalls(page);
       // A walk's answers changed in the browser end with their own calls: a view's read of itself in flight when the walk unroutes
       // is answered before the handler goes (routes.ts).
       awaitAnswersOnUnroute(page);
@@ -104,7 +105,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
           await page.emulateMedia({ colorScheme: 'light' });
           const t0 = Date.now();
           await page.goto(screen.path);
-          if (process.env['UI_RENDERS_DEBUG']) console.log(`goto: ${Date.now() - t0} ms`);
+          debug(`goto: ${Date.now() - t0} ms`);
           await settle(page);
           // A measurement, not a check (UI_RENDERS_COUNT=1): the calls of the app's API a screen's load sends, the first width's
           // being a cold load of a new browser context, set against the read class of R-API-016 (50 a second, burst 200).
@@ -117,7 +118,9 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
               // A state the screen takes at some widths only, or in dark at some widths only (`states` of the screen).
               const take = screen.states?.[state];
               if (take?.widths && !take.widths.includes(width)) continue;
-              await settle(page);
+              const t1 = Date.now();
+              const waited = await settleAct(page);
+              debug(`state ${JSON.stringify(state)} at ${width} px: ${waited}, ${Date.now() - t1} ms`);
               failures.notices.push(...(await staleDocsShots(page, screen.id, kind, state, width)));
               shots.push(...(await shootSchemes(page, kind, screen, state || null, width, !take?.dark || take.dark.includes(width))));
               failures.notices.push(...(await errorNotices(page, screen, width, state || null)));
@@ -131,7 +134,9 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
           for (const tab of [null, ...tabs]) {
             if (tab !== null) {
               await page.locator('main [role=tab]').filter({ hasText: tab }).first().click();
-              await settle(page);
+              const t1 = Date.now();
+              const waited = await settleAct(page);
+              debug(`tab ${JSON.stringify(tab)} at ${width} px: ${waited}, ${Date.now() - t1} ms`);
             } else {
               failures.notices.push(...(await staleDocsShots(page, screen.id, kind, '', width)));
             }
@@ -245,7 +250,7 @@ async function shoot(
       const outer = main?.classList.contains('content') ? vertical(main) : Math.max(vertical(main), vertical(document.scrollingElement));
       return { hidden: outer + inner, by: `main ${vertical(main)}, inner ${by}` };
     });
-    if (process.env['UI_RENDERS_DEBUG']) console.log(`grow: ${hidden} px (${by})`);
+    debug(`grow: ${hidden} px (${by})`);
     if (hidden <= 1 || height >= 16_000) break;
     height = Math.min(height + hidden, 16_000);
     await resizeAndSettle(page, { width: view.width, height });
@@ -289,7 +294,7 @@ async function shoot(
     findings = await page.evaluate(layoutFindings);
     // A hash is a detail (R-UI-283): once per picture, over the whole page the window grew to.
     findings.push(...(await page.evaluate(hashPrimary)));
-    if (process.env['UI_RENDERS_DEBUG']) console.log(`checks: ${Date.now() - t0} ms`);
+    debug(`checks: ${Date.now() - t0} ms`);
     // The page scrolls sideways at any width; a region inside it from 1024 px (at a phone's width a code block or a table that
     // cannot stack scrolls in its region by design).
     if (measured.overflowX > 1) {
@@ -337,7 +342,7 @@ async function shoot(
   mkdirSync(join(outDir, kind), { recursive: true });
   const t0 = Date.now();
   await page.screenshot({ path: join(outDir, file), animations: 'disabled', caret: 'hide' });
-  if (process.env['UI_RENDERS_DEBUG']) console.log(`shoot: ${Date.now() - t0} ms`);
+  debug(`shoot: ${Date.now() - t0} ms`);
   const shot: Shot = {
     kind,
     screen: screen.id,

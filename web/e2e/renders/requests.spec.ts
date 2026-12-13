@@ -1,14 +1,17 @@
+import { EventEmitter } from 'node:events';
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo, Socket } from 'node:net';
+import { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixture-page';
-import { countCalls, openCalls, trackRequests } from './requests';
-import { resizeAndSettle, settle } from './settle';
+import { DOCUMENT_HEADER, callsBegun, openCalls, trackRequests, watchCalls } from './requests';
+import { resizeAndSettle, settle, settleAct } from './settle';
 
 /**
- * The calls `settle` of the render run waits for (requests.ts), and what a resize waits for (`resizeAndSettle`), on pages of a server
- * of this file: no stack, no seed, a second. The server never answers a call of `/api/hold`, as a server still at work on a call does
- * when its document goes, answers `/api/fast` at once and `/api/slow` after 200 ms. Each case follows
- * the requests and navigations of a page of its own (`context.newPage()`), not the worker's page of the checks (fixture-page.ts).
+ * The calls `settle` of the render run waits for (requests.ts), and what a resize (`resizeAndSettle`) and a walk's act (`settleAct`)
+ * wait for, on pages of a server of this file: no stack, no seed, a second. The server never answers a call of `/api/hold`, as a
+ * server still at work on a call does when its document goes, answers `/api/fast` at once and `/api/slow` after 200 ms. Each case
+ * follows the requests and navigations of a page of its own (`context.newPage()`), not the worker's page of the checks
+ * (fixture-page.ts).
  */
 
 let server: Server;
@@ -65,11 +68,44 @@ const fitting = `<!doctype html><title>fitting</title><body><script>
   }, { once: true });
 </script></body>`;
 
+/**
+ * The pages of a walk's acts: a click on `#act` (a fill of `#q` on the search) does what the page's name says, and the answer of a
+ * call lands in `#out`.
+ */
+const acts: Record<string, string> = {
+  // Changes the document in eight frames in a row and begins no call.
+  none: `const n = { v: 0 }; act.onclick = () => { const step = () => { const p = document.createElement('p'); p.className = 'step';
+    p.textContent = String(++n.v); document.body.append(p); if (n.v < 8) requestAnimationFrame(step); }; requestAnimationFrame(step); };`,
+  // Begins a call answered at once.
+  answered: `act.onclick = () => fetch('/api/fast').then((r) => r.text()).then((t) => (out.textContent = t));`,
+  // Begins a call answered after 200 ms: it is open when the act's wait begins.
+  open: `act.onclick = () => fetch('/api/slow').then((r) => r.text()).then((t) => (out.textContent = t));`,
+  // A search that asks 300 ms after the last key, as the app's searches do.
+  search: `let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => fetch('/api/slow').then((r) => r.text())
+    .then((x) => (out.textContent = x)), 300); };`,
+  // Reads in the sixth idle moment from now, frames after the act (a deferred view's prefetch waits for one); a browser without idle
+  // callbacks runs it after timers.
+  idle: `const later = window.requestIdleCallback ?? setTimeout; const read = (n) => later(() => n > 0 ? read(n - 1)
+    : fetch('/api/slow').then((r) => r.text()).then((x) => (out.textContent = x))); act.onclick = () => read(5);`,
+  // Shows its answer and starts a poll whose first read is 5 s away.
+  poll: `act.onclick = () => { out.textContent = 'shown'; setInterval(() => fetch('/api/fast'), 5000); };`,
+  // Opens a dialog that loads once its animation of 300 ms has ended.
+  dialog: `act.onclick = () => { const d = document.createElement('div'); d.className = 'dialog'; d.textContent = 'dialog';
+    d.addEventListener('animationend', () => fetch('/api/slow').then((r) => r.text()).then((x) => (out.textContent = x)));
+    document.body.append(d); };`,
+  // Loads a module that arrives after 300 ms and begins its call once it has arrived, as a view the router loads lazily does.
+  module: `act.onclick = () => import('/module.js?' + Date.now());`,
+};
+
+const actPage = (script: string): string => `<!doctype html><title>act</title>
+<style>.dialog { animation: in 300ms linear; } @keyframes in { from { opacity: 0; } to { opacity: 1; } }</style>
+<link rel="icon" href="data:,"><body><button id="act">Act</button><input id="q"><p id="out"></p><script>${script}</script></body>`;
+
 function serve(req: IncomingMessage, res: ServerResponse): void {
   const path = new URL(req.url ?? '/', base).pathname;
   if (path === '/api/hold') return; // never answered
-  if (path === '/api/fast') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('done');
-  if (path === '/api/slow') return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/plain' }).end('done'), 200);
+  if (path === '/api/fast') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer');
+  if (path === '/api/slow') return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer'), 200);
   const html = (body: string): void => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(body);
@@ -82,6 +118,12 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (path === '/resizing') return html(resizing);
   if (path === '/fitting') return html(fitting);
   if (path === '/quiet') return html('<!doctype html><title>quiet</title>');
+  const act = path.startsWith('/act/') ? acts[path.slice(5)] : undefined;
+  if (act) return html(actPage(act));
+  if (path === '/module.js') {
+    const module = `fetch('/api/fast').then((r) => r.text()).then((t) => (document.querySelector('#out').textContent = t));`;
+    return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/javascript' }).end(module), 300);
+  }
   res.writeHead(404).end();
 }
 
@@ -111,9 +153,12 @@ test('a new document drops the calls its predecessor left open, also those sent 
   expect([...openCalls(page)].map((r) => r.url())).toEqual([]);
 });
 
+// The render run watches its pages' calls, and a call carries its document: Firefox reported the new document's first call before the
+// document's commit, and a tracker that dropped every open call at the commit dropped it (about one run in 300 under load).
 test('a navigation inside the document keeps the calls open: they are its view', async ({ context }) => {
   const page = await context.newPage();
   trackRequests(page);
+  await watchCalls(page);
   await page.goto(`${base}/routed`);
   await expect(page).toHaveURL(`${base}/routed/view`);
   await expect.poll(() => [...openCalls(page)].map((r) => new URL(r.url()).search)).toEqual(['?routed']);
@@ -132,7 +177,7 @@ test("settle waits until the first paint is gone: the screen's code loads withou
 test('a resize that begins a call waits for it and for the calls its answer begins', async ({ context }) => {
   const page = await context.newPage();
   trackRequests(page);
-  await countCalls(page);
+  await watchCalls(page);
   await page.goto(`${base}/resizing`);
   await settle(page);
   const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
@@ -145,7 +190,7 @@ test('a resize that begins a call waits for it and for the calls its answer begi
 test('a resize that begins no call waits until the document stands still', async ({ context }) => {
   const page = await context.newPage();
   trackRequests(page);
-  await countCalls(page);
+  await watchCalls(page);
   await page.goto(`${base}/fitting`);
   await settle(page);
   const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
@@ -157,7 +202,7 @@ test('a resize that begins no call waits until the document stands still', async
 test('a resize waits for a call that was open before it', async ({ context }) => {
   const page = await context.newPage();
   trackRequests(page);
-  await countCalls(page);
+  await watchCalls(page);
   await page.goto(`${base}/quiet`);
   await settle(page);
   await page.evaluate(() => {
@@ -169,4 +214,118 @@ test('a resize waits for a call that was open before it', async ({ context }) =>
   const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
   expect(await resizeAndSettle(page, { width, height: height + 200 })).toBe('calls');
   expect(await page.evaluate(() => (window as unknown as { answered?: boolean }).answered)).toBe(true);
+});
+
+/** A page of a browser that reports what the case says in the order the case says (the order Firefox's events may take). */
+class EventPage extends EventEmitter {
+  origin = 1;
+  readonly frame = { evaluate: async (): Promise<number> => this.origin };
+  mainFrame(): unknown {
+    return this.frame;
+  }
+  /** A request of the app's API, of the document with the time origin `doc` (none: a page that does not watch its calls). */
+  call(name: string, doc?: number, navigation = false): void {
+    this.emit('request', {
+      url: () => `http://quader.test${navigation ? '' : '/api'}/${name}`,
+      method: () => 'GET',
+      headers: () => (doc === undefined ? {} : { [DOCUMENT_HEADER]: String(doc) }),
+      isNavigationRequest: () => navigation,
+      frame: () => this.frame,
+    });
+  }
+}
+
+// The order of Firefox's events, held without a browser: the next document's first call before its commit, the old document's last
+// one after it.
+test("a call is the document's that began it, whichever the order of the browser's events", async () => {
+  const fake = new EventPage();
+  const page = fake as unknown as Page;
+  trackRequests(page);
+  fake.call('old', 1);
+  fake.call('untagged');
+  fake.call('two', undefined, true);
+  fake.origin = 2;
+  fake.call('new', 2);
+  fake.emit('framenavigated', fake.frame);
+  const open = (): string[] => [...openCalls(page)].map((r) => new URL(r.url()).pathname);
+  await expect.poll(open).toEqual(['/api/new']);
+  fake.call('old-late', 1);
+  expect(open()).toEqual(['/api/new']);
+});
+
+/** A page of its own on the act page `name`, tracked and watched as the render run does, and standing still: its load begins no call. */
+async function actOn(context: BrowserContext, name: string): Promise<Page> {
+  const page = await context.newPage();
+  trackRequests(page);
+  await watchCalls(page);
+  await page.goto(`${base}/act/${name}`);
+  await settleAct(page);
+  return page;
+}
+
+// An act that begins no call waits for the frames in which the document changes, and not for 400 ms of quiet.
+test('an act that begins no call waits until the document stands still', async ({ context }) => {
+  const page = await actOn(context, 'none');
+  const before = await page.evaluate(callsBegun);
+  await page.click('#act');
+  expect(await settleAct(page)).toBe('frames');
+  expect(await page.locator('.step').count()).toBe(8);
+  expect(await page.evaluate(callsBegun)).toBe(before);
+});
+
+// An act whose calls have all answered, which the walk awaited, waits for the frames: nothing is left that begins a call.
+test('an act whose calls have all answered waits until the document stands still', async ({ context }) => {
+  const page = await actOn(context, 'answered');
+  await page.click('#act');
+  await expect(page.locator('#out')).toHaveText('call-answer');
+  await expect.poll(() => openCalls(page).size).toBe(0);
+  expect(await settleAct(page)).toBe('frames');
+});
+
+test('an act whose call is still open waits for its answer', async ({ context }) => {
+  const page = await actOn(context, 'open');
+  await page.click('#act');
+  expect(await settleAct(page)).toBe('calls');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+// A timer due within the quiet settle waits for may begin a call: it is run out, and its call waited for.
+test('a search that asks after a pause waits for the call the pause ends in', async ({ context }) => {
+  const page = await actOn(context, 'search');
+  await page.fill('#q', 'quader');
+  expect(await settleAct(page)).toBe('calls');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+test('an act that reads in an idle moment waits for the call it begins', async ({ context }) => {
+  const page = await actOn(context, 'idle');
+  await page.click('#act');
+  expect(await settleAct(page)).toBe('calls');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+// A poll due later than the quiet settle waits for is not waited for, as settle does not wait for it.
+test('an act that starts a poll does not wait for its first read seconds away', async ({ context }) => {
+  const page = await actOn(context, 'poll');
+  const before = await page.evaluate(callsBegun);
+  await page.click('#act');
+  expect(await settleAct(page)).toBe('frames');
+  await expect(page.locator('#out')).toHaveText('shown', { timeout: 1 });
+  expect(await page.evaluate(callsBegun)).toBe(before);
+});
+
+// What the end of an animation begins is the act's: the document stands still while a dialog fades in, and loads once it stands.
+test('a dialog that loads once its animation has ended is waited for', async ({ context }) => {
+  const page = await actOn(context, 'dialog');
+  await page.click('#act');
+  expect(await settleAct(page)).toBe('calls');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
+});
+
+// A view the router loads lazily begins its calls once its module has arrived, and the document stands still meanwhile.
+test('an act that loads a module waits for it and for the call it begins', async ({ context }) => {
+  const page = await actOn(context, 'module');
+  await page.click('#act');
+  expect(await settleAct(page)).toBe('calls');
+  await expect(page.locator('#out')).toHaveText('call-answer', { timeout: 1 });
 });

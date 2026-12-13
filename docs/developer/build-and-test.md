@@ -430,7 +430,7 @@ round of growing the window to the page's length. A resize now waits for frames 
 
 ### The layout fixtures, the render resizes and the CI scripts' tests
 
-Three more places where tests waited or started processes rather than checked (2026-12-13, the development machine, 20 cores under
+More places where tests waited or started processes rather than checked (2026-12-13, the development machine, 20 cores under
 other builders' load of 30 to 90; three alternating runs before and after each, every case and assertion kept).
 
 #### The layout checks' fixtures' time
@@ -470,7 +470,7 @@ A grown picture costs two resizes: the light picture grows the window to the pag
 resize waited as a load does (`settle`, at least 500 ms). A change of the window's height begins no call of the API, so a resize now
 waits for three frames in a row without a change to the document, then the fonts and the animations (`resizeAndSettle` of
 [settle.ts](../../web/e2e/renders/settle.ts)). It still waits as `settle` does when the resize began a call, when a call is open, or
-when the page does not count its calls. `countCalls` of [requests.ts](../../web/e2e/renders/requests.ts) counts fetch and XHR in the
+when the page does not count its calls. `watchCalls` of [requests.ts](../../web/e2e/renders/requests.ts) counts fetch and XHR in the
 page, because Playwright's request events can arrive after an evaluate's answer. Three cases of requests.spec.ts hold it: a resize
 whose layout begins a call, and the call its answer begins; a layout that runs over eight frames; a call open before the resize.
 
@@ -495,6 +495,62 @@ records a region of the first height, so that field was compared only as empty.
 A leg of that run rendered 1,955 to 2,365 pictures in three workers, in 27 to 32 minutes. At the 0.25 to 0.39 s a picture these
 screens saved, a leg would take about 3 to 5 minutes less. This is derived, not yet seen on a runner. It assumes the leg's pictures
 grow as often as these screens' do; a leg of screens that fit their window saves less.
+
+#### A walk's acts
+
+After a walk's act (a click, a key, a load the walk awaited) and a tab's click, `settle` waited at least 400 ms of quiet. Measured
+first (`UI_RENDERS_DEBUG=1`, the run of the next table, before): a screen's act waited about 430 ms, and of the 229 act waits of the
+seven screens calls were open for at most 0.4 s a screen; the rest was the fixed quiet. A screen's three loads waited 1.6 to 5.0 s,
+of it 0.4 to 3.7 s for open calls and 1.2 to 1.4 s of quiet.
+
+Now `settleAct` of [settle.ts](../../web/e2e/renders/settle.ts) waits after an act for three frames in a row without a change to the
+document, every timer of the document due within 500 ms and every idle callback, and then the fonts and the animations; when an
+animation was still running, all of it once more. `watchCalls` of [requests.ts](../../web/e2e/renders/requests.ts) keeps the timers,
+the idle callbacks and the calls in the page. It waits as `settle` does when a call began or is open, when a file of the page (a module
+a view loads) is open or began or ended, when the first paint shows or the document loads, when the document changed for 3 s, or on
+a page that does not watch its calls. A load keeps `settle`. Each rule is a case of `requests.spec.ts` in the three engines (one
+second each, no stack):
+
+| Case | Waits |
+|---|---|
+| An act that begins no call, its document changed over eight frames | frames |
+| An act whose call the walk awaited answered | frames |
+| A poll started by the act, its first read 5 s away | frames, no call begun |
+| A call still open | as `settle` |
+| A search that asks 300 ms after the last key | as `settle`, for the call the pause ends in |
+| A read in the sixth idle moment | as `settle` |
+| A dialog that loads when its animation of 300 ms has ended | as `settle` |
+| A module that arrives after 300 ms and then begins a call | as `settle` |
+
+Three alternating runs of `renders.sh --grep` (instance 7, three workers, load 26 to 64): the slowest screens of the tables above and of
+the parts of Test and Release 49045599019. Seconds of the act waits and of the screen as one test:
+
+| Screen (acts) | Act waits before | After | Screen before | After |
+|---|---|---|---|---|
+| `repository-npm-remote-upstream` as admin (44) | 19.4, 19.1, 19.5 | 8.5, 9.0, 9.0 | 66.0, 66.0, 60.0 | 59.9, 60.0, 53.3 |
+| `repository-npm-remote-upstream` as power (44) | 19.4, 19.3, 19.8 | 9.6, 9.5, 9.4 | 72.0, 60.0, 66.0 | 78.0, 59.9, 50.1 |
+| `repository-npm-remote-upstream` as plain (33) | 14.6, 14.2, 14.4 | 4.0, 2.9, 3.2 | 57.2, 48.6, 59.8 | 66.0, 42.1, 40.2 |
+| `repository-npm-remote-downloads` as admin (33) | 14.3, 14.2, 14.6 | 3.7, 3.4, 4.0 | 52.2, 42.8, 50.3 | 47.6, 37.5, 34.2 |
+| `repository-npm-remote-downloads` as power (33) | 14.5, 14.3, 14.2 | 4.5, 3.7, 3.6 | 51.2, 45.5, 46.8 | 49.2, 36.2, 35.0 |
+| `admin-settings-storage-links` as admin (24) | 10.3, 10.4, 10.3 | 2.3, 2.5, 2.2 | 36.6, 37.6, 35.5 | 31.0, 34.7, 29.7 |
+| `repository-failures` as plain (18) | 8.2, 7.7, 7.9 | 2.0, 2.0, 1.6 | 34.5, 30.1, 31.2 | 24.3, 25.3, 21.9 |
+
+An act waited for frames 60 to 110 ms (medians); 7 to 13 of the 229 waited as `settle`: a preview's poll due within the 500 ms, a
+search or a lookup still open, a module of the failures' screen. The screens' totals vary with the load. In all six runs every picture
+had the same sideways overflow, offender, regions, findings and allowed findings (456 pictures, 120 regions) and the same size; their
+pixels differ where the seed's data differs (a time, a count), as much between two runs before as between before and after.
+
+A part of the run above took 630 to 727 pictures after an act (light, a tab or a walk's state). At 0.29 s an act, three workers, a leg
+takes about a minute less (derived, not yet seen on a runner).
+
+#### A new document's first call in Firefox
+
+The case "a navigation inside the document keeps the calls open" of `requests.spec.ts` failed in Firefox about once in 300 runs under
+load. Firefox reports a new document's first call before the document's commit, and the tracker dropped every open call at the commit.
+A watched page's call now carries its document's time origin (the header `x-quader-renders-document`); at a commit the tracker reads
+the new document's and drops only the calls of an earlier one, also one reported after the commit. A case holds that order without a
+browser. Afterwards 600 runs of the case in Firefox, six workers at a load of 13 to 50, all passed. The documentation's screenshots do not
+watch their calls; they run in Chromium, which reports a commit first.
 
 #### The tests of the CI scripts
 
