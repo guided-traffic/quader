@@ -207,6 +207,20 @@ type SetupData struct {
 	// R-OLL-019, H-3110). The API resolves the host only for a format whose templates or guide name this field; false otherwise and
 	// when the name does not resolve.
 	BoundHostPrivate bool
+	// LocalPrefixes are the prefixes, as the format cuts them ([PackagePrefixer]), of the packages the repository's local members hold
+	// that the reader may read: the repository's own for a local repository, its local members' for a virtual one (formats/go.md
+	// R-GO-018: GONOSUMDB). Distinct, in the order of the packages' names, at most the format's maximum. The API reads them only for a
+	// format whose templates name this field; empty for a remote repository, for a repository whose locals hold none and in a guide.
+	LocalPrefixes []string
+}
+
+// PackagePrefixer is a format whose setup names the prefixes of the packages a repository's local members hold ([SetupData.LocalPrefixes]):
+// a Go module path's organization, which GONOSUMDB takes (formats/go.md R-GO-018).
+type PackagePrefixer interface {
+	// PackagePrefix cuts a normalized package name to its prefix.
+	PackagePrefix(name string) string
+	// MaxPackagePrefixes is the number of prefixes a snippet names at most.
+	MaxPackagePrefixes() int
 }
 
 // HostVariable is the name of the environment variable a client reads the token of a host from, in the form Terraform and OpenTofu

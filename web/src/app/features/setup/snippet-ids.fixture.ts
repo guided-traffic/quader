@@ -44,6 +44,14 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'wget.install.checksum',
     'wget.publish',
   ],
+  'go:go': [
+    'go.configure.netrc',
+    'go.configure.nosumdb',
+    'go.configure.proxy',
+    'go.install',
+    'go.install.remote',
+    'go.publish.zip',
+  ],
   'helm:helm': [
     'helm.configure.repo',
     'helm.install',

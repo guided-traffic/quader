@@ -46,7 +46,8 @@ func conformance() formattest.Fixture {
 	pseudo := "v1.0.1-0.20261213101500-0123456789ab"
 	versions := []string{"v0.9.0", "v1.0.0-rc.1", "v1.0.0", pseudo, "v1.1.0"}
 	fx := formattest.Fixture{
-		Host: hostOptions,
+		Host:        hostOptions,
+		OptionNames: optionNames(),
 		Rejects: []string{
 			"git.example.com/acme/lib/@v/v1.0.0.tar", "git.example.com/acme/lib/@v/list/extra", "git.example.com/acme/lib/@latest/x",
 			"@v/list", "Git.example.com/acme/lib/@v/list", "git.example.com/acme/lib/@v/", "git.example.com/acme/lib",
@@ -139,7 +140,6 @@ func conformance() formattest.Fixture {
 		},
 		Skip: map[formattest.Check]string{
 			formattest.CheckWiki:  "no wiki content: a module's README is inside its zip (R-GO-001)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of the go command and curl are R-GO-017's (package GO-9)",
 		},
 	}
 	remoteConformance(&fx)

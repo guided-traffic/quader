@@ -1999,6 +1999,11 @@ on:
   repository; it is off for `credentials=none`. The npm templates contribute the configure, install and publish snippets
   (R-NPM-041, Q-API-180); the CI snippets of R-UI-017 are not templates yet. The generic templates contribute curl's, wget's and PowerShell's
   configure, install and publish snippets ([formats/generic.md](formats/generic.md) R-GENERIC-016, R-GENERIC-017).
+- A template that names `.LocalPrefixes` receives the prefixes of the packages the repository's local members hold (the repository itself
+  when local, the local members of a virtual one, none for a remote), each cut by the format's `PackagePrefixer`, each once, at most its
+  number: the go command's `GONOSUMDB` ([formats/go.md](formats/go.md) R-GO-018). They are read through the package view with the
+  caller's scope, the first 200 packages in name order, so a snippet names no path the caller may not read; none read, the template
+  shows its example.
 - A virtual repository without a default deployment target has no publish snippets and `publishTarget: null`;
   a caller without `deploy` on the target gets no publish snippets either.
   A publish snippet names the registry URL of the repository the caller chose (Q-API-180); `publishTarget`

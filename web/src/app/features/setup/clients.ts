@@ -26,8 +26,8 @@ export interface ClientChoice {
  * offers Terraform and OpenTofu (formats/terraform.md R-TF-001). Hugging Face offers hf with the Python library huggingface_hub it is
  * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013). Ollama offers its own CLI, which pulls
  * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001). PyPI offers pip with Twine, uv and Poetry
- * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers none yet: the go command
- * and curl join with their setup (formats/go.md R-GO-017). Maven offers none yet: Maven and Gradle join with their setup (formats/maven.md
+ * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers the go command, whose
+ * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers none yet: Maven and Gradle join with their setup (formats/maven.md
  * R-MVN-020).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
@@ -80,7 +80,8 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
     { id: 'helm', label: 'Helm', tab: 'Helm' },
     { id: 'helm-push', label: $localize`:@@setup.client.helm-push:Helm push plugin (helm cm-push)`, tab: 'cm-push' },
   ],
-  go: [],
+  // The go command reads; a publish is `git archive` and curl, a publish snippet of the go command's (formats/go.md R-GO-018).
+  go: [{ id: 'go', label: $localize`:@@setup.client.go:Go (go command)`, tab: 'Go' }],
   maven: [],
 };
 
@@ -264,7 +265,19 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'uv.install':
     case 'poetry.install':
     case 'helm-push.install':
+    case 'go.install':
+    case 'go.install.remote':
       return text(null);
+    // Go (formats/go.md R-GO-018, Q-GO-17): the token in `~/.netrc`, one GOPROXY without `,direct`, GONOSUMDB for the organization's own
+    // modules, a publish by `git archive` and curl.
+    case 'go.configure.netrc':
+      return text($localize`:@@setup.caption.go-netrc:The go command reads this host's token from \`~/.netrc\`, a file only you can read.`, null, true);
+    case 'go.configure.proxy':
+      return text($localize`:@@setup.caption.go-proxy:Every module comes through this repository, for every project of your user.`);
+    case 'go.configure.nosumdb':
+      return text($localize`:@@setup.caption.go-nosumdb:The go command checks your own modules against \`go.sum\` alone and never names them to sum.golang.org.`);
+    case 'go.publish.zip':
+      return text($localize`:@@setup.caption.go-publish:Zips the tag as the go command does and uploads it with the token from standard input.`);
     // Helm's chart repository (formats/helm.md R-HELM-020, Q-HELM-24): one URL to add, the token on standard input, never on a command line.
     case 'helm.configure.repo':
       return text($localize`:@@setup.caption.helm-repo-add:Adds this repository to Helm under the name \`quader\`.`);
