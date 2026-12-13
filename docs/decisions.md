@@ -14720,10 +14720,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-30 questions on [spec/formats/maven.md](spec/formats/maven.md).
+32 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 30 questions</summary>
+<summary>Q-MVN: 32 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14757,6 +14757,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-28](spec/formats/maven.md#q-mvn-28--a-deploy-refuses-a-pom-that-repeats-an-element-of-its-identity-not-every-repeated-element) | A deploy refuses a POM that repeats an element of its identity, not every repeated element | Decided by the development agent on 2026-12-13 while building MVN-2 | (a) Only a repeated identity element is refused | — |
 | [Q-MVN-29](spec/formats/maven.md#q-mvn-29--a-checksum-file-on-the-formats-own-route-is-taken-by-the-format-host) | A checksum file on the format's own route is taken by the format host | Decided by the development agent on 2026-12-13 while building MVN-2 | (a), recorded as [ADR-470](#adr-470--the-format-host-takes-a-checksum-file-sent-on-a-formats-own-route): `202` for a pending declaration, `201` after the file, `409 checksum_mismatch` for other digests. | [ADR-470](#adr-470--the-format-host-takes-a-checksum-file-sent-on-a-formats-own-route) |
 | [Q-MVN-30](spec/formats/maven.md#q-mvn-30--a-snapshot-versions-folder-is-read-as-the-snapshots-level-first) | A snapshot version's folder is read as the snapshot's level first | Decided by the development agent on 2026-12-13 while building MVN-3 | (a) The snapshot's level; the artifact's only when the snapshot version lists nothing the caller may read | — |
+| [Q-MVN-31](spec/formats/maven.md#q-mvn-31--a-remote-renders-an-artifacts-document-from-the-upstreams-a-base-version-name-is-its-builds-file) | A remote renders an artifact's document from the upstream's; a base-version name is its build's file | Decided by the development agent on 2026-12-13 while building MVN-4 | (a) The artifact's and the group's level rendered with Quader's writer from the upstream's versions and plugins and the held ones; a snapshot version's level as written; a base-version name read through the snapshot's document and answered by the build's file | — |
+| [Q-MVN-32](spec/formats/maven.md#q-mvn-32--checksumpolicy-require-is-not-applicable-to-the-format) | `checksumPolicy: require` is not applicable to the format | Decided by the development agent on 2026-12-13 while building MVN-4 | (a) `ChecksumRequireUnsupported`: a remote with `require` answers `422 not_applicable` | — |
 
 </details>
 

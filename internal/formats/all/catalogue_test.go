@@ -36,8 +36,9 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		// A lookup by exact name and the search over the rows of the stored index; a chart name has no levels (formats/helm.md R-HELM-014).
 		"helm": {search: "search", built: true},
 		// A lookup by exact module path over its list; no module proxy answers a search, and a module path has no levels (R-GO-013).
-		"go":    {built: true},
-		"maven": nil, // no class remote yet (formats/maven.md R-MVN-015, package MVN-4)
+		"go": {built: true},
+		// A lookup by groupId:artifactId over the artifact's document; the layout has no search and lists no folders (R-MVN-015).
+		"maven": {built: true},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -105,6 +106,7 @@ func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
 			"v1.2.3": "v1.2.3", " v2.0.0+incompatible ": "v2.0.0+incompatible", "v0.0.0-20261213101500-0123456789ab": "v0.0.0-20261213101500-0123456789ab",
 			"1.2.3": "", "v1.2": "", "v1.2.3+build": "", "latest": "", "": "",
 		},
+		"maven": {"1.0": "1.0", " 4.3-SNAPSHOT ": "4.3-SNAPSHOT", "1.0-RC1": "1.0-RC1", "2.0.v20261213": "2.0.v20261213", "[1.0,2.0)": "", "1.0.": "", "": ""},
 	}
 	for _, f := range formats.List() {
 		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {

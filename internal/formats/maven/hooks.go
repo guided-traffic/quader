@@ -13,9 +13,13 @@ import (
 // it run alone among the commits of the package: the file's bytes once (Q-MVN-6, another deploy may have stored the path meanwhile). It
 // writes the version with its first file (claiming the package for its first version), makes a POM the version's lead with its facts
 // when it is the newest build's (R-MVN-007, R-MVN-008), raises the package's revision, sets the file's properties (R-MVN-003) and records
-// the file's row, its build's and package.published. Anything else is refused: a file enters a Maven repository through its deploy, the
-// one through /files/ included, and a file that reached it any other way would be one no row names.
+// the file's row, its build's and package.published. A remote's fill is recorded by commitFill (R-MVN-014). Anything else is refused: a
+// file enters a Maven repository through its deploy, the one through /files/ included, or a remote's fill, and a file that reached it any
+// other way would be one no row names.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	if c.Origin == formats.OriginFill && c.Repo.Class == formats.Remote {
+		return f.commitFill(ctx, tx, c)
+	}
 	up, ok := c.Payload.(*upload)
 	if !ok {
 		return errs.E(errs.Conflict, errs.CodeConflict,

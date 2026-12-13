@@ -130,7 +130,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: routeDocumentGet, Method: http.MethodGet, Template: "/{path...}", Examples: documentExamples(), Action: formats.ActionRead,
-			Kind: formats.Computed, Match: matchDocument, PackageParam: paramPackage, Handler: f.handleDocument,
+			Kind: formats.Metadata, Match: matchDocument, PackageParam: paramPackage, Handler: f.handleDocument,
 		},
 		{
 			Name: routePut, Method: http.MethodPut, Template: "/{path...}", Examples: puts, Action: formats.ActionDeploy,

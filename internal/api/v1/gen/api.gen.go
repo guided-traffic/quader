@@ -6282,6 +6282,7 @@ const (
 	RemoteFormatNameGo          RemoteFormatName = "go"
 	RemoteFormatNameHelm        RemoteFormatName = "helm"
 	RemoteFormatNameHuggingface RemoteFormatName = "huggingface"
+	RemoteFormatNameMaven       RemoteFormatName = "maven"
 	RemoteFormatNameNpm         RemoteFormatName = "npm"
 	RemoteFormatNameNuget       RemoteFormatName = "nuget"
 	RemoteFormatNameOci         RemoteFormatName = "oci"
@@ -6304,6 +6305,8 @@ func (e RemoteFormatName) Valid() bool {
 	case RemoteFormatNameHelm:
 		return true
 	case RemoteFormatNameHuggingface:
+		return true
+	case RemoteFormatNameMaven:
 		return true
 	case RemoteFormatNameNpm:
 		return true

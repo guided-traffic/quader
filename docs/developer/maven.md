@@ -1,7 +1,8 @@
 # The Maven format
 
 The format `maven` ([formats/maven.md](../spec/formats/maven.md)) serves Maven repositories in the Maven 2 layout. Built so far are the
-class local, its deploy and file reads (MVN-2) and its documents, removal and signatures (MVN-3, [below](#the-local-class)), and the rule
+class local, its deploy and file reads (MVN-2) and its documents, removal and signatures (MVN-3, [below](#the-local-class)), the class
+remote without its presets (MVN-4, [below](#the-remote-class)), and the rule
 libraries (MVN-1): five leaves under `internal/formats/maven/` that read a path, a version, a POM and a JAR, and write the
 `maven-metadata.xml` documents, the way Maven and Maven Resolver do, so that the format, its data port and its adapters read them one way.
 They import `internal/formats/versionkey`, `internal/formats/untrusted`, the standard library and each other, no new module, and declare
@@ -77,6 +78,34 @@ flowchart LR
 `deploy` on the file, parses the digest and either checks the live file or keeps the declaration in `pending_sidecars`, which the commit of
 the same uploader's file then checks. The read answers the hex from the blob's digest through `internal/sidecar`.
 
+## The remote class
+
+A remote proxies one upstream in the Maven 2 layout through the engine's `Remote()` (R-MVN-014): a file through `Artifact` (a
+`Download`, kept), a `maven-metadata.xml` and an upstream checksum file through `Metadata` (kept for the metadata period, revalidated,
+`404` remembered). Before a file is fetched, `BeforeArtifact` reads the upstream's `.sha1` as a document and announces its SHA-1; the
+engine compares and answers `502 upstream_integrity_mismatch`. The fill's commit writes the same `maven_files` and `maven_builds` rows
+as a deploy, so the local's documents, removal and restore work on a remote's files unchanged.
+
+```mermaid
+flowchart LR
+  G["GET g/a/v/file"] --> H["handlers_remote.go: Authorize,<br/>versionPolicy"]
+  H --> B["remote.go BeforeArtifact:<br/>Metadata(file.sha1) → Digests{SHA1}"]
+  B --> A["Remote().Artifact: fetch,<br/>SHA-1 compared, stored"]
+  A --> C["remote_fill.go commitFill:<br/>version, maven_files, maven_builds"]
+  M["GET …/maven-metadata.xml"] --> D["Metadata(doc) → metadata.Read"]
+  D --> R["renderRemote: upstream's versions<br/>+ held rows, filtered → metadata.Render"]
+```
+
+| File | Responsibility |
+|---|---|
+| [remote.go](../../internal/formats/maven/remote.go) | The descriptor's remote facts (`remoteFacts`: periods, `checksumAlwaysVerified`, `checksumRequireUnsupported`, probe, catalogue); the adapter: `UpstreamRequest` (layout paths only), `PrepareFill` (a document must read), `OnFill`, `BeforeArtifact` and `upstreamSum` (the `.sha1` read as Maven Resolver reads one), `ProbeContent` (the POM) |
+| [remote_fill.go](../../internal/formats/maven/remote_fill.go) | `fillPOM`, the facts read from a fetched POM (never a refusal); `commitFill`, the rows of a fetched file; no claim, no publish |
+| [handlers_remote.go](../../internal/formats/maven/handlers_remote.go) | A file and its checksum files on a remote; the rendered document (`renderRemote`); a snapshot level served as written; a base-version name through the snapshot document's build |
+| [catalogue.go](../../internal/formats/maven/catalogue.go) | The catalogue's lookup of one package (its versions from the upstream's document, newest first) and `VersionProbe`, the POM a probe of a version downloads |
+| [metadata/read.go](../../internal/formats/maven/metadata/read.go) | `Read` of an upstream's document within untrusted's bounds; `SnapshotBuild`, the build a base-version name answers |
+| [formatdata/maven/remote_purge.go](../../internal/formatdata/maven/remote_purge.go), [backup/fixup/maven.go](../../internal/backup/fixup/maven.go) | A restore's purge of every remote's cache and its `maven_files` and `maven_builds` rows |
+| [test/mavenstub](../../test/mavenstub/stub.go) | The counting upstream of the tests on `test/stubkit`: files with their `.sha1`, documents with an `ETag` and `304`, a corpus of POMs, JARs and documents |
+
 ## Tests
 
 | Tier | Package: what | Data | Package seconds (measured 2026-12-13; in parentheses as `make test` runs it, with `-race` and coverage) |
@@ -86,7 +115,11 @@ the same uploader's file then checks. The read answers the hex from the blob's d
 | Unit | `maven/pom`: a dozen POMs inline; an entity, 65 levels, a POM past 1 MiB, properties doubling 40 times (`TestR_MVN_007_*`) | POMs of under 2 KiB, one of 1 MiB | 0.1 (1.1) |
 | Unit | `maven/metadata`: three golden documents in `testdata/` (`-update` writes them), the same rows in another order, Maven's model mirrored (`TestR_MVN_010_*`, `TestR_MVN_008_*`) | three documents of 0.5 to 1.2 KiB | 0.1 (1.1) |
 | Unit | `maven/jar`: JARs built in the test, the plugin's 729 bytes; a ZIP bomb's declared 3 GiB, a ratio and a descriptor past their bounds (`TestR_MVN_023_*`, `TestR_MVN_010_*`) | JARs of 0.2 to 8.6 KiB | 0.1 (1.1) |
-| Kit | `maven`: `TestR_MVN_001_Conformance` over the kit's in-memory host, checks 9, 10, 12, 13, 17, 18, 19, 21, 25 and 26 among them: the documents, the base-version name, a removal and a restore, an `.asc` and the gate's roles | a POM, JARs of a few dozen bytes, an `.asc` signed in the test | 0.02 |
+| Kit | `maven`: `TestR_MVN_001_Conformance` over the kit's in-memory host, checks 9, 10, 12, 13, 17, 18, 19, 21, 25 and 26 among them: the documents, the base-version name, a removal and a restore, an `.asc` and the gate's roles; for the remote checks 4, 22, 23, 24 and 28: the delivery rules, the probe, the catalogue's lookup, the policy of an upstream's version and the download ahead | a POM, JARs of a few dozen bytes, an `.asc` signed in the test | 0.03 |
+| Unit | `maven/metadata`: `TestR_MVN_014_AnUpstreamsDocumentIsReadAsMavenReadsIt`, the writer's three levels read back, a Maven 2 snapshot document, bodies that are no document | documents of under 1 KiB | under 0.01 |
+| Unit | `maven`, the remote over the kit's in-memory remote: the SHA-1 announced from the `.sha1` (sha1sum's form, BSD's, none), the rows of a fill, the rendered document with the held versions, a base-version name, the probe (`TestR_MVN_014_*`, `TestR_MVN_008_ARemotesBaseVersionNameIsTheBuildItsUpstreamNames`, `TestR_REPO_065_WhatAProbeOfMavenIs`) | POMs and JARs of bytes | under 0.01 each |
+| Unit | [mavenstub](../../test/mavenstub/): `TestTheStubServesTheMaven2Layout`, the stub's files, `.sha1`, `ETag` and `304` | bytes | 0.01 |
 | Unit | `maven`: a file once and its tombstone, a client's document dropped, the refusals, the POM check, a snapshot's builds, the version policy, Gradle's `.module`; the three documents through the route against `metadata/testdata/`, the level of a snapshot's folder, the base-version name, removal and restore, the prefix's merge (`TestR_MVN_005_*` to `TestR_MVN_013_*`, `TestR_MVN_019_*`) | POMs of a few hundred bytes, files of bytes, one document of 4 MiB | 0.26 for the package with the kit (1.7) |
 | Unit | `formathost`: `TestR_STOR_010_AFormatsRouteDeclaresAChecksumFileAsFilesDoes`, the host's `DeclareChecksum` over a fake item store: pending, taken, `409 checksum_mismatch` | three bodies of 40 bytes | under 0.01 |
 | Integration | [mavenlocal](../../test/integration/mavenlocal/): one test, `TestR_MVN_002_ALocalRepositoryOnOneInstallation`, on one installation: the challenge, the deploy as `mvn deploy` sends it, a file once, `400 invalid_path` on both routes, checksum files before and after their file; the documents of a release, two snapshot builds and a plugin with their checksum files and `304`, the base-version name; a removal, its `.asc`, its tombstone and a build's row | about forty requests of files below 1 KiB | 4.8 to 5.1 for the test over two runs, of it 0.5 the deploy, 0.7 to 0.8 the documents, 0.3 the removal, the rest the stack's start; shard a |
+| Integration | [mavenremote](../../test/integration/mavenremote/): one test, `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`, on one installation over the counting stub: a file fetched once, a document revalidated with `304`, the negative cache, a `.sha1` mismatch refused, a snapshot upstream's base-version name, a restore's purge and the fetch after it | 4 artifacts of bytes, about thirty requests | 3.7 for the test, 4.7 for the package, of it one wait of 1.1 for the metadata period; shard d |

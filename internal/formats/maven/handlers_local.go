@@ -21,6 +21,9 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	if err != nil || lp.Kind != layout.KindFile {
 		return notFound(p)
 	}
+	if rq.RepoRef().Class == formats.Remote {
+		return f.handleRemoteFile(ctx, rq, w, lp)
+	}
 	file, alg := p, sidecar.Algorithm("")
 	if lp.Checksum != "" {
 		file = strings.TrimSuffix(p, "."+lp.Checksum)

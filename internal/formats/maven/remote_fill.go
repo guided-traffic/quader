@@ -1,0 +1,142 @@
+package maven
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/maven/layout"
+	"github.com/guided-traffic/quader/internal/formats/maven/pom"
+	"github.com/guided-traffic/quader/internal/formats/maven/rows"
+)
+
+// A remote's file is recorded as a local's is (R-MVN-014): its row in maven_files, its build's row for a snapshot build, its version with
+// the POM as the lead. A fetched POM is read for the version's facts and never checked (R-MVN-007, Q-MVN-17): one that does not read is
+// stored and served as fetched, its version without facts.
+
+var _ formats.FillInspector = remoteAdapter{}
+
+// fillPOM is the payload of a POM's fill: the facts the version keeps (R-MVN-007).
+type fillPOM struct{ facts []byte }
+
+// InspectsFill declares the hook for a version's POM; any other file is recorded from its path alone.
+func (remoteAdapter) InspectsFill(p formats.Path) bool {
+	_, ok := pomAt(p.Path)
+	return ok
+}
+
+// InspectFill reads a fetched POM for its facts within the format's bounds. It refuses nothing: a POM the reader does not take yields
+// the facts of its build alone.
+func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+	lp, ok := pomAt(p.Path)
+	if !ok {
+		return nil, nil
+	}
+	file := lp.File
+	fx := facts{Build: file.Build.Number}
+	if r, err := sp.Open(); err == nil {
+		lim := a.f.limits()
+		rctx, cancel := lim.Context(ctx)
+		if project, err := pom.Read(readerCtx{rctx, r}, lim); err == nil {
+			fx = factsOf(project, file.Build.Number)
+		}
+		cancel()
+		_ = r.Close()
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	b, err := json.Marshal(fx)
+	if err != nil {
+		return nil, err
+	}
+	return &formats.Inspection{Package: file.Package(), Version: file.Version, Properties: properties(file), Payload: &fillPOM{facts: b}}, nil
+}
+
+// pomAt reads a path of the layout that is a version's POM; ok is false for anything else.
+func pomAt(p string) (layout.Path, bool) {
+	lp, err := layout.Parse(p)
+	return lp, err == nil && isPOM(lp)
+}
+
+// commitFill records a file a remote stored (R-MVN-014), so that the documents, the screens and the cleanup rules see a remote's versions
+// as a local's: the version with its first stored file, the POM its lead with its facts when it is the newest build's (R-MVN-008), the
+// file's properties and row, its build's row, and the package's revision. A remote claims nothing and records no publish: a fill is no
+// deploy. A document and a checksum file the engine stores are none of the format's rows.
+func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
+	lp, ok := fileOf(c.Path.Path)
+	if !ok {
+		return nil
+	}
+	st, err := portOf(c.Data)
+	if err != nil {
+		return err
+	}
+	file, up := lp.File, &upload{file: lp}
+	if c.Inspection != nil {
+		if fp, ok := c.Inspection.Payload.(*fillPOM); ok {
+			up.facts = fp.facts
+		}
+	}
+	if isPOM(lp) && up.facts == nil {
+		if up.facts, err = json.Marshal(facts{Build: file.Build.Number}); err != nil {
+			return err
+		}
+	}
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, file.Package(), file.Package())
+	if err != nil {
+		return err
+	}
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	if i := slices.IndexFunc(live, func(r formats.VersionRow) bool { return r.Version == file.Version }); i >= 0 {
+		err = joinLive(ctx, c, &live[i], up, isPOM(lp))
+	} else {
+		err = insertFilled(ctx, c, pkg, up)
+	}
+	if err != nil {
+		return err
+	}
+	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
+		return err
+	}
+	if err := c.Packages.SetProperties(ctx, c.Item, properties(file)); err != nil {
+		return err
+	}
+	ext := file.Extension
+	if lp.Signature {
+		ext += ".asc"
+	}
+	row := rows.File{
+		RepoID: c.Repo.ID, Path: lp.String(), GroupID: file.GroupID, ArtifactID: file.ArtifactID, Version: file.Version,
+		BuildNumber: file.Build.Number, BuildTime: file.Build.Time, Classifier: file.Classifier, Extension: ext, SHA256: sum32(c.Digests.SHA256),
+	}
+	if err := st.PutFile(ctx, tx, row); err != nil {
+		return err
+	}
+	if file.Build.IsZero() {
+		return nil
+	}
+	return st.PutBuild(ctx, tx, rows.Build{
+		RepoID: c.Repo.ID, GroupID: file.GroupID, ArtifactID: file.ArtifactID, Version: file.Version,
+		Number: file.Build.Number, Time: file.Build.Time, Uploader: c.Actor,
+	})
+}
+
+// insertFilled writes the version of a remote's first file of it: a POM is its lead with its facts, any other file is linked to it.
+func insertFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, up *upload) error {
+	file := up.file.File
+	nv := formats.NewVersion{Version: file.Version, DisplayVersion: file.Version, CreatedBy: c.Actor}
+	pom := isPOM(up.file)
+	if pom {
+		nv.LeadItem, nv.Attributes = &c.Item, up.facts
+	}
+	id, err := c.Packages.InsertVersion(ctx, pkg, nv)
+	if err != nil || pom {
+		return err
+	}
+	return c.Packages.LinkItem(ctx, c.Item, id, false)
+}

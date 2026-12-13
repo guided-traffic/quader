@@ -10,7 +10,8 @@
 //
 // The leaves version, layout, pom, metadata and jar read a version, a path, a POM and a JAR, and write the documents, as Maven does.
 // This package holds the routes, the deploy, the documents and the storage hooks over the data port (store.go) that
-// internal/formatdata/maven implements. The class local is built; the remote and the virtual class come with their packages.
+// internal/formatdata/maven implements. The classes local and remote (remote.go, R-MVN-014) are built; the virtual class comes with its
+// package.
 package maven
 
 import (
@@ -46,9 +47,10 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-MVN-001, with the class local.
+// Descriptor returns the catalog entry of R-MVN-001: the class local here, the class remote and its rows from remoteFacts (remote.go),
+// the class virtual once the format has its virtual adapter.
 func (f *Format) Descriptor() formats.Descriptor {
-	return formats.Descriptor{
+	d := formats.Descriptor{
 		Facts: catalog.Facts{
 			ID:               ID,
 			DisplayName:      "Maven",
@@ -73,9 +75,16 @@ func (f *Format) Descriptor() formats.Descriptor {
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),
 	}
+	remoteFacts(&d)
+	if f.Virtual() != nil {
+		// A remote may be a priority member, so that a local's group never reaches a later member (R-MVN-016, R-REPO-022).
+		d.Classes = append(d.Classes, formats.Virtual)
+		d.PriorityMembers = true
+	}
+	return d
 }
 
-// Routes returns the endpoint map of R-MVN-002 that the class local serves so far.
+// Routes returns the endpoint map of R-MVN-002 that the classes local and remote serve so far.
 func (f *Format) Routes() []formats.Route { return f.routes }
 
 // Match resolves a method and the escaped repository-relative path to one route. A read of a path the routes do not serve is 404, not

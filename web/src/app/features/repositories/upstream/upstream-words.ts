@@ -299,6 +299,7 @@ export function notCoveredText(format: string): string {
     case 'huggingface':
     case 'pypi':
     case 'go':
+    case 'maven':
       break;
     default:
       unnamedFormat(f);
@@ -320,6 +321,7 @@ const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
   pypi: 'django-*',
   helm: 'kube-*',
   go: 'golang.org/x/*',
+  maven: 'org.apache.maven:*',
 };
 
 export function sectionExample(format: string): string {
@@ -350,6 +352,7 @@ const TOKEN_ONLY: Readonly<Record<RemoteFormatName, boolean>> = {
   pypi: false,
   helm: false,
   go: false,
+  maven: false,
 };
 
 /** The token field of a format that takes a token alone; null for every other format. */

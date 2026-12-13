@@ -1,0 +1,164 @@
+// Package mavenstub is a counting test upstream of a Maven repository (formats/maven.md R-MVN-014): one host that answers GET and HEAD
+// of the Maven 2 layout from files set in code, with the ETag and the 304 of a repository such as Maven Central. Every request is counted
+// by path and kind (test/stubkit), so a test asserts what the remote asked. It runs on TLS in the test process of the integration area
+// mavenremote.
+//
+//	GET https://repo.maven.localhost/<g>/<a>/maven-metadata.xml          ─▶ a document (KindDocument), ETag, 304 on If-None-Match
+//	GET https://repo.maven.localhost/<g>/<a>/<v>/<file>                  ─▶ a file (KindFile)
+//	GET https://repo.maven.localhost/<g>/<a>/<v>/<file>.sha1, .md5, …    ─▶ a checksum file (KindChecksum)
+//
+// A path the stub does not hold answers 404, as a Maven repository does.
+package mavenstub
+
+import (
+	"context"
+	"crypto/sha1" //nolint:gosec // the checksum files Maven repositories serve
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/hex"
+	"errors"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+// Host is the stub's host name.
+const Host = "repo.maven.localhost"
+
+// LoopbackHosts are the names a certificate of the stub needs, and the loopback address.
+func LoopbackHosts() []string { return []string{Host, "127.0.0.1"} }
+
+// Kinds of the counted requests.
+const (
+	KindDocument = "document"
+	KindChecksum = "checksum"
+	KindFile     = "file"
+)
+
+// Server is the stub. Its zero value is not usable; call [New].
+type Server struct {
+	mu     sync.Mutex
+	files  map[string][]byte
+	counts stubkit.Counter
+}
+
+// New creates a stub that holds nothing.
+func New() *Server { return &Server{files: map[string][]byte{}} }
+
+// Put stores a file at its path with its `.sha1`, as a deploy to Maven Central leaves it.
+func (s *Server) Put(path string, body []byte) {
+	s.mu.Lock()
+	s.files[path] = body
+	s.files[path+".sha1"] = SHA1(body)
+	s.mu.Unlock()
+}
+
+// PutRaw stores the bytes at the path and nothing beside them: a document, a file without a `.sha1`, a `.sha1` that lies.
+func (s *Server) PutRaw(path string, body []byte) {
+	s.mu.Lock()
+	s.files[path] = body
+	s.mu.Unlock()
+}
+
+// Delete removes the paths.
+func (s *Server) Delete(paths ...string) {
+	s.mu.Lock()
+	for _, p := range paths {
+		delete(s.files, p)
+	}
+	s.mu.Unlock()
+}
+
+// Counts is a snapshot of the counted requests; Reset zeroes them.
+func (s *Server) Counts() stubkit.Counts { return s.counts.Snapshot() }
+func (s *Server) Reset()                 { s.counts.Reset() }
+
+// SHA1 is the `.sha1` of a body as Maven Central writes it: the hex alone.
+func SHA1(b []byte) []byte {
+	sum := sha1.Sum(b) //nolint:gosec // see the import
+	return []byte(hex.EncodeToString(sum[:]))
+}
+
+// kindOf is the kind of a path.
+func kindOf(p string) string {
+	switch {
+	case strings.HasSuffix(p, ".sha1"), strings.HasSuffix(p, ".md5"), strings.HasSuffix(p, ".sha256"), strings.HasSuffix(p, ".sha512"):
+		return KindChecksum
+	case strings.HasSuffix(p, "/maven-metadata.xml"):
+		return KindDocument
+	}
+	return KindFile
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	p := strings.TrimPrefix(r.URL.Path, "/")
+	w, done := s.counts.Record(w, r, kindOf(p))
+	defer done()
+	s.mu.Lock()
+	b, ok := s.files[p]
+	s.mu.Unlock()
+	if !ok || stubkit.HostName(r.Host) != Host || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	sum := sha256.Sum256(b)
+	etag := `"` + hex.EncodeToString(sum[:]) + `"`
+	w.Header().Set("ETag", etag)
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	ct := "application/octet-stream"
+	switch {
+	case kindOf(p) == KindDocument, strings.HasSuffix(p, ".pom"):
+		ct = "text/xml"
+	case kindOf(p) == KindChecksum:
+		ct = "text/plain"
+	case strings.HasSuffix(p, ".jar"):
+		ct = "application/java-archive"
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(b)
+	}
+}
+
+// Running is a stub listening on a TLS socket.
+type Running struct {
+	// Addr is the listener's address.
+	Addr string
+	srv  *http.Server
+	port string
+}
+
+// Start listens on addr with the TLS configuration; a client reaches the stub's host through DialOverride.
+func (s *Server) Start(addr string, cfg *tls.Config) (*Running, error) {
+	if cfg == nil || len(cfg.Certificates) == 0 {
+		return nil, errors.New("mavenstub: a TLS certificate is required")
+	}
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	srv := &http.Server{Handler: s, TLSConfig: cfg.Clone(), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = srv.ServeTLS(ln, "", "") }()
+	return &Running{Addr: ln.Addr().String(), srv: srv, port: port}, nil
+}
+
+// URL is the upstream URL of a remote of the stub: "https://repo.maven.localhost:<port>/".
+func (r *Running) URL() string { return "https://" + net.JoinHostPort(Host, r.port) + "/" }
+
+// DialOverride maps the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
+func (r *Running) DialOverride() map[string]string {
+	return map[string]string{net.JoinHostPort(Host, r.port): r.Addr}
+}
+
+// Close stops the listener.
+func (r *Running) Close() error { return r.srv.Close() }

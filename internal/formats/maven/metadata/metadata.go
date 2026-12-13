@@ -1,12 +1,12 @@
 // Package metadata renders the maven-metadata.xml documents Quader computes (formats/maven.md R-MVN-010): the artifact's level with its
 // versions, `latest` and `release`; a snapshot version's level with its newest build and, per classifier and extension, the newest build
 // holding such a file; and a group's level with its plugin prefixes. The input is what the rows hold; the rules of Q-MVN-10 and Q-MVN-11
-// are applied here, so the same rows render the same bytes in any order.
+// are applied here, so the same rows render the same bytes in any order. Read reads an upstream's document for a remote (R-MVN-014).
 //
 // The bytes are what Maven's own writer (MetadataXpp3Writer of maven-repository-metadata 3.10.3) writes of the same model: its element
 // order, two spaces of indent, its escapes, a newline at the end.
 //
-// It is a leaf: it imports the format's version and layout leaves and the standard library only.
+// It is a leaf: it imports the format's version and layout leaves, untrusted's XML reader and the standard library only.
 package metadata
 
 import (

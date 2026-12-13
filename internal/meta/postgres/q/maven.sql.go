@@ -10,6 +10,33 @@ import (
 	"time"
 )
 
+const backupMavenDeleteRemoteBuilds = `-- name: BackupMavenDeleteRemoteBuilds :execrows
+DELETE FROM maven_builds WHERE repo_id = $1::bigint
+`
+
+// The build rows of one Maven remote after its cache was emptied (R-BAK-008, R-MVN-014).
+func (q *Queries) BackupMavenDeleteRemoteBuilds(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupMavenDeleteRemoteBuilds, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const backupMavenDeleteRemoteFiles = `-- name: BackupMavenDeleteRemoteFiles :execrows
+DELETE FROM maven_files WHERE repo_id = $1::bigint
+`
+
+// The file rows of one Maven remote after its cache was emptied (R-BAK-008, R-MVN-014): a remote's removed file keeps no tombstone, so a
+// file the upstream still serves is fetched and recorded again.
+func (q *Queries) BackupMavenDeleteRemoteFiles(ctx context.Context, repoID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, backupMavenDeleteRemoteFiles, repoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const mavenDeleteEmptyBuild = `-- name: MavenDeleteEmptyBuild :exec
 DELETE FROM maven_builds b
 WHERE b.repo_id = $1::bigint AND b.group_id = $2::text AND b.artifact_id = $3::text
@@ -307,7 +334,7 @@ INSERT INTO maven_files (repo_id, path, group_id, artifact_id, version, build_nu
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
         $5::text, $6::integer, $7, $8::text,
         $9::text, $10::bytea)
-ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL
+ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256
 `
 
 type MavenPutFileParams struct {
@@ -323,8 +350,8 @@ type MavenPutFileParams struct {
 	Sha256      []byte
 }
 
-// Records a stored file. The tombstone of the path holds the same bytes (the format checked them under the package's lock) and becomes
-// live again.
+// Records a stored file. A deploy's tombstone of the path holds the same bytes (the format checked them under the package's lock) and
+// becomes live again; a remote's file fetched again after a removal takes the bytes its upstream holds now (R-MVN-014).
 func (q *Queries) MavenPutFile(ctx context.Context, arg MavenPutFileParams) error {
 	_, err := q.db.Exec(ctx, mavenPutFile,
 		arg.RepoID,

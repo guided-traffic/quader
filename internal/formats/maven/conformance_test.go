@@ -132,14 +132,9 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "a snapshot build's JAR", Seed: deployed(build, jarOf("build 7")), Request: build, File: build},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckRewrite:         "local class only: the remote class joins with R-MVN-014 (package MVN-4)",
-			formattest.CheckMerge:           "local class only: the virtual class joins with R-MVN-016 (package MVN-6)",
-			formattest.CheckDelivery:        "local class only: no remote class, so no delivery rules (remote-curation.md R-CUR-023)",
-			formattest.CheckUpstreamDeleted: "local class only: no remote class, so no upstream that deletes (repositories-and-proxy.md R-REPO-029)",
-			formattest.CheckCatalogue:       "local class only: no remote class, so no upstream catalogue (remote-curation.md R-CUR-023)",
-			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
-			formattest.CheckWiki:            "no wiki content: a POM's description is shown as the version's facts (R-MVN-001)",
-			formattest.CheckSetup:           "no clients yet: the setup snippets and the guide of Maven and Gradle are R-MVN-020's (package MVN-10)",
+			formattest.CheckMerge: "no virtual class yet: it joins with R-MVN-016 (package MVN-6)",
+			formattest.CheckWiki:  "no wiki content: a POM's description is shown as the version's facts (R-MVN-001)",
+			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Maven and Gradle are R-MVN-020's (package MVN-10)",
 		},
 	}
 }
@@ -150,7 +145,9 @@ func conformance(t testing.TB) formattest.Fixture {
 // answer names (check 21), the 404s it marks absent (check 25), the checksum files of a stored file (check 26). Milliseconds; files of a
 // few hundred bytes and one release key made by the test.
 func TestR_MVN_001_Conformance(t *testing.T) {
-	formattest.Run(t, New(), conformance(t))
+	fx := conformance(t)
+	remoteConformance(&fx)
+	formattest.Run(t, New(), fx)
 }
 
 // FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.

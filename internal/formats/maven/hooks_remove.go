@@ -45,9 +45,10 @@ func filesOf(items []formats.RemovedItem) (map[string][]removedFile, []string) {
 // removed file's row becomes the tombstone of its bytes (Q-MVN-6), so the path takes the same bytes again and no others; a version goes
 // with its last file and, on a permanent removal, a build's row with its build's last file. A permanent removal takes a removed file's
 // `.asc` with it (ItemsEvent.Cascade); a trash keeps the `.asc` beside the trashed file, as Go keeps a .mod, until the trash's own
-// cascade exists. The documents read the live rows, so they follow in the same transaction (R-MVN-011).
+// cascade exists. The documents read the live rows, so they follow in the same transaction (R-MVN-011). A remote's removed files are
+// recorded the same (R-MVN-014): its cache emptied, a version's files deleted; a file fetched again lives again with the upstream's bytes.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
 		return nil
 	}
 	groups, pkgs := filesOf(e.Items)
@@ -126,7 +127,7 @@ func dropEmptyVersions(ctx context.Context, tx formats.Tx, st Store, e formats.I
 // tombstone is live again, which brings back the bytes it holds, and the documents name its version and build again (R-MVN-011). The
 // item store re-links the version row.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
-	if e.Repo.Class != formats.Local {
+	if e.Repo.Class != formats.Local && e.Repo.Class != formats.Remote {
 		return nil
 	}
 	groups, pkgs := filesOf(e.Items)

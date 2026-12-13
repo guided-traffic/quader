@@ -181,7 +181,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 		// (formats/maven.md R-MVN-002).
 		"maven": {
 			"maven.file.get":     formats.Download,
-			"maven.metadata.get": formats.Computed,
+			"maven.metadata.get": formats.Metadata,
 			"maven.put":          formats.Upload,
 		},
 	}

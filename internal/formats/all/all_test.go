@@ -82,8 +82,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"helm": {"HEAD helm.chart.get"},
 		// A HEAD of a module zip names its version's .mod and zip; a list is no probe (formats/go.md R-GO-013).
 		"go": {"HEAD go.zip.get"},
-		// No class remote yet; the probe of the artifact's document is MVN-4's (formats/maven.md R-MVN-015).
-		"maven": nil,
+		// A HEAD of a version's file names its version; a document is no probe (formats/maven.md R-MVN-015).
+		"maven": {"HEAD maven.file.get"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -170,8 +170,7 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"pypi":        formats.DownloadUnitVersion, // the files of one version one caller fetches (R-PYPI-014)
 		"helm":        formats.DownloadUnitVersion, // a chart archive and its .prov one caller fetches (R-HELM-001)
 		"go":          formats.DownloadUnitVersion, // a version's .mod and zip one caller fetches (formats/go.md R-GO-001)
-		// No class remote yet; R-OPS-049's row comes with the remote (formats/maven.md R-MVN-001, package MVN-4).
-		"maven": formats.DownloadUnitUndeclared,
+		"maven":       formats.DownloadUnitVersion, // a version's POM, JAR and sources one caller fetches (formats/maven.md Q-MVN-24)
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

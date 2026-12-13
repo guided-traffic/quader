@@ -1,8 +1,8 @@
 # Maven repositories
 
 Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1), the product Java of the end-of-life data
-(MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3); the
-other classes are not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+(MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
+the class remote without its presets and mirror (MVN-4); the class virtual is not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -71,11 +71,12 @@ on 2026-12-13; [I] inferred from the clients' documented behaviour and not run h
 ### R-MVN-001 · The Maven format and its descriptor
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Partly built** (MVN-2): the format is registered with the class local ([format.go](../../../internal/formats/maven/format.go)),
-its descriptor without the rows of the classes remote and virtual (`upstreamPresets`, `probePath`, the TTLs, `priorityMembers`, `clients`,
-`MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`, `NotifyAreas`), its data port
-([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer` and `ScreenPublisher`; kit `TestR_MVN_001_Conformance`.
-The classes remote and virtual and the other interfaces of the list below are not (packages MVN-3 to MVN-8).
+Status: **Partly built**: the format is registered with the classes local (MVN-2, [format.go](../../../internal/formats/maven/format.go))
+and remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)), the remote's rows of the descriptor (`probePath`, the TTLs,
+`checksumAlwaysVerified`, `checksumRequireUnsupported`, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`,
+`NotifyAreas`), its data port ([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer`, `ScreenPublisher` and on
+the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_Conformance`. Not built: the class virtual and `priorityMembers`
+(MVN-6), `upstreamPresets` (MVN-5), `clients` (MVN-10) and the other interfaces of the list below (MVN-5 to MVN-8).
 
 The format `maven` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]) after `go` (F6), with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -94,6 +95,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local's group keeps remotes away from it (R-MVN-016) |
 | `checksumSidecars` | `true` | Maven fetches and deploys `.sha1` and `.md5` beside every file (R-MVN-012) |
 | `checksumAlwaysVerified`, `VerifyAnnouncedDigests` | `true` | a remote checks a fetched file against its upstream's `.sha1` (R-MVN-014) |
+| `checksumRequireUnsupported` | `true` | an upstream announces a SHA-1 alone, so `require` could only refuse every file (Q-MVN-32) |
 | `wiki`, `unlistable`, `namespaces` | `false`, `false`, none | a POM's description is shown; nothing to list |
 | `clients` | `maven`, `gradle` | R-MVN-020 |
 | `PropertyPrefix` | `maven.` | `maven.groupId`, `maven.artifactId`, `maven.version`, `maven.classifier` on every file (R-MVN-003) |
@@ -101,7 +103,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `VersionCanon` | the version as its folder names it (R-MVN-004) | delivery rules and the catalogue |
 | `VersionFetch` | `FetchLeadFile`, the POM | every resolve reads the POM; a version of packaging `pom` has nothing else (Q-MVN-24) |
 | `DownloadUnit` | `DownloadUnitVersion` | a POM, its JAR and its sources one caller fetches are one download (Q-MVN-24) |
-| `Probes` | `maven.metadata.get`, `GET` | R-MVN-015 |
+| `Probes` | `maven.file.get`, `HEAD`: a version's file names its version; a document is no probe | R-MVN-015, R-REPO-065 |
 | `Catalogue` | `Lookup` from the artifact's document; `NoLevels` with its reason | R-MVN-015 |
 | Bastion facts | error shape `catalog.ShapeText`; no route read with a body | R-MVN-022, Q-MVN-22 |
 | `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote's document replaced |
@@ -120,16 +122,17 @@ Priority: **P1** · Covers: PKG-MAVEN-036
 Status: **Partly built**: every route of the class local is built: the `PUT` and the read of a file and its checksum files (MVN-2,
 [routes.go](../../../internal/formats/maven/routes.go), [handlers_local.go](../../../internal/formats/maven/handlers_local.go)), the
 documents and the base-version name on `maven.metadata.get` (MVN-3, [documents.go](../../../internal/formats/maven/documents.go)); kit
-`TestR_MVN_001_Conformance`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal`. The other classes are
-MVN-4's and MVN-6's.
+`TestR_MVN_001_Conformance`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal`. The reads of the class
+remote are built (MVN-4, [handlers_remote.go](../../../internal/formats/maven/handlers_remote.go)); integration
+`TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote`. The class virtual is MVN-6's.
 
 Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MVN-003):
 
 | Method | Path | Kind | Classes | Answer |
 |---|---|---|---|---|
 | `GET`, `HEAD` | `<g>/<a>/<v>/<file>` | `Download` | all | the stored file; a remote fetches and keeps it (R-MVN-014); a virtual resolves it (R-MVN-016) |
-| `GET`, `HEAD` | `<g>/<a>/maven-metadata.xml`, `<g>/<a>/<base>-SNAPSHOT/maven-metadata.xml`, `<g>/maven-metadata.xml` | `Computed` (local, virtual), `Metadata` (remote) | all | the document of R-MVN-010 |
-| `GET`, `HEAD` | `<g>/<a>/<base>-SNAPSHOT/<a>-<base>-SNAPSHOT[-<c>].<ext>` | `Computed` (local, virtual), `Metadata` (remote) | all | the newest build's file (R-MVN-008) |
+| `GET`, `HEAD` | `<g>/<a>/maven-metadata.xml`, `<g>/<a>/<base>-SNAPSHOT/maven-metadata.xml`, `<g>/maven-metadata.xml` | `Metadata`: computed from the rows (local, virtual), fetched and rendered (remote, Q-MVN-31) | all | the document of R-MVN-010 |
+| `GET`, `HEAD` | `<g>/<a>/<base>-SNAPSHOT/<a>-<base>-SNAPSHOT[-<c>].<ext>` | `Metadata`; a remote fetches the build's file as a `Download` (Q-MVN-31) | all | the newest build's file (R-MVN-008) |
 | `GET`, `HEAD` | any of the above plus `.sha1`, `.md5`, `.sha256`, `.sha512` | the kind of its file | all | R-MVN-012 |
 | `PUT` | `<g>/<a>/<v>/<file>` and its checksum files | `Upload` | local; virtual with a deploy target | R-MVN-006 |
 | `PUT` | a `maven-metadata.xml` and its checksum files | `Upload` | local; virtual with a deploy target | `201`, nothing stored (Q-MVN-9) |
@@ -198,7 +201,10 @@ Priority: **P1** · Covers: PKG-MAVEN-003
 
 Status: **Partly built** (MVN-2): one repository takes both kinds, and the setting `maven.versionPolicy`
 ([settings.go](../../../internal/formats/maven/settings.go)) refuses the other kind on a local's `PUT`; unit
-`TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`. The remote's half is MVN-4's, the virtual's MVN-6's.
+`TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`. The remote's half is built (MVN-4): a file, a checksum file, a snapshot document and a
+base-version name of the other kind answer `404` without asking the upstream, on every road to the file (`BeforeArtifact`), and an
+artifact's document leaves the other kind out; unit `TestR_MVN_014_AFileIsCheckedAgainstItsUpstreamsSHA1`,
+`TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`. The virtual's half is MVN-6's.
 
 - A new repository takes releases and snapshots (Q-MVN-5): the creation flow asks nothing about it, and a `distributionManagement`
   with the same URL for `<repository>` and `<snapshotRepository>` works.
@@ -270,8 +276,9 @@ Priority: **P1** · Covers: PKG-MAVEN-010, PKG-MAVEN-013, PKG-MAVEN-038
 Status: **Built** (MVN-2, MVN-3) for the class local: a build's files, its row of time, number and uploader and the refusal of a
 base-version name ([hooks.go](../../../internal/formats/maven/hooks.go)); the newest build and the read by the base-version name
 (`snapshotName` of [documents.go](../../../internal/formats/maven/documents.go)); unit `TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp`,
-`TestR_MVN_008_ABaseVersionNameIsTheNewestBuildsFileOfItsKind`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. A virtual's
-read is MVN-6's.
+`TestR_MVN_008_ABaseVersionNameIsTheNewestBuildsFileOfItsKind`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. A remote's
+read of a base-version name is built (MVN-4, Q-MVN-31): unit `TestR_MVN_008_ARemotesBaseVersionNameIsTheBuildItsUpstreamNames`,
+integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`. A virtual's read is MVN-6's.
 
 - **A snapshot version** (`4.3-SNAPSHOT`) is one version of its package (R-MVN-004, Q-MVN-14). **A build** is the set of its files that
   share one stamp `<yyyyMMdd.HHmmss>-<n>`; the stamp is the client's, read from the file name. Builds are rows below the version (time,
@@ -380,7 +387,8 @@ Status: **Built** (MVN-2, MVN-3) for the class local: a file's checksum files, r
 ([handlers_local.go](../../../internal/formats/maven/handlers_local.go), the host's pending checksums of Q-MVN-29), a document's and a
 base-version name's ([documents.go](../../../internal/formats/maven/documents.go)); kit `TestR_MVN_001_Conformance` (check 26), unit
 `TestR_STOR_010_AFormatsRouteDeclaresAChecksumFileAsFilesDoes` of the host's declaration, `TestR_MVN_010_TheLocalsDocumentsAreTheWritersGoldenBytes`,
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`.
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built for the class remote (MVN-4, R-MVN-014): unit
+`TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes`, integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`.
 
 - A file's `.sha1`, `.md5`, `.sha256` and `.sha512` are storage.md R-STOR-010's sidecars, answered from Quader's digests through
   [internal/sidecar](../../../internal/sidecar/sidecar.go) [V]: a read answers the lowercase hex; an upload after its file answers `201` or
@@ -394,8 +402,10 @@ Priority: **P1** · Covers: PKG-MAVEN-016
 
 Status: **Built** (MVN-3) for the class local: `OnItemsRemoved` and `OnItemsRestored` of
 [hooks_remove.go](../../../internal/formats/maven/hooks_remove.go); kit check 9, unit `TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem`,
-`TestR_MVN_006_ARemovedFilesPathTakesItsOwnBytesAlone`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The screens are
-MVN-10's.
+`TestR_MVN_006_ARemovedFilesPathTakesItsOwnBytesAlone`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. A remote's removed
+files are recorded by the same hooks (MVN-4); a remote's file fetched again after its removal takes the bytes its upstream holds then, and a
+restore's purge of a remote's cache deletes its rows ([remote_purge.go](../../../internal/formatdata/maven/remote_purge.go), R-BAK-008).
+The screens are MVN-10's.
 
 - A file, a build, a version or a folder is removed through the management API, the screens and `/files/`, with `delete` (R-AUTHZ-006).
   The removal's hook, in the removing transaction, makes each removed file's row a tombstone and drops a version row with its last live
@@ -427,26 +437,61 @@ sequenceDiagram
 ### R-MVN-014 · The remote: upstreams, what expires, the check of a fetched file
 Priority: **P1** · Covers: PKG-MAVEN-017, PKG-MAVEN-018
 
-Status: **Not built** (MVN-4).
+Status: **Built** (MVN-4): the adapter of [remote.go](../../../internal/formats/maven/remote.go), the reads of
+[handlers_remote.go](../../../internal/formats/maven/handlers_remote.go), the fill's rows of
+[remote_fill.go](../../../internal/formats/maven/remote_fill.go), the reader of an upstream's document
+([metadata/read.go](../../../internal/formats/maven/metadata/read.go)), the purge of a restore
+([remote_purge.go](../../../internal/formatdata/maven/remote_purge.go)); kit checks 4, 22, 23, 24 and 28 of `TestR_MVN_001_Conformance`,
+unit `TestR_MVN_014_AnUpstreamsDocumentIsReadAsMavenReadsIt`, `TestR_MVN_014_AFileIsCheckedAgainstItsUpstreamsSHA1`,
+`TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes`, `TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`,
+integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote` over the counting stub
+[test/mavenstub](../../../test/mavenstub/stub.go).
+
+```mermaid
+flowchart LR
+  F["GET a file"] --> G{"stored?"}
+  G -- yes --> S["the item"]
+  G -- no --> C["BeforeArtifact: upstream's .sha1 (a document)"] --> U["fetch the file, its SHA-1 checked"] --> R["the item and its rows"]
+  D["GET a maven-metadata.xml"] --> M["upstream's document (600 s)"] --> L{"snapshot level?"}
+  L -- yes --> W["as the upstream wrote it"]
+  L -- no --> X["rendered: upstream's versions and the held, delivered and readable ones"]
+  B["GET a base-version name"] --> M2["snapshot version's document"] --> F
+```
 
 - A remote proxies one upstream URL in the Maven 2 layout and caches what clients ask (R-REPO-025). **A file** is fetched once and kept:
-  releases and snapshot builds never change (`Download`). **A document** (`maven-metadata.xml` at every level, a base-version snapshot
-  name) is kept for the remote's metadata period, 600 s by default, then revalidated with the upstream's `ETag` or `Last-Modified`; a
+  releases and snapshot builds never change (`Download`). **A document** (`maven-metadata.xml` at every level and a checksum file of the
+  upstream's) is kept for the remote's metadata period, 600 s by default, then revalidated with the upstream's `ETag` or `Last-Modified`; a
   failure serves the stale copy (R-REPO-027, R-REPO-029). An upstream `404` is remembered for the negative period, 300 s by default
-  (R-REPO-028).
-- **The remote's check** (Q-MVN-15): a fetched file's SHA-1 is compared with the upstream's `<file>.sha1`, fetched with it; a difference
-  stores nothing and answers `502 upstream_checksum_mismatch`; an upstream without a `.sha1` stores the file with Quader's digests
-  (H-3418). Quader's own checksum files then answer for it (R-MVN-012).
-- The upstream's documents are served as the upstream wrote them (bounded by `MaxDocumentBytes`, 4 MiB), with their checksum files from
-  the same bytes; their versions fill the catalogue and the rows of the remote's versions.
+  (R-REPO-028). A path outside the layout is never asked (Q-MVN-3).
+- **The remote's check** (Q-MVN-15): before a file that is not stored is fetched, the upstream's `<file>.sha1` is read as a document and
+  its SHA-1 announced to the engine (`BeforeArtifact`, read as Maven Resolver reads one: the first word, or the last of BSD's
+  `SHA1 (<file>) = <hex>`); a difference stores nothing and answers `502 upstream_integrity_mismatch`; an upstream without a `.sha1`, or
+  with one that names no SHA-1, stores the file with Quader's digests (H-3418). A stored file is not checked again (H-3454). Quader's
+  own checksum files then answer for it (R-MVN-012); before the file is stored, a checksum file is the digest the upstream's names, `404`
+  where it has none.
+- **The upstream's documents** are read within `MaxDocumentBytes`, 4 MiB, and refused with `502 upstream_error` when they are no metadata
+  document. An artifact's and a group's level are rendered (Q-MVN-31): the upstream's versions and the versions the remote holds that it no
+  longer lists (Q-REPO-494), less those the delivery rules or an endpoint's exposure refuse, the kind `maven.versionPolicy` does not take
+  and those whose POM the caller may not read; the group's plugin prefixes whose artifact the caller may read. A snapshot version's level
+  is served as the upstream wrote it (H-3455). A checksum file of a document is the digest of the bytes answered.
+- **A base-version name** reads the snapshot version's document and answers the build it names for the classifier and extension, fetched
+  and kept as that build's file (Q-MVN-31).
+- **The rows of a remote's versions**: a fetched file gets its row in `maven_files` and its build's in `maven_builds`, joins its version,
+  and a POM becomes the version's lead with its facts when it is the newest build's, as a deploy's (R-MVN-006, R-MVN-008); a fill claims
+  nothing and records no publish. The upstream's document is read at each request, so its versions are rows of no table.
 - A remote of a snapshot upstream serves its snapshot documents and builds as above; its `maven.versionPolicy` restricts what it asks
   (R-MVN-005).
-- A remote's POMs are not checked (R-MVN-007) and are served as fetched (Q-MVN-17).
+- A remote's POMs are read for the version's facts and never checked (R-MVN-007); one that does not read is stored without them and served
+  as fetched (Q-MVN-17).
+- `integrity.checksumPolicy` keeps `verify-if-available` for a Maven remote: `require` answers `422 not_applicable` (Q-MVN-32), and so
+  do `ignore` and `pass-through`, since the check above runs whatever the policy says (`checksumAlwaysVerified`).
 
 ### R-MVN-015 · The remote's presets, probe, catalogue and mirror
 Priority: **P1** · Covers: PKG-MAVEN-017
 
-Status: **Not built** (MVN-5).
+Status: **Partly built** (MVN-4): `probePath`, the probe, the catalogue's lookup and the download ahead of a version's POM
+([catalogue.go](../../../internal/formats/maven/catalogue.go)); kit checks 22 and 28, unit `TestR_REPO_065_WhatAProbeOfMavenIs`. Not
+built (MVN-5): the presets, the probe's hint, the name server, the mirror pass and the packaging's files of a version's plan.
 
 | Preset | Upstream URL | Note |
 |---|---|---|
@@ -456,7 +501,10 @@ Status: **Not built** (MVN-5).
 
 - The creation flow offers the three as one-click choices, the URL field holding Maven Central's; **Test connection** reads `probePath`
   (`org/apache/maven/apache-maven/maven-metadata.xml`) before saving (R-REPO-065).
-- The catalogue's `Lookup` reads an artifact's document for its versions. It offers no `Search`, whose hint is `noSearch`
+- **The probe** (R-REPO-065) is a `HEAD` of a version's file (`maven.file.get`): it names its version, whose download ahead stores the
+  version's POM (a snapshot version's newest build's); a `GET`, a checksum file and a document hand over none, as a list is no probe of
+  Go's. The packaging's other files join the plan with MVN-5.
+- The catalogue's `Lookup` reads an artifact's document for its versions, newest first. It offers no `Search`, whose hint is `noSearch`
   ([remote-curation.md](../remote-curation.md) Q-CUR-166): the layout has no search and lists no folders. A mirror pass of named packages fetches each version's POM and the files its document and the POM's
   packaging name (R-REPO-048).
 
@@ -569,7 +617,7 @@ kit checks 18 and 19, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallati
   the place of its signature. The gate treats a file as the artifact and an `.asc` as a signature file. Quader's receipt attestation is
   made of every file that is not a checksum file or an `.asc`, each named `groupId:artifactId:extension[:classifier]:version` (a build's
   file under its stamped version). A `.sigstore.json` is stored as a plain file (Q-MVN-19, H-3414).
-- **The Bastion** serves the format through R-BAS-058's rules: files are `Download`, documents and the base-version name `Computed` with an
+- **The Bastion** serves the format through R-BAS-058's rules: files are `Download`, documents and the base-version name `Metadata` with an
   `ETag` of their bytes; the error shape is `catalog.ShapeText` (Q-MVN-22); nothing is declared for `ReplayHeaders`.
 
 ### R-MVN-023 · Vulnerabilities, the runtime and malware
@@ -642,14 +690,18 @@ five unit tests of the documents through the route, the level pick, the base-ver
 (together under 0.01 s, the package 0.26 s, 1.7 s with the race detector and coverage); the host's `TestR_STOR_010_AFormatsRouteDeclaresAChecksumFileAsFilesDoes`
 (under 0.01 s); in `mavenlocal`, which became one test `TestR_MVN_002_ALocalRepositoryOnOneInstallation` on one installation, the
 documents of two snapshot builds, a release and a plugin (0.7 to 0.8 s, 10 files under 1 KiB) and a removal with its tombstone (0.3 s, 4 files),
-the whole test 4.8 to 5.1 s over two runs. The other tiers are not (each package its own; MVN-11 the e2e set).
+the whole test 4.8 to 5.1 s over two runs. MVN-4 adds [measured 2026-12-13]: kit checks 4, 22, 23, 24 and 28 over a remote fixture of one
+artifact with two versions (the fixture 0.05 s with the local's); five unit tests of the remote and one of the document's reader (each
+under 0.01 s); the stub's own test (0.01 s); and `mavenremote`, one test on one installation over the counting stub with five cases and the
+purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). The other tiers are not
+(each package its own; MVN-11 the e2e set).
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
 | Unit | the layout's parse, the version order with Maven's reference vectors, ranges, the POM reader with parents and properties, the metadata writer's golden files, `plugin.xml`, the class-file version | strings and XML of bytes; one JAR of about 600 bytes built in code | about 3 s |
 | Kit (`formattest`) | checks 4, 5, 8, 10, 11, 12, 18, 19, 21 to 26 and 28 over a local, a remote and a virtual fixture; the sidecar cases of check 26 | a POM, a JAR and an `.asc` of a few hundred bytes | about 0.5 s |
 | Integration `mavenlocal` | deploy rules, a snapshot's builds and its document, checksum files, the base-version read, removal, `/files/` | about 20 files of bytes | about 3 s |
-| Integration `mavenremote` | the counting stub `test/mavenstub`: a file fetched once, a document revalidated, the negative cache, the `.sha1` check, a snapshot upstream | the stub's 3 artifacts of bytes | about 3 s |
+| Integration `mavenremote` | the counting stub `test/mavenstub`: a file fetched once, a document revalidated, the negative cache, the `.sha1` check, a snapshot upstream, a restore's purge | the stub's 4 artifacts of bytes | about 4 s |
 | Integration `mavenvirtual` | the merge, the snapshot document of one member, the deploy target | a local and the stub | about 2 s |
 | e2e, set `maven` (`e2e (maven)`) | four cases, one per client difference: Maven's deploy and strict-checksum resolve through a virtual; a snapshot deployed twice and resolved; a release redeployed with other bytes and what Maven prints; Gradle's publish with `.module` and a `1.+` resolve | the stub's artifacts and the test's JARs of about 600 bytes | the step about 2 minutes; the leg about 8 minutes in CI |
 
@@ -663,7 +715,7 @@ Made by the packages that build F7 (the plan's checklist): the product Java of R
 row, R-REPO-006's layout and R-SIG-002's row, marked not built (MVN-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts
 every format, and the kit's registry test asks for the signature row once the format is registered); R-MAL-016's row, R-STOR-010's
 list of formats that opt in and R-SIG-002's row marked built (MVN-3);
-R-REPO-065's probe row and R-OPS-049's row (MVN-4); R-REPO-062's presets and R-REPO-066's preset repositories (MVN-5); R-STOR-038's row and
+R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require` (made by MVN-4); R-REPO-062's presets and R-REPO-066's preset repositories (MVN-5); R-STOR-038's row and
 R-VULN-056's format list (MVN-7); R-EP-018's row (MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
 [storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
 needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
@@ -1118,6 +1170,42 @@ path to find its newest build (R-MVN-008).
 
 **Choice:** (a). The group's plugin prefixes join either level, as the model allows. **Applied in the spec:** R-MVN-010.
 
+### Q-MVN-31 · A remote renders an artifact's document from the upstream's; a base-version name is its build's file
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-4 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-MVN-014 said the upstream's documents are served as the upstream wrote them. A remote's document must also leave out a version
+the delivery rules refuse (remote-curation.md R-CUR-003), keep a version the remote holds that the upstream no longer lists (Q-REPO-494),
+and name only what the caller may read (R-AUTHZ-016). A base-version name (`lib-4.3-SNAPSHOT.jar`) is a JAR whose bytes change with every
+build.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The artifact's and the group's level rendered with Quader's writer from the upstream's versions and plugins and the held ones; a snapshot version's level as written; a base-version name read through the snapshot's document and answered by the build's file (chosen) | One filter for every rule (the view of R-EP-018 and R-CUR-003, the versions held, `versionPolicy`, the caller's reads); the build's file is fetched once and kept, checked against its `.sha1` | The bytes differ from the upstream's: a client's checksum is of Quader's document, as on a local |
+| (b) Every document as the upstream wrote it | Byte for byte | A refused version stays listed (kit check 23 fails); a held version the upstream dropped is not listed |
+| (c) The base-version name as a document of the metadata period | One request | A JAR held as a document within `MaxDocumentBytes`, unchecked, stored again per build |
+
+**Choice:** (a). A snapshot version's level lists the builds of one version, which the rules decide whole, so it needs no filter.
+**Applied in the spec:** R-MVN-002, R-MVN-008, R-MVN-014.
+
+### Q-MVN-32 · `checksumPolicy: require` is not applicable to the format
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-4 — selected from the options below; it stands until the
+owner objects.
+
+Context: `require` refuses an artifact without an announced SHA-256 or stronger digest (repositories-and-proxy.md R-REPO-041). The checksum
+file a remote reads of every upstream file is its `.sha1` (Q-MVN-15), so it announces a SHA-1 alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ChecksumRequireUnsupported`: a remote with `require` answers `422 not_applicable` (chosen) | The same answer as Hugging Face's (Q-HF-34): the setting says it cannot apply instead of refusing every file | No stronger check for an upstream that does serve `.sha256` |
+| (b) Read `.sha256` where the upstream has one | Stronger where it exists | A second request per file, and `require` would still refuse every file of an upstream without one |
+| (c) Leave `require` on | — | Every file refused |
+
+**Choice:** (a). The SHA-1 check of R-MVN-014 runs whatever the policy says (`checksumAlwaysVerified`). **Applied in the spec:** R-MVN-001,
+R-MVN-014; repositories-and-proxy.md R-REPO-041.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1166,8 +1254,9 @@ a migration of an old repository; the import path of [import.md](../import.md) d
 
 ### H-3418 · A remote's file without an upstream `.sha1` is stored unchecked
 
-Component: the remote's check (R-MVN-014). Subject: an upstream that serves no checksum files. Dormant until MVN-4 lands. The file is stored
-with Quader's digests; the verified TLS connection to the upstream is the remaining protection.
+Component: the remote's check (R-MVN-014). Subject: an upstream that serves no checksum files, or a `.sha1` that names no SHA-1 (an HTML
+page answered with `200`, another algorithm's length). Live since MVN-4. The file is stored with Quader's digests; the verified TLS
+connection to the upstream is the remaining protection.
 
 ### H-3419 · An upstream that needs cookies or credentials on another host is not reachable
 
@@ -1244,3 +1333,17 @@ Component: the documents (R-MVN-010, [Q-MVN-30](#q-mvn-30--a-snapshot-versions-f
 Subject: an artifact `org.acme.lib:4.3-SNAPSHOT` in a repository that also holds builds of `org.acme:lib:4.3-SNAPSHOT`. Live since
 MVN-3: the folder answers the snapshot's document, so a client cannot list the artifact's versions; its files are read by their own
 paths. What makes it real: an artifact ID that is a version ending in `-SNAPSHOT`, which no known build tool writes.
+
+### H-3454 · A release the upstream replaced goes unnoticed
+
+Component: the remote's check (R-MVN-014). Subject: an upstream that serves other bytes, with a matching `.sha1`, for a release a remote
+holds. Live since MVN-4: the `.sha1` is read only before a file is fetched, so the stored file is served and no
+`proxy.upstream_digest_changed` is recorded; a release never changes on Maven Central, which refuses a redeploy. What makes it real: an
+upstream that lets a release be redeployed.
+
+### H-3455 · A remote's snapshot document names builds the caller may not read
+
+Component: the remote's documents ([Q-MVN-31](#q-mvn-31--a-remote-renders-an-artifacts-document-from-the-upstreams-a-base-version-name-is-its-builds-file)).
+Subject: a grant whose path pattern admits some builds of a snapshot version and not others. Live since MVN-4: a snapshot version's
+document is served as the upstream wrote it, so it names every build; the files themselves are authorized one by one, so a build the caller
+may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes.

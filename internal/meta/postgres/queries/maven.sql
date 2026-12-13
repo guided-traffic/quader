@@ -8,13 +8,13 @@ FROM maven_files
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text;
 
 -- name: MavenPutFile :exec
--- Records a stored file. The tombstone of the path holds the same bytes (the format checked them under the package's lock) and becomes
--- live again.
+-- Records a stored file. A deploy's tombstone of the path holds the same bytes (the format checked them under the package's lock) and
+-- becomes live again; a remote's file fetched again after a removal takes the bytes its upstream holds now (R-MVN-014).
 INSERT INTO maven_files (repo_id, path, group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(group_id)::text, sqlc.arg(artifact_id)::text,
         sqlc.arg(version)::text, sqlc.arg(build_number)::integer, sqlc.narg(build_time), sqlc.arg(classifier)::text,
         sqlc.arg(extension)::text, sqlc.arg(sha256)::bytea)
-ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL;
+ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256;
 
 -- name: MavenPutBuild :exec
 -- Records a snapshot build at its first file; a recorded build stays as it is.
@@ -70,3 +70,12 @@ WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.group_id = sqlc.arg(group_id):
     SELECT 1 FROM maven_files f
     WHERE f.repo_id = b.repo_id AND f.group_id = b.group_id AND f.artifact_id = b.artifact_id AND f.version = b.version
       AND f.build_number = b.number AND f.build_time = b.built_at AND f.removed_at IS NULL);
+
+-- name: BackupMavenDeleteRemoteFiles :execrows
+-- The file rows of one Maven remote after its cache was emptied (R-BAK-008, R-MVN-014): a remote's removed file keeps no tombstone, so a
+-- file the upstream still serves is fetched and recorded again.
+DELETE FROM maven_files WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: BackupMavenDeleteRemoteBuilds :execrows
+-- The build rows of one Maven remote after its cache was emptied (R-BAK-008, R-MVN-014).
+DELETE FROM maven_builds WHERE repo_id = sqlc.arg(repo_id)::bigint;
