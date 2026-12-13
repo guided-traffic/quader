@@ -184,6 +184,8 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   checksumSidecars: true,
   vulnerabilityScanning: false,
   yanks: false,
+  copies: false,
+  renames: false,
   mirror: false,
   settingsSchema: null,
   wiki: false,
@@ -216,6 +218,8 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   checksumSidecars: false,
   vulnerabilityScanning: false,
   yanks: false,
+  copies: false,
+  renames: false,
   mirror: false,
   settingsSchema: null,
   wiki: false,
@@ -312,6 +316,8 @@ export const PACKAGE_FORMAT: FormatDescriptor = {
   unlistable: false,
   name: 'npm',
   displayName: 'npm',
+  // npm's copier takes a version into another npm repository (R-STOR-119, formats/npm.md R-NPM-008).
+  copies: true,
   namespaces: { kind: 'scope', separator: '/', marker: '@', nested: false },
   classes: ['local', 'remote', 'virtual'],
   clients: [

@@ -1,0 +1,190 @@
+import { CopyMessage, CopyResult, CopyVersionResult } from '../../../api/copy-api';
+import { isFilesAddress } from '../../../api/refs';
+import { FormatDescriptor, RepositorySummary, refOf } from '../../../api/repositories-api';
+import { isSystemRepositoryName } from '../../../core/upstream-project';
+
+/*
+ * The pure part of the copy and move dialog (R-UI-013, Q-UI-515, Q-UI-2077): which repositories it offers as the target, and what its
+ * report says. copy-dialog.ts draws them.
+ */
+
+/** What a copy takes: a file or a folder of a repository's files, or a version of a package (R-STOR-119). */
+export type CopySource =
+  | { readonly kind: 'path'; readonly repository: string; readonly format: string; readonly path: string }
+  | { readonly kind: 'version'; readonly repositories: readonly string[]; readonly format: string; readonly name: string; readonly version: string };
+
+/**
+ * A repository the dialog offers as the target: `files` where its format is served at the files address (generic), which takes any format's
+ * files at the folder the dialog chooses; otherwise one of the source's format, which takes whole versions at their own paths.
+ */
+export interface CopyTarget {
+  readonly ref: string;
+  readonly project: string;
+  readonly key: string;
+  readonly files: boolean;
+  /**
+   * A local repository; a virtual one writes into its deployment target, which may be the source itself and which the summary of the list
+   * does not name (H-3536).
+   */
+  readonly local: boolean;
+}
+
+/** A group of the target select: the source's own repository first, then one group per project (Q-UI-515). */
+export interface TargetGroup {
+  readonly project: string;
+  readonly targets: readonly CopyTarget[];
+}
+
+/**
+ * The repositories a copy may go to, before the permission check (R-STOR-019): a local or virtual repository (a virtual one takes it
+ * through its deployment target, which the server's `deploy` decision requires), enabled, not being deleted, not a system repository;
+ * of a format served at the files address for a path, or of the source's format where that format has a copier, never the version's own source.
+ * `sources` are the repositories the copy reads from; a version keeps out every one of them, a path only its own where it is no target of
+ * files.
+ */
+export function targetCandidates(
+  all: readonly RepositorySummary[],
+  formats: readonly FormatDescriptor[],
+  source: CopySource,
+): CopyTarget[] {
+  const byName = new Map(formats.map((f) => [f.name, f]));
+  const own = byName.get(source.format);
+  const sources = source.kind === 'path' ? [source.repository] : source.repositories;
+  const out: CopyTarget[] = [];
+  for (const r of all) {
+    if (r.class === 'remote' || r.disabled || r.lifecycle === 'deleting') continue;
+    const ref = refOf(r);
+    if (isSystemRepositoryName(ref)) continue;
+    const files = source.kind === 'path' && isFilesAddress(byName.get(r.format)?.protocolBasePath ?? '');
+    const versions = r.format === source.format && !!own?.copies && !sources.includes(ref);
+    if (!files && !versions) continue;
+    out.push({ ref, project: r.project, key: r.key, files, local: r.class === 'local' });
+  }
+  return out;
+}
+
+/** The targets in the select's order: the source's own repository first, then its project's, then the other projects by key. */
+export function groupTargets(targets: readonly CopyTarget[], sourceRef: string): TargetGroup[] {
+  const sourceProject = sourceRef.slice(0, sourceRef.indexOf('/'));
+  const projects = new Map<string, CopyTarget[]>();
+  for (const t of targets) {
+    const list = projects.get(t.project) ?? [];
+    list.push(t);
+    projects.set(t.project, list);
+  }
+  const order = [...projects.keys()].sort((a, b) => (a === sourceProject ? -1 : b === sourceProject ? 1 : a.localeCompare(b)));
+  return order.map((project) => ({
+    project,
+    targets: [...(projects.get(project) ?? [])].sort((a, b) =>
+      a.ref === sourceRef ? -1 : b.ref === sourceRef ? 1 : a.key.localeCompare(b.key),
+    ),
+  }));
+}
+
+/** The path below a folder: the folder joined with the name, the name alone at the root. */
+export function joinPath(folder: string, name: string): string {
+  const f = folder.replace(/^\/+|(?<!\/)\/+$/g, '');
+  return f === '' ? name : `${f}/${name}`;
+}
+
+/** A typed folder as the API takes it: no slash at either end, no empty segment. */
+export function cleanFolder(text: string): string {
+  return text
+    .split('/')
+    .filter((s) => s !== '')
+    .join('/');
+}
+
+/** What the report shows of a result: the counts, the versions, the refused items and the items left out. */
+export interface CopyReport {
+  readonly files: number;
+  readonly folders: number;
+  readonly unchanged: number;
+  readonly bytes: number;
+  readonly versions: readonly CopyVersionResult[];
+  readonly refused: readonly CopyMessage[];
+  /** The items no unit took (`not_in_a_version`, `generated_item`): left out by design, not refused. */
+  readonly leftOut: number;
+}
+
+/** The report of a copy's result. */
+export function reportOf(result: CopyResult): CopyReport {
+  return {
+    files: result.files,
+    folders: result.folders,
+    unchanged: result.unchanged,
+    bytes: result.bytes,
+    versions: result.versions,
+    refused: result.messages.filter((m) => m.level === 'error'),
+    leftOut: result.messages.filter((m) => m.level === 'info').length,
+  };
+}
+
+/** The report shows at most this many versions, groups of refusals or paths of one group; the rest is a count (R-UI-215: nothing scrolls in the dialog). */
+export const REPORT_LINES = 5;
+
+/** Refused files of one reason: the server's text, the paths shown (relative to the source) and how many more there are. */
+export interface RefusedGroup {
+  /** The code the files were refused with, which the report says in the reader's language (refusalText). */
+  readonly code: string;
+  /** The server's text of the first of them, for **Technical details** (R-UI-214). */
+  readonly text: string;
+  readonly paths: readonly string[];
+  readonly more: number;
+}
+
+/**
+ * The refused files by reason, in the order of their first message: a copy of a folder refuses many files for one reason, which is said
+ * once. A path stands relative to the source folder, a copied file by its name.
+ */
+export function refusedGroups(refused: readonly CopyMessage[], sourcePath: string): RefusedGroup[] {
+  const groups = new Map<string, { text: string; paths: string[] }>();
+  for (const m of refused) {
+    const g = groups.get(m.code) ?? { text: m.text, paths: [] };
+    g.paths.push(m.path.startsWith(`${sourcePath}/`) ? m.path.slice(sourcePath.length + 1) : m.path.slice(m.path.lastIndexOf('/') + 1));
+    groups.set(m.code, g);
+  }
+  return [...groups].map(([code, g]) => ({
+    code,
+    text: g.text,
+    paths: g.paths.slice(0, REPORT_LINES),
+    more: Math.max(0, g.paths.length - REPORT_LINES),
+  }));
+}
+
+/**
+ * A copy's per-item code in the reader's language (storage.md R-STOR-019; R-UI-214: the server's text stands only under **Technical
+ * details**). A code the screen does not know, a target format's own, is said generally; its text and code stay in the details.
+ */
+export function refusalText(code: string | undefined): string {
+  switch (code) {
+    case 'exists':
+      return $localize`:@@copy.refusal.exists:The target holds other content here.`;
+    case 'type_conflict':
+      return $localize`:@@copy.refusal.type-conflict:The target has a file where a folder would go, or a folder where a file would go.`;
+    case 'not_admitted':
+      return $localize`:@@copy.refusal.not-admitted:The target's include and exclude patterns do not admit this path.`;
+    case 'forbidden':
+      return $localize`:@@copy.refusal.forbidden:You do not have the permission this needs.`;
+    case 'shadows_remote_package':
+      return $localize`:@@copy.refusal.shadows:A remote repository beside the target serves this package name.`;
+    case 'shadow_check_unavailable':
+      return $localize`:@@copy.refusal.shadow-check:Whether a remote repository serves this package name could not be checked; try again later.`;
+    case 'quota_exceeded':
+      return $localize`:@@copy.refusal.quota:The target's storage quota would be exceeded.`;
+    case 'source_gone':
+      return $localize`:@@copy.refusal.source-gone:The source changed while the copy ran.`;
+    case 'oci_not_cached':
+      return $localize`:@@copy.refusal.not-cached:The source's cache does not hold every part of the image.`;
+    case 'nuget_version_exists':
+    case 'nuget_version_deleted':
+      return $localize`:@@copy.refusal.version-taken:The target holds this version already, or held it and deleted it.`;
+    default:
+      return $localize`:@@copy.refusal.other:The target refused it.`;
+  }
+}
+
+/** A result that needs nothing more said than "done": nothing refused. */
+export function clean(result: CopyResult): boolean {
+  return result.messages.every((m) => m.level !== 'error');
+}

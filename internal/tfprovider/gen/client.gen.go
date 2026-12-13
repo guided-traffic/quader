@@ -1642,6 +1642,11 @@ type FormatDescriptor struct {
 	// without one. generic, addressed with any HTTP client, names curl (R-GENERIC-016).
 	Clients []FormatClient `json:"clients"`
 
+	// Copies Whether a version of the format can be copied into another repository of the format (the format has a copier, R-STOR-019,
+	// R-STOR-119): a version's page offers **Copy to…** only for such a format. `false` for a format without versions (generic)
+	// and for one whose copy answers `422 copy_not_supported`; a copy of its files into a generic repository is still taken.
+	Copies bool `json:"copies"`
+
 	// DefaultMaxArtifactBytes The artifact limit a remote repository of the format stores when its document omits `remote.limits.maxArtifactBytes`
 	// (R-REPO-040, Q-HF-11): the value a creation form puts in the field. Null: the system value
 	// (`proxy.max_artifact_bytes`), which an explicit null also chooses.
@@ -1677,6 +1682,11 @@ type FormatDescriptor struct {
 
 	// ProtocolBasePath The client address template; `{project}` and `{key}` are the project and the repository key. `/api/<format>/{project}/{key}/`, or `/v2/{project}/{key}/` for the format that serves the registry root (R-OCI-001).
 	ProtocolBasePath string `json:"protocolBasePath"`
+
+	// Renames Whether a version's copy may name another package or version in the target (the format names the version's closure,
+	// R-STOR-119): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a format. `false`
+	// where the copy answers another name with `422 rename_not_supported`.
+	Renames bool `json:"renames"`
 
 	// SettingsSchema The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
 	// after the format, R-REPO-004), which the create form renders and the service validates a document

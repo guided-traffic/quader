@@ -5,6 +5,7 @@
     - /url: /ui/projects/web-frontend/packages/-/namespaces/oci/models
     - text: models
   - 'button "<n>M-Q<n>_K_M: Pull"'
+  - button "More actions"
   - region "Facts of this version":
     - paragraph:
       - text: ·

@@ -90,6 +90,8 @@ type CopyMessage struct {
 type CopyPlan struct {
 	Units    []CopyUnit
 	Messages []CopyMessage
+	// Versions are the versions the plan refused, whose closure the format refused an item of (copy_report.go): no unit runs them.
+	Versions []CopyVersionResult
 	// Items counts the files and folders of the units, the measure storage.delete.max_sync_items bounds.
 	Items int
 }
@@ -284,6 +286,7 @@ func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []q.ListCo
 		}
 		if len(refused) > 0 {
 			p.Messages = append(p.Messages, refused...)
+			p.Versions = append(p.Versions, ClosureRefused(u.Version, refused))
 			continue
 		}
 		p.Units = append(p.Units, u)
@@ -312,7 +315,7 @@ func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (C
 		return CopyPlan{}, err
 	}
 	if len(refused) > 0 {
-		return CopyPlan{Messages: refused}, nil
+		return CopyPlan{Messages: refused, Versions: []CopyVersionResult{ClosureRefused(u.Version, refused)}}, nil
 	}
 	return CopyPlan{Units: []CopyUnit{u}, Items: len(u.Files)}, nil
 }
@@ -320,7 +323,7 @@ func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (C
 // versionUnit reads a version's closure: the one its format names (formats.VersionCopier), else the files of its row at their own
 // paths. A format without a closure renames nothing (422 rename_not_supported) and copies no version without a row (404). refused are
 // the messages of a unit whose closure the format refused an item of: the refused items with their codes, every other item as not
-// copied.
+// copied; the unit then names the version and holds no file.
 func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (CopyUnit, []CopyMessage, error) {
 	key := "v" + strconv.FormatInt(v.ID, 10)
 	if v.ID == 0 {
@@ -344,7 +347,7 @@ func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (C
 			"A version of this format is copied under its own name and version; the format cannot rename it.")
 	case named:
 		if refused := refusedClosure(closure); len(refused) > 0 {
-			return CopyUnit{}, refused, nil
+			return u, refused, nil
 		}
 	}
 	err := s.read(ctx, func(qs *q.Queries) error {
@@ -466,7 +469,9 @@ type CopyResult struct {
 	Unchanged int           `json:"unchanged"`
 	Bytes     int64         `json:"bytes"`
 	Messages  []CopyMessage `json:"messages"`
-	Stopped   bool          `json:"-"`
+	// Versions is what the copy did with each version unit (copy_report.go); empty for a copy of files.
+	Versions []CopyVersionResult `json:"versions"`
+	Stopped  bool                `json:"-"`
 }
 
 // Add adds the counts and messages of o.
@@ -476,6 +481,7 @@ func (r *CopyResult) Add(o CopyResult) {
 	r.Unchanged += o.Unchanged
 	r.Bytes += o.Bytes
 	r.Messages = append(r.Messages, o.Messages...)
+	r.Versions = append(r.Versions, o.Versions...)
 	r.Stopped = r.Stopped || o.Stopped
 }
 
@@ -509,6 +515,9 @@ func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
 			out, err := s.copyUnit(ctx, tx, qs, spec, u, noted)
 			if err != nil {
 				return err
+			}
+			if v, ok := VersionResult(u, out, spec.Move); ok {
+				out.Versions = []CopyVersionResult{v}
 			}
 			res.Add(out)
 			if out.Stopped {

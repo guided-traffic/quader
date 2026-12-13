@@ -267,6 +267,31 @@ describe('The files of a repository', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'web', 'repositories', 'generic-local', 'files', 'releases', '1.0']);
   });
 
+  it('R-UI-013 a folder\'s menu offers a reader Copy to… alone; a file\'s offers Move to… to who may delete, and a move leads to the folder above', async () => {
+    const reader = await open('generic-local', 'releases', undefined, (c) => c.action === 'read' || c.action === 'deploy');
+    reader.root.querySelector<HTMLButtonElement>('[data-testid="folder-acts"]')!.click();
+    await settle(reader.fixture);
+    const items = () => [...document.body.querySelectorAll('.cdk-overlay-container .menu .menu-item')].map(text);
+    // deploy at the folder offers the upload; no delete, so no move and no Delete folder.
+    expect(items()).toEqual(['Copy to…']);
+
+    const owner = await open('generic-local', 'releases/1.0/app.zip', (_, catalog) => {
+      catalog.repositories.push({ key: 'archive', project: 'ops', class: 'local', format: 'generic' } as never);
+    });
+    owner.root.querySelector<HTMLButtonElement>('[data-testid="file-acts"]')!.click();
+    await settle(owner.fixture);
+    expect(items()).toEqual(['Copy to…', 'Move to…']);
+    button(document.body, /Move to…/).click();
+    await settle(owner.fixture);
+    await waitUntil(owner.fixture, () => !!document.body.querySelector('#copy-target'), 'the targets of the copy');
+    const dialog = document.body.querySelector<HTMLElement>('.quader-dialog')!;
+    expect(text(dialog.querySelector('h2')!)).toBe('Move app.zip');
+    dialog.querySelector<HTMLButtonElement>('[data-testid="copy-run"]')!.click();
+    await settle(owner.fixture);
+    await waitUntil(owner.fixture, () => !document.body.querySelector('.quader-dialog'), 'the dialog closed');
+    expect(owner.router.navigate).toHaveBeenCalledWith(['/projects', 'web', 'repositories', 'generic-local', 'files', 'releases', '1.0']);
+  });
+
   it('R-UI-010 a file shows its name once, as the last segment of its path with its icon, Download through the content route, its download address and its facts; the checksums, the statistics and the API are in Details', async () => {
     const { root, fixture } = await open('generic-local', 'releases/1.0/app.zip');
     const here = root.querySelector('nav[aria-label="Folder path"] .here-name')!;

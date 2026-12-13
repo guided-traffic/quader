@@ -26,6 +26,8 @@ function format(f: Entry & Pick<FormatDescriptor, 'name'>): FormatDescriptor {
     checksumSidecars: false,
     vulnerabilityScanning: false,
     yanks: false,
+    copies: false,
+    renames: false,
     mirror: false,
     settingsSchema: null,
     wiki: false,

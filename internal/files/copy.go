@@ -137,6 +137,8 @@ func (s *Service) Copy(ctx context.Context, c Caller, req CopyRequest) (CopyOutc
 		return CopyOutcome{}, err
 	}
 	res.Messages = append(plan.Messages, res.Messages...)
+	// The versions the plan refused (their format refused an item of the closure) stand before those the run took or refused.
+	res.Versions = append(plan.Versions, res.Versions...)
 	return CopyOutcome{Result: res}, nil
 }
 
@@ -279,7 +281,7 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 		msgs = append(msgs, refused...)
 	}
 	stopped := op.req.StopOnError && len(msgs) > 0
-	res := items.CopyResult{Messages: msgs, Stopped: stopped}
+	res := items.CopyResult{Messages: msgs, Versions: refusedVersions(units, allowed, msgs), Stopped: stopped}
 	if len(allowed) == 0 {
 		return res, nil
 	}
@@ -312,7 +314,26 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 		return items.CopyResult{}, err
 	}
 	res.Add(out)
+	items.OrderVersions(res.Versions, units)
 	return res, nil
+}
+
+// refusedVersions reports the version units refused before the transaction: those of units that allowed does not hold.
+func refusedVersions(units, allowed []items.CopyUnit, msgs []items.CopyMessage) []items.CopyVersionResult {
+	ran := make(map[string]bool, len(allowed))
+	for _, u := range allowed {
+		ran[u.Key] = true
+	}
+	var out []items.CopyVersionResult
+	for _, u := range units {
+		if ran[u.Key] {
+			continue
+		}
+		if v, ok := items.RefusedVersion(u, msgs); ok {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // shadowUnits runs the shadowing check of R-REPO-048 once per package name of the units, after their permission checks and before the
@@ -599,7 +620,7 @@ func (s *Service) runCopyJob(ctx context.Context, run *jobs.Run, a CopyJobArgs, 
 	if err != nil {
 		return items.CopyResult{}, err
 	}
-	res := items.CopyResult{Messages: plan.Messages}
+	res := items.CopyResult{Messages: plan.Messages, Versions: plan.Versions}
 	hold := func(ctx context.Context, tx meta.Tx) error { return st.Hold(ctx, tx, j) }
 	batch, done := store.BatchSize(), 0
 	for i := 0; i < len(plan.Units); {

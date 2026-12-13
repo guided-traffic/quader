@@ -1,0 +1,122 @@
+import { describe, it } from 'vitest';
+import { CopyApi } from '../../../api/copy-api';
+import { FilesApi } from '../../../api/files-api';
+import { RepositoriesApi } from '../../../api/repositories-api';
+import { FakeFilesApi, FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
+import { FakeCopyApi, copyResult } from '../../../api/testing/fakes-copy';
+import { Get, click, expectState, openDialog, serverFailure, until } from '../../../testing/states';
+import { CopyDialog, CopyDialogData } from './copy-dialog';
+
+/**
+ * The copy and move dialog (R-UI-013, R-STOR-119), as the pages open it (width 40 rem): a deep file of a long-named generic repository
+ * copied to a folder with many subfolders, with the dry run's report of refused files; a long-named npm version's dry run by version with a
+ * renaming format's Advanced open; and a refusal of the whole request.
+ */
+const longProject = 'platform-engineering';
+const longRepo = 'generic-build-outputs-of-the-customer-portal-release-train';
+
+function fill(get: Get, renames = false): void {
+  const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+  repos.formatsResult = [GENERIC_FORMAT, { ...PACKAGE_FORMAT, renames }];
+  repos.repositories.push(
+    { key: longRepo, project: longProject, class: 'local', format: 'generic' } as never,
+    { key: 'generic-release-candidates-for-the-quarterly-customer-drop', project: longProject, class: 'local', format: 'generic' } as never,
+    { key: 'archive', project: 'ops', class: 'local', format: 'generic' } as never,
+    { key: 'npm-internal-release-candidates', project: longProject, class: 'local', format: 'npm' } as never,
+    { key: 'npm-internal', project: longProject, class: 'local', format: 'npm' } as never,
+  );
+  (get(FilesApi) as FakeFilesApi).tree.set(
+    `${longProject}/generic-release-candidates-for-the-quarterly-customer-drop`,
+    [
+      { path: 'customer-portal', kind: 'folder' as const },
+      { path: 'customer-portal/2026.12.0-rc.4', kind: 'folder' as const },
+      { path: 'customer-portal/2026.12.0-rc.4/windows-x64', kind: 'folder' as const },
+      ...Array.from({ length: 26 }, (_, i) => ({
+        path: `customer-portal/2026.12.0-rc.4/windows-x64/installer-build-${String(i + 1).padStart(3, '0')}-signed-and-notarized`,
+        kind: 'folder' as const,
+      })),
+    ],
+  );
+}
+
+const file: CopyDialogData = {
+  source: {
+    kind: 'path',
+    repository: `${longProject}/${longRepo}`,
+    format: 'generic',
+    path: 'customer-portal/2026.12.0-rc.4/windows-x64/customer-portal-installer-2026.12.0-rc.4-windows-x64.msi',
+  },
+};
+
+const version: CopyDialogData = {
+  source: {
+    kind: 'version',
+    repositories: [`${longProject}/npm-internal-release-candidates`],
+    format: 'npm',
+    name: '@platform-engineering/customer-portal-api-client-generated',
+    version: '2026.12.0-rc.4.build.20261213',
+  },
+};
+
+describe('the copy and move dialog in a browser (R-UI-013, R-UI-173, R-UI-175, R-UI-215)', () => {
+  it('a deep file to a folder of many subfolders, and the dry run\'s refused files', async () => {
+    await expectState('copy-dialog-file-report', async () => {
+      const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: file, setup: (g) => fill(g) });
+      await until(() => !!panel.querySelector('.browse'), 'the browse');
+      (get(CopyApi) as FakeCopyApi).answer = () => ({
+        done: true,
+        result: copyResult({
+          files: 3,
+          unchanged: 1,
+          bytes: 734_003_200,
+          messages: Array.from({ length: 12 }, (_, i) => ({
+            level: 'error' as const,
+            path: `customer-portal/2026.12.0-rc.4/windows-x64/customer-portal-installer-2026.12.0-rc.4-windows-x64-part-${i + 1}.cab`,
+            code: 'exists',
+            text: 'The target exists with other content and overwrite is false.',
+          })),
+        }),
+      });
+      await click(panel, 'Dry run');
+      await until(() => !!panel.querySelector('[data-testid="copy-report"]'), 'the report');
+    });
+  });
+
+  it('a long-named version by version, Advanced open where the format renames', async () => {
+    await expectState('copy-dialog-version-report', async () => {
+      const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: version, setup: (g) => fill(g, true) });
+      await until(() => !!panel.querySelector('quader-disclosure'), 'Advanced');
+      panel.querySelector<HTMLButtonElement>('quader-disclosure button[aria-expanded]')!.click();
+      const v = version.source.kind === 'version' ? version.source : null;
+      (get(CopyApi) as FakeCopyApi).answer = () => ({
+        done: true,
+        result: copyResult({
+          versions: [
+            {
+              package: v!.name,
+              version: v!.version,
+              targetPackage: v!.name,
+              targetVersion: v!.version,
+              outcome: 'refused',
+              code: 'shadows_remote_package',
+              text: 'A remote repository of a virtual repository that contains the target serves this package name; a holder of manage on it may copy it.',
+              files: 1,
+            },
+          ],
+        }),
+      });
+      await click(panel, 'Dry run');
+      await until(() => !!panel.querySelector('[data-testid="copy-report"]'), 'the report');
+    });
+  });
+
+  it('its refusal by the server, whole', async () => {
+    await expectState('copy-dialog-refused', async () => {
+      const { panel, get } = await openDialog(CopyDialog, { width: '40rem', data: file, setup: (g) => fill(g) });
+      await until(() => !!panel.querySelector('#copy-target'), 'the targets');
+      (get(CopyApi) as FakeCopyApi).failure = serverFailure();
+      await click(panel, 'Copy');
+      await until(() => !!panel.querySelector('quader-error-notice'), 'the notice');
+    });
+  });
+});

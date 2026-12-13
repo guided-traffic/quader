@@ -15,11 +15,14 @@ import { modelDownloads } from './model-downloads';
 import { providePackageActs } from './package-acts';
 import { PackageMemory } from './package-memory';
 import { YankDialog, YankDialogData } from './yank-dialog';
+import { CopyDialog, CopyDialogData, CopyDialogResult } from '../repositories/content/copy-dialog';
+import { Notifier } from '../../core/notifier';
 
 /**
  * The page of one version (R-UI-111) as the main installation shows it: the view of the version (views/packages/package-version-view.ts,
  * R-UI-223) with the main installation's acts. The page records the package in "recently opened" and names it in the breadcrumb, offers
- * the deprecation and the yank in the view's head (R-API-085, Q-UI-1301, Q-UI-2016) and their refusal above the tabs, and provides the
+ * **Copy to…** (R-STOR-119, R-UI-013), the deprecation and the yank in the view's head (R-API-085, Q-UI-1301, Q-UI-2016) and their
+ * refusal above the tabs, and provides the
  * acts the view's places draw
  * (package-acts.ts): the signature gate's release, a role's Upload collection, an Ansible collection's Import log.
  */
@@ -45,13 +48,23 @@ import { YankDialog, YankDialogData } from './yank-dialog';
       <!-- The version's acts for those who may deploy it (R-API-085, Q-UI-1301, Q-UI-2016): a menu at the end of the head, as a
            repository's; the deprecation where the format carries one, the yank where the format's versions are yanked. -->
       <ng-container versionActs>
-        @if (mayAct() && detail()) {
+        @if ((mayAct() || mayCopy()) && detail()) {
           <button class="btn btn-default btn-icon" type="button" data-testid="version-acts" [attr.aria-label]="actsLabel" [cdkMenuTriggerFor]="actsMenu">
             <span class="material-icons" aria-hidden="true">more_vert</span>
           </button>
           <ng-template #actsMenu>
             <div class="menu" cdkMenu>
-              @if (deprecates()) {
+              <!-- Copy to… (R-STOR-119, R-UI-013): the promotion of the version into another repository, first; the version's own
+                   acts below it. -->
+              @if (mayCopy()) {
+                <button class="menu-item" cdkMenuItem type="button" data-testid="version-copy" (cdkMenuItemTriggered)="openCopy()" i18n="@@pkg.acts.copy-to">
+                  Copy to…
+                </button>
+                @if (mayAct() && (deprecates() || yanks())) {
+                  <div class="menu-divider" role="separator"></div>
+                }
+              }
+              @if (mayAct() && deprecates()) {
                 @if (deprecated()) {
                   <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="openDeprecation()" i18n="@@pkg.acts.change-deprecation">
                     Change deprecation
@@ -69,7 +82,7 @@ import { YankDialog, YankDialogData } from './yank-dialog';
                   </button>
                 }
               }
-              @if (yanks()) {
+              @if (mayAct() && yanks()) {
                 @if (deprecates()) {
                   <div class="menu-divider" role="separator"></div>
                 }
@@ -105,6 +118,7 @@ export class PackageVersionPage {
   private readonly session = inject(SessionStore);
   private readonly dialog = inject(QuaderDialog);
   private readonly catalog = inject(FormatCatalog);
+  private readonly notifier = inject(Notifier);
 
   /** Route parameters: the project, then the matcher's format, name and version. */
   readonly project = input.required<string>();
@@ -175,6 +189,44 @@ export class PackageVersionPage {
     },
   });
   protected readonly mayAct = computed(() => (valueOf(this.actRepositories) ?? []).length > 0);
+
+  // ---- Copying the version into another repository (R-STOR-119, R-UI-013) ----
+
+  /**
+   * The repositories the version is copied from: those that hold it, a local one before a remote's cache; a virtual repository holds
+   * no items and is no source (Q-STOR-755).
+   */
+  protected readonly copySources = computed(
+    () => {
+      const d = this.detail();
+      if (!d) return [];
+      const holders = d.repositories.filter((r) => r.class !== 'virtual');
+      return [...holders.filter((r) => r.class === 'local'), ...holders.filter((r) => r.class === 'remote')].map((r) => r.key);
+    },
+    { equal: (a, b) => a.join('\n') === b.join('\n') },
+  );
+  /**
+   * **Copy to…** for a signed-in reader of a version some repository holds, where the format copies its versions (`copies` of the format
+   * list); whether a target exists the dialog finds out, by the reader's `deploy` (R-UI-005).
+   */
+  protected readonly mayCopy = computed(
+    () =>
+      this.signedIn() &&
+      this.copySources().length > 0 &&
+      (valueOf(this.formats) ?? []).some((f) => f.name === this.detail()?.format && f.copies),
+  );
+
+  protected async openCopy(): Promise<void> {
+    const d = this.detail();
+    if (!d) return;
+    const data: CopyDialogData = { source: { kind: 'version', repositories: this.copySources(), format: d.format, name: d.name, version: d.version } };
+    const ref = this.dialog.open<CopyDialog, CopyDialogData, CopyDialogResult>(CopyDialog, { data, width: '40rem' });
+    const done = await firstValueFrom(ref.closed);
+    if (!done?.changed) return;
+    if (done.pending) this.notifier.status($localize`:@@pkg.copy.pending:The copy goes on in the background.`);
+    else if (!done.reported) this.notifier.status($localize`:@@pkg.copy.done:${d.name}:name: ${d.version}:version: copied to ${done.target}:target:.`);
+    this.view().changed();
+  }
   /** Ansible Galaxy deprecates the collection, not the version: the menu's words say which. */
   protected readonly deprecatesPackage = computed(() => this.format() === 'ansible');
   protected readonly actsLabel = $localize`:@@pkg.acts.label:More actions`;

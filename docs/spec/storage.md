@@ -2707,8 +2707,13 @@ Content-Type: application/json
   and `generated_item` for a file Quader builds from the repository's rows, which the target builds itself.
 - The audit records `artifact.copied` or `artifact.moved` per file in the operation's transaction
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`.
-- Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}]}`.
-  Above `storage.delete.max_sync_items` items the operation runs as a background job (`202`).
+- Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}], "versions": []}`.
+  Above `storage.delete.max_sync_items` items the operation runs as a background job (`202`), whose result is this body.
+- `versions` names each version the operation took or refused, in the order of the request's units: `package`, `version`,
+  `targetPackage`, `targetVersion`, `outcome` (`done`, `unchanged` for a version the target held with the same content, `refused` with the
+  `code` and `text` of its first error) and `files`, the number of the version's files (its closure's). It is empty where the units are
+  files (a generic target). A unit `stopOnError` did not run is not named
+  ([Q-STOR-766](#q-stor-766--a-copys-result-names-each-version-it-took-or-refused)).
 
 Acceptance criteria:
 
@@ -2736,8 +2741,8 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2), NuGet's (M8-3) and OCI's closure (M8-4,
-OC-8); the other formats' copiers (M8-5 to M8-12) and the screen (M8-P4) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2), NuGet's (M8-3), OCI's closure (M8-4,
+OC-8) and the screen (M8-P4); the other formats' copiers (M8-5 to M8-12) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
@@ -2768,6 +2773,9 @@ Content-Type: application/json
   tested.
 - **The screen**: a version's page offers **Copy to…** to a holder of `read`; the dialog chooses the target among the repositories the caller
   may deploy to, with the name and the version under **Advanced**, a **Dry run**, then **Copy**. Its title names the thing ("Copy app 1.4.0").
+  Built (package M8-P4) as [api-and-ui.md](api-and-ui.md) R-UI-013 says: **Copy to…** in the version's menu where the format has an
+  `ItemsCopier` (`copies` of the format list), the name and the version under **Advanced** only where it has a `VersionCopier` (`renames`),
+  and the dry run's report by version (Q-STOR-766).
 - The audit records what R-STOR-019's copy records. The route replaces the one [api-and-ui.md](api-and-ui.md) R-API-036 reserved for
   images.
 
@@ -13937,6 +13945,27 @@ repository whose policy let it pass into one whose policy blocks it was served b
 
 **Choice:** (a). **Applied in the spec:** R-STOR-019; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011;
 [malware-scanning.md](malware-scanning.md) R-MAL-004.
+
+### Q-STOR-766 · A copy's result names each version it took or refused
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P4): `VersionResult`, `RefusedVersion`, `ClosureRefused` and `OrderVersions` of [items/copy_report.go](../../internal/items/copy_report.go),
+called from `Store.Copy` and the plan of [items/copy.go](../../internal/items/copy.go) (a version whose closure its format refused an item of,
+Q-OCI-336, is refused by the plan and stands first) and `runCopy` of [files/copy.go](../../internal/files/copy.go);
+`CopyVersionResult` of the API; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook`, the integration `TestR_STOR_119_*` of the area `npm`.
+
+Context: in a format with package names the unit of a copy is the version (Q-STOR-742), and the dialog's dry run reports by version
+([api-and-ui.md](api-and-ui.md) Q-UI-2077). The result counted files and listed per-item messages by path, so the screen would have had to
+guess the versions back from paths, which only the format can read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A member `versions` of the result, one entry per version unit with its target name, outcome and number of files, written where the unit is run or refused (chosen) | The engine already knows each unit's version; the screen and a script read the same; a refusal before the transaction is named too | One member more; empty for a generic target |
+| (b) The screen groups the messages by the package of each path | No API change | A path does not say its version in every format; a version copied without a message would not be named at all |
+| (c) Messages at level `info` for each version taken | No new schema | A report read by parsing texts |
+
+**Choice:** (a). **Rationale:** a promotion is said in versions; the result names what the person chose. **Applied in the spec:**
+R-STOR-019, R-STOR-119.
 
 ### Q-STOR-770 · A copied generated item stays generated, and the same bytes are unchanged
 

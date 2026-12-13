@@ -16503,10 +16503,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-333 questions on [spec/storage.md](spec/storage.md).
+334 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 333 questions</summary>
+<summary>Q-STOR: 334 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16839,6 +16839,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-763](spec/storage.md#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint) | A refused unit takes what its hooks registered for the commit with its savepoint | Decided by the development agent on 2026-12-13 | (a) Each unit marks the transaction's hooks and values at its savepoint and a refused unit discards back to the mark (`TxState.Mark`, `Discard`, which now restores the values too) | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 | [Q-STOR-764](spec/storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along) | A copy takes the signatures of its items along | Decided by the development agent on 2026-12-13 | (a) The platform copies the unit's source attachments onto the target items in the copy's transaction, with the target's path and package name; the installation's trust row of a checked signature the target's repository held no attachment of goes, and the job `signature-trust` is woken to compute it with the projects that reach it then | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 | [Q-STOR-765](spec/storage.md#q-stor-765--a-copy-is-judged-by-the-targets-gates-as-a-publish-there-is) | A copy is judged by the target's gates as a publish there is | Decided by the development agent on 2026-12-13 | (a) Each wrapper's `OnItemsCopied` runs after the format's, for every format: the vulnerability evaluation of each copied item in the target with its policy, as a publish (Q-VULN-369); the malware row of each blob it linked anew in a scannable target (Q-MAL-158); the image scan's wake-up for a copied manifest; the grade's wake-up | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
+| [Q-STOR-766](spec/storage.md#q-stor-766--a-copys-result-names-each-version-it-took-or-refused) | A copy's result names each version it took or refused | Decided by the development agent on 2026-12-13 | (a) A member `versions` of the result, one entry per version unit with its target name, outcome and number of files, written where the unit is run or refused | — |
 | [Q-STOR-767](spec/storage.md#q-stor-767--a-restore-and-a-permanent-removal-take-whole-units-of-one-deletion) | A restore and a permanent removal take whole units of one deletion | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) A unit is the files of one deletion that belong to one package (the format's unit classification, as the download statistics use it), or one file of no package; what a request names is widened to its units; within a unit, the files of a version published again stay in the trash with `version_republished` and the rest is restored | — |
 | [Q-STOR-768](spec/storage.md#q-stor-768--the-trash-cans-permissions-are-decided-per-path-and-a-refused-path-refuses-the-request) | The trash can's permissions are decided per path, and a refused path refuses the request | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) A deletion is listed where the caller holds `deploy` or `manage` on the path it named; an entry on its own path; a restore or a removal decides every path of its units before anything changes and answers `403` for the first refused one; a page skips what the caller does not see and reads at most eight store pages, so a short page still carries a cursor | — |
 | [Q-STOR-769](spec/storage.md#q-stor-769--a-restore-is-admitted-as-an-upload-and-evaluated-again) | A restore is admitted as an upload and evaluated again | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) The repository's include and exclude patterns and its quota admit each unit (`not_admitted`, `quota_exceeded`); the restored versions are evaluated again as a publish is; an occupant replaced with `overwrite` goes to the trash as an overwrite's replaced content (Q-STOR-746) | — |
@@ -16962,10 +16963,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1023 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1026 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1023 questions</summary>
+<summary>Q-UI: 1026 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17992,6 +17993,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2077](spec/api-and-ui.md#q-ui-2077--a-copy-in-a-format-with-package-names-asks-only-for-the-target-repository) | A copy in a format with package names asks only for the target repository | Decided by the development agent on 2026-12-13 | (a) In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3 to…"); the folder browse and the preview stay for generic | — |
 | [Q-UI-2080](spec/api-and-ui.md#q-ui-2080--the-outbound-proxies-are-a-page-of-settings-linked-from-storage) | The outbound proxies are a page of Settings, linked from Storage | Decided by the development agent on 2026-12-14 (RS-1) | (a) **Outbound proxies** in the group Settings after Storage: a list (name, address, default for, how many repositories name it) and a page per proxy; **New outbound proxy** asks name, address, user, password and **Default for**; the bypass hosts stand under **Details**; the storage page says the object store has its own proxy and links here | — |
 | [Q-UI-2081](spec/api-and-ui.md#q-ui-2081--a-remotes-proxy-is-a-choice-under-upstream-details-the-installation-default-as-its-value) | A remote's proxy is a choice under Upstream details, the installation default as its value | Decided by the development agent on 2026-12-14 (RS-1) | (a) A select **Outbound proxy** in the closed region **Upstream details**: **Installation default** (the value), **No proxy**, then the named proxies; read-only with the reason for an Owner without `repositories:write-config` | — |
+| [Q-UI-2082](spec/api-and-ui.md#q-ui-2082--copy-to-is-offered-to-every-signed-in-reader-and-the-dialog-finds-the-targets) | Copy to… is offered to every signed-in reader, and the dialog finds the targets | Decided by the development agent on 2026-12-13 | (a) **Copy to…** for a signed-in caller where the page is readable, in a repository that is not virtual, disabled or a system repository; **Move to…** also needs `delete` on a local repository; the dialog reads the repositories and asks the batched check of R-UI-005 once, and says so when no target is left | — |
+| [Q-UI-2083](spec/api-and-ui.md#q-ui-2083--the-target-is-another-repository-until-the-caller-chooses-and-the-browse-shows-eight-folders) | The target is another repository until the caller chooses, and the browse shows eight folders | Decided by the development agent on 2026-12-13 | (a) The field holds the first local target that is not the source's own repository, not a virtual one whose deployment target may be the source (H-3536); the source's stays first in the list for a copy within it; the browse shows the first eight folders of a page and says when more are there, the path field reaching the others; the source's own place is refused before the server is asked | — |
+| [Q-UI-2084](spec/api-and-ui.md#q-ui-2084--copy-to-stands-in-the-version-menu-of-the-main-installation-not-in-the-shared-view) | Copy to… stands in the version menu of the main installation, not in the shared view | Decided by the development agent on 2026-12-13 | (a) **Copy to…** first in the version's menu of the main installation's page, above the deprecation's and the yank's acts | — |
 
 </details>
 

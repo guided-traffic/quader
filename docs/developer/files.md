@@ -349,9 +349,14 @@ uses the operations of this page and nothing else:
 | Downloads | a navigation to the item's `contentUrl` (the `downloadUrl` when a replica sent none) | repository-file.ts |
 | Deletes a file or a folder | `DELETE …/items?path=` (204, or 202 with the `items-delete` job, whose progress the page shows) after counting the folder with `…/children?recursive=true` | `remove` in repository-content.ts |
 
-Copy, move and the trash can have no page: their operations ([R-STOR-019, R-STOR-022, R-STOR-023](../spec/storage.md#r-stor-019--copy-and-move))
-are not built. The places they will take on the repository's page are decided in
-[R-UI-013 and R-UI-014](../spec/api-and-ui.md#r-ui-013--copy-and-move-dialog).
+| Copies or moves a file or a folder | `POST /api/v1/content/copy` or `/move` (200 with the result, 202 with the `items-copy` or `items-move` job), after `GET /api/v1/repositories` and `/api/v1/formats` for the targets, `POST /api/v1/authz/check` (`deploy` on each) and `…/children` of the target's folder | [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts) with [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), through [copy-api.ts](../../web/src/app/api/copy-api.ts); `copy` in repository-content.ts |
+
+The dialog of a copy ([R-UI-013](../spec/api-and-ui.md#r-ui-013--copy-and-move-dialog)) takes generic repositories as targets of files
+and repositories of the source's format as targets of whole versions, where the format list says `copies`; the result's `versions` is its
+report in such a format ([Q-STOR-766](../spec/storage.md#q-stor-766--a-copys-result-names-each-version-it-took-or-refused)). A version's
+**Copy to…** opens the same dialog from [package-version.ts](../../web/src/app/features/packages/package-version.ts). The trash can has
+no page: its operations ([R-STOR-022, R-STOR-023](../spec/storage.md#r-stor-022--trash-can)) are not built; its place is decided in
+[R-UI-014](../spec/api-and-ui.md#r-ui-014--trash-can).
 
 ## What the generic layer needs of the decision point
 

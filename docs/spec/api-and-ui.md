@@ -5176,7 +5176,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Upload files, New folder | A folder (the root too) of a local repository of the raw-files family (R-API-025) | the folder's toolbar | `deploy` | P1 (built) |
 | Delete | A file, a folder (not the root) of a local or remote repository | the file's page; **Delete folder** in the folder's **More actions for this folder** menu | `delete` | MVP |
 | Client setup | Repository | the header (R-UI-052) | `read` | MVP |
-| Copy, move | File, folder | the file's page, the folder's toolbar (R-UI-013) | R-API-027 | P1 (not built: R-STOR-019 is not built) |
+| Copy, move | File, folder (not the root), a version | **Copy to…** and **Move to…** in the menu of the file's page and of the folder; **Copy to…** in a version's menu (R-UI-013) | R-API-027 | P1 (built) |
 | Edit properties | File, folder | the file's Details | `annotate` | P1 (not built) |
 | Reindex | Repository | its settings (R-UI-087) | `manage` | P1 (built for Debian, **Rebuild all indexes**; the API also rebuilds Ansible, the other formats answer `405`) |
 | Invalidate cache (scope metadata, negative or all, R-API-024) | Remote or virtual repository | its settings | `manage` | MVP (no control yet) |
@@ -5244,26 +5244,51 @@ Acceptance criteria:
 ### R-UI-013 · Copy and move dialog
 Priority: **P1** · Covers: UI-014
 
-Not built (package M8-P4 of [m8-plan.md](../projektplan/plans/m8-plan.md)): the operations of R-API-027 and R-STOR-019 do not exist yet,
-so the pages offer no **Copy** and no **Move**. When they are built, the dialog is this
+Built (package M8-P4): `CopyDialog` of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts) with the targets,
+the report and the refusals of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), over `CopyApi` of
+[copy-api.ts](../../web/src/app/api/copy-api.ts); opened by **Copy to…** and **Move to…** of a folder's menu
+([repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts)) and of a file's menu beside its **Delete**
+([repository-content.html](../../web/src/app/features/repositories/content/repository-content.html)), and by **Copy to…** of a version's
+menu ([package-version.ts](../../web/src/app/features/packages/package-version.ts)). The dialog is this
 ([Q-UI-515](#q-ui-515--a-copy-or-a-move-chooses-its-target-repository-from-a-list-and-its-folder-by-browsing-it),
 [Q-UI-2077](#q-ui-2077--a-copy-in-a-format-with-package-names-asks-only-for-the-target-repository)):
 
-- Opened by **Copy** or **Move** of a file's page or of a folder's toolbar, for a holder of `read` (copy) or `delete` (move) on the
-  source.
-- Target repository: a select of the repositories the caller may deploy to (same format, or generic; local, or virtual with a
-  default deployment target, R-STOR-019), the source's own repository first, the others grouped by project.
+- Opened by **Copy to…** or **Move to…** in the menu of a file's page or of a folder (not the root), for a signed-in holder of `read`
+  (copy) or `delete` on a local repository (move); a virtual, a disabled and a system repository offer neither
+  ([Q-UI-2082](#q-ui-2082--copy-to-is-offered-to-every-signed-in-reader-and-the-dialog-finds-the-targets)).
+- Target repository: a select of the repositories the caller may deploy to (same format with a copier, or generic; local, or virtual
+  with a default deployment target, R-STOR-019), the source's own repository first, the others grouped by project; the field holds the
+  first local target that is not the source's own repository
+  ([Q-UI-2083](#q-ui-2083--the-target-is-another-repository-until-the-caller-chooses-and-the-browse-shows-eight-folders)). Whether the
+  caller holds `deploy` is the batched check of R-UI-005 at the source's path or package name; the dry run decides finally.
 - Target folder: the folders of the chosen repository, browsed in the dialog one level at a time from its root (the children of
-  R-API-025, folders only), and a path field that takes a typed path too; default: the source's folder. A live preview names the
-  resulting full path (`<project>/<repo>/<path>`).
-- In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3 to…"): the
-  target path is the source's, so no folder is chosen; a version's page offers **Copy to…** (R-STOR-119) and no move.
-- Conflict handling (overwrite, with `overwrite`), **Dry run** showing the report of `/api/v1/content/copy` or `/move`, then **Copy**
-  or **Move**. Large operations show job progress (R-UI-042).
+  R-API-025, folders only, the first eight of a page, **Up one folder**), and a path field that takes a typed path too; default: the
+  source's folder. A folder that does not exist yet is said to be created. A live preview names the resulting full path
+  (`<project>/<repo>/<path>`); the source's own place, or a place below a folder that is moved into itself, is refused before the
+  server is asked.
+- In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3"): the
+  target path is the source's, so no folder is chosen; a version's page offers **Copy to…** (R-STOR-119) and no move, with **From**
+  where more than one repository of the page holds the version
+  ([Q-UI-2084](#q-ui-2084--copy-to-stands-in-the-version-menu-of-the-main-installation-not-in-the-shared-view)).
+- **Advanced** holds another name and version in the target only where the format renames (`renames` of the format list), and the
+  overwrite only for a holder of `overwrite`. **Dry run** shows the report of `/api/v1/content/copy` or `/move`: one line per version
+  in a format with package names ([storage.md](storage.md) Q-STOR-766), otherwise the counts and the refused files grouped by reason,
+  each list bounded to five with the rest counted; a refusal's code is said in the reader's words and the server's text stands under
+  **Technical details** (R-UI-214); then **Copy** or **Move**. A real run without a refusal closes the dialog and names
+  where the content went; one with refusals shows what was done. Above `storage.delete.max_sync_items` items the operation runs as a job,
+  whose progress the dialog follows by itself (R-UI-042, R-UI-213) and whose report it shows when it ends.
 
 Acceptance criteria:
 
 - The preview shows `web/npm-release/@team-a/ui/-/ui-1.4.0.tgz` before execution, and that is where the file ends up.
+
+Tests: web unit `copy-dialog.spec.ts` (the targets, the folder's preview and its own place refused, the dry run by file, a path's whole versions,
+a version's rename only where its format renames, the job, a refusal of the whole request), `repository-files.spec.ts` (the folder's menu by permission) and `package-version.spec.ts`
+(**Copy to…** by format and sign-in); the dialog states `copy-dialog-file-report`, `copy-dialog-version-report` and `copy-dialog-refused`
+of `copy.states.spec.ts`; Go unit `TestR_UI_013_ACopyReportsEachVersionItTook` (`internal/items`) and
+`TestR_UI_013_TheFormatListSaysWhichFormatsCopyAndRename` (`internal/api/v1`); the integration `TestR_STOR_119_*` of the area `npm` reads
+the versions of the result; the renders `copy-folder`, `copy-file-move`, `copy-npm-version` and `copy-oci-image` (an image's rename under **Advanced**)
+([copies.ts](../../web/e2e/renders/copies.ts)).
 
 ### R-UI-014 · Trash can
 Priority: **P1** · Covers: UI-018
@@ -23519,8 +23544,8 @@ Test: "R-UI-010 a file shows its name once" in [repository-files.spec.ts](../../
 
 ### Q-UI-515 · A copy or a move chooses its target repository from a list and its folder by browsing it
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Not built:
-the copy and move of R-STOR-019 do not exist.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built (package
+M8-P4, R-UI-013).
 
 Context: Browse's tree reached every repository of the project, so a copy into another repository could have been a drag in it.
 Without the tree (ADR-203) the dialog has to offer the target.
@@ -23536,7 +23561,7 @@ batched check of R-UI-005 (the dry run of R-STOR-019 decides finally). **Rationa
 copy needs, reaching a folder, without bringing the tree back. The development agent revisits (b) if users mostly copy into one
 known place.
 
-**Applied in the spec:** R-UI-013, R-UI-011.
+**Applied in the spec:** R-UI-013, R-UI-011; the default target and the browse's bound: Q-UI-2083.
 
 ### Q-UI-516 · The trash can of a repository is a page of the repository; the installation's is the administrator's
 
@@ -39251,8 +39276,8 @@ disabled). **Applied in the spec:** R-UI-014.
 
 ### Q-UI-2077 · A copy in a format with package names asks only for the target repository
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (package M8-P4 of [m8-plan.md](../projektplan/plans/m8-plan.md)).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P4, R-UI-013).
 
 Context: R-UI-013's dialog chooses the target repository, browses its folders and previews the full path (Q-UI-515). In a format with
 package names the target path is the source's ([storage.md](storage.md) Q-STOR-742), so a folder and a path field would offer what the
@@ -39344,6 +39369,59 @@ objects. Built: the field **Outbound proxy** of
 
 **Choice:** (a). The hint links to **Outbound proxies** for whoever may read them. The upstream test reports the proxy it went through
 (**Outbound proxy** of Q-UI-346's facts). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037.
+
+### Q-UI-2082 · Copy to… is offered to every signed-in reader, and the dialog finds the targets
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P4): `copyable` and `movable` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts),
+`mayCopy` of [package-version.ts](../../web/src/app/features/packages/package-version.ts), the targets' resource of
+[copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts).
+
+Context: a copy needs `read` on the source and `deploy` on a target (R-STOR-019). A page knows the first; the second is a question about
+every other repository, which the page would have to ask before it could show the act.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Copy to…** for a signed-in caller where the page is readable, in a repository that is not virtual, disabled or a system repository; **Move to…** also needs `delete` on a local repository; the dialog reads the repositories and asks the batched check of R-UI-005 once, and says so when no target is left (chosen) | The page asks nothing more than today; the question about targets is asked by who opened the dialog | A reader who may deploy nowhere finds out in the dialog |
+| (b) The page asks `deploy` for every candidate before it shows the act | The act appears only where it leads somewhere | A list of repositories and a check of each for every file page and version page, for an act most visits never use |
+| (c) Copy only for a holder of `deploy` on the source's repository | One check the page asks already | A reader of a staging repository who may deploy to the release repository, the usual promotion, would never see it |
+
+**Choice:** (a). **Rationale:** the act's cost is paid when it is used, and the dialog's sentence "There is no repository you may copy
+this to." is the answer (c) would hide.
+
+### Q-UI-2083 · The target is another repository until the caller chooses, and the browse shows eight folders
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P4): `chosen` and `BROWSE_FOLDERS` of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts),
+`groupTargets` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts).
+
+Context: R-UI-013 lists the source's own repository first and defaults the folder to the source's. Together they would open the dialog on
+a copy onto itself; so would a virtual repository that writes into the source (the renders' seed, 2026-12-13). A folder of a generic repository may hold thousands of folders, and the dialog's body is the one scroll the overlay
+has (R-UI-215).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The field holds the first local target that is not the source's own repository, not a virtual one whose deployment target may be the source (H-3536); the source's stays first in the list for a copy within it; the browse shows the first eight folders of a page and says when more are there, the path field reaching the others; the source's own place is refused before the server is asked (chosen) | The dialog opens on a copy that can run; the report and the buttons stay in sight at 390 px | A copy within the repository needs one choice |
+| (b) The source's own repository, with an empty folder | The order of the list | Opens on the root of the same repository, rarely the place meant |
+| (c) Every folder of the page in the dialog | Nothing to type | A list of hundreds pushes the report and the buttons out of the dialog's view (the states' first pictures, 2026-12-13) |
+
+**Choice:** (a).
+
+### Q-UI-2084 · Copy to… stands in the version menu of the main installation, not in the shared view
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P4): the menu of [package-version.ts](../../web/src/app/features/packages/package-version.ts), `openCopy`.
+
+Context: the version page's view, [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), is shared with the
+Bastion (R-UI-223), which has no session, no dialog that changes anything and no call of the main installation's API. The deprecation's and the yank's acts already reach the view
+from the main installation's page through its menu.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Copy to…** first in the version's menu of the main installation's page, above the deprecation's and the yank's acts (chosen) | The Bastion's bundle stays without the copy; one menu for the version's acts | The act sits behind the menu's button |
+| (b) A button in the shared view's head | Visible at once | The view would need the copy API, which the Bastion has not |
+
+**Choice:** (a). **Rationale:** the menu is where the version's acts are; the plain reader's head stays as it was.
 
 ## What this does not cover
 
@@ -39894,3 +39972,25 @@ fails holds the check to a closed region that neither clips nor contains its con
 today: a Debian remote's keys are a list (Q-UI-2064), and the render of every screen measures the page as Chromium lays it out, so the
 effect is found there if it returns. What makes it real: a Chromium condition of the shell or the form that the fixture does not have.
 
+
+### H-3536 · A virtual target whose deployment target is the source is refused only by the dry run
+
+Stage: R-UI-013, the targets of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts). A virtual repository is
+offered as a target where the caller may deploy through it, and it writes into its deployment target. The repository list's summary does
+not name that target, and the consumer's view of a repository leaves it out for a caller who may not manage it, so the dialog cannot tell
+that `web/npm`, whose target is `web/npm-internal`, would copy a version of `npm-internal` onto itself. The server refuses it
+(`400 invalid_path`: "A version is copied into another repository; the source holds it already."; for a path, "The target path is the
+source path or lies below it."), and the dialog shows that refusal on the dry run. The default target is never such a repository: it is
+the first local one (Q-UI-2083). Live today wherever a virtual repository's deployment target holds what is copied (the renders' seed:
+`web-frontend/npm` and `web-frontend/files`). What makes it closed: the summary naming a virtual's deployment target to whoever may deploy
+through it.
+
+### H-3537 · The targets are checked for deploy at the source's path, not at the path the copy lands at
+
+Stage: R-UI-013, the targets' resource of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts). The batched
+check of R-UI-005 asks `deploy` on each candidate at the source's path (a version's package name), the one place the dialog knows before a
+folder is chosen. A caller whose `deploy` on a generic repository covers only a folder below another path (a grant on `drops/**` there,
+the source at `releases/1.0`) is not offered that repository, although a copy into `drops/` would be allowed. A caller with the grant on
+the source's path and not on the folder chosen later sees the target and is refused per file by the dry run, which decides. Live for path
+grants on generic targets only; a target of the source's format takes the source's path, so the check is exact there. What makes it
+closed: a check of `deploy` anywhere in a repository, which R-UI-005 has not.

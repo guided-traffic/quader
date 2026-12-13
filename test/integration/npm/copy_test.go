@@ -14,6 +14,8 @@ import (
 type copyResult struct {
 	Files, Unchanged int
 	Messages         []struct{ Level, Path, Code string }
+	// Versions is the report by version of R-UI-013's dialog.
+	Versions []struct{ Package, Version, Outcome string }
 }
 
 // copyVersion copies a version through the version route of R-STOR-119.
@@ -57,6 +59,9 @@ func TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish(t *testing.T) {
 	if a.Status != 200 || res.Files != 1 || len(errorCodes(res)) != 0 {
 		t.Fatalf("the version route: %d %s", a.Status, a.Body)
 	}
+	if v := res.Versions; len(v) != 1 || v[0].Package != ui.Name || v[0].Version != ui.Version || v[0].Outcome != "done" {
+		t.Errorf("the report by version (R-UI-013): %+v", v)
+	}
 	doc := r.view(rep, rLocal2, ui.Name, r.tokA)
 	if vs := versionsOf(t, doc); doc.Status != 200 || len(vs) != 1 || vs[0] != ui.Version {
 		t.Fatalf("the target's document: %d %s", doc.Status, doc.Body)
@@ -75,7 +80,8 @@ func TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish(t *testing.T) {
 		t.Errorf("%d npm.publish events with the reason copied", n)
 	}
 	// The same copy again changes nothing; bob, who owns nothing of @acme/ui there, may not add a version to alice's package.
-	if _, again := r.copyVersion(rep, r.tokA, rLocal, ui.Name, ui.Version, rLocal2, false); again.Unchanged != 1 || len(errorCodes(again)) != 0 {
+	if _, again := r.copyVersion(rep, r.tokA, rLocal, ui.Name, ui.Version, rLocal2, false); again.Unchanged != 1 || len(errorCodes(again)) != 0 ||
+		len(again.Versions) != 1 || again.Versions[0].Outcome != "unchanged" {
 		t.Errorf("the same copy again: %+v", again)
 	}
 	next := pkg{Name: ui.Name, Version: "1.5.0"}
@@ -99,7 +105,8 @@ func TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish(t *testing.T) {
 	internal := pkg{Name: "acme-internal", Version: "1.0.0"}
 	r.publishTo(rep, rLocal3, r.tokA, internal)
 	for _, dry := range []bool{true, false} {
-		if _, refused := r.copyVersion(rep, r.tokA, rLocal3, internal.Name, internal.Version, rClaims, dry); len(errorCodes(refused)) != 1 || errorCodes(refused)[0] != "shadows_remote_package" {
+		if _, refused := r.copyVersion(rep, r.tokA, rLocal3, internal.Name, internal.Version, rClaims, dry); len(errorCodes(refused)) != 1 || errorCodes(refused)[0] != "shadows_remote_package" ||
+			len(refused.Versions) != 1 || refused.Versions[0].Outcome != "refused" {
 			t.Errorf("a deploy holder's copy (dry run %v): %+v", dry, refused)
 		}
 	}

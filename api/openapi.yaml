@@ -9639,6 +9639,8 @@ paths:
                     checksumSidecars: true
                     vulnerabilityScanning: false
                     yanks: false
+                    copies: false
+                    renames: false
                     mirror: false
                     wiki: false
                     unlistable: true
@@ -13629,6 +13631,7 @@ paths:
                 bytes: 81233920
                 messages:
                   - { level: error, path: tools/widget/2.3/a.bin, code: exists, text: The target exists with other content and overwrite is false. }
+                versions: []
         "202":
           description: The copy job.
           headers:
@@ -33384,7 +33387,7 @@ components:
     CopyResult:
       type: object
       description: What a copy or a move did (R-STOR-019).
-      required: [files, folders, unchanged, bytes, messages]
+      required: [files, folders, unchanged, bytes, messages, versions]
       properties:
         files:
           type: integer
@@ -33403,6 +33406,43 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CopyMessage"
+        versions:
+          type: array
+          description: |
+            What the operation did with each version it took whole (a target of the source's format with package names), in the order of
+            the source's paths; empty for a copy of files (a generic target). The dialog's report names these, not the items (R-UI-013).
+          items:
+            $ref: "#/components/schemas/CopyVersionResult"
+    CopyVersionResult:
+      type: object
+      description: The outcome of one version of a copy or a move (R-STOR-019, R-STOR-119).
+      required: [package, version, targetPackage, targetVersion, outcome, files]
+      properties:
+        package:
+          type: string
+          description: The package name in the source.
+        version:
+          type: string
+        targetPackage:
+          type: string
+          description: The package name in the target; the source's unless the copy renames it.
+        targetVersion:
+          type: string
+        outcome:
+          type: string
+          enum: [done, unchanged, refused]
+          description: |
+            `done`: copied (or moved); `unchanged`: a copy whose target held every file with the same bytes already; `refused`: nothing of
+            the version was taken, `code` and `text` say why (the per-item messages name its files).
+        code:
+          type: string
+          description: The code of the refusal, as its messages carry it; absent unless `refused`.
+        text:
+          type: string
+          description: The text of the refusal; absent unless `refused`.
+        files:
+          type: integer
+          description: The number of the version's files, its closure's where the format names one.
     # >>> M8-P2 trash can
     TrashOperationList:
       type: object
@@ -39055,7 +39095,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, wiki, unlistable, systemOnly, namespaces, signatureKinds, settingsSchema]
       properties:
         name:
           type: string
@@ -39141,6 +39181,18 @@ components:
             Whether a version of the format can be yanked (the format has a yank its clients read, PEP 592, R-API-085): a version's page
             offers **Yank version** only for such a format. `false` for a format whose versions are never yanked, where the yank's operation
             answers `409 not_applicable`.
+        copies:
+          type: boolean
+          description: |
+            Whether a version of the format can be copied into another repository of the format (the format has a copier, R-STOR-019,
+            R-STOR-119): a version's page offers **Copy to…** only for such a format. `false` for a format without versions (generic)
+            and for one whose copy answers `422 copy_not_supported`; a copy of its files into a generic repository is still taken.
+        renames:
+          type: boolean
+          description: |
+            Whether a version's copy may name another package or version in the target (the format names the version's closure,
+            R-STOR-119): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a format. `false`
+            where the copy answers another name with `422 rename_not_supported`.
         # >>> M6b mirror
         mirror:
           type: boolean

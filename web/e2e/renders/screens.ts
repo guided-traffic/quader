@@ -109,6 +109,7 @@ import { gatewayProxy, proxyEditor, proxyList } from './outbound-proxies';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
+import { fileMove, folderCopy, imageCopy, versionCopy } from './copies';
 import { pypiProject, pypiRepos } from './pypi';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
@@ -4996,6 +4997,29 @@ export const screens: readonly Screen[] = [
     states: overlays('install', 'switch', 'acts', 'dialog', 'refused'),
   },
   { id: 'yank-npm-versions', path: table(P, yankedNpm), kinds: ['plain'], walk: yankedVersions, de: true, tables: versionList },
+  // Copy and move (R-UI-013, Q-UI-515, Q-UI-2077, copies.ts): a folder's and a file's menu, the dialog with the target's folders and the
+  // path the copy lands at, the dry run's report of files; a version's Copy to… and its report by version; an image's with Advanced
+  // open, as OCI renames.
+  { id: 'copy-folder', path: `${P}/repositories/assets/files/releases`, kinds: ['power'], walk: folderCopy, de: true, only: narrowAndWide, states: overlays('menu', 'dialog', 'report') },
+  { id: 'copy-file-move', path: `${P}/repositories/assets/files/README.md`, kinds: ['power'], walk: fileMove, only: narrowAndWide, states: overlays('menu', 'dialog') },
+  {
+    id: 'copy-npm-version',
+    path: ver(P, npmPackage, '1.1.0'),
+    kinds: ['power'],
+    walk: versionCopy,
+    de: true,
+    only: narrowAndWide,
+    states: overlays('acts', 'dialog', 'report'),
+  },
+  {
+    id: 'copy-oci-image',
+    path: ver(P, { format: 'oci', name: 'portal/api' }, '1.4.0'),
+    kinds: ['power'],
+    walk: imageCopy,
+    de: true,
+    only: narrowAndWide,
+    states: overlays('advanced', 'report'),
+  },
   { id: 'package-deb', path: pkg(O, debPackage), kinds: all, de: ['plain'], tables: versionList },
   // The cleanup rules (storage.md R-STOR-037 to R-STOR-042, the owner's #82): a repository's tab Cleanup with its rules, scheduled
   // deletions and runs; a rule's page with the question of Delete scheduled versions now, and one with its preview; the editor of npm, of

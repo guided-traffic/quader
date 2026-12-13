@@ -8,6 +8,7 @@
   - text: latest
   - button "Version <n> switch the version": <n>
   - 'button "<n>: Install"'
+  - button "More actions"
   - region "Facts of this version":
     - paragraph:
       - text: ·

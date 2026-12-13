@@ -22,6 +22,7 @@ A file's page shows its path, **Download**, **Delete** if you may, **Size**, **M
 | Upload files, create a folder | **Upload files** and **New folder** above a folder's list | deploy on the folder |
 | Replace a file with other bytes | **Replace files that already exist** in the upload dialog | deploy and overwrite |
 | Delete a file, a folder | **Delete** on the file's page; **More actions for this folder** › **Delete folder** | delete on every file in it |
+| Copy or move a file, a folder | **More actions** beside **Delete** on the file's page; **More actions for this folder** › **Copy to…** or **Move to…** | read (copy) or delete (move) on it, deploy where it lands |
 
 **Download** goes through the web application with your sign-in and needs no token. A file the malware scan or the signature gate refuses offers no download; its address answers the refusal with the reason.
 
@@ -34,6 +35,11 @@ A file's page shows its path, **Download**, **Delete** if you may, **Size**, **M
 The browser computes each file's SHA-256 and Quader checks it on arrival. It uploads files up to [`ui.deploy.max_upload_bytes`](../reference/configuration.md#ui); clients take files up to [`storage.upload.max_size`](../reference/configuration.md#storage). The repository's include and exclude patterns, which match paths, can refuse one.
 
 **New folder** takes a name; `2026/q4` creates the folders in between. Deleting asks first, and a folder of more than 100 items asks you to type its name. Deleting is final; a very large folder is deleted by a background job, and the folder above shows its progress.
+
+## Copy and move
+
+**Copy to…** and **Move to…** open a dialog: choose the **Target repository**, open its folders or type **Target folder**, check
+**Lands at**, then select **Dry run** and **Copy** or **Move**. The copy refers to the same stored bytes; a large one runs in the background.
 
 ## With curl, wget or PowerShell
 

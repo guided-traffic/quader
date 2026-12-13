@@ -17,7 +17,8 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
  * A folder of a repository's files at the main installation (R-UI-010, R-UI-052): the shared view of its entries
  * (views/files/folder-view.ts, R-UI-223) with the operations the caller may use here at the end of its toolbar (R-UI-011, Q-UI-512):
  * **Upload files** and **New folder** for a holder of `deploy` in a local repository that takes raw uploads, **Upload files** of a
- * generic repository with the chevron of the upload's commands for the folder (Q-UI-1334), and **Delete folder**, which the page runs.
+ * generic repository with the chevron of the upload's commands for the folder (Q-UI-1334), and in the folder's menu **Copy to…**, **Move
+ * to…** (R-UI-013) and **Delete folder**, which the page runs.
  * Under the entries, a folder below the root has the closed section **Details** with its properties (Q-UI-1840).
  */
 @Component({
@@ -37,7 +38,7 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
       [unlisted]="unlisted()"
       [searchFiles]="true"
     >
-      @if (permissions().deploy || (permissions().delete && path() !== '')) {
+      @if (permissions().deploy || folderMenu()) {
         <div folderActs class="files-actions">
           @if (permissions().deploy && generic()) {
             <!-- The dialog is the main act; the chevron opens the upload's command for this folder in each client (R-GENERIC-017,
@@ -70,11 +71,13 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
               <ng-container i18n="@@files.new-folder">New folder</ng-container>
             </button>
           }
-          @if (permissions().delete && path() !== '') {
-            <!-- Rare and destructive: behind the folder's menu, not beside the upload (Q-UI-512). -->
+          @if (folderMenu()) {
+            <!-- Rare, and Delete destructive: behind the folder's menu, not beside the upload (Q-UI-512); Copy to… and Move to… open the
+                 copy and move dialog (R-UI-013), Delete folder stands last, after a divider. -->
             <button
               class="btn btn-default btn-icon"
               type="button"
+              data-testid="folder-acts"
               [attr.aria-label]="folderActionsLabel"
               [cdkMenuTriggerFor]="folderMenu"
             >
@@ -82,8 +85,21 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
             </button>
             <ng-template #folderMenu>
               <div class="menu" cdkMenu>
-                <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="remove.emit()" i18n="@@files.delete-folder"
-                  >Delete folder</button>
+                @if (copyable()) {
+                  <button class="menu-item" cdkMenuItem type="button" data-testid="folder-copy" (cdkMenuItemTriggered)="copyTo.emit()" i18n="@@files.copy-to"
+                    >Copy to…</button>
+                }
+                @if (movable()) {
+                  <button class="menu-item" cdkMenuItem type="button" data-testid="folder-move" (cdkMenuItemTriggered)="moveTo.emit()" i18n="@@files.move-to"
+                    >Move to…</button>
+                }
+                @if (permissions().delete) {
+                  @if (copyable() || movable()) {
+                    <div class="menu-divider" role="separator"></div>
+                  }
+                  <button class="menu-item" cdkMenuItem type="button" (cdkMenuItemTriggered)="remove.emit()" i18n="@@files.delete-folder"
+                    >Delete folder</button>
+                }
               </div>
             </ng-template>
           }
@@ -142,6 +158,12 @@ export class RepositoryFiles {
   readonly revision = input(0);
   /** Delete this folder: the page asks and deletes (R-UI-011). */
   readonly remove = output<void>();
+  /** The folder's menu offers **Copy to…** and **Move to…**, as the page decided (R-UI-013); never at the root. */
+  readonly copyable = input(false);
+  readonly movable = input(false);
+  /** Copy or move this folder: the page opens the dialog (R-UI-013). */
+  readonly copyTo = output<void>();
+  readonly moveTo = output<void>();
   /** The words of the repository's files: a generic repository's, or a package format's raw files, by its class. */
   readonly shape = input<ContentShape>(contentShapeOf('generic'));
   /** The repository is disabled: it answers every download by path 404, so no file's row offers its address (Q-UI-965). */
@@ -163,6 +185,8 @@ export class RepositoryFiles {
   /** The folder's name for the panel of its upload: its last segment, or the repository at its root. */
   protected readonly folderName = computed(() => (this.path() === '' ? this.repository() : nameOf(this.path())));
   protected readonly folderActionsLabel = $localize`:@@files.folder-actions:More actions for this folder`;
+  /** The folder's menu: below the root, for a holder of `delete` or where it may be copied or moved. */
+  protected readonly folderMenu = computed(() => this.path() !== '' && (this.permissions().delete || this.copyable() || this.movable()));
 
   protected async upload(): Promise<void> {
     const data: UploadDialogData = {

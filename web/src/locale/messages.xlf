@@ -26973,9 +26973,17 @@
         <source>Reading the package&apos;s owners.</source>
       </segment>
     </unit>
+    <unit id="pkg.acts.copy-to">
+      <notes>
+        <note category="location">src/app/features/packages/package-version.ts:61,62</note>
+      </notes>
+      <segment>
+        <source> Copy to… </source>
+      </segment>
+    </unit>
     <unit id="pkg.acts.change-deprecation">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:57,58</note>
+        <note category="location">src/app/features/packages/package-version.ts:70,71</note>
       </notes>
       <segment>
         <source> Change deprecation </source>
@@ -26983,7 +26991,7 @@
     </unit>
     <unit id="pkg.acts.undo-deprecation">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:60,61</note>
+        <note category="location">src/app/features/packages/package-version.ts:73,74</note>
       </notes>
       <segment>
         <source> Undo deprecation </source>
@@ -26991,7 +26999,7 @@
     </unit>
     <unit id="pkg.acts.deprecate-collection">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:64,65</note>
+        <note category="location">src/app/features/packages/package-version.ts:77,78</note>
       </notes>
       <segment>
         <source> Deprecate collection </source>
@@ -26999,7 +27007,7 @@
     </unit>
     <unit id="pkg.acts.deprecate-version">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:68,69</note>
+        <note category="location">src/app/features/packages/package-version.ts:81,82</note>
       </notes>
       <segment>
         <source> Deprecate version </source>
@@ -27007,7 +27015,7 @@
     </unit>
     <unit id="pkg.acts.change-yank">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:78,79</note>
+        <note category="location">src/app/features/packages/package-version.ts:91,92</note>
       </notes>
       <segment>
         <source> Change reason </source>
@@ -27015,7 +27023,7 @@
     </unit>
     <unit id="pkg.acts.undo-yank">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:81,82</note>
+        <note category="location">src/app/features/packages/package-version.ts:94,95</note>
       </notes>
       <segment>
         <source> Undo yank </source>
@@ -27023,15 +27031,31 @@
     </unit>
     <unit id="pkg.acts.yank-version">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:85,86</note>
+        <note category="location">src/app/features/packages/package-version.ts:98,99</note>
       </notes>
       <segment>
         <source> Yank version </source>
       </segment>
     </unit>
+    <unit id="pkg.copy.pending">
+      <notes>
+        <note category="location">src/app/features/packages/package-version.ts:226</note>
+      </notes>
+      <segment>
+        <source>The copy goes on in the background.</source>
+      </segment>
+    </unit>
+    <unit id="pkg.copy.done">
+      <notes>
+        <note category="location">src/app/features/packages/package-version.ts:227</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="name" disp="d.name"/> <ph id="1" equiv="version" disp="d.version"/> copied to <ph id="2" equiv="target" disp="done.target"/>.</source>
+      </segment>
+    </unit>
     <unit id="pkg.acts.label">
       <notes>
-        <note category="location">src/app/features/packages/package-version.ts:180</note>
+        <note category="location">src/app/features/packages/package-version.ts:232</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -34057,6 +34081,566 @@
         <source>The upload was refused.</source>
       </segment>
     </unit>
+    <unit id="copy.title.version">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:76,77</note>
+      </notes>
+      <segment>
+        <source>Copy <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ source.name }}"/> <ph id="2" equiv="INTERPOLATION_1" disp="{{ source.version }}"/></pc></source>
+      </segment>
+    </unit>
+    <unit id="copy.title.move">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:78,79</note>
+      </notes>
+      <segment>
+        <source>Move <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ name }}"/></pc></source>
+      </segment>
+    </unit>
+    <unit id="copy.title.copy">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:80,81</note>
+      </notes>
+      <segment>
+        <source>Copy <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ name }}"/></pc></source>
+      </segment>
+    </unit>
+    <unit id="copy.from">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:86,87</note>
+      </notes>
+      <segment>
+        <source>From</source>
+      </segment>
+    </unit>
+    <unit id="copy.target">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:95,96</note>
+      </notes>
+      <segment>
+        <source>Target repository</source>
+      </segment>
+    </unit>
+    <unit id="copy.targets.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:99,100</note>
+      </notes>
+      <segment>
+        <source>Loading the repositories you may copy to.</source>
+      </segment>
+    </unit>
+    <unit id="copy.folder">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:118,119</note>
+      </notes>
+      <segment>
+        <source>Target folder</source>
+      </segment>
+    </unit>
+    <unit id="copy.browse.up">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:136,137</note>
+      </notes>
+      <segment>
+        <source>Up one folder</source>
+      </segment>
+    </unit>
+    <unit id="copy.browse.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:142,143</note>
+      </notes>
+      <segment>
+        <source>Loading the folders.</source>
+      </segment>
+    </unit>
+    <unit id="copy.browse.missing">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:145,146</note>
+      </notes>
+      <segment>
+        <source>This folder does not exist yet; the copy creates it.</source>
+      </segment>
+    </unit>
+    <unit id="copy.browse.empty">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:147,149</note>
+      </notes>
+      <segment>
+        <source>No folders here.</source>
+      </segment>
+    </unit>
+    <unit id="copy.browse.more">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:162,164</note>
+      </notes>
+      <segment>
+        <source>This folder holds more than is shown; type a path to reach the rest.</source>
+      </segment>
+    </unit>
+    <unit id="copy.versions-lead">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:169,171</note>
+      </notes>
+      <segment>
+        <source>In a repository of this format a version keeps its paths: the versions under this path are taken whole, each with every file it needs.</source>
+      </segment>
+    </unit>
+    <unit id="copy.version-lead">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:171,173</note>
+      </notes>
+      <segment>
+        <source>The version is copied whole, with every file it needs.</source>
+      </segment>
+    </unit>
+    <unit id="copy.preview">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:175,176</note>
+      </notes>
+      <segment>
+        <source>Lands at</source>
+      </segment>
+    </unit>
+    <unit id="copy.onto-itself">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:179,182</note>
+      </notes>
+      <segment>
+        <source>This is where it is now: choose another folder.</source>
+      </segment>
+    </unit>
+    <unit id="copy.advanced">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:183,184</note>
+      </notes>
+      <segment>
+        <source>Advanced</source>
+      </segment>
+    </unit>
+    <unit id="copy.package">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:186,187</note>
+      </notes>
+      <segment>
+        <source>Name in the target</source>
+      </segment>
+    </unit>
+    <unit id="copy.version">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:191,192</note>
+      </notes>
+      <segment>
+        <source>Version in the target</source>
+      </segment>
+    </unit>
+    <unit id="copy.overwrite">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:199,200</note>
+      </notes>
+      <segment>
+        <source>Replace what the target holds with other content</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.as">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:224</note>
+      </notes>
+      <segment>
+        <source>as</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.unchanged">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:246,247</note>
+      </notes>
+      <segment>
+        <source>There already</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.folders">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:252,253</note>
+      </notes>
+      <segment>
+        <source>New folders</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:258,259</note>
+      </notes>
+      <segment>
+        <source>Refused</source>
+      </segment>
+    </unit>
+    <unit id="copy.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:294,295</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+      </segment>
+    </unit>
+    <unit id="copy.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:296,297</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+      </segment>
+    </unit>
+    <unit id="copy.dry-run">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:298,299</note>
+      </notes>
+      <segment>
+        <source> Dry run </source>
+      </segment>
+    </unit>
+    <unit id="copy.advanced-hint-rename">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:522</note>
+      </notes>
+      <segment>
+        <source>Another name or version in the target, and what happens to content it holds already.</source>
+      </segment>
+    </unit>
+    <unit id="copy.advanced-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:523</note>
+      </notes>
+      <segment>
+        <source>What happens to content the target holds already.</source>
+      </segment>
+    </unit>
+    <unit id="copy.no-target-move">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:562</note>
+      </notes>
+      <segment>
+        <source>There is no repository you may move this to.</source>
+      </segment>
+    </unit>
+    <unit id="copy.no-target">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:563</note>
+      </notes>
+      <segment>
+        <source>There is no repository you may copy this to.</source>
+      </segment>
+    </unit>
+    <unit id="copy.run">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:564</note>
+      </notes>
+      <segment>
+        <source>Copy</source>
+      </segment>
+    </unit>
+    <unit id="copy.run-move">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:565</note>
+      </notes>
+      <segment>
+        <source>Move</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.dry">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:566</note>
+      </notes>
+      <segment>
+        <source>What the dry run found</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.done">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:567</note>
+      </notes>
+      <segment>
+        <source>What was done</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.to-copy">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:568</note>
+      </notes>
+      <segment>
+        <source>To copy</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.to-move">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:569</note>
+      </notes>
+      <segment>
+        <source>To move</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.copied">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:570</note>
+      </notes>
+      <segment>
+        <source>Copied</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.moved">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:571</note>
+      </notes>
+      <segment>
+        <source>Moved</source>
+      </segment>
+    </unit>
+    <unit id="copy.job.move">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:572</note>
+      </notes>
+      <segment>
+        <source>Moving items</source>
+      </segment>
+    </unit>
+    <unit id="copy.job.copy">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:572</note>
+      </notes>
+      <segment>
+        <source>Copying items</source>
+      </segment>
+    </unit>
+    <unit id="copy.job.failed-detail">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:661</note>
+      </notes>
+      <segment>
+        <source>The operation did not end: <ph id="0" equiv="detail" disp="job.error.detail"/></source>
+      </segment>
+    </unit>
+    <unit id="copy.job.failed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:662</note>
+      </notes>
+      <segment>
+        <source>The operation did not end.</source>
+      </segment>
+    </unit>
+    <unit id="copy.outcome.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:669</note>
+      </notes>
+      <segment>
+        <source>refused</source>
+      </segment>
+    </unit>
+    <unit id="copy.outcome.unchanged-dry">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:671</note>
+      </notes>
+      <segment>
+        <source>is there already</source>
+      </segment>
+    </unit>
+    <unit id="copy.outcome.unchanged">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:671</note>
+      </notes>
+      <segment>
+        <source>was there already</source>
+      </segment>
+    </unit>
+    <unit id="copy.outcome.move-dry">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:673</note>
+      </notes>
+      <segment>
+        <source>will be moved</source>
+      </segment>
+    </unit>
+    <unit id="copy.outcome.moved">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:673</note>
+      </notes>
+      <segment>
+        <source>moved</source>
+      </segment>
+    </unit>
+    <unit id="copy.outcome.copy-dry">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:674</note>
+      </notes>
+      <segment>
+        <source>will be copied</source>
+      </segment>
+    </unit>
+    <unit id="copy.outcome.copied">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:674</note>
+      </notes>
+      <segment>
+        <source>copied</source>
+      </segment>
+    </unit>
+    <unit id="copy.files-one">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:679</note>
+      </notes>
+      <segment>
+        <source>1 file</source>
+      </segment>
+    </unit>
+    <unit id="copy.files">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:679</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="this.count(n)"/> files</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.more">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:688</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="this.count(n)"/> more</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.more-version">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:693</note>
+      </notes>
+      <segment>
+        <source>And 1 more version.</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.more-versions">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:694</note>
+      </notes>
+      <segment>
+        <source>And <ph id="0" equiv="count" disp="this.count(n)"/> more versions.</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.more-reason">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:699</note>
+      </notes>
+      <segment>
+        <source>And 1 more reason.</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.more-reasons">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:700</note>
+      </notes>
+      <segment>
+        <source>And <ph id="0" equiv="count" disp="this.count(n)"/> more reasons.</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.left-out-one">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:705</note>
+      </notes>
+      <segment>
+        <source>1 file is left out: it belongs to no version, or the target builds it itself.</source>
+      </segment>
+    </unit>
+    <unit id="copy.report.left-out">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-dialog.ts:706</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="this.count(n)"/> files are left out: they belong to no version, or the target builds them itself.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.exists">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:162</note>
+      </notes>
+      <segment>
+        <source>The target holds other content here.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.type-conflict">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:164</note>
+      </notes>
+      <segment>
+        <source>The target has a file where a folder would go, or a folder where a file would go.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.not-admitted">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:166</note>
+      </notes>
+      <segment>
+        <source>The target&apos;s include and exclude patterns do not admit this path.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.forbidden">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:168</note>
+      </notes>
+      <segment>
+        <source>You do not have the permission this needs.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.shadows">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:170</note>
+      </notes>
+      <segment>
+        <source>A remote repository beside the target serves this package name.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.shadow-check">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:172</note>
+      </notes>
+      <segment>
+        <source>Whether a remote repository serves this package name could not be checked; try again later.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.quota">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:174</note>
+      </notes>
+      <segment>
+        <source>The target&apos;s storage quota would be exceeded.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.source-gone">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:176</note>
+      </notes>
+      <segment>
+        <source>The source changed while the copy ran.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.not-cached">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:178</note>
+      </notes>
+      <segment>
+        <source>The source&apos;s cache does not hold every part of the image.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.version-taken">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:181</note>
+      </notes>
+      <segment>
+        <source>The target holds this version already, or held it and deleted it.</source>
+      </segment>
+    </unit>
+    <unit id="copy.refusal.other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:183</note>
+      </notes>
+      <segment>
+        <source>The target refused it.</source>
+      </segment>
+    </unit>
     <unit id="deb.upload.title">
       <notes>
         <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:61,62</note>
@@ -35017,9 +35601,27 @@
         <source>Delete</source>
       </segment>
     </unit>
+    <unit id="files.copy-to">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.html:249,250</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:90,92</note>
+      </notes>
+      <segment>
+        <source>Copy to…</source>
+      </segment>
+    </unit>
+    <unit id="files.move-to">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.html:251,253</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:94,96</note>
+      </notes>
+      <segment>
+        <source>Move to…</source>
+      </segment>
+    </unit>
     <unit id="repo.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:248,249</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:264,265</note>
         <note category="location">src/app/features/repositories/repository-detail.html:776,777</note>
         <note category="location">src/app/features/repositories/repository-list.html:271,272</note>
       </notes>
@@ -35029,7 +35631,7 @@
     </unit>
     <unit id="repo.item.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:282,284</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:302,304</note>
       </notes>
       <segment>
         <source>Loading the item.</source>
@@ -35037,7 +35639,7 @@
     </unit>
     <unit id="repo.loading.repository">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.html:289,291</note>
+        <note category="location">src/app/features/repositories/content/repository-content.html:309,311</note>
         <note category="location">src/app/features/repositories/repository-detail.html:123,124</note>
       </notes>
       <segment>
@@ -35046,7 +35648,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:230</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:231</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -35054,7 +35656,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:232</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:233</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -35062,7 +35664,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:234</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:235</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -35070,7 +35672,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:313</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:314</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -35078,7 +35680,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:314</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:315</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -35086,7 +35688,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:394</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:395</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -35094,7 +35696,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:395</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:396</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -35102,7 +35704,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:408</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:409</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -35110,7 +35712,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:519</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:520</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -35118,7 +35720,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:521</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:522</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -35126,7 +35728,7 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:523</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:524</note>
       </notes>
       <segment>
         <source>Upload module</source>
@@ -35134,15 +35736,47 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:524</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:525</note>
       </notes>
       <segment>
         <source>Upload package</source>
       </segment>
     </unit>
+    <unit id="files.file-actions">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:565</note>
+      </notes>
+      <segment>
+        <source>More actions for this file</source>
+      </segment>
+    </unit>
+    <unit id="files.copy.pending">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:581</note>
+      </notes>
+      <segment>
+        <source>The operation goes on in the background.</source>
+      </segment>
+    </unit>
+    <unit id="files.moved">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:583</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
+      </segment>
+    </unit>
+    <unit id="files.copied">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:586</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
+      </segment>
+    </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:557</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:596</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -35150,7 +35784,7 @@
     </unit>
     <unit id="files.delete.folder-many">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:645</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:684</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items. They are deleted for good.</source>
@@ -35158,7 +35792,7 @@
     </unit>
     <unit id="files.delete.folder-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:647</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:686</note>
       </notes>
       <segment>
         <source>The folder holds 1 item. It is deleted for good.</source>
@@ -35166,7 +35800,7 @@
     </unit>
     <unit id="files.delete.folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:648</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:687</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items. They are deleted for good.</source>
@@ -35174,7 +35808,7 @@
     </unit>
     <unit id="files.delete.file">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:656</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:695</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -35182,7 +35816,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:659</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:698</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -35190,7 +35824,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:661</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:700</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -35198,8 +35832,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:669</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:679</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:708</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:718</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -35207,7 +35841,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:680</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:719</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -35343,8 +35977,8 @@
     </unit>
     <unit id="files.upload">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:58,59</note>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:64,65</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:59,60</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:65,66</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -35352,7 +35986,7 @@
     </unit>
     <unit id="files.new-folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:70,71</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:71,72</note>
       </notes>
       <segment>
         <source>New folder</source>
@@ -35360,7 +35994,7 @@
     </unit>
     <unit id="files.delete-folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:86,88</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:101,103</note>
       </notes>
       <segment>
         <source>Delete folder</source>
@@ -35368,7 +36002,7 @@
     </unit>
     <unit id="files.details">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:102</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:118</note>
         <note category="location">src/app/views/files/file-view.ts:168</note>
       </notes>
       <segment>
@@ -35377,7 +36011,7 @@
     </unit>
     <unit id="files.folder-details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:159</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:181</note>
       </notes>
       <segment>
         <source>The folder&apos;s properties.</source>
@@ -35385,7 +36019,7 @@
     </unit>
     <unit id="files.upload-verb">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:162</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:184</note>
       </notes>
       <segment>
         <source>Upload</source>
@@ -35393,7 +36027,7 @@
     </unit>
     <unit id="files.folder-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:165</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:187</note>
       </notes>
       <segment>
         <source>More actions for this folder</source>
@@ -35401,7 +36035,7 @@
     </unit>
     <unit id="files.folder-created">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:183</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:207</note>
       </notes>
       <segment>
         <source>Folder <ph id="0" equiv="path" disp="created"/> created.</source>

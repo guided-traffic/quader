@@ -2182,6 +2182,27 @@ func (e CopyMessageLevel) Valid() bool {
 	}
 }
 
+// Defines values for CopyVersionResultOutcome.
+const (
+	CopyVersionResultOutcomeDone      CopyVersionResultOutcome = "done"
+	CopyVersionResultOutcomeRefused   CopyVersionResultOutcome = "refused"
+	CopyVersionResultOutcomeUnchanged CopyVersionResultOutcome = "unchanged"
+)
+
+// Valid indicates whether the value is a known member of the CopyVersionResultOutcome enum.
+func (e CopyVersionResultOutcome) Valid() bool {
+	switch e {
+	case CopyVersionResultOutcomeDone:
+		return true
+	case CopyVersionResultOutcomeRefused:
+		return true
+	case CopyVersionResultOutcomeUnchanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DamagedBlobContentStatus.
 const (
 	DamagedBlobContentStatusCorrupt DamagedBlobContentStatus = "corrupt"
@@ -16767,7 +16788,39 @@ type CopyResult struct {
 
 	// Unchanged The files the target held with the same bytes already.
 	Unchanged int `json:"unchanged"`
+
+	// Versions What the operation did with each version it took whole (a target of the source's format with package names), in the order of
+	// the source's paths; empty for a copy of files (a generic target). The dialog's report names these, not the items (R-UI-013).
+	Versions []CopyVersionResult `json:"versions"`
 }
+
+// CopyVersionResult The outcome of one version of a copy or a move (R-STOR-019, R-STOR-119).
+type CopyVersionResult struct {
+	// Code The code of the refusal, as its messages carry it; absent unless `refused`.
+	Code *string `json:"code,omitempty"`
+
+	// Files The number of the version's files, its closure's where the format names one.
+	Files int `json:"files"`
+
+	// Outcome `done`: copied (or moved); `unchanged`: a copy whose target held every file with the same bytes already; `refused`: nothing of
+	// the version was taken, `code` and `text` say why (the per-item messages name its files).
+	Outcome CopyVersionResultOutcome `json:"outcome"`
+
+	// Package The package name in the source.
+	Package string `json:"package"`
+
+	// TargetPackage The package name in the target; the source's unless the copy renames it.
+	TargetPackage string `json:"targetPackage"`
+	TargetVersion string `json:"targetVersion"`
+
+	// Text The text of the refusal; absent unless `refused`.
+	Text    *string `json:"text,omitempty"`
+	Version string  `json:"version"`
+}
+
+// CopyVersionResultOutcome `done`: copied (or moved); `unchanged`: a copy whose target held every file with the same bytes already; `refused`: nothing of
+// the version was taken, `code` and `text` say why (the per-item messages name its files).
+type CopyVersionResultOutcome string
 
 // CreateOllamaKeyRequest defines model for CreateOllamaKeyRequest.
 type CreateOllamaKeyRequest struct {
@@ -18475,6 +18528,11 @@ type FormatDescriptor struct {
 	// without one. generic, addressed with any HTTP client, names curl (R-GENERIC-016).
 	Clients []FormatClient `json:"clients"`
 
+	// Copies Whether a version of the format can be copied into another repository of the format (the format has a copier, R-STOR-019,
+	// R-STOR-119): a version's page offers **Copy to…** only for such a format. `false` for a format without versions (generic)
+	// and for one whose copy answers `422 copy_not_supported`; a copy of its files into a generic repository is still taken.
+	Copies bool `json:"copies"`
+
 	// DefaultMaxArtifactBytes The artifact limit a remote repository of the format stores when its document omits `remote.limits.maxArtifactBytes`
 	// (R-REPO-040, Q-HF-11): the value a creation form puts in the field. Null: the system value
 	// (`proxy.max_artifact_bytes`), which an explicit null also chooses.
@@ -18510,6 +18568,11 @@ type FormatDescriptor struct {
 
 	// ProtocolBasePath The client address template; `{project}` and `{key}` are the project and the repository key. `/api/<format>/{project}/{key}/`, or `/v2/{project}/{key}/` for the format that serves the registry root (R-OCI-001).
 	ProtocolBasePath string `json:"protocolBasePath"`
+
+	// Renames Whether a version's copy may name another package or version in the target (the format names the version's closure,
+	// R-STOR-119): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a format. `false`
+	// where the copy answers another name with `422 rename_not_supported`.
+	Renames bool `json:"renames"`
 
 	// SettingsSchema The JSON Schema 2020-12 of the format's settings member of a repository document (the member named
 	// after the format, R-REPO-004), which the create form renders and the service validates a document

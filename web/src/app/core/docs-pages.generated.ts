@@ -157,6 +157,7 @@ export interface DocPages {
   'formats/maven': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/files':
     | 'browse'
+    | 'copy-and-move'
     | 'publish-a-file-only-its-address-opens'
     | 'settings'
     | 'share-a-file-by-link'

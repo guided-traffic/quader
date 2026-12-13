@@ -67,6 +67,7 @@ import { DebUploadData, DebUploadDialog } from './deb-upload-dialog';
 import { HelmUploadData, HelmUploadDialog } from './helm-upload-dialog';
 import { GoUploadData, GoUploadDialog } from './go-upload-dialog';
 import { PypiUploadData, PypiUploadDialog } from './pypi-upload-dialog';
+import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
@@ -547,6 +548,44 @@ export class RepositoryContent {
                   ? this.dialog.open<GoUploadDialog, GoUploadData, boolean>(GoUploadDialog, { data: { repository: this.ref() }, ...size }).closed
                   : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
     if (await firstValueFrom(closed)) this.revision.update((n) => n + 1);
+  }
+
+  /**
+   * **Copy to…** of a file or a folder below the root (R-UI-011, R-UI-013): for a signed-in reader of a local repository or a remote's
+   * cache that is neither disabled nor a system repository; whether a target exists the dialog finds out, by the caller's `deploy`.
+   * **Move to…** where the caller may also delete here, in a local repository only (R-STOR-019).
+   */
+  protected readonly copyable = computed(() => {
+    const r = this.repository();
+    return (
+      !!r && this.session.state() === 'authenticated' && r.class !== 'virtual' && !this.disabled() && !this.systemRepo() && this.path() !== ''
+    );
+  });
+  protected readonly movable = computed(() => this.copyable() && this.repository()?.class === 'local' && this.permissions().delete);
+  protected readonly fileActionsLabel = $localize`:@@files.file-actions:More actions for this file`;
+
+  /**
+   * Opens the copy and move dialog for the page's file or folder (R-UI-013). A copy that ran says where it went, a move leads to the
+   * folder above as a delete does; a run whose refusals the dialog showed says no more; the list reloads in every case.
+   */
+  protected async copy(move: boolean): Promise<void> {
+    const r = this.repository();
+    const path = this.path();
+    if (!r || path === '') return;
+    const data: CopyDialogData = { source: { kind: 'path', repository: this.ref(), format: r.format, path }, move };
+    const ref = this.dialog.open<CopyDialog, CopyDialogData, CopyDialogResult>(CopyDialog, { data, width: '40rem' });
+    const done = await firstValueFrom(ref.closed);
+    if (!done?.changed) return;
+    const to = `${done.target}/${done.targetPath}`;
+    if (done.pending) {
+      this.notifier.status($localize`:@@files.copy.pending:The operation goes on in the background.`);
+    } else if (!done.reported && move) {
+      this.notifier.status($localize`:@@files.moved:${path}:path: moved to ${to}:target:.`);
+      await this.router.navigate(this.folderCommands(parentOf(path)));
+    } else if (!done.reported) {
+      this.notifier.status($localize`:@@files.copied:${path}:path: copied to ${to}:target:.`);
+    }
+    this.revision.update((n) => n + 1);
   }
 
   /** A delete that runs as a job (R-UI-042), and the folder whose list reloads when it has ended. */

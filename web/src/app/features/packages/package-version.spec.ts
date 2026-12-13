@@ -526,7 +526,8 @@ describe('The page of a version (R-UI-111)', () => {
         inProject({
           inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0' },
           setup: (get) => {
-            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, yanks }];
+            // Copy to… stands in the same menu where the format copies (R-STOR-119); these cases look at the yank alone.
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, yanks, copies: false }];
             setup?.(get(PackagesApi) as FakePackagesApi);
           },
         }),
@@ -581,6 +582,42 @@ describe('The page of a version (R-UI-111)', () => {
       expect(r.root.querySelector('[data-testid="yank-banner"]')).not.toBeNull();
       const plain = await yanking(false);
       expect(await menu(plain)).toEqual(['Deprecate version']);
+    });
+  });
+
+  describe('Copying (R-STOR-119, R-UI-013)', () => {
+    it('R-STOR-119 Copy to… stands first in the menu of the version where its format copies, and opens the dialog named by the version', async () => {
+      const r = await renderScreen(
+        PackageVersionPage,
+        inProject({
+          inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0' },
+          setup: (get) => {
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [PACKAGE_FORMAT];
+          },
+        }),
+      );
+      r.root.querySelector<HTMLButtonElement>('[data-testid="version-acts"]')!.click();
+      await settle(r.fixture);
+      const items = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-container .menu > *')].map((e) => (e.matches('.menu-divider') ? '—' : text(e)));
+      expect(items).toEqual(['Copy to…', '—', 'Deprecate version']);
+      document.querySelector<HTMLButtonElement>('[data-testid="version-copy"]')!.click();
+      await settle(r.fixture);
+      expect(text(document.querySelector('.quader-dialog h2')!)).toBe('Copy @team-a/ui 1.4.0');
+      await expectAccessible(r.root);
+    });
+
+    it('R-STOR-119 a format that does not copy its versions offers no Copy to… to a reader who may not deploy either', async () => {
+      const r = await renderScreen(
+        PackageVersionPage,
+        inProject({
+          inputs: { format: 'npm', name: '@team-a/ui', version: '1.4.0' },
+          setup: (get) => {
+            (get(RepositoriesApi) as FakeRepositoriesApi).formatsResult = [{ ...PACKAGE_FORMAT, copies: false }];
+            (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'deploy';
+          },
+        }),
+      );
+      expect(r.root.querySelector('[data-testid="version-acts"]')).toBeNull();
     });
   });
 

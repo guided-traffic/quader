@@ -112,9 +112,18 @@ func (s *Server) filesCallerFor(r *http.Request, keys ...qname.Repo) (files.Call
 }
 
 func copyResultRep(res items.CopyResult) gen.CopyResult {
-	out := gen.CopyResult{Files: res.Files, Folders: res.Folders, Unchanged: res.Unchanged, Bytes: res.Bytes, Messages: []gen.CopyMessage{}}
+	out := gen.CopyResult{
+		Files: res.Files, Folders: res.Folders, Unchanged: res.Unchanged, Bytes: res.Bytes, Messages: []gen.CopyMessage{},
+		Versions: []gen.CopyVersionResult{},
+	}
 	for _, m := range res.Messages {
 		out.Messages = append(out.Messages, gen.CopyMessage{Level: gen.CopyMessageLevel(m.Level), Path: m.Path, Code: m.Code, Text: m.Text})
+	}
+	for _, v := range res.Versions {
+		out.Versions = append(out.Versions, gen.CopyVersionResult{
+			Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion,
+			Outcome: gen.CopyVersionResultOutcome(v.Outcome), Code: optString(v.Code), Text: optString(v.Text), Files: v.Files,
+		})
 	}
 	return out
 }

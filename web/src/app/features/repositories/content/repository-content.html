@@ -238,6 +238,22 @@
             <ng-container i18n="@@files.delete">Delete</ng-container>
           </button>
         }
+        @if (copyable()) {
+          <!-- Copy to… and Move to… of the file (R-UI-013): rare, behind the file's menu at the end of the row. -->
+          <ng-container fileActs>
+            <button class="btn btn-default btn-icon on-line" type="button" data-testid="file-acts" [attr.aria-label]="fileActionsLabel" [cdkMenuTriggerFor]="fileMenu">
+              <span class="material-icons" aria-hidden="true">more_vert</span>
+            </button>
+            <ng-template #fileMenu>
+              <div class="menu" cdkMenu>
+                <button class="menu-item" cdkMenuItem type="button" data-testid="file-copy" (cdkMenuItemTriggered)="copy(false)" i18n="@@files.copy-to">Copy to…</button>
+                @if (movable()) {
+                  <button class="menu-item" cdkMenuItem type="button" data-testid="file-move" (cdkMenuItemTriggered)="copy(true)" i18n="@@files.move-to">Move to…</button>
+                }
+              </div>
+            </ng-template>
+          </ng-container>
+        }
       </quader-files-head>
     }
     @if (actionFailure(); as f) {
@@ -263,7 +279,11 @@
           [disabled]="disabled()"
           [unlisted]="r.unlisted ?? false"
           [virtual]="r.class === 'virtual'"
+          [copyable]="copyable()"
+          [movable]="movable()"
           (remove)="remove()"
+          (copyTo)="copy(false)"
+          (moveTo)="copy(true)"
         />
       }
       @case ('file') {

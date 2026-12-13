@@ -59,7 +59,7 @@ group, account and CI mapping with the right, and why. A namespace's page names 
 The head holds the version switch and **Install** or **Pull**; where no client can install it, a sentence says why. Under the name
 stand the facts (grade, published, size, last download, licences) and the declared links, which open in a new tab. The head also says
 **Runs a script of the package when it is installed** (npm), **Deprecated.**, **Blocked in** a repository, or **Malware found in** a
-file, each with its reason.
+file, each with its reason. Its menu offers **Copy to…**: the version, whole, into another repository you may deploy to (npm today).
 
 | Tab | Shows |
 |---|---|

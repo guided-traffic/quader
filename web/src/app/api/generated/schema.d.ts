@@ -13553,6 +13553,32 @@ export interface components {
              */
             bytes: number;
             messages: components["schemas"]["CopyMessage"][];
+            /**
+             * @description What the operation did with each version it took whole (a target of the source's format with package names), in the order of
+             *     the source's paths; empty for a copy of files (a generic target). The dialog's report names these, not the items (R-UI-013).
+             */
+            versions: components["schemas"]["CopyVersionResult"][];
+        };
+        /** @description The outcome of one version of a copy or a move (R-STOR-019, R-STOR-119). */
+        CopyVersionResult: {
+            /** @description The package name in the source. */
+            package: string;
+            version: string;
+            /** @description The package name in the target; the source's unless the copy renames it. */
+            targetPackage: string;
+            targetVersion: string;
+            /**
+             * @description `done`: copied (or moved); `unchanged`: a copy whose target held every file with the same bytes already; `refused`: nothing of
+             *     the version was taken, `code` and `text` say why (the per-item messages name its files).
+             * @enum {string}
+             */
+            outcome: "done" | "unchanged" | "refused";
+            /** @description The code of the refusal, as its messages carry it; absent unless `refused`. */
+            code?: string;
+            /** @description The text of the refusal; absent unless `refused`. */
+            text?: string;
+            /** @description The number of the version's files, its closure's where the format names one. */
+            files: number;
         };
         TrashOperationList: {
             items: components["schemas"]["TrashOperation"][];
@@ -17716,6 +17742,18 @@ export interface components {
              *     answers `409 not_applicable`.
              */
             yanks: boolean;
+            /**
+             * @description Whether a version of the format can be copied into another repository of the format (the format has a copier, R-STOR-019,
+             *     R-STOR-119): a version's page offers **Copy to…** only for such a format. `false` for a format without versions (generic)
+             *     and for one whose copy answers `422 copy_not_supported`; a copy of its files into a generic repository is still taken.
+             */
+            copies: boolean;
+            /**
+             * @description Whether a version's copy may name another package or version in the target (the format names the version's closure,
+             *     R-STOR-119): the dialog of **Copy to…** offers the name and the version under **Advanced** only for such a format. `false`
+             *     where the copy answers another name with `422 rename_not_supported`.
+             */
+            renames: boolean;
             /**
              * @description Whether a remote repository of this format can run in mode `mirror` (R-REPO-050): its remote adapter can discover the
              *     packages of its upstream. `false` for a format that cannot; `mode: mirror` on it answers `422 not_applicable`.
@@ -35385,6 +35423,8 @@ export interface operations {
                      *           "checksumSidecars": true,
                      *           "vulnerabilityScanning": false,
                      *           "yanks": false,
+                     *           "copies": false,
+                     *           "renames": false,
                      *           "mirror": false,
                      *           "wiki": false,
                      *           "unlistable": true,
@@ -38496,7 +38536,8 @@ export interface operations {
                      *           "code": "exists",
                      *           "text": "The target exists with other content and overwrite is false."
                      *         }
-                     *       ]
+                     *       ],
+                     *       "versions": []
                      *     }
                      */
                     "application/json": components["schemas"]["CopyResult"];

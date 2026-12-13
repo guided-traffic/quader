@@ -1,0 +1,340 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { CopyApi } from '../../../api/copy-api';
+import { JobsApi } from '../../../api/jobs-api';
+import { ApiError } from '../../../api/problem';
+import { RepositoriesApi } from '../../../api/repositories-api';
+import { SessionApi } from '../../../api/session-api';
+import { provideFakeApis, FakeSessionApi } from '../../../api/testing/fakes';
+import { FakeFilesApi, FakeJobsApi, FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
+import { FakeCopyApi, copyResult } from '../../../api/testing/fakes-copy';
+import { FilesApi } from '../../../api/files-api';
+import { DIALOG_DATA, DialogRef } from '../../../shared/ui/dialog';
+import { expectAccessible, settle, text } from '../../../testing/screen';
+import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
+import { targetCandidates } from './copy-model';
+
+// The copy and move dialog (api-and-ui.md R-UI-013, Q-UI-515, Q-UI-2077; storage.md R-STOR-119) over the fake APIs: the targets it offers,
+// the folder browse and the preview of a generic target, the version's form of a format with package names, the report by version and by
+// file, Advanced for a format that renames (a stub of the format list, the API's contract), the job of a large copy and a refusal of the
+// whole request. The component in jsdom, about a second for the file.
+
+const SOURCE_FILE: CopyDialogData = { source: { kind: 'path', repository: 'web/generic-local', format: 'generic', path: 'releases/1.0/app.zip' } };
+
+async function open(data: CopyDialogData, setup: (f: { repos: FakeRepositoriesApi; session: FakeSessionApi; copy: FakeCopyApi; files: FakeFilesApi; jobs: FakeJobsApi }) => void = () => undefined) {
+  TestBed.resetTestingModule();
+  const closed: (CopyDialogResult | undefined)[] = [];
+  await TestBed.configureTestingModule({
+    imports: [CopyDialog],
+    providers: [
+      provideRouter([{ path: '**', children: [] }]),
+      ...provideFakeApis(),
+      { provide: DIALOG_DATA, useValue: data },
+      { provide: DialogRef, useValue: { close: (v?: CopyDialogResult) => closed.push(v) } },
+    ],
+  });
+  const repos = TestBed.inject(RepositoriesApi) as FakeRepositoriesApi;
+  repos.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, OCI_FORMAT];
+  repos.repositories.push(
+    { key: 'generic-release', project: 'web', class: 'local', format: 'generic' },
+    { key: 'generic-all', project: 'web', class: 'virtual', format: 'generic' },
+    { key: 'archive', project: 'ops', class: 'local', format: 'generic' },
+    { key: 'generic-remote', project: 'web', class: 'remote', format: 'generic' },
+    { key: 'npm-local', project: 'web', class: 'local', format: 'npm' },
+    { key: 'npm-release', project: 'web', class: 'local', format: 'npm' },
+    { key: 'npm-all', project: 'web', class: 'virtual', format: 'npm' },
+  );
+  const fakes = {
+    repos,
+    session: TestBed.inject(SessionApi) as FakeSessionApi,
+    copy: TestBed.inject(CopyApi) as FakeCopyApi,
+    files: TestBed.inject(FilesApi) as FakeFilesApi,
+    jobs: TestBed.inject(JobsApi) as FakeJobsApi,
+  };
+  // The caller may deploy everywhere but the virtual repository, and replace nothing.
+  fakes.session.allow = (c) => c.action === 'deploy' && c.repository !== 'web/npm-all';
+  setup(fakes);
+  const fixture = TestBed.createComponent(CopyDialog);
+  await settle(fixture);
+  await settle(fixture);
+  const root = fixture.nativeElement as HTMLElement;
+  const button = (id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+  const press = async (id: string) => {
+    button(id).click();
+    await settle(fixture);
+    await settle(fixture);
+  };
+  const choose = async (selector: string, value: string) => {
+    const select = root.querySelector<HTMLSelectElement>(selector)!;
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    await settle(fixture);
+  };
+  return { fixture, root, button, press, choose, closed, ...fakes };
+}
+
+describe('The copy and move dialog (R-UI-013)', () => {
+  it('R-UI-013 offers the repositories the caller may deploy to, the source first, grouped by project, and lands a file at the folder browsed', async () => {
+    const d = await open(SOURCE_FILE);
+    expect(text(d.root.querySelector('h2')!)).toBe('Copy app.zip');
+    const groups = [...d.root.querySelectorAll('#copy-target optgroup')].map((g) => [
+      g.getAttribute('label'),
+      ...[...g.querySelectorAll('option')].map((o) => o.value),
+    ]);
+    // Generic targets only (a file takes no npm target): no remote, no disabled repository; the source's project first.
+    expect(groups).toEqual([
+      ['web', 'web/generic-local', 'web/generic-all', 'web/generic-release'],
+      ['ops', 'ops/archive'],
+    ]);
+    // A default is a value in the field: the source's own folder, and the preview of the full path.
+    expect(d.root.querySelector<HTMLInputElement>('#copy-folder')!.value).toBe('releases/1.0');
+    // The default target is the first local one that is not the source's own repository, where the default folder would land it on
+    // itself: not the virtual one before it, whose deployment target may be the source (H-3536).
+    expect(d.root.querySelector<HTMLSelectElement>('#copy-target')!.value).toBe('web/generic-release');
+    expect(text(d.button('copy-preview'))).toContain('web/generic-release/releases/1.0/app.zip');
+    await d.choose('#copy-target', 'web/generic-local');
+    expect(text(d.button('copy-onto-itself'))).toBe('This is where it is now: choose another folder.');
+    expect(d.button('copy-run').disabled).toBe(true);
+    await d.choose('#copy-target', 'web/generic-release');
+    // The browse reads the chosen repository's folder; a folder it does not hold yet is created by the copy.
+    expect(text(d.button('copy-browse'))).toContain('This folder does not exist yet');
+    d.files.tree.set('web/generic-release', [
+      { path: 'tools', kind: 'folder' },
+      { path: 'tools/2.3', kind: 'folder' },
+      { path: 'notes.txt', kind: 'file', size: 3 },
+    ]);
+    const up = () => d.root.querySelector<HTMLButtonElement>('.browse-up')!;
+    up().click();
+    await settle(d.fixture);
+    up().click();
+    await settle(d.fixture);
+    await settle(d.fixture);
+    const folders = () => [...d.root.querySelectorAll<HTMLButtonElement>('.browse-folder')];
+    expect(folders().map(text)).toEqual(['foldertools']);
+    folders()[0]!.click();
+    await settle(d.fixture);
+    await settle(d.fixture);
+    expect(d.root.querySelector<HTMLInputElement>('#copy-folder')!.value).toBe('tools');
+    expect(text(d.button('copy-preview'))).toContain('web/generic-release/tools/app.zip');
+    expect(d.root.querySelector('quader-disclosure')).toBeNull();
+
+    await d.press('copy-run');
+    expect(d.copy.calls.map((c) => [c.op, c.input])).toEqual([
+      [
+        'copy',
+        {
+          source: { repository: 'web/generic-local', path: 'releases/1.0/app.zip' },
+          target: { repository: 'web/generic-release', path: 'tools/app.zip' },
+          dryRun: false,
+          overwrite: false,
+          stopOnError: false,
+          copyProperties: true,
+        },
+      ],
+    ]);
+    expect(d.closed).toEqual([{ changed: true, pending: false, reported: false, target: 'web/generic-release', targetPath: 'tools/app.zip' }]);
+    await expectAccessible(d.root);
+  });
+
+  it('R-UI-013 a dry run reports by file, with what is refused, and a change of the target asks again', async () => {
+    const d = await open({ ...SOURCE_FILE, move: true }, (f) => {
+      f.session.allow = (c) => c.action === 'deploy' || (c.action === 'overwrite' && c.repository === 'ops/archive');
+      f.copy.answer = () => ({
+        done: true,
+        result: copyResult({
+          files: 2,
+          unchanged: 1,
+          bytes: 4096,
+          messages: [{ level: 'error', path: 'releases/1.0/app.zip.sha256', code: 'exists', text: 'The target exists with other content and overwrite is false.' }],
+        }),
+      });
+    });
+    expect(text(d.root.querySelector('h2')!)).toBe('Move app.zip');
+    await d.press('copy-dry-run');
+    expect(d.copy.calls[0]!.op).toBe('move');
+    expect(d.copy.calls[0]!.input.dryRun).toBe(true);
+    const report = text(d.button('copy-report'));
+    expect(report).toContain('What the dry run found');
+    expect(report).toContain('To move2 files, 4.0 KiB');
+    expect(report).toContain('There already1 file');
+    expect(report).toContain('Refused1 file');
+    // One line per reason, the files it refused by their name below the source (R-UI-215).
+    // The code in the reader's words; the server's own text only under Technical details (R-UI-214).
+    expect(report).toContain('The target holds other content here.app.zip.sha256');
+    expect(d.root.querySelector('[data-testid="copy-report"] quader-technical-details')).not.toBeNull();
+    expect(d.closed).toEqual([]);
+    // Advanced and its overwrite stand only for a holder of overwrite on the target.
+    await d.choose('#copy-target', 'ops/archive');
+    expect(d.root.querySelector('[data-testid="copy-report"]')).toBeNull();
+    expect(text(d.root.querySelector('quader-disclosure')!)).toContain('Replace what the target holds with other content');
+  });
+
+  it('R-UI-013 a path in a format with package names takes whole versions at their paths, and a run that refused one shows it and closes with Close', async () => {
+    const d = await open(
+      { source: { kind: 'path', repository: 'web/npm-local', format: 'npm', path: '@team-a/ui/-/ui-1.4.0.tgz' } },
+      (f) => {
+        f.copy.answer = (c) => ({
+          done: true,
+          result: copyResult({
+            files: c.input.dryRun ? 1 : 1,
+            messages: [{ level: 'error', path: '@team-a/ui/-/ui-1.5.0.tgz', code: 'exists', text: 'The target holds 1.5.0 with other bytes.' }],
+            versions: [
+              { package: '@team-a/ui', version: '1.4.0', targetPackage: '@team-a/ui', targetVersion: '1.4.0', outcome: 'done', files: 1 },
+              { package: '@team-a/ui', version: '1.5.0', targetPackage: '@team-a/ui', targetVersion: '1.5.0', outcome: 'refused', code: 'exists', text: 'The target holds 1.5.0 with other bytes.', files: 1 },
+            ],
+          }),
+        });
+      },
+    );
+    // The npm repositories but the source and the virtual one the caller may not deploy to, and the generic ones for the raw file.
+    expect([...d.root.querySelectorAll<HTMLOptionElement>('#copy-target option')].map((o) => o.value)).toEqual([
+      'web/generic-all',
+      'web/generic-local',
+      'web/generic-release',
+      'web/npm-release',
+      'ops/archive',
+    ]);
+    await d.choose('#copy-target', 'web/npm-release');
+    expect(d.root.querySelector('#copy-folder')).toBeNull();
+    expect(text(d.root)).toContain('a version keeps its paths');
+    // The acceptance of R-UI-013: the preview names where the file ends up.
+    expect(text(d.button('copy-preview'))).toContain('web/npm-release/@team-a/ui/-/ui-1.4.0.tgz');
+    await d.press('copy-dry-run');
+    const lines = [...d.root.querySelectorAll('[data-testid="copy-report"] li')].map(text);
+    expect(lines[0]).toBe('@team-a/ui 1.4.0will be copied');
+    expect(lines[1]).toMatch(/^@team-a\/ui 1\.5\.0refusedThe target holds other content here\.chevron_rightTechnical detailsThe target holds 1\.5\.0 with other bytes\. exists$/);
+    await d.press('copy-run');
+    expect(text(d.button('copy-report'))).toContain('What was done');
+    expect([...d.root.querySelectorAll('[data-testid="copy-report"] li')].map(text)[0]).toBe('@team-a/ui 1.4.0copied');
+    expect(d.closed).toEqual([]);
+    const close = d.root.querySelector<HTMLButtonElement>('.dialog-actions button')!;
+    expect(text(close)).toBe('Close');
+    close.click();
+    expect(d.closed).toEqual([{ changed: true, pending: false, reported: true, target: 'web/npm-release', targetPath: '@team-a/ui/-/ui-1.4.0.tgz' }]);
+  });
+
+  it('R-STOR-119 a version is copied to a repository of its format, its name and version under Advanced only where the format renames', async () => {
+    const version: CopyDialogData = {
+      source: { kind: 'version', repositories: ['web/npm-local'], format: 'npm', name: '@team-a/ui', version: '1.4.0' },
+    };
+    const d = await open(version);
+    expect(text(d.root.querySelector('h2')!)).toBe('Copy @team-a/ui 1.4.0');
+    expect([...d.root.querySelectorAll<HTMLOptionElement>('#copy-target option')].map((o) => o.value)).toEqual(['web/npm-release']);
+    expect(d.root.querySelector('quader-disclosure')).toBeNull();
+    expect(d.root.querySelector('[data-testid="copy-preview"]')).toBeNull();
+    // The batched check asks for the version's package in each target (R-UI-005).
+    expect(d.session.checkCalls.flat().filter((c) => c.action === 'deploy')).toContainEqual({ repository: 'web/npm-release', action: 'deploy', package: '@team-a/ui' });
+    await d.press('copy-run');
+    expect(d.copy.calls.map((c) => [c.op, c.repository, c.name, c.version, c.input])).toEqual([
+      ['version', 'web/npm-local', '@team-a/ui', '1.4.0', { target: 'web/npm-release', dryRun: false, overwrite: false, copyProperties: true }],
+    ]);
+
+    // A stub of the format list where npm renames, as OCI will (the API's `renames`): Advanced holds the name and the version, each a
+    // value in its field, and only a changed one is sent.
+    const renaming = await open(version, (f) => {
+      f.repos.formatsResult = [GENERIC_FORMAT, { ...PACKAGE_FORMAT, renames: true }];
+    });
+    const disclosure = renaming.root.querySelector('quader-disclosure')!;
+    expect(text(disclosure)).toContain('Advanced');
+    expect(renaming.root.querySelector<HTMLInputElement>('#copy-package')!.value).toBe('@team-a/ui');
+    const ver = renaming.root.querySelector<HTMLInputElement>('#copy-version')!;
+    expect(ver.value).toBe('1.4.0');
+    ver.value = '1.4.0-promoted';
+    ver.dispatchEvent(new Event('input'));
+    await settle(renaming.fixture);
+    await renaming.press('copy-run');
+    expect(renaming.copy.calls[0]!.input).toEqual({ target: 'web/npm-release', dryRun: false, overwrite: false, copyProperties: true, version: '1.4.0-promoted' });
+  });
+
+  it('R-UI-013 a copy above the synchronous bound runs as a job, which the dialog follows and whose result it shows', async () => {
+    const d = await open(SOURCE_FILE, (f) => {
+      f.copy.answer = () => ({ done: false, job: { id: 'job-copy-1', kind: 'items-copy', state: 'queued', href: '/api/v1/system/jobs/job-copy-1' } });
+      f.jobs.jobList = [
+        {
+          id: 'job-copy-1',
+          kind: 'items-copy',
+          state: 'succeeded',
+          replica: 'r1',
+          enqueuedAt: '2026-12-13T10:00:00Z',
+          startedAt: '2026-12-13T10:00:01Z',
+          finishedAt: '2026-12-13T10:00:09Z',
+          attempt: 1,
+          maxAttempts: 3,
+          progress: { done: 1200, total: 1200, unit: 'items' },
+          result: copyResult({
+            files: 1199,
+            messages: [{ level: 'error', path: 'releases/1.0/app.zip', code: 'quota_exceeded', text: 'The quota of the target is reached.' }],
+          }) as unknown as Record<string, unknown>,
+          error: null,
+          triggeredBy: 'user:alice',
+          target: null,
+          href: '/api/v1/system/jobs/job-copy-1',
+        },
+      ];
+    });
+    await d.press('copy-run');
+    await settle(d.fixture);
+    await settle(d.fixture);
+    expect(text(d.button('copy-report'))).toContain('Copied1,199 files');
+    expect(text(d.button('copy-report'))).toContain("The target's storage quota would be exceeded.");
+  });
+
+  it('R-UI-013 a refusal of the whole request stands in the dialog, and without a target the dialog says so', async () => {
+    const d = await open(SOURCE_FILE, (f) => {
+      f.copy.failure = new ApiError(422, { code: 'not_a_package', status: 422, detail: 'A repository of the format npm takes no copy from a generic repository.' }, null);
+    });
+    await d.press('copy-dry-run');
+    expect(text(d.root.querySelector('quader-error-notice')!)).toContain('takes no copy from a generic repository');
+
+    const none = await open(SOURCE_FILE, (f) => {
+      f.session.allow = () => false;
+    });
+    expect(text(none.button('copy-no-target'))).toBe('There is no repository you may copy this to.');
+    expect(none.button('copy-run').disabled).toBe(true);
+  });
+
+  it('R-UI-013 a folder whose first page holds files alone says more is there, not that it holds no folder', async () => {
+    const d = await open(SOURCE_FILE, (f) => {
+      // One page of the browse and one entry more, the folder last in the byte order of the paths: bytes of rows, no content.
+      const files = Array.from({ length: 1000 }, (_, i) => ({ path: `a-${String(i).padStart(4, '0')}.txt`, kind: 'file' as const, size: 1 }));
+      f.files.tree.set('web/generic-release', [...files, { path: 'z-folder', kind: 'folder' }]);
+    });
+    const up = () => d.root.querySelector<HTMLButtonElement>('.browse-up')!;
+    up().click();
+    await settle(d.fixture);
+    up().click();
+    await settle(d.fixture);
+    await settle(d.fixture);
+    expect(d.root.querySelectorAll('.browse-folder').length).toBe(0);
+    expect(text(d.button('copy-browse'))).toBe('This folder holds more than is shown; type a path to reach the rest.');
+  });
+});
+
+describe('The targets of a copy (R-UI-013)', () => {
+  it('R-UI-013 a version goes only to another repository of its format, and never to a holder of it', () => {
+    const all = [
+      { key: 'npm-local', project: 'web', class: 'local', format: 'npm' },
+      { key: 'npm-release', project: 'web', class: 'local', format: 'npm' },
+      { key: 'npm-staging', project: 'web', class: 'local', format: 'npm' },
+      { key: 'generic-local', project: 'web', class: 'local', format: 'generic' },
+    ].map((r) => ({ description: '', addresses: [], disabled: false, lastActivityAt: null, visibility: { artifacts: 'private', wiki: 'private' }, bastions: [], logicalBytes: 0, ...r }) as const);
+    const got = targetCandidates(all as never, [GENERIC_FORMAT, PACKAGE_FORMAT], {
+      kind: 'version',
+      repositories: ['web/npm-local', 'web/npm-staging'],
+      format: 'npm',
+      name: '@team-a/ui',
+      version: '1.4.0',
+    });
+    expect(got.map((t) => t.ref)).toEqual(['web/npm-release']);
+    // A format without a copier offers no target of its own format.
+    expect(
+      targetCandidates(all as never, [GENERIC_FORMAT, { ...PACKAGE_FORMAT, copies: false }], {
+        kind: 'path',
+        repository: 'web/npm-local',
+        format: 'npm',
+        path: '@team-a/ui',
+      }).map((t) => t.ref),
+    ).toEqual(['web/generic-local']);
+  });
+});
