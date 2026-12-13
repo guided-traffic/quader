@@ -570,7 +570,7 @@ func signatureKindsOf(f formats.Format) []gen.FormatSignatureKind {
 }
 
 // presetsOf renders a format's upstream presets as the API serves them (R-REPO-062): every member present, an empty list
-// for a preset without hosts.
+// for a preset without hosts, and the settings the preset carries, which the creation form shows in their fields (R-UI-084).
 func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 	out := make([]gen.UpstreamPreset, 0, len(in))
 	for _, p := range in {
@@ -578,7 +578,13 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 		for _, h := range p.ExtraHosts {
 			hosts = append(hosts, gen.UpstreamPresetHost{Pattern: h.Pattern, SendCredentials: h.SendCredentials})
 		}
-		out = append(out, gen.UpstreamPreset{Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default})
+		preset := gen.UpstreamPreset{Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default}
+		var settings map[string]any
+		// Register validated the settings against the format's schema, so they are an object (catalog.checkPresetSettings).
+		if len(p.Settings) > 0 && json.Unmarshal(p.Settings, &settings) == nil && len(settings) > 0 {
+			preset.Settings = &settings
+		}
+		out = append(out, preset)
 	}
 	return out
 }

@@ -8,6 +8,7 @@ import {
   DEB_FORMAT,
   FakeRepositoriesApi,
   GENERIC_FORMAT,
+  GO_FORMAT,
   HELM_FORMAT,
   NUGET_FORMAT,
   OCI_FORMAT,
@@ -387,6 +388,33 @@ describe('The creation form of a repository', () => {
     presets[1]!.click();
     await settle(r.fixture);
     expect($(r, '#f-remote-url').value).toBe('https://charts.jetstack.io/');
+    await expectAccessible(r.root);
+  });
+
+  it('R-GO-019 a Go remote offers the module mirror in the field, its checksum database the value in the details\' field', async () => {
+    const r = await openForm('go', { formats: [GENERIC_FORMAT, GO_FORMAT] });
+    stayOnPage();
+    expect(text($(r, 'h1'))).toBe('New Go repository');
+    await chooseClass(r, 'remote');
+    const presets = [...r.root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
+    expect(presets.map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['Go module mirror', 'true']]);
+    expect($(r, '#f-remote-url').value).toBe('https://proxy.golang.org/');
+    // Both settings stand behind Advanced settings, the preset's database in its field.
+    expect($(r, '#f-go-checksumDatabase').closest('.advanced-settings')).not.toBeNull();
+    expect(button(r.root, /Advanced settings/).getAttribute('aria-expanded')).toBe('false');
+    await openAdvanced(r);
+    expect($(r, '#f-go-checksumDatabase').value).toBe('sum.golang.org');
+    expect($(r, '#f-go-privatePaths').value).toBe('');
+    // Another upstream carries no database: the field follows the URL until it is typed in.
+    type($(r, '#f-remote-url'), 'https://goproxy.example.com/');
+    await settle(r.fixture);
+    expect($(r, '#f-go-checksumDatabase').value).toBe('');
+    presets[0]!.click();
+    await settle(r.fixture);
+    expect($(r, '#f-go-checksumDatabase').value).toBe('sum.golang.org');
+    // The preset's value is left to the server, which stores it with the preset's URL.
+    await create(r);
+    expect(created(r.fake, 'go-remote').go).toBeUndefined();
     await expectAccessible(r.root);
   });
 

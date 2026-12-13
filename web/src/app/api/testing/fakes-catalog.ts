@@ -648,6 +648,7 @@ export const GO_PRESETS: readonly UpstreamPreset[] = [
     url: 'https://proxy.golang.org/',
     extraHosts: [{ pattern: 'sum.golang.org', sendCredentials: false }],
     default: true,
+    settings: { checksumDatabase: 'sum.golang.org' },
   },
 ];
 
@@ -672,6 +673,34 @@ export const MAVEN_PRESETS: readonly UpstreamPreset[] = [
     default: false,
   },
 ];
+
+/** Go's settings member as internal/formats/go/settings.schema.json writes it (R-GO-012, R-GO-014): both settings of a remote. */
+export const GO_SETTINGS_SCHEMA = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    checksumDatabase: { title: 'Checksum database', type: 'string', maxLength: 512, default: '', 'x-quader-classes': ['remote'] },
+    privatePaths: { title: 'Private module paths', type: 'string', maxLength: 4096, default: '', 'x-quader-classes': ['remote'] },
+  },
+};
+
+/** Go as the catalog lists it before the virtual class: the go command, the module mirror and its checksum database (R-GO-001, R-GO-018). */
+export const GO_FORMAT: FormatDescriptor = {
+  ...PACKAGE_FORMAT,
+  name: 'go',
+  displayName: 'Go',
+  namespaces: null,
+  classes: ['local', 'remote'],
+  clients: [{ id: 'go', displayName: 'Go (go command)' }],
+  protocolBasePath: '/api/go/{project}/{key}/',
+  upstreamPresets: [...GO_PRESETS],
+  yanks: true,
+  mirror: false,
+  settingsSchema: GO_SETTINGS_SCHEMA,
+  wiki: false,
+  signatureKinds: [],
+};
 
 /** Helm as the catalog lists it: the three classes, Helm and its push plugin, the mirror and the provenance file (R-HELM-001, R-HELM-020). */
 export const HELM_FORMAT: FormatDescriptor = {

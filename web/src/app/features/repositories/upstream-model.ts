@@ -153,6 +153,15 @@ export function presetOf<P extends PresetAddress>(presets: readonly P[], url: st
   return presets.find((p) => normalizedUrl(p.url) === n) ?? null;
 }
 
+/**
+ * The members of the format's settings member that the well-known preset of url carries, which the server stores with a create that
+ * omits them (R-REPO-062, Q-REPO-379): Go's module mirror its checksum database. Null for any other URL; an installation's preset
+ * carries none.
+ */
+export function presetSettingsOf(defaults: UpstreamDefaults, url: string | null): JsonObject | null {
+  return (presetOf(defaults.presets, url)?.settings as JsonObject | undefined) ?? null;
+}
+
 function hostsOf(preset: PresetAddress | null): readonly UpstreamHost[] {
   return (preset?.extraHosts ?? []).map((h) => ({ pattern: h.pattern, sendCredentials: h.sendCredentials }));
 }

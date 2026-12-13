@@ -317,6 +317,21 @@ export function pruneDefaults(
 }
 
 /**
+ * The schema with the values of a well-known upstream's preset as the defaults of their members (R-REPO-062, R-UI-084): the server
+ * stores them with a create from the preset's URL that omits them, so the form shows them in their fields and leaves them unwritten
+ * while they stand. A member the schema lacks is ignored; null values or none answer the schema itself.
+ */
+export function withPresetDefaults(schema: SettingSchema | null | undefined, values: JsonObject | null | undefined): SettingSchema | null | undefined {
+  if (!isSchema(schema) || !values || Object.keys(values).length === 0) return schema;
+  const properties = { ...(schema.properties ?? {}) };
+  for (const [name, value] of Object.entries(values)) {
+    const s = properties[name];
+    if (s) properties[name] = { ...s, default: value };
+  }
+  return { ...schema, properties };
+}
+
+/**
  * What a number field sends: a number when the text is one as JSON writes it, otherwise the text
  * itself, which the server refuses at the field (the server validates, the form does not guess).
  */

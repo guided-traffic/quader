@@ -2913,8 +2913,10 @@ Priority: **MVP** · Covers: RMT-004
   ([Q-REPO-379](#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys), which supersedes
   [Q-REPO-326](#q-repo-326--the-debian-and-ubuntu-presets-carry-no-archive-keys)). An addition to the catalog, the contract keeps its
   version (R-ARCH-025).
-- `GET /api/v1/formats` serves them as `upstreamPresets`, in the format's order; the members `defaultUpstreamUrl`,
-  `defaultExtraHosts` and `defaultCredentialHosts` are gone (Q-REPO-327).
+- `GET /api/v1/formats` serves them as `upstreamPresets`, in the format's order, each with its `settings` where it carries any, which the
+  creation form shows as the values of their fields while the preset's URL stands (R-UI-084; Go's `checksumDatabase`,
+  [formats/go.md](formats/go.md) R-GO-019); the members `defaultUpstreamUrl`, `defaultExtraHosts` and `defaultCredentialHosts` are gone
+  (Q-REPO-327).
 - **Extra hosts.** A create, or a replace, whose `url` equals a preset's (normalized) and that omits `extraHosts` stores that
   preset's hosts; any other URL stores none ([Q-REPO-322](#q-repo-322--a-presets-hosts-come-with-its-url)). A merge patch that
   omits `extraHosts` leaves them as stored.

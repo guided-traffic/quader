@@ -38,6 +38,7 @@ type listedPreset struct {
 	URL         string                   `json:"url"`
 	ExtraHosts  []gen.UpstreamPresetHost `json:"extraHosts"`
 	Default     bool                     `json:"default"`
+	Settings    map[string]any           `json:"settings"`
 }
 
 type listedFormat struct {
@@ -68,7 +69,8 @@ func listedFormats(t *testing.T) []listedFormat {
 }
 
 // TestR_REPO_062_TheFormatListServesThePresets: GET /api/v1/formats lists oci with its four presets in their order, docker-hub
-// the default with auth.docker.io receiving the credential, and generic with none; every format serves a list.
+// the default with auth.docker.io receiving the credential, and generic with none; every format serves a list; a preset's settings
+// stand beside it, Go's checksum database, and a preset without any has no member.
 func TestR_REPO_062_TheFormatListServesThePresets(t *testing.T) {
 	byName := map[string]listedFormat{}
 	for _, f := range listedFormats(t) {
@@ -95,6 +97,9 @@ func TestR_REPO_062_TheFormatListServesThePresets(t *testing.T) {
 	wantGeneric := []listedPreset{{ID: "github", DisplayName: "GitHub releases", URL: "https://github.com/", Default: true, ExtraHosts: []gen.UpstreamPresetHost{}}}
 	if got, ok := byName["generic"]; !ok || !reflect.DeepEqual(got.UpstreamPresets, wantGeneric) {
 		t.Errorf("generic = %+v, %v", got, ok)
+	}
+	if got := byName["go"].UpstreamPresets; len(got) != 1 || !reflect.DeepEqual(got[0].Settings, map[string]any{"checksumDatabase": "sum.golang.org"}) {
+		t.Errorf("go presets = %+v", got)
 	}
 }
 

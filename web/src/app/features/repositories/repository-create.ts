@@ -56,8 +56,8 @@ import {
   maskSecrets,
   mirrorDefaultsOf,
 } from './repository-model';
-import { SettingSchema, errorTarget, settingNodes } from './settings-schema';
-import { initialUpstream, upstreamDefaultsOf } from './upstream-model';
+import { SettingSchema, errorTarget, settingNodes, withPresetDefaults } from './settings-schema';
+import { effectiveUrl, initialUpstream, presetSettingsOf, upstreamDefaultsOf } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { Loading } from '../../shared/ui/loading';
 import { Tooltip } from '../../shared/ui/tooltip';
@@ -359,17 +359,18 @@ export class RepositoryCreate implements HasUnsavedChanges {
   private readonly member = computed<FormatMemberOf | null>(() => {
     const f = this.descriptor();
     if (!f) return null;
+    const schema = f.settingsSchema as SettingSchema | null | undefined;
+    if (this.cls() !== 'remote') return { name: f.name, schema };
+    const upstream = upstreamDefaultsOf(f, this.remoteDefaults(), this.ownPresets());
+    // A well-known upstream's settings are the values in their fields while its URL stands (R-UI-084, R-REPO-062): Go's checksum database.
+    const preset = presetSettingsOf(upstream, effectiveUrl(this.form().upstream, upstream));
     return {
       name: f.name,
-      schema: f.settingsSchema as SettingSchema | null | undefined,
-      ...(this.cls() === 'remote'
-        ? {
-            remote: 'sparse' as const,
-            mirror: this.mirrorGroup(),
-            mirrorDefaults: this.mirrorDefaults(),
-            upstream: upstreamDefaultsOf(f, this.remoteDefaults(), this.ownPresets()),
-          }
-        : {}),
+      schema: withPresetDefaults(schema, preset),
+      remote: 'sparse' as const,
+      mirror: this.mirrorGroup(),
+      mirrorDefaults: this.mirrorDefaults(),
+      upstream,
     };
   });
   protected readonly memberPointer = computed(() => `/${this.descriptor()?.name ?? ''}`);

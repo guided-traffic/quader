@@ -17332,6 +17332,15 @@ export interface components {
             extraHosts: components["schemas"]["UpstreamPresetHost"][];
             /** @description The format's default upstream; exactly one preset of a format has it. */
             default: boolean;
+            /**
+             * @description The members of the format's settings member a repository of this upstream needs, stored with a create whose `url` is
+             *     this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and
+             *     Ubuntu presets `upstreamKeys`. The creation form shows them as the values in their fields. Absent for a preset that
+             *     carries none.
+             */
+            settings?: {
+                [key: string]: unknown;
+            };
         };
         UpstreamPresetHost: {
             /** @description A host name pattern of `remote.extraHosts` (R-REPO-024). */

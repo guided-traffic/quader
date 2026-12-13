@@ -3095,6 +3095,12 @@ type UpstreamPreset struct {
 	// Id Stable within the format (`docker-hub`, `ghcr`).
 	Id string `json:"id"`
 
+	// Settings The members of the format's settings member a repository of this upstream needs, stored with a create whose `url` is
+	// this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and
+	// Ubuntu presets `upstreamKeys`. The creation form shows them as the values in their fields. Absent for a preset that
+	// carries none.
+	Settings *map[string]interface{} `json:"settings,omitempty"`
+
 	// Url The upstream URL, written as `remote.url` is stored (R-REPO-024), so it compares equal to a stored URL.
 	Url string `json:"url"`
 }
