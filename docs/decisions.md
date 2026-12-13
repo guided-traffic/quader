@@ -7059,6 +7059,26 @@ version; `Register` refuses a key that is not below the format's `PropertyPrefix
 **Alternatives considered.** The version's block hides keys by a list in the UI: the knowledge of a format in the screen. The keys stored
 on the version as well: two places for one fact, and still the lead's.
 
+### ADR-478 · An upstream's README says that its relative images are files beside it
+
+**Status:** Decided by the development agent on 2026-12-13, building package FU-7
+([R-HF-018](spec/formats/huggingface.md#r-hf-018--the-model-card-is-the-readme-of-its-commit),
+[Q-UI-2067](spec/api-and-ui.md#q-ui-2067--a-model-card-the-remote-does-not-hold-shows-its-relative-images-as-their-alternative-text)). An
+addition to the frozen contract: `ContractVersion` stays 24.
+
+**Context.** A stored model card shows a relative image the remote has not stored as its alternative text (ADR-476). The tab Upstream
+rendered the card of a model the remote does not hold as any README, which drops a relative image with its text.
+
+**Decision.** `discover.Readme` gains `RelativeImages`: the text's relative images are files beside it at the upstream, none stored.
+Hugging Face sets it on the card it reads through; the host renders such a README through the stored card's images resolver over an
+empty set of stored files, so each image is its alternative text and nobody is asked for it.
+
+**Consequences.** A format whose upstream README names files of its own (a repository's README on a forge) can set the field. Every
+other README drops a relative image as before.
+
+**Alternatives considered.** Keeping the text of every upstream README's relative image: npm's and NuGet's README would read one way
+stored and another on the tab Upstream. Linking the image to the Hub: the reader's browser would ask the Hub for every card it opens.
+
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
 **Status:** Decided by the development agent — it stands until the owner objects
@@ -16668,10 +16688,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1020 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1021 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1020 questions</summary>
+<summary>Q-UI: 1021 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17693,6 +17713,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2064](spec/api-and-ui.md#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced) | A Debian remote's upstream keys are shown as keys, the armored block only replaced | Decided by the development agent on 2026-12-13 (FU-6) | (a) One row per key, named by its user ID and its creation date, the fingerprint behind its button with a copy action; **Replace the keys** opens an empty field for a new block; the stored value stays the block | — |
 | [Q-UI-2065](spec/api-and-ui.md#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone) | A version's properties leave out the keys that describe its lead file alone | Decided by the development agent on 2026-12-13 (FU-6) | (a) A format declares the keys of its namespace that describe one file; the read names them in `fileKeys`; a version's block leaves them out | [ADR-477](#adr-477--a-format-names-the-properties-that-describe-one-file-of-a-version) |
 | [Q-UI-2066](spec/api-and-ui.md#q-ui-2066--an-ollama-key-is-named-in-the-audit-log-by-its-description-its-fingerprint-a-detail) | An Ollama key is named in the audit log by its description, its fingerprint a detail | Decided by the development agent on 2026-12-13 (FU-7) | (a) The description its owner wrote, which the keys' page names its row by and the form fills from the key's comment; the fingerprint in the event's details, behind a button with its copy action | — |
+| [Q-UI-2067](spec/api-and-ui.md#q-ui-2067--a-model-card-the-remote-does-not-hold-shows-its-relative-images-as-their-alternative-text) | A model card the remote does not hold shows its relative images as their alternative text | Decided by the development agent on 2026-12-13 (FU-7) | (a) The upstream's README says that its relative images are files beside it; the host renders it through the stored card's resolver over an empty set of stored files | [ADR-478](#adr-478--an-upstreams-readme-says-that-its-relative-images-are-files-beside-it) |
 | [Q-UI-2076](spec/api-and-ui.md#q-ui-2076--the-trash-can-lists-one-row-per-deletion-named-by-what-was-deleted) | The trash can lists one row per deletion, named by what was deleted | Decided by the development agent on 2026-12-13 | (a) One row per deletion: what was deleted (the version, "lib 4.3", or the path the person named), the repository, who and when, the size, the days until it is purged; its files, with their hashes, in the row's details; **Restore** and **Delete permanently** per row | — |
 | [Q-UI-2077](spec/api-and-ui.md#q-ui-2077--a-copy-in-a-format-with-package-names-asks-only-for-the-target-repository) | A copy in a format with package names asks only for the target repository | Decided by the development agent on 2026-12-13 | (a) In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3 to…"); the folder browse and the preview stay for generic | — |
 

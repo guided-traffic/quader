@@ -4813,7 +4813,7 @@ client.
 |---|---|
 | Elements | `h1`–`h6`, `p`, `br`, `hr`, `blockquote`, `ul`, `ol`, `li`, `dl`, `dt`, `dd`, `pre`, `code`, `kbd`, `samp`, `em`, `strong`, `del`, `ins`, `sup`, `sub`, `a`, `img`, `table`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, `details`, `summary`, and disabled task-list checkboxes |
 | `href` on `a` | Schemes `http`, `https`, `mailto`, and in-page `#` fragments; relative links that cannot be resolved are reduced to their text; links get `rel="nofollow noopener noreferrer"` and no `target` |
-| `img` | `src` per the image policy (Q-UI-6): an `https` image whose origin is listed in `ui.readme.external_image_origins` is kept (the UI document's `Referrer-Policy: same-origin` of R-UI-001 keeps the page URL, which names the package, from reaching that host); every other external image is replaced by a link "External image: <alt>" (inside a link, by that label alone), the label a `span` of class `external-image` with the alt text in a `span` of class `external-image-alt`; the policy allows a class on `code` alone, so no source can forge the mark, and the UI writes the label in the reader's language from it (a client without the UI shows the English); `data:` sources dropped; sources that resolve to Quader's own origin, relative or absolute, dropped as well, except image URLs the renderer itself generates for files embedded in the package or, for a README with a base (a model card, [formats/huggingface.md](formats/huggingface.md) R-HF-018), for a relative image the version's stored files hold, whose content route it names (one they do not hold is its `alt` text), so a README cannot make the viewer's browser send authenticated requests to package or file endpoints ([authorization.md](authorization.md) R-AUTHZ-008). The renderer builds those URLs only through `LinkBuilder` ([architecture.md](architecture.md) R-ARCH-007), never from strings, so from P1 a content origin (R-ARCH-029) receives them without a renderer change; `alt`, `width`, `height` |
+| `img` | `src` per the image policy (Q-UI-6): an `https` image whose origin is listed in `ui.readme.external_image_origins` is kept (the UI document's `Referrer-Policy: same-origin` of R-UI-001 keeps the page URL, which names the package, from reaching that host); every other external image is replaced by a link "External image: <alt>" (inside a link, by that label alone), the label a `span` of class `external-image` with the alt text in a `span` of class `external-image-alt`; the policy allows a class on `code` alone, so no source can forge the mark, and the UI writes the label in the reader's language from it (a client without the UI shows the English); `data:` sources dropped; sources that resolve to Quader's own origin, relative or absolute, dropped as well, except image URLs the renderer itself generates for files embedded in the package or, for a README with a base (a model card, [formats/huggingface.md](formats/huggingface.md) R-HF-018), for a relative image the version's stored files hold, whose content route it names (one they do not hold is its `alt` text, as is every relative image of a card the remote does not hold, Q-UI-2067), so a README cannot make the viewer's browser send authenticated requests to package or file endpoints ([authorization.md](authorization.md) R-AUTHZ-008). The renderer builds those URLs only through `LinkBuilder` ([architecture.md](architecture.md) R-ARCH-007), never from strings, so from P1 a content origin (R-ARCH-029) receives them without a renderer change; `alt`, `width`, `height` |
 | `id`, `name` | Kept only when prefixed `user-content-` (prevents DOM clobbering) |
 | `class` | Only `language-*` on `code` |
 | Table attributes | `align` with `left`, `center`, `right`; `colspan`, `rowspan` |
@@ -39223,6 +39223,27 @@ Context: an audit event names a token by its hint, the start of its secret. An O
 **Choice:** (a). **Rationale:** the log names a thing as the screen that manages it does. A personal token's event keeps its hint, the
 start of a secret and no hash, although the tokens' page names it by its description too; that is a change of every token event, not of
 this one.
+
+### Q-UI-2067 · A model card the remote does not hold shows its relative images as their alternative text
+
+Status: **Decided by the development agent** on 2026-12-13 (FU-7) — selected from the options below; it stands until the owner objects.
+Built: `discover.Readme.RelativeImages` ([about.go](../../internal/mirror/discover/about.go)), set by Hugging Face's
+[catalogue_card.go](../../internal/formats/huggingface/catalogue_card.go); `upstreamReadmeBody` of
+[upstream_readme_api.go](../../internal/api/v1/upstream_readme_api.go) through `storedImages` over no stored file; Go unit
+`TestR_CUR_028_AnUpstreamsReadmeIsSanitizedAsTheMarkupItIs/R-HF-018 …` and `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`.
+Recorded with [ADR-478](../decisions.md#adr-478--an-upstreams-readme-says-that-its-relative-images-are-files-beside-it).
+
+Context: a stored card shows a relative image the remote has not stored as its `alt` text (Q-ARCH-1261). The tab **Upstream** rendered
+the card of a model the remote does not hold as any README, which drops a relative image with its text: an image `![Accuracy chart](assets/chart.png)` left
+nothing (FU-5, 2026-12-13).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upstream's README says that its relative images are files beside it; the host renders it through the stored card's resolver over an empty set of stored files (chosen) | The same words on both tabs, by the same code; the page asks nobody for the image | A field more in the format contract's `discover.Readme`, an addition (`ContractVersion` stays 24) |
+| (b) Every upstream Markdown README keeps its relative images' text | No field | npm's and NuGet's README drop a relative image when stored and would show its text on the tab **Upstream**: one README, two renderings |
+| (c) Link the image to the Hub | The picture itself | The reader's browser asks the Hub for every card it opens, the request Q-ARCH-1261 rules out |
+
+**Choice:** (a). **Applied in the spec:** R-UI-008 (the `img` row), [formats/huggingface.md](formats/huggingface.md) R-HF-018.
 
 ## What this does not cover
 

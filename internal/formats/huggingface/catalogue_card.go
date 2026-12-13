@@ -21,9 +21,10 @@ var _ discover.Documented = remoteAdapter{}
 // Readme implements [discover.Documented]: the card of the commit version names. A commit is taken as it is; a branch or a tag, or ""
 // for the default branch, resolves by its model info, which the lookup read and the remote keeps while it is fresh. A model or a
 // revision the upstream does not have, or a commit without a card, answers Found false; so does a card that is all front matter. The
-// README names the version as it was asked for, never the commit a name resolved to.
+// README names the version as it was asked for, never the commit a name resolved to. The card's relative images are files of its commit,
+// which the remote does not hold: each shows its alternative text.
 func (remoteAdapter) Readme(ctx context.Context, u discover.Upstream, name, version string) (discover.Readme, error) {
-	r := discover.Readme{Version: version}
+	r := discover.Readme{Version: version, RelativeImages: true}
 	if !ValidID(name) {
 		return r, nil
 	}

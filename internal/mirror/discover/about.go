@@ -173,6 +173,10 @@ type Readme struct {
 	Text string
 	// Truncated says that the text was cut at [MaxReadmeBytes].
 	Truncated bool
+	// RelativeImages says that a relative image of Text is a file beside it at the upstream (a model card's file of its commit,
+	// formats/huggingface.md R-HF-018), none of which the repository holds: the host shows each as its alternative text and asks nobody
+	// for it, as it shows a stored card's image the remote has not stored. Otherwise a relative image is dropped, as a README's is.
+	RelativeImages bool
 	// Unreachable is the host the upstream names for the README that the repository does not reach (neither the upstream's nor one of
 	// its extraHosts, cleartext from an https upstream, or refused by the egress rules): nothing was asked there, and Found is false.
 	Unreachable string

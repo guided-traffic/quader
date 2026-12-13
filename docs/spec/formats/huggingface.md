@@ -685,13 +685,15 @@ flowchart LR
 - **A model the remote does not hold** (the tab **Upstream**, R-CUR-028): the card of the commit the lookup named, read through and not
   stored (`discover.Documented.Readme`). A commit is read as it is; a branch, a tag or no revision resolves by its model info, which the
   lookup read. One request beyond the lookup, `{org}/{name}/resolve/{commit}/README.md` with the remote's account, at most 1 MiB
-  (`discover.MaxReadmeBytes`); a 404 or 410, or a card that is all front matter, shows none.
+  (`discover.MaxReadmeBytes`); a 404 or 410, or a card that is all front matter, shows none. A relative image of such a card is its
+  alternative text, as a stored card's image the remote has not stored ([api-and-ui.md Q-UI-2067](../api-and-ui.md#q-ui-2067--a-model-card-the-remote-does-not-hold-shows-its-relative-images-as-their-alternative-text)).
 
 Acceptance criteria:
 
 - Unit: a front matter is stripped, a malformed one leaves the text, a card above 1 MiB is not probed, a stored commit's README is its
   card's body and a commit without a card has none (`TestR_HF_018_*`); the catalogue reads the card at the commit through a stub upstream
-  and resolves a branch and the default branch first (`TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`).
+  and resolves a branch and the default branch first (`TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`), and its
+  relative image is its alternative text (`TestR_CUR_028_AnUpstreamsReadmeIsSanitizedAsTheMarkupItIs`).
 - Integration (`huggingfaceremote`): a client's download through a remote with `downloadOnProbe` stores the card with the commit; the
   README answer is the body without the front matter; a commit whose listing has no `README.md` has none and the upstream is not asked
   for one; a card whose bytes differ from the listing is not stored and the client's download is served as before.

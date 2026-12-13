@@ -1357,6 +1357,7 @@ discover.RateLimited: method RateLimitReason() string
 discover.RateLimited: method RetryAfter() (time.Duration, bool)
 discover.Readme: field Found bool
 discover.Readme: field HTML bool
+discover.Readme: field RelativeImages bool
 discover.Readme: field Text string
 discover.Readme: field Truncated bool
 discover.Readme: field Unreachable string

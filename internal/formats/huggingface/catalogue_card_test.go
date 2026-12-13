@@ -63,7 +63,7 @@ func TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit(t *testi
 	} {
 		u := &cardUpstream{status: http.StatusOK, card: card}
 		r, err := remoteAdapter{}.Readme(ctx, u, testModel, tc.version)
-		if err != nil || !r.Found || r.Text != "# Tiny\n" || r.HTML || r.Version != tc.version || len(u.asked) != len(tc.asked) ||
+		if err != nil || !r.Found || r.Text != "# Tiny\n" || r.HTML || !r.RelativeImages || r.Version != tc.version || len(u.asked) != len(tc.asked) ||
 			u.asked[0] != tc.asked[0] || u.asked[len(u.asked)-1] != tc.asked[len(tc.asked)-1] {
 			t.Errorf("the card of %q: %+v %v, asked %v", tc.version, r, err, u.asked)
 		}

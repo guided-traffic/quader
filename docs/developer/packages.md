@@ -297,7 +297,9 @@ grant, no scope element, an endpoint in mode `all`), because a repository wrongl
 the `user-content-<slug>` heading anchors. A README whose format names a base (`ViewData.ReadmeBase`, a model card's commit) goes through
 `RenderLinked` with an images resolver instead: `ReadmeOf` collects the version's stored files below the base that the reader may read
 (`Readme.Linked`), `storedImages` of [packages_api.go](../../internal/api/v1/packages_api.go) gives a relative image the content route of
-the one it names, and the finisher puts the alt text in the place of one it does not (Q-ARCH-1261). Such a rendering is not cached; the
+the one it names, and the finisher puts the alt text in the place of one it does not (Q-ARCH-1261). A card the remote does not hold (the
+tab **Upstream**, `discover.Readme.RelativeImages`) goes through the same resolver over no stored file, so each image is its alt text
+(Q-UI-2067). Such a rendering is not cached; the
 README's tag covers the stored files. Every renderer of a replica shares one `readme.Work` (`App.markupWork`,
 [wire_markup.go](../../internal/app/wire_markup.go)):
 

@@ -73,6 +73,17 @@ func TestR_CUR_028_AnUpstreamsReadmeIsSanitizedAsTheMarkupItIs(t *testing.T) {
 		}
 		clean(t, got.Html)
 	})
+	// A model card the remote does not hold keeps an image's alternative text where a README's relative image is dropped (R-HF-018).
+	t.Run("R-HF-018 a model card's relative image is its alternative text", func(t *testing.T) {
+		const card = "![Accuracy chart](assets/chart.png) ![](assets/blank.png)"
+		got := upstreamReadmeBody(rr, discover.Readme{Found: true, Text: card, RelativeImages: true})
+		if !strings.Contains(got.Html, "Accuracy chart") || strings.Contains(got.Html, "<img") || strings.Contains(got.Html, "assets/") {
+			t.Fatalf("the card: %s", got.Html)
+		}
+		if plain := upstreamReadmeBody(rr, discover.Readme{Found: true, Text: card}); strings.Contains(plain.Html, "Accuracy chart") {
+			t.Fatalf("a README's relative image: %s", plain.Html)
+		}
+	})
 	t.Run("a README the upstream cut is truncated", func(t *testing.T) {
 		if got := upstreamReadmeBody(rr, discover.Readme{Found: true, HTML: true, Text: "<p>a</p>", Truncated: true}); !got.Truncated {
 			t.Fatalf("%+v", got)

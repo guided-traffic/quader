@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/packages/readme"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -85,11 +86,18 @@ func (s *Server) GetUpstreamReadme(w http.ResponseWriter, r *http.Request, proje
 }
 
 // upstreamReadmeBody renders an upstream's README: the HTML an upstream rendered (the Galaxy's docs-blob, a role's readme_html) is
-// sanitized as it is, Markdown (npm's, NuGet's) is rendered and sanitized; a README the upstream cut stays marked truncated.
+// sanitized as it is, Markdown (npm's, NuGet's) is rendered and sanitized; a README the upstream cut stays marked truncated. A model
+// card's relative images go through the stored card's resolver over no stored file, so each is its alternative text (Q-UI-2067).
 func upstreamReadmeBody(rr *readme.Renderer, rd discover.Readme) *gen.PackageReadme {
-	res, contentType := rr.Render(rd.Text), gen.PackageReadmeContentTypeTextmarkdown
-	if rd.HTML {
+	var res readme.Result
+	contentType := gen.PackageReadmeContentTypeTextmarkdown
+	switch {
+	case rd.HTML:
 		res, contentType = rr.RenderHTML(rd.Text), gen.PackageReadmeContentTypeTexthtml
+	case rd.RelativeImages:
+		res = rr.RenderLinked(rd.Text, nil, storedImages(view.Readme{Linked: map[string]view.File{}}))
+	default:
+		res = rr.Render(rd.Text)
 	}
 	return &gen.PackageReadme{
 		ContentType: contentType, Html: res.HTML, Truncated: res.Truncated || rd.Truncated, ExternalImagesBlocked: res.ExternalImagesBlocked,
