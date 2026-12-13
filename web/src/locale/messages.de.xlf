@@ -3735,7 +3735,7 @@
     </unit>
     <unit id="wellknown.repository.debian-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:161</note>
+        <note category="location">src/app/core/upstream-project.ts:164</note>
       </notes>
       <segment>
         <source>Debian security updates</source>
@@ -3744,7 +3744,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-security">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:163</note>
+        <note category="location">src/app/core/upstream-project.ts:166</note>
       </notes>
       <segment>
         <source>Ubuntu security updates</source>
@@ -3753,7 +3753,7 @@
     </unit>
     <unit id="wellknown.repository.ubuntu-ports">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:165</note>
+        <note category="location">src/app/core/upstream-project.ts:168</note>
       </notes>
       <segment>
         <source>Ubuntu ports</source>
@@ -3762,7 +3762,7 @@
     </unit>
     <unit id="wellknown.repository.github">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:167</note>
+        <note category="location">src/app/core/upstream-project.ts:170</note>
       </notes>
       <segment>
         <source>GitHub releases</source>
@@ -3771,7 +3771,7 @@
     </unit>
     <unit id="wellknown.repository.npmjs">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:169</note>
+        <note category="location">src/app/core/upstream-project.ts:172</note>
       </notes>
       <segment>
         <source>npm public registry</source>
@@ -3780,7 +3780,7 @@
     </unit>
     <unit id="wellknown.repository.golang">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:171</note>
+        <note category="location">src/app/core/upstream-project.ts:174</note>
       </notes>
       <segment>
         <source>Go module mirror</source>
@@ -3789,7 +3789,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-trivy">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:173</note>
+        <note category="location">src/app/core/upstream-project.ts:176</note>
       </notes>
       <segment>
         <source>Image scanning database</source>
@@ -3798,7 +3798,7 @@
     </unit>
     <unit id="wellknown.repository.scanner-grype">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:175</note>
+        <note category="location">src/app/core/upstream-project.ts:178</note>
       </notes>
       <segment>
         <source>Image scanning database (Grype)</source>
@@ -3807,7 +3807,7 @@
     </unit>
     <unit id="wellknown.repository.clamav">
       <notes>
-        <note category="location">src/app/core/upstream-project.ts:177</note>
+        <note category="location">src/app/core/upstream-project.ts:180</note>
       </notes>
       <segment>
         <source>ClamAV definitions</source>
@@ -50742,6 +50742,24 @@
       <segment>
         <source>The address is a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules.</source>
         <target>Die Adresse ist ein Modul-Proxy, der golang.org/x/mod nicht hält; das ist bei einem Proxy privater Module zu erwarten.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.maven-repository-expected">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:128</note>
+      </notes>
+      <segment>
+        <source>The address answered with a web page, not as a Maven repository. A Maven repository&apos;s URL is the folder its group folders start in, such as https://repo.maven.apache.org/maven2/.</source>
+        <target>Die Adresse antwortete mit einer Webseite, nicht als Maven-Repository. Die URL eines Maven-Repositorys ist der Ordner, in dem seine Gruppenordner beginnen, etwa https://repo.maven.apache.org/maven2/.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.test.hint.maven-probe-absent">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-test-words.ts:130</note>
+      </notes>
+      <segment>
+        <source>The address does not hold Maven&apos;s own artifact. Either it is not the folder a Maven repository&apos;s group folders start in, or the repository holds only its own artifacts and none of Maven Central&apos;s.</source>
+        <target>Die Adresse hält Mavens eigenes Artefakt nicht. Entweder ist sie nicht der Ordner, in dem die Gruppenordner eines Maven-Repositorys beginnen, oder das Repository hält nur eigene Artefakte und keines von Maven Central.</target>
       </segment>
     </unit>
     <unit id="requests.title">

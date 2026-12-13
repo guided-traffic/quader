@@ -34,6 +34,7 @@ func TestR_REPO_066_TheProductDeclaresOneRepositoryPerPresetAndTheSystemReposito
 		"go:golang",
 		"helm:prometheus-community", "helm:jetstack", "helm:argo", "helm:grafana",
 		"huggingface:huggingface",
+		"maven:maven-central", "maven:google", "maven:gradle-plugins",
 		"npm:npmjs",
 		"nuget:nuget-org",
 		"oci:docker-hub", "oci:quay", "oci:ghcr", "oci:gitlab",

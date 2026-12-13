@@ -1,4 +1,4 @@
-- heading "Upstream registries 24" [level=1]
+- heading "Upstream registries 27" [level=1]
 - paragraph: The public registries this installation offers to every project. Each is off until you switch it on.
 - button "Set visibility of all"
 - button "Switch all on"
@@ -271,6 +271,62 @@
       - cell "Details Hugging Face":
         - link "Details Hugging Face":
           - /url: /ui/admin/upstream/huggingface
+    - row "Maven":
+      - rowheader "Maven"
+    - row "Maven Central upstream/maven-central Switch on Maven Central Visibility Internal Internal Size 0 B Details Maven Central":
+      - rowheader "Maven Central upstream/maven-central":
+        - link "Maven Central":
+          - /url: /ui/admin/upstream/maven-central
+        - text: upstream/maven-central
+      - cell "Switch on Maven Central":
+        - switch "Switch on Maven Central"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Maven Central":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Maven Central":
+        - link "Details Maven Central":
+          - /url: /ui/admin/upstream/maven-central
+    - row "Google Maven upstream/google Switch on Google Maven Visibility Internal Internal Size 0 B Details Google Maven":
+      - rowheader "Google Maven upstream/google":
+        - link "Google Maven":
+          - /url: /ui/admin/upstream/google
+        - text: upstream/google
+      - cell "Switch on Google Maven":
+        - switch "Switch on Google Maven"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Google Maven":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Google Maven":
+        - link "Details Google Maven":
+          - /url: /ui/admin/upstream/google
+    - row "Gradle Plugin Portal upstream/gradle-plugins Switch on Gradle Plugin Portal Visibility Internal Internal Size 0 B Details Gradle Plugin Portal":
+      - rowheader "Gradle Plugin Portal upstream/gradle-plugins":
+        - link "Gradle Plugin Portal":
+          - /url: /ui/admin/upstream/gradle-plugins
+        - text: upstream/gradle-plugins
+      - cell "Switch on Gradle Plugin Portal":
+        - switch "Switch on Gradle Plugin Portal"
+      - cell "Visibility Internal Internal":
+        - text: Visibility
+        - img "Internal": shield
+        - combobox "Visibility of Gradle Plugin Portal":
+          - option "Private"
+          - option "Internal" [selected]
+          - option "Public"
+      - cell "Size 0 B"
+      - cell "Details Gradle Plugin Portal":
+        - link "Details Gradle Plugin Portal":
+          - /url: /ui/admin/upstream/gradle-plugins
     - row "npm":
       - rowheader "npm"
     - row "npm public registry upstream/npmjs Switch on npm public registry Visibility Internal Internal Size 0 B Details npm public registry":

@@ -9398,6 +9398,8 @@ const (
 	GoProxyPrivate              UpstreamTestResultHintCode = "go_proxy_private"
 	HelmIndexExpected           UpstreamTestResultHintCode = "helm_index_expected"
 	HelmIndexUnreadable         UpstreamTestResultHintCode = "helm_index_unreadable"
+	MavenProbeAbsent            UpstreamTestResultHintCode = "maven_probe_absent"
+	MavenRepositoryExpected     UpstreamTestResultHintCode = "maven_repository_expected"
 	NpmRegistryExpected         UpstreamTestResultHintCode = "npm_registry_expected"
 	NugetServiceIndexExpected   UpstreamTestResultHintCode = "nuget_service_index_expected"
 	NugetServiceIndexIncomplete UpstreamTestResultHintCode = "nuget_service_index_incomplete"
@@ -9417,6 +9419,10 @@ func (e UpstreamTestResultHintCode) Valid() bool {
 	case HelmIndexExpected:
 		return true
 	case HelmIndexUnreadable:
+		return true
+	case MavenProbeAbsent:
+		return true
+	case MavenRepositoryExpected:
 		return true
 	case NpmRegistryExpected:
 		return true
@@ -27567,6 +27573,9 @@ type UpstreamTestResult struct {
 	// `go_proxy_expected`: `golang.org/x/mod/@v/list` below the address answered a web page; a module proxy's URL is what
 	// `GOPROXY` takes. `go_proxy_private`: it answered `404` or `410` in `text/plain`, a module proxy without that public module,
 	// as a proxy of private modules is (formats/go.md R-GO-013).
+	// `maven_repository_expected`: the probe's `maven-metadata.xml` below the address answered a web page with success; a Maven
+	// repository's URL is the folder its group folders start in. `maven_probe_absent`: it answered `404` or `410`: the address is
+	// not that folder, or the repository holds none of Maven Central's artifacts (formats/maven.md R-MVN-015).
 	Hint *struct {
 		Code    UpstreamTestResultHintCode `json:"code"`
 		Message string                     `json:"message"`

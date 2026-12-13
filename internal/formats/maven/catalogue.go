@@ -93,25 +93,35 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a version the artifact's document lists, by its POM,
 // the file that is the version (Q-MVN-24); a snapshot version by its newest build's POM, which the snapshot version's document names. A
-// version the document does not list is not there. The other files of a version are MVN-5's (the POM's packaging names them).
+// version the document does not list is not there. ProbeContent adds the files the POM names (Q-MVN-34).
 func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
 	name, v = strings.TrimSpace(name), strings.TrimSpace(v)
 	vs, found, err := a.catalogueVersions(ctx, u, name)
 	if err != nil || !found || !slices.Contains(vs, v) {
 		return formats.Probe{}, false, err
 	}
+	p, ok, err := a.pomPath(ctx, u, name, v)
+	if err != nil || !ok {
+		return formats.Probe{}, false, err
+	}
+	return formats.Probe{Name: name, Version: v, Files: []formats.Path{{Path: p}}}, true, nil
+}
+
+// pomPath is the path of a listed version's POM: the version's, or a snapshot version's newest build's, which the snapshot version's
+// document names; ok is false for a snapshot version whose document names no POM.
+func (a remoteAdapter) pomPath(ctx context.Context, u discover.Upstream, name, v string) (string, bool, error) {
 	g, art, _ := strings.Cut(name, ":")
 	f := layout.File{Coordinates: layout.Coordinates{GroupID: g, ArtifactID: art, Version: v}, Extension: "pom"}
 	if version.IsSnapshot(v) {
 		up, found, err := a.upstreamDocument(ctx, u, path.Join(f.Folder(), layout.MetadataName))
 		if err != nil || !found {
-			return formats.Probe{}, false, err
+			return "", false, err
 		}
 		b, ok := up.SnapshotBuild("", "pom")
 		if !ok {
-			return formats.Probe{}, false, nil
+			return "", false, nil
 		}
 		f.Build = b
 	}
-	return formats.Probe{Name: name, Version: v, Files: []formats.Path{{Path: f.Path()}}}, true, nil
+	return f.Path(), true, nil
 }

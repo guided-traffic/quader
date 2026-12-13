@@ -64,6 +64,7 @@ func properNames() map[string]string {
 		"opentofu-registry": "OpenTofu Registry", "huggingface": "Hugging Face", "ollama": "Ollama",
 		"huggingface-gguf": "Hugging Face GGUF", "pypi": "PyPI",
 		"prometheus-community": "Prometheus Community", "jetstack": "Jetstack (cert-manager)", "argo": "Argo", "grafana": "Grafana",
+		"maven-central": "Maven Central", "google": "Google Maven", "gradle-plugins": "Gradle Plugin Portal",
 	}
 }
 

@@ -124,5 +124,9 @@ export function upstreamTestHintText(code: UpstreamTestHintCode): string {
       return $localize`:@@upstream.test.hint.go-proxy-expected:The address answered with a web page, not as a module proxy. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/.`;
     case 'go_proxy_private':
       return $localize`:@@upstream.test.hint.go-proxy-private:The address is a module proxy that does not hold golang.org/x/mod, which is expected of a proxy of private modules.`;
+    case 'maven_repository_expected':
+      return $localize`:@@upstream.test.hint.maven-repository-expected:The address answered with a web page, not as a Maven repository. A Maven repository's URL is the folder its group folders start in, such as https://repo.maven.apache.org/maven2/.`;
+    case 'maven_probe_absent':
+      return $localize`:@@upstream.test.hint.maven-probe-absent:The address does not hold Maven's own artifact. Either it is not the folder a Maven repository's group folders start in, or the repository holds only its own artifacts and none of Maven Central's.`;
   }
 }

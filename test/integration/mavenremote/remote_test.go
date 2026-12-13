@@ -44,12 +44,14 @@ func corpus(s *mavenstub.Server) {
 
 // Integration, area mavenremote: one installation, two remotes over the stub, one whose documents are fresh for 600 s and one for 1 s
 // (R-MVN-014). The stub's counts show a file and its `.sha1` asked once, a document revalidated with 304 once its period ends, an absence
-// asked once per negative period; the rows show the versions, files and builds a fill gave rows; one wait of 1.1 s.
+// asked once per negative period; the rows show the versions, files and builds a fill gave rows; one wait of 1.1 s. R-MVN-015's cases
+// run in the same installation (catalogue_test.go).
 func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	e := newEnv(t)
 	corpus(e.stub)
 	e.repo("maven-remote", 600)
 	e.repo("maven-fresh", 1)
+	deployer := catalogueRepos(e)
 	e.start()
 
 	pom, jar := mavenstub.Path(group, "lib", "1.0", "1.0", "pom"), mavenstub.Path(group, "lib", "1.0", "1.0", "jar")
@@ -147,6 +149,8 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 			t.Errorf("%d rows of build 3, want one", n)
 		}
 	})
+
+	catalogueCases(t, e, deployer)
 
 	// Last: the purge empties every Maven remote of the installation.
 	t.Run("a restore's purge empties the cache and the rows, and the next fetch asks again", func(t *testing.T) { purgeAndRefetch(t, e, jar) })

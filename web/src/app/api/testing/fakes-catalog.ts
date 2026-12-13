@@ -651,6 +651,28 @@ export const GO_PRESETS: readonly UpstreamPreset[] = [
   },
 ];
 
+/** Maven's three upstreams, each with the hosts it redirects to (formats/maven.md R-MVN-015). */
+export const MAVEN_PRESETS: readonly UpstreamPreset[] = [
+  { id: 'maven-central', displayName: 'Maven Central', url: 'https://repo.maven.apache.org/maven2/', extraHosts: [], default: true },
+  {
+    id: 'google',
+    displayName: 'Google Maven',
+    url: 'https://maven.google.com/',
+    extraHosts: [{ pattern: 'dl.google.com', sendCredentials: false }],
+    default: false,
+  },
+  {
+    id: 'gradle-plugins',
+    displayName: 'Gradle Plugin Portal',
+    url: 'https://plugins.gradle.org/m2/',
+    extraHosts: [
+      { pattern: 'plugins-artifacts.gradle.org', sendCredentials: false },
+      { pattern: 'repo.maven.apache.org', sendCredentials: false },
+    ],
+    default: false,
+  },
+];
+
 /** Helm as the catalog lists it: the three classes, Helm and its push plugin, the mirror and the provenance file (R-HELM-001, R-HELM-020). */
 export const HELM_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,

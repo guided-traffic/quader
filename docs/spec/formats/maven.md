@@ -2,7 +2,7 @@
 
 Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1), the product Java of the end-of-life data
 (MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
-the class remote without its presets and mirror (MVN-4); the class virtual is not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+the class remote with its presets and mirror (MVN-4, MVN-5); the class virtual is not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -75,8 +75,9 @@ Status: **Partly built**: the format is registered with the classes local (MVN-2
 and remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)), the remote's rows of the descriptor (`probePath`, the TTLs,
 `checksumAlwaysVerified`, `checksumRequireUnsupported`, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`,
 `NotifyAreas`), its data port ([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer`, `ScreenPublisher` and on
-the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_Conformance`. Not built: the class virtual and `priorityMembers`
-(MVN-6), `upstreamPresets` (MVN-5), `clients` (MVN-10) and the other interfaces of the list below (MVN-5 to MVN-8).
+the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_Conformance`. MVN-5 added `upstreamPresets`
+([presets.go](../../../internal/formats/maven/presets.go)) and on the remote adapter `MirrorLister` and `ProbeHinter`. Not built: the
+class virtual and `priorityMembers` (MVN-6), `clients` (MVN-10) and the other interfaces of the list below (MVN-6 to MVN-8).
 
 The format `maven` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]) after `go` (F6), with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -87,7 +88,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `classes` | `["local","remote","virtual"]` | FULL.md F7 |
 | `protocolBasePath` | `/api/maven/{project}/{key}/` | the URL a POM, a `settings.xml` and a Gradle build take (Q-MVN-1) |
 | layouts | `maven`, the one built-in layout (R-REPO-006) | Maven 2 only; another answers `422 unsupported_layout` (Q-MVN-1) |
-| `upstreamPresets` | `maven-central` (the default), `google`, `gradle-plugins` | R-MVN-015, Q-MVN-15 |
+| `upstreamPresets` | `maven-central` (the default), `google` with a probe of its own, `gradle-plugins` | R-MVN-015, Q-MVN-15, Q-MVN-33 |
 | `probePath` | `org/apache/maven/apache-maven/maven-metadata.xml` | R-MVN-015 |
 | `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `600`, `300` | Q-MVN-15 |
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on `groupId:artifactId` (Q-MVN-2) |
@@ -109,8 +110,8 @@ descriptor; `GET /api/v1/formats` returns it:
 | `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote's document replaced |
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `VulnerabilityAdapter`,
-  `VersionLiner`, `DependencyRanges` and `Exposure`; on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister`, `ProbeHinter` and
-  `NameServer`. It implements no `Yanker` and no `Deprecator` (Maven has neither; a relocation is H-3426) and no `VersionCopier`
+  `VersionLiner`, `DependencyRanges` and `Exposure`; on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister` and `ProbeHinter`;
+  no `NameServer`, as an artifact's document is its package document (R-REPO-048). It implements no `Yanker` and no `Deprecator` (Maven has neither; a relocation is H-3426) and no `VersionCopier`
   (Q-MVN-14).
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/maven`, `internal/formatdata/maven` and
   the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The one platform change F7 needs names no
@@ -489,24 +490,51 @@ flowchart LR
 ### R-MVN-015 · The remote's presets, probe, catalogue and mirror
 Priority: **P1** · Covers: PKG-MAVEN-017
 
-Status: **Partly built** (MVN-4): `probePath`, the probe, the catalogue's lookup and the download ahead of a version's POM
-([catalogue.go](../../../internal/formats/maven/catalogue.go)); kit checks 22 and 28, unit `TestR_REPO_065_WhatAProbeOfMavenIs`. Not
-built (MVN-5): the presets, the probe's hint, the name server, the mirror pass and the packaging's files of a version's plan.
+Status: **Built** (MVN-4, MVN-5): `probePath`, the probe and the catalogue's lookup ([catalogue.go](../../../internal/formats/maven/catalogue.go);
+kit check 22, unit `TestR_REPO_065_WhatAProbeOfMavenIs`) (MVN-4); the presets and their repositories in the project `upstream`
+([presets.go](../../../internal/formats/maven/presets.go), `TestR_REPO_066_…`), a preset's own probe
+(`catalog.UpstreamPreset.ProbePath`, `TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules`), the hint
+([probe_hint.go](../../../internal/formats/maven/probe_hint.go), unit `TestR_MVN_015_TheHintTellsAWebSiteFromAMavenRepository`), a version's
+files and the mirror ([mirror.go](../../../internal/formats/maven/mirror.go), unit `TestR_MVN_015_AVersionsDownloadIsItsPOMAndTheFilesThePOMNames`,
+`TestR_MVN_015_AMirrorPassReadsTheVersionsTheEngineKeeps`, kit check 28) and the integration cases of
+[catalogue_test.go](../../../test/integration/mavenremote/catalogue_test.go) (MVN-5). The shadowing check needed no code of its own: an
+artifact's `maven-metadata.xml` is the format's package document (R-MVN-001), so the format implements no `NameServer`; its case writes
+the virtual repository as a row until the class virtual joins (MVN-6).
 
-| Preset | Upstream URL | Note |
-|---|---|---|
-| `maven-central` (the default) | `https://repo.maven.apache.org/maven2/` | Maven Central |
-| `google` | `https://maven.google.com/` | Android and Google libraries |
-| `gradle-plugins` | `https://plugins.gradle.org/m2/` | Gradle's plugin portal, plugin marker POMs included |
+| Preset | Display name | Upstream URL | `extraHosts`, no credential | Probe |
+|---|---|---|---|---|
+| `maven-central` (the default) | Maven Central | `https://repo.maven.apache.org/maven2/` | none | `probePath` |
+| `google` | Google Maven | `https://maven.google.com/` | `dl.google.com` | `com/android/tools/build/gradle/maven-metadata.xml` |
+| `gradle-plugins` | Gradle Plugin Portal | `https://plugins.gradle.org/m2/` | `plugins-artifacts.gradle.org`, `repo.maven.apache.org` | `probePath` |
 
-- The creation flow offers the three as one-click choices, the URL field holding Maven Central's; **Test connection** reads `probePath`
-  (`org/apache/maven/apache-maven/maven-metadata.xml`) before saving (R-REPO-065).
-- **The probe** (R-REPO-065) is a `HEAD` of a version's file (`maven.file.get`): it names its version, whose download ahead stores the
-  version's POM (a snapshot version's newest build's); a `GET`, a checksum file and a document hand over none, as a list is no probe of
-  Go's. The packaging's other files join the plan with MVN-5.
-- The catalogue's `Lookup` reads an artifact's document for its versions, newest first. It offers no `Search`, whose hint is `noSearch`
-  ([remote-curation.md](../remote-curation.md) Q-CUR-166): the layout has no search and lists no folders. A mirror pass of named packages fetches each version's POM and the files its document and the POM's
-  packaging name (R-REPO-048).
+- **The presets** (R-REPO-062, Q-MVN-15, [Q-MVN-33](#q-mvn-33--googles-preset-asks-a-probe-of-its-own-the-hosts-a-preset-redirects-to-are-its-extra-hosts)):
+  each a switched-off repository of the project `upstream` (R-REPO-066), offered as one-click choices by the creation flow, the URL field
+  holding Maven Central's. A host a preset's upstream redirects to is its extra host [V-live]: Google's repository redirects every path to
+  `dl.google.com`; Gradle's portal a plugin's file to `plugins-artifacts.gradle.org` and every other path to Maven Central.
+- **Test connection** asks `probePath` (`org/apache/maven/apache-maven/maven-metadata.xml`), which every repository that mirrors Maven
+  Central holds; the URL of `google`, which holds none of Central's, asks the preset's own. The format's hint (`ProbeHinter`), each
+  sentence after the address asked:
+
+  | The answer | Code | Sentence |
+  |---|---|---|
+  | a web page with `2xx` | `maven_repository_expected` | "answered with a web page. A Maven repository's URL is the folder its group folders start in, such as https://repo.maven.apache.org/maven2/." |
+  | `404` or `410` | `maven_probe_absent` | "is not there. Either the URL is not the folder a Maven repository's group folders start in, or the repository holds only its own artifacts and none of Maven Central's." |
+  | a document, a refusal, a `5xx` | none | a refusal and a server's failure say nothing of the address |
+
+  A `404` cannot tell a web site: Maven Central answers an absence with a page too [V-live].
+- **The probe** (R-REPO-065) is a `HEAD` of a version's file (`maven.file.get`); a `GET`, a checksum file and a document hand over none.
+  **A version's download**, ahead of a client or in a mirror pass, stores what a build fetches of it
+  ([Q-MVN-34](#q-mvn-34--a-versions-download-is-its-pom-its-packagings-main-file-and-gradles-module)): the POM (a snapshot version's
+  newest build's), then the main file its `<packaging>` names (none for `pom`, `.war` for `war`, a `.jar` for `jar`, `maven-plugin`,
+  `bundle` and the other handlers that write one, the packaging's own name as the extension for any other, as Maven's default handler),
+  and the `.module` where the POM carries Gradle's `published-with-gradle-metadata` marker. A POM that is not there or does not read
+  is stored alone. Sources, javadoc and signatures are fetched when a client asks for them.
+- **The catalogue**'s `Lookup` reads an artifact's document for its versions, newest first. It offers no `Search`, whose hint is
+  `noSearch` ([remote-curation.md](../remote-curation.md) Q-CUR-166): the layout has no search and lists no folders.
+- **The mirror** (R-REPO-051, `MirrorLister`): `names` alone, the `groupId:artifactId` the include patterns name literally. A pass's plan
+  of an artifact reads its document and reads the POM only of the versions the engine keeps (the kind `maven.versionPolicy` takes, the
+  delivery rules, the version bounds), newest first, each planned as its download above.
+- **The shadowing check** (R-REPO-048) reads an artifact's `maven-metadata.xml` through the remote, its package document.
 
 ## The virtual class
 
@@ -693,7 +721,7 @@ documents of two snapshot builds, a release and a plugin (0.7 to 0.8 s, 10 files
 the whole test 4.8 to 5.1 s over two runs. MVN-4 adds [measured 2026-12-13]: kit checks 4, 22, 23, 24 and 28 over a remote fixture of one
 artifact with two versions (the fixture 0.05 s with the local's); five unit tests of the remote and one of the document's reader (each
 under 0.01 s); the stub's own test (0.01 s); and `mavenremote`, one test on one installation over the counting stub with five cases and the
-purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). The other tiers are not
+purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. The other tiers are not
 (each package its own; MVN-11 the e2e set).
 
 | Tier | What | Data | Run time [I] |
@@ -701,7 +729,7 @@ purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 
 | Unit | the layout's parse, the version order with Maven's reference vectors, ranges, the POM reader with parents and properties, the metadata writer's golden files, `plugin.xml`, the class-file version | strings and XML of bytes; one JAR of about 600 bytes built in code | about 3 s |
 | Kit (`formattest`) | checks 4, 5, 8, 10, 11, 12, 18, 19, 21 to 26 and 28 over a local, a remote and a virtual fixture; the sidecar cases of check 26 | a POM, a JAR and an `.asc` of a few hundred bytes | about 0.5 s |
 | Integration `mavenlocal` | deploy rules, a snapshot's builds and its document, checksum files, the base-version read, removal, `/files/` | about 20 files of bytes | about 3 s |
-| Integration `mavenremote` | the counting stub `test/mavenstub`: a file fetched once, a document revalidated, the negative cache, the `.sha1` check, a snapshot upstream, a restore's purge | the stub's 4 artifacts of bytes | about 4 s |
+| Integration `mavenremote` | the counting stub `test/mavenstub`: a file fetched once, a document revalidated, the negative cache, the `.sha1` check, a snapshot upstream, a restore's purge, a mirror pass, the shadowing check | the stub's 4 artifacts of bytes | about 5 s |
 | Integration `mavenvirtual` | the merge, the snapshot document of one member, the deploy target | a local and the stub | about 2 s |
 | e2e, set `maven` (`e2e (maven)`) | four cases, one per client difference: Maven's deploy and strict-checksum resolve through a virtual; a snapshot deployed twice and resolved; a release redeployed with other bytes and what Maven prints; Gradle's publish with `.module` and a `1.+` resolve | the stub's artifacts and the test's JARs of about 600 bytes | the step about 2 minutes; the leg about 8 minutes in CI |
 
@@ -715,7 +743,8 @@ Made by the packages that build F7 (the plan's checklist): the product Java of R
 row, R-REPO-006's layout and R-SIG-002's row, marked not built (MVN-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts
 every format, and the kit's registry test asks for the signature row once the format is registered); R-MAL-016's row, R-STOR-010's
 list of formats that opt in and R-SIG-002's row marked built (MVN-3);
-R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require` (made by MVN-4); R-REPO-062's presets and R-REPO-066's preset repositories (MVN-5); R-STOR-038's row and
+R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require` (made by MVN-4); R-REPO-062's presets with a
+preset's own probe, R-REPO-065's row and R-REPO-066's preset repositories (made by MVN-5); R-STOR-038's row and
 R-VULN-056's format list (MVN-7); R-EP-018's row (MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
 [storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
 needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
@@ -725,7 +754,7 @@ needs its own checksums trusted (Q-MVN-13); both are answered here and change no
 | Catalog ID | Priority | Note |
 |---|---|---|
 | PKG-MAVEN-008, PKG-MAVEN-009 | P2 | A deploy dialog that parses coordinates and a generated POM: the screen's upload of F7 takes a POM and its files; a JAR alone is deployed with `mvn deploy:deploy-file`. |
-| PKG-MAVEN-019, PKG-MAVEN-020 | P2 | Fetching a JAR or its sources ahead, and browsing an upstream's folders: a mirror pass (R-MVN-015) fetches named packages ahead. |
+| PKG-MAVEN-019, PKG-MAVEN-020 | P2 | Fetching a JAR when its POM is read, sources ahead, and browsing an upstream's folders: a probe's download and a mirror pass store a version's POM and main file (R-MVN-015). |
 | PKG-MAVEN-021 | P2 | An upstream that needs cookies and credentials on another host (H-3419). |
 | PKG-MAVEN-026 | P2 | Signing JARs on download: it would change bytes whose checksums and `.asc` a client checks. |
 | PKG-MAVEN-030 | P2 | A personalised settings file: the setup already fills the caller's URL and user. |
@@ -1206,6 +1235,43 @@ file a remote reads of every upstream file is its `.sha1` (Q-MVN-15), so it anno
 **Choice:** (a). The SHA-1 check of R-MVN-014 runs whatever the policy says (`checksumAlwaysVerified`). **Applied in the spec:** R-MVN-001,
 R-MVN-014; repositories-and-proxy.md R-REPO-041.
 
+### Q-MVN-33 · Google's preset asks a probe of its own; the hosts a preset redirects to are its extra hosts
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: the connection test asks `probePath`, Maven's own artifact document, which every repository that mirrors Maven Central holds.
+Google's repository holds none of Central's artifacts and answers it `404` [V-live], so the one-click preset would fail its own test. Google's
+repository answers every path with a redirect to `dl.google.com`, Gradle's portal a plugin's file with one to `plugins-artifacts.gradle.org`
+and every other path with one to Maven Central [V-live]; a remote follows a redirect only to its origin and its extra hosts (R-REPO-024).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A preset may name its own probe (`UpstreamPreset.ProbePath`), asked where the URL is the preset's: Google's asks the Android Gradle plugin's document; each preset carries the hosts it redirects to, without the credential (chosen) | Each preset passes its test; the documented URLs stay (`maven.google.com`, Gradle's `/m2/`); one field of the catalog, every format may use it | A platform addition for one preset |
+| (b) One `probePath` both hold (an artifact Google mirrors from Central) | No platform change | Tied to what Google happens to mirror; a reader cannot tell why that artifact |
+| (c) The format's probe for every URL | Nothing to add | Google's preset shows `upstream_error` on its first test |
+
+**Choice:** (a). `dl.google.com` as the URL instead would save the redirect but is not the address Google documents. **Applied in the
+spec:** R-MVN-015; repositories-and-proxy.md R-REPO-062; the platform's part is
+[ADR-472](../../decisions.md#adr-472--a-well-known-upstream-can-name-the-file-its-connection-test-asks-for).
+
+### Q-MVN-34 · A version's download is its POM, its packaging's main file and Gradle's module
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: a probe's download ahead and a mirror pass store a version (R-REPO-065, R-REPO-051). MVN-4 stored the POM alone. A version's
+file names follow from its POM's `<packaging>`, which only the POM tells; Gradle reads a `.module` only where the POM carries its marker.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The POM, then the main file its packaging names and the `.module` where the POM carries Gradle's marker (chosen) | What Maven and Gradle fetch to build against the version; one POM read per version, which the download stores anyway | A mirror reads one POM per version it keeps before it plans the rest |
+| (b) The POM and a `.jar` for every version | No POM read | A `404` counted for every `pom`, `war` and `aar` version |
+| (c) The POM, the main file, sources and javadoc | An IDE finds them stored | Twice the bytes for what no build fetches; `404`s where a publisher has none |
+
+**Choice:** (a). The packaging maps as Maven's artifact handlers do; one no handler names is its own extension, as Maven's default handler.
+**Applied in the spec:** R-MVN-015.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1338,8 +1404,9 @@ paths. What makes it real: an artifact ID that is a version ending in `-SNAPSHOT
 
 Component: the remote's check (R-MVN-014). Subject: an upstream that serves other bytes, with a matching `.sha1`, for a release a remote
 holds. Live since MVN-4: the `.sha1` is read only before a file is fetched, so the stored file is served and no
-`proxy.upstream_digest_changed` is recorded; a release never changes on Maven Central, which refuses a redeploy. What makes it real: an
-upstream that lets a release be redeployed.
+`proxy.upstream_digest_changed` is recorded; a release never changes on Maven Central, which refuses a redeploy. A mirror pass does not see
+it either (MVN-5): the engine counts a stored file of a plan as present without asking the format's check, and seeing it would cost a
+`.sha1` request per stored file on every pass. What makes it real: an upstream that lets a release be redeployed.
 
 ### H-3455 · A remote's snapshot document names builds the caller may not read
 

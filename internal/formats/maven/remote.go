@@ -14,7 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/maven/metadata"
 	"github.com/guided-traffic/quader/internal/formats/maven/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
-	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/sidecar"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
@@ -42,10 +41,12 @@ const MaxDocumentBytes = 4 << 20
 // repository that mirrors Central holds.
 const probePath = "org/apache/maven/apache-maven/maven-metadata.xml"
 
-// remoteFacts are the descriptor rows of the class remote (R-MVN-001, R-MVN-014). The presets are R-MVN-015's.
+// remoteFacts are the descriptor rows of the class remote (R-MVN-001, R-MVN-014, R-MVN-015).
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// The presets (Q-MVN-15, presets.go) and their repositories in the project upstream (R-REPO-066).
+	d.UpstreamPresets = upstreamPresets()
 	d.ProbePath = probePath
 	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
 	// A fetched file is checked against the SHA-1 its upstream's .sha1 announces whatever checksumPolicy says (Q-MVN-15); that SHA-1 is
@@ -202,11 +203,6 @@ func checksumOf(alg sidecar.Algorithm, body []byte) []byte {
 		}
 	}
 	return nil
-}
-
-// ProbeContent implements [formats.RemoteAdapter]: the probe names the version's POM, which is the version (Q-MVN-24, R-REPO-065).
-func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p formats.Probe) ([]discover.Item, error) {
-	return formats.ProbeFiles(p), nil
 }
 
 // leadPOM is the path of the POM of a file's build: the version's POM for a release, the build's for a snapshot build.

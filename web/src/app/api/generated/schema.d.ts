@@ -19883,10 +19883,13 @@ export interface components {
              *     `go_proxy_expected`: `golang.org/x/mod/@v/list` below the address answered a web page; a module proxy's URL is what
              *     `GOPROXY` takes. `go_proxy_private`: it answered `404` or `410` in `text/plain`, a module proxy without that public module,
              *     as a proxy of private modules is (formats/go.md R-GO-013).
+             *     `maven_repository_expected`: the probe's `maven-metadata.xml` below the address answered a web page with success; a Maven
+             *     repository's URL is the folder its group folders start in. `maven_probe_absent`: it answered `404` or `410`: the address is
+             *     not that folder, or the repository holds none of Maven Central's artifacts (formats/maven.md R-MVN-015).
              */
             hint: {
                 /** @enum {string} */
-                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected" | "pypi_simple_index_expected" | "helm_index_expected" | "helm_index_unreadable" | "go_proxy_expected" | "go_proxy_private";
+                code: "ansible_api_root_expected" | "nuget_service_index_expected" | "nuget_service_index_incomplete" | "npm_registry_expected" | "oci_registry_expected" | "pypi_simple_index_expected" | "helm_index_expected" | "helm_index_unreadable" | "go_proxy_expected" | "go_proxy_private" | "maven_repository_expected" | "maven_probe_absent";
                 message: string;
             } | null;
             error: {

@@ -38,21 +38,30 @@ func (s settings) takes(v string) bool {
 	return true
 }
 
-// settingsOf reads the maven member of a repository document, with the defaults for what it leaves out. The member was validated
-// against the schema when it was written, so a member that does not parse is read as the defaults.
+// settingsOf reads the maven member of a repository document, with the defaults for what it leaves out.
 func settingsOf(config json.RawMessage) settings {
-	s := settings{VersionPolicy: PolicyBoth}
 	var doc struct {
-		Maven struct {
-			VersionPolicy string `json:"versionPolicy"`
-		} `json:"maven"`
+		Maven json.RawMessage `json:"maven"`
 	}
 	if len(config) == 0 || json.Unmarshal(config, &doc) != nil {
+		return memberSettings(nil)
+	}
+	return memberSettings(doc.Maven)
+}
+
+// memberSettings reads the maven member itself, as a mirror pass is handed it (discover.Upstream.Settings). The member was validated
+// against the schema when it was written, so a member that does not parse is read as the defaults.
+func memberSettings(member json.RawMessage) settings {
+	s := settings{VersionPolicy: PolicyBoth}
+	var m struct {
+		VersionPolicy string `json:"versionPolicy"`
+	}
+	if len(member) == 0 || json.Unmarshal(member, &m) != nil {
 		return s
 	}
-	switch doc.Maven.VersionPolicy {
+	switch m.VersionPolicy {
 	case PolicyReleases, PolicySnapshots:
-		s.VersionPolicy = doc.Maven.VersionPolicy
+		s.VersionPolicy = m.VersionPolicy
 	}
 	return s
 }

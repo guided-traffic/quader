@@ -6913,6 +6913,29 @@ refuse modules the public log does not hold, the strict mode the policy exists f
 **Spec:** [spec/formats/go.md](spec/formats/go.md) R-GO-012, Q-GO-32; [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-041.
 
+### ADR-472 · A well-known upstream can name the file its connection test asks for
+
+**Status:** Decided by the development agent on 2026-12-13, building package MVN-5
+([Q-MVN-33](spec/formats/maven.md#q-mvn-33--googles-preset-asks-a-probe-of-its-own-the-hosts-a-preset-redirects-to-are-its-extra-hosts)). An
+addition to the frozen contract: `ContractVersion` stays 24.
+
+**Context.** The connection test of a remote asks the format's `probePath` (R-REPO-065). Maven's is Maven's own artifact document, which
+every repository that mirrors Maven Central holds. Google's Maven repository holds none of Central's artifacts and answers it `404`, so its
+one-click preset (R-REPO-062) would fail its own test.
+
+**Decision.** `catalog.UpstreamPreset` gains the field `ProbePath`, and `catalog.Facts.ProbePathFor` returns it for a URL that is the
+preset's, else the format's `probePath`; the prober (`internal/proxy/upstream/probe.go`) asks that path. Google's preset asks the Android
+Gradle plugin's document. The zero value is the earlier behaviour, and the surface file is regenerated with `-update-contract`.
+
+**Consequences.** Each preset passes its own test while keeping the URL its upstream documents. A preset's probe is chosen by the URL, so
+a remote whose URL was edited away from the preset's asks the format's probe again.
+
+**Alternatives considered.** One `probePath` both hold, an artifact Google mirrors from Central: no platform change, but tied to what
+Google happens to mirror. The format's probe for every URL: Google's preset would show `upstream_error` on its first test.
+
+**Spec:** [spec/formats/maven.md](spec/formats/maven.md) R-MVN-015, Q-MVN-33;
+[spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-062, R-REPO-065.
+
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
 **Status:** Decided by the development agent — it stands until the owner objects
@@ -14720,10 +14743,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-32 questions on [spec/formats/maven.md](spec/formats/maven.md).
+34 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 32 questions</summary>
+<summary>Q-MVN: 34 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14759,6 +14782,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-30](spec/formats/maven.md#q-mvn-30--a-snapshot-versions-folder-is-read-as-the-snapshots-level-first) | A snapshot version's folder is read as the snapshot's level first | Decided by the development agent on 2026-12-13 while building MVN-3 | (a) The snapshot's level; the artifact's only when the snapshot version lists nothing the caller may read | — |
 | [Q-MVN-31](spec/formats/maven.md#q-mvn-31--a-remote-renders-an-artifacts-document-from-the-upstreams-a-base-version-name-is-its-builds-file) | A remote renders an artifact's document from the upstream's; a base-version name is its build's file | Decided by the development agent on 2026-12-13 while building MVN-4 | (a) The artifact's and the group's level rendered with Quader's writer from the upstream's versions and plugins and the held ones; a snapshot version's level as written; a base-version name read through the snapshot's document and answered by the build's file | — |
 | [Q-MVN-32](spec/formats/maven.md#q-mvn-32--checksumpolicy-require-is-not-applicable-to-the-format) | `checksumPolicy: require` is not applicable to the format | Decided by the development agent on 2026-12-13 while building MVN-4 | (a) `ChecksumRequireUnsupported`: a remote with `require` answers `422 not_applicable` | — |
+| [Q-MVN-33](spec/formats/maven.md#q-mvn-33--googles-preset-asks-a-probe-of-its-own-the-hosts-a-preset-redirects-to-are-its-extra-hosts) | Google's preset asks a probe of its own; the hosts a preset redirects to are its extra hosts | Decided by the development agent on 2026-12-13 while building MVN-5 | (a) A preset may name its own probe (`UpstreamPreset.ProbePath`), asked where the URL is the preset's: Google's asks the Android Gradle plugin's document; each preset carries the hosts it redirects to, without the credential | [ADR-472](#adr-472--a-well-known-upstream-can-name-the-file-its-connection-test-asks-for) |
+| [Q-MVN-34](spec/formats/maven.md#q-mvn-34--a-versions-download-is-its-pom-its-packagings-main-file-and-gradles-module) | A version's download is its POM, its packaging's main file and Gradle's module | Decided by the development agent on 2026-12-13 while building MVN-5 | (a) The POM, then the main file its packaging names and the `.module` where the POM carries Gradle's marker | — |
 
 </details>
 

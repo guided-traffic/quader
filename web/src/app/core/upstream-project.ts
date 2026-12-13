@@ -149,6 +149,9 @@ const PROPER_NAMES: Readonly<Record<string, string>> = {
   jetstack: 'Jetstack (cert-manager)',
   argo: 'Argo',
   grafana: 'Grafana',
+  'maven-central': 'Maven Central',
+  google: 'Google Maven',
+  'gradle-plugins': 'Gradle Plugin Portal',
 };
 
 /**
