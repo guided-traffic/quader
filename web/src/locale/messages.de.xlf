@@ -76818,7 +76818,7 @@
     <unit id="malware.filter.state">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:35</note>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:217</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:225</note>
       </notes>
       <segment>
         <source>State</source>
@@ -76829,7 +76829,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:42,43</note>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:43</note>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:224</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:232</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -76848,7 +76848,7 @@
     <unit id="malware.filter.released">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:45,46</note>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:225</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:233</note>
       </notes>
       <segment>
         <source>Released</source>
@@ -76858,7 +76858,7 @@
     <unit id="malware.filter.not-released">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:46,48</note>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:225</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:233</note>
       </notes>
       <segment>
         <source>Not released</source>
@@ -76869,7 +76869,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:49,50</note>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:50</note>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:229</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:237</note>
         <note category="location">src/app/features/vulnerabilities/signature-findings.ts:82,83</note>
         <note category="location">src/app/features/vulnerabilities/signature-findings.ts:83</note>
         <note category="location">src/app/features/vulnerabilities/signature-findings.ts:234</note>
@@ -76924,9 +76924,18 @@
         <target>gefunden</target>
       </segment>
     </unit>
+    <unit id="malware.decided-by-model-check">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:117,118</note>
+      </notes>
+      <segment>
+        <source>decided by Quader&apos;s model check</source>
+        <target>entschieden von Quaders Modellprüfung</target>
+      </segment>
+    </unit>
     <unit id="malware.database-of">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:117</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:120</note>
       </notes>
       <segment>
         <source>ClamAV database of</source>
@@ -76935,7 +76944,7 @@
     </unit>
     <unit id="malware.state.released">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:127,129</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:130,132</note>
       </notes>
       <segment>
         <source>Released</source>
@@ -76944,7 +76953,7 @@
     </unit>
     <unit id="malware.released-by">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:130</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:133</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:112</note>
         <note category="location">src/app/shared/malware/malware-status.ts:30,31</note>
         <note category="location">src/app/shared/signatures/block-dialog.ts:102,103</note>
@@ -76956,7 +76965,7 @@
     </unit>
     <unit id="malware.tripped-in">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:154</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:158</note>
         <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:45</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:382</note>
         <note category="location">src/app/shared/malware/malware-status.ts:82</note>
@@ -76968,7 +76977,7 @@
     </unit>
     <unit id="malware.release.reason-label">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:160</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:164</note>
       </notes>
       <segment>
         <source>Reason of the release:</source>
@@ -76977,7 +76986,7 @@
     </unit>
     <unit id="malware.items.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:164,165</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:168,169</note>
       </notes>
       <segment>
         <source>Files that hold these bytes</source>
@@ -76986,7 +76995,7 @@
     </unit>
     <unit id="malware.items.more">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:176,177</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:180,181</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {More files hold these bytes than the list shows: <ph id="0" equiv="INTERPOLATION"/> in 1 repository.} other {More files hold these bytes than the list shows: <ph id="1" equiv="INTERPOLATION"/> in <ph id="2" equiv="INTERPOLATION_1"/> repositories.}}</source>
@@ -76995,7 +77004,7 @@
     </unit>
     <unit id="malware.items.digest">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:179</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:183</note>
       </notes>
       <segment>
         <source>SHA-256</source>
@@ -77004,7 +77013,7 @@
     </unit>
     <unit id="malware.search">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:234</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:242</note>
       </notes>
       <segment>
         <source>Search by path or signature</source>
@@ -77013,7 +77022,7 @@
     </unit>
     <unit id="malware.list.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:235</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:243</note>
       </notes>
       <segment>
         <source>Malware finds</source>
@@ -77022,7 +77031,7 @@
     </unit>
     <unit id="malware.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:236</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:244</note>
       </notes>
       <segment>
         <source>No find matches the filters.</source>
@@ -77031,7 +77040,7 @@
     </unit>
     <unit id="malware.list.empty">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:240</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:248</note>
       </notes>
       <segment>
         <source>No malware found.</source>
@@ -77040,7 +77049,7 @@
     </unit>
     <unit id="malware.list.empty-dated">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:242</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:250</note>
       </notes>
       <segment>
         <source>No malware found. The signature database in use is ClamAV&apos;s of <ph id="0" equiv="date" disp="date"/>.</source>
@@ -77049,7 +77058,7 @@
     </unit>
     <unit id="malware.col.file">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:248</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:256</note>
       </notes>
       <segment>
         <source>File</source>
@@ -77058,7 +77067,7 @@
     </unit>
     <unit id="malware.col.verdict">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:254</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:262</note>
       </notes>
       <segment>
         <source>Verdict</source>
@@ -77067,7 +77076,7 @@
     </unit>
     <unit id="malware.col.actions">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:255</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:263</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:210</note>
         <note category="location">src/app/features/vulnerabilities/signature-releases.ts:188</note>
       </notes>
@@ -77078,7 +77087,7 @@
     </unit>
     <unit id="malware.row.open">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:304</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:312</note>
       </notes>
       <segment>
         <source>Every file of <ph id="0" equiv="file" disp="findName(f)"/></source>
@@ -77087,8 +77096,8 @@
     </unit>
     <unit id="malware.withdraw">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:329</note>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:394</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:349</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:414</note>
       </notes>
       <segment>
         <source>Withdraw release</source>
@@ -77097,7 +77106,7 @@
     </unit>
     <unit id="malware.release">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:329</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:349</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -77106,7 +77115,7 @@
     </unit>
     <unit id="malware.released">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:385</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:405</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="file" disp="findName(f)"/> is released in every repository that holds it.</source>
@@ -77115,7 +77124,7 @@
     </unit>
     <unit id="malware.withdraw.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:391</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:411</note>
       </notes>
       <segment>
         <source>Withdraw the release of <ph id="0" equiv="file" disp="findName(f)"/>?</source>
@@ -77124,7 +77133,7 @@
     </unit>
     <unit id="malware.withdraw.text">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:392</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:412</note>
       </notes>
       <segment>
         <source>Every repository that holds these bytes refuses them again from the next download.</source>
@@ -77133,7 +77142,7 @@
     </unit>
     <unit id="malware.withdrawn">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:399</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.ts:419</note>
       </notes>
       <segment>
         <source>The release of <ph id="0" equiv="file" disp="findName(f)"/> is withdrawn.</source>

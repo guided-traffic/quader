@@ -21050,9 +21050,9 @@ paths:
       tags: [malware]
       summary: The verdict of one blob
       description: |
-        The verdict of a blob and the release that passes it, if any: the status check of a download (R-MAL-022). The caller needs
-        `read` on a repository that holds an item over the blob; a blob no such repository holds answers `404`, whatever its
-        verdict. A blob held by a repository the caller reads whose scanning has not reached it answers `pending`.
+        The verdict of a blob, who made it (`scanner`, `modelCheck`) and the release that passes it, if any: the status check of a
+        download (R-MAL-022). The caller needs `read` on a repository that holds an item over the blob; a blob no such repository
+        holds answers `404`, whatever its verdict. A blob held by a repository the caller reads whose scanning has not reached it answers `pending`.
       x-quader-permission:
         public: true
       responses:
@@ -44925,7 +44925,7 @@ components:
     MalwareBlob:
       type: object
       additionalProperties: false
-      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, scannedAt, firstFoundAt, checking, release]
+      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, scannedAt, firstFoundAt, checking, release, scanner, modelCheck]
       properties:
         sha256:
           type: string
@@ -44964,6 +44964,16 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MalwareRelease"
             - type: "null"
+        scanner:
+          type: [string, "null"]
+          description: |
+            As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
+            where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
+        modelCheck:
+          description: As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareModelCheck"
+            - type: "null"
     MalwareFindItem:
       type: object
       additionalProperties: false
@@ -44983,7 +44993,7 @@ components:
     MalwareFind:
       type: object
       additionalProperties: false
-      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, foundAt, scannedAt, repositoryCount, firstRepository, repositories, itemCount, itemsTruncated, items, release]
+      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, foundAt, scannedAt, repositoryCount, firstRepository, repositories, itemCount, itemsTruncated, items, release, scanner, modelCheck]
       properties:
         sha256:
           type: string
@@ -45042,6 +45052,16 @@ components:
         release:
           oneOf:
             - $ref: "#/components/schemas/MalwareRelease"
+            - type: "null"
+        scanner:
+          type: [string, "null"]
+          description: |
+            As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
+            where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
+        modelCheck:
+          description: As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
     MalwareFindPage:
       type: object

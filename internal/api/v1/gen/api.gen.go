@@ -19381,14 +19381,21 @@ type MalwareBlob struct {
 	FirstFoundAt    *time.Time `json:"firstFoundAt"`
 
 	// Limit As the member `malware`'s (MalwareStatus).
-	Limit      *MalwareLimit   `json:"limit"`
-	LimitValue *int64          `json:"limitValue"`
-	Part       *string         `json:"part"`
-	Reason     *string         `json:"reason"`
-	Release    *MalwareRelease `json:"release"`
-	ScannedAt  *time.Time      `json:"scannedAt"`
-	Sha256     string          `json:"sha256"`
-	Signature  *string         `json:"signature"`
+	Limit      *MalwareLimit `json:"limit"`
+	LimitValue *int64        `json:"limitValue"`
+
+	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran.
+	ModelCheck *MalwareModelCheck `json:"modelCheck"`
+	Part       *string            `json:"part"`
+	Reason     *string            `json:"reason"`
+	Release    *MalwareRelease    `json:"release"`
+	ScannedAt  *time.Time         `json:"scannedAt"`
+
+	// Scanner As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
+	// where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
+	Scanner   *string `json:"scanner"`
+	Sha256    string  `json:"sha256"`
+	Signature *string `json:"signature"`
 
 	// State The state of a blob's verdict (R-MAL-002): `pending` not checked yet (also a blob the scanning has not reached), `clean` no
 	// signature matched, `infected` ClamAV named a signature, `unscannable` nothing could check it (`reason`: `too_large`,
@@ -19564,21 +19571,28 @@ type MalwareFind struct {
 	ItemsTruncated bool `json:"itemsTruncated"`
 
 	// Limit As the member `malware`'s (MalwareStatus).
-	Limit      *MalwareLimit   `json:"limit"`
-	LimitValue *int64          `json:"limitValue"`
-	Part       *string         `json:"part"`
-	Reason     *string         `json:"reason"`
-	Release    *MalwareRelease `json:"release"`
+	Limit      *MalwareLimit `json:"limit"`
+	LimitValue *int64        `json:"limitValue"`
+
+	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran.
+	ModelCheck *MalwareModelCheck `json:"modelCheck"`
+	Part       *string            `json:"part"`
+	Reason     *string            `json:"reason"`
+	Release    *MalwareRelease    `json:"release"`
 
 	// Repositories Those repositories by name, sorted, at most 100; the release dialog names them (R-MAL-025).
 	Repositories []string `json:"repositories"`
 
 	// RepositoryCount The repositories the caller may see that hold the blob.
-	RepositoryCount int              `json:"repositoryCount"`
-	ScannedAt       *time.Time       `json:"scannedAt"`
-	Sha256          string           `json:"sha256"`
-	Signature       *string          `json:"signature"`
-	State           MalwareFindState `json:"state"`
+	RepositoryCount int        `json:"repositoryCount"`
+	ScannedAt       *time.Time `json:"scannedAt"`
+
+	// Scanner As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
+	// where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
+	Scanner   *string          `json:"scanner"`
+	Sha256    string           `json:"sha256"`
+	Signature *string          `json:"signature"`
+	State     MalwareFindState `json:"state"`
 }
 
 // MalwareFindItem defines model for MalwareFindItem.

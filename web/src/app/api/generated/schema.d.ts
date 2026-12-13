@@ -8146,9 +8146,9 @@ export interface paths {
         };
         /**
          * The verdict of one blob
-         * @description The verdict of a blob and the release that passes it, if any: the status check of a download (R-MAL-022). The caller needs
-         *     `read` on a repository that holds an item over the blob; a blob no such repository holds answers `404`, whatever its
-         *     verdict. A blob held by a repository the caller reads whose scanning has not reached it answers `pending`.
+         * @description The verdict of a blob, who made it (`scanner`, `modelCheck`) and the release that passes it, if any: the status check of a
+         *     download (R-MAL-022). The caller needs `read` on a repository that holds an item over the blob; a blob no such repository
+         *     holds answers `404`, whatever its verdict. A blob held by a repository the caller reads whose scanning has not reached it answers `pending`.
          */
         get: operations["getMalwareBlob"];
         put?: never;
@@ -21895,6 +21895,13 @@ export interface components {
             /** @description A scan is due; the verdict stays in force until it is made. */
             checking: boolean;
             release: components["schemas"]["MalwareRelease"] | null;
+            /**
+             * @description As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
+             *     where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
+             */
+            scanner: string | null;
+            /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran. */
+            modelCheck: components["schemas"]["MalwareModelCheck"] | null;
         };
         MalwareFindItem: {
             /** @description `<project>/<key>`. */
@@ -21934,6 +21941,13 @@ export interface components {
             itemsTruncated: boolean;
             items: components["schemas"]["MalwareFindItem"][];
             release: components["schemas"]["MalwareRelease"] | null;
+            /**
+             * @description As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
+             *     where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
+             */
+            scanner: string | null;
+            /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran. */
+            modelCheck: components["schemas"]["MalwareModelCheck"] | null;
         };
         MalwareFindPage: {
             items: components["schemas"]["MalwareFind"][];
