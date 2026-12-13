@@ -604,7 +604,8 @@ flowchart LR
   **The snapshot version's document** is the one member's that resolution picks for that version, whole, so a build's files and
   the document that names them come from one member (Q-MVN-16).
 - **What a caller sees** is what it may read in the member each entry comes from. A remote member the caller may not fill gives only what
-  it stored (R-AUTHZ-008): of an artifact's document the versions whose POM it stored, of a snapshot version's document the builds it
+  it stored (R-AUTHZ-008): of an artifact's document the versions whose POM it stored
+  ([Q-MVN-38](#q-mvn-38--a-remote-members-version-counts-as-stored-by-its-pom-not-by-a-jar-stored-without-it)), of a snapshot version's document the builds it
   stored, of a group's document the plugins whose JAR it stored. A remote member whose upstream fails gives the versions and the builds it
   holds (Q-REPO-500).
 - A merged document carries the checksums of its own bytes. A `PUT` through the virtual goes to its deploy target (R-REPO-021), else
@@ -1458,6 +1459,26 @@ version page's data is one answer (R-MVN-021), and a list opened on a page is bo
 | (c) A paged endpoint of builds | Every build reachable on the page | An endpoint for one format's detail, before a screen asks for it |
 
 **Choice:** (b). **Applied in the spec:** R-MVN-009, R-MVN-021.
+
+### Q-MVN-38 · A remote member's version counts as stored by its POM, not by a JAR stored without it
+
+Status: **Decided by the development agent** on 2026-12-13 while fixing MVN-6 on MVN-7's fill — selected from the options below; it
+stands until the owner objects.
+
+Context: for a caller who may not fill a remote member, the core lists only the versions the member has cached (R-AUTHZ-008), and counts
+a version as cached by a cached artifact the format's fill hook inspects. MVN-7's hook reads the main JAR for its Java (R-MVN-023) beside
+the POM, so a member that had stored only a snapshot build's JAR listed that version to such a caller, whose resolve then fails on the
+POM it may not fetch. Every resolve reads the POM, the version's lead file (Q-MVN-24).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The POM alone: the contract gains `LeadFillInspector` (`LeadsFill`, `RemoteCaps.FillLead`), by which a format whose hook reads more than its lead files names them; Maven names the POM (chosen) | A listed version resolves for the caller; the core keeps one notion of a cached version, which the kit's check 5 holds | One more optional interface of the frozen contract |
+| (b) The POM or the main JAR | No contract change | A listed version whose POM the caller cannot read: Maven fails or builds without the dependencies |
+| (c) A filter of Maven's own merge over its rows | No contract change | Two notions of a cached version; the kit's check 5 holds the core's, and the format's merge would contradict it |
+
+**Choice:** (a). The snapshot version's document still names the builds' files the member stored, a JAR alone included: that document
+lists files, not versions. **Applied in the spec:** R-MVN-016; [architecture.md](../architecture.md) R-ARCH-008; the platform's part is
+[ADR-474](../../decisions.md#adr-474--a-fill-hook-can-name-its-versions-lead-files).
 
 ## What this does not cover
 

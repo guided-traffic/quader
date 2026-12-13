@@ -16,7 +16,10 @@ import (
 // stored and served as fetched, its version without facts. A fetched main JAR is read for its plugin prefix and its Java as a deployed
 // one is (R-MVN-023).
 
-var _ formats.FillInspector = remoteAdapter{}
+var (
+	_ formats.FillInspector     = remoteAdapter{}
+	_ formats.LeadFillInspector = remoteAdapter{}
+)
 
 // fillPOM is the payload of a POM's fill: the facts the version keeps (R-MVN-007).
 type fillPOM struct{ facts []byte }
@@ -28,6 +31,13 @@ type fillJAR struct{ jar *jarFacts }
 func (remoteAdapter) InspectsFill(p formats.Path) bool {
 	_, ok := fillAt(p.Path)
 	return ok
+}
+
+// LeadsFill names the POM the lead file of the two the hook reads (Q-MVN-24): a virtual repository counts a remote member's version as
+// cached by its POM, which every resolve reads, and not by a main JAR stored without it (R-MVN-016).
+func (remoteAdapter) LeadsFill(p formats.Path) bool {
+	lp, err := layout.Parse(p.Path)
+	return err == nil && isPOM(lp)
 }
 
 // fillAt reads a path of the layout that is a version's POM or its main JAR; ok is false for anything else.

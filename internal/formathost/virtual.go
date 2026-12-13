@@ -166,7 +166,8 @@ func (r *resolver) Metadata(ctx context.Context, rq *formats.Request, p formats.
 	if err != nil {
 		return nil, err
 	}
-	m, err := r.e.Metadata(ctx, c, plan, merger{rq: rq, p: p, f: f, a: a, fill: r.caps(f.Descriptor().ID).Fill})
+	caps := r.caps(f.Descriptor().ID)
+	m, err := r.e.Metadata(ctx, c, plan, merger{rq: rq, p: p, f: f, a: a, fill: caps.Fill, lead: caps.FillLead})
 	if err != nil {
 		return nil, err
 	}
@@ -497,8 +498,10 @@ type merger struct {
 	p  formats.Path
 	f  formats.Format
 	a  formats.VirtualAdapter
-	// fill is the format's fill hook, nil for a format without one.
+	// fill is the format's fill hook, nil for a format without one; lead names the hooked artifacts that are lead files, nil for a hook
+	// whose every artifact is one.
 	fill formats.FillInspector
+	lead formats.LeadFillInspector
 }
 
 var _ virtual.Merger = merger{}
@@ -557,9 +560,11 @@ func (m merger) ArtifactPrefix(d virtual.Descriptor) string {
 // CachedVersion names the version a cached artifact path belongs to, by the format's own
 // classification. A version counts as cached only when the artifact that records it is: for a
 // format whose remote adapter inspects what it fetches (FillInspector), the artifact it inspects,
-// whose fill records the version (NuGet's .nupkg). Another file of the version (a .nuspec, a
-// symbol package) is no package the second tier can serve in its place, so a caller who may not
-// fill would be shown a version whose package it cannot download (R-AUTHZ-008).
+// whose fill records the version (NuGet's .nupkg), and of those the lead file where the hook reads
+// others as well (LeadFillInspector: Maven's POM, not its main JAR). Another file of the version (a
+// .nuspec, a symbol package, a JAR without its POM) is no package the second tier can serve in its
+// place, so a caller who may not fill would be shown a version whose package it cannot download
+// (R-AUTHZ-008).
 func (m merger) CachedVersion(p string) string {
 	c, err := repository.CleanPath(p)
 	if err != nil {
@@ -569,7 +574,7 @@ func (m merger) CachedVersion(p string) string {
 	if info.Kind != formats.Content {
 		return ""
 	}
-	if m.fill != nil && !m.fill.InspectsFill(c) {
+	if m.fill != nil && (!m.fill.InspectsFill(c) || m.lead != nil && !m.lead.LeadsFill(c)) {
 		return ""
 	}
 	return info.Version

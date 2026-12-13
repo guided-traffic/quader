@@ -326,6 +326,7 @@ formats.ItemsEvent: field Packages PackageWriter
 formats.ItemsEvent: field Reason string
 formats.ItemsEvent: field Repo RepoRef
 formats.ItemsRestorer: method OnItemsRestored(context.Context, Tx, ItemsEvent) error
+formats.LeadFillInspector: method LeadsFill(Path) bool
 formats.LeftOutMember: field Cause error
 formats.LeftOutMember: field Held bool
 formats.LeftOutMember: field Member RepoRef
@@ -480,6 +481,7 @@ formats.RemoteCaps: field Discovery Discoverer
 formats.RemoteCaps: field DocumentNamed DocumentNamedArtifacts
 formats.RemoteCaps: field Exchange CredentialExchanger
 formats.RemoteCaps: field Fill FillInspector
+formats.RemoteCaps: field FillLead LeadFillInspector
 formats.RemoteCaps: field FillStaged StagedFillInspector
 formats.RemoteCaps: field FillStreams FillStreamer
 formats.RemoteCaps: field Gate FactsGate

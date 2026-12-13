@@ -1874,6 +1874,12 @@ type StagedFillInspector interface {
 	InspectsStagedFill(p Path) bool
 }
 
+// LeadFillInspector: a FillInspector whose hook reads more than its versions' lead files (Maven's main JAR beside the POM) names
+// the lead files; a virtual repository counts a remote member's version as cached only by a cached lead file (R-AUTHZ-008).
+type LeadFillInspector interface {
+	LeadsFill(p Path) bool
+}
+
 // MirrorLister: the packages of the format's upstream can be discovered, so a remote repository of the format can run in
 // mode mirror (repositories-and-proxy.md R-REPO-050 to R-REPO-055, ADR-152). It is the leaf internal/mirror/discover's
 // Lister, which the mirror engine, below the contract, takes by its type: MirrorMethods (what the upstream offers),
@@ -2017,6 +2023,7 @@ type RemoteCaps struct {
 	Fill      FillInspector
 	FillStreams FillStreamer // the hooked artifacts that stream to the leader's client; nil holds every one back
 	FillStaged StagedFillInspector // the hooked artifacts whose hook reads size and digests alone, so they are staged; nil for none
+	FillLead   LeadFillInspector   // the hooked artifacts that are their versions' lead files; nil counts every hooked artifact as one
 	Mirror    MirrorLister
 	Gate      FactsGate
 	Digests   DigestAddressed // the paths whose announced digests bind whatever the checksum policy says; nil for none
@@ -3057,7 +3064,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 48: 26 on the format and 22 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 49: 26 on the format and 23 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3097,6 +3104,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `FillInspector` | `Fill` | a fetched artifact inspected before it is stored | R-NUGET-015, Q-ARCH-267 |
 | `FillStreamer` (of a `FillInspector`) | `FillStreams` | the hooked artifacts that stream to the leading client while they arrive | Q-ARCH-267 |
 | `StagedFillInspector` (of a `FillInspector`) | `FillStaged` | the hooked artifacts whose hook reads size and digests alone, so a large fill is staged | R-STOR-118, [ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone) |
+| `LeadFillInspector` (of a `FillInspector`) | `FillLead` | the hooked artifacts that are their versions' lead files, by which a virtual counts a remote member's version as cached | R-AUTHZ-008, R-MVN-016 |
 | `MirrorLister` | `Mirror` | the upstream's packages discovered, so the remote can be a mirror; `Entry.Mirror` | R-REPO-050, [ADR-152](../decisions.md#adr-152--the-format-contract-gains-the-optional-mirror-lister) |
 | `FactsGate` | `Gate` | the decision on the rows the item lookup read for a cached artifact | R-ARCH-027, Q-ARCH-291 |
 | `DigestAddressed` | `Digests` | the paths whose address fixes their digest, so the announced digests bind | R-REPO-078, [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |

@@ -193,6 +193,22 @@ func TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt(t *testing.T) {
 	if len(d.Versions) != 1 || len(res.LeftOut) != 1 || res.LeftOut[0].Member != vMirror || res.LeftOut[0].Held {
 		t.Errorf("a part that is no document: %v, left out %v; want the local's 1.0 and the mirror left out holding nothing", d.Versions, res.LeftOut)
 	}
+
+	// The core counts a remote member's version as cached by its lead file (Q-MVN-38): the POM, of a release and of a snapshot's build,
+	// and not the main JAR the fill hook reads as well.
+	ra := remoteAdapter{}
+	for p, want := range map[string]bool{
+		"org/acme/lib/1.0/lib-1.0.pom": true, "org/acme/lib/3.0-SNAPSHOT/lib-3.0-20261213.101500-3.pom": true,
+		"org/acme/lib/1.0/lib-1.0.jar": false, "org/acme/lib/3.0-SNAPSHOT/lib-3.0-20261213.101500-3.jar": false,
+		"org/acme/lib/1.0/lib-1.0.pom.sha1": false,
+	} {
+		if !ra.InspectsFill(formats.Path{Path: p}) && want {
+			t.Errorf("%s is no hooked artifact", p)
+		}
+		if got := ra.LeadsFill(formats.Path{Path: p}); got != want {
+			t.Errorf("LeadsFill(%s) = %v, want %v", p, got, want)
+		}
+	}
 }
 
 // TestR_MVN_016_ALocalMembersPartIsWhatItHolds: LocalDocument renders a local member's part from its rows, each version once and dated

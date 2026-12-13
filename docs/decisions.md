@@ -6958,6 +6958,30 @@ and the plain path would start wrong. `GOPRIVATE` in the snippet: it also sets `
 
 **Spec:** [spec/formats/go.md](spec/formats/go.md) R-GO-018; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030.
 
+### ADR-474 · A fill hook can name its versions' lead files
+
+**Status:** Decided by the development agent on 2026-12-13, fixing package MVN-6 on MVN-7's fill
+([Q-MVN-38](spec/formats/maven.md#q-mvn-38--a-remote-members-version-counts-as-stored-by-its-pom-not-by-a-jar-stored-without-it)). An
+addition to the frozen contract: `ContractVersion` stays 24.
+
+**Context.** For a caller who may not fill a remote member, a virtual lists only the versions the member has cached (R-AUTHZ-008); the
+core counts a version as cached by any cached file the format's fill hook inspects (`CachedVersion` in `internal/formathost/virtual.go`).
+Maven's hook reads the main JAR for the Java it needs (R-MVN-023) beside the POM, so a member that had stored only a snapshot build's JAR
+listed the version to a caller whose resolve then fails on the POM it may not fetch.
+
+**Decision.** The contract gains the optional interface `formats.LeadFillInspector` (`LeadsFill(Path) bool`), read at `Register` into
+`RemoteCaps.FillLead`, as `FillStreamer` and `StagedFillInspector` are. `CachedVersion` counts a hooked file only where `LeadsFill` names
+it the lead file; a format without the interface counts as before. Maven's remote names the POM. The surface file is regenerated with
+`-update-contract`; R-ARCH-008's tables count 49 and 23.
+
+**Consequences.** A version listed to a restricted caller resolves for that caller. A format whose hook reads more than its lead files
+must implement the interface, or a stored side file lists its version.
+
+**Alternatives considered.** The POM or the main JAR: no contract change, but a listed version whose POM the caller cannot read. A
+filter in Maven's own merge: no contract change, but two notions of a cached version, the kit's check 5 holding the core's.
+
+**Spec:** [spec/formats/maven.md](spec/formats/maven.md) R-MVN-016, Q-MVN-38; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
 **Status:** Decided by the development agent — it stands until the owner objects
@@ -14767,10 +14791,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-40 questions on [spec/formats/maven.md](spec/formats/maven.md).
+41 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 40 questions</summary>
+<summary>Q-MVN: 41 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14810,6 +14834,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-34](spec/formats/maven.md#q-mvn-34--a-versions-download-is-its-pom-its-packagings-main-file-and-gradles-module) | A version's download is its POM, its packaging's main file and Gradle's module | Decided by the development agent on 2026-12-13 while building MVN-5 | (a) The POM, then the main file its packaging names and the `.module` where the POM carries Gradle's marker | — |
 | [Q-MVN-35](spec/formats/maven.md#q-mvn-35--a-dependencys-plain-version-holds-that-version-alone) | A dependency's plain version holds that version alone | Decided by the development agent on 2026-12-13 while building MVN-7 | (a) The version folder of the same text alone; ranges by Maven's order | — |
 | [Q-MVN-37](spec/formats/maven.md#q-mvn-37--a-virtuals-group-document-is-assembled-from-its-members-at-each-read) | A virtual's group document is assembled from its members at each read | Decided by the development agent on 2026-12-13 while building MVN-6 | (a) The members of the plan in their order, at each read: a local's plugins from its rows, a remote's from its upstream's document as the remote keeps it; per prefix the first member's | — |
+| [Q-MVN-38](spec/formats/maven.md#q-mvn-38--a-remote-members-version-counts-as-stored-by-its-pom-not-by-a-jar-stored-without-it) | A remote member's version counts as stored by its POM, not by a JAR stored without it | Decided by the development agent on 2026-12-13 while fixing MVN-6 on MVN-7's fill | (a) The POM alone: the contract gains `LeadFillInspector` (`LeadsFill`, `RemoteCaps.FillLead`), by which a format whose hook reads more than its lead files names them; Maven names the POM | [ADR-474](#adr-474--a-fill-hook-can-name-its-versions-lead-files) |
 | [Q-MVN-39](spec/formats/maven.md#q-mvn-39--a-build-is-superseded-from-the-first-storing-of-a-live-build-above-it) | A build is superseded from the first storing of a live build above it | Decided by the development agent on 2026-12-13 while building MVN-9 | (a) The first storing of a file of any live build above it (a higher number, then stamp) | — |
 | [Q-MVN-40](spec/formats/maven.md#q-mvn-40--a-versions-page-lists-at-most-100-earlier-builds-and-counts-them-all) | A version's page lists at most 100 earlier builds and counts them all | Decided by the development agent on 2026-12-13 while building MVN-9 | (b) At most 100, newest first, and `earlierBuildCount` | — |
 | [Q-MVN-41](spec/formats/maven.md#q-mvn-41--a-rules-range-is-mavens-ranges-a-plain-version-is-none) | A rule's range is Maven's ranges; a plain version is none | Decided by the development agent on 2026-12-13 while building MVN-8 | (a) One or more ranges joined by commas, each bound a version; a plain version refused | — |

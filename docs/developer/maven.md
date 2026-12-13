@@ -139,7 +139,8 @@ flowchart LR
 | [handlers_virtual.go](../../internal/formats/maven/handlers_virtual.go) | A file and its checksum file (from the member that stores the file, then the remotes the caller may fill); the documents: the merged versions the caller may read, the group's plugins, a snapshot version's document and a base-version name from one member |
 
 A caller who may not fill a remote member sees only what it stored: the core marks the member's part `Restricted` with the versions whose
-POM it holds (`CachedVersion`, the fill that records the version); the snapshot document and the group's plugins read its rows.
+POM it holds: the core's `CachedVersion` counts a hooked artifact only where `LeadsFill` of [remote_fill.go](../../internal/formats/maven/remote_fill.go) names it
+the lead file, the POM and not the main JAR the hook reads for its Java (Q-MVN-38); the snapshot document and the group's plugins read its rows.
 
 ## The view and the extractors
 

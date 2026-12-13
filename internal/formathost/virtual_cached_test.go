@@ -47,3 +47,33 @@ func TestR_AUTHZ_008_AVersionCountsAsCachedOnlyWhenTheArtifactItsFillRecordsIsCa
 		t.Errorf("a format without a fill hook: %q", got)
 	}
 }
+
+// fillBoth declares the fill hook for every artifact and names one of them its version's lead file, as Maven reads a version's POM and
+// its main JAR and names the POM.
+type fillBoth struct{ lead string }
+
+func (fillBoth) InspectsFill(formats.Path) bool { return true }
+func (fillBoth) InspectFill(context.Context, formats.RemoteContext, formats.Path, formats.Spooled) (*formats.Inspection, error) {
+	return nil, nil //nolint:nilnil // the test never inspects
+}
+func (f fillBoth) LeadsFill(p formats.Path) bool { return p.Path == f.lead }
+
+// TestR_AUTHZ_008_AVersionCountsAsCachedOnlyByItsLeadFileWhereTheHookReadsMore (R-MVN-016): a format whose hook reads more than its
+// versions' lead files (Maven's main JAR beside the POM) names the lead file, and only a cached lead file makes its version cached;
+// another inspected file does not. Unit, no bytes.
+func TestR_AUTHZ_008_AVersionCountsAsCachedOnlyByItsLeadFileWhereTheHookReadsMore(t *testing.T) {
+	b := newBridge(t)
+	hook := fillBoth{lead: "lodash/-/4.17.21.tgz"}
+	b.r.(*resolver).caps = func(formats.ID) formats.RemoteCaps { return formats.RemoteCaps{Fill: hook, FillLead: hook} }
+	p := formats.Path{Path: "lodash"}
+	if _, err := b.r.Metadata(t.Context(), b.rq, p, b.format.Classify(p), "full"); err != nil {
+		t.Fatal(err)
+	}
+	mg := b.eng.merger
+	if got := mg.CachedVersion("lodash/-/4.17.21.tgz"); got != "4.17.21" {
+		t.Errorf("the lead file names no version: %q", got)
+	}
+	if got := mg.CachedVersion("lodash/-/4.17.22.tgz"); got != "" {
+		t.Errorf("an inspected file that is no lead file made its version cached: %q", got)
+	}
+}

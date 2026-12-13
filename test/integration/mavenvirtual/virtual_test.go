@@ -141,8 +141,9 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 
 	t.Run("R-MVN-016 a caller who may not fill the remote member sees what it stored", func(t *testing.T) {
 		a := e.do(http.MethodGet, all, mavenstub.DocumentPath(group, "lib", ""), e.carol, nil)
-		// The remote stored 2.0's POM and JAR, and of 3.0-SNAPSHOT a build's JAR alone: a version counts as stored by its POM, the file
-		// that records it, so the artifact's document lists 2.0 and not 3.0-SNAPSHOT, whose snapshot document still names the JAR.
+		// The remote stored 2.0's POM and JAR, and of 3.0-SNAPSHOT a build's JAR alone: a version counts as stored by its POM, its lead
+		// file, and not by its JAR (Q-MVN-38), so the artifact's document lists 2.0 and not 3.0-SNAPSHOT, whose snapshot document still
+		// names the JAR.
 		if want := []string{"1.0", "1.5", "2.0", "2.1-SNAPSHOT"}; a.Status != http.StatusOK || !slices.Equal(listed(a.Body), want) {
 			t.Errorf("carol's document: %d %q, want %v: the local member's versions and the ones the remote stored", a.Status, a.Body, want)
 		}

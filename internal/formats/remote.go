@@ -257,6 +257,15 @@ type StagedFillInspector interface {
 	InspectsStagedFill(p Path) bool
 }
 
+// LeadFillInspector is an optional interface of a [FillInspector] whose hook reads more than its versions' lead files (Maven's main JAR,
+// read for its Java beside the POM): LeadsFill reports whether the hooked artifact at p is its version's lead file, the one file that is
+// the version. A virtual repository counts a remote member's version as cached only by a cached lead file, so a caller who may not fill
+// the member is shown no version whose lead file it cannot download (R-AUTHZ-008). Every hooked artifact of a format without it is a lead
+// file.
+type LeadFillInspector interface {
+	LeadsFill(p Path) bool
+}
+
 // MirrorLister is an optional interface of a [RemoteAdapter]: the packages of the format's upstream can be discovered,
 // so a remote repository of the format can run in mode mirror (repositories-and-proxy.md R-REPO-050 to R-REPO-055,
 // ADR-152). Register reads it off the adapter once ([RemoteCapabilities]) and records the catalog fact Mirror.
@@ -423,6 +432,8 @@ type RemoteCaps struct {
 	// FillStaged names the hooked artifacts whose hook reads their size and digests alone, so a fill above one part is staged; nil
 	// spools every hooked artifact whole.
 	FillStaged StagedFillInspector
+	// FillLead names the hooked artifacts that are their versions' lead files; nil counts every hooked artifact as one.
+	FillLead LeadFillInspector
 	// Mirror is the adapter's discovery of upstream packages; nil for a format whose remote repositories cannot be
 	// mirrors (R-REPO-050).
 	Mirror MirrorLister
