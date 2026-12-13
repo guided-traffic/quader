@@ -15527,6 +15527,30 @@ matrix gets a fifth shard (`INTEGRATION_SHARDS`).
 [release.yml](../../.github/workflows/release.yml); [integrationplan_test.go](../../internal/tools/ciworkflows/integrationplan_test.go);
 [build-and-test.md](../developer/build-and-test.md#integration-shards), [releasing.md](../developer/releasing.md#ci).
 
+### Q-ARCH-1254 · No 404 carries Cache-Status
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+
+Context: R-AUTHZ-016 asks a hiding `404` to match a missing item's in body and headers. Body and code matched since the remote
+engine's `404`s became the one `not_found`; the `Cache-Status` of R-REPO-047 did not: a file the upstream lacks answered
+`quader; fwd=uri-miss; fwd-status=404` or `quader; hit; detail=negative`, a hidden one (the repository's include and exclude patterns,
+a grant's path, a member the caller cannot read) none, so the header told which names the rules hide. A hidden `404` is decided before
+the lookup, for a repository the caller cannot read before its kind is known.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) None on both: `formats.ServeRoute` drops `Cache-Status` from every `404` (chosen) | One place, as for an endpoint with rules (Q-EP-60); the error's value goes to the log line of the answer (`cache_status`) | Every format, engine and handler, also one written later; nothing to imitate | A client's debugging reads no cache state on a `404` |
+| (b) The same header on both | A hidden `404` of a remote carries a made-up value | The header stays on every answer | The value would have to follow the negative entry's state, or a second request tells them apart; a hidden repository's `404` would name its kind |
+| (c) Keep the difference | — | — | Breaks R-AUTHZ-016 |
+
+**Choice:** (a). An operator still sees why: the log line of the answer (`cache_status`, and the cause `the upstream does not have the
+item`), the `upstream` log record of the fetch, with the upstream's status, and `quader_remote_cache_lookups_total{result="negative_hit"}`
+(R-REPO-047). Every other status keeps the header.
+
+**Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047, R-REPO-025 step 8, R-REPO-028;
+[authorization.md](authorization.md) R-AUTHZ-016. Code: `trackWriter.scrub` of [serve.go](../../internal/formats/serve.go),
+`LogAnswer` of [problem.go](../../internal/errs/problem.go); unit `TestR_AUTHZ_016_AMissingItemsNotFoundCarriesTheHeadersOfAHiddenOnes`.
+
 ## What this does not cover
 
 

@@ -315,7 +315,8 @@ func PrepareAnswer(w http.ResponseWriter, r *http.Request, err error, requestID 
 	return p, e
 }
 
-// LogAnswer logs an answered error: a 5xx at error level with the cause, a 4xx at debug level (R-ARCH-023). A nil log logs nothing.
+// LogAnswer logs an answered error: a 5xx at error level with the cause, a 4xx at debug level (R-ARCH-023), each with the error's
+// Cache-Status where it carries one. A nil log logs nothing.
 func LogAnswer(log *slog.Logger, requestID string, p Problem, e *Error) {
 	if log == nil {
 		return
@@ -331,6 +332,11 @@ func LogAnswer(log *slog.Logger, requestID string, p Problem, e *Error) {
 	}
 	if e.Err != nil {
 		attrs = append(attrs, "cause", e.Err.Error())
+	}
+	// A 404 goes out without its Cache-Status (formats.ServeRoute), so the log is where an operator reads how the remote engine came
+	// to it: a fetch's fwd-status=404 or a negative entry's hit (repositories-and-proxy.md R-REPO-047).
+	if cs := e.Headers["Cache-Status"]; cs != "" {
+		attrs = append(attrs, "cache_status", cs)
 	}
 	if p.Status >= 500 {
 		log.Error("request failed", attrs...)

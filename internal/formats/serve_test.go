@@ -1,16 +1,21 @@
 package formats
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -214,7 +219,7 @@ func TestR_EP_018_NoCacheStatusOnAnEndpointWithRules(t *testing.T) {
 			return nil
 		},
 		"an error": func(context.Context, *Request, http.ResponseWriter) error {
-			return errs.E(errs.NotFound, errs.CodeNotFound, "missing", errs.WithHeader("Cache-Status", status))
+			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "bad", errs.WithHeader("Cache-Status", status))
 		},
 	}
 	for name, h := range routes {
@@ -229,6 +234,51 @@ func TestR_EP_018_NoCacheStatusOnAnEndpointWithRules(t *testing.T) {
 					t.Fatalf("Cache-Status = %q", got)
 				}
 			})
+		}
+	}
+}
+
+// TestR_AUTHZ_016_AMissingItemsNotFoundCarriesTheHeadersOfAHiddenOnes: a remote's 404 for an item its upstream lacks, from the
+// upstream's answer or its negative entry, with the Cache-Status in the error's headers or also set by the handler before the error,
+// answers header for header and byte for byte what a hidden item's 404 answers, which carries no Cache-Status; the error's Cache-Status
+// stays in the log (R-REPO-047, Q-ARCH-1254). Unit, three requests without a body; milliseconds.
+func TestR_AUTHZ_016_AMissingItemsNotFoundCarriesTheHeadersOfAHiddenOnes(t *testing.T) {
+	answer := func(h HandlerFunc, log *slog.Logger) (http.Header, string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/api/probe/key/left-pad/-/left-pad-1.0.0.tgz", nil)
+		rq := &Request{
+			Request:  r.WithContext(observability.ContextWithLogger(r.Context(), log)),
+			Repo:     &repository.Repository{Name: qr("key"), Class: repository.Remote, Format: "probe"},
+			Route:    &Route{Name: "probe.get", Kind: Download, Handler: h},
+			Path:     Path{Path: "left-pad/-/left-pad-1.0.0.tgz"},
+			Log:      log,
+			Endpoint: EndpointFacts{Name: "default"},
+		}
+		ServeRoute(fake{d: valid("probe")}, rec, rq, false)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status %d", rec.Code)
+		}
+		return rec.Header(), rec.Body.String()
+	}
+	hiddenHeader, hiddenBody := answer(func(context.Context, *Request, http.ResponseWriter) error { return authz.NotFound() },
+		slog.New(slog.DiscardHandler))
+	for name, h := range map[string]HandlerFunc{
+		"the upstream's 404": func(context.Context, *Request, http.ResponseWriter) error {
+			return errs.UpstreamMissing(errs.WithHeader("Cache-Status", "quader; fwd=uri-miss; fwd-status=404"))
+		},
+		"the negative entry, its header also set by the handler": func(_ context.Context, _ *Request, w http.ResponseWriter) error {
+			w.Header().Set("Cache-Status", "quader; hit; detail=negative")
+			return errs.UpstreamMissing(errs.WithHeader("Cache-Status", "quader; hit; detail=negative"))
+		},
+	} {
+		var logged bytes.Buffer
+		header, body := answer(h, slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})))
+		if !maps.EqualFunc(header, hiddenHeader, slices.Equal) || body != hiddenBody {
+			t.Errorf("%s answers\n%v %s\nwhere a hidden item answers\n%v %s", name, header, body, hiddenHeader, hiddenBody)
+		}
+		if !strings.Contains(logged.String(), "cache_status=") {
+			t.Errorf("%s: the log lost the Cache-Status: %s", name, logged.String())
 		}
 	}
 }

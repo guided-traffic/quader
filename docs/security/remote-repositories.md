@@ -53,7 +53,7 @@ A request for an artifact passes these checks in this order before anything is s
 | 5 | the cache view `<key>~cache`, or `Cache-Control: only-if-cached` | the stored entry, else `404`, or `504 not_cached_only_if_cached` |
 | 6 | `availability.mode: offline`, or `proxy.global_offline` | the stored entry (an expired document as stale), else `404 not_cached_offline` |
 | 7 | the circuit is open | a stored document as stale within `cache.maxStaleSeconds`, else `503 upstream_assumed_offline` with `Retry-After` |
-| 8 | a valid negative entry | `404`, `Cache-Status: quader; hit; detail=negative` |
+| 8 | a valid negative entry | `404`; its `Cache-Status: quader; hit; detail=negative` goes to the log only, as every `404`'s ([Q-ARCH-1254](../spec/architecture.md#q-arch-1254--no-404-carries-cache-status)) |
 | 9 | the populate check ([R-AUTHZ-008](../spec/authorization.md#r-authz-008--remote-repositories-who-may-populate-the-cache)) | a stored document as stale, else `403 populate_not_permitted`, audited as `deny.populate`; no negative entry is written |
 | scan | the version the path maps to is blocked (R-VULN-015, `Enforce.GateMiss`) | the refusal of the scanning; nothing is fetched |
 | 10 | the collapsing protocol, then the fetch | below |
@@ -135,7 +135,7 @@ A negative entry remembers an upstream `404` or `410` for one path of one reposi
   (repository id, path, variant), with the status and the time the request was sent. It is the same for every caller: it is not keyed by
   the caller.
 - **Who sees it.** Every caller whose request reaches step 8, that is every caller the dispatcher let read the path, whether it may populate or
-  not; the answer is the one `404` of a missing or hidden resource (its `Cache-Status` still differs, H-3476).
+  not; the answer is the one `404` of a missing or hidden resource, header for header (Q-ARCH-1254).
 - **What a reader accepts.** An entry counts only while its sent time lies between now minus the repository's current `notFoundTtlSeconds`
   and now plus 5 s, and no invalidation of scope `negative` or `all` covering the path is newer than that time minus 5 s (`valid`,
   `TestNegativeReaders`). The key's own expiry is not trusted. `notFoundTtlSeconds: 0` turns the cache off.
@@ -468,13 +468,3 @@ own request; when the remote's `url` names a remote of that installation, it ans
 request joined to the flight gets, and the circuit counts it as a failure of that path, once until a success (Q-REPO-498): opening the
 circuit takes `failureThreshold` distinct paths, as for any caller who may populate. A caller who sends the mark of the installation it
 calls only has its own fetch refused, before it joins a flight. The caller gains no read and no write.
-
-### H-3476 · A remote's `Cache-Status` tells a file missing upstream from a hidden one
-
-Component: the remote engine's answers ([proxy](../../internal/proxy/artifact.go), R-REPO-047) against the hiding `404` of
-[R-AUTHZ-016](../spec/authorization.md#r-authz-016--denial-responses-and-hidden-existence). Subject: a read through an endpoint whose
-exposure rules hide a remote's file, or of a file the repository's include and exclude patterns refuse. Live for every format's remote:
-body and code are the same `not_found` either way, but a file the upstream lacks answers with `Cache-Status: quader; fwd=uri-miss;
-fwd-status=404` or `quader; hit; detail=negative`, and a hidden path with none. Hiding is decided before any lookup, so the header does
-not tell whether a hidden file exists; it tells which names the rules hide. What makes it real: a caller probing names through a
-narrowing endpoint who reads the response headers to learn the shape of its rules.

@@ -371,7 +371,8 @@ descriptions) under those headers, but serves no stored item (Q-ARCH-258). A rou
 (kit check 7). It also puts the repositories the request may name in the handler's context (`RepositoryAllowed`, Q-ARCH-260): the request's repository and the members below it. It recovers a panic (log with format and route, 500 through `WriteError`, `http.ErrAbortHandler` passes), renders an error returned before the status
 line through `WriteError` without `Content-Disposition`, and aborts the connection for an error after it. `sameOrigin` is true when a session cookie authenticated the request.
 On an endpoint with exposure rules (`rq.Endpoint.Rules`) its writer removes `Cache-Status` when the status line goes out, from a handler, an engine or an
-error's headers alike (`trackWriter.scrub`, Q-EP-60; `TestR_EP_018_NoCacheStatusOnAnEndpointWithRules`).
+error's headers alike (`trackWriter.scrub`, Q-EP-60; `TestR_EP_018_NoCacheStatusOnAnEndpointWithRules`), and on every endpoint from a `404`,
+which must match a hidden item's; `errs.LogAnswer` logs an error's value as `cache_status` (Q-ARCH-1254).
 
 ## What a Bastion needs of a format
 

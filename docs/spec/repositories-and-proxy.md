@@ -3182,8 +3182,8 @@ execute these steps in order:
 7. R's circuit open (R-REPO-029) → serve an existing entry as stale, otherwise 503
    `upstream_assumed_offline` with `Retry-After`; an artifact R holds under another path the format names is linked and served first,
    as at step 6.
-8. A valid negative entry (R-REPO-028; the replica's L1 first, then Valkey) → 404,
-   `Cache-Status: quader; hit; detail=negative`. While Valkey is unavailable, only the L1 answers.
+8. A valid negative entry (R-REPO-028; the replica's L1 first, then Valkey) → 404, its
+   `Cache-Status: quader; hit; detail=negative` in the log only (R-REPO-047). While Valkey is unavailable, only the L1 answers.
 9. c fails the cache-fill check ([R-AUTHZ-008](authorization.md)), which every caller fails on an
    endpoint with `cache_fill: false` ([endpoints.md](endpoints.md) R-EP-019) → serve an existing
    expired entry as stale without contacting the upstream, otherwise 403 `populate_not_permitted`
@@ -3621,8 +3621,8 @@ proxy:
 
 Acceptance criteria:
 
-- `npm view does-not-exist-4711` twice through `npm-remote`: one upstream request; the second
-  response carries `Cache-Status: quader; hit; detail=negative`. With two replicas, the second request
+- `npm view does-not-exist-4711` twice through `npm-remote`: one upstream request; the log line of the second
+  answer carries `cache_status="quader; hit; detail=negative"`. With two replicas, the second request
   on the other replica causes no upstream request either.
 - The stub then publishes the package; within the period it stays invisible; after an invalidation
   with scope `negative` (R-REPO-045), the next request on either replica reaches the stub and
@@ -5707,7 +5707,9 @@ Priority: **MVP** · Covers: quader-only
 - Every response of a remote or virtual repository MUST carry a `Cache-Status` header
   ([RFC 9211](https://www.rfc-editor.org/rfc/rfc9211)) with the cache name `quader`, except on an
   endpoint with exposure rules, where no answer carries it ([endpoints.md](endpoints.md) R-EP-018,
-  Q-EP-60):
+  Q-EP-60), and a `404`, which never carries it: a hidden item's `404` has none, so a missing one's may not either
+  ([authorization.md](authorization.md) R-AUTHZ-016, [architecture.md](architecture.md) Q-ARCH-1254). The value of a `404` (a
+  negative entry's, a fetch's `fwd-status=404`) stands in the log line of the answer, as `cache_status`:
 
 | Situation | Header value |
 |---|---|
@@ -5717,7 +5719,7 @@ Priority: **MVP** · Covers: quader-only
 | Expired, revalidated | `quader; fwd=stale; fwd-status=304` (or `fwd-status=200; stored`) |
 | Stale served after a failed or slow refresh | `quader; fwd=stale; fwd-status=<status, if any>; detail=served-stale` |
 | Stale served without asking (offline, circuit open, no cache-fill right) | `quader; hit; detail=served-stale` |
-| Negative entry | `quader; hit; detail=negative` |
+| Negative entry (a `404`: the log only) | `quader; hit; detail=negative` |
 | Stored document the upstream deleted, revalidated now | `quader; fwd=stale; fwd-status=404; detail=upstream-gone` |
 | Stored document the upstream deleted, while its negative entry stands | `quader; hit; detail=upstream-gone` |
 | Collapsed onto another request's fetch | additional parameter `collapsed` |

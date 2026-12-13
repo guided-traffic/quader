@@ -52,6 +52,9 @@ const (
 //     it tells whether the addressed repository proxies an upstream and whether
 //     the item was fetched lately, which the endpoint's consumers are not to see,
 //     as they do not see Quader-Resolved-From (R-EP-018, Q-EP-60).
+//   - No 404 carries Cache-Status, on any endpoint: a hidden item's 404 is decided before any lookup and carries none, so a missing
+//     item's must not either, or the header would tell the two apart (R-AUTHZ-016, Q-ARCH-1254). The log keeps an error's
+//     Cache-Status ([errs.LogAnswer]).
 func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 	tw := &trackWriter{ResponseWriter: w}
 	if rq.Endpoint.Rules {
@@ -119,15 +122,18 @@ type trackWriter struct {
 	hide  []string
 }
 
-// scrub removes the hidden headers; the status line follows.
-func (w *trackWriter) scrub() {
+// scrub removes the hidden headers, and Cache-Status from a 404; the status line with code follows.
+func (w *trackWriter) scrub(code int) {
 	for _, h := range w.hide {
 		w.ResponseWriter.Header().Del(h)
+	}
+	if code == http.StatusNotFound {
+		w.ResponseWriter.Header().Del("Cache-Status")
 	}
 }
 
 func (w *trackWriter) WriteHeader(code int) {
-	w.scrub()
+	w.scrub(code)
 	if code >= 200 {
 		w.wrote = true
 	}
@@ -136,7 +142,7 @@ func (w *trackWriter) WriteHeader(code int) {
 
 func (w *trackWriter) Write(p []byte) (int, error) {
 	if !w.wrote {
-		w.scrub()
+		w.scrub(http.StatusOK)
 	}
 	w.wrote = true
 	return w.ResponseWriter.Write(p)
@@ -144,7 +150,7 @@ func (w *trackWriter) Write(p []byte) (int, error) {
 
 func (w *trackWriter) Flush() {
 	if !w.wrote {
-		w.scrub()
+		w.scrub(http.StatusOK)
 	}
 	w.wrote = true
 	_ = http.NewResponseController(w.ResponseWriter).Flush()

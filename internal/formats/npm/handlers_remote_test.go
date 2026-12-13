@@ -128,12 +128,12 @@ func TestR_NPM_025_ARemoteServesTheStoredDocumentWithTarballsOnTheBaseURL(t *tes
 			t.Errorf("%d %q %v", tags.Code, tags.Body, tags.Header())
 		}
 	})
-	t.Run("a negative entry is a 404 that says why", func(t *testing.T) {
+	t.Run("R-AUTHZ-016 a negative entry is a 404 without its Cache-Status, as a hidden name's", func(t *testing.T) {
 		eng.metadata = func(string) (*formats.RemoteDocument, error) {
 			return &formats.RemoteDocument{Status: formats.CacheStatus{Hit: true, Negative: true, Header: "quader; hit; detail=negative"}}, nil
 		}
 		r := get(t, h, "nope")
-		if r.Code != 404 || r.Header().Get("Cache-Status") != "quader; hit; detail=negative" {
+		if r.Code != 404 || r.Header().Get("Cache-Status") != "" {
 			t.Errorf("%d %v", r.Code, r.Header())
 		}
 	})
