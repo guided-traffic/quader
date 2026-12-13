@@ -142,7 +142,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `h1:` pass is R-ARCH-028's streaming pass with the format's own declared bounds. GO-5 landed on 2026-12-13: a remote checks every
      module version against the checksum database through x/mod's client before storing it (`go.checksumDatabase` and `go.privatePaths`
      read as `GOSUMDB` and `GONOSUMDB`, a record per version, migration 00258) and relays the database to clients; `require` is the
-     format's own (ADR-471, Q-GO-32). GO-6 (the preset, the probe and the catalogue) and GO-8 (the virtual) **in work** since 2026-12-13; the others as slots free, in the plan's order.
+     format's own (ADR-471, Q-GO-32). GO-6 landed the same day: the preset `golang`
+     (proxy.golang.org, `sum.golang.org` its second host and checksum database) with its repository in the project `upstream`, a
+     connection test that tells a web site from a module proxy, and a mirror pass of the modules its include names. GO-8 (the virtual)
+     **in work** since 2026-12-13; the others as slots free, in the plan's order.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
@@ -156,8 +159,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `maven_files` and `maven_builds`, migration 00256). MVN-3 landed on 2026-12-13: the three metadata
      documents are computed at each read from the files the caller may read (strong `ETag`, `304`, their checksum files, byte for byte
      MVN-1's golden files), a base-version name reads the newest build, a removed file keeps its tombstone and comes back by restore, and
-     `.asc` is a publisher's OpenPGP signature (Q-MVN-30, H-3442, H-3443). MVN-4 (the remote) waits until no GO package that edits the
-     shared registration files runs beside it. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     `.asc` is a publisher's OpenPGP signature (Q-MVN-30, H-3442, H-3443). MVN-4 (the remote) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint

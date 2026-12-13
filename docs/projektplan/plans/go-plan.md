@@ -1,6 +1,6 @@
 # Go F6 · modules in the local, remote and virtual class
 
-> **State (2026-12-13):** GO-1 to GO-5 and GO-7 built (the leaves, the class local, the delete, the remote, the checksum database, the view data and advisories); GO-6 and GO-8 in work. Specified in this change:
+> **State (2026-12-13):** GO-1 to GO-7 built (the leaves, the class local, the delete, the remote, the checksum database, the preset and catalogue, the view data and advisories); GO-8 in work. Specified in this change:
 > [formats/go.md](../../spec/formats/go.md) (R-GO-001 to R-GO-023, Q-GO-1 to Q-GO-22, H-3380 to H-3389) and on the owning pages the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and R-SIG-002's row
 > ([signatures.md](../../spec/signatures.md)). Ten packages, none of the platform. The owner chose on 2026-12-13 that modules in GitLab reach Quader by
@@ -67,7 +67,6 @@ change):
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| GO-6 | The preset's repository in the project `upstream`, the connection test's hint, the probe, the catalogue's `Lookup` and `VersionProbe`, the shadowing check over `@v/list`, the mirror's `names`; R-REPO-065's, R-REPO-066's and R-OPS-049's rows | R-GO-013 | `internal/formats/go/{catalogue,hint,mirror}.go`, `test/integration/goremote/catalogue_test.go`, `docs/spec/repositories-and-proxy.md`, `docs/spec/operations-and-observability.md` | unit: the hint, 0.2 s; kit checks 19 and 22; integration `goremote` (a mirror pass, the shadowing check), about 1 s | 1.5 | GO-4 |
 | GO-8 | The virtual: the merged list after claims, a version from the first member, `@latest`, the restricted caller, the deploy target's publish, the relay through a member and the local's private paths | R-GO-014 (the virtual), R-GO-015, R-GO-016 | `internal/formats/go/virtual.go`, `test/integration/govirtual/` | unit: the merge over fakes, 0.2 s; integration `govirtual`, the stub and a local, about 4 s | 1.5 | GO-5 |
 | GO-9 | The screens and the setup: the snippets of `go` and `curl` for three classes with `GONOSUMDB`'s prefixes, the guide, the clients in the web's list, the creation flows with the preset, the version page's blocks, the upload on the screen, the renders and the manual's shot | R-GO-006 (the screen), R-GO-018, R-GO-019 | `internal/formats/go/setup.go`, `internal/formats/go/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/` (creation), `web/src/app/views/packages/` (the module blocks), `docs/manual/` | unit (`go`): every snippet, 0.2 s; web unit under 1 s; renders `go-*` and `setup-go-*`, about 10 tests | 2 | GO-6, GO-7 |
 | GO-10 | The e2e set `go`: the stub in the cluster, the two cases, the leg's explicit paths, `e2e-go`, the nightly's `format-go`, test-cost.md's section | R-GO-017, R-GO-023 | `test/e2e/go_test.go`, `deploy/dev/gostub.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/e2e-legs.sh`, `.github/workflows/release.yml`, `.github/workflows/performance.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, two cases, two modules of one file; the step about 40 s, the leg about 8 runner-minutes | 1.5 | GO-8, GO-6 |
@@ -106,6 +105,10 @@ What GO-5 left: the virtual's relay of the checksum database (GO-8); a render of
 `privatePaths`), which the render set has no screen for yet (GO-9); a query made during a background download now takes the download's
 populate check (`formathost/query.go`, `mirror_host.go`), covered by no test; a version keeps its first record when the policy or the
 database changes later (H-3446), a "check again" action later.
+
+What GO-6 left: the shadowing case writes the virtual repository as a row until GO-8 creates it through the API (GO-8); the manual's
+registries table (`docs/manual/administer/upstream-registries.md`) lacks Go and six other formats (GO-9 adds Go, the lander the rest);
+R-OPS-049's Helm row still says "no mirror mode yet" (whoever next edits that table).
 
 ## The tests and what they cost in CI
 
