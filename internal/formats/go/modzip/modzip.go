@@ -38,13 +38,30 @@ import (
 )
 
 // The bounds of a module zip, golang.org/x/mod/zip's MaxZipFile, MaxGoMod and MaxLICENSE: the zip and the sum of its files' sizes, a
-// go.mod and a LICENSE at the root. Quader's own bounds are untrusted.Limits': the number of entries (a folder's entry counts,
-// Q-GO-24) and a file's compression ratio.
+// go.mod and a LICENSE at the root.
 const (
 	MaxZipBytes     = 500 << 20
 	MaxGoModBytes   = gomodfile.MaxBytes
 	MaxLicenseBytes = 16 << 20
 )
+
+// The format's own declared bounds of the hash pass (Q-GO-24), a streaming pass of R-ARCH-028 that keeps nothing of the bytes it
+// inflates: at most MaxEntries entries (a folder's entry counts; x/mod has no bound of entries, and k8s.io/kubernetes v1.37.4, the
+// largest module measured, has 9,122) and a file's declared compression ratio of at most MaxRatio:1 plus the reader's allowance
+// (of 39 popular modules measured, klauspost/compress v1.20.2 holds a file of 121.9:1 and a small one of 799.2:1). The declared sizes of all files are held
+// to MaxZipBytes before a byte is inflated.
+const (
+	MaxEntries = 10_000
+	MaxRatio   = 1_000
+)
+
+// Limits are the bounds Read reads a module zip within: the format's declared bounds over l, whose bounds of what is read into memory
+// (go.mod, a LICENSE, the README's cut) and of the whole read stay the caller's, the defaults of R-ARCH-028 where l leaves one unset.
+func Limits(l untrusted.Limits) untrusted.Limits {
+	d := untrusted.DefaultLimits().Tighten(l)
+	d.Entries, d.Ratio, d.StreamBytes = MaxEntries, MaxRatio, MaxZipBytes
+	return d
+}
 
 // MaxReadmeBytes is how much of a module's README is kept for the screen (R-GO-005).
 const MaxReadmeBytes = 64 << 10
@@ -140,7 +157,8 @@ func (m *Module) LeftOut() []string {
 	return out
 }
 
-// Read reads the zip of the module version modPath@v in ra, size bytes long, within l (R-ARCH-028), by the rules of a module zip. The
+// Read reads the zip of the module version modPath@v in ra, size bytes long, within Limits(l) (R-ARCH-028, Q-GO-24), by the rules of a
+// module zip. The
 // module path and the version are checked first (modpath.Check, version.Check). A zip that breaks a rule is an *Error; a cancelled
 // context and a failure of the source pass through.
 func Read(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l untrusted.Limits) (*Module, error) {
@@ -153,7 +171,7 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l 
 	if size > MaxZipBytes {
 		return nil, invalid("", fmt.Sprintf("the zip is larger than %d bytes", MaxZipBytes))
 	}
-	z, err := untrusted.NewZip(ctx, ra, size, l)
+	z, err := untrusted.NewZipDeclared(ctx, ra, size, Limits(l))
 	if err != nil {
 		return nil, refusal(ctx, err)
 	}

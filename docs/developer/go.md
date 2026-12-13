@@ -29,7 +29,7 @@ a go.mod's hash are x/mod's functions called as they are. The zip rules are x/mo
 the bounded reader, because `zip` cannot be imported and reads files by name: the prefix, the clean and relative path, the case-folding
 set, go.mod at the root, the bounds of 500 MiB and 16 MiB, the vendored-package rule of each Go version and the nested modules. The zip's
 `h1:` is `dirhash.Hash1`'s algorithm over the SHA-256 of each file as the reader streams it, since `dirhash.HashZip` also opens a file by
-name. Quader's own: a link is refused, not left out; the reader's bounds of entries and ratio (Q-GO-24); a go.mod that does not name the
+name. Quader's own: a link is refused, not left out; the hash pass's declared bounds, 10,000 entries and a ratio of 1,000:1 (Q-GO-24); a go.mod that does not name the
 module, or does not parse, refused; folder entries dropped (Q-GO-23).
 
 **Errors.** `modzip.Read` returns an `*Error` (`errors.Is(err, ErrInvalid)`) that names the file below the module's root and the rule; a
@@ -103,7 +103,7 @@ The state against the checksum database (`checksumDatabase` of a version's detai
 | Tier | Package: what | Data | Package seconds (measured 2026-12-13; with `-race` as `make test` about 1.2 each) |
 |---|---|---|---|
 | Unit | `go/modpath`, `go/version`, `go/gomodfile`: tables of strings; the order against `semver.Sort` and the sort key's bytes for every pair (`TestR_GO_003_*`, `TestR_GO_004_*`, `TestR_GO_005_*`) | strings, two go.mod files inline | 0.3 for the three |
-| Unit | `go/modzip`: zips built in the test, each also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`; the hostile cases (a path outside the prefix, case collisions, a file past its bound, more entries than the bound, a link, a file that inflates past its declared size, a ratio past 100:1) (`TestR_GO_005_*`) | zips of a few hundred bytes; 1 MiB of zeros deflated to about 1 KiB for the ratio, 64 KiB for the README's cut | 0.1 |
+| Unit | `go/modzip`: zips built in the test, each also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`; the hostile cases (a path outside the prefix, case collisions, a file past its bound, more entries than the bound, a link, a file that inflates past its declared size, a ratio declared past 1,000:1), a file of about 120:1 taken (`TestR_GO_005_*`) | zips of a few hundred bytes; 1.4 MiB deflated to about 12 KiB for the ratio, 64 KiB for the README's cut | 0.1 |
 | Kit | `go`: `TestR_GO_001_Conformance` over the kit's in-memory host, with the delete, the trash and the restore (check 9) and a zip attested, a `.mod` not (check 18) | zips of a few hundred bytes | 0.1 |
 | Unit | `go`: what the go command leaves out, a version taken by its hashes in every state, `@latest`'s choice (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the recipe of a module in a folder against x/mod's `zip.CreateFromVCS` in a temporary git repository, no network; the trash and its restore over the in-memory host (`TestR_GO_009_*`) | zips of a few hundred bytes; one commit | 0.3 |
 | Unit | `go`: the marks of the newest version (`TestR_GO_009_TheNewestVersionMarks…`), the advisory names and versions (`TestR_GO_020_…`), the range grammar and its 256-byte bound (`TestR_GO_021_…`); the kit's lines and ranges (check 11) and exposure (check 29). `formatdata/go`: the extractor over a `go.mod`'s facts with an `// indirect` line (`TestR_GO_020_…`) | strings, the in-memory host's zips of a few hundred bytes | under 0.1 |

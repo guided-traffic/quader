@@ -349,8 +349,9 @@ func manyEntries(n uint16) []byte {
 }
 
 // TestR_GO_005_HostileZipsAreRefused: every zip the go command refuses is refused (zip.CheckZip, or zip.Unzip for content that
-// inflates past its declared size); Quader refuses besides a link (the go command leaves one out of the zip it writes), more entries
-// than the reader's bound, a file past the reader's ratio, a go.mod of another module and `+incompatible` with a go.mod.
+// inflates past its declared size), a file declared past the format's ratio of 1,000:1 among them, before a byte is inflated; Quader
+// refuses besides a link (the go command leaves one out of the zip it writes), more entries than the format's bound, a go.mod of
+// another module and `+incompatible` with a go.mod.
 func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
 	gomod := entry{name: testPrefix + "go.mod", content: "module example.com/lib\n"}
 	for _, c := range []struct {
@@ -375,8 +376,8 @@ func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
 		{"a version that is not canonical", craft(t, entry{name: "example.com/lib@v1.4/a.go", content: "package a\n"}), "v1.4", true},
 		{"a major version the path does not carry", craft(t, entry{name: "example.com/lib@v2.0.0/a.go", content: "package a\n"}), "v2.0.0", true},
 		{"a link", craft(t, gomod, entry{name: testPrefix + "link", content: "lib.go", mode: os.ModeSymlink | 0o777}), "", false},
-		// 1 MiB of zeros deflates to about 1 KiB: past 100:1 and the reader's allowance of 128 KiB.
-		{"a file past the reader's ratio", craft(t, gomod, entry{name: testPrefix + "zeros.bin", content: strings.Repeat("\x00", 1<<20)}), "", false},
+		// A few bytes deflated, declared past 1,000:1 and the reader's allowance of 128 KiB: refused before a byte is inflated (Q-GO-24).
+		{"a file past the format's ratio", craft(t, gomod, entry{name: testPrefix + "zeros.bin", content: "\x00", declared: MaxRatio*16 + 128<<10 + 1}), "", true},
 		{"a go.mod of another module", craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/other\n"}), "", false},
 		{"a go.mod that does not parse", craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/lib\nrequire (\n"}), "", false},
 		{"+incompatible with a go.mod", craft(t, entry{name: "example.com/lib@v3.1.0+incompatible/go.mod", content: "module example.com/lib\n"}), "v3.1.0+incompatible", false},
@@ -399,7 +400,7 @@ func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
 		}
 	}
 	// The end record of a zip that declares 10,001 entries, 22 bytes: the reader refuses it before it reads a record. The go command has
-	// no bound of entries; the bound is Quader's (R-ARCH-028, Q-GO-24).
+	// no bound of entries; the bound is the format's (R-ARCH-028, Q-GO-24).
 	if _, err := read(manyEntries(10_001), testPath, testVersion); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) {
 		t.Errorf("10,001 entries: %v", err)
 	}
@@ -444,5 +445,39 @@ func TestR_GO_005_TheGoCommandLeavesALinkOut(t *testing.T) {
 	}
 	if _, err := read(buf.Bytes(), testPath, testVersion); err != nil {
 		t.Errorf("the go command's zip of the tree: %v", err)
+	}
+}
+
+// TestR_GO_005_AFileOfAPopularModulesRatioIsTaken: a file that deflates by about 120:1, as klauspost/compress v1.20.2's
+// xpress/xpress_data_test.go does (121.9:1, Q-GO-24), past the 100:1 of R-ARCH-028's defaults and within the format's 1,000:1, is read
+// and hashed as the go command hashes it. 1.4 MiB inflated in the test from about 12 KiB.
+func TestR_GO_005_AFileOfAPopularModulesRatioIsTaken(t *testing.T) {
+	data := make([]byte, 1<<20+384<<10)
+	const hexDigits = "0123456789abcdef"
+	x := uint32(1)
+	for i := 0; i < 1<<20; i += 2000 {
+		x = x*1664525 + 1013904223
+		for j := range 8 {
+			data[i+j] = hexDigits[x>>(28-4*j)&0xf]
+		}
+	}
+	z := craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/lib\n"}, entry{name: testPrefix + "data_test.go", content: string(data)})
+	zr, err := zip.NewReader(bytes.NewReader(z), int64(len(z)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := int64(zr.File[1].CompressedSize64)
+	if n := int64(len(data)); n <= 100*c+128<<10 || n > MaxRatio*c {
+		t.Fatalf("the fixture deflates %d bytes to %d: not past 100:1 and the allowance, or past %d:1", n, c, MaxRatio)
+	}
+	m, err := read(z, testPath, testVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := hashZip(t, z); m.ZipHash != want {
+		t.Errorf("h1: %s, the go command's %s", m.ZipHash, want)
+	}
+	if err := checkZip(t, z, testPath, testVersion); err != nil {
+		t.Errorf("the go command refuses the zip: %v", err)
 	}
 }

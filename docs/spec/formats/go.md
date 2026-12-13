@@ -203,7 +203,7 @@ Priority: **P1** · Covers: PKG-GO-002, PKG-GO-006
 
 Status: **Built** (GO-1, GO-2): the read (GO-1): `Read`, `WriteZip`, `Rewritten` and `LeftOut` of
 [modzip/modzip.go](../../../internal/formats/go/modzip/modzip.go), the zip written anew without folder entries (Q-GO-23) within the
-reader's bounds (Q-GO-24); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
+format's declared bounds (Q-GO-24); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
 unit `TestR_GO_005_*`, each zip also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`. The `400`,
 the answer that names what was left out and what is kept (GO-2): the items, the properties, the facts as the version's attributes and in
 `gomod_versions` with the README ([00255_gomod.sql](../../../internal/meta/postgres/migrations/00255_gomod.sql)); unit
@@ -212,7 +212,9 @@ the answer that names what was left out and what is kept (GO-2): the items, the 
 - **The zip** is read through `internal/formats/untrusted`'s zip reader with x/mod's rules of a module zip (Q-GO-3): every name below
   `<module>@<version>/` of the module and version the request names, a valid file path ([V-doc] `module.CheckFilePath`), no two equal
   under case folding, `go.mod` at the root spelt so, no link or other irregular file, at most 500 MiB compressed and uncompressed, `go.mod`
-  and `LICENSE` at most 16 MiB, at most 10,000 files (Quader's bound, R-ARCH-028). A violation answers `400` naming the file and the rule.
+  and `LICENSE` at most 16 MiB. The hash pass is a streaming pass of R-ARCH-028 with the format's own declared bounds (Q-GO-24): at most
+  10,000 entries, the declared sizes of all files at most 500 MiB before a byte is inflated, a file's declared ratio at most 1,000:1 plus
+  128 KiB. A violation answers `400` naming the file and the rule.
 - **The files the go command leaves out** of a module zip are left out of a published one (Q-GO-4): a folder below the root that holds a
   `go.mod` of its own (another module) and the files of vendored packages, by the rule of the module's `go` line ([V-doc] x/mod `zip`,
   `checkFiles`, `isVendoredPackage`). When one is left out the zip is written anew without it and the answer names what was left out, so
@@ -1105,21 +1107,26 @@ flowchart LR
 
 **Choice:** (a). **Applied in the spec:** R-GO-005 (the rewrite of Q-GO-4 extends to a folder's entry).
 
-### Q-GO-24 · A module zip is read within the bounds of every untrusted archive
+### Q-GO-24 · A module zip's hash pass is a streaming pass with the format's own declared bounds
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-1 — selected from the options below; it stands until the
-owner objects.
+Status: **Decided by the development agent** on 2026-12-13 while building GO-1, revised on 2026-12-13 after GO-4's measurement — it
+stands until the owner objects.
 
-Context: R-GO-005 bounds a zip at 10,000 files as Quader's bound of R-ARCH-028. The bounded reader of `internal/formats/untrusted` counts
-entries, a folder's entry included, and refuses a file that inflates by more than 100:1 plus 128 KiB; a format may lower its limits and
-never raise them (`Limits.Tighten`) [V]. The go command has neither bound [V-doc] x/mod `zip`.
+Context: R-ARCH-028's limits bind what is read into memory; a format may add a streaming pass with finite limits of its own, declared
+on its spec page. The `h1:` pass over a module zip keeps nothing of what it inflates; what it reads into memory (`go.mod`, the README's
+cut) stays within R-ARCH-028's defaults [V]. The go command bounds a zip's declared sizes (500 MiB) and has no bound of entries or of a
+ratio [V-doc] x/mod `zip`. GO-4 read the zips of 39 popular modules from proxy.golang.org once on 2026-12-13 [V-live]: under the
+defaults (100:1 plus 128 KiB), klauspost/compress v1.20.2 is refused for `xpress/xpress_data_test.go` (7,766 bytes deflated to
+946,933, 121.9:1); the other 38 pass, the highest ratio of a file 799.2:1 (a small one, within the allowance) and of a larger one
+93.1:1 (docker v24.0.7+incompatible); the most entries 5,293 (aws-sdk-go v1.49.0, 306 MB inflated), and k8s.io/kubernetes v1.37.4
+holds 9,122.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The reader's bounds as they stand: at most 10,000 entries, folders counted; a file past the ratio refused before it inflates (chosen) | One set of bounds for every archive Quader reads; a zip bomb is refused by its declaration | A `git archive` zip of close to 10,000 files and their folders is refused where the go command's zip of the tree would pass; a module with a file that deflates past 100:1 (long runs of one byte) is refused at a publish and at a remote's fill |
-| (b) Bounds of the format's own (`NewZipDeclared`): 10,000 files, a higher ratio | No module the go command takes is refused but by size | Raises a bound of R-ARCH-028, which no format decides for itself |
+| (a) R-ARCH-028's defaults as they stand: at most 10,000 entries, a file past 100:1 plus 128 KiB refused before it inflates | One set of bounds for every archive Quader reads | klauspost/compress, a dependency of much of Go's ecosystem, is refused at a publish and at a remote's fill |
+| (b) The hash pass is a streaming pass of R-ARCH-028 with the format's own declared bounds (`NewZipDeclared`): at most 10,000 entries, folders counted; the declared sizes of all files at most 500 MiB, checked before a byte is inflated; a file's declared ratio at most 1,000:1 plus 128 KiB (chosen) | Every measured module passes, k8s.io/kubernetes with a margin of 878 entries; a zip bomb still costs at most 500 MiB inflated, streamed into a hash, and a file that inflates past its declaration is refused | A `git archive` zip of close to 10,000 files and their folders is refused where the go command's zip of the tree would pass |
 
-**Choice:** (a). **Applied in the spec:** R-GO-005.
+**Choice:** (b). **Applied in the spec:** R-GO-005.
 
 ### Q-GO-25 · A version's `.mod` is an ordinary item, and a delete of it alone is refused
 
