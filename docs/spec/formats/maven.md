@@ -567,7 +567,10 @@ Status: **Not built** (MVN-7).
 Priority: **P1** · Covers: quader-only
 
 Status: **Partly built**: the unit tier of the leaves is built (MVN-1): five packages, 0.5 s together, 6.1 s as `make test` runs them
-with the race detector and coverage [measured 2026-12-13]. The other tiers are not (each package its own; MVN-11 the e2e set).
+with the race detector and coverage [measured 2026-12-13]. The local class's tiers are partly built (MVN-2): the kit's local fixture
+(`TestR_MVN_001_Conformance`, 0.01 s), the format's unit tests (0.23 s, 1.54 s with the race detector and coverage) and in
+`mavenlocal` the deploy by one `PUT` per file (`TestR_MVN_006_ADeployByOnePUTPerFile`, about 20 files under 300 bytes, 3.3 to 5.2 s)
+[measured 2026-12-13]. The other tiers are not (each package its own; MVN-11 the e2e set).
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
@@ -993,7 +996,7 @@ flowchart LR
 ### Q-MVN-29 · A checksum file on the format's own route is taken by the format host
 
 Status: **Decided by the development agent** on 2026-12-13 while building MVN-2 — selected from the options below; it stands until the
-owner objects. The addition to the format contract wants a record in [decisions.md](../../decisions.md), which this page does not number.
+owner objects.
 
 Context: storage.md R-STOR-010 answers a checksum file's upload on `/files/` and leaves the format's own route to the format; a deploy by
 `mvn deploy` sends `.sha1` and `.md5` on that route, before or after their file. The pending declarations, their table `pending_sidecars`
@@ -1020,7 +1023,7 @@ sequenceDiagram
 | (b) The format keeps its own pending table | No contract change | A second copy of the rules, the expiry, the per-uploader bound and the sweep |
 | (c) A checksum file before its file is taken and dropped | Nothing to keep | A `.sha1` sent first is never checked; Maven sends them after their file, other tools need not |
 
-**Choice:** (a): `202` for a pending declaration, `201` after the file, `409 checksum_mismatch` for other digests.
+**Choice:** (a), recorded as [ADR-470](../../decisions.md#adr-470--the-format-host-takes-a-checksum-file-sent-on-a-formats-own-route): `202` for a pending declaration, `201` after the file, `409 checksum_mismatch` for other digests.
 **Applied in the spec:** R-MVN-006, R-MVN-012.
 
 ## What this does not cover

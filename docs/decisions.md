@@ -6871,6 +6871,23 @@ signatures due with their attempts reset.
 
 **Consequences.** `internal/formats/testdata/contract.txt` records the interface. Every committed OCI blob costs one indexed lookup. A
 format without it keeps reading each signature from its object alone. No migration.
+### ADR-470 · The format host takes a checksum file sent on a format's own route
+
+**Status:** Decided by the development agent on 2026-12-13, building package MVN-2
+([Q-MVN-29](spec/formats/maven.md#q-mvn-29--a-checksum-file-on-the-formats-own-route-is-taken-by-the-format-host)). An addition to the frozen
+contract: `ContractVersion` stays 24.
+
+**Context.** `mvn deploy` sends a file's `.sha1` and `.md5` on Maven's own route, before or after the file. storage.md R-STOR-010 checks
+a checksum file sent on `/files/` against its file and keeps one sent first for the same uploader's commit; the pending declarations,
+their table `pending_sidecars` and the commit that binds them live in the platform.
+
+**Decision.** A method `Ingestor.DeclareChecksum` on the format contract: a format whose catalog facts declare `ChecksumSidecars`
+hands the body to the host, which applies R-STOR-010's rule (deploy decided on the file's path, the digest parsed, the declaration
+checked against the live file or kept for the uploader's commit). It answers whether the declaration waits for its file.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the method; `formattest`'s in-memory host implements it. One
+implementation of the rule serves `/files/` and every format's route; Maven answers `202` for a pending declaration, `201` after the
+file, `409 checksum_mismatch` for other digests. No migration of its own.
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
 **Status:** Decided by the development agent — it stands until the owner objects
@@ -14707,7 +14724,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-26](spec/formats/maven.md#q-mvn-26--a-pom-in-iso-8859-1-or-us-ascii-is-read) | A POM in ISO-8859-1 or US-ASCII is read | Decided by the development agent on 2026-12-13 while building MVN-1 | (a) ISO-8859-1 and US-ASCII converted before the reader; any other encoding refused | — |
 | [Q-MVN-27](spec/formats/maven.md#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on) | A superseded snapshot build is removed only where the repository turns it on | Decided by the owner on 2026-12-13 | (d): `maven.snapshotBuildSweep` off, its window's field holding `7` (the owner's first answer) for when it is turned on. | — |
 | [Q-MVN-28](spec/formats/maven.md#q-mvn-28--a-deploy-refuses-a-pom-that-repeats-an-element-of-its-identity-not-every-repeated-element) | A deploy refuses a POM that repeats an element of its identity, not every repeated element | Decided by the development agent on 2026-12-13 while building MVN-2 | (a) Only a repeated identity element is refused | — |
-| [Q-MVN-29](spec/formats/maven.md#q-mvn-29--a-checksum-file-on-the-formats-own-route-is-taken-by-the-format-host) | A checksum file on the format's own route is taken by the format host | Decided by the development agent on 2026-12-13 while building MVN-2 | (a): `202` for a pending declaration, `201` after the file, `409 checksum_mismatch` for other digests. | — |
+| [Q-MVN-29](spec/formats/maven.md#q-mvn-29--a-checksum-file-on-the-formats-own-route-is-taken-by-the-format-host) | A checksum file on the format's own route is taken by the format host | Decided by the development agent on 2026-12-13 while building MVN-2 | (a), recorded as [ADR-470](#adr-470--the-format-host-takes-a-checksum-file-sent-on-a-formats-own-route): `202` for a pending declaration, `201` after the file, `409 checksum_mismatch` for other digests. | [ADR-470](#adr-470--the-format-host-takes-a-checksum-file-sent-on-a-formats-own-route) |
 
 </details>
 
