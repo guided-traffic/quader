@@ -207,9 +207,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 3. **A remote without a search says where to search and how to enter a name**
    ([decisions.md](decisions.md#2026-12-13--a-remote-without-a-search-links-to-the-upstreams-search-and-explains-how-a-name-is-found)):
    CUR-HELP **in work** since 2026-12-13 (R-CUR-029: the link to the upstream's search, the disclosure, Terraform's short provider
-   address and its modules, the shape's validation error). FU-4 (H-3475 a file's SHA-1, the malware blob's scanner, a model's declared
-   size in a list, Ollama's upload codes, the support bundle's pattern, H-3084, proxy.md's table) was stopped for it on 2026-12-13 and
-   **in work** again the same day.
+   address and its modules, the shape's validation error). FU-4, stopped for it and resumed the same day, landed on
+   2026-12-13: a file's SHA-1 in its details (H-3475 closed), the malware finds name the model check's find and its scanner, a model in a
+   list shows held of declared, Ollama's push uses the shared upload codes, the token checks name the Hub's spelling, a provider's
+   documentation counts against the quota (migration 00259, H-3084 closed), proxy.md names every optional interface.
 4. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -268,12 +269,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work
 
-- **A two-platform provider version shows one platform's properties as the version's** (`terraform.os`, `arch` and `h1` of
-  darwin/arm64 under "Set by Quader"): TF-4's `zipProperties` and the lead-file rule (Q-UI-1840) put them there; per-platform keys
-  belong on the zip files only, so the version shows kind, namespace and type (the builder of TF-5, 2026-12-11).
-- FU-2 **in work** since 2026-12-13: **The armored public key of the key panels scrolls sideways at 1440 px when opened** (16 px in
-  English, 11 in German; Terraform's and Debian's panels have the same structure): one change for both, the armored key at full width
-  below the table (the builder of TF-5, 2026-12-11; measured with the disclosure closed, not rendered open).
+- FU-6 **in work** since 2026-12-13: **What FU-2 left** (FU-2 landed on 2026-12-13: text areas grow with their text, `quaderGrow`;
+  code blocks, signing keys and READMEs wrap; a pipeline's notice names its choice; the scanning databases name their tool): a Debian
+  remote's keyring of 1,170 lines shown as its keys; a render check of a page much taller than its visible content; the confirmation
+  before access is taken away names the choice, not the whole principal.
+- FU-6 **in work** since 2026-12-13: **A two-platform provider version shows one platform's properties as the version's**
+  (`terraform.os`, `arch` and `h1` of darwin/arm64 under "Set by Quader"): TF-4's `zipProperties` and the lead-file rule (Q-UI-1840)
+  put them there; per-platform keys belong on the zip files only, so the version shows kind, namespace and type (the builder of TF-5,
+  2026-12-11).
 - **A client case with an altered stored object** (Q-TF-38): built when the client-digest declaration of the zip route is built; until
   then an altered `SHA256SUMS.sig` is cut off by Quader's own download check before a client sees it.
 - **A remote's provider version keeps its upstream's signature only as a fingerprint**
@@ -288,22 +291,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `CleanupProtector`; one needs the stored refs through the data port and a new kind of protection, a contract change with its ADR. The
   remote fetches such a commit again (the builder of HF-12, 2026-12-11).
 - **The format kit does not tell a probe of one file apart** from a probe of a whole version (the builder of HF-12, 2026-12-11).
-- FU-2 **in work** since 2026-12-13: **Three text areas still scroll inside the page** (R-UI-215; seen in the renders of HF-4,
-  2026-12-11): "Mirror only these packages" (`mirror-settings.ts`, visibly on `repository-settings-deb-mirror`), the include and
-  exclude patterns (`repository-fields.ts`, three rows fixed) and Debian's `upstreamKeys` (eight rows). One shared helper that sizes a
-  text area to its content height, wrapped lines included, with `area-grow` so the render check `inner-scroll` reports them; the
-  schema form's lists grow by line count since HF-4, and a long entry that wraps at 390 px would still scroll.
-- FU-2 **in work** since 2026-12-13: **The creation form's API request (`pre.code-block`) scrolls sideways by 137 px at 1024 px**, for
-  every format (seen in the renders of HF-4, 2026-12-11): the shared component wraps or contains it.
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
 - **The model check holds a scanner slot on the call path until its walk ends**: a slow walk of a large pickle holds it; to be measured
   with one real file of several GB, as is the walk's throughput (the builder of HF-6, 2026-12-11).
-- FU-2 **in work** since 2026-12-13: **A long file name breaks the file trail at 390 px** (the copy icon drops below its line; seen in
-  the renders of HF-6, whose seed now uses a shorter name): a fix of the trail component.
-- **`GET /api/v1/malware/blobs/{sha256}` carries neither `scanner` nor `modelCheck`**: the finds view names the model check's find only
-  by its signature `Pickle.Import.…` (the builder of HF-6, 2026-12-11).
 
 - **Owner's decision: a publish into an earlier member of a virtual repository under a version a later member already serves**
   ([H-3048](../security/terraform.md#h-3048--without-a-claim-a-later-publish-into-an-earlier-member-changes-a-module-versions-bytes-through-a-virtual-repository)):
@@ -318,53 +310,28 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   keeping the subdirectory in the stored archive's answer would cover the common layout of module monorepos (the builder of TF-7,
   2026-12-11). The translation was tested against the stub only; a real codeload.github.com archive was not fetched.
 
-- FU-2 **in work** since 2026-12-13: **The marker's notice wraps the principal mid-word at 390 px**
-  (`ci:gitlab-internal/provisioning:platform-infrastructure`): the notice should show the choice's name and keep the whole principal
-  for the details (the builder of TFP-8, 2026-12-11).
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
   client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
   HF-7, 2026-12-11).
-- **Relative images inside a model card are lost**: link such an image to the stored file of the same commit through the renderer's
-  linked mode (the builder of HF-7, 2026-12-11).
-- FU-2 **in work** since 2026-12-13 (the code blocks only): **A module's submodule and example READMEs are not shown**, the inputs and
-  outputs table needs an HCL parser, and a README's code blocks scroll sideways at 390 px (the builder of TF-DOC, 2026-12-11).
-- **The support bundle's grep pattern lacks a token in the Hub's spelling** (`hf_qdr…`, operations-and-observability.md): the log
-  scrubber already covers it; add it with the next observability change (the builder of HF-TOK, 2026-12-11).
-- **The pages of a provider's documentation count against no quota**
-  ([H-3084](../security/terraform.md#h-3084--the-pages-of-a-providers-documentation-are-not-counted-against-the-repositorys-quota)):
-  count `octet_length(body)` into the repository's usage before a remote writes sets (the builder of TF-PDOC, 2026-12-11).
+- FU-5 **in work** since 2026-12-13: **Relative images inside a model card are lost**: link such an image to the stored file of the
+  same commit through the renderer's linked mode (the builder of HF-7, 2026-12-11).
+- **A module's submodule and example READMEs are not shown** and the inputs and outputs table needs an HCL parser (the builder of
+  TF-DOC, 2026-12-11).
 - **A search by a provider's resource name** (Q-TF-82) needs the package search to check the wiki permission (R-AUTHZ-034), which
   Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
 - **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
   MAL-MC2, 2026-12-11).
-- FU-2 **in work** since 2026-12-13: **A stacked audit item's fingerprint button drops to its own line at 390 px** under a wrapped
-  name (`quader-parts-text` is inline-block): readable, for a style pass (the builder of UI-HASH2, 2026-12-11).
 - **`findName` of `malware-find-words.ts` repeats the wording "Part of image"** that `fileWords` of `blob-name.ts` now holds: switch
   it to `fileWords` (the builder of UI-HASH2, 2026-12-11).
-- **A model opened in a repository's list shows only its held size** ("19.3 KiB"), not "held of declared" as the model's page does:
-  that list asks without `include=declaredSize` (the builder of HF-SORT, 2026-12-12).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
-- FU-2 **in work** since 2026-12-13: **The system repository `scanner-trivy` is described as "Image scanning database"**,
-  `scanner-grype` as "Image scanning database (Grype)": the tool's name belongs in both (CLAUDE.md, a unit that runs a tool carries
-  its name; seen in the render of the project upstream, 2026-12-12).
-- FU-2 **in work** since 2026-12-13: **`digest_mismatch` of an image scan shows as its raw code** with no sentence on the
-  vulnerability screens (so on `main` before VULN-GRYPE; the builder of VULN-GRYPE, 2026-12-12).
-- FU-2 **in work** since 2026-12-13: **The "no database" banner says the task imports "every six hours"** also when the database comes
-  from a local repository the operator fills (the builder of VULN-GRYPE, 2026-12-12).
-- **Ollama's own refusals keep `CodeOllamaBlobUploadUnknown` and `CodeOllamaBlobUploadInvalid`** beside the shared session codes
-  `CodeUpload*` of LF-1: one set of codes for every format's session, folded in the next change of Ollama's push handler (the builder of
-  LF-1, 2026-12-12).
-- **Inline code in a guide's prose breaks inside a token at 390 px** (`--version` as `-` / `-version`): the style of inline code in the
-  guides, not one guide's (the builder of LF-4, 2026-12-12).
-- **The engine's table of the remote's optional interfaces in [proxy.md](../developer/proxy.md)** lists fewer than the tables of
-  [architecture.md](../spec/architecture.md) R-ARCH-008: read once against them, so it says which the engine does not consult (the
-  builder of LF-4, 2026-12-12).
+- FU-5 **in work** since 2026-12-13: **Inline code in a guide's prose breaks inside a token at 390 px** (`--version` as `-` /
+  `-version`): the style of inline code in the guides, not one guide's (the builder of LF-4, 2026-12-12).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
   recommendation; not yet seen in a PyPI provenance).
-- **FU-3 landed on 2026-12-13; what it left (a package FU-5):** the formats' own `404` texts still differ from a hidden item's
+- FU-5 **in work** since 2026-12-13: **FU-3 landed on 2026-12-13; what it left:** the formats' own `404` texts still differ from a hidden item's
   (Terraform's `remote.go` "The upstream does not have the resource.", Debian's "The upstream has no such file.", Helm's "The upstream
   has no index.yaml.", OCI's `name_unknown`): through `errs.NotFoundBecause` as generic and formathost; the API's description of a CI
   issuer's name names the reserved `new` and `provisioning` (with the regenerated web types); `web/e2e/renders/properties.ts` mocks the

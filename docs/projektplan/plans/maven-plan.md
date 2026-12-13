@@ -140,8 +140,7 @@ answers a handshake without SNI with its own certificate (Q-MVN-43), which every
 `format-maven`'s 10 nightly minutes are derived, to be replaced by the first nightly's measured time.
 
 What MVN-10 left: Maven 4's reading of the bare `${QUADER_TOKEN}` is unverified (H-3474; the manual names `${env.QUADER_TOKEN}` for a
-`401`); a file's details carry SHA-256 alone, Maven Central's users check by SHA-1 (H-3475: `sha1` in the API's file list, a small
-platform package); no screen uploads a Maven file (deploys go through `mvn deploy` and `gradle publish`); the class guide without a
+`401`); no screen uploads a Maven file (deploys go through `mvn deploy` and `gradle publish`); the class guide without a
 repository shows an XML format's address as the escaped `&lt;project&gt;` (Maven's and NuGet's), correct and marked but hard to read.
 
 | Tier | F7 [I] | Mean of §17 [V] | What every push gains [I] |
