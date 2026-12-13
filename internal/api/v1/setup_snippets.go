@@ -496,7 +496,13 @@ func snippetMarks(content string, t formats.SetupTemplate, in setupInput) []snip
 	case credPlaceholder:
 		cands = append(cands, snippetMark{Text: tokenPlaceholder, Kind: markToken})
 	}
-	values := []string{formats.SetupPackageRef, formats.SetupPackageLeafRef, formats.SetupVersionRef, formats.GuideProjectPlaceholder, formats.GuideRepositoryPlaceholder}
+	project, repository := formats.GuideProjectPlaceholder, formats.GuideRepositoryPlaceholder
+	if t.Lang == "xml" {
+		// The address of an XML file stands escaped, as the template's xml function writes it; `<repository>` as written is an
+		// element of the file (Maven's settings.xml and POM), not the reader's part.
+		project, repository = html.EscapeString(project), html.EscapeString(repository)
+	}
+	values := []string{formats.SetupPackageRef, formats.SetupPackageLeafRef, formats.SetupVersionRef, project, repository}
 	if t.Section == "install" && in.Package == "" && t.PackageExample != "" {
 		values = append(values, t.PackageExample)
 	}

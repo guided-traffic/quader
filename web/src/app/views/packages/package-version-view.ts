@@ -39,6 +39,8 @@ import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../reposit
 import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/packages/package-links';
 import { ImageDetails } from './image-details';
 import { checksumStateHint, checksumStateText, goModule, goRequires } from './go-facts';
+import { MavenFileRow, mavenDependencies, mavenEarlierBuilds, mavenFacts, mavenFiles, mavenLicenseUrl, mavenLinks } from './maven-facts';
+import { MavenBuildsBlock } from './maven-builds';
 import { ChartDependency, ImagePart, chartImages, chartOf, chartProvenanceStored, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
 import { CodeWindow } from '../../shared/code/code-window';
 import { PackageReadmeView } from './package-readme';
@@ -232,6 +234,7 @@ interface TabEntry {
   imports: [
     CleanupBadge,
     EarlierImagesBlock,
+    MavenBuildsBlock,
     HashDetails,
     Help,
     Loading,
@@ -638,8 +641,7 @@ export class PackageVersionView {
       case 'go':
         return goRequires(m);
       case 'maven':
-        // A POM's dependencies are not read for the screens yet (formats/maven.md R-MVN-023).
-        return [];
+        return mavenDependencies(m);
       default:
         unnamedFormat(f);
         return [];
@@ -692,8 +694,9 @@ export class PackageVersionView {
       case 'ollama':
       case 'helm':
       case 'go':
-      case 'maven':
         return [];
+      case 'maven':
+        return mavenFacts(d.metadata);
       default:
         unnamedFormat(f);
         return [];
@@ -709,7 +712,7 @@ export class PackageVersionView {
   /** The version runs a script of its own when it is installed (npm, R-NPM-007): said under the facts, where a person decides. */
   protected readonly installScript = computed(() => (this.metadata()['hasInstallScript'] === true ? installScriptText() : null));
   /** The address of the licence, beside the licence on the facts line (R-UI-221). */
-  protected readonly licenseHref = computed(() => licenseLink(this.metadata()));
+  protected readonly licenseHref = computed(() => (this.format() === 'maven' ? mavenLicenseUrl(this.metadata()) : licenseLink(this.metadata())));
   /**
    * The licence file a NuGet version's package embeds (R-NUGET-038): this installation's address of its text, the licence's link on the
    * facts line; null for a licence expression or none.
@@ -857,6 +860,7 @@ export class PackageVersionView {
     if (!d) return [];
     if (d.format === 'oci') return imageLinks(d.metadata);
     if (d.format === 'pypi') return pypiLinks(d.metadata);
+    if (d.format === 'maven') return mavenLinks(d.metadata);
     // NuGet's repository branch and commit after its source (R-NUGET-038, Q-UI-1362): links where the page knows the host's addresses.
     return d.format === 'nuget' ? [...metadataLinks(d), ...revisionLinks(nugetRepository(d.metadata))] : metadataLinks(d);
   });
@@ -1158,6 +1162,36 @@ export class PackageVersionView {
     return [...tags, sha256Fact(r.file.sha256)];
   }
   protected readonly pypiSourceWords = $localize`:@@pypi.file.source-built:Built when installed`;
+  /**
+   * A Maven version's files (formats/maven.md R-MVN-021, Q-MVN-46): per classifier and extension the newest build's file, the POM first,
+   * named by the name Maven resolves it by and by what it is, with its size, when it was stored and its signature; the stamped name a
+   * snapshot build stores it under and its SHA-256 are the row's details (R-UI-283). Null for every other format.
+   */
+  protected readonly mavenFiles = computed(() => {
+    const d = this.detail();
+    if (!d || this.format() !== 'maven') return null;
+    return mavenFiles(d.metadata, d.name.slice(d.name.indexOf(':') + 1), d.version, d.files);
+  });
+  protected readonly mavenFileColumns = computed<readonly TableColumn[]>(() => [
+    { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '16rem' },
+    { id: 'uploaded', label: $localize`:@@pkg.maven.file.stored:Deployed`, width: '7rem' },
+    ...(this.malwareShown() ? [malwareColumn('file')] : []),
+    ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '9rem' }] : []),
+  ]);
+  /** The details of a Maven file's row: the name it is stored under where it differs, its build's stamp and its SHA-256 (R-UI-283). */
+  protected mavenHashes(r: MavenFileRow): HashFact[] {
+    const out: HashFact[] = [];
+    if (r.storedName !== r.name) {
+      out.push({ label: $localize`:@@pkg.maven.file.stored-as:Stored as`, value: r.storedName, copyLabel: $localize`:@@pkg.maven.file.copy-name:Copy the file name` });
+    }
+    if (r.build !== '') {
+      out.push({ label: $localize`:@@pkg.maven.builds.stamp:Build stamp`, value: r.build, copyLabel: $localize`:@@pkg.maven.builds.copy-stamp:Copy the build stamp` });
+    }
+    return r.file ? [...out, sha256Fact(r.file.sha256)] : out;
+  }
+  protected readonly mavenSigned = $localize`:@@pkg.maven.file.signed:signed`;
+  /** A snapshot version's earlier builds (formats/maven.md R-MVN-009, R-MVN-021); null for a release and a snapshot of one build. */
+  protected readonly mavenEarlier = computed(() => (this.format() === 'maven' ? mavenEarlierBuilds(this.metadata()) : null));
   protected readonly modelFileColumns = computed<readonly TableColumn[]>(() => [
     { id: 'path', label: $localize`:@@pkg.file.path:File`, width: '12rem' },
     { id: 'stored', label: $localize`:@@pkg.file.held:In Quader`, width: '8rem' },

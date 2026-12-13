@@ -1,0 +1,3 @@
+- **Delete** a version on the repository's pages, with the delete permission: a snapshot version goes with all its builds, and the documents name what is left. A deleted release can be deployed again only with the same bytes.
+- **Earlier snapshot builds** stay as long as their version by default, so a POM that names a build by its stamp keeps resolving. To bound them, turn on **Remove earlier snapshot builds** in the repository's advanced settings: a build is then removed once a newer one replaced it and nobody downloaded it for the days **Keep earlier snapshot builds** holds, 7 by default. The newest build always stays.
+- **Cleanup rules** remove whole versions, a snapshot version with all its builds.

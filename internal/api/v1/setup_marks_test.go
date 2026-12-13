@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/maven"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 )
 
@@ -67,5 +68,28 @@ func TestR_API_030_AMarkIsNamedOnceInTheOrderItStands(t *testing.T) {
 	want := []snippetMark{{"./a.tgz", markValue}, {"<project>", markValue}, {"<repository>", markValue}, {"${T}", markToken}}
 	if !reflect.DeepEqual(ss[0].Marks, want) {
 		t.Errorf("marks %+v, want %+v", ss[0].Marks, want)
+	}
+}
+
+// TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart: Maven's `<repository>` element is part of the file, not the guide's
+// placeholder of the repository; in the guide of a class the escaped placeholder of the address is the reader's part.
+func TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart(t *testing.T) {
+	tpls := (&maven.Format{}).SetupTemplates()
+	render := func(url string) snippet {
+		t.Helper()
+		data := formats.SetupData{RegistryURL: url, Project: "web", Key: "maven-local", RequiresAuth: true}
+		ss, err := renderSnippets(setupInput{Templates: tpls, Client: maven.ClientMaven, Credentials: credEnv, TokenEnvVar: "QUADER_TOKEN", Data: data, MayPublish: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return byID(ss)["maven.configure.settings"]
+	}
+	token := snippetMark{Text: "${QUADER_TOKEN}", Kind: markToken}
+	if got := render("https://quader.example.com/api/maven/web/maven-local/").Marks; !reflect.DeepEqual(got, []snippetMark{token}) {
+		t.Errorf("a repository's settings.xml: marks %+v, want the token alone", got)
+	}
+	want := []snippetMark{token, {Text: "&lt;project&gt;", Kind: markValue}, {Text: "&lt;repository&gt;", Kind: markValue}}
+	if got := render("https://quader.example.com/api/maven/<project>/<repository>/").Marks; !reflect.DeepEqual(got, want) {
+		t.Errorf("the guide of a class: marks %+v, want %+v", got, want)
 	}
 }

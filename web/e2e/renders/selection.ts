@@ -41,8 +41,16 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   ],
   helm: ['new-helm-local', 'new-helm-remote', 'setup-helm-local', 'package-helm-versions', 'package-version-helm', 'package-version-helm-details'],
   huggingface: ['new-huggingface-remote', 'setup-huggingface', 'package-huggingface-versions', 'package-version-huggingface-files'],
-  // No screen of its own until its setup and its package screens exist (formats/maven.md R-MVN-020, R-MVN-023).
-  maven: [],
+  maven: [
+    'new-maven-local',
+    'new-maven-remote',
+    'new-maven-virtual',
+    'setup-maven',
+    'package-maven-versions',
+    'package-version-maven',
+    'package-version-maven-details',
+    'package-version-maven-snapshot',
+  ],
   npm: ['new-npm-local', 'setup-npm-local', 'repository-settings-npm-local', 'package-npm-versions', 'package-version-npm-details'],
   nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
   oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],

@@ -44,7 +44,8 @@ func conformance(t testing.TB) formattest.Fixture {
 	}
 	versions := []string{"0.9", "1.0-beta-2", "1.0-rc1", "1.0", "1.0.1", "4.3-SNAPSHOT"}
 	return formattest.Fixture{
-		Host: hostOptions,
+		Host:        hostOptions,
+		OptionNames: optionNames(),
 		// A deploy matches every clean path and answers one outside the layout with 400 invalid_path (Q-MVN-3); what no method matches
 		// is a path that is not clean.
 		Rejects: []string{
@@ -158,8 +159,7 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "a snapshot build's JAR", Seed: deployed(build, jarOf("build 7")), Request: build, File: build},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckWiki:  "no wiki content: a POM's description is shown as the version's facts (R-MVN-001)",
-			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Maven and Gradle are R-MVN-020's (package MVN-10)",
+			formattest.CheckWiki: "no wiki content: a POM's description is shown as the version's facts (R-MVN-001)",
 		},
 	}
 }

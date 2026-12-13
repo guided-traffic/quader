@@ -27,8 +27,8 @@ export interface ClientChoice {
  * built on, and llama.cpp, which downloads a GGUF model itself (formats/huggingface.md R-HF-013). Ollama offers its own CLI, which pulls
  * a model by a name that starts with the registry's host (formats/ollama.md R-OLL-001). PyPI offers pip with Twine, uv and Poetry
  * (formats/pypi.md R-PYPI-020). Helm offers Helm and its push plugin (formats/helm.md R-HELM-020). Go offers the go command, whose
- * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers none yet: Maven and Gradle join with their setup (formats/maven.md
- * R-MVN-020).
+ * publish is `git archive` and curl (formats/go.md R-GO-018). Maven offers Maven and Gradle, which reads and publishes through the same
+ * URL (formats/maven.md R-MVN-020).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -82,7 +82,11 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   ],
   // The go command reads; a publish is `git archive` and curl, a publish snippet of the go command's (formats/go.md R-GO-018).
   go: [{ id: 'go', label: $localize`:@@setup.client.go:Go (go command)`, tab: 'Go' }],
-  maven: [],
+  // Gradle reads and publishes through the same URL as Maven (formats/maven.md R-MVN-019, R-MVN-020).
+  maven: [
+    { id: 'maven', label: 'Maven (mvn)', tab: 'Maven' },
+    { id: 'gradle', label: 'Gradle', tab: 'Gradle' },
+  ],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -268,6 +272,24 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'go.install':
     case 'go.install.remote':
       return text(null);
+    // Maven and Gradle (formats/maven.md R-MVN-020, Q-MVN-45): one server `quader` in settings.xml for every read and deploy, the token
+    // read from the environment; Gradle's from its user properties, which `credentials(PasswordCredentials)` reads by the name `quader`.
+    case 'maven.configure.settings':
+      return text($localize`:@@setup.caption.maven-settings:Save as \`~/.m2/settings.xml\`: Maven reads this repository beside Maven Central, with snapshots, and the token from the variable.`);
+    case 'maven.configure.settings-mirror':
+      return text($localize`:@@setup.caption.maven-settings-mirror:Save as \`~/.m2/settings.xml\`: every repository a build names is read through this one, with the token from the variable.`);
+    case 'maven.install':
+      return text($localize`:@@setup.caption.maven-get:Fetches the artifact into \`~/.m2/repository\`; in a project, name it under \`<dependencies>\` of the POM.`);
+    case 'maven.publish.pom':
+      return text($localize`:@@setup.caption.maven-deploy:Add to the project's POM: \`mvn deploy\` sends releases and snapshots here, with the server of \`settings.xml\`.`);
+    case 'gradle.configure.properties':
+      return text($localize`:@@setup.caption.gradle-properties:Gradle reads the token from \`~/.gradle/gradle.properties\`, a file only you can read.`, null, true);
+    case 'gradle.configure.repositories':
+      return text($localize`:@@setup.caption.gradle-repositories:Add to \`build.gradle\`, or to \`settings.gradle\` for every project of the build.`);
+    case 'gradle.install':
+      return text(null);
+    case 'gradle.publish.publishing':
+      return text($localize`:@@setup.caption.gradle-publish:Add to \`build.gradle\`: \`gradle publish\` sends releases and snapshots here.`);
     // Go (formats/go.md R-GO-018, Q-GO-17): the token in `~/.netrc`, one GOPROXY without `,direct`, GONOSUMDB for the organization's own
     // modules, a publish by `git archive` and curl.
     case 'go.configure.netrc':

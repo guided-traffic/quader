@@ -140,6 +140,6 @@ describe('What the head of a version page offers a client', () => {
   });
 
   it('a format without clients offers nothing', async () => {
-    expect(versionCommand('maven', await version(), false)).toEqual({ kind: 'none' });
+    expect(versionCommand('cargo', await version(), false)).toEqual({ kind: 'none' });
   });
 });

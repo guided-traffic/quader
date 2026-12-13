@@ -71,6 +71,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		ContractVersion: formats.ContractVersion,
 		Names:           names{},
 		PropertyPrefix:  "maven.",
+		Clients:         clients(), // Maven and Gradle, each with its read, its dependency and its deploy (setup.go, R-MVN-020)
 		// Every resolve reads the POM, and a version of packaging pom has nothing else (Q-MVN-24).
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),

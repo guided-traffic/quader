@@ -111,6 +111,7 @@ import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { pypiProject, pypiRepos } from './pypi';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goRepos, moduleZip } from './go';
+import { mavenArtifact, mavenRepos } from './maven';
 import {
   capacityConnections,
   capacityGuard,
@@ -2684,6 +2685,12 @@ const terraformCreate: Screen[] = [
   { id: 'new-go-local', path: `/ui/projects/${mainProject}/repositories/new/go`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-go-remote', path: `/ui/projects/${mainProject}/repositories/new/go`, kinds: ['power'], walk: goRemoteForm, de: true },
   { id: 'new-go-virtual', path: `/ui/projects/${otherProject}/repositories/new/go`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
+  // A Maven repository (formats/maven.md R-MVN-021): a local one asks nothing else, its versions taken and the sweep of earlier snapshot
+  // builds behind Advanced settings; a remote offers the three presets with Maven Central in the field; a virtual its members and its
+  // deploy target, in the project of the seeded Maven repositories.
+  { id: 'new-maven-local', path: `/ui/projects/${mainProject}/repositories/new/maven`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-maven-remote', path: `/ui/projects/${mainProject}/repositories/new/maven`, kinds: ['power'], walk: mavenRemoteForm, de: true },
+  { id: 'new-maven-virtual', path: `/ui/projects/${otherProject}/repositories/new/maven`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -2809,6 +2816,34 @@ async function* helmRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
   yield 'test-hint';
   await page.unroute('**/upstream-tests');
+}
+
+/**
+ * A new Maven remote (formats/maven.md R-MVN-015, R-MVN-021): the presets with Maven Central's URL in the field; Advanced settings open
+ * with the versions taken, whose field holds its default. Nothing is created.
+ */
+async function* mavenRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://repo.maven.apache.org/maven2/');
+  yield 'presets';
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  await expect(page.locator('#f-maven-versionPolicy')).toBeVisible();
+  yield 'advanced';
+}
+
+/**
+ * A Maven snapshot version's files (formats/maven.md R-MVN-009, R-MVN-021): the newest build's files, then Earlier builds with ten rows;
+ * Show all grows the page by the rest.
+ */
+async function* mavenEarlierBuilds(page: Page): AsyncGenerator<string> {
+  const all = page.locator('[data-testid="maven-builds-all"]');
+  await expect(all).toBeVisible();
+  yield '';
+  await all.click();
+  await expect(page.locator('[data-testid="maven-builds"] tbody tr')).toHaveCount(11);
+  yield 'all';
 }
 
 /**
@@ -5025,6 +5060,13 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-go-cached-details', path: `${ver(P, goModule, goModule.version)}?tab=details`, kinds: ['plain'] },
   { id: 'package-version-go-verified', path: `${ver(P, goModule, goModule.version)}?tab=details`, kinds: ['plain'], walk: goVerified, de: true },
   { id: 'package-go-versions', path: pkg(O, goModule), kinds: ['plain'], de: true, tables: versionList },
+  // A Maven artifact (formats/maven.md R-MVN-021, maven.ts): a release's five files by their names and kinds, its POM's facts, links and
+  // licence, the Java line and its dependencies by scope, one held here and linked; a snapshot version's newest build and its eleven
+  // earlier builds, ten rows and Show all; the artifact's versions, the snapshot marked.
+  { id: 'package-version-maven', path: `${ver(O, mavenArtifact, mavenArtifact.version)}?tab=files`, kinds: ['plain'], de: true },
+  { id: 'package-version-maven-details', path: `${ver(O, mavenArtifact, mavenArtifact.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-maven-snapshot', path: `${ver(O, mavenArtifact, mavenArtifact.snapshot)}?tab=files`, kinds: ['plain'], walk: mavenEarlierBuilds, de: true },
+  { id: 'package-maven-versions', path: pkg(O, mavenArtifact), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
@@ -5543,6 +5585,11 @@ export const screens: readonly Screen[] = [
   { id: 'setup-go-local', path: `${O}/repositories/${goRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-go-remote', path: `${P}/repositories/${goRepos.cache}/setup`, kinds: ['power'] },
   { id: 'setup-go-virtual', path: `${O}/repositories/${goRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  // Maven and Gradle (formats/maven.md R-MVN-020): settings.xml with the repository in a profile beside Maven Central and the server's
+  // token, the dependency, distributionManagement for one who may deploy; the virtual's mirror of every repository and its guide; Gradle's.
+  { id: 'setup-maven', path: `${O}/repositories/${mavenRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-maven-virtual', path: `${O}/repositories/${mavenRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
+  { id: 'setup-maven-gradle', path: `${O}/repositories/${mavenRepos.virtual}/setup?client=gradle`, kinds: ['power'], de: true },
   { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
   { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).

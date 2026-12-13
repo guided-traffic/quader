@@ -167,6 +167,16 @@ function guideTitles(): Readonly<Record<string, string>> {
     'go.publish': $localize`:@@guide.title.go.publish:Publish a module version`,
     'go.maintain': $localize`:@@guide.title.go.maintain:Retract, deprecate and delete`,
     'go.troubleshooting': $localize`:@@guide.title.go.troubleshooting:Troubleshooting`,
+    // maven (formats/maven.md R-MVN-020)
+    'maven.local.what': $localize`:@@guide.title.maven.local.what:What a local repository is`,
+    'maven.remote.what': $localize`:@@guide.title.maven.remote.what:What a remote repository is`,
+    'maven.virtual.what': $localize`:@@guide.title.maven.virtual.what:What a virtual repository is`,
+    'maven.configure': $localize`:@@guide.title.maven.configure:Point the build at the repository`,
+    'maven.authenticate': $localize`:@@guide.title.maven.authenticate:Where the build reads the token`,
+    'maven.install': $localize`:@@guide.title.maven.install:Add dependencies`,
+    'maven.publish': $localize`:@@guide.title.maven.publish:Deploy releases and snapshots`,
+    'maven.maintain': $localize`:@@guide.title.maven.maintain:Delete versions and bound earlier builds`,
+    'maven.troubleshooting': $localize`:@@guide.title.maven.troubleshooting:Troubleshooting`,
   };
 }
 

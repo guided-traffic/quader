@@ -72,6 +72,18 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'llama.cpp.configure.env',
     'llama.cpp.install',
   ],
+  'maven:gradle': [
+    'gradle.configure.properties',
+    'gradle.configure.repositories',
+    'gradle.install',
+    'gradle.publish.publishing',
+  ],
+  'maven:maven': [
+    'maven.configure.settings',
+    'maven.configure.settings-mirror',
+    'maven.install',
+    'maven.publish.pom',
+  ],
   'npm:npm': [
     'npm.configure.npmrc',
     'npm.configure.npmrc-scoped',

@@ -517,6 +517,66 @@
                 @if (mf.count > mf.rows.length) {
                   <p class="secondary-inline model-files-more" i18n="@@pkg.file.model-more">{mf.count, plural, =1 {The only file.} other {The first {{ mf.rows.length | number }} of {{ mf.count | number }}&nbsp;files, by path.}}</p>
                 }
+              } @else if (mavenFiles(); as mv) {
+                <!-- A Maven version's files (formats/maven.md R-MVN-021, Q-MVN-46): named by the name Maven resolves each by, with what it
+                     is, its size and its signature under it; the stamped name of a snapshot build's file, the build's stamp and the
+                     SHA-256 behind the checksums button (R-UI-283). Earlier builds follow the table. -->
+                <quader-data-table class="version-files maven-files" [caption]="tableCaptionFiles" [columns]="mavenFileColumns()" [empty]="mv.length === 0">
+                  @for (r of mv; track r.name) {
+                    <tr>
+                      <th scope="row" class="wrap-name">
+                        @if (r.file && offersDownload(r.file)) {
+                          <a class="file-path" [href]="r.file.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ r.name }}</a>
+                        } @else {
+                          <span class="file-path" translate="no">{{ r.name }}</span>
+                        }
+                        <span class="secondary file-size"
+                          ><span class="maven-kind">{{ r.kind }}</span> · <span [attr.title]="r.size + ' B'">{{ size(r.size) }}</span
+                          >@if (r.signed) {
+                            · @if (r.signature && offersDownload(r.signature)) {<a [href]="r.signature.contentUrl" download quaderDownload translate="no">.asc</a>} @else {<span
+                                translate="no"
+                                >.asc</span
+                              >}&ngsp;<span>{{ mavenSigned }}</span>
+                          }&ngsp;<quader-hash-details [hashes]="mavenHashes(r)" [label]="checksumsOf(r.name)"
+                        /></span>
+                      </th>
+                      <td>
+                        @if (r.file) {
+                          <quader-time-ago [at]="r.file.storedAt" absolute="title" />
+                        } @else {
+                          <quader-no-value />
+                        }
+                      </td>
+                      @if (malwareShown()) {
+                        <td class="malware-cell">
+                          @if (r.file?.malware; as m) {
+                            <quader-malware-mark [malware]="m" [digest]="r.file!.sha256" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                      @if (signatureShown()) {
+                        <td>
+                          @if (r.file?.signatures?.refused === true) {
+                            <span class="fstatus bad" data-testid="signature-refused"
+                              ><span class="fstatus-main"
+                                ><span class="material-icons" aria-hidden="true">block</span><span i18n="@@sig.gate.refused-here">Refused here</span></span
+                              ></span
+                            >&ngsp;<span class="secondary block">{{ reasonWord(r.file!.signatures!.refusedReason) }}</span>
+                          } @else if (badged(r.file?.signatures); as sig) {
+                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                          } @else {
+                            <quader-no-value />
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </quader-data-table>
+                @if (mavenEarlier(); as e) {
+                  <quader-maven-builds [builds]="e.builds" [count]="e.count" [version]="d.version" />
+                }
               } @else if (pypiFiles(); as pf) {
                 <!-- A PyPI version's files (formats/pypi.md R-PYPI-021, Q-UI-2017): the name is the download, as every package's file
                      (Q-UI-1051); its kind and size under it, the tags and the SHA-256 behind the checksums button (R-UI-283); the Python

@@ -22,6 +22,7 @@ import { hubUrl, model, seedModels } from './models';
 import { ollamaRepos, seedOllama } from './ollama';
 import { helmRepos, seedHelm } from './helm';
 import { goRemoteSettings, goRepos, seedGo } from './go';
+import { mavenRepos, seedMaven } from './maven';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
 import { pypiRepos, seedPypi } from './pypi';
@@ -44,7 +45,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go' | 'maven';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -292,6 +293,11 @@ export const repositories: readonly RepoSeed[] = [
   // The team's one GOPROXY (formats/go.md R-GO-015): its modules first, Go's module mirror behind them, which fetches nothing in the profile.
   { project: otherProject, key: goRepos.mirror, format: 'go', class: 'remote', description: "Go's module mirror, cached." },
   { project: otherProject, key: goRepos.virtual, format: 'go', class: 'virtual', members: [goRepos.local, goRepos.mirror], description: 'Go modules of the platform team and the public ones in one place.' },
+  // The Java libraries of the platform team (formats/maven.md R-MVN-021, maven.ts), a remote of Maven Central, which fetches nothing in the
+  // profile, and the one address of both, the local one its deploy target (R-MVN-016).
+  { project: otherProject, key: mavenRepos.local, format: 'maven', class: 'local', description: 'Java libraries of the platform team.' },
+  { project: otherProject, key: mavenRepos.central, format: 'maven', class: 'remote', description: 'Maven Central, cached.', downloadOnProbe: false },
+  { project: otherProject, key: mavenRepos.virtual, format: 'maven', class: 'virtual', members: [mavenRepos.local, mavenRepos.central], description: 'Java libraries of the platform team and Maven Central in one place.' },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
@@ -918,6 +924,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedPypi(ctx, otherProject, mainProject, token);
   await seedHelm(ctx, otherProject, token);
   await seedGo(ctx, otherProject, mainProject, token);
+  await seedMaven(ctx, otherProject, token);
 }
 
 /**
