@@ -2,7 +2,8 @@
 
 Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1), the product Java of the end-of-life data
 (MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
-the class remote with its presets and mirror (MVN-4, MVN-5); the class virtual is not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+the class remote with its presets and mirror (MVN-4, MVN-5), the view's facts and the adapters of the scanning, the runtime, the
+dependencies and the cleanup (MVN-7); the class virtual is not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -77,7 +78,8 @@ and remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)), the 
 `NotifyAreas`), its data port ([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer`, `ScreenPublisher` and on
 the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_Conformance`. MVN-5 added `upstreamPresets`
 ([presets.go](../../../internal/formats/maven/presets.go)) and on the remote adapter `MirrorLister` and `ProbeHinter`. Not built: the
-class virtual and `priorityMembers` (MVN-6), `clients` (MVN-10) and the other interfaces of the list below (MVN-6 to MVN-8).
+class virtual and `priorityMembers` (MVN-6), `clients` (MVN-10) and the other interfaces of the list below (MVN-6, MVN-8).
+MVN-7 built `VulnerabilityAdapter`, `VersionLiner` and `DependencyRanges` (R-MVN-023, R-MVN-025) and the view's facts (R-MVN-021).
 
 The format `maven` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]) after `go` (F6), with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -178,12 +180,13 @@ not (package MVN-2).
 ### R-MVN-004 · Versions, their order, pre-releases and lines
 Priority: **P1** · Covers: PKG-MAVEN-013
 
-Status: **Partly built**: the order is built (MVN-1): `Check`, `Base`, `IsSnapshot`, `IsPrerelease`, `Order`, `Compare` and `Sort` of
+Status: **Built**: the order is built (MVN-1): `Check`, `Base`, `IsSnapshot`, `IsPrerelease`, `Order`, `Compare` and `Sort` of
 [version/version.go](../../../internal/formats/maven/version/version.go), `SortKey` of
 [version/sortkey.go](../../../internal/formats/maven/version/sortkey.go), `ParseRange` and `ParseConstraint` of
 [version/ranges.go](../../../internal/formats/maven/version/ranges.go); unit `TestR_MVN_004_*` over 1,184 pairs of Maven's reference
 tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 comparisons without a difference [V, run on 2026-12-13]. The
-`400` is not (MVN-2), nor the lines (MVN-7).
+`400` is built (MVN-2): unit `TestR_MVN_006_APathOutsideTheLayoutIsRefused`. The lines are built (MVN-7): `VersionLine` of
+[cleanup.go](../../../internal/formats/maven/cleanup.go); kit check 11, unit `TestR_MVN_004_AVersionLineIsItsLeadingNumbers`.
 
 - **Order** is Maven Resolver's generic version scheme ([version order](https://maven.apache.org/pom.html#version-order-specification)):
   numbers compared as numbers, the qualifiers `alpha` < `beta` < `milestone` < `rc` = `cr` < `snapshot` < the release < `sp`, other
@@ -194,7 +197,8 @@ tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 compar
   snapshot version (`-SNAPSHOT`). The stored `Prerelease` answer feeds the cleanup's `prereleasesOnly` (R-STOR-038) and the exposure's
   `prereleases` (R-MVN-024).
 - **A version line** (`VersionLiner`) is the version's leading numbers: major, minor, patch, one line; a version without a leading number
-  has none.
+  has none. Each number is a dot-separated run of digits up to the first other character (`1.0.0.RELEASE` is 1, 0, 0; `2.0-rc1` 2, 0, 0); a
+  number the version does not write is `0`.
 - A version string is 1 to 128 characters of `A-Za-z0-9._+-`, not ending in `.`; else `400 invalid_version`.
 
 ### R-MVN-005 · Releases and snapshots in one repository
@@ -373,7 +377,7 @@ Priority: **P1** · Covers: PKG-MAVEN-015, PKG-MAVEN-016
 Status: **Built** (MVN-3) for the deploy, the removal and the restore of the class local: the documents read the live rows at each
 request, and the hooks change those rows in the item's transaction and raise the revision ([hooks.go](../../../internal/formats/maven/hooks.go),
 [hooks_remove.go](../../../internal/formats/maven/hooks_remove.go)); kit check 9, unit `TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem`,
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The copy is MVN-7's, the sweep MVN-9's.
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The copy waits for [storage.md](../storage.md) R-STOR-019, which is not built; the sweep is MVN-9's.
 
 - A deploy, a removal (a file, a build, a version, a folder through `/files/`), a restore from the trash, a copy and a sweep change rows in
   their transaction and raise the repository's revision; the next read renders the documents anew. There is no recalculation operation:
@@ -617,7 +621,11 @@ filled in:
 ### R-MVN-021 · Screens
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Not built** (MVN-10).
+Status: **Partly built** (MVN-7): the data of the version page, `Describe` and `Find` of [view.go](../../../internal/formats/maven/view.go)
+over one query of the data port ([maven_view.sql](../../../internal/meta/postgres/queries/maven_view.sql)): the POM's description,
+licences, facts and dependencies by scope (`compile`, `provided`, `runtime`, `test`, `system`, `import`), the files per classifier and
+extension, a snapshot version's newest build, each with its size and its `.asc`, and `java` and `plugin` as content of the main JAR; unit
+`TestR_MVN_021_*`. The screens are not (MVN-10).
 
 - **Creation** follows the plain path: "New Maven repository", the class, the key, for a remote the presets (R-MVN-015), for a virtual its
   members; `maven.versionPolicy` and the sweep of earlier snapshot builds (off, its window holding `7` days) are behind **Advanced settings**.
@@ -651,25 +659,35 @@ kit checks 18 and 19, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallati
 ### R-MVN-023 · Vulnerabilities, the runtime and malware
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Partly built**: the runtime's product is built (MVN-P1): `runtimeeol.ProductJava`, shown as "Java", judged by `targetRule` in
+Status: **Built**: the runtime's product (MVN-P1): `runtimeeol.ProductJava`, shown as "Java", judged by `targetRule` in
 [runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_VULN_038_TheVerdictOnARuntime`. The read of the class-file
-version is built (MVN-1): `ClassVersion` of [jar/jar.go](../../../internal/formats/maven/jar/jar.go), and a range's read by
-`ParseConstraint` of the version leaf; unit `TestR_MVN_023_*`. The gate's answer is built (MVN-3): `writeText` of
-[errors.go](../../../internal/formats/maven/errors.go) writes the refusals and `Retry-After`; kit check 17. The adapter and the extractors
-are not (MVN-7).
+version (MVN-1): `ClassVersion` of [jar/jar.go](../../../internal/formats/maven/jar/jar.go), and a range's read by `ParseConstraint` of the
+version leaf; unit `TestR_MVN_023_*`. The gate's answer (MVN-3): `writeText` of [errors.go](../../../internal/formats/maven/errors.go)
+writes the refusals and `Retry-After`; kit check 17. The adapter and the extractors (MVN-7): `VulnerabilityAdapter` of
+[vulnerability.go](../../../internal/formats/maven/vulnerability.go), `DependencyRanges` of
+[dependencies.go](../../../internal/formats/maven/dependencies.go), the main JAR's read at a deploy and a fill (`readJAR` of
+[facts.go](../../../internal/formats/maven/facts.go)), and `Runtimes`, `Dependencies` and their sources of the task describe in
+[formatdata/maven/facts.go](../../../internal/formatdata/maven/facts.go); kit check 11, unit `TestR_MVN_023_*` of the format and of its
+data port.
 
 - **Vulnerabilities** (`VulnerabilityAdapter`): the OSV ecosystem `Maven`; an advisory's name `groupId:artifactId` as stored, its versions
-  in R-MVN-004's order. A snapshot version is matched by its place in that order (`4.3-SNAPSHOT` below `4.3`).
+  in R-MVN-004's order. A snapshot version is matched by its place in that order (`4.3-SNAPSHOT` below `4.3`). `Maven` is among the
+  ecosystems an installation imports by default, and a remote of `repo.maven.apache.org` or `repo1.maven.org` is matched without a
+  setting (vulnerability-scanning.md R-VULN-003, R-VULN-010).
 - **The runtime** (Q-MVN-20, R-VULN-056): a version declares Java by the class-file version of its main JAR (the file without a
   classifier, extension `jar`): the highest `major_version` of the first 64 `.class` entries outside `META-INF/versions/` and other than
   `module-info.class` (Q-MVN-25), read as the line `major_version − 44` (52 is `8`, 65 is `21`). An entry that does not start as a class
   file is not counted; a JAR the zip reader refuses, more than 10,000 entries among them, declares nothing (H-3427). The product is
   `eclipse-temurin` (`runtimeeol.ProductJava`), whose lines endoflife.date names `8` to `27` [V-live], shown as "Java" and judged as a
   target: every line from it runs it, as .NET's.
-  A version without a main JAR declares nothing. The row of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` is
+  A version without a main JAR declares nothing. The JAR is read when a local stores it and when a remote fetches it; of a snapshot
+  version the newest build's JAR that names a line decides, and a POM keeps the line its version holds. The row of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` is
   `{runtimeeol.ProductJava}` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V]).
-- **Dependencies** (`DependencyRanges`, R-API-086): the POM's `dependencies` with their scopes; a version range in Maven's syntax
-  (`[1.0,2.0)`, `(,1.5]`, `[1.2]`) is read by the leaf of R-MVN-004.
+- **Dependencies** (`DependencyRanges`, R-API-086): the POM's `dependencies` with their scopes, the kind of each row (`compile` for none),
+  a property the POM itself defines resolved; a version range in Maven's syntax (`[1.0,2.0)`, `(,1.5]`, `[1.2]`, several joined by
+  commas) is read by the leaf of R-MVN-004 and holds what it contains in that order. A plain version (`2.0.17`) holds that version alone
+  ([Q-MVN-35](#q-mvn-35--a-dependencys-plain-version-holds-that-version-alone)); no version, a property left unresolved (`${…}`) and a
+  text the grammar does not read are unknown.
 - **Malware**: every stored file passes the gate (R-MAL-013). A refused download answers `403` with one line `malware_found: <text>` of
   `text/plain`, a pending check `503` with `Retry-After` and `malware_check_pending: <text>` (R-MAL-016's row); Maven prints the status
   line only (Q-MVN-22).
@@ -695,7 +713,10 @@ Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
 ### R-MVN-025 · Cleanup, quotas and promotion
 Priority: **P1** · Covers: PKG-MAVEN-011
 
-Status: **Not built** (MVN-7).
+Status: **Partly built** (MVN-7): the cleanup's row, `VersionLine` of [cleanup.go](../../../internal/formats/maven/cleanup.go) (kit check
+11, unit `TestR_MVN_004_AVersionLineIsItsLeadingNumbers`); a rule removes a version's linked items, every file of every build linked to
+its version at its deploy or fill ([hooks.go](../../../internal/formats/maven/hooks.go)). Quotas count stored items with nothing of the
+format's. Promotion is not built: it waits for [storage.md](../storage.md) R-STOR-119, which is not built.
 
 - **Cleanup rules** (R-STOR-038) act on versions: a release, or a snapshot version with all its builds (Q-MVN-14). R-STOR-038's table
   gains the row: Maven, version line major.minor.patch, nothing protected by the format, a removal removes every file of the version and
@@ -721,8 +742,7 @@ documents of two snapshot builds, a release and a plugin (0.7 to 0.8 s, 10 files
 the whole test 4.8 to 5.1 s over two runs. MVN-4 adds [measured 2026-12-13]: kit checks 4, 22, 23, 24 and 28 over a remote fixture of one
 artifact with two versions (the fixture 0.05 s with the local's); five unit tests of the remote and one of the document's reader (each
 under 0.01 s); the stub's own test (0.01 s); and `mavenremote`, one test on one installation over the counting stub with five cases and the
-purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. The other tiers are not
-(each package its own; MVN-11 the e2e set).
+purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). The other tiers are not (each package its own; MVN-11 the e2e set).
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
@@ -744,8 +764,9 @@ row, R-REPO-006's layout and R-SIG-002's row, marked not built (MVN-2; R-ARCH-00
 every format, and the kit's registry test asks for the signature row once the format is registered); R-MAL-016's row, R-STOR-010's
 list of formats that opt in and R-SIG-002's row marked built (MVN-3);
 R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require` (made by MVN-4); R-REPO-062's presets with a
-preset's own probe, R-REPO-065's row and R-REPO-066's preset repositories (made by MVN-5); R-STOR-038's row and
-R-VULN-056's format list (MVN-7); R-EP-018's row (MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
+preset's own probe, R-REPO-065's row and R-REPO-066's preset repositories (made by MVN-5); R-STOR-038's row, R-VULN-056's format list,
+R-API-086's and R-API-087's rows and the lists of R-VULN-003, R-VULN-010, R-VULN-025 and R-VULN-039 (made by MVN-7); R-EP-018's row
+(MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
 [storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
 needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
 
@@ -1272,6 +1293,23 @@ file names follow from its POM's `<packaging>`, which only the POM tells; Gradle
 **Choice:** (a). The packaging maps as Maven's artifact handlers do; one no handler names is its own extension, as Maven's default handler.
 **Applied in the spec:** R-MVN-015.
 
+### Q-MVN-35 · A dependency's plain version holds that version alone
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-7 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-API-086 lists the packages whose range holds the version on the page, read as the format's client reads it (Q-API-490). Maven
+reads a plain `<version>2.0.17</version>` as a soft requirement: it fetches the folder `2.0.17` unless the build's mediation picks another
+version, which only the whole build's graph decides.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version folder of the same text alone; ranges by Maven's order (chosen) | What Maven fetches when nothing else in the build names the artifact; `1.0` and `1` are different folders, as on disk | A build whose mediation picks another version is not shown as using it |
+| (b) Every version | Mediation can pick any | Every dependent holds every version: the list says nothing |
+| (c) Every version Maven's order makes equal (`1` for `1.0`) | Follows the order | Maven fetches by the folder's text; `1` is another path that may not exist |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-023.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1332,7 +1370,7 @@ Deferred table's PKG-MAVEN-021.
 ### H-3420 · Java is read from the first 64 classes of the main JAR only
 
 Component: the runtime (R-MVN-023). Subject: a JAR whose later classes need a higher Java, a multi-release JAR, a version whose code is in
-a classified JAR. Dormant until MVN-7 lands; the declaration is then too low.
+a classified JAR. Live since MVN-7; the declaration is then too low.
 
 ### H-3421 · Superseded builds count against the quota until their version or the sweep removes them
 
@@ -1367,7 +1405,7 @@ names the new coordinates and links nothing.
 ### H-3427 · A JAR of more than 10,000 entries declares no Java and no plugin prefix
 
 Component: the JAR's reads (R-MVN-010, R-MVN-023). Subject: a version whose main JAR has more entries than the zip reader's bound of
-R-ARCH-028, or declares more than 2 GiB in all. Live since MVN-3 for the prefix, dormant until MVN-7 for Java. The JAR is stored and served; only
+R-ARCH-028, or declares more than 2 GiB in all. Live since MVN-3 for the prefix and since MVN-7 for Java. The JAR is stored and served; only
 its facts are not read, so such a plugin's prefix is missing from the group's document and such a version declares no Java. What makes it
 real: a fat JAR or a large SDK bundle published to a local repository.
 

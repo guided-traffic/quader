@@ -14767,10 +14767,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-34 questions on [spec/formats/maven.md](spec/formats/maven.md).
+35 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 34 questions</summary>
+<summary>Q-MVN: 35 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14808,6 +14808,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-32](spec/formats/maven.md#q-mvn-32--checksumpolicy-require-is-not-applicable-to-the-format) | `checksumPolicy: require` is not applicable to the format | Decided by the development agent on 2026-12-13 while building MVN-4 | (a) `ChecksumRequireUnsupported`: a remote with `require` answers `422 not_applicable` | — |
 | [Q-MVN-33](spec/formats/maven.md#q-mvn-33--googles-preset-asks-a-probe-of-its-own-the-hosts-a-preset-redirects-to-are-its-extra-hosts) | Google's preset asks a probe of its own; the hosts a preset redirects to are its extra hosts | Decided by the development agent on 2026-12-13 while building MVN-5 | (a) A preset may name its own probe (`UpstreamPreset.ProbePath`), asked where the URL is the preset's: Google's asks the Android Gradle plugin's document; each preset carries the hosts it redirects to, without the credential | [ADR-472](#adr-472--a-well-known-upstream-can-name-the-file-its-connection-test-asks-for) |
 | [Q-MVN-34](spec/formats/maven.md#q-mvn-34--a-versions-download-is-its-pom-its-packagings-main-file-and-gradles-module) | A version's download is its POM, its packaging's main file and Gradle's module | Decided by the development agent on 2026-12-13 while building MVN-5 | (a) The POM, then the main file its packaging names and the `.module` where the POM carries Gradle's marker | — |
+| [Q-MVN-35](spec/formats/maven.md#q-mvn-35--a-dependencys-plain-version-holds-that-version-alone) | A dependency's plain version holds that version alone | Decided by the development agent on 2026-12-13 while building MVN-7 | (a) The version folder of the same text alone; ranges by Maven's order | — |
 
 </details>
 

@@ -13,14 +13,15 @@ import (
 )
 
 // R-VULN-003 acceptance: with the default configuration the sync requests exactly npm/all.zip, NuGet/all.zip, Debian/all.zip,
-// PyPI/all.zip and Go/all.zip, and later the change files, and nothing else under the archive root; Debian's entries of a release are
-// stored under the release's key (formats/debian.md Q-DEB-149).
+// PyPI/all.zip, Go/all.zip and Maven/all.zip, and later the change files, and nothing else under the archive root; Debian's entries of a
+// release are stored under the release's key (formats/debian.md Q-DEB-149).
 func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T) {
 	e := newEnv(t, options{DefaultEcosystems: true})
 	e.mustSucceed(taskOSV, nil)
 	c := e.stub.Counts()
-	if c.Total != 5 || c.Path("/npm/all.zip").Requests != 1 || c.Path("/NuGet/all.zip").Requests != 1 || c.Path("/Debian/all.zip").Requests != 1 ||
-		c.Path("/PyPI/all.zip").Requests != 1 || c.Path("/Go/all.zip").Requests != 1 {
+	if c.Total != 6 || c.Path("/npm/all.zip").Requests != 1 || c.Path("/NuGet/all.zip").Requests != 1 || c.Path("/Debian/all.zip").Requests != 1 ||
+		c.Path("/PyPI/all.zip").Requests != 1 || c.Path("/Go/all.zip").Requests != 1 ||
+		c.Path("/Maven/all.zip").Requests != 1 {
 		t.Fatalf("the first run asked for %v\n%s", c.Paths, e.requestLog())
 	}
 	if got := e.text("SELECT COALESCE(string_agg(name, ','), '') FROM vuln_affected WHERE ecosystem = 'Debian'"); got != "bookworm/"+osvstub.DebianSource {
@@ -30,8 +31,9 @@ func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T)
 	c = e.stub.Counts()
 	for p := range c.Paths {
 		switch p {
-		case "/npm/all.zip", "/NuGet/all.zip", "/Debian/all.zip", "/PyPI/all.zip", "/Go/all.zip",
-			"/npm/modified_id.csv", "/NuGet/modified_id.csv", "/Debian/modified_id.csv", "/PyPI/modified_id.csv", "/Go/modified_id.csv":
+		case "/npm/all.zip", "/NuGet/all.zip", "/Debian/all.zip", "/PyPI/all.zip", "/Go/all.zip", "/Maven/all.zip",
+			"/npm/modified_id.csv", "/NuGet/modified_id.csv", "/Debian/modified_id.csv", "/PyPI/modified_id.csv", "/Go/modified_id.csv",
+			"/Maven/modified_id.csv":
 		default:
 			t.Errorf("the sync requested %s", p)
 		}

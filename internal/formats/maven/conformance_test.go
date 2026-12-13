@@ -99,9 +99,25 @@ func conformance(t testing.TB) formattest.Fixture {
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
-			Prereleases:    []string{"1.0-beta-2", "1.0-rc1", "4.3-SNAPSHOT"},
-			NoVersionLine:  "the version line of the cleanup rules is R-MVN-004's VersionLiner, not built yet (package MVN-7)",
-			NoDependencies: "a POM's dependencies are not read for the screens yet (R-MVN-023, package MVN-7)",
+			Prereleases: []string{"1.0-beta-2", "1.0-rc1", "4.3-SNAPSHOT"},
+			// The leading numbers, a pre-release and a snapshot version in their release's (R-MVN-004).
+			Lines: map[string]formattest.Line{
+				"0.9": {Major: "0", Minor: "9", Patch: "0"}, "1.0-beta-2": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0-rc1": {Major: "1", Minor: "0", Patch: "0"}, "1.0": {Major: "1", Minor: "0", Patch: "0"},
+				"1.0.1": {Major: "1", Minor: "0", Patch: "1"}, "4.3-SNAPSHOT": {Major: "4", Minor: "3", Patch: "0"},
+			},
+			// Maven Resolver's ranges by Maven's order, a plain version for its own folder alone (R-MVN-023).
+			Ranges: []formattest.RangeCase{
+				{Range: "[1.0,2.0)", Version: "1.0.1", Want: formats.RangeHolds},
+				{Range: "(,1.0]", Version: "1.0-rc1", Want: formats.RangeHolds},
+				{Range: "[4.0,)", Version: "4.3-SNAPSHOT", Want: formats.RangeHolds},
+				{Range: "1.0", Version: "1.0", Want: formats.RangeHolds},
+				{Range: "[1.0,2.0)", Version: "0.9", Want: formats.RangeOutside},
+				{Range: "1.0", Version: "1.0.1", Want: formats.RangeOutside},
+				{Range: "", Version: "1.0", Want: formats.RangeUnknown},
+				{Range: "${lib.version}", Version: "1.0", Want: formats.RangeUnknown},
+				{Range: "[1.0", Version: "1.0", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					p := folderOf("org.acme", "lib", v) + "/lib-" + v + ".jar"

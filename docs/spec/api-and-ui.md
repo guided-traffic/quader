@@ -2899,6 +2899,7 @@ reads the format's own stored row where that row is written, in the same transac
 | Ansible Galaxy | one list (kind `""`) | `<namespace>.<name>` in lower case | the publish's commit and the reindex (`ansible_collection_versions`) | the fill's commit |
 | PyPI | one list (kind `""`): every `Requires-Dist` of the version's first file, an extra's and a marker's included; a range per line, `@ <url>` for a direct reference | the name per PEP 503 (`names.Normalize`) | the upload's commit, from the attributes of the version (`package_versions.attributes`) | none yet: the remote is not built ([formats/pypi.md](formats/pypi.md) R-PYPI-023) |
 | Helm | one list (kind `""`): `Chart.yaml`'s `dependencies` (apiVersion v2) or `requirements.yaml`'s (v1), a range per entry; none for a repository `oci://` or `file://` | the chart's name as written; the repository address is not compared | the upload's commit (`PutVersionFacts` of `internal/formatdata/helm`) | none yet: the remote is HELM-4's ([formats/helm.md](formats/helm.md) R-HELM-013) |
+| Maven | `compile`, `provided`, `runtime`, `test`, `system`, `import`: the scope of each POM dependency (`compile` for none); the version as written, a property the POM defines resolved, "" for one its parent manages | `groupId:artifactId` as written | the deploy's commit, from the version's facts (`PutVersionFacts` of `internal/formatdata/maven`) | the fill's commit, the same way ([formats/maven.md](formats/maven.md) R-MVN-023) |
 | OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-charts-dependencies-are-not-matched-to-the-charts-quader-holds)) | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — |
 
@@ -3014,6 +3015,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | OCI | an image graded by its scan, its OS's end of life; a chart **N/A · Not an image** | yes | yes |
 | Debian | graded from Debian's advisories by its source package and release ([Q-DEB-149](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)); a version in no release's suite **N/A · Not checked** | yes | always **No signature** (the index is signed, not the package) |
 | Go | graded from advisories by its module path ([formats/go.md](formats/go.md) R-GO-020); a module declares no runtime | yes | yes |
+| Maven | graded from advisories by `groupId:artifactId`, the end of life of the Java its main JAR's classes need ([formats/maven.md](formats/maven.md) R-MVN-023) | yes | yes |
 | Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | yes |
 
 - **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate

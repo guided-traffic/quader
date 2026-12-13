@@ -186,7 +186,7 @@ func isPOM(lp layout.Path) bool {
 }
 
 // isMainJAR reports whether a path is a version's main JAR, the file without a classifier whose plugin descriptor names a goal prefix
-// (Q-MVN-12).
+// (Q-MVN-12) and whose classes declare the version's Java (Q-MVN-20).
 func isMainJAR(lp layout.Path) bool {
 	return lp.Kind == layout.KindFile && !lp.Signature && lp.Checksum == "" && lp.File.Classifier == "" && lp.File.Extension == "jar"
 }

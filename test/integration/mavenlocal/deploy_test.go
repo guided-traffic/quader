@@ -18,12 +18,13 @@ func sha1Hex(b []byte) []byte {
 }
 
 // TestR_MVN_002_ALocalRepositoryOnOneInstallation runs the area's cases on one installation, so that each adds its requests and not a
-// stack's start (about 3 s): the deploy, the documents of two snapshot builds, and a removal.
+// stack's start (about 3 s): the deploy, the documents of two snapshot builds, a removal, and the facts the platform reads of a version.
 func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 	e := newEnv(t)
 	t.Run("R-MVN-006 R-MVN-012 R-MVN-018 a deploy by one PUT per file", func(t *testing.T) { deployByOnePUTPerFile(t, e) })
 	t.Run("R-MVN-008 R-MVN-010 R-MVN-012 the documents of two snapshot builds", func(t *testing.T) { documentsOfTwoBuilds(t, e) })
 	t.Run("R-MVN-011 R-MVN-013 a removal and its tombstone", func(t *testing.T) { aRemoval(t, e) })
+	t.Run("R-MVN-021 R-MVN-023 a version's facts reach the platform", func(t *testing.T) { aVersionsFactsReachThePlatform(t, e) })
 }
 
 // deployByOnePUTPerFile: an anonymous read of a private repository is challenged with Basic and a reader's deploy refused; a release's

@@ -4,7 +4,8 @@
 // by one PUT per file as Maven and Gradle send it, through the authentication stage and the grants (R-MVN-006, R-MVN-018), a file stored
 // once (Q-MVN-6), a path outside the layout refused (Q-MVN-3), a file's checksum files through the platform's sidecars before and after
 // their file (R-MVN-012), the documents computed from the rows of two snapshot builds with their checksum files (R-MVN-008, R-MVN-010),
-// and a removal through /files/ with its cascade and its tombstone (R-MVN-011, R-MVN-013). The layout, the POM check, the documents'
+// a removal through /files/ with its cascade and its tombstone (R-MVN-011, R-MVN-013), and the rows and the page of a version's facts over
+// the store's SQL (R-MVN-021, R-MVN-023). The layout, the POM check, the documents'
 // bytes, the policy and the restore are the unit tests' and the kit's. Files of a few dozen to a few hundred bytes are built in the test.
 package mavenlocal
 

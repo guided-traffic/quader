@@ -22,9 +22,9 @@ const maxDocumentBytes = 4 << 20
 // upload travels from the deploy through the item store to OnCommit as the payload of the file's commit.
 type upload struct {
 	file layout.Path
-	// facts is the JSON of a POM's facts, nil for any other file; plugin what a main JAR's plugin descriptor names, nil for none.
+	// facts is the JSON of a POM's facts, nil for any other file; jar what a main JAR names of its plugin and its Java, nil for none.
 	facts         []byte
-	plugin        *pluginFacts
+	jar           *jarFacts
 	repoKey       string
 	shadowing     shadowing
 	shadowSkipped bool
@@ -142,7 +142,7 @@ func (f *Format) store(ctx context.Context, rq *formats.Request, lp layout.Path,
 		}
 	}
 	if isMainJAR(lp) {
-		up.plugin = readPlugin(ctx, sp, file.Build.Number, f.limits())
+		up.jar = readJAR(ctx, sp, file.Build.Number, f.limits())
 	}
 	sum := sp.Digests().SHA256
 	if same, err := held(ctx, rq, st, p, sum); err != nil || same {

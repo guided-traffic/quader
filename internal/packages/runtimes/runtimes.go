@@ -40,13 +40,14 @@ type Need = runtimeeol.Need
 
 // declarations is the table of the formats whose versions declare a runtime, with the products they declare: npm's engines.node, a NuGet
 // package's target frameworks (.NET and .NET Framework), an Ansible collection's requires_ansible, a PyPI version's Requires-Python, a
-// Helm chart version's kubeVersion. OCI
+// Helm chart version's kubeVersion, the Java line a Maven version's main JAR needs. OCI
 // declares in its facts ([FactProductsOf]); Debian names a release by a repository's suite, not by a field of a version
 // (runtimeeol.SuiteVerdict, the index state); generic files and ClamAV definitions declare none.
 func declarations() map[string][]string {
 	return map[string][]string{
 		"ansible": {runtimeeol.ProductAnsibleCore},
 		"helm":    {runtimeeol.ProductKubernetes},
+		"maven":   {runtimeeol.ProductJava},
 		"npm":     {runtimeeol.ProductNodeJS},
 		"nuget":   {runtimeeol.ProductDotNet, runtimeeol.ProductDotNetFx},
 		"pypi":    {runtimeeol.ProductPython},

@@ -4,49 +4,37 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/maven/jar"
 	"github.com/guided-traffic/quader/internal/formats/maven/layout"
 	"github.com/guided-traffic/quader/internal/formats/maven/pom"
+	"github.com/guided-traffic/quader/internal/formats/maven/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// facts is what a version keeps of its POM (R-MVN-007), the version's attributes: what the screens, the dependencies and the group's
-// document read. A snapshot version keeps its newest build's POM, whose number Build holds.
-type facts struct {
-	Packaging    string       `json:"packaging,omitempty"`
-	Name         string       `json:"name,omitempty"`
-	Description  string       `json:"description,omitempty"`
-	URL          string       `json:"url,omitempty"`
-	Parent       *coordinates `json:"parent,omitempty"`
-	Licenses     []license    `json:"licenses,omitempty"`
-	SCM          *scm         `json:"scm,omitempty"`
-	Dependencies []dependency `json:"dependencies,omitempty"`
-	Relocation   *relocation  `json:"relocation,omitempty"`
-	// Build is the number of the snapshot build whose POM these are; 0 for a release.
-	Build int `json:"build,omitempty"`
-	// GoalPrefix and PluginName are what the upload read of the main JAR's plugin descriptor (R-MVN-010, Q-MVN-12), PluginBuild the
-	// number of the snapshot build whose JAR it was (0 for a release): the group's document names the prefix of its newest version.
-	GoalPrefix  string `json:"goalPrefix,omitempty"`
-	PluginName  string `json:"pluginName,omitempty"`
-	PluginBuild int    `json:"pluginBuild,omitempty"`
-}
+// facts is what a version keeps of its POM and its main JAR (R-MVN-007, R-MVN-023), the version's attributes (rows.Facts, whose JSON
+// the data port's extractors read too).
+type facts = rows.Facts
 
-// pluginFacts is what the upload of a main JAR read of its plugin descriptor `META-INF/maven/plugin.xml` (Q-MVN-12).
-type pluginFacts struct {
+// jarFacts is what the upload or the fill of a main JAR read of it: the goal prefix of its plugin descriptor `META-INF/maven/plugin.xml`
+// (Q-MVN-12) and the Java line its classes need (Q-MVN-20), each "" where the JAR names none, and the number of its snapshot build.
+type jarFacts struct {
 	prefix, name string
+	java         string
 	build        int
 }
 
 // maxPrefixBytes bounds a goal prefix a group's document takes.
 const maxPrefixBytes = 128
 
-// readPlugin reads the goal prefix of a main JAR's plugin descriptor within lim (R-MVN-010). A JAR the zip reader refuses, one past its
-// bounds (H-3427) and one without a descriptor or with a prefix that is not 1 to 128 letters, digits and `._-` name no plugin: the JAR
-// is stored as it is, only the prefix is not taken.
-func readPlugin(ctx context.Context, sp formats.Spooled, build int, lim untrusted.Limits) *pluginFacts {
+// readJAR reads a main JAR's plugin prefix and Java line within lim (R-MVN-010, R-MVN-023). A JAR the zip reader refuses, one past its
+// bounds (H-3427), and one with neither a descriptor naming a prefix of 1 to 128 letters, digits and `._-` nor a class file name nothing:
+// the JAR is stored as it is, only its facts are not taken.
+func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.Limits) *jarFacts {
 	ra, err := sp.ReaderAt()
 	if err != nil {
 		return nil
@@ -55,15 +43,20 @@ func readPlugin(ctx context.Context, sp formats.Spooled, build int, lim untruste
 	if err != nil {
 		return nil
 	}
-	p, ok, err := j.Plugin()
-	if err != nil || !ok || p.GoalPrefix == "" || len(p.GoalPrefix) > maxPrefixBytes || !prefixBytes(p.GoalPrefix) {
+	out := jarFacts{build: build}
+	if p, ok, err := j.Plugin(); err == nil && ok && p.GoalPrefix != "" && len(p.GoalPrefix) <= maxPrefixBytes && prefixBytes(p.GoalPrefix) {
+		out.prefix = p.GoalPrefix
+		if documentText(p.Name) {
+			out.name = p.Name
+		}
+	}
+	if cv, ok, err := j.ClassVersion(); err == nil && ok && cv.Line() >= 1 {
+		out.java = strconv.Itoa(cv.Line())
+	}
+	if out.prefix == "" && out.java == "" {
 		return nil
 	}
-	name := p.Name
-	if !documentText(name) {
-		name = ""
-	}
-	return &pluginFacts{prefix: p.GoalPrefix, name: name, build: build}
+	return &out
 }
 
 // prefixBytes reports whether a goal prefix is letters, digits and `._-` only, so that it stands in a document as it is.
@@ -80,7 +73,8 @@ func prefixByte(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-'
 }
 
-// withPOM is the attributes of a version whose lead a POM becomes: the POM's facts, with the plugin facts the version holds already.
+// withPOM is the attributes of a version whose lead a POM becomes: the POM's facts, with the facts of the main JAR the version holds
+// already.
 func withPOM(pomFacts []byte, held json.RawMessage) (json.RawMessage, error) {
 	var fx, old facts
 	if err := json.Unmarshal(pomFacts, &fx); err != nil {
@@ -88,60 +82,32 @@ func withPOM(pomFacts []byte, held json.RawMessage) (json.RawMessage, error) {
 	}
 	if len(held) > 0 && json.Unmarshal(held, &old) == nil {
 		fx.GoalPrefix, fx.PluginName, fx.PluginBuild = old.GoalPrefix, old.PluginName, old.PluginBuild
+		fx.Java, fx.JavaBuild = old.Java, old.JavaBuild
 	}
 	return json.Marshal(fx)
 }
 
-// withPlugin is the attributes of a version a main JAR with a plugin descriptor joins: what the version holds, with the JAR's plugin
-// facts when its build is not older than the one the version names; changed is false when they stay.
-func withPlugin(held json.RawMessage, p *pluginFacts) (json.RawMessage, bool, error) {
+// withJAR is the attributes of a version a main JAR joins: what the version holds, with the JAR's plugin prefix and Java line, each where
+// the JAR names it and its build is not older than the one the version's fact came from; changed is false when nothing changes.
+func withJAR(held json.RawMessage, j *jarFacts) (json.RawMessage, bool, error) {
 	var fx facts
 	if len(held) > 0 {
 		if err := json.Unmarshal(held, &fx); err != nil {
 			return nil, false, err
 		}
 	}
-	if fx.GoalPrefix != "" && p.build < fx.PluginBuild {
+	changed := false
+	if j.prefix != "" && (fx.GoalPrefix == "" || j.build >= fx.PluginBuild) {
+		fx.GoalPrefix, fx.PluginName, fx.PluginBuild, changed = j.prefix, j.name, j.build, true
+	}
+	if j.java != "" && (fx.Java == "" || j.build >= fx.JavaBuild) {
+		fx.Java, fx.JavaBuild, changed = j.java, j.build, true
+	}
+	if !changed {
 		return nil, false, nil
 	}
-	fx.GoalPrefix, fx.PluginName, fx.PluginBuild = p.prefix, p.name, p.build
 	b, err := json.Marshal(fx)
 	return b, err == nil, err
-}
-
-type coordinates struct {
-	GroupID    string `json:"groupId"`
-	ArtifactID string `json:"artifactId"`
-	Version    string `json:"version"`
-}
-
-type license struct {
-	Name string `json:"name,omitempty"`
-	URL  string `json:"url,omitempty"`
-}
-
-type scm struct {
-	Connection          string `json:"connection,omitempty"`
-	DeveloperConnection string `json:"developerConnection,omitempty"`
-	URL                 string `json:"url,omitempty"`
-	Tag                 string `json:"tag,omitempty"`
-}
-
-type dependency struct {
-	GroupID    string `json:"groupId"`
-	ArtifactID string `json:"artifactId"`
-	Version    string `json:"version,omitempty"`
-	Type       string `json:"type,omitempty"`
-	Classifier string `json:"classifier,omitempty"`
-	Scope      string `json:"scope,omitempty"`
-	Optional   bool   `json:"optional,omitempty"`
-}
-
-type relocation struct {
-	GroupID    string `json:"groupId,omitempty"`
-	ArtifactID string `json:"artifactId,omitempty"`
-	Version    string `json:"version,omitempty"`
-	Message    string `json:"message,omitempty"`
 }
 
 // checkPOM reads the POM of the file f within lim and holds its coordinates to the path's (R-MVN-007, Q-MVN-8): the POM's groupId
@@ -168,28 +134,41 @@ func checkPOM(ctx context.Context, r io.Reader, f layout.File, lim untrusted.Lim
 	return json.Marshal(factsOf(p, f.Build.Number))
 }
 
-// factsOf is what the version keeps of a POM read and checked.
+// factsOf is what the version keeps of a POM read and checked. A dependency's coordinates are kept with the POM's own properties applied
+// (`${project.version}`), as written where they do not resolve from the POM alone (a parent's property).
 func factsOf(p *pom.Project, build int) facts {
 	fx := facts{Packaging: p.Packaging, Name: p.Name, Description: p.Description, URL: p.URL, Build: build}
 	if fx.Packaging == "" {
 		fx.Packaging = "jar" // Maven's default packaging
 	}
 	if p.Parent != nil {
-		fx.Parent = &coordinates{p.Parent.GroupID, p.Parent.ArtifactID, p.Parent.Version}
+		fx.Parent = &rows.Coordinates{GroupID: p.Parent.GroupID, ArtifactID: p.Parent.ArtifactID, Version: p.Parent.Version}
 	}
 	for _, l := range p.Licenses {
-		fx.Licenses = append(fx.Licenses, license(l))
+		fx.Licenses = append(fx.Licenses, rows.License(l))
 	}
 	if s := p.SCM; s != nil {
-		fx.SCM = &scm{s.Connection, s.DeveloperConnection, s.URL, s.Tag}
+		fx.SCM = &rows.SCM{Connection: s.Connection, DeveloperConnection: s.DeveloperConnection, URL: s.URL, Tag: s.Tag}
 	}
 	for _, d := range p.Dependencies {
-		fx.Dependencies = append(fx.Dependencies, dependency(d))
+		d.GroupID, d.ArtifactID, d.Version = applied(p, d.GroupID), applied(p, d.ArtifactID), applied(p, d.Version)
+		fx.Dependencies = append(fx.Dependencies, rows.Dependency(d))
 	}
 	if r := p.Relocation; r != nil {
-		fx.Relocation = &relocation{r.GroupID, r.ArtifactID, r.Version, r.Message}
+		fx.Relocation = &rows.Relocation{GroupID: r.GroupID, ArtifactID: r.ArtifactID, Version: r.Version, Message: r.Message}
 	}
 	return fx
+}
+
+// applied is s with the POM's properties applied, s itself where it names none or one the POM alone does not resolve.
+func applied(p *pom.Project, s string) string {
+	if !strings.Contains(s, "${") {
+		return s
+	}
+	if r, err := p.Resolve(s); err == nil {
+		return r
+	}
+	return s
 }
 
 // buildOf reads the build number a version's attributes name, 0 for none.

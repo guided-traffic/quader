@@ -2,7 +2,8 @@
 
 The format `maven` ([formats/maven.md](../spec/formats/maven.md)) serves Maven repositories in the Maven 2 layout. Built so far are the
 class local, its deploy and file reads (MVN-2) and its documents, removal and signatures (MVN-3, [below](#the-local-class)), the class
-remote with its presets and mirror (MVN-4, MVN-5, [below](#the-remote-class)), and the rule
+remote with its presets and mirror (MVN-4, MVN-5, [below](#the-remote-class)), the view and the extractors (MVN-7,
+[below](#the-view-and-the-extractors)), and the rule
 libraries (MVN-1): five leaves under `internal/formats/maven/` that read a path, a version, a POM and a JAR, and write the
 `maven-metadata.xml` documents, the way Maven and Maven Resolver do, so that the format, its data port and its adapters read them one way.
 They import `internal/formats/versionkey`, `internal/formats/untrusted`, the standard library and each other, no new module, and declare
@@ -63,13 +64,13 @@ flowchart LR
 | [format.go](../../internal/formats/maven/format.go) | The descriptor (class local, layout `maven`, `ChecksumSidecars`, `FetchLeadFile`, the data port, `maven.` properties), `Match` (a read no route serves is `404`), `Inspect`, the name rule `groupId:artifactId` |
 | [routes.go](../../internal/formats/maven/routes.go) | The route table: `maven.file.get`, `maven.metadata.get`, `maven.put`; `Classify`, a checksum file the content of its file; `isMainJAR` |
 | [upload.go](../../internal/formats/maven/upload.go) | The deploy: the refusals, `checkPOM` (the path's coordinates, Q-MVN-28), `held` (a file once, its tombstone), the shadowing check of a first version, `RawDeploy`, `ScreenPublish` |
-| [hooks.go](../../internal/formats/maven/hooks.go) | `OnCommit`: the file row again under the package lock, the claim, the version and which POM leads it, a plugin JAR's prefix into the version's facts, the rows of the file and the build, the revision, `package.published` |
+| [hooks.go](../../internal/formats/maven/hooks.go) | `OnCommit`: the file row again under the package lock, the claim, the version and which POM leads it, a main JAR's prefix and Java line into the version's facts and their rows (`PutVersionFacts`), the rows of the file and the build, the revision, `package.published` |
 | [hooks_remove.go](../../internal/formats/maven/hooks_remove.go) | `OnItemsRemoved`: each file's row a tombstone, a build's row with its last file and the file's `.asc` on a permanent removal, a version with its last live file; `OnItemsRestored`: the tombstone live again |
-| [facts.go](../../internal/formats/maven/facts.go) | A version's facts: the POM's, and the goal prefix `readPlugin` reads from a main JAR's descriptor at the upload (`withPOM`, `withPlugin`: a newer build's prefix wins) |
+| [facts.go](../../internal/formats/maven/facts.go) | A version's facts (`rows.Facts`): the POM's, its dependencies' properties resolved, and the goal prefix and Java line `readJAR` reads from a main JAR at a deploy and a fill (`withPOM`, `withJAR`: a newer build's wins) |
 | [handlers_local.go](../../internal/formats/maven/handlers_local.go) | A file and its checksum files |
 | [documents.go](../../internal/formats/maven/documents.go) | The three documents and their checksum files from the rows the caller may read, the level of a snapshot's folder first (Q-MVN-30), `ETag`, `304`, `Cache-Control: private`; the base-version name, decided on its own path and the build file's |
 | [signatures.go](../../internal/formats/maven/signatures.go) | The `.asc` declaration, its detector, the gate's roles and the attestation's subjects (R-MVN-022) |
-| [view.go](../../internal/formats/maven/view.go) | The minimal view: the order, the sort key and the pre-release of a version, the stored versions of a package |
+| [view.go](../../internal/formats/maven/view.go) | The view: the order, the sort key and the pre-release of a version, the stored versions of a package, `Describe` and `Find` ([below](#the-view-and-the-extractors)) |
 | [settings.go](../../internal/formats/maven/settings.go), [settings.schema.json](../../internal/formats/maven/settings.schema.json) | `maven.versionPolicy` (R-MVN-005) |
 | [errors.go](../../internal/formats/maven/errors.go) | Every error as one line of `text/plain`, the Basic challenge on a `401` |
 | [store.go](../../internal/formats/maven/store.go), [formatdata/maven](../../internal/formatdata/maven/store.go) | The data port over `maven_files` and `maven_builds` ([00256_maven.sql](../../internal/meta/postgres/migrations/00256_maven.sql)): the rows of a deploy, the live files of an artifact or a version, a group's main JARs, a tombstone and its restore, a build row without files; a repository's purge clears both |
@@ -101,7 +102,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [remote.go](../../internal/formats/maven/remote.go) | The descriptor's remote facts (`remoteFacts`: periods, `checksumAlwaysVerified`, `checksumRequireUnsupported`, probe, catalogue); the adapter: `UpstreamRequest` (layout paths only), `PrepareFill` (a document must read), `OnFill`, `BeforeArtifact` and `upstreamSum` (the `.sha1` read as Maven Resolver reads one), `ProbeContent` (the POM) |
-| [remote_fill.go](../../internal/formats/maven/remote_fill.go) | `fillPOM`, the facts read from a fetched POM (never a refusal); `commitFill`, the rows of a fetched file; no claim, no publish |
+| [remote_fill.go](../../internal/formats/maven/remote_fill.go) | `fillPOM` and `fillJAR`, the facts read from a fetched POM and main JAR (never a refusal); `commitFill`, the rows of a fetched file through `newVersion` and `joinLive` as a deploy's; no claim, no publish |
 | [handlers_remote.go](../../internal/formats/maven/handlers_remote.go) | A file and its checksum files on a remote; the rendered document (`renderRemote`); a snapshot level served as written; a base-version name through the snapshot document's build |
 | [catalogue.go](../../internal/formats/maven/catalogue.go) | The catalogue's lookup of one package (its versions from the upstream's document, newest first) and `VersionProbe`, the POM a probe of a version downloads |
 | [presets.go](../../internal/formats/maven/presets.go) | The presets `maven-central`, `google` (with its own probe) and `gradle-plugins`, each with the hosts it redirects to, and so the repositories `upstream/<id>` |
@@ -110,6 +111,29 @@ flowchart LR
 | [metadata/read.go](../../internal/formats/maven/metadata/read.go) | `Read` of an upstream's document within untrusted's bounds; `SnapshotBuild`, the build a base-version name answers |
 | [formatdata/maven/remote_purge.go](../../internal/formatdata/maven/remote_purge.go), [backup/fixup/maven.go](../../internal/backup/fixup/maven.go) | A restore's purge of every remote's cache and its `maven_files` and `maven_builds` rows |
 | [test/mavenstub](../../test/mavenstub/stub.go) | The counting upstream of the tests on `test/stubkit`: files with their `.sha1`, documents with an `ETag` and `304`, a corpus of POMs, JARs and documents |
+
+## The view and the extractors
+
+A version's facts are one JSON (`rows.Facts`) in its attributes, written by the deploy's and the fill's commit; the same commit writes
+the rows of its runtime and its dependencies from them. The screens read the facts and the live files in one query.
+
+```mermaid
+flowchart LR
+  C["OnCommit / commitFill:<br/>POM facts, readJAR"] --> A["package_versions.attributes<br/>(rows.Facts)"]
+  C --> P["PutVersionFacts"]
+  P --> RT["package_runtimes:<br/>eclipse-temurin &lt;line&gt;"]
+  P --> DP["package_dependencies:<br/>g:a, scope, range"]
+  T["task describe"] -->|"RuntimeSource,<br/>DependencySource"| A
+  V["Describe"] -->|"ViewVersions"| Q["maven_view.sql: attributes,<br/>newest live file per kind"]
+```
+
+| File | Responsibility |
+|---|---|
+| [view.go](../../internal/formats/maven/view.go) | `Describe`: the description, the licences and the metadata members `pom`, `licenses`, `dependencies` (by scope), `files` (POM, main, classified, each with its `.asc`), `java` and `plugin` as content of the main JAR's path; `Find` by the description (R-MVN-021) |
+| [dependencies.go](../../internal/formats/maven/dependencies.go) | `RangeHolds`: a range by Maven's order, a plain version its own text alone (Q-MVN-35), the rest unknown (R-MVN-023) |
+| [cleanup.go](../../internal/formats/maven/cleanup.go) | `VersionLine`: the leading numbers (R-MVN-004, R-MVN-025) |
+| [vulnerability.go](../../internal/formats/maven/vulnerability.go) | The OSV ecosystem `Maven`, the name `groupId:artifactId` as written, Maven Resolver's order (R-MVN-023) |
+| [formatdata/maven/facts.go](../../internal/formatdata/maven/facts.go), [maven_view.sql](../../internal/meta/postgres/queries/maven_view.sql) | `Runtimes`, `Dependencies`, their sources of the task describe; `PutVersionFacts`, `ViewVersions`, `ViewFind` |
 
 ## Tests
 
@@ -127,6 +151,7 @@ flowchart LR
 | Unit | [mavenstub](../../test/mavenstub/): `TestTheStubServesTheMaven2Layout`, the stub's files, `.sha1`, `ETag` and `304` | bytes | 0.01 |
 | Unit | `maven`: a file once and its tombstone, a client's document dropped, the refusals, the POM check, a snapshot's builds, the version policy, Gradle's `.module`; the three documents through the route against `metadata/testdata/`, the level of a snapshot's folder, the base-version name, removal and restore, the prefix's merge (`TestR_MVN_005_*` to `TestR_MVN_013_*`, `TestR_MVN_019_*`) | POMs of a few hundred bytes, files of bytes, one document of 4 MiB | 0.26 for the package with the kit (1.7) |
 | Unit | `formathost`: `TestR_STOR_010_AFormatsRouteDeclaresAChecksumFileAsFilesDoes`, the host's `DeclareChecksum` over a fake item store: pending, taken, `409 checksum_mismatch` | three bodies of 40 bytes | under 0.01 |
+| Unit | `maven`: the Java of a main JAR at a deploy, a newer build's, a fill's (`TestR_MVN_023_*`); `Describe` and `Find` over the twin (`TestR_MVN_021_*`); lines, ranges and the advisory's order (`TestR_MVN_004_AVersionLineIsItsLeadingNumbers`, `TestR_MVN_023_*`); kit check 11 over the local fixture; `formatdata/maven`: `TestR_MVN_023_TheExtractorsReadJavaAndTheDependenciesByScope` | JARs under 1 KiB built in the test, a POM of 1.4 KiB | under 0.01 each; the package 0.26 to 0.30 (1.9) |
 | Integration | [mavenlocal](../../test/integration/mavenlocal/): one test, `TestR_MVN_002_ALocalRepositoryOnOneInstallation`, on one installation: the challenge, the deploy as `mvn deploy` sends it, a file once, `400 invalid_path` on both routes, checksum files before and after their file; the documents of a release, two snapshot builds and a plugin with their checksum files and `304`, the base-version name; a removal, its `.asc`, its tombstone and a build's row | about forty requests of files below 1 KiB | 4.8 to 5.1 for the test over two runs, of it 0.5 the deploy, 0.7 to 0.8 the documents, 0.3 the removal, the rest the stack's start; shard d |
 | Integration | [mavenremote](../../test/integration/mavenremote/): one test, `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`, on one installation over the counting stub: a file fetched once, a document revalidated with `304`, the negative cache, a `.sha1` mismatch refused, a snapshot upstream's base-version name, a restore's purge and the fetch after it | 4 artifacts of bytes, about thirty requests | 3.7 for the test, 4.7 for the package, of it one wait of 1.1 for the metadata period; shard c |
 | Integration | [mavenremote](../../test/integration/mavenremote/catalogue_test.go), in the same installation: a mirror pass of one artifact and the shadowing check of a local's first deploy (`R-MVN-015` subtests) | the stub's files, 4 stored, about ten requests | 0.44 to 0.47 the mirror pass, 0.10 to 0.15 the shadowing check; the test 4.5 to 6.0, the package 5.5 to 7.0 over two runs; shard c |

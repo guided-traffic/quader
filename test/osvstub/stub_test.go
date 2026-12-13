@@ -131,7 +131,7 @@ func md5b64(b []byte) string {
 func TestR_VULN_029_LayoutAndHeaders(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 
-	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "Debian\nGo\nnpm\nNuGet\nPyPI\n" {
+	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "Debian\nGo\nMaven\nnpm\nNuGet\nPyPI\n" {
 		t.Fatalf("ecosystems.txt: %d %q", r.status, r.body)
 	}
 
@@ -870,6 +870,7 @@ func TestR_VULN_029_FixtureContent(t *testing.T) { // R-VULN-006 id rules, R-VUL
 		{"Debian", IDDebian},
 		{"PyPI", IDPyPI},
 		{"Go", IDGo},
+		{"Maven", IDMaven},
 	} {
 		if !seen[need.eco+need.id] {
 			t.Errorf("fixture lacks %s %s", need.eco, need.id)

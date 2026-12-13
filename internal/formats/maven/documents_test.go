@@ -220,7 +220,7 @@ func TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem(t *testing.T) {
 // TestR_MVN_010_APluginsPrefixSurvivesItsPOMAndTheNewerBuildWins: a version's lead POM keeps the plugin facts the version holds, and
 // a JAR's plugin facts replace those of an older build and not those of a newer one. Unit of the pure merge, microseconds.
 func TestR_MVN_010_APluginsPrefixSurvivesItsPOMAndTheNewerBuildWins(t *testing.T) {
-	held, changed, err := withPlugin(nil, &pluginFacts{prefix: "acme", name: "Acme", build: 2})
+	held, changed, err := withJAR(nil, &jarFacts{prefix: "acme", name: "Acme", build: 2})
 	if err != nil || !changed {
 		t.Fatalf("withPlugin on no facts = %v %v", changed, err)
 	}
@@ -228,10 +228,10 @@ func TestR_MVN_010_APluginsPrefixSurvivesItsPOMAndTheNewerBuildWins(t *testing.T
 	if err != nil || !strings.Contains(string(merged), `"goalPrefix":"acme"`) || !strings.Contains(string(merged), `"packaging":"maven-plugin"`) {
 		t.Fatalf("withPOM = %s %v, want the POM's facts with the prefix", merged, err)
 	}
-	if _, changed, err := withPlugin(merged, &pluginFacts{prefix: "old", build: 1}); err != nil || changed {
+	if _, changed, err := withJAR(merged, &jarFacts{prefix: "old", build: 1}); err != nil || changed {
 		t.Fatalf("an older build's prefix replaced build 2's (%v %v)", changed, err)
 	}
-	if next, changed, err := withPlugin(merged, &pluginFacts{prefix: "new", build: 3}); err != nil || !changed || !strings.Contains(string(next), `"goalPrefix":"new"`) {
+	if next, changed, err := withJAR(merged, &jarFacts{prefix: "new", build: 3}); err != nil || !changed || !strings.Contains(string(next), `"goalPrefix":"new"`) {
 		t.Fatalf("a newer build's prefix = %s %v %v, want it taken", next, changed, err)
 	}
 }

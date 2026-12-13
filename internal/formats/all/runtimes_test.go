@@ -33,9 +33,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"pypi":   {runtimeeol.ProductPython},     // Requires-Python of the version's first file
 		"helm":   {runtimeeol.ProductKubernetes}, // kubeVersion of the version's Chart.yaml (formats/helm.md R-HELM-022)
 		// the go line of go.mod is the oldest Go that builds the module, and every newer Go builds it (formats/go.md Q-GO-19)
-		"go": nil,
-		// The Java a version's classes need is read from its JAR's class files with the view (formats/maven.md R-MVN-023, package MVN-7).
-		"maven": nil,
+		"go":    nil,
+		"maven": {runtimeeol.ProductJava}, // the Java line the class files of the version's main JAR need (formats/maven.md R-MVN-023)
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

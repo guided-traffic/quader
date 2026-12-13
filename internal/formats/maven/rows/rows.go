@@ -1,4 +1,5 @@
-// Package rows holds the values that cross the Maven format's data port (formats/maven.md R-MVN-006, R-MVN-008, R-MVN-012): the format
+// Package rows holds the values that cross the Maven format's data port (formats/maven.md R-MVN-006, R-MVN-008, R-MVN-012, R-MVN-023)
+// and the facts a version keeps, whose JSON both sides read: the format
 // (internal/formats/maven) and its data port (internal/formatdata/maven) both import it, and it imports nothing of either. It is a leaf.
 package rows
 
@@ -59,3 +60,92 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// Facts are what a version keeps of its POM and its main JAR (formats/maven.md R-MVN-007, R-MVN-010, R-MVN-023), the version's
+// attributes: what the screens, the dependencies, the runtime and the group's document read. A snapshot version keeps its newest
+// build's POM, whose number Build holds.
+type Facts struct {
+	Packaging    string       `json:"packaging,omitempty"`
+	Name         string       `json:"name,omitempty"`
+	Description  string       `json:"description,omitempty"`
+	URL          string       `json:"url,omitempty"`
+	Parent       *Coordinates `json:"parent,omitempty"`
+	Licenses     []License    `json:"licenses,omitempty"`
+	SCM          *SCM         `json:"scm,omitempty"`
+	Dependencies []Dependency `json:"dependencies,omitempty"`
+	Relocation   *Relocation  `json:"relocation,omitempty"`
+	// Build is the number of the snapshot build whose POM these are; 0 for a release.
+	Build int `json:"build,omitempty"`
+	// GoalPrefix and PluginName are what the upload read of the main JAR's plugin descriptor (R-MVN-010, Q-MVN-12), PluginBuild the
+	// number of the snapshot build whose JAR it was (0 for a release): the group's document names the prefix of its newest version.
+	GoalPrefix  string `json:"goalPrefix,omitempty"`
+	PluginName  string `json:"pluginName,omitempty"`
+	PluginBuild int    `json:"pluginBuild,omitempty"`
+	// Java is the Java line the main JAR's classes need, "8" for class files of major version 52 (R-MVN-023, Q-MVN-20), JavaBuild the
+	// number of the snapshot build whose JAR it was (0 for a release).
+	Java      string `json:"java,omitempty"`
+	JavaBuild int    `json:"javaBuild,omitempty"`
+}
+
+// Coordinates are a POM's parent.
+type Coordinates struct {
+	GroupID    string `json:"groupId"`
+	ArtifactID string `json:"artifactId"`
+	Version    string `json:"version"`
+}
+
+// License is a POM's `<license>`.
+type License struct {
+	Name string `json:"name,omitempty"`
+	URL  string `json:"url,omitempty"`
+}
+
+// SCM is a POM's `<scm>`.
+type SCM struct {
+	Connection          string `json:"connection,omitempty"`
+	DeveloperConnection string `json:"developerConnection,omitempty"`
+	URL                 string `json:"url,omitempty"`
+	Tag                 string `json:"tag,omitempty"`
+}
+
+// Dependency is a `<dependency>` of a POM's `<dependencies>`, its coordinates with the POM's own properties applied where they resolve;
+// Scope is as written, "" for Maven's default `compile`.
+type Dependency struct {
+	GroupID    string `json:"groupId"`
+	ArtifactID string `json:"artifactId"`
+	Version    string `json:"version,omitempty"`
+	Type       string `json:"type,omitempty"`
+	Classifier string `json:"classifier,omitempty"`
+	Scope      string `json:"scope,omitempty"`
+	Optional   bool   `json:"optional,omitempty"`
+}
+
+// Relocation is a POM's `distributionManagement/relocation`.
+type Relocation struct {
+	GroupID    string `json:"groupId,omitempty"`
+	ArtifactID string `json:"artifactId,omitempty"`
+	Version    string `json:"version,omitempty"`
+	Message    string `json:"message,omitempty"`
+}
+
+// VersionRef names a stored version for the view (R-MVN-021): its id and the coordinates of its folder.
+type VersionRef struct {
+	ID                           int64
+	GroupID, ArtifactID, Version string
+}
+
+// ViewVersion is what the screens read of a version: its attributes (the JSON of Facts) and, of each classifier and extension among its
+// live files, the newest build's file.
+type ViewVersion struct {
+	Attributes []byte
+	Files      []ViewFile
+}
+
+// ViewFile is a live file of a version: its path, classifier and extension (`jar.asc` for a signature), its build's stamp (0 and the
+// zero time for a release's file) and its size, 0 while no item holds the path.
+type ViewFile struct {
+	Path, Classifier, Extension string
+	BuildNumber                 int
+	BuildTime                   time.Time
+	Size                        int64
+}

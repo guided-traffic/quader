@@ -18,8 +18,9 @@ import (
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
-// twin is the in-memory twin of the data port: the rows of maven_files by path in the order of their deploys, the builds, and the
-// published events. A file is stored a second after the one before it, from t0, unless stamps names its time.
+// twin is the in-memory twin of the data port: the rows of maven_files by path in the order of their deploys, the builds, the
+// published events, and the facts of each version by its id as PutVersionFacts wrote them (view_test.go). A file is stored a second
+// after the one before it, from t0, unless stamps names its time.
 type twin struct {
 	mu        sync.Mutex
 	files     map[string]rows.File
@@ -27,6 +28,7 @@ type twin struct {
 	builds    []rows.Build
 	published []rows.Published
 	stamps    map[string]time.Time
+	facts     map[int64][]byte
 }
 
 var _ Store = (*twin)(nil)
@@ -34,7 +36,9 @@ var _ Store = (*twin)(nil)
 // t0 is when the twin's first file is stored.
 var t0 = time.Date(2026, 12, 13, 10, 15, 0, 0, time.UTC)
 
-func newTwin() *twin { return &twin{files: map[string]rows.File{}, stamps: map[string]time.Time{}} }
+func newTwin() *twin {
+	return &twin{files: map[string]rows.File{}, stamps: map[string]time.Time{}, facts: map[int64][]byte{}}
+}
 
 func (t *twin) File(_ context.Context, _ formats.Tx, _ int64, path string) (rows.File, bool, error) {
 	t.mu.Lock()

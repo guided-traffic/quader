@@ -10,6 +10,7 @@ import (
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
+	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	npmdata "github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -19,6 +20,7 @@ import (
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
+	mavenformat "github.com/guided-traffic/quader/internal/formats/maven"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
@@ -187,7 +189,7 @@ func runtimeSources() map[string]runtimes.Source {
 	return map[string]runtimes.Source{
 		string(npmformat.ID): npmdata.RuntimeSource, string(nugetformat.ID): nugetdata.RuntimeSource,
 		string(ansibleformat.ID): ansibledata.RuntimeSource, string(pypiformat.ID): pypidata.RuntimeSource,
-		string(helmformat.ID): helmdata.RuntimeSource,
+		string(helmformat.ID): helmdata.RuntimeSource, string(mavenformat.ID): mavendata.RuntimeSource,
 	}
 }
 
@@ -196,6 +198,6 @@ func dependencySources() map[string]dependents.Source {
 		string(npmformat.ID): npmdata.DependencySource, string(nugetformat.ID): nugetdata.DependencySource,
 		string(debformat.ID): debdata.DependencySource, string(ansibleformat.ID): ansibledata.DependencySource,
 		string(pypiformat.ID): pypidata.DependencySource, string(helmformat.ID): helmdata.DependencySource,
-		string(gomodformat.ID): gomoddata.DependencySource,
+		string(gomodformat.ID): gomoddata.DependencySource, string(mavenformat.ID): mavendata.DependencySource,
 	}
 }

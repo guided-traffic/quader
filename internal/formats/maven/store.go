@@ -36,6 +36,8 @@ type Store interface {
 	MarkRestored(ctx context.Context, tx formats.Tx, repoID int64, path string) error
 	// DeleteEmptyBuild removes the row of a snapshot build in tx when no live file holds its stamp any more (R-MVN-013).
 	DeleteEmptyBuild(ctx context.Context, tx formats.Tx, b rows.Build) error
+	// Facts are the statements of the screens and of what a version declares (view.go).
+	Facts
 }
 
 // portOf asserts the data port a hook or a handler was handed.

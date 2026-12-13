@@ -7,7 +7,7 @@ flow with no fake behind a port ([test/integration/vulnflow](../../test/integrat
 the browser journeys and the client runs (`npm audit`, `pnpm audit`, `yarn npm audit`, `dotnet restore`) in the set `vuln`, the drain of a
 node during a full sync, the failure suite and the restore drill in the set `vuln-long`, and the performance scenarios of R-VULN-028 in the
 nightly job `vuln-perf` ([performance.yml](../../.github/workflows/performance.yml)). The package formats with the vulnerability adapter
-are npm, NuGet, PyPI, Go and Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)); Ansible Galaxy and every other format
+are npm, NuGet, PyPI, Go, Maven and Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)); Ansible Galaxy and every other format
 without it show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-grype` (or `vuln-scanner-trivy` where the
 installation chose Trivy, [Grype, the default tool](#grype-the-default-tool-r-vuln-057-r-vuln-058))
 ([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049), R-VULN-033 to

@@ -12,7 +12,8 @@ import (
 // OnCommit runs in the transaction that wrote a file of the layout (R-MVN-006). It takes the package's row lock, so that the checks after
 // it run alone among the commits of the package: the file's bytes once (Q-MVN-6, another deploy may have stored the path meanwhile). It
 // writes the version with its first file (claiming the package for its first version), makes a POM the version's lead with its facts
-// when it is the newest build's (R-MVN-007, R-MVN-008), raises the package's revision, sets the file's properties (R-MVN-003) and records
+// when it is the newest build's (R-MVN-007, R-MVN-008) and writes the rows of the runtime and the dependencies its facts declare
+// (R-MVN-023), raises the package's revision, sets the file's properties (R-MVN-003) and records
 // the file's row, its build's and package.published. A remote's fill is recorded by commitFill (R-MVN-014). Anything else is refused: a
 // file enters a Maven repository through its deploy, the one through /files/ included, or a remote's fill, and a file that reached it any
 // other way would be one no row names.
@@ -45,7 +46,7 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	} else if found && row.SHA256 != sum {
 		return fileExists(p, true)
 	}
-	claim, first, err := f.joinVersion(ctx, c, pkg, up)
+	claim, first, err := f.joinVersion(ctx, tx, st, c, pkg, up)
 	if err != nil {
 		return err
 	}
@@ -87,7 +88,7 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 // joinVersion links the committed file to its version, writing the version with its first file (R-MVN-006): the package's first
 // version claims it (R-AUTHZ-018) and asks the auto claim (R-REPO-023), whose outcome it returns. A POM becomes the version's lead and
 // its facts the version's attributes when the version has no lead yet or the POM is a newer build's (R-MVN-008).
-func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, up *upload) (claim string, first bool, err error) {
+func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, pkg formats.PackageRef, up *upload) (claim string, first bool, err error) {
 	file := up.file.File
 	live, err := c.Packages.Versions(ctx, pkg)
 	if err != nil {
@@ -108,9 +109,8 @@ func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, pkg for
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return "", false, err
 	}
-	pom := isPOM(up.file)
 	if cur != nil {
-		return "", false, joinLive(ctx, c, cur, up, pom)
+		return "", false, joinLive(ctx, tx, st, c, cur, up)
 	}
 	if first {
 		res, err := c.Packages.AutoClaim(ctx, file.Package())
@@ -119,27 +119,43 @@ func (f *Format) joinVersion(ctx context.Context, c formats.CommitEvent, pkg for
 		}
 		claim = res.String()
 	}
+	return claim, first, newVersion(ctx, tx, st, c, pkg, up)
+}
+
+// newVersion writes the version of a file whose version the repository does not hold: a POM is its lead with its facts, a main JAR's
+// facts are its attributes, any other file is linked to it. The rows of the runtime and the dependencies its attributes declare are
+// written with it (R-MVN-023).
+func newVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, pkg formats.PackageRef, up *upload) error {
+	file := up.file.File
 	nv := formats.NewVersion{Version: file.Version, DisplayVersion: file.Version, CreatedBy: c.Actor}
+	pom := isPOM(up.file)
 	switch {
 	case pom:
 		nv.LeadItem, nv.Attributes = &c.Item, up.facts
-	case up.plugin != nil:
-		if nv.Attributes, _, err = withPlugin(nil, up.plugin); err != nil {
-			return "", false, err
+	case up.jar != nil:
+		var err error
+		if nv.Attributes, _, err = withJAR(nil, up.jar); err != nil {
+			return err
 		}
 	}
 	id, err := c.Packages.InsertVersion(ctx, pkg, nv)
-	if err != nil || pom {
-		return claim, first, err
+	if err != nil {
+		return err
 	}
-	return claim, first, c.Packages.LinkItem(ctx, c.Item, id, false)
+	if err := st.PutVersionFacts(ctx, tx, int64(id), nv.Attributes); err != nil {
+		return err
+	}
+	if pom {
+		return nil
+	}
+	return c.Packages.LinkItem(ctx, c.Item, id, false)
 }
 
 // joinLive links the committed file to its live version cur: a POM becomes its lead with its facts when the version has none or the POM
-// is a newer build's (R-MVN-008), the plugin facts the version holds kept; a main JAR's plugin descriptor joins the version's facts
-// (R-MVN-010).
-func joinLive(ctx context.Context, c formats.CommitEvent, cur *formats.VersionRow, up *upload, pom bool) error {
-	lead := pom && (cur.LeadItem == 0 || up.file.File.Build.Number > buildOf(cur.Attributes))
+// is a newer build's (R-MVN-008), the main JAR's facts the version holds kept; a main JAR's plugin prefix and Java line join the
+// version's facts (R-MVN-010, R-MVN-023). Changed attributes rewrite the version's rows of the runtime and the dependencies.
+func joinLive(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, cur *formats.VersionRow, up *upload) error {
+	lead := isPOM(up.file) && (cur.LeadItem == 0 || up.file.File.Build.Number > buildOf(cur.Attributes))
 	if err := c.Packages.LinkItem(ctx, c.Item, cur.ID, lead); err != nil {
 		return err
 	}
@@ -148,9 +164,9 @@ func joinLive(ctx context.Context, c formats.CommitEvent, cur *formats.VersionRo
 	switch {
 	case lead:
 		attrs, err = withPOM(up.facts, cur.Attributes)
-	case up.plugin != nil:
+	case up.jar != nil:
 		var changed bool
-		if attrs, changed, err = withPlugin(cur.Attributes, up.plugin); !changed {
+		if attrs, changed, err = withJAR(cur.Attributes, up.jar); !changed {
 			return err
 		}
 	default:
@@ -159,7 +175,10 @@ func joinLive(ctx context.Context, c formats.CommitEvent, cur *formats.VersionRo
 	if err != nil {
 		return err
 	}
-	return c.Packages.SetVersionAttributes(ctx, cur.ID, attrs)
+	if err := c.Packages.SetVersionAttributes(ctx, cur.ID, attrs); err != nil {
+		return err
+	}
+	return st.PutVersionFacts(ctx, tx, int64(cur.ID), attrs)
 }
 
 func sum32(b []byte) [32]byte {
