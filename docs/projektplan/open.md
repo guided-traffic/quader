@@ -177,8 +177,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      MVN-5 landed the same day: the presets `maven-central` (the default), `google` and `gradle-plugins`, each with the hosts it
      redirects to, a preset that names the file its connection test asks for (Google's, ADR-472, Q-MVN-33), a connection test that tells
      a web site from a Maven repository, and a version's download of its POM, its packaging's main file and Gradle's module, which a
-     mirror pass stores for the literal `groupId:artifactId` its include names (Q-MVN-34). MVN-6 (the virtual) and MVN-7 (the view, the
-     Java extractor, ranges and advisories) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     mirror pass stores for the literal `groupId:artifactId` its include names (Q-MVN-34). MVN-7 landed the same day: a version's POM facts, files and
+     dependencies by scope for the version page, the Java line a main JAR's class files need (a local's deploy and a remote's fetch)
+     judged against Java's end of life, Maven's ranges and version lines, and the advisories of OSV's ecosystem `Maven` (Q-MVN-35).
+     MVN-6 (the virtual) and MVN-9 (the sweep of superseded snapshot builds) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
