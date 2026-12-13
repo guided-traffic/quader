@@ -175,9 +175,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    packages 2,109 → about 1,683 s, derived), a shard stopped by its limit names the package it was in, and a render of hand-chosen
    screens compares every docs shot the change reaches; the two stale shots are regenerated. Next from its report: refresh the weights
    after the first green run, the slowest areas (`valkey` `TestFailover` 77 s, `proxy` `TestCollapse` 56 s, `vulnapi`'s scale tests),
-   and `upstream-registries`' docs shot, stale on a fresh local instance and green in CI (cause not found). UT-6 **in work** since
-   2026-12-13: the renders' waits after a walk's act (47 load waits, about 20 s, on `repository-npm-remote-upstream`), the Firefox flake
-   of `requests.spec.ts` and the two next `ciworkflows` tests. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   and `upstream-registries`' docs shot, stale on a fresh local instance and green in CI (cause not found). UT-6 landed on 2026-12-13: a walk's act waits
+   for the screen's frames where no call can begin any more (the act waits of seven screens 8–20 s → 2–10 s, every recorded field of 456
+   pictures identical), a call carries the document that began it (Firefox's flake of `requests.spec.ts`, about 1 in 300, gone in 600
+   runs), the two `ciworkflows` tests 6–9 → 2.8 and 2.1 → 0.6 CPU-s; `namespace-oci-deep`'s red was the product's: a list measured its
+   columns before a late icon font, now measured again on every font load (`data-table.ts`, `tab-strip.ts`). UT-7 **in work** since
+   2026-12-13: a screen's loads (about 1.3 s of quiet each), `loadWorkflows` parsed once per test binary, and the slowest integration
+   areas (`valkey` `TestFailover`, `proxy` `TestCollapse`, `vulnapi`'s scale tests). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
    The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
@@ -330,10 +334,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   configured endpoint in mode `all` gets `fingerprint("all")` and `scan` the fingerprint of an empty rule set, where the doc comment of
   `EndpointFacts` promises `""`; only cache keys and ETag text, no reader sees more or less. Taking it from the ceiling only where the
   listener restricts changes the ETag of every document on the default endpoint; to be decided with the next change of exposure.
-- **Code Linting lost its runner in Test and Release 49082680793** (07cba01a4, 2026-12-13: "The self-hosted runner lost communication
-  with the server"), so that run's Semantic Release was skipped; the next push releases. Screen part 1 failed there on
-  `namespace-oci-deep` at 1024 px ("Platform engineering" in two lines while "Latest" has 75 px), green the run before: given to UT-6
-  (whether UT-4's frame wait measures too early or the screen is cramped).
 - **`TestMemoryAdmission`'s case of far more slow downloads than the memory holds failed once** (shard b of run 49044184574, 5.2 s; passed
   in the next run): watched; a second failure is looked into.
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
