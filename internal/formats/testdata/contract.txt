@@ -838,6 +838,7 @@ formats.List: func() []Format
 formats.Lookup: func(string) (Format, bool)
 formats.MatchRoutes: func([]Route, string, string) (*Route, Params, error)
 formats.MemberDelivery: func(*Request, RepoRef) *MemberRules
+formats.NameShapeError: func(string) error
 formats.NoCommandLineLogins: func() CommandLineLogins
 formats.NoDownloadGrants: func() DownloadGrants
 formats.NoMarkup: func() Markup
@@ -1261,12 +1262,14 @@ discover.Catalogue: method CatalogueCaps(context.Context, Upstream) (CatalogueCa
 discover.Catalogue: method Children(context.Context, Upstream, LevelRequest) (LevelPage, error)
 discover.Catalogue: method Package(context.Context, Upstream, string, VersionsRequest) (PackageInfo, error)
 discover.Catalogue: method Search(context.Context, Upstream, SearchQuery) (SearchPage, error)
+discover.CatalogueCaps: field Guide NameGuide
 discover.CatalogueCaps: field Hosts []string
 discover.CatalogueCaps: field Levels []string
 discover.CatalogueCaps: field LevelsReason string
 discover.CatalogueCaps: field Search SearchKind
 discover.CatalogueCaps: field SearchHint SearchHint
 discover.CatalogueCaps: field SearchWindow int
+discover.CatalogueCaps: field Sites []SiteSearch
 discover.CatalogueCaps: field Sizes string
 discover.Cursor: alias json.RawMessage
 discover.Delivering: method Delivers(string, string) bool
@@ -1311,6 +1314,8 @@ discover.Lister: method MirrorNames(context.Context, Upstream, PageRequest) (Pag
 discover.Lister: method MirrorPlan(context.Context, Upstream, string) (Plan, error)
 discover.Method: method Valid() bool
 discover.Method: type string
+discover.NameGuide: method Valid() bool
+discover.NameGuide: type string
 discover.NameRule: type string
 discover.PackageInfo: embedded Popularity
 discover.PackageInfo: field About About
@@ -1372,6 +1377,10 @@ discover.SearchQuery: field Level LevelRef
 discover.SearchQuery: field Limit int
 discover.SearchQuery: field NamesOnly bool
 discover.SearchQuery: field Text string
+discover.SiteKind: type string
+discover.SiteSearch: field Kind SiteKind
+discover.SiteSearch: field Query string
+discover.SiteSearch: field URL string
 discover.Skip: field Reason string
 discover.Skip: field Version string
 discover.UnavailableError: field Hint SearchHint
@@ -1418,6 +1427,19 @@ discover.MaxVersionsOnPage: value = 100
 discover.MethodFeed: value Method = "feed"
 discover.MethodListing: value Method = "listing"
 discover.MethodNames: value Method = "names"
+discover.NameGuideDockerHub: value NameGuide = "dockerHub"
+discover.NameGuideGHCR: value NameGuide = "ghcr"
+discover.NameGuideGalaxy: value NameGuide = "galaxy"
+discover.NameGuideGitLab: value NameGuide = "gitlab"
+discover.NameGuideGoModule: value NameGuide = "goModule"
+discover.NameGuideGradlePlugin: value NameGuide = "gradlePlugin"
+discover.NameGuideMaven: value NameGuide = "maven"
+discover.NameGuideNpm: value NameGuide = "npm"
+discover.NameGuideNuGet: value NameGuide = "nuget"
+discover.NameGuideOCIImage: value NameGuide = "ociImage"
+discover.NameGuideOllama: value NameGuide = "ollama"
+discover.NameGuidePyPI: value NameGuide = "pypi"
+discover.NameGuideTerraform: value NameGuide = "terraform"
 discover.NameRuleLowercaseDigits: value NameRule = "lowercaseDigits"
 discover.NameRuleLowercaseDigitsUnderscore: value NameRule = "lowercaseDigitsUnderscore"
 discover.PassFull: value PassKind = "full"
@@ -1441,3 +1463,6 @@ discover.SearchHintQuay: value SearchHint = "quay"
 discover.SearchIndex: value SearchKind = "index"
 discover.SearchNone: value SearchKind = "none"
 discover.SearchUpstream: value SearchKind = "upstream"
+discover.SiteModules: value SiteKind = "modules"
+discover.SitePackages: value SiteKind = "packages"
+discover.SiteProviders: value SiteKind = "providers"

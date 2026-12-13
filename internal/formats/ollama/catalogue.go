@@ -3,6 +3,7 @@ package ollama
 import (
 	"context"
 	"crypto/sha256"
+	"net/url"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/config"
@@ -50,10 +51,85 @@ func (f *Format) boundPort() Store {
 }
 
 // CatalogueCaps implements [discover.Catalogue].
-func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
-	return discover.CatalogueCaps{
+func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (discover.CatalogueCaps, error) {
+	caps := discover.CatalogueCaps{
 		Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "perVersion",
-	}, nil
+		Guide: discover.NameGuideOllama,
+	}
+	// The sites that list what the two presets serve (R-CUR-029): ollama.com's library, and Hugging Face's models with GGUF files.
+	switch presetOf(u.Base()) {
+	case presetOllama:
+		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://ollama.com/search", Query: "q"}}
+	case presetHuggingFace:
+		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://huggingface.co/models?library=gguf", Query: "search"}}
+	}
+	return caps, nil
+}
+
+// The presets the catalogue tells apart (R-CUR-029).
+const (
+	presetOllama      = "ollama"
+	presetHuggingFace = "huggingface-gguf"
+)
+
+// presetOf is the ID of the preset whose URL the upstream's is; "" for a registry without a preset.
+func presetOf(base *url.URL) string {
+	for _, p := range upstreamPresets() {
+		if discover.SameUpstream(base, p.URL) {
+			return p.ID
+		}
+	}
+	return ""
+}
+
+// siteHosts are the hosts a name copied from a preset's site or command starts with: ollama.com's and the registry's, Hugging Face's
+// hf.co of "Use this model".
+func siteHosts(preset string) []string {
+	switch preset {
+	case presetOllama:
+		return []string{"ollama.com/", "registry.ollama.ai/"}
+	case presetHuggingFace:
+		return []string{"hf.co/", "huggingface.co/"}
+	}
+	return nil
+}
+
+// lookupModel reads a name of the lookup in the shapes the upstream's site shows (R-CUR-029, Q-CUR-277): <namespace>/<model>; a model of
+// Ollama's library by its name alone (llama3.2 is library/llama3.2); either with a tag after a colon, which the lookup asks for; and
+// with the host the preset's command names in front (ollama run hf.co/<user>/<repo>:<tag>). Any other shape answers 400 validation_failed on
+// /name.
+func lookupModel(u discover.Upstream, name string) (n, tag string, err error) {
+	name = strings.TrimSpace(name)
+	for _, h := range siteHosts(presetOf(u.Base())) {
+		if rest, ok := strings.CutPrefix(strings.ToLower(name), h); ok {
+			name = name[len(name)-len(rest):]
+			break
+		}
+	}
+	if i := strings.LastIndex(name, ":"); i >= 0 {
+		name, tag = name[:i], name[i+1:]
+		if tag, ok := FoldTag(tag); ok {
+			return lookupNamed(name, tag)
+		}
+		return "", "", modelShapeError()
+	}
+	return lookupNamed(name, "")
+}
+
+func lookupNamed(name, tag string) (string, string, error) {
+	if !strings.Contains(name, "/") {
+		name = "library/" + name
+	}
+	n, ok := FoldName(name)
+	if !ok {
+		return "", "", modelShapeError()
+	}
+	return n, tag, nil
+}
+
+func modelShapeError() error {
+	return formats.NameShapeError("An Ollama lookup takes a model's name, for example llama3.2 or library/llama3.2, a namespace's model, for " +
+		"example jmorgan/llama3.2, each with a tag after a colon where you want one, for example llama3.2:3b.")
 }
 
 // Search implements [discover.Catalogue]: no Ollama registry answers one.
@@ -69,9 +145,9 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 // Package implements [discover.Catalogue]: the tags the remote holds of the name and the looked-up tag where the upstream has it. A name
 // of which the remote holds nothing and whose looked-up tag the upstream does not have is not found.
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	n, ok := FoldName(name)
-	if !ok {
-		return discover.PackageInfo{}, nil
+	n, named, err := lookupModel(u, name)
+	if err != nil {
+		return discover.PackageInfo{}, err
 	}
 	facts := map[string]discover.VersionFacts{}
 	if st, ider := a.f.boundPort(), repositoryOf(u); st != nil && ider != nil {
@@ -84,6 +160,8 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 	look := lookedUpTag
 	if tag, ok := FoldTag(strings.TrimSpace(rq.Filter)); ok {
 		look = tag
+	} else if named != "" {
+		look = named
 	}
 	if _, held := facts[look]; !held {
 		m, found, err := upstreamTag(ctx, u, n, look)

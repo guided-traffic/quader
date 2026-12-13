@@ -60,25 +60,31 @@ func (remoteAdapter) CatalogueCaps(ctx context.Context, u discover.Upstream) (di
 	case presetDockerHub:
 		return discover.CatalogueCaps{
 			Search: discover.SearchUpstream, SearchHint: discover.SearchHintDockerHub,
-			Levels: []string{"namespace"}, Sizes: "known", Hosts: []string{hubAPI},
+			Levels: []string{"namespace"}, Sizes: "known", Hosts: []string{hubAPI}, Guide: discover.NameGuideDockerHub,
 		}, nil
 	case presetQuay:
 		return discover.CatalogueCaps{
 			Search: discover.SearchUpstream, SearchHint: discover.SearchHintQuay,
-			Levels: []string{"namespace"}, Sizes: "perVersion",
+			Levels: []string{"namespace"}, Sizes: "perVersion", Guide: discover.NameGuideOCIImage,
 		}, nil
 	case presetGHCR:
 		return discover.CatalogueCaps{
 			Search: discover.SearchNone, SearchHint: discover.SearchHintGHCR,
 			LevelsReason: "ghcr.io offers no search and no listing of images; look an image up by its full name.", Sizes: "unknown",
+			// GitHub's search of packages finds a container image by its name (R-CUR-029).
+			Guide: discover.NameGuideGHCR,
+			Sites: []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://github.com/search?type=registrypackages", Query: "q"}},
 		}, nil
 	case presetGitLab:
 		return discover.CatalogueCaps{
 			Search: discover.SearchNone, SearchHint: discover.SearchHintGitLab,
 			Levels: []string{"project"}, Sizes: "unknown", Hosts: []string{gitlabAPI},
+			// GitLab's list of public projects, which a signed-out person may search; a project's images are below its path.
+			Guide: discover.NameGuideGitLab,
+			Sites: []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://gitlab.com/explore/projects", Query: "name"}},
 		}, nil
 	}
-	caps := discover.CatalogueCaps{Search: discover.SearchNone, SearchHint: discover.SearchHintOCIRegistry, Sizes: "unknown"}
+	caps := discover.CatalogueCaps{Search: discover.SearchNone, SearchHint: discover.SearchHintOCIRegistry, Sizes: "unknown", Guide: discover.NameGuideOCIImage}
 	offered, err := catalogOffered(ctx, u)
 	if err != nil {
 		return discover.CatalogueCaps{}, err
@@ -192,6 +198,49 @@ func hubName(repo string) string {
 		return "library/" + repo
 	}
 	return repo
+}
+
+// registryHosts are the hosts a pull command of a preset's images names in front of an image (docker pull ghcr.io/<owner>/<name>).
+func registryHosts(preset string) []string {
+	switch preset {
+	case presetDockerHub:
+		return []string{"docker.io/", "index.docker.io/", "registry-1.docker.io/"}
+	case presetQuay:
+		return []string{"quay.io/"}
+	case presetGHCR:
+		return []string{"ghcr.io/"}
+	case presetGitLab:
+		return []string{"registry.gitlab.com/"}
+	}
+	return nil
+}
+
+// lookupImage reads a name of the lookup in the shapes the upstream's site shows (R-CUR-029, Q-CUR-277): an image's name, or the
+// reference a pull command names, read without the registry's host in front and without a tag or a digest. Any other shape answers 400
+// validation on /name.
+func lookupImage(base *url.URL, name string) (string, error) {
+	name = strings.ToLower(strings.TrimSpace(name))
+	hosts := registryHosts(presetOf(base))
+	if base != nil && base.Host != "" {
+		hosts = append(slices.Clone(hosts), strings.ToLower(base.Host)+"/")
+	}
+	for _, h := range hosts {
+		if rest, ok := strings.CutPrefix(name, h); ok {
+			name = rest
+			break
+		}
+	}
+	if i := strings.Index(name, "@"); i >= 0 {
+		name = name[:i]
+	}
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name = name[:i]
+	}
+	if !validName(name) {
+		return "", formats.NameShapeError("An image lookup takes an image's full name, for example stefanprodan/podinfo; a reference such as " +
+			"ghcr.io/stefanprodan/podinfo:6.7.1 is read without the registry and the tag.")
+	}
+	return name, nil
 }
 
 // validName reports whether s is an image name of R-OCI-002.
@@ -519,13 +568,12 @@ func gitlabProject(ctx context.Context, u discover.Upstream, project string, rq 
 // upstream, answers the tags list of the distribution API, which tells nothing beyond the tags. An attachment tag (the referrers tag,
 // cosign's .sig, .att, .sbom) is no version and is left out everywhere (signatures.md R-SIG-024, Q-OCI-268).
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	name = strings.ToLower(strings.TrimSpace(name))
-	if !validName(name) {
-		return discover.PackageInfo{}, nil
+	name, err := lookupImage(u.Base(), name)
+	if err != nil {
+		return discover.PackageInfo{}, err
 	}
 	var all []discover.VersionFacts
 	whole, found := false, false
-	var err error
 	switch presetOf(u.Base()) {
 	case presetDockerHub:
 		name = hubName(name)

@@ -145,6 +145,7 @@ Maintainer may, and its row reads `blocked`.
 | The verdicts of unstored versions | a port over `Evaluator.EvaluateMiss` in `internal/vuln/` |
 | The API | `internal/api/v1/upstream_catalogue_api.go`, `api/openapi.yaml` (`# >>> T-24 catalogue`) |
 | The kit | check 22 in `internal/formats/formattest` with each format's fixture of canned answers |
+| Where to find a name (R-CUR-029) | `CatalogueCaps.Guide` and `Sites` (`discover.NameGuide`, `discover.SiteSearch`), each format's `CatalogueCaps` and lookup reader, `formats.NameShapeError`; the screen's [name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts) |
 
 Tests: unit, the engine with a fake format and upstream (about 1 s); kit check 22 for five formats (milliseconds each; canned answers of a
 few kilobytes in each format's fixture); integration, `TestR_CUR_008_…` and `TestR_CUR_009_…` (npm stub with a search route, about 5 s)

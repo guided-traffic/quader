@@ -71,7 +71,7 @@ func catalogueFixture() *formattest.CatalogueFixture {
 			"https://registry.gitlab.com/v2/" + runner + "/tags/list?n=1000": ok("gl-tags.json"),
 			glAbsent: {Status: http.StatusNotFound, Body: read("gl-project-absent.json")},
 		},
-		Level: []string{"gitlab-org/gitlab-runner"}, Package: runner, Absent: "gitlab-org/gitlab-runner/absent",
+		Level: []string{"gitlab-org/gitlab-runner"}, Package: runner, Absent: "gitlab-org/gitlab-runner/absent", Malformed: "Gitlab Runner",
 		UnknownLevel: []string{"guidedtraffic/absent"},
 	}, {
 		// A registry without a preset whose catalog answers: its root lists images. The second page's Link is left out so that the

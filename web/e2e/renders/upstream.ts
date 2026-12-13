@@ -45,6 +45,8 @@ function npmCaps(over: Partial<Schema<'UpstreamCatalogue'>> = {}): Schema<'Upstr
     search: 'upstream',
     searchWindow: 5250,
     searchHint: 'npmRegistry',
+    guide: 'npm',
+    sites: [],
     levels: ['scope'],
     levelsReason: null,
     sizes: 'unknown',
@@ -498,6 +500,8 @@ const ghcrCaps: Schema<'UpstreamCatalogue'> = {
   search: 'none',
   searchWindow: null,
   searchHint: 'ghcr',
+  guide: 'ghcr',
+  sites: [{ kind: 'packages', url: 'https://github.com/search?type=registrypackages', query: 'q' }],
   levels: [],
   levelsReason: 'ghcr.io lists no namespaces.',
   sizes: 'perVersion',
@@ -585,6 +589,8 @@ const hubCaps: Schema<'UpstreamCatalogue'> = {
   ...ghcrCaps,
   search: 'upstream',
   searchHint: 'dockerHub',
+  guide: 'dockerHub',
+  sites: [],
   levels: ['namespace'],
   levelsReason: null,
   sizes: 'known',
@@ -624,6 +630,8 @@ const debCaps: Schema<'UpstreamCatalogue'> = {
   search: 'index',
   searchWindow: null,
   searchHint: 'aptIndex',
+  guide: null,
+  sites: [],
   levels: ['suite', 'component', 'architecture'],
   levelsReason: null,
   sizes: 'known',
@@ -780,3 +788,132 @@ export async function* upstreamOwnWalk(p: Page): AsyncGenerator<string> {
   ).toBeVisible();
   yield 'lookup';
 }
+
+// ---- An upstream without a search: the provider's own search and the guide (R-CUR-029) ----
+
+/** The caps of a remote whose upstream answers no search, with its guide and its site's searches. */
+function guideCaps(guide: Schema<'UpstreamCatalogue'>['guide'], sites: Schema<'UpstreamSiteSearch'>[]): Schema<'UpstreamCatalogue'> {
+  return { ...ghcrCaps, searchHint: 'noSearch', guide, sites, levelsReason: 'A name names its namespace at once.', sizes: 'unknown', queue: { waiting: 0, running: 0, failed: 0, done: 0 } };
+}
+
+const terraformCaps = guideCaps('terraform', [
+  { kind: 'providers', url: 'https://registry.terraform.io/search/providers', query: 'q' },
+  { kind: 'modules', url: 'https://registry.terraform.io/search/modules', query: 'q' },
+]);
+
+/** The answers of the walks below that are their states: a name of no shape and a name the upstream does not have. */
+export const upstreamGuideExpected = [
+  ...upstreamExpected,
+  {
+    match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/upstream\/package\?\S* answered (400|404)$/,
+    why: 'the walk answers a name of no shape and a name the upstream does not have to render their sentences',
+  },
+];
+
+/** A name of no shape, as the server answers it: 400 validation_failed on /name with the shapes in the detail (Q-CUR-276). */
+function shapeRefusal(route: Route, detail: string): Promise<void> {
+  return problem(route, {
+    type: '/api/v1/problems/validation_failed',
+    code: 'validation_failed',
+    title: 'Validation failed',
+    status: 400,
+    detail,
+    errors: [{ pointer: '/name', code: 'validation_failed', detail }],
+  });
+}
+
+function providerVersions(): Schema<'UpstreamVersion'>[] {
+  return ['18.6.1', '18.6.0', '18.5.1', '18.5.0', '18.4.2', '18.4.1', '18.4.0'].map((version, i) => ({
+    version,
+    published: null,
+    size: null,
+    unpackedSize: null,
+    flags: [],
+    platforms: ['darwin_amd64', 'darwin_arm64', 'linux_amd64', 'linux_arm64', 'windows_amd64'],
+    digest: null,
+    delivery: allExceptBlocked,
+    stored: i === 2 ? 'whole' : 'none',
+    queued: null,
+    request: null,
+  }));
+}
+
+/** Opens the disclosure "How to find a package's name" under the field. */
+async function openGuide(p: Page): Promise<void> {
+  await p.locator(`${tab} quader-disclosure.name-guide button`).first().click();
+  await expect(p.locator(`${tab} quader-upstream-name-guide`)).toBeVisible();
+}
+
+/**
+ * A Terraform remote of registry.terraform.io (the seed's, offline, answered in the browser): the links to the registry's searches of
+ * providers and of modules beside the sentence; the guide opened; a name the registry does not have, with the links again; a name of no
+ * shape with the shapes the lookup takes; and the provider looked up by the name its page shows, which the address names as stored.
+ */
+export async function* upstreamTerraformGuideWalk(p: Page): AsyncGenerator<string> {
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, terraformCaps));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
+  await p.route(packageUrl, (r) => {
+    const name = new URL(r.request().url()).searchParams.get('name') ?? '';
+    if (name === 'hashicorp') {
+      return shapeRefusal(
+        r,
+        'A Terraform lookup takes a provider as <namespace>/<type>, for example gitlabhq/gitlab, its origin address registry.terraform.io/gitlabhq/gitlab, or a module as <namespace>/<name>/<system>, for example terraform-aws-modules/vpc/aws.',
+      );
+    }
+    if (name === 'gitlabhq/gitlab' || name === 'registry.terraform.io/gitlabhq/gitlab') {
+      const versions = providerVersions();
+      return answer<'UpstreamPackage'>(r, {
+        name: 'registry.terraform.io/gitlabhq/gitlab',
+        description: '',
+        tags: {},
+        delivery: allExceptBlocked,
+        stored: 'partial',
+        request: null,
+        versions,
+        total: versions.length,
+        nextCursor: null,
+        done: true,
+      });
+    }
+    return refuse(r, 404, 'catalogue_not_found', `The upstream of platform/terraform-registry does not have a package named ${name}.`);
+  });
+  await p.reload();
+  await expect(p.locator(`${tab} [data-testid="upstream-search-hint"] quader-upstream-site-links a`).first()).toBeVisible();
+  yield '';
+  await openGuide(p);
+  yield 'guide';
+  await open(p, '?name=gitlabhq%2Fgitlabb');
+  await expect(p.locator(`${tab} [data-testid="upstream-not-found"]`)).toBeVisible();
+  yield 'not-found';
+  await open(p, '?name=hashicorp');
+  await expect(p.locator(`${tab} [data-testid="upstream-name-shape"]`)).toBeVisible();
+  yield 'shape';
+  await open(p, '?name=gitlabhq%2Fgitlab');
+  await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
+  await expect.poll(() => new URL(p.url()).searchParams.get('name')).toBe('registry.terraform.io/gitlabhq/gitlab');
+  yield 'lookup';
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/** A remote of another format without a search: the site's link beside the sentence, then the guide opened. */
+function guideWalk(caps: Schema<'UpstreamCatalogue'>): (p: Page) => AsyncGenerator<string> {
+  return async function* walk(p: Page): AsyncGenerator<string> {
+    await p.unrouteAll({ behavior: 'ignoreErrors' });
+    await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, caps));
+    await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+    await p.reload();
+    await expect(p.locator(`${tab} [data-testid="upstream-search-hint"] quader-upstream-site-links a`).first()).toBeVisible();
+    yield '';
+    await openGuide(p);
+    yield 'guide';
+    await p.unrouteAll({ behavior: 'ignoreErrors' });
+  };
+}
+
+/** Go's module mirror: pkg.go.dev's search and the guide of a module path. */
+export const upstreamGoGuideWalk = guideWalk(guideCaps('goModule', [{ kind: 'packages', url: 'https://pkg.go.dev/search', query: 'q' }]));
+
+/** Maven Central: its site's search and the guide of groupId:artifactId. */
+export const upstreamMavenGuideWalk = guideWalk(guideCaps('maven', [{ kind: 'packages', url: 'https://central.sonatype.com/search', query: 'q' }]));

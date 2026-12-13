@@ -32,6 +32,8 @@ func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover
 	return discover.CatalogueCaps{
 		Search: discover.SearchUpstream, SearchHint: discover.SearchHintGalaxy,
 		Levels: []string{"namespace"}, Sizes: "perVersion",
+		// The guide stands where a Galaxy without the keyword search has none (R-CUR-029).
+		Guide: discover.NameGuideGalaxy,
 	}, nil
 }
 

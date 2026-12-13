@@ -81,7 +81,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := 600, 1800 // pypi.org's own max-age of a page; an unknown project (Q-PYPI-12)
 	d.UpstreamPresets = []catalog.UpstreamPreset{{
-		ID: "pypi", DisplayName: "PyPI", URL: "https://pypi.org/simple/", Default: true,
+		ID: "pypi", DisplayName: "PyPI", URL: pypiURL, Default: true,
 		// pypi.org's files live on files.pythonhosted.org, which never receives the repository's account (R-PYPI-015).
 		ExtraHosts: []catalog.PresetHost{{Pattern: "files.pythonhosted.org"}},
 	}}

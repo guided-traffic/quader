@@ -8872,6 +8872,60 @@ func (e UpstreamAboutLinksKind) Valid() bool {
 	}
 }
 
+// Defines values for UpstreamCatalogueGuide.
+const (
+	UpstreamCatalogueGuideDockerHub    UpstreamCatalogueGuide = "dockerHub"
+	UpstreamCatalogueGuideGalaxy       UpstreamCatalogueGuide = "galaxy"
+	UpstreamCatalogueGuideGhcr         UpstreamCatalogueGuide = "ghcr"
+	UpstreamCatalogueGuideGitlab       UpstreamCatalogueGuide = "gitlab"
+	UpstreamCatalogueGuideGoModule     UpstreamCatalogueGuide = "goModule"
+	UpstreamCatalogueGuideGradlePlugin UpstreamCatalogueGuide = "gradlePlugin"
+	UpstreamCatalogueGuideLessThannil  UpstreamCatalogueGuide = "<nil>"
+	UpstreamCatalogueGuideMaven        UpstreamCatalogueGuide = "maven"
+	UpstreamCatalogueGuideNpm          UpstreamCatalogueGuide = "npm"
+	UpstreamCatalogueGuideNuget        UpstreamCatalogueGuide = "nuget"
+	UpstreamCatalogueGuideOciImage     UpstreamCatalogueGuide = "ociImage"
+	UpstreamCatalogueGuideOllama       UpstreamCatalogueGuide = "ollama"
+	UpstreamCatalogueGuidePypi         UpstreamCatalogueGuide = "pypi"
+	UpstreamCatalogueGuideTerraform    UpstreamCatalogueGuide = "terraform"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamCatalogueGuide enum.
+func (e UpstreamCatalogueGuide) Valid() bool {
+	switch e {
+	case UpstreamCatalogueGuideDockerHub:
+		return true
+	case UpstreamCatalogueGuideGalaxy:
+		return true
+	case UpstreamCatalogueGuideGhcr:
+		return true
+	case UpstreamCatalogueGuideGitlab:
+		return true
+	case UpstreamCatalogueGuideGoModule:
+		return true
+	case UpstreamCatalogueGuideGradlePlugin:
+		return true
+	case UpstreamCatalogueGuideLessThannil:
+		return true
+	case UpstreamCatalogueGuideMaven:
+		return true
+	case UpstreamCatalogueGuideNpm:
+		return true
+	case UpstreamCatalogueGuideNuget:
+		return true
+	case UpstreamCatalogueGuideOciImage:
+		return true
+	case UpstreamCatalogueGuideOllama:
+		return true
+	case UpstreamCatalogueGuidePypi:
+		return true
+	case UpstreamCatalogueGuideTerraform:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpstreamCatalogueMode.
 const (
 	CatalogueModeAllExceptBlocked UpstreamCatalogueMode = "allExceptBlocked"
@@ -9313,6 +9367,27 @@ func (e UpstreamRepositoryStateRequestState) Valid() bool {
 	case UpstreamRepositoryStateRequestStateOff:
 		return true
 	case UpstreamRepositoryStateRequestStateOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpstreamSiteSearchKind.
+const (
+	SiteSearchModules   UpstreamSiteSearchKind = "modules"
+	SiteSearchPackages  UpstreamSiteSearchKind = "packages"
+	SiteSearchProviders UpstreamSiteSearchKind = "providers"
+)
+
+// Valid indicates whether the value is a known member of the UpstreamSiteSearchKind enum.
+func (e UpstreamSiteSearchKind) Valid() bool {
+	switch e {
+	case SiteSearchModules:
+		return true
+	case SiteSearchPackages:
+		return true
+	case SiteSearchProviders:
 		return true
 	default:
 		return false
@@ -26787,6 +26862,11 @@ type UpstreamArchiveKey struct {
 // UpstreamCatalogue The upstream catalogue's capabilities of a remote repository (R-CUR-007, R-CUR-009): read per repository, since one format's
 // upstreams differ.
 type UpstreamCatalogue struct {
+	// Guide The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
+	// Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every
+	// repository whose upstream answers no search names one; null where the format names none.
+	Guide *UpstreamCatalogueGuide `json:"guide"`
+
 	// Hosts The hosts besides the upstream's that the catalogue reaches, from the preset (R-CUR-008); none receives a credential.
 	Hosts []string `json:"hosts"`
 
@@ -26825,9 +26905,18 @@ type UpstreamCatalogue struct {
 	SearchHint *UpstreamCatalogueSearchHint `json:"searchHint"`
 
 	// SearchWindow The deepest hit the upstream's search reaches; null when it says nothing.
-	SearchWindow *int                   `json:"searchWindow"`
-	Sizes        UpstreamCatalogueSizes `json:"sizes"`
+	SearchWindow *int `json:"searchWindow"`
+
+	// Sites The searches of the provider's own site, offered where the upstream answers no search (R-CUR-029, Q-CUR-273); empty for an
+	// upstream with a search and for one without a known site (a registry without a preset, a private index).
+	Sites []UpstreamSiteSearch   `json:"sites"`
+	Sizes UpstreamCatalogueSizes `json:"sizes"`
 }
+
+// UpstreamCatalogueGuide The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
+// Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every
+// repository whose upstream answers no search names one; null where the format names none.
+type UpstreamCatalogueGuide string
 
 // UpstreamCatalogueMode defines model for UpstreamCatalogue.Mode.
 type UpstreamCatalogueMode string
@@ -27541,6 +27630,22 @@ type UpstreamSearchPage struct {
 	Withheld     *int    `json:"withheld"`
 	WithheldNote *string `json:"withheldNote"`
 }
+
+// UpstreamSiteSearch A search on the provider's own site (R-CUR-029): the screen opens `url` in a new tab, with the text of the lookup field as the
+// parameter `query` where the site takes one.
+type UpstreamSiteSearch struct {
+	// Kind packages: the site's one search; providers and modules: the Terraform and OpenTofu registries' two.
+	Kind UpstreamSiteSearchKind `json:"kind"`
+
+	// Query The parameter of `url` that carries the lookup field's text; null where the site's address takes none.
+	Query *string `json:"query"`
+
+	// Url The address of the site's search page, https; it may hold fixed query parameters.
+	Url string `json:"url"`
+}
+
+// UpstreamSiteSearchKind packages: the site's one search; providers and modules: the Terraform and OpenTofu registries' two.
+type UpstreamSiteSearchKind string
 
 // UpstreamTestOptions What the test of a saved upstream asks besides the format's probe resource.
 type UpstreamTestOptions struct {
@@ -31500,7 +31605,7 @@ type ListUpstreamLevelParams struct {
 
 // GetUpstreamPackageParams defines parameters for GetUpstreamPackage.
 type GetUpstreamPackageParams struct {
-	// Name The package's exact name in any spelling the format reads.
+	// Name The package's exact name in any shape the format reads (R-CUR-029).
 	Name string `form:"name" json:"name"`
 
 	// Filter A substring of the version or of the name of a tag that points at it (npm's dist-tags), case-insensitive, applied by Quader (Q-CUR-182).

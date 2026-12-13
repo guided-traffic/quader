@@ -60,6 +60,36 @@ func TestR_CUR_007_TheSearchHintsOfTheAPIAreTheCatalogues(t *testing.T) {
 	}
 }
 
+// TestR_CUR_029_TheGuidesAndSiteKindsOfTheAPIAreTheCatalogues: the API's enums of `guide` and of a site's `kind` list every code a format
+// may name and no other, so that the screen has a text for each (Q-CUR-274). Microseconds on the shared parse.
+func TestR_CUR_029_TheGuidesAndSiteKindsOfTheAPIAreTheCatalogues(t *testing.T) {
+	schemas := specDocument(t).Components.Schemas
+	enum := func(schema, prop string) []string {
+		p := schemas[schema].Value.Properties[prop]
+		if p == nil {
+			t.Fatalf("R-CUR-029 %s has no %s", schema, prop)
+		}
+		var out []string
+		for _, v := range p.Value.Enum {
+			if s, ok := v.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	var guides []string
+	for _, g := range discover.NameGuides() {
+		guides = append(guides, string(g))
+	}
+	if got := enum("UpstreamCatalogue", "guide"); !slices.Equal(got, guides) {
+		t.Errorf("R-CUR-029 the API's guide enum is %v, the catalogue's guides are %v", got, guides)
+	}
+	kinds := []string{string(discover.SitePackages), string(discover.SiteProviders), string(discover.SiteModules)}
+	if got := enum("UpstreamSiteSearch", "kind"); !slices.Equal(got, kinds) {
+		t.Errorf("R-CUR-029 the API's site kinds are %v, the catalogue's are %v", got, kinds)
+	}
+}
+
 // TestR_CUR_009_ARemoteWithoutPackageNamesHasNoCatalogue: the capabilities of a generic remote search nothing and list no levels, with
 // the reason, without asking an engine (the server has none here, so a call would fail), so that its tab Upstream shows the mode and the
 // rules (repositories-and-proxy.md Q-REPO-545, api-and-ui.md Q-UI-2012). Microseconds.

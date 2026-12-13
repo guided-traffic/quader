@@ -34,6 +34,11 @@
     max-inline-size: var(--quader-settings-measure);
   }
 
+  // The guide of the names under the hint, at the hint's measure (R-CUR-029).
+  .name-guide {
+    margin-block-start: var(--quader-space-2);
+  }
+
   // Under the toggle Names only the hint keeps the gap it has under the field, so that it does not read as the toggle's own text.
   .names-only + .hint {
     margin-block-start: var(--quader-space-2);

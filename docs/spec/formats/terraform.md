@@ -827,7 +827,10 @@ Acceptance criteria:
   verified it (none for an upstream without keys, migration `00233`), and each stored zip, checked as an uploaded one is, in `tf_files`
   with its `h1:` hash. Held versions are the rows with a live file. The declarations: `Probes` (a `HEAD` of a zip,
   [Q-TF-43](#q-tf-43--the-probe-of-the-mirror-is-a-head-of-a-zip)), `Catalogue`
-  ([catalogue.go](../../../internal/formats/terraform/catalogue.go): a lookup by address and the version list, no search),
+  ([catalogue.go](../../../internal/formats/terraform/catalogue.go): a lookup by address and the version list, no search; the lookup
+  takes the names the registry's pages show, a provider's `gitlabhq/gitlab` or its origin address and a module's
+  `terraform-aws-modules/vpc/aws`, a module's download being the probe of its GitHub archive, and the tab links the registry's searches
+  of providers and of modules, [R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)),
   `VersionCanon` (a semantic version, a leading `v` dropped), `DownloadUnitFile`, and the purger `terraform-remote` of
   [internal/backup/fixup/terraform.go](../../../internal/backup/fixup/terraform.go). Tested by
   `TestR_TF_016_AReleaseThatDoesNotVerifyIsRefused` and its neighbours (unit), and

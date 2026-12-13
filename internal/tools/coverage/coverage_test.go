@@ -328,8 +328,10 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// P2 requirements, not built): 1635 + 9.
 		// 1667 since Go modules are specified (F6 of block B: R-GO-001 to R-GO-023, all P1): 1644 + 23.
 		// 1693 since Maven's repositories are specified (F7 of block B: R-MVN-001 to R-MVN-026, all P1, not built): 1667 + 26.
-		if len(m.Reqs) != 1693 || count[prioMVP] != 753 || count[prioP1] != 816 || count[prioP2] != 123 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1693 (753, 816, 123)",
+		// 1694 since a remote without a search links the provider's own search and says how to enter a name (R-CUR-029, one P1
+		// requirement): 1693 + 1.
+		if len(m.Reqs) != 1694 || count[prioMVP] != 753 || count[prioP1] != 817 || count[prioP2] != 123 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1694 (753, 817, 123)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

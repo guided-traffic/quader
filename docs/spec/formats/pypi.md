@@ -581,7 +581,9 @@ when it declares `pypi:repository-version` (PEP 629) or holds links and no scrip
 - **The probe** (R-REPO-065, Q-PYPI-15): `HEAD` of `pypi.file.get`, "a HEAD of a distribution file". The project page and the
   `.metadata` are no probe: uv reads the core metadata of many candidate versions while it resolves [I], and each would start a download.
 - **The catalogue** (R-CUR-007, Q-PYPI-16): the lookup by exact name reads the project page; `NoSearch` "pypi.org offers no search API;
-  its XML-RPC search is disabled"; `NoLevels` "a project name has no levels". `VersionProbe` names a version's files.
+  its XML-RPC search is disabled"; `NoLevels` "a project name has no levels". `VersionProbe` names a version's files. The lookup
+  takes a project's name and the requirement `name==version` of pypi.org's pip command (the version left out), and pypi.org's remote
+  links its site's search ([R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)).
 - **The download unit** is a version (`DownloadUnitVersion`): the wheel and the `.metadata` one caller fetches for one version are one
   download in the drawer.
 

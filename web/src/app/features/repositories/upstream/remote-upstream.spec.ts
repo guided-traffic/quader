@@ -659,6 +659,69 @@ describe('The tab Upstream of a remote repository', () => {
     await expectAccessible(root);
   });
 
+  it('R-CUR-029 an upstream without a search links the search of its site with the field\'s text, folds the guide of its names, and names a looked-up name as stored', async () => {
+    const sites = [
+      { kind: 'providers' as const, url: 'https://registry.terraform.io/search/providers', query: 'q' },
+      { kind: 'modules' as const, url: 'https://registry.terraform.io/search/modules', query: 'q' },
+    ];
+    const stored = upstreamPackage({ name: 'registry.terraform.io/gitlabhq/gitlab' });
+    const { root, fixture } = await open({
+      format: 'terraform',
+      url: '/projects/web/repositories/npmjs/upstream?name=hashicorp%2Fabsent',
+      fake: (c) => {
+        c.capsAnswer = catalogueCaps({ search: 'none', searchHint: 'noSearch', guide: 'terraform', sites, levels: [], levelsReason: 'No levels.' });
+        c.packages['gitlabhq/gitlab'] = stored;
+        c.packages['registry.terraform.io/gitlabhq/gitlab'] = stored;
+      },
+    });
+    const hrefs = (el: Element) => [...el.querySelectorAll<HTMLAnchorElement>('a')].map((a) => [a.firstChild?.textContent?.trim(), a.getAttribute('href'), a.target]);
+    const hint = root.querySelector<HTMLElement>('[data-testid="upstream-search-hint"]')!;
+    expect(hrefs(hint)).toEqual([
+      ['Search providers on registry.terraform.io', 'https://registry.terraform.io/search/providers?q=hashicorp%2Fabsent', '_blank'],
+      ['Search modules on registry.terraform.io', 'https://registry.terraform.io/search/modules?q=hashicorp%2Fabsent', '_blank'],
+    ]);
+    const guide = root.querySelector<HTMLElement>('form.search quader-disclosure')!;
+    const toggle = guide.querySelector<HTMLButtonElement>('button')!;
+    expect([text(toggle.querySelector('span:not(.material-icons)')!), toggle.getAttribute('aria-expanded')]).toEqual(["How to find a package's name", 'false']);
+    toggle.click();
+    await settle(fixture);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect([...guide.querySelectorAll('[data-testid="upstream-name-shapes"] li')].map((li) => text(li))).toEqual([
+      'A provider: gitlabhq/gitlab',
+      'A provider with its registry: registry.terraform.io/gitlabhq/gitlab',
+      'A module: terraform-aws-modules/vpc/aws',
+    ]);
+    // A well-formed name the upstream lacks: the sentence and the site's searches for that name.
+    const miss = root.querySelector<HTMLElement>('[data-testid="upstream-not-found"]')!;
+    expect(text(miss.querySelector('p')!)).toBe('The upstream has no package named hashicorp/absent.');
+    expect(hrefs(miss).map(([, href]) => href)).toEqual([
+      'https://registry.terraform.io/search/providers?q=hashicorp%2Fabsent',
+      'https://registry.terraform.io/search/modules?q=hashicorp%2Fabsent',
+    ]);
+    expect(root.querySelector('quader-error-notice')).toBeNull();
+    // A provider as the registry's page shows it is named as the repository stores it, in the address and the heading.
+    await TestBed.inject(Router).navigateByUrl('/projects/web/repositories/npmjs/upstream?name=gitlabhq%2Fgitlab');
+    await waitUntil(fixture, () => text(root.querySelector('[data-testid="upstream-lookup"] h2')!) === 'registry.terraform.io/gitlabhq/gitlab', 'the stored name');
+    expect(TestBed.inject(Router).url).toBe('/projects/web/repositories/npmjs/upstream?name=registry.terraform.io%2Fgitlabhq%2Fgitlab');
+    await expectAccessible(root);
+  });
+
+  it('R-CUR-029 a name of no shape the lookup reads shows the shapes it takes, not the upstream\'s not-found', async () => {
+    const { root } = await open({
+      format: 'terraform',
+      url: '/projects/web/repositories/npmjs/upstream?name=gitlab',
+      fake: (c) => {
+        c.capsAnswer = catalogueCaps({ search: 'none', searchHint: 'noSearch', guide: 'terraform', sites: [], levels: [], levelsReason: 'No levels.' });
+        c.packageError = new ApiError(400, { code: 'validation_failed', detail: 'A Terraform lookup takes …', errors: [{ pointer: '/name', code: 'validation_failed', detail: 'x' }] }, 'rid');
+      },
+    });
+    const shape = root.querySelector<HTMLElement>('[data-testid="upstream-name-shape"]')!;
+    expect(text(shape.querySelector('p')!)).toBe('The lookup does not read this name. It takes:');
+    expect(shape.querySelectorAll('[data-testid="upstream-name-shapes"] li').length).toBe(3);
+    expect(root.querySelector('[data-testid="upstream-not-found"]')).toBeNull();
+    expect(root.querySelector('quader-error-notice')).toBeNull();
+  });
+
   it('R-CUR-018 the catalogue states its own refusals in words: the upstream offline until a time, the budget used up, a document too large', async () => {
     // One instant for the screen and the expectation: the screen formats the end of the wait from the clock when it renders, the
     // expectation again afterwards, and a second that ticked over in between named another second (expected 01:41:27, got 01:41:26).

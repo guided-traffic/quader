@@ -84,7 +84,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		Identity: "the module proxy protocol's documents name versions and times, never an address: a remote serves them as the upstream sent them",
 	}
 	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "a module proxy", Base: kitUpstream, Limit: 1, Package: kitModule, Absent: "git.example.com/acme/absent",
+		Name: "a module proxy", Base: kitUpstream, Limit: 1, Package: kitModule, Absent: "git.example.com/acme/absent", Malformed: "cobra",
 		// Three versions: the list is past the kit's bound of 16 bytes.
 		Documents: map[string][]byte{kitPath(kindList, ""): []byte("v1.0.0\n" + kitKept + "\n" + kitRefused + "\n")},
 	}}}

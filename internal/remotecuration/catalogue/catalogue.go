@@ -179,6 +179,14 @@ func (e *Engine) Caps(ctx context.Context, t Target) (discover.CatalogueCaps, er
 		// A format that names no hint, or one the API does not know, shows nothing rather than a code the screen cannot say.
 		caps.SearchHint = ""
 	}
+	if !caps.Guide.Valid() {
+		caps.Guide = ""
+	}
+	// A site the screen could not open safely is left out; a site is offered only where the upstream answers no search (R-CUR-029).
+	caps.Sites = slices.DeleteFunc(slices.Clone(caps.Sites), func(s discover.SiteSearch) bool { return !discover.ValidSiteSearch(s) })
+	if caps.Search != discover.SearchNone || len(caps.Sites) == 0 {
+		caps.Sites = nil
+	}
 	caps.LevelsReason = cut(caps.LevelsReason)
 	return caps, nil
 }
@@ -537,6 +545,10 @@ func (e *Engine) fail(t Target, call string, err error, st Settings, ctx context
 				fmt.Sprintf("An answer of the upstream is larger than proxy.catalogue.max_document_bytes (%d bytes); Quader does not read it for browsing.", st.MaxDocumentBytes))
 		case errs.CodeCatalogueNotOffered:
 			e.o.Metrics.count(t.Repo, call, OutcomeNotOffered)
+			return ee
+		case errs.CodeValidation:
+			// A name of no shape the format reads (R-CUR-029): answered before any request reached the upstream, and counted as no
+			// outcome of the upstream's.
 			return ee
 		}
 		e.o.Metrics.count(t.Repo, call, OutcomeUpstreamError)

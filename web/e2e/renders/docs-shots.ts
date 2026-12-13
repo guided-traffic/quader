@@ -77,6 +77,8 @@ export const docsShots: readonly DocsShot[] = [
     state: 'package',
     region: 'main quader-remote-upstream quader-data-table >> nth=0',
   },
+  // A Terraform remote's tab Upstream with the guide under the lookup open (R-CUR-029).
+  { id: 'remote-upstream-name-guide', screen: 'repository-terraform-upstream-guide', kind: 'power', state: 'guide', region: 'main quader-remote-upstream form.search' },
   // Security and compliance (docs/manual/security/): one region of the screen each page works on.
   { id: 'vulnerabilities-report', screen: 'vulnerabilities', kind: 'plain', state: '', region: 'main quader-vulnerability-report', maskNumbers: true },
   // Findings of one severity follow the order the scan job wrote them, and a packed tarball's size differs between machines by a few

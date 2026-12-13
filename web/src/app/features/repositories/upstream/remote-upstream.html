@@ -65,8 +65,21 @@
         <ng-container i18n="@@upstream.search.names-only">Names only</ng-container>
       </quader-checkbox>
     }
-    @if (hintText(); as hint) {
-      <p class="hint" id="upstream-text-note" data-testid="upstream-search-hint">{{ hint }}</p>
+    @if (hintText() || sites().length > 0) {
+      <!-- The sentence, and beside it the provider's own search with the field's text as its query, where the upstream has none
+           (R-CUR-029). -->
+      <p class="hint" id="upstream-text-note" data-testid="upstream-search-hint">
+        {{ hintText() }}
+        @if (sites().length > 0) {
+          &ngsp;<quader-upstream-site-links [sites]="sites()" [text]="text()" />
+        }
+      </p>
+    }
+    @if (guide(); as g) {
+      <!-- How to find a package's name, closed at first (R-CUR-029): where the provider's page shows it and the shapes the lookup takes. -->
+      <quader-disclosure class="name-guide" [inline]="true" i18n-heading="@@upstream.guide.heading" heading="How to find a package's name">
+        <quader-upstream-name-guide [guide]="g" />
+      </quader-disclosure>
     }
   </form>
 
@@ -78,7 +91,15 @@
         <h2 id="upstream-lookup-title" class="lookup-title" translate="no">{{ name }}</h2>
         <button class="btn btn-tertiary on-line" type="button" (click)="clearLookup()" i18n="@@upstream.lookup.close">Close</button>
       </div>
-      <quader-upstream-package [name]="name" [project]="project()" [sizes]="c.sizes" [versionLabel]="shape().versionLabel" />
+      <quader-upstream-package
+        [name]="name"
+        [project]="project()"
+        [sizes]="c.sizes"
+        [versionLabel]="shape().versionLabel"
+        [sites]="sites()"
+        [guide]="guide()"
+        (resolved)="resolveName($event)"
+      />
     </section>
   }
 

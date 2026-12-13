@@ -31,7 +31,7 @@ const (
 
 // CatalogueCaps implements [discover.Catalogue]: a search where the service index names a search resource.
 func (remoteAdapter) CatalogueCaps(ctx context.Context, u discover.Upstream) (discover.CatalogueCaps, error) {
-	caps := discover.CatalogueCaps{LevelsReason: noLevels, Sizes: "unknown"}
+	caps := discover.CatalogueCaps{LevelsReason: noLevels, Sizes: "unknown", Guide: discover.NameGuideNuGet}
 	d, err := feedDiscovery(ctx, u)
 	if err != nil {
 		return discover.CatalogueCaps{}, err

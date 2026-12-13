@@ -864,7 +864,13 @@ and writes its row there.
    names the hint under the search field for each of its upstreams as a code (a `discover.SearchHint` constant and its place in
    `discover.SearchHints`, the API's enum `UpstreamCatalogue.searchHint` and the sentence in English and German in `searchHintText` of
    [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts),
-   [Q-CUR-166](../spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)), and adds its rows to `TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue` and
+   [Q-CUR-166](../spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)), names
+   the guide under the lookup per upstream (`CatalogueCaps.Guide`, a `discover.NameGuide` constant in `discover.NameGuides`, the API's
+   enum `UpstreamCatalogue.guide` and the steps and shapes in `nameGuideText` of
+   [name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts)), and for a well-known upstream without a search the
+   site's search (`CatalogueCaps.Sites`, an address checked with `curl` without a session); its `Package` reads the forms the site shows
+   and answers `formats.NameShapeError` for a name of no shape, which kit check 22 asks of the case's `Malformed`
+   ([R-CUR-029](../spec/remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)), and adds its rows to `TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue` and
    `TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon` in [catalogue_test.go](../../internal/formats/all/catalogue_test.go)
    ([remote-curation.md](../spec/remote-curation.md) R-CUR-023). Where its clients' documented root is often mistyped, its remote adapter
    implements the optional `formats.ProbeHinter` in `probe_hint.go` with a unit test beside it, and the code goes into the API's enum

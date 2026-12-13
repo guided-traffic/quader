@@ -6983,6 +6983,35 @@ filter in Maven's own merge: no contract change, but two notions of a cached ver
 
 **Spec:** [spec/formats/maven.md](spec/formats/maven.md) R-MVN-016, Q-MVN-38; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-475 · A lookup refuses a name of no shape, and the catalogue names a guide and the site's search
+
+**Status:** Decided by the development agent on 2026-12-13, building package CUR-HELP
+([R-CUR-029](spec/remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name),
+[Q-CUR-276](spec/remote-curation.md#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request)). An addition to the frozen
+contract: `ContractVersion` stays 24.
+
+**Context.** On a remote whose upstream answers no search, the lookup by exact name is the only way in. A Terraform remote answered
+`gitlabhq/gitlab`, the name the registry's page shows, `404 catalogue_not_found`: the person could not tell a wrong form from a missing
+package, and the screen named neither where to find a name nor in which form to enter it.
+
+**Decision.** The leaf `internal/mirror/discover`, which the contract speaks in, gains `NameGuide` (a closed list, `NameGuides`, `Valid`),
+`SiteKind`, `SiteSearch` and `ValidSiteSearch`, and `CatalogueCaps` the fields `Guide` and `Sites`. The contract gains
+`formats.NameShapeError(detail)`, the answer of `Package` for a name of no shape the format reads: `400 validation_failed` with the field
+error `/name`. The catalogue's engine clears an unknown guide, drops an unsafe site and keeps sites only where the search is `none`, and
+passes the refusal on without counting an outcome of the upstream. The surface file is regenerated with `-update-contract`; R-ARCH-008
+names `NameShapeError`. Kit check 22 holds the caps to the rule and a case's `Malformed` name to the refusal without a read of the
+upstream.
+
+**Consequences.** The zero values are the earlier behaviour: a format that names no guide shows none, one that refuses no name answers as
+before. A format with package names names a guide per upstream; one that adds a well-known upstream without a search names its site.
+
+**Alternatives considered.** `404 catalogue_not_found` for both: no contract change, the complaint stays. A code of its own for the
+refusal: precise, but a wrong field answers `validation_failed` with a pointer everywhere else (R-API-009). The guide's sentences sent by
+the server: no list, but English only (Q-CUR-166).
+
+**Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-009, R-CUR-018, R-CUR-029, Q-CUR-273 to Q-CUR-277;
+[spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
 **Status:** Decided by the development agent — it stands until the owner objects
@@ -13692,10 +13721,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-141 questions on [spec/remote-curation.md](spec/remote-curation.md).
+146 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 141 questions</summary>
+<summary>Q-CUR: 146 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13776,7 +13805,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-163](spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view) | The background engine of the role api shares the caches of its read-only view | Decided by the development agent on 2026-11-24 | (a) The engine takes the view (`proxy.Options.View`) and reads the state and the negative L1 through the view's two caches | — |
 | [Q-CUR-164](spec/remote-curation.md#q-cur-164--the-catalogue-keeps-a-page-that-found-nothing-only-when-it-asked-the-upstream) | The catalogue keeps a page that found nothing only when it asked the upstream | Decided by the development agent on 2026-11-24 | (a) A page that found nothing is kept only when a request of the call reached the network; the engine sees it in the budget's `Spend`, which the lent upstream calls before every request | — |
 | [Q-CUR-165](spec/remote-curation.md#q-cur-165--a-level-the-upstream-does-not-have-says-so-with-the-formats-naming-rule-and-one-suggestion-built-from-it) | A level the upstream does not have says so, with the format's naming rule and one suggestion built from it | Decided by the development agent on 2026-11-24 | 1 (a), 2 as stated, 3 (a), 4 (a). | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination) |
-| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own) |
+| [Q-CUR-166](spec/remote-curation.md#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language) | The hint under the upstream search is a code the screen says in its language | Decided by the development agent on 2026-11-24 | (a) A code: `discover.CatalogueCaps.SearchHint` from a closed list in the leaf (`discover.SearchHints`), one per upstream whose hint differs; `UnavailableError.Hint` for a search the engine turns off; the API's `searchHint` enum replaces `searchNote` and `searchReason`; the screen writes the sentence per code with `$localize` | [ADR-277](#adr-277--a-remote-repository-can-be-curated-delivery-rules-in-two-modes-an-upstream-catalogue-downloads-ahead-and-their-queue-requests-with-examination), [ADR-360](#adr-360--the-upstream-search-of-a-hugging-face-remote-has-a-hint-of-its-own), [ADR-453](#adr-453--the-upstream-search-of-a-helm-remote-has-a-hint-of-its-own), [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
 | [Q-CUR-167](spec/remote-curation.md#q-cur-167--a-bulks-expansion-reaches-the-hosts-the-catalogue-reaches-a-rows-fetch-reaches-no-more) | A bulk's expansion reaches the hosts the catalogue reaches; a row's fetch reaches no more | Decided by the development agent on 2026-11-24 | (a) The expansion's upstream reaches the hosts of `catalogueHosts` (the mirror's hosts and the preset's catalogue hosts), as hosts without a credential; a row's run keeps the mirror's hosts | — |
 | [Q-CUR-168](spec/remote-curation.md#q-cur-168--the-tab-downloads-lists-the-repositorys-bulks-over-its-rows-a-failed-one-says-what-failed-and-starts-again) | The tab Downloads lists the repository's bulks over its rows; a failed one says what failed and starts again | Decided by the development agent on 2026-11-24 | (a) `GET download-bulks` lists a repository's bulks newest first; the tab shows them in a table over its rows (five and **Load more**), with the state, the counters, the failure in words and one action; the notice of a start says that the bulk reads the versions first and leads to the bulk | — |
 | [Q-CUR-169](spec/remote-curation.md#q-cur-169--a-download-failure-is-said-in-the-screens-language-from-its-code-the-servers-english-sentence-folds-under-it) | A download failure is said in the screen's language from its code; the server's English sentence folds under it | Decided by the development agent on 2026-11-24 | (a) The screen writes the sentence from `code` and the members with `$localize`; a code it does not know reads as its class's sentence; the failure gains `target` (the address the upstream named and Quader refused, without its query); a bulk's bounds get a code each and a bulk without a planner `catalogue_unavailable`; `detail` stays the API's English sentence and folds under **Technical details** | — |
@@ -13840,6 +13869,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-270](spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run) | Read the index is a row of the download queue, charged to who starts it, parsed in its run | Decided by the development agent while building the rest of T-24 | (a) A row of the queue (origin `person`, its probe `{"index": true}`, its name the level as the levels API spells it, its version empty); its run reads the release and the level's indexes through the row's upstream and parses them in the run | — |
 | [Q-CUR-271](spec/remote-curation.md#q-cur-271--the-gauge-of-open-requests-is-set-by-the-dispatch-task-with-the-queues-gauges) | The gauge of open requests is set by the dispatch task with the queue's gauges | Decided by the development agent while building the rest of T-24 | (a) `quader_remote_delivery_requests_open{repo}` in the queue's metrics, set by `remote-downloads-dispatch` every minute from `DeliveryRequestsOpenCounts`, as `quader_remote_downloads` is | — |
 | [Q-CUR-272](spec/remote-curation.md#q-cur-272--debians-levels-list-what-the-release-names-and-mark-what-quader-has-not-read) | Debian's levels list what the release names and mark what Quader has not read | Decided by the development agent on 2026-12-10 | (a) A suite lists its release's `Components`, a component the release's `Architectures`, beside the parsed ones; a level not parsed is in the page's `unread`, and the screen marks it "not read yet" with its own **Read the index** | — |
+| [Q-CUR-273](spec/remote-curation.md#q-cur-273--the-format-names-the-search-of-a-well-known-upstreams-site-only-where-the-protocol-offers-none) | The format names the search of a well-known upstream's site, only where the protocol offers none | Decided by the development agent on 2026-12-13 | (a) The format's caps name the site's searches per well-known upstream (`CatalogueCaps.Sites`), matched by the preset's URL; the engine keeps them only where the search is `none` and only safe https addresses | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
+| [Q-CUR-274](spec/remote-curation.md#q-cur-274--the-guide-is-a-code-the-screen-writes-in-its-language) | The guide is a code the screen writes in its language | Decided by the development agent on 2026-12-13 | (a) `CatalogueCaps.Guide`, a code of a closed list per kind of upstream; the screen writes steps and shapes with examples | — |
+| [Q-CUR-275](spec/remote-curation.md#q-cur-275--terraform-takes-the-names-its-registrys-pages-show-a-module-included) | Terraform takes the names its registry's pages show, a module included | Decided by the development agent on 2026-12-13 | (a) The lookup reads `<ns>/<type>` (completed with the upstream's host), the origin address with the host in any case, and a module's `<ns>/<name>/<system>` with or without the host; the answer names the stored name | — |
+| [Q-CUR-276](spec/remote-curation.md#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request) | A name of no shape is refused on /name before any request | Decided by the development agent on 2026-12-13 | (a) The format's `Package` answers `formats.NameShapeError`: `400 validation_failed` with the field error `/name` and the shapes in the detail; the engine passes it on without a metric's outcome | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
+| [Q-CUR-277](spec/remote-curation.md#q-cur-277--the-other-formats-take-what-their-sites-show-and-refuse-what-they-cannot-read) | The other formats take what their sites show and refuse what they cannot read | Decided by the development agent on 2026-12-13 | (a) Each lookup reads the form its site's copy line shows: Maven `g:a:v` and a Gradle plugin ID, PyPI `name==version`, Ollama a bare name, a tag and a site's host, OCI a pull reference; each refuses a name of no shape | [ADR-475](#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search) |
 
 </details>
 

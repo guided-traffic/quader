@@ -195,6 +195,24 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - Who sees it: whoever reads the repository sees the stored version as not delivered, with its verdicts
   ([H-1729](#h-1729--a-reader-learns-what-is-being-examined)).
 
+## The link to a provider's own search
+
+Where an upstream answers no search, the tab Upstream links the provider's own site (R-CUR-029): an address the format names in code for a
+well-known upstream, never one an administrator or an upstream's answer supplies. The engine passes on only https addresses with a host,
+without a user or a fragment, and a query parameter of letters alone (`discover.ValidSiteSearch`). The link opens in a new tab with
+`rel="nofollow noopener noreferrer"`, so the site gets no handle on Quader's page and no `Referer`.
+
+```text
+ person's browser ──(typed text as ?q=)──▶ the provider's site      Quader sends nothing; no credential, no egress rule
+ person's browser ──(lookup)──▶ Quader ──▶ upstream                 as every catalogue call (R-CUR-008)
+```
+
+- The text in the field travels to the site from the person's browser, with the person's address and the site's own cookies
+  ([H-3484](#h-3484--the-site-link-sends-the-typed-text-from-the-persons-browser-to-the-providers-site)).
+- The search guard is not asked for the link ([H-3485](#h-3485--the-site-link-is-not-asked-of-the-search-guard)).
+- A name of no shape the format reads is refused before a request leaves Quader (`400 validation_failed`), so a pasted command line or a
+  host of another registry reaches no upstream.
+
 ## What this does not cover
 
 - [H-132](repository-model.md#h-132--a-replica-enforces-the-previous-repository-settings-until-its-snapshot-is-rebuilt): a replica decides
@@ -383,3 +401,19 @@ Subject: a remote with a block of a namespace's or a scope's names (`acme/*`, `@
 and the stem of a blocked prefix followed by `.`, `-` or `_`. The namespace alone (`acme`) is matched by no block of `acme/*` and is sent
 in mode `allExceptBlocked`; npm's scope alone (`@acme`) is no package name, and a term that is no name is withheld in no mode,
 `onlyAllowed` included. What makes it real: a person who searches for the company's scope rather than a package of it.
+
+### H-3484 · The site link sends the typed text from the person's browser to the provider's site
+
+Component: the links of the tab Upstream ([name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts), R-CUR-029).
+Subject: the people of an installation who use a remote whose upstream answers no search and has a known site: Terraform's two registries,
+proxy.golang.org, Maven Central, Google's Maven repository, the Gradle Plugin Portal, pypi.org, Ollama's two presets, ghcr.io and GitLab.
+Live. A click carries the field's text to the site's operator from the person's own address, with that site's cookies, past the egress
+rules and the logs of Quader. What makes it real: a person who types an internal package's name into the field and then clicks the
+link, and an operator that logs searches per visitor.
+
+### H-3485 · The site link is not asked of the search guard
+
+Component: the links of the tab Upstream (R-CUR-029) and the search guard (`Routing.Protects`, R-CUR-002, R-CUR-008). Subject: a remote
+with a site link and a block that protects an internal name. Live. The guard withholds a protected term from a search Quader sends; the
+link is no request of Quader, so the screen puts a term a block protects into the site's address unasked. What makes it real: a blocked
+internal name typed into the field and the link clicked; the lookup itself is not changed by this and sends the name as before (H-1720).

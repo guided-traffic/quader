@@ -193,7 +193,7 @@ func remoteProbes() []string { return []string{"packages/six/six-1.17.tar.gz"} }
 // catalogueFixture is check 22's: pypi.org's page of six with two versions, read by the exact name.
 func catalogueFixture() *formattest.CatalogueFixture {
 	return &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "pypi.org", Base: upstreamIndex, Limit: 1, Package: "six", Absent: "absent",
+		Name: "pypi.org", Base: upstreamIndex, Limit: 1, Package: "six", Absent: "absent", Malformed: "six/1.17.0",
 		Documents: map[string][]byte{dirSimple + "/six": upstreamJSONPage("six", remoteSixFiles("1.16", "1.17")...)},
 	}}}
 }

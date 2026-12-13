@@ -29,8 +29,16 @@ var (
 )
 
 // CatalogueCaps implements [discover.Catalogue].
-func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
-	return discover.CatalogueCaps{Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "unknown"}, nil
+func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (discover.CatalogueCaps, error) {
+	caps := discover.CatalogueCaps{
+		Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "unknown",
+		Guide: discover.NameGuideGoModule,
+	}
+	// The Go module mirror's modules are those pkg.go.dev lists and searches (R-CUR-029).
+	if discover.SameUpstream(u.Base(), upstreamPresets()[0].URL) {
+		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://pkg.go.dev/search", Query: "q"}}
+	}
+	return caps, nil
 }
 
 // Search implements [discover.Catalogue]: no module proxy offers one.
@@ -62,6 +70,10 @@ func catalogueList(ctx context.Context, u discover.Upstream, module string) ([]s
 // Package implements [discover.Catalogue]: the versions the upstream's list names, newest first by R-GO-004's order, without
 // pseudo-versions, which no list names (Q-GO-6). The list tells no time and no description.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
+	if _, ok := listPath(strings.TrimSpace(name)); !ok || modpath.Check(strings.TrimSpace(name)) != nil {
+		// A name of no module path's shape (R-CUR-029): pkg.go.dev shows the module path a lookup takes.
+		return discover.PackageInfo{}, formats.NameShapeError("A Go lookup takes a module path, for example github.com/spf13/cobra or golang.org/x/text.")
+	}
 	vs, found, err := catalogueList(ctx, u, name)
 	if err != nil || !found {
 		return discover.PackageInfo{}, err

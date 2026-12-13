@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { MalwareMark, malwareColumn, malwareShown } from '../../../shared/malware/malware-mark';
 import { NoValue } from '../../../shared/ui/no-value';
 import { MalwareSignaturesStore } from '../../../core/malware-signatures';
@@ -36,6 +36,7 @@ import {
   verdictText,
 } from './upstream-words';
 import { Loading } from '../../../shared/ui/loading';
+import { NameGuide, SiteSearch, UpstreamNameShapes, UpstreamSiteLinks } from './name-guide';
 
 /** The one act of a version's cache cell (R-CUR-024): it changes what the cell shows. */
 export type CacheAct = 'download' | 'examine' | 'discard';
@@ -60,7 +61,22 @@ export function groupedCount(n: number): string {
  */
 @Component({
   selector: 'quader-upstream-package',
-  imports: [Loading, DataTable, DeprecationMark, DistTags, ErrorNotice, MalwareMark, NoValue, RouterLink, Switch, TimeAgo, UpstreamDocs, UpstreamPopularity],
+  imports: [
+    Loading,
+    DataTable,
+    DeprecationMark,
+    DistTags,
+    ErrorNotice,
+    MalwareMark,
+    NoValue,
+    RouterLink,
+    Switch,
+    TimeAgo,
+    UpstreamDocs,
+    UpstreamNameShapes,
+    UpstreamPopularity,
+    UpstreamSiteLinks,
+  ],
   templateUrl: './upstream-package.html',
   styleUrl: './upstream-package.scss',
   host: { '[class.in-row]': 'inRow()' },
@@ -80,6 +96,12 @@ export class UpstreamPackageView {
    * says only what the row does not (Q-UI-1192). A lookup by name has no row and says all of it.
    */
   readonly inRow = input(false);
+  /** The searches of the provider's site, offered beside a name the upstream does not have (R-CUR-029). */
+  readonly sites = input<readonly SiteSearch[]>([]);
+  /** The guide of the repository's names: its shapes stand under a name of no shape the lookup reads (R-CUR-029). */
+  readonly guide = input<NameGuide | null>(null);
+  /** The name the repository stores, where the upstream's answer names it otherwise than it was looked up (gitlabhq/gitlab). */
+  readonly resolved = output<string>();
 
   protected readonly pkg = signal<UpstreamPackage | null>(null);
   protected readonly versions = signal<readonly UpstreamVersion[]>([]);
@@ -132,6 +154,14 @@ export class UpstreamPackageView {
   protected readonly stateSentence = computed(() => {
     const f = this.failure();
     return f ? catalogueState(f, 'package') : null;
+  });
+  /** The upstream does not have a well-formed name (R-CUR-029): said with the searches of the provider's site. */
+  protected readonly notFound = computed(() => this.failure()?.problem?.code === 'catalogue_not_found');
+  protected readonly notFoundText = computed(() => $localize`:@@upstream.lookup.not-found:The upstream has no package named ${this.name()}:name:.`);
+  /** A name of no shape the lookup reads (400 validation_failed on /name, R-CUR-029): the shapes it takes, where the format names its guide. */
+  protected readonly shapeRefused = computed(() => {
+    const p = this.failure()?.problem;
+    return !!this.guide() && p?.code === 'validation_failed' && (p.errors ?? []).some((e) => e.pointer === '/name');
   });
 
   protected readonly noVersions = $localize`:@@upstream.versions.empty:The upstream lists no version of this package.`;
@@ -213,6 +243,9 @@ export class UpstreamPackageView {
       const page = this.settle(await this.api.package(this.actions.repository(), name, fresh ? null : this.next(), filter));
       if (generation !== this.generation) return;
       this.pkg.set(page);
+      // A name looked up in another shape than the one the repository stores (a provider's gitlabhq/gitlab) is named as stored, so
+      // that the acts below decide on the stored package (R-CUR-029).
+      if (fresh && page.name !== name) this.resolved.emit(page.name);
       this.versions.update((vs) => (fresh ? page.versions : [...vs, ...page.versions.filter((v) => !vs.some((x) => x.version === v.version))]));
       this.next.set(page.done ? null : page.nextCursor);
       this.failure.set(null);

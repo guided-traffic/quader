@@ -597,7 +597,10 @@ Status: **Built** (OL-3): [catalogue.go](../../../internal/formats/ollama/catalo
   view answer no search; enter a model's name, such as library/llama3.2"); no levels (`NoLevels`: a name names its namespace and its
   model at once). A package's versions are the tags the remote holds and, for a filter text that is a tag, that tag when the upstream
   has it (one manifest request); a filter that is no tag asks for `latest` (Q-OLL-30). Sizes are `perVersion`: a tag's size is its
-  layers' sum, read from its manifest. No tag is scraped from a web page.
+  layers' sum, read from its manifest. No tag is scraped from a web page. The lookup takes the names an `ollama run` command writes: a
+  bare name of the library (`llama3.2`, read as `library/llama3.2`), a namespace's, either with `:<tag>` and with `ollama.com/`,
+  `registry.ollama.ai/`, `hf.co/` or `huggingface.co/` before it; each preset links its site's search (ollama.com's, Hugging Face's
+  GGUF models) ([R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)).
 - **Probes** (R-REPO-065): `GET` and `HEAD` of a manifest by tag, each a version's probe; the background download fills the tag's blobs
   and, for a list, every child and its blobs, so a second pull under the malware switch finds them checked (R-MAL-017's reasoning).
 - **One download** is one tag pulled with its blobs (`DownloadUnitImage`, R-OPS-049); the data port resolves a blob's digest to the

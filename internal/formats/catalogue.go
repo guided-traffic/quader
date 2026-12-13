@@ -45,6 +45,14 @@ type IndexReader interface {
 	ReadIndex(ctx context.Context, u discover.Upstream, subject string) (files, parsed int, bytes int64, err error)
 }
 
+// NameShapeError is the answer of a lookup whose name has no shape the format reads (remote-curation.md R-CUR-029, Q-CUR-276):
+// 400 validation_failed on the field /name, whose detail names the shapes the lookup takes with an example of each. A well-formed name the
+// upstream does not have stays a page that is not found (404 catalogue_not_found).
+func NameShapeError(detail string) error {
+	return errs.E(errs.Invalid, errs.CodeValidation, detail,
+		errs.WithFields(errs.FieldError{Pointer: "/name", Code: errs.CodeValidation, Detail: detail}))
+}
+
 // CatalogueDeclaration is what a format with the class remote declares of its upstream catalogue (R-CUR-007), as it declares its
 // probes: the calls its remote adapter answers and, for each it does not, one sentence why. The lookup by exact name (Package and
 // VersionProbe) is the floor every such format declares; Register refuses a format with the class remote that declares no catalogue,

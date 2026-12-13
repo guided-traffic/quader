@@ -39,6 +39,8 @@ export function catalogueCaps(over: Partial<UpstreamCatalogue> = {}): UpstreamCa
     search: 'upstream',
     searchWindow: 5250,
     searchHint: 'npmRegistry',
+    guide: 'npm',
+    sites: [],
     levels: ['scope'],
     levelsReason: null,
     sizes: 'unknown',

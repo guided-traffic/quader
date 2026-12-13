@@ -11503,8 +11503,11 @@ export interface paths {
          * @description A package by its exact name and one page of its versions, newest first by the format's order (R-CUR-007, R-CUR-009): what the
          *     upstream tells of each without a download (time, size, flags, platforms, digest) and the repository's state of each (`delivery`,
          *     `stored`, `queued`, `request`). The package document is read from the repository's store when it holds one and otherwise without
-         *     storing it (R-CUR-008). Every reader may look up any package, in either mode, so that a person can ask for it (Q-CUR-14). `404
-         *     catalogue_not_found` when the upstream does not have it. Needs `read`; a local or virtual repository answers `400 not_applicable`.
+         *     storing it (R-CUR-008). Every reader may look up any package, in either mode, so that a person can ask for it (Q-CUR-14). The
+         *     name is taken in the shapes the provider's site shows (R-CUR-029: a Terraform provider's `<namespace>/<type>`, a module's
+         *     `<namespace>/<name>/<system>`), and the answer's `name` is the one the repository stores. `400 validation_failed` on the field `/name`
+         *     for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found` when the
+         *     upstream does not have a well-formed name. Needs `read`; a local or virtual repository answers `400 not_applicable`.
          */
         get: operations["getUpstreamPackage"];
         put?: never;
@@ -26523,6 +26526,18 @@ export interface components {
              * @enum {string|null}
              */
             searchHint: "dockerHub" | "dockerHubUnavailable" | "quay" | "ghcr" | "gitlab" | "ociRegistry" | "npmRegistry" | "npmNoSearch" | "nugetSearch" | "nugetNoSearch" | "galaxy" | "galaxyNoSearch" | "aptIndex" | "huggingFace" | "helmIndex" | "noSearch" | null;
+            /**
+             * @description The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
+             *     Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every
+             *     repository whose upstream answers no search names one; null where the format names none.
+             * @enum {string|null}
+             */
+            guide: "terraform" | "goModule" | "maven" | "gradlePlugin" | "pypi" | "ollama" | "dockerHub" | "ghcr" | "gitlab" | "ociImage" | "npm" | "nuget" | "galaxy" | null;
+            /**
+             * @description The searches of the provider's own site, offered where the upstream answers no search (R-CUR-029, Q-CUR-273); empty for an
+             *     upstream with a search and for one without a known site (a registry without a preset, a private index).
+             */
+            sites: components["schemas"]["UpstreamSiteSearch"][];
             /** @description The kinds of the levels above a package, outermost first (scope; namespace; project; suite, component, architecture). */
             levels: string[];
             /** @description Why the upstream lists no levels; null where the root lists packages or levels. */
@@ -26545,6 +26560,28 @@ export interface components {
             };
             /** @description The caller holds manage on the repository or the system role admin (R-CUR-005). */
             maySetRules: boolean;
+        };
+        /**
+         * @description A search on the provider's own site (R-CUR-029): the screen opens `url` in a new tab, with the text of the lookup field as the
+         *     parameter `query` where the site takes one.
+         */
+        UpstreamSiteSearch: {
+            /**
+             * @description packages: the site's one search; providers and modules: the Terraform and OpenTofu registries' two.
+             * @enum {string}
+             */
+            kind: "packages" | "providers" | "modules";
+            /**
+             * Format: uri
+             * @description The address of the site's search page, https; it may hold fixed query parameters.
+             * @example https://registry.terraform.io/search/providers
+             */
+            url: string;
+            /**
+             * @description The parameter of `url` that carries the lookup field's text; null where the site's address takes none.
+             * @example q
+             */
+            query: string | null;
         };
         /** @description The open request entry of a subject (R-CUR-015), null for none. */
         UpstreamRequestState: {
@@ -50303,6 +50340,8 @@ export interface operations {
                      *       "search": "upstream",
                      *       "searchWindow": 5250,
                      *       "searchHint": "npmRegistry",
+                     *       "guide": "npm",
+                     *       "sites": [],
                      *       "levels": [
                      *         "scope"
                      *       ],
@@ -50482,7 +50521,7 @@ export interface operations {
     getUpstreamPackage: {
         parameters: {
             query: {
-                /** @description The package's exact name in any spelling the format reads. */
+                /** @description The package's exact name in any shape the format reads (R-CUR-029). */
                 name: string;
                 /** @description A substring of the version or of the name of a tag that points at it (npm's dist-tags), case-insensitive, applied by Quader (Q-CUR-182). */
                 filter?: string;

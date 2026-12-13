@@ -228,7 +228,7 @@ func catalogueFixture() *formattest.CatalogueFixture {
 		Name: "the Terraform Registry", Base: "https://registry.terraform.io/", Limit: 2,
 		Documents: map[string][]byte{MirrorVersionsPath("registry.terraform.io/hashicorp/null"): doc},
 		Search:    "null", Level: []string{"hashicorp"},
-		Package: "registry.terraform.io/hashicorp/null", Absent: "registry.terraform.io/hashicorp/absent",
+		Package: "registry.terraform.io/hashicorp/null", Absent: "registry.terraform.io/hashicorp/absent", Malformed: "hashicorp",
 	}}}
 }
 

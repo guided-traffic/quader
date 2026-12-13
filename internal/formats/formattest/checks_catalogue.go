@@ -25,7 +25,9 @@ import (
 // answers a page that lists nothing and says Unknown within three reads of the upstream (Q-CUR-165); an answer above the catalogue's bound fails with
 // catalogue_answer_too_large; and no call reaches a host outside the upstream and the hosts the capabilities declare. A format whose
 // upstream serves READMEs (discover.Documented, R-CUR-028) answers the README of the version the lookup's About names within two reads
-// of the upstream (the README and the document that names its address), and the lookup's About names the case's licence.
+// of the upstream (the README and the document that names its address), and the lookup's About names the case's licence. A repository
+// whose upstream answers no search names the guide of its names, and a site of the provider only as an https search of the list's kinds;
+// a case's Malformed name answers 400 validation_failed on /name without a read of the upstream (R-CUR-029).
 const CheckCatalogue Check = 22
 
 // CatalogueFixture is the fixture of check 22: one case per upstream of the format whose capabilities differ (a preset with its
@@ -45,11 +47,13 @@ type CatalogueCase struct {
 	Answers   map[string]CannedAnswer
 	Documents map[string][]byte
 	// Search is the text of the search case, Level the path of the level case ([] for the root), Package the name the lookup reads (at
-	// least two versions) and Absent a name the upstream does not have.
-	Search  string
-	Level   []string
-	Package string
-	Absent  string
+	// least two versions) and Absent a name the upstream does not have. Malformed is a name of no shape the lookup reads, "" for none
+	// (R-CUR-029).
+	Search    string
+	Level     []string
+	Package   string
+	Absent    string
+	Malformed string
 	// Limit is the page size of every call, small enough that the search, the level and the versions each take more than one page.
 	Limit int
 	// UnknownLevel is the path of a level the upstream does not have, for an upstream that tells an unknown level from an empty one:
@@ -226,6 +230,7 @@ func (r *run) catalogueCase(cat formats.Catalogue, c CatalogueCase) {
 	case caps.Sizes != "known" && caps.Sizes != "perVersion" && caps.Sizes != "unknown":
 		failf("the capabilities' sizes are %q, want known, perVersion or unknown", caps.Sizes)
 	}
+	catalogueGuide(caps, failf)
 	limit := max(c.Limit, 1)
 	r.catalogueSearch(ctx, cat, u, c, caps, limit, failf)
 	r.catalogueLevel(ctx, cat, u, c, caps, limit, failf)
@@ -240,6 +245,24 @@ func (r *run) catalogueCase(cat formats.Catalogue, c CatalogueCase) {
 		}
 	}
 	r.catalogueTooLarge(ctx, cat, c, failf)
+}
+
+// catalogueGuide holds the capabilities to the guide and the sites of R-CUR-029: a guide of the list where there is one, and one where
+// the upstream answers no search; a site only where it answers none, each an https search of the list's kinds.
+func catalogueGuide(caps discover.CatalogueCaps, failf func(string, ...any)) {
+	switch {
+	case caps.Guide != "" && !caps.Guide.Valid():
+		failf("the capabilities' guide is %q, want one of discover.NameGuides (the screen says a text for each)", caps.Guide)
+	case caps.Search == discover.SearchNone && caps.Guide == "":
+		failf("the capabilities answer no search and name no guide: a person needs to know which name to enter (R-CUR-029)")
+	case caps.Search != discover.SearchNone && len(caps.Sites) > 0:
+		failf("the capabilities name the site %v beside a search of their own (R-CUR-029)", caps.Sites)
+	}
+	for _, s := range caps.Sites {
+		if !discover.ValidSiteSearch(s) {
+			failf("the capabilities name the site %+v, which is no https search of the list's kinds (R-CUR-029)", s)
+		}
+	}
 }
 
 func (r *run) validName(name string) bool {
@@ -442,6 +465,17 @@ func (r *run) cataloguePackage(ctx context.Context, cat formats.Catalogue, u *fa
 	}
 	if p, err := cat.Package(ctx, u, c.Absent, discover.VersionsRequest{Limit: limit}); err != nil || p.Found {
 		failf("Package %s, which the upstream does not have, answers found %v and %v, want not found and no error", c.Absent, p.Found, err)
+	}
+	if c.Malformed != "" {
+		reads := u.reads
+		_, err := cat.Package(ctx, u, c.Malformed, discover.VersionsRequest{Limit: limit})
+		e, ok := errs.As(err)
+		switch {
+		case !ok || e.Code != errs.CodeValidation || len(e.Fields) == 0 || e.Fields[0].Pointer != "/name":
+			failf("Package %q, a name of no shape the lookup reads, answers %v, want 400 validation_failed on /name (R-CUR-029)", c.Malformed, err)
+		case u.reads != reads:
+			failf("Package %q, a name of no shape the lookup reads, read the upstream", c.Malformed)
+		}
 	}
 	r.catalogueReadme(ctx, cat, u, c, versions, failf)
 }

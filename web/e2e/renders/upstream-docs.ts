@@ -24,6 +24,8 @@ function caps(format: 'npm' | 'nuget' | 'ansible'): Schema<'UpstreamCatalogue'> 
     search: 'upstream',
     searchWindow: null,
     searchHint: hint,
+    guide: ({ npm: 'npm', nuget: 'nuget', ansible: 'galaxy' } as const)[format],
+    sites: [],
     levels: format === 'nuget' ? [] : [format === 'npm' ? 'scope' : 'namespace'],
     levelsReason: format === 'nuget' ? 'NuGet IDs have no levels; search for a prefix with id:.' : null,
     sizes: format === 'ansible' ? 'perVersion' : 'unknown',

@@ -468,6 +468,8 @@ Priority: **P1** · Covers: ART-044
   | `levels: [<kind>…]` | the levels above a package, outermost first (`scope`; `namespace`; `suite`, `component`, `architecture`), each listable; empty with `levelsReason` |
   | `lookup` | a package by its exact name; every format has it (the floor) |
   | `versions` | the versions of a package with what the upstream tells of each without a download: `published`, `size` (`sizes: known \| perVersion \| unknown`), flags (`deprecated`, `yanked`, `unlisted`, `prerelease`), platforms, a digest |
+  | `guide` | the code of the guide "How to find a package's name": where the provider's site shows a name and the shapes the lookup takes (R-CUR-029) |
+  | `sites` | the searches of the provider's own site, only with `search: none` and only for a well-known upstream (R-CUR-029) |
 
 - **The order of a package's versions** is the format's, newest first, for every upstream of the format, whatever order the upstream's
   API answers in ([Q-CUR-180](#q-cur-180--docker-hubs-and-quays-tags-are-listed-in-the-tag-order)): an image's tags by the tag order, the
@@ -526,6 +528,13 @@ Priority: **P1** · Covers: ART-044
       LevelsReason string
       Sizes        string     // "known", "perVersion", "unknown"
       Hosts        []string   // the hosts besides the upstream's that the calls reach, from the preset (R-CUR-008)
+      Guide        NameGuide  // the code of the guide under the lookup (R-CUR-029); the screen writes it
+      Sites        []SiteSearch // the site's searches where the protocol offers none (R-CUR-029)
+  }
+  type SiteSearch struct {
+      Kind  SiteKind // "packages", "providers", "modules"
+      URL   string   // https, without a user or a fragment
+      Query string   // the parameter that carries the field's text; "" for none
   }
 
   type SearchQuery struct {
@@ -697,10 +706,10 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
 
 | Path | Answer |
 |---|---|
-| `upstream` | the capabilities (R-CUR-007) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
+| `upstream` | the capabilities (R-CUR-007, with `guide` and `sites` of R-CUR-029) for this repository, the mode, the counts of rules, open requests (for those who may see them) and of the queue by state, and `"hosts"`; a remote of a format without package names answers `search: none` and no levels without asking its upstream ([api-and-ui.md](api-and-ui.md) Q-UI-2014) |
 | `upstream/search?q=&namesOnly=&level=&cursor=&limit=` | a page of hits; `400 catalogue_not_offered` where the capability is `none` |
 | `upstream/levels?level=&cursor=&limit=` | a page of a level (`level` is the path joined by `/`, each part URL-encoded); `unknown` when the upstream does not have it: `upstream` (the preset's display name, else the URL's host), `rule`, `forbidden`, `suggestion` (Q-CUR-165) |
-| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `404 catalogue_not_found` when the upstream does not have it |
+| `upstream/package?name=&cursor=&limit=&filter=` | the package and a page of its versions; `filter` keeps the versions whose text or whose tag's name holds it, over the whole list ([Q-CUR-182](#q-cur-182--the-version-filter-of-the-catalogue-finds-a-version-by-the-name-of-its-tag)); `404 catalogue_not_found` when the upstream does not have it; `400 validation_failed` on `/name` for a name of no shape the format reads ([R-CUR-029](#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)) |
 | `upstream/readme?name=&version=` | the README of a version of the package, read through and not stored, rendered and sanitized, or why there is none (`none`, `unreachable` with the host, `limited` with `until`); asked after the wiki check, `404` for a reader who may not read the wiki; `400 catalogue_not_offered` for a format whose packages carry none ([R-CUR-028](#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored)) |
 | `upstream/vulnerabilities` (`POST`, `{"name", "versions": [≤ 50]}`) | the vulnerability verdict of each version that is not stored, computed as the miss gate computes it (`Evaluator.EvaluateMiss`, nothing written, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); a format the vulnerability scanning does not cover answers `"notCovered": true` (R-CUR-014) |
 
@@ -1396,6 +1405,8 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     official images are under library/<name>."); where the capability is `none`, the field becomes **Look up by name** and the sentence
     says why and what to enter instead ("ghcr.io offers no search; enter an image's full name, for example stefanprodan/podinfo.").
     The sentences per code are [Q-CUR-166](#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language)'s.
+    Where the capability is `none`, the sentence is followed by the links to the provider's own search, and under the field the
+    disclosure **How to find a package's name** is closed by default (R-CUR-029).
   - Where the format has levels, a level bar beside the results (the breadcrumb of the level, its children as a list); for Debian the
     suites the remote knows, the components and architectures the release names, each one whose index is not read yet marked "not read
     yet" with its own **Read the index** (a download ahead of the index documents, R-DEB-036, Q-CUR-272).
@@ -2190,6 +2201,99 @@ Acceptance criteria:
   version, folded in a row, a reader without the wiki, an unreachable host, a rate limit, a failure, the budget, OCI and Debian.
 - Renders (`repository-npm-upstream-readme`, `repository-nuget-upstream-readme`, `repository-ansible-upstream-readme`, in German too).
 
+### R-CUR-029 · Where the upstream answers no search, the tab Upstream links the provider's own search and says how to enter a name
+Priority: **P1** · Covers: quader-only
+
+The owner's complaint of 2026-12-13: on a Terraform remote, `gitlabhq/gitlab` answered `404 catalogue_not_found`, although it is the
+name the registry's page shows. A person on a remote whose upstream answers no search (R-CUR-007, `search: none`) needs to know where
+to find a name and in which form to enter it.
+
+```mermaid
+flowchart LR
+  P[Person] -- opens --> S["Search on the provider's site<br/>(new tab, the field's text as query)"]
+  S -- copies the name --> F[Look up field]
+  F -- name --> L{"format reads<br/>the shape?"}
+  L -- no --> V["400 validation_failed on /name<br/>screen lists the shapes"]
+  L -- yes --> U{upstream has it?}
+  U -- no --> N["404 catalogue_not_found<br/>screen offers the site again"]
+  U -- yes --> K["the package; the address<br/>names the stored name"]
+```
+
+- **The site's search** ([Q-CUR-273](#q-cur-273--the-format-names-the-search-of-a-well-known-upstreams-site-only-where-the-protocol-offers-none)):
+  `discover.CatalogueCaps.Sites`, a list of `discover.SiteSearch` (`kind` `packages`, `providers` or `modules`, an https `url`, the
+  `query` parameter that carries the field's text or none), named by the format for a well-known upstream only. The engine keeps a site
+  only where the capability is `search: none` and drops one that is not https, carries a user or a fragment, or whose parameter is not
+  letters alone (`discover.ValidSiteSearch`). An upstream without a known site (a registry without a preset, a private index) names
+  none. The sites, each answered `200` without a session on 2026-12-13:
+
+  | Format | Upstream | Site's search |
+  |---|---|---|
+  | Terraform | registry.terraform.io | providers `https://registry.terraform.io/search/providers?q=`, modules `…/search/modules?q=` |
+  | Terraform | registry.opentofu.org | providers `https://search.opentofu.org/providers`, modules `…/modules` (the site searches in the page, no query) |
+  | Go | proxy.golang.org | `https://pkg.go.dev/search?q=` |
+  | Maven | Maven Central | `https://central.sonatype.com/search?q=` |
+  | Maven | Google's Maven repository | `https://maven.google.com/web/index.html` (no query) |
+  | Maven | the Gradle Plugin Portal | `https://plugins.gradle.org/search?term=` |
+  | PyPI | pypi.org | `https://pypi.org/search/?q=` |
+  | Ollama | registry.ollama.ai | `https://ollama.com/search?q=` |
+  | Ollama | Hugging Face's Ollama view | `https://huggingface.co/models?library=gguf&search=` |
+  | OCI | ghcr.io | `https://github.com/search?type=registrypackages&q=` |
+  | OCI | GitLab | `https://gitlab.com/explore/projects?name=` |
+
+- **The guide** ([Q-CUR-274](#q-cur-274--the-guide-is-a-code-the-screen-writes-in-its-language)): `discover.CatalogueCaps.Guide`, a code
+  of `discover.NameGuides()` (`terraform`, `goModule`, `maven`, `gradlePlugin`, `pypi`, `ollama`, `dockerHub`, `ghcr`, `gitlab`,
+  `ociImage`, `npm`, `nuget`, `galaxy`), named per upstream by every format with package names; the screen writes the steps (where the
+  site shows the name) and the shapes the lookup takes, each with an example, in its own language, as for `searchHint` (Q-CUR-166). The
+  engine clears a code it does not know.
+- **The names the lookup takes** ([Q-CUR-275](#q-cur-275--terraform-takes-the-names-its-registrys-pages-show-a-module-included),
+  [Q-CUR-277](#q-cur-277--the-other-formats-take-what-their-sites-show-and-refuse-what-they-cannot-read)) are the forms the provider's
+  page shows. The answer names the package by its stored name, and the screen puts that name into the address (`?name=`), so a refusal's
+  link (R-CUR-004) and the address of a looked-up package agree:
+
+  | Format | Takes | Refused as of no shape |
+  |---|---|---|
+  | Terraform | a provider `gitlabhq/gitlab`; its origin address `registry.terraform.io/gitlabhq/gitlab`, the host in any case; a module `terraform-aws-modules/vpc/aws`, with or without the host, its system in any case | one or four parts without the host; the address of another registry (the detail names both hosts) |
+  | Go | a module path `github.com/spf13/cobra` | a path `modpath.Check` refuses (`cobra`) |
+  | Maven | `groupId:artifactId`; `groupId:artifactId:version` (the version is dropped); on the Gradle Plugin Portal a plugin ID `com.gradleup.shadow`, looked up as its marker `com.gradleup.shadow:com.gradleup.shadow.gradle.plugin` | a name without a colon outside the portal; a part Maven's layout refuses |
+  | PyPI | a project `requests`; a requirement `requests==2.32.3` (the version is dropped) | a name PEP 508 refuses (`six/1.17.0`) |
+  | Ollama | `llama3.2` (the library's), `jmorgan/llama3.2`, either with `:<tag>`; with `ollama.com/`, `registry.ollama.ai/`, `hf.co/` or `huggingface.co/` before it | a name of no model (`library/smol lm`) |
+  | OCI | an image `bitnami/redis`; a pull reference with the registry's host before it and a `:tag` or `@digest` after it | a name the distribution rules refuse (`Gitlab Runner`) |
+  | npm, NuGet, Ansible Galaxy | the name as before | — (their upstreams answer a search; the guide is shown where a feed answers none) |
+
+- **Not found and no shape** ([Q-CUR-276](#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request)): a name of
+  no shape the format reads answers `400 validation_failed` with the field error `/name`, whose detail names the shapes with an example
+  (`formats.NameShapeError`), before a request reaches the upstream and without a count of the catalogue's metric. A well-formed name
+  the upstream does not have stays `404 catalogue_not_found`. The screen says the first as "The lookup does not read this name. It
+  takes:" with the guide's shapes, the second as "The upstream has no package named …" with the site's links. A request's check of its
+  subject (R-CUR-015) and a bulk's expansion (R-CUR-010) call the same lookup and pass its `400` on.
+- **The screen** (R-CUR-018): where the capability is `none`, the sentence under the field is followed by one link per site ("Search
+  providers on registry.terraform.io"), opened in a new tab (`rel="nofollow noopener noreferrer"`) with the field's text in the site's parameter;
+  below the field the disclosure **How to find a package's name**, closed by default, holds the guide's steps and shapes.
+
+Acceptance criteria:
+
+- Unit (kit check 22, `internal/formats/formattest`, milliseconds per format, no data beyond the case's name): the caps name a guide of
+  the list wherever the search is `none`, no site beside a search and only sites `discover.ValidSiteSearch` accepts; a case's
+  `Malformed` name answers `400 validation_failed` on `/name` without a read of the upstream (Terraform, Go, Maven, PyPI, Ollama, OCI's GitLab
+  case).
+- Unit (one per format, microseconds to milliseconds, canned documents of bytes): Terraform's name forms, a module's versions and the
+  probe of a module whose location is a GitHub archive, each registry's sites
+  (`TestR_CUR_029_ATerraformLookupTakesTheNamesTheRegistryShows`, `TestR_CUR_029_AModuleVersionIsDownloadedByItsGitHubArchive`,
+  `TestR_CUR_029_EachRegistryNamesTheSearchOfItsSite`); Maven's coordinates and the plugin ID
+  (`TestR_CUR_029_AMavenLookupTakesTheCoordinatesTheSitesShow`); Ollama's names
+  (`TestR_CUR_029_AnOllamaLookupTakesTheNamesTheSitesShow`); OCI's pull references
+  (`TestR_CUR_029_AnImageLookupTakesTheReferenceAPullCommandNames`); PyPI's requirement
+  (`TestR_CUR_029_APyPILookupTakesTheNameAndTheRequirementPypiOrgShows`); Go's site (`TestR_CUR_029_TheGoModuleMirrorNamesPkgGoDev`).
+- Unit (`internal/remotecuration/catalogue`, `TestR_CUR_029_TheEngineOffersASiteOnlyWhereThereIsNoSearchAndPassesAShapeError`,
+  milliseconds): a site beside a search, an unsafe site and an unknown guide are dropped; a shape error passes as `400 validation_failed` and
+  counts no outcome.
+- Unit (`internal/api/v1`, `TestR_CUR_029_TheGuidesAndSiteKindsOfTheAPIAreTheCatalogues`, microseconds): the API's enums of `guide` and
+  of a site's `kind` are the catalogue's lists.
+- Web unit (`remote-upstream.spec.ts`, two cases, about 1 s): the site links with the field's text, the disclosure closed and opened, the
+  not-found sentence with the links, the stored name in the address; a name of no shape lists the shapes.
+- Renders: a Terraform remote's tab with the disclosure open and the not-found answer, a Go and a Maven remote, both schemes, 390, 1024
+  and 1440 px, English and German; the manual's shot `remote-upstream-name-guide`.
+
 ## Changes to other pages
 
 Made in the same change as this page, each named in a decision block below or on its page:
@@ -2220,6 +2324,11 @@ Made in the same change as this page, each named in a decision block below or on
 - R-CUR-028 (2026-11-26, W-30 G2): the catalogue tables of R-NPM-049, R-NUGET-035, R-ANS-047 and R-DEB-036 gain the row
   Documentation and R-OCI-038 a paragraph; [api-and-ui.md](api-and-ui.md) records Q-UI-1340; ADR-291 in
   [decisions.md](../decisions.md); [architecture.md](architecture.md) R-ARCH-008 names `discover.Documented` and `formats.UnreachedHost`.
+- R-CUR-029 (2026-12-13): R-CUR-007 (`guide`, `sites`), R-CUR-009 (the answer `400 validation_failed`), R-CUR-018 (the links and the
+  disclosure); ADR-475 in [decisions.md](../decisions.md); [architecture.md](architecture.md) R-ARCH-008 names `formats.NameShapeError`;
+  [terraform.md](formats/terraform.md) R-TF-016, [maven.md](formats/maven.md) R-MVN-015, [pypi.md](formats/pypi.md),
+  [ollama.md](formats/ollama.md), [oci.md](formats/oci.md) R-OCI-038 and [go.md](formats/go.md) R-GO-013 name the forms their lookup takes;
+  [../security/remote-curation.md](../security/remote-curation.md) H-3484 and H-3485.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -4427,6 +4536,91 @@ Status: **Decided by the development agent** while building the rest of T-24; it
 **Applied in the spec:** R-CUR-019 (the metrics), [operations-and-observability.md](operations-and-observability.md) (the metrics and the
 task). Code: `requestsOpen` in [metrics.go](../../internal/remotecuration/queue/metrics.go), `OpenRequests` in
 [sync_pg.go](../../internal/remotecuration/queue/sync_pg.go).
+
+### Q-CUR-273 · The format names the search of a well-known upstream's site, only where the protocol offers none
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+R-CUR-029; the owner asked for "a link to the provider's own search" after `gitlabhq/gitlab` answered `404` on a Terraform remote.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The format's caps name the site's searches per well-known upstream (`CatalogueCaps.Sites`), matched by the preset's URL; the engine keeps them only where the search is `none` and only safe https addresses (chosen) | One field of the caps, read per repository as the rest | The format knows its upstreams and their sites; a remote on a private index names none; no setting | A site that moves its search needs a release |
+| (b) A field of the preset in the catalog (`catalog.UpstreamPreset.SiteSearch`) | Data beside the preset's URL | Next to the preset | The catalogue reads no preset today; Terraform's two searches and Ollama's Hugging Face view need a kind each anyway |
+| (c) A setting of the remote, typed by its administrator | Free | Any site | A plain user's path needs the administrator first; an address typed into a link is a phishing place |
+| (d) A web search of the name | No list | Every upstream | Leads to whatever ranks, not to the provider |
+
+**Choice:** (a). The site opens in a new tab with the field's text in the site's parameter where it takes one; Google's Maven repository
+and OpenTofu's search take none and open at their search page. Each address answered `200` to a request without a session on 2026-12-13
+(`curl -sI`); registry.terraform.io and search.opentofu.org are single-page applications that answer `200` for any path, so their routes
+were read from the page's bundle. **Rationale:** the format already decides which upstream is which (presets, `catalogueHosts`); the
+site belongs to that knowledge. **Applied in the spec:** R-CUR-007 (`Sites`), R-CUR-009, R-CUR-018, R-CUR-029. Code: `SiteSearch`,
+`ValidSiteSearch` of [catalogue.go](../../internal/mirror/discover/catalogue.go), `Caps` of
+[the engine](../../internal/remotecuration/catalogue/catalogue.go), each format's `CatalogueCaps`.
+
+### Q-CUR-274 · The guide is a code the screen writes in its language
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+R-CUR-029.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `CatalogueCaps.Guide`, a code of a closed list per kind of upstream; the screen writes steps and shapes with examples (chosen) | As `searchHint` (Q-CUR-166) | Translated; the API's enum is the list; one place for the text | A new upstream with its own forms needs a code and a text |
+| (b) The format sends the guide's sentences | Text from the server | No list | English only; the server writes screen text, which Q-CUR-166 ended |
+| (c) One guide for every format | Generic text | Nothing per format | It cannot name the forms, which is the point |
+
+**Choice:** (a). The disclosure is shown where the search is `none`, closed by default (the plain path stays the field, R-UI-067); its
+heading is **How to find a package's name**. **Applied in the spec:** R-CUR-007 (`Guide`), R-CUR-009, R-CUR-029. Code: `NameGuide` of
+[catalogue.go](../../internal/mirror/discover/catalogue.go), [name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts).
+
+### Q-CUR-275 · Terraform takes the names its registry's pages show, a module included
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+R-CUR-029, R-TF-016, R-TF-017. The lookup took only a provider's origin address `registry.terraform.io/gitlabhq/gitlab`, as the remote
+stores it, and no module; the registry's page of a provider shows `gitlabhq/gitlab` (the `source` of `required_providers`), a module's
+`terraform-aws-modules/vpc/aws`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The lookup reads `<ns>/<type>` (completed with the upstream's host), the origin address with the host in any case, and a module's `<ns>/<name>/<system>` with or without the host; the answer names the stored name (chosen) | One reader of the forms in the format | What the page shows works; the address and a refusal's link agree on the stored name | Two- and three-part names decide provider or module by their count, as the clients do |
+| (b) Keep the origin address alone and say so in the guide | No code | Nothing | The owner's case stays a `404` |
+| (c) A selector provider or module beside the field | Explicit | No guessing | A control a plain user does not need; the count of parts already says it |
+
+**Choice:** (a). An address of another registry's host is refused with both hosts named rather than looked up at this one. A module's
+versions are its `versions` document, and a download of one version is the probe of its archive where its location is a GitHub source
+(R-TF-017); for any other location there is no probe and the version is not offered for a download. **Applied in the spec:** R-CUR-029,
+[terraform.md](formats/terraform.md) R-TF-016. Code: `readLookup`, `moduleProbe` of
+[catalogue.go](../../internal/formats/terraform/catalogue.go).
+
+### Q-CUR-276 · A name of no shape is refused on /name before any request
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+R-CUR-029, R-CUR-009. Recorded for the contract as
+[ADR-475](../decisions.md#adr-475--a-lookup-refuses-a-name-of-no-shape-and-the-catalogue-names-a-guide-and-the-sites-search).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The format's `Package` answers `formats.NameShapeError`: `400 validation_failed` with the field error `/name` and the shapes in the detail; the engine passes it on without a metric's outcome (chosen) | The shared validation answer | The screen tells a wrong form from a missing package; no request is spent on a name the upstream cannot have | One more answer of the lookup |
+| (b) `404 catalogue_not_found` for both | As before | Nothing new | The owner's complaint: the person cannot tell whether the form or the package is wrong |
+| (c) A code of its own (`catalogue_name_shape`) | A new code | Precise | `validation` with a field pointer is what every other wrong field answers (R-API-009) |
+
+**Choice:** (a). `catalogue_not_found` stays for a well-formed name the upstream does not have, and its sentence on the screen offers the
+site's links. **Applied in the spec:** R-CUR-009, R-CUR-029, [architecture.md](architecture.md) R-ARCH-008. Code: `NameShapeError` of
+[catalogue.go](../../internal/formats/catalogue.go), `fail` of [the engine](../../internal/remotecuration/catalogue/catalogue.go).
+
+### Q-CUR-277 · The other formats take what their sites show and refuse what they cannot read
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+R-CUR-029. The brief: the other formats without a search checked as Terraform was.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each lookup reads the form its site's copy line shows: Maven `g:a:v` and a Gradle plugin ID, PyPI `name==version`, Ollama a bare name, a tag and a site's host, OCI a pull reference; each refuses a name of no shape (chosen) | A reader per format | Pasting from the site works everywhere | The forms are each format's own |
+| (b) The guide alone, the lookup unchanged | Text only | No code | A pasted `docker pull` reference or `requests==2.32.3` stays a `404` |
+
+**Choice:** (a). Go already took what pkg.go.dev shows and refuses only a path `modpath.Check` refuses. npm, NuGet and Ansible Galaxy
+answer a search and got a guide only. **Applied in the spec:** R-CUR-029, [maven.md](formats/maven.md) R-MVN-015,
+[pypi.md](formats/pypi.md), [ollama.md](formats/ollama.md), [oci.md](formats/oci.md) R-OCI-038, [go.md](formats/go.md) R-GO-013. Code:
+`lookupArtifact` (Maven), `lookupProject` (PyPI), `lookupModel` (Ollama), `lookupImage` (OCI), `Package` (Go).
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 

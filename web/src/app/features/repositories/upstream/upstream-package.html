@@ -4,6 +4,20 @@
     <span class="material-icons inline warn" aria-hidden="true">warning</span>
     <span>{{ sentence }}</span>
   </p>
+} @else if (notFound()) {
+  <!-- A well-formed name the upstream does not have (R-CUR-029): the sentence, and the provider's own search with the name as its query. -->
+  <div class="lookup-miss" role="status" data-testid="upstream-not-found">
+    <p>{{ notFoundText() }}</p>
+    @if (sites().length > 0) {
+      <p><quader-upstream-site-links [sites]="sites()" [text]="name()" /></p>
+    }
+  </div>
+} @else if (shapeRefused()) {
+  <!-- A name of no shape the lookup reads (400 validation_failed on /name): the shapes it takes, each with an example. -->
+  <div class="lookup-miss" role="status" data-testid="upstream-name-shape">
+    <p i18n="@@upstream.lookup.shape">The lookup does not read this name. It takes:</p>
+    <quader-upstream-name-shapes [guide]="guide()!" />
+  </div>
 } @else if (failure(); as f) {
   <quader-error-notice [error]="f" (retry)="retry()" />
 }

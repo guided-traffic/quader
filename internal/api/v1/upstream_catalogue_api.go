@@ -133,11 +133,21 @@ func (s *Server) GetUpstreamCatalogue(w http.ResponseWriter, r *http.Request, pr
 	set := c.repo.Delivery()
 	writeJSON(w, r, http.StatusOK, map[string]any{
 		"search": caps.Search, "searchWindow": nullInt(caps.SearchWindow), "searchHint": nullString(string(caps.SearchHint)),
+		"guide": nullString(string(caps.Guide)), "sites": siteSearches(caps.Sites),
 		"levels": listOf(caps.Levels), "levelsReason": nullString(caps.LevelsReason),
 		"sizes": caps.Sizes, "hosts": listOf(caps.Hosts), "mode": set.Mode(), "rules": set.Len(), "openRequests": open,
 		"queue":       map[string]int64{"waiting": counts.Waiting, "running": counts.Running, "failed": counts.Failed, "done": counts.Done},
 		"maySetRules": c.manager,
 	})
+}
+
+// siteSearches are the searches of the provider's site as the API answers them (R-CUR-029): a parameter the site takes, else null.
+func siteSearches(sites []discover.SiteSearch) []map[string]any {
+	out := make([]map[string]any, 0, len(sites))
+	for _, s := range sites {
+		out = append(out, map[string]any{"kind": s.Kind, "url": s.URL, "query": nullString(s.Query)})
+	}
+	return out
 }
 
 // noCatalogueLevels is the reason a remote of a format without package names lists no levels (Q-REPO-545).

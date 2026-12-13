@@ -28863,6 +28863,8 @@ paths:
                 search: upstream
                 searchWindow: 5250
                 searchHint: npmRegistry
+                guide: npm
+                sites: []
                 levels: [scope]
                 levelsReason: null
                 sizes: unknown
@@ -29099,15 +29101,18 @@ paths:
         A package by its exact name and one page of its versions, newest first by the format's order (R-CUR-007, R-CUR-009): what the
         upstream tells of each without a download (time, size, flags, platforms, digest) and the repository's state of each (`delivery`,
         `stored`, `queued`, `request`). The package document is read from the repository's store when it holds one and otherwise without
-        storing it (R-CUR-008). Every reader may look up any package, in either mode, so that a person can ask for it (Q-CUR-14). `404
-        catalogue_not_found` when the upstream does not have it. Needs `read`; a local or virtual repository answers `400 not_applicable`.
+        storing it (R-CUR-008). Every reader may look up any package, in either mode, so that a person can ask for it (Q-CUR-14). The
+        name is taken in the shapes the provider's site shows (R-CUR-029: a Terraform provider's `<namespace>/<type>`, a module's
+        `<namespace>/<name>/<system>`), and the answer's `name` is the one the repository stores. `400 validation_failed` on the field `/name`
+        for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found` when the
+        upstream does not have a well-formed name. Needs `read`; a local or virtual repository answers `400 not_applicable`.
       x-quader-permission:
         authenticated: true
       parameters:
         - name: name
           in: query
           required: true
-          description: The package's exact name in any spelling the format reads.
+          description: The package's exact name in any shape the format reads (R-CUR-029).
           schema:
             type: string
             minLength: 1
@@ -51765,7 +51770,7 @@ components:
       description: |
         The upstream catalogue's capabilities of a remote repository (R-CUR-007, R-CUR-009): read per repository, since one format's
         upstreams differ.
-      required: [search, searchWindow, searchHint, levels, levelsReason, sizes, hosts, mode, rules, openRequests, queue, maySetRules]
+      required: [search, searchWindow, searchHint, guide, sites, levels, levelsReason, sizes, hosts, mode, rules, openRequests, queue, maySetRules]
       properties:
         search:
           type: string
@@ -51786,6 +51791,20 @@ components:
             `npmNoSearch` npm's; `nugetSearch` and `nugetNoSearch` NuGet's; `galaxy` and `galaxyNoSearch` Ansible Galaxy's; `aptIndex`
             Debian's; `huggingFace` the Hugging Face Hub's (formats/huggingface.md R-HF-015); `helmIndex` a Helm remote's index
             (formats/helm.md R-HELM-014); `noSearch` an upstream without a search and without a hint of its own. Null where the format names none.
+        guide:
+          type: [string, "null"]
+          enum: [terraform, goModule, maven, gradlePlugin, pypi, ollama, dockerHub, ghcr, gitlab, ociImage, npm, nuget, galaxy, null]
+          description: |
+            The code of the guide "How to find a package's name" the screen shows under the lookup, in its own language (R-CUR-029,
+            Q-CUR-274): where the provider's site shows a package's name, the shapes the lookup takes and an example of each. Every
+            repository whose upstream answers no search names one; null where the format names none.
+        sites:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpstreamSiteSearch"
+          description: |
+            The searches of the provider's own site, offered where the upstream answers no search (R-CUR-029, Q-CUR-273); empty for an
+            upstream with a search and for one without a known site (a registry without a preset, a private index).
         levels:
           type: array
           items:
@@ -51830,6 +51849,28 @@ components:
         maySetRules:
           type: boolean
           description: The caller holds manage on the repository or the system role admin (R-CUR-005).
+    UpstreamSiteSearch:
+      type: object
+      additionalProperties: false
+      description: |
+        A search on the provider's own site (R-CUR-029): the screen opens `url` in a new tab, with the text of the lookup field as the
+        parameter `query` where the site takes one.
+      required: [kind, url, query]
+      properties:
+        kind:
+          type: string
+          enum: [packages, providers, modules]
+          x-enum-varnames: [SiteSearchPackages, SiteSearchProviders, SiteSearchModules]
+          description: "packages: the site's one search; providers and modules: the Terraform and OpenTofu registries' two."
+        url:
+          type: string
+          format: uri
+          description: The address of the site's search page, https; it may hold fixed query parameters.
+          example: https://registry.terraform.io/search/providers
+        query:
+          type: [string, "null"]
+          description: The parameter of `url` that carries the lookup field's text; null where the site's address takes none.
+          example: q
     UpstreamRequestState:
       type: [object, "null"]
       additionalProperties: false

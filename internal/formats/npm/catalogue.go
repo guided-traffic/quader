@@ -42,6 +42,8 @@ func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (disc
 	caps := discover.CatalogueCaps{
 		Search: discover.SearchUpstream, SearchWindow: searchWindow,
 		SearchHint: discover.SearchHintNpmRegistry, Sizes: "unknown",
+		// The guide stands where a registry without the search route has none (R-CUR-029).
+		Guide: discover.NameGuideNpm,
 	}
 	if isPublicRegistry(u.Base()) {
 		caps.Levels, caps.Hosts = []string{"scope"}, []string{replicationHost}

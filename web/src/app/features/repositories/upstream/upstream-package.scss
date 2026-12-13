@@ -19,6 +19,16 @@
   }
 }
 
+// A name the upstream does not have, or of no shape the lookup reads (R-CUR-029): the sentence, then the site's searches or the shapes.
+.lookup-miss {
+  max-inline-size: var(--quader-settings-measure);
+
+  p {
+    margin: 0 0 var(--quader-space-2);
+    overflow-wrap: anywhere;
+  }
+}
+
 .package-head {
   margin-block-end: var(--quader-space-3);
 

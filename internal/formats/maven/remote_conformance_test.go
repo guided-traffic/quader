@@ -83,7 +83,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		Identity: "a maven-metadata.xml names versions, builds and plugin prefixes, never an address: a remote stores it as the upstream sent it",
 	}
 	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
-		Name: "an upstream in the Maven 2 layout", Base: kitUpstream, Limit: 1, Package: kitPackage, Absent: "org.acme:absent",
+		Name: "an upstream in the Maven 2 layout", Base: kitUpstream, Limit: 1, Package: kitPackage, Absent: "org.acme:absent", Malformed: "commons-lang3",
 		Documents: map[string][]byte{kitDocument: kitDocumentOf("1.0.0", kitKept, kitRefused)},
 	}}}
 	fx.Delivery = &formattest.DeliveryFixture{

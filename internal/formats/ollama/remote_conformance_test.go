@@ -101,7 +101,7 @@ func catalogueFixture() *formattest.CatalogueFixture {
 	smolTag, hubLatest, hubHeld := manifest(ollamastub.ModelSmol, ollamastub.TagSmol), manifest(ollamastub.HubModel, "latest"), manifest(ollamastub.HubModel, "Q8_0")
 	return &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{
 		{
-			Name: "registry.ollama.ai", Base: "https://registry.ollama.ai/", Limit: 1, Package: smol, Absent: "library/absent",
+			Name: "registry.ollama.ai", Base: "https://registry.ollama.ai/", Limit: 1, Package: smol, Absent: "library/absent", Malformed: "library/smol lm",
 			Documents: map[string][]byte{TagPath(smol, "latest"): manifest(ollamastub.ModelSmol, "latest").Body},
 			Seed:      seed(smol, ollamastub.TagSmol, smolTag),
 		},

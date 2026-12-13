@@ -234,9 +234,13 @@ import {
 import {
   upstreamDebWalk,
   upstreamExpected,
+  upstreamGoGuideWalk,
+  upstreamGuideExpected,
   upstreamLookupWalk,
+  upstreamMavenGuideWalk,
   upstreamOwnWalk,
   upstreamTabWalk,
+  upstreamTerraformGuideWalk,
   upstreamUnknownLevelWalk,
   upstreamVersions,
 } from './upstream';
@@ -4730,6 +4734,11 @@ export const screens: readonly Screen[] = [
   // dialog's line and a page's load, each with the spinner of the mark, in both languages; a held call is not waited for (`isHeld`).
   { id: 'loading-states', path: `${P}/repositories/npmjs/upstream`, kinds: ['power'], walk: loadingWalk, expected: upstreamExpected, de: ['power'], states: { list: { widths: [1440, 390] }, 'search-busy': { widths: [1440, 390] }, package: { widths: [1440, 390] }, preview: { widths: [1440, 390] }, page: { widths: [1440, 390] } } },
   { id: 'repository-oci-upstream-lookup', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamLookupWalk, expected: upstreamExpected, tables: upstreamVersions },
+  // An upstream without a search (R-CUR-029): the links to the provider's own search, the guide under the field, a name the upstream
+  // does not have and one of no shape (a Terraform remote), and the guides of a Go and a Maven remote.
+  { id: 'repository-terraform-upstream-guide', path: `${O}/repositories/terraform-registry/upstream`, kinds: ['power'], walk: upstreamTerraformGuideWalk, expected: upstreamGuideExpected, de: true, tables: upstreamVersions },
+  { id: 'repository-go-upstream-guide', path: `${O}/repositories/${goRepos.mirror}/upstream`, kinds: ['power'], walk: upstreamGoGuideWalk, expected: upstreamExpected, de: true },
+  { id: 'repository-maven-upstream-guide', path: `${O}/repositories/${mavenRepos.central}/upstream`, kinds: ['power'], walk: upstreamMavenGuideWalk, expected: upstreamExpected, de: true },
   { id: 'repository-oci-upstream-unknown-level', path: `${O}/repositories/docker-hub-remote/upstream`, kinds: ['power'], walk: upstreamUnknownLevelWalk, de: true },
   { id: 'repository-deb-upstream', path: `${O}/repositories/debian/upstream`, kinds: ['power'], walk: upstreamDebWalk, tables: upstreamVersions, de: true },
   { id: 'repository-deb-downloads', path: `${O}/repositories/debian/downloads`, kinds: ['power'], walk: debDownloadsWalk, de: true },

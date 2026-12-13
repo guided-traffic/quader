@@ -2,6 +2,7 @@ package maven
 
 import (
 	"context"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -31,8 +32,67 @@ var (
 )
 
 // CatalogueCaps implements [discover.Catalogue].
-func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
-	return discover.CatalogueCaps{Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "unknown"}, nil
+func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (discover.CatalogueCaps, error) {
+	caps := discover.CatalogueCaps{
+		Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "unknown",
+		Guide: discover.NameGuideMaven,
+	}
+	switch presetOf(u.Base()) {
+	case presetCentral:
+		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://central.sonatype.com/search", Query: "q"}}
+	case presetGoogle:
+		// Google's index lists its groups and searches as one types, without a query in its address.
+		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://maven.google.com/web/index.html"}}
+	case presetGradlePlugins:
+		caps.Guide = discover.NameGuideGradlePlugin
+		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://plugins.gradle.org/search", Query: "term"}}
+	}
+	return caps, nil
+}
+
+// The presets the catalogue tells apart (R-CUR-029).
+const (
+	presetCentral       = "maven-central"
+	presetGoogle        = "google"
+	presetGradlePlugins = "gradle-plugins"
+)
+
+// presetOf is the ID of the preset whose URL the upstream's is; "" for a repository without a preset.
+func presetOf(base *url.URL) string {
+	for _, p := range upstreamPresets() {
+		if discover.SameUpstream(base, p.URL) {
+			return p.ID
+		}
+	}
+	return ""
+}
+
+// pluginMarkerSuffix ends the artifactId of a Gradle plugin's marker, whose groupId is the plugin's ID: the artifact a build resolves a
+// plugin ID through.
+const pluginMarkerSuffix = ".gradle.plugin"
+
+// lookupArtifact reads a name of the lookup in the shapes the upstream's site shows (R-CUR-029, Q-CUR-277): groupId:artifactId;
+// groupId:artifactId:version, the Gradle notation Maven Central and the Gradle Plugin Portal show, read without its version; and on
+// the Gradle Plugin Portal a plugin's ID, read as its marker <id>:<id>.gradle.plugin. Any other shape answers 400 validation_failed on /name.
+func lookupArtifact(u discover.Upstream, name string) (string, error) {
+	name = strings.TrimSpace(name)
+	parts := strings.Split(name, ":")
+	gradle := presetOf(u.Base()) == presetGradlePlugins
+	switch {
+	case len(parts) == 3:
+		name = parts[0] + ":" + parts[1]
+	case len(parts) == 1 && gradle && name != "":
+		name = name + ":" + name + pluginMarkerSuffix
+	}
+	if _, ok := documentPath(name); ok {
+		return name, nil
+	}
+	if gradle {
+		return "", formats.NameShapeError("A lookup of the Gradle Plugin Portal takes a plugin ID, for example com.gradleup.shadow, or a " +
+			"groupId:artifactId, for example com.gradleup.shadow:com.gradleup.shadow.gradle.plugin.")
+	}
+	return "", formats.NameShapeError("A Maven lookup takes a groupId:artifactId, for example org.apache.commons:commons-lang3; " +
+		"a version after a second colon is left out.")
 }
 
 // Search implements [discover.Catalogue]: the layout offers none.
@@ -76,6 +136,10 @@ func (a remoteAdapter) catalogueVersions(ctx context.Context, u discover.Upstrea
 // Package implements [discover.Catalogue]: the versions the artifact's document lists, newest first by R-MVN-004's order. The document
 // tells no time per version and no description.
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
+	name, err := lookupArtifact(u, name)
+	if err != nil {
+		return discover.PackageInfo{}, err
+	}
 	vs, found, err := a.catalogueVersions(ctx, u, name)
 	if err != nil || !found {
 		return discover.PackageInfo{}, err

@@ -40,6 +40,8 @@ import { Busy } from '../../../shared/ui/busy';
 import { TechnicalDetails } from '../../../shared/technical-details';
 import { ValueTextView } from '../../../shared/value-list';
 import { failureSentence } from '../downloads/download-words';
+import { Disclosure } from '../../../shared/ui/disclosure';
+import { UpstreamNameGuide, UpstreamSiteLinks } from './name-guide';
 
 /** One page of packages the tab lists: a search's hits or a level's packages, with what the answer says about them. */
 interface ListPage {
@@ -94,14 +96,17 @@ function levelOf(param: string | null): readonly string[] {
     DataTable,
     DeliveryRequestsPanel,
     DeprecationMark,
+    Disclosure,
     ErrorNotice,
     NoValue,
     RowDescription,
     RouterLink,
     Switch,
     TechnicalDetails,
+    UpstreamNameGuide,
     UpstreamPackageView,
     UpstreamPopularity,
+    UpstreamSiteLinks,
     ValueTextView,
   ],
   providers: [UpstreamActions],
@@ -174,6 +179,10 @@ export class RemoteUpstream {
   });
   /** The sentence under the search field, in the screen's language, by the code the server sends (Q-CUR-166). */
   protected readonly hintText = computed(() => searchHintText(this.caps()?.searchHint));
+  /** The searches of the provider's site where the upstream answers none (R-CUR-029). */
+  protected readonly sites = computed(() => (this.searches() ? [] : (this.caps()?.sites ?? [])));
+  /** The guide "How to find a package's name" under the lookup of an upstream without a search (R-CUR-029). */
+  protected readonly guide = computed(() => (this.searches() ? null : (this.caps()?.guide ?? null)));
   /** The levels above a package, outermost first; none where the upstream lists none. */
   protected readonly levelKinds = computed(() => this.caps()?.levels ?? []);
   protected readonly hasLevels = computed(() => this.levelKinds().length > 0 && !this.caps()?.levelsReason);
@@ -381,8 +390,13 @@ export class RemoteUpstream {
 
   // ---- The address ----
 
-  private navigate(change: Readonly<Record<string, string | null>>): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: change, queryParamsHandling: 'merge' });
+  private navigate(change: Readonly<Record<string, string | null>>, replaceUrl = false): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: change, queryParamsHandling: 'merge', replaceUrl });
+  }
+
+  /** The name looked up is named as the repository stores it (R-CUR-029): the address and the heading take it, in place. */
+  protected resolveName(name: string): void {
+    this.navigate({ name }, true);
   }
 
   protected search(event: Event): void {

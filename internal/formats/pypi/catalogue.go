@@ -32,10 +32,30 @@ var (
 )
 
 // CatalogueCaps implements [discover.Catalogue].
-func (remoteAdapter) CatalogueCaps(context.Context, discover.Upstream) (discover.CatalogueCaps, error) {
-	return discover.CatalogueCaps{
+func (remoteAdapter) CatalogueCaps(_ context.Context, u discover.Upstream) (discover.CatalogueCaps, error) {
+	caps := discover.CatalogueCaps{
 		Search: discover.SearchNone, SearchHint: discover.SearchHintNoSearch, LevelsReason: noLevels, Sizes: "perVersion",
-	}, nil
+		Guide: discover.NameGuidePyPI,
+	}
+	// pypi.org's site searches what its simple index serves (R-CUR-029); a private index has no known site.
+	if discover.SameUpstream(u.Base(), pypiURL) {
+		caps.Sites = []discover.SiteSearch{{Kind: discover.SitePackages, URL: "https://pypi.org/search/", Query: "q"}}
+	}
+	return caps, nil
+}
+
+// pypiURL is the preset's upstream, pypi.org's simple index.
+const pypiURL = "https://pypi.org/simple/"
+
+// lookupProject reads a name of the lookup (R-CUR-029, Q-CUR-277): a project's name as pypi.org shows it, or the requirement
+// <name>==<version> its page's pip command takes, read without its version. Any other shape answers 400 validation_failed on /name.
+func lookupProject(name string) (string, error) {
+	name, _, _ = strings.Cut(strings.TrimSpace(name), "==")
+	name = strings.TrimSpace(name)
+	if !names.Valid(name) {
+		return "", formats.NameShapeError("A PyPI lookup takes a project's name, for example requests or zope.interface.")
+	}
+	return name, nil
 }
 
 // Search implements [discover.Catalogue]: no simple index answers one.
@@ -51,6 +71,10 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 // Package implements [discover.Catalogue]: the versions of the files the project's page lists, newest first by PEP 440's order. A version
 // all of whose files are yanked is flagged unlisted, as pip and uv pass it over unless it is pinned (PEP 592).
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
+	name, err := lookupProject(name)
+	if err != nil {
+		return discover.PackageInfo{}, err
+	}
 	project, pg, found, err := catalogPage(ctx, u, name)
 	if err != nil || !found {
 		return discover.PackageInfo{}, err

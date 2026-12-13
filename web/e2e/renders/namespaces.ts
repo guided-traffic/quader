@@ -447,6 +447,8 @@ async function answerGalaxy(page: Page): Promise<void> {
       search: 'upstream',
       searchWindow: 0,
       searchHint: 'galaxy',
+      guide: 'galaxy',
+      sites: [],
       levels: ['namespace'],
       levelsReason: null,
       sizes: 'perVersion',

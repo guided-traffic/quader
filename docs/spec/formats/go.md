@@ -557,7 +557,8 @@ format's package document (R-GO-001); its integration case runs in `govirtual`, 
   | a list, a refusal, a `5xx` | none | a refusal and a server's failure say nothing of the address |
 - **The probe** (R-REPO-065): `HEAD` of `go.zip.get`, "a HEAD of a module zip".
 - **The catalogue** (R-CUR-007): `Lookup` by exact module path (the module's `@v/list`, newest first, without pseudo-versions); no
-  `Search`, as no module proxy offers one. `VersionProbe` names a listed version's `.mod` and zip.
+  `Search`, as no module proxy offers one. `VersionProbe` names a listed version's `.mod` and zip. A path `modpath.Check` refuses
+  answers `400 validation_failed` on `/name`, and proxy.golang.org links pkg.go.dev's search ([R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)).
 - **The shadowing check** (R-REPO-048) reads a module's `@v/list` as its package document.
 - **The mirror** (R-REPO-051, `MirrorLister`): `names` alone, the module paths the include patterns name literally, as no module proxy
   lists its modules; a module's plan is its `@v/list` read through the remote and each listed release's `.mod` and zip, newest first,

@@ -577,7 +577,10 @@ the virtual repository as rows before the replica starts.
   and the `.module` where the POM carries Gradle's `published-with-gradle-metadata` marker. A POM that is not there or does not read
   is stored alone. Sources, javadoc and signatures are fetched when a client asks for them.
 - **The catalogue**'s `Lookup` reads an artifact's document for its versions, newest first. It offers no `Search`, whose hint is
-  `noSearch` ([remote-curation.md](../remote-curation.md) Q-CUR-166): the layout has no search and lists no folders.
+  `noSearch` ([remote-curation.md](../remote-curation.md) Q-CUR-166): the layout has no search and lists no folders. The lookup takes
+  `groupId:artifactId` and `groupId:artifactId:version` (the version left out), on the Gradle Plugin Portal also a plugin ID, looked up
+  as its marker `<id>:<id>.gradle.plugin`; each preset links its site's search (Central's, Google's index, the portal's)
+  ([R-CUR-029](../remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name)).
 - **The mirror** (R-REPO-051, `MirrorLister`): `names` alone, the `groupId:artifactId` the include patterns name literally. A pass's plan
   of an artifact reads its document and reads the POM only of the versions the engine keeps (the kind `maven.versionPolicy` takes, the
   delivery rules, the version bounds), newest first, each planned as its download above.

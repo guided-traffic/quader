@@ -2067,7 +2067,8 @@ type Catalogue interface {
 // VersionProber is the call of the catalogue that the download queue's run makes (remote-curation.md R-CUR-011, Q-CUR-80): the five
 // formats with a remote class implement it ahead of the browsing calls, so that a download of one version runs before the catalogue
 // is built. ProbeFromPlan(plan, version) is the probe of one version from a mirror plan of its package, which npm, NuGet and Debian
-// answer it with.
+// answer it with. NameShapeError(detail) is what Package answers for a name of no shape the format reads: 400 validation_failed on /name
+// (remote-curation.md R-CUR-029, ADR-475).
 type VersionProber interface {
 	VersionProbe(ctx context.Context, u discover.Upstream, name, version string) (p Probe, ok bool, err error)
 }

@@ -87,6 +87,95 @@ func SearchHints() []SearchHint {
 // Valid reports whether h is one of the hints.
 func (h SearchHint) Valid() bool { return slices.Contains(SearchHints(), h) }
 
+// NameGuide is the code of the guide the screen shows under the lookup, "How to find a package's name" (R-CUR-029, Q-CUR-274): where
+// the provider's own site shows a package's name and the shapes the lookup takes, with an example of each. The screen writes the guide
+// in its own language; the server sends no sentence. A format names the guides of its upstreams here, and the screen the text of each.
+type NameGuide string
+
+// The guides.
+const (
+	// NameGuideTerraform: a provider's <namespace>/<type> or its origin address, a module's <namespace>/<name>/<system> (Terraform).
+	NameGuideTerraform NameGuide = "terraform"
+	// NameGuideGoModule: a module path (Go).
+	NameGuideGoModule NameGuide = "goModule"
+	// NameGuideMaven: groupId:artifactId (Maven Central, Google's Maven repository, a Maven repository without a preset).
+	NameGuideMaven NameGuide = "maven"
+	// NameGuideGradlePlugin: a plugin ID or groupId:artifactId (the Gradle Plugin Portal).
+	NameGuideGradlePlugin NameGuide = "gradlePlugin"
+	// NameGuidePyPI: a project's name (PyPI and every simple index).
+	NameGuidePyPI NameGuide = "pypi"
+	// NameGuideOllama: a model's name, with its namespace where it is not the library's, and a tag (Ollama).
+	NameGuideOllama NameGuide = "ollama"
+	// NameGuideDockerHub: an image's name, an official image under library/<name> (OCI, Docker Hub).
+	NameGuideDockerHub NameGuide = "dockerHub"
+	// NameGuideGHCR: an image's <owner>/<name> (OCI, ghcr.io).
+	NameGuideGHCR NameGuide = "ghcr"
+	// NameGuideGitLab: an image's <group>/<project>[/<name>] (OCI, GitLab).
+	NameGuideGitLab NameGuide = "gitlab"
+	// NameGuideOCIImage: an image's full name (OCI, Quay and a registry without a preset).
+	NameGuideOCIImage NameGuide = "ociImage"
+	// NameGuideNpm: a package's name, with its scope (npm).
+	NameGuideNpm NameGuide = "npm"
+	// NameGuideNuGet: a package's ID (NuGet).
+	NameGuideNuGet NameGuide = "nuget"
+	// NameGuideGalaxy: a collection's <namespace>.<name> (Ansible Galaxy).
+	NameGuideGalaxy NameGuide = "galaxy"
+)
+
+// NameGuides returns every guide, in the order of the API's enum.
+func NameGuides() []NameGuide {
+	return []NameGuide{
+		NameGuideTerraform, NameGuideGoModule, NameGuideMaven, NameGuideGradlePlugin, NameGuidePyPI, NameGuideOllama, NameGuideDockerHub,
+		NameGuideGHCR, NameGuideGitLab, NameGuideOCIImage, NameGuideNpm, NameGuideNuGet, NameGuideGalaxy,
+	}
+}
+
+// Valid reports whether g is one of the guides.
+func (g NameGuide) Valid() bool { return slices.Contains(NameGuides(), g) }
+
+// SiteKind says what a search on the provider's site finds, where the upstream's site has more than one search (R-CUR-029).
+type SiteKind string
+
+// The kinds of a site's search.
+const (
+	// SitePackages: the site's one search, of whatever the upstream serves.
+	SitePackages SiteKind = "packages"
+	// SiteProviders and SiteModules: the Terraform and OpenTofu registries' two searches.
+	SiteProviders SiteKind = "providers"
+	SiteModules   SiteKind = "modules"
+)
+
+// SiteSearch is the search on the provider's own site (R-CUR-029, Q-CUR-273): a format names it for a well-known upstream whose
+// protocol offers no search, and the screen opens it in a new tab with the text of the lookup field as the query where the site takes
+// one. An upstream without a known site (a registry without a preset, a private index) names none.
+type SiteSearch struct {
+	Kind SiteKind
+	// URL is the address of the site's search page: https, without a fragment; it may hold fixed query parameters.
+	URL string
+	// Query is the parameter of URL that carries the lookup field's text; "" where the site's address takes none.
+	Query string
+}
+
+// ValidSiteSearch reports whether s is a search the screen may open: a kind of the list, an https address with a host and without a
+// user or a fragment, and a parameter of letters only or none.
+func ValidSiteSearch(s SiteSearch) bool {
+	switch s.Kind {
+	case SitePackages, SiteProviders, SiteModules:
+	default:
+		return false
+	}
+	u, err := url.Parse(s.URL)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" || u.Opaque != "" {
+		return false
+	}
+	for _, c := range s.Query {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') {
+			return false
+		}
+	}
+	return len(s.Query) <= 32
+}
+
 // CatalogueCaps are a repository's catalogue capabilities, read per repository because one format's upstreams differ (R-CUR-007).
 type CatalogueCaps struct {
 	Search SearchKind
@@ -102,6 +191,12 @@ type CatalogueCaps struct {
 	Sizes string
 	// Hosts are the hosts besides the upstream's that the calls reach, from the preset's catalogueHosts (R-CUR-008).
 	Hosts []string
+	// Guide names the guide under the lookup, "How to find a package's name" (R-CUR-029); every format whose upstream may answer no
+	// search names one.
+	Guide NameGuide
+	// Sites are the searches of the provider's own site where the upstream's protocol offers none (R-CUR-029); none for an upstream
+	// without a known site.
+	Sites []SiteSearch
 }
 
 // SearchQuery asks for one page of a text query.
