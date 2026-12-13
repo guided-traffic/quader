@@ -166,6 +166,8 @@ Below `<root>` (relative paths, `<ref>` a tag or a digest):
   A push whose tag is outside the grammar answers 400 `MANIFEST_INVALID`, one whose digest is 400 `DIGEST_INVALID`; a read of either is
   the 404 of R-OLL-002. A quota refusal is 413 `SIZE_INVALID`, as a registry answers it. Ollama prints a refusal's body as it came, so the
   `message` is a sentence a person reads: the malware gate's text, the reason of a 413, the key that is not registered (R-OLL-006).
+  A `404` of an item takes its code from the route, `MANIFEST_UNKNOWN` on a manifest route and `BLOB_UNKNOWN` on a blob route, with the
+  message "The resource does not exist.", for a missing item and a hidden one alike (R-AUTHZ-016, Q-ARCH-1260).
 - A manifest answer carries `Content-Type` (the stored media type), `Content-Length` and `Docker-Content-Digest`; a blob answer
   `Content-Type: application/octet-stream`, `Content-Length`, `Accept-Ranges: bytes`, `Docker-Content-Digest` and, on a `GET` without
   `Range` on the bound host, the `Location` of R-OLL-007.

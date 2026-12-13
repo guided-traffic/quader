@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
@@ -91,14 +92,14 @@ func (f Format) versions(ctx context.Context, rq *formats.Request, w http.Respon
 		return f.remoteModuleVersions(ctx, rq, w, m)
 	}
 	if rq.Repo.Class == formats.Virtual {
-		return f.virtualList(ctx, rq, w, VersionsDocumentPath(pkg), notFound("No member of this repository has a version of the module "+m.Display()+"."))
+		return f.virtualList(ctx, rq, w, VersionsDocumentPath(pkg), errs.NotFoundBecause("no member of this repository has a version of the module "+m.Display()))
 	}
 	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), pkg)
 	if err != nil {
 		return err
 	}
 	if len(live) == 0 {
-		return notFound("The repository holds no version of the module " + m.Display() + ".")
+		return errs.NotFoundBecause("the repository holds no version of the module " + m.Display())
 	}
 	vs := make([]string, 0, len(live))
 	for _, v := range live {
@@ -126,7 +127,7 @@ func (f Format) download(ctx context.Context, rq *formats.Request, w http.Respon
 		return err
 	}
 	if !found {
-		return notFound("The repository holds no version " + ver + " of the module " + m.Display() + ".")
+		return errs.NotFoundBecause("the repository holds no version " + ver + " of the module " + m.Display())
 	}
 	// The clients fetch the archive without their credential, so the URL carries the grant of the request's token (R-EP-021); an
 	// anonymous request and a session get it unchanged.
@@ -189,7 +190,7 @@ func (f Format) archive(ctx context.Context, rq *formats.Request, w http.Respons
 		return err
 	}
 	if !found || it.Folder {
-		return notFound("The repository holds no " + archiveFile(rq.Params.Get(paramArchive)) + " of " + m.Display() + " " + ver + ".")
+		return errs.NotFoundBecause("the repository holds no " + archiveFile(rq.Params.Get(paramArchive)) + " of " + m.Display() + " " + ver)
 	}
 	return rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeMayRevalidate)
 }

@@ -52,7 +52,7 @@ var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
-	CheckWriteRefusals, CheckVersionPlan, CheckExposure,
+	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden,
 }
 
 // name is the short name of the check.
@@ -114,6 +114,8 @@ func (c Check) name() string {
 		return "version plan"
 	case CheckExposure:
 		return "exposure rules"
+	case CheckHidden:
+		return "hidden answers"
 	}
 	return "unknown"
 }
@@ -124,7 +126,7 @@ func (c Check) servesDownloads() bool { return c == CheckAdmission || c == Check
 // judgesRoutes reports whether the check judges every route of a format, so that a format with routes cannot skip it.
 func (c Check) judgesRoutes() bool {
 	switch c {
-	case CheckAmbiguity, CheckHeaders, CheckClassify, CheckShared, CheckAuthzPaths, CheckBastion, CheckPackageShape, CheckAbsent:
+	case CheckAmbiguity, CheckHeaders, CheckClassify, CheckShared, CheckAuthzPaths, CheckBastion, CheckPackageShape, CheckAbsent, CheckHidden:
 		return true
 	}
 	return false
@@ -644,6 +646,8 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		r.versionPlan()
 	case CheckExposure:
 		r.exposure()
+	case CheckHidden:
+		r.hiddenAnswers()
 	}
 	return res
 }

@@ -68,7 +68,7 @@ func (f Format) providerVersions(ctx context.Context, rq *formats.Request, w htt
 		return err
 	}
 	if rq.Repo.Class == formats.Virtual {
-		return f.virtualList(ctx, rq, w, ProviderVersionsPath(pkg), notFound("No member of this repository has a version of the provider "+pr.Display()+"."))
+		return f.virtualList(ctx, rq, w, ProviderVersionsPath(pkg), errs.NotFoundBecause("no member of this repository has a version of the provider "+pr.Display()))
 	}
 	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), pkg)
 	if err != nil {
@@ -81,7 +81,7 @@ func (f Format) providerVersions(ctx context.Context, rq *formats.Request, w htt
 		}
 	}
 	if len(docs) == 0 {
-		return notFound("The repository holds no version of the provider " + pr.Display() + ".")
+		return errs.NotFoundBecause("the repository holds no version of the provider " + pr.Display())
 	}
 	slices.SortFunc(docs, func(a, b providerVersionDoc) int { return version.Compare(b.Version, a.Version) })
 	body, err := renderProviderVersions(docs)
@@ -110,7 +110,7 @@ func (f Format) providerDownload(ctx context.Context, rq *formats.Request, w htt
 		return err
 	}
 	if !found {
-		return notFound("The repository holds no version " + ver + " of the provider " + pr.Display() + ".")
+		return errs.NotFoundBecause("the repository holds no version " + ver + " of the provider " + pr.Display())
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
@@ -195,7 +195,7 @@ func (f Format) serveProviderFile(ctx context.Context, rq *formats.Request, w ht
 		return err
 	}
 	if !found || it.Folder {
-		return notFound("The repository holds no " + file + " of " + pr.Display() + " " + ver + ".")
+		return errs.NotFoundBecause("the repository holds no " + file + " of " + pr.Display() + " " + ver)
 	}
 	return rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeMayRevalidate)
 }
@@ -212,7 +212,7 @@ func serveResigned(ctx context.Context, rq *formats.Request, w http.ResponseWrit
 		return err
 	}
 	if !found {
-		return notFound("The repository holds no " + file + " of " + pr.Display() + " " + ver + ".")
+		return errs.NotFoundBecause("the repository holds no " + file + " of " + pr.Display() + " " + ver)
 	}
 	return writeTyped(rq, w, http.StatusOK, mediaSignature, sig)
 }

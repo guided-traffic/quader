@@ -33,7 +33,7 @@ func (f *Format) counted(h formats.HandlerFunc) formats.HandlerFunc {
 }
 
 func errNoDocs(name, ver string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The collection "+name+" "+ver+" has no documentation in this repository.")
+	return errs.NotFoundBecause("the collection " + name + " " + ver + " has no documentation in this repository")
 }
 
 // docsTarget is the target of the wiki check and of the read decision of a version's documentation.

@@ -148,20 +148,23 @@ func retryAfterSeconds(d time.Duration) string {
 	return strconv.FormatInt(max(s, 1), 10)
 }
 
+// The three 404s below carry the one not found of a missing or hidden resource as their message (R-AUTHZ-016): the client types its
+// error by X-Error-Code alone, and a model the caller may not read answers the bytes of a model the upstream does not have. What was
+// missing goes to the log as the cause.
+
 // repoNotFound is the 404 of a model the remote cannot serve: a name that is no model ID, or one its upstream does not have.
 func repoNotFound(id string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "Repository not found: "+quote(id)+".", errs.WithHeader(headerErrorCode, codeRepoNotFound))
+	return errs.NotFoundBecause("the upstream has no model "+quote(id), errs.WithHeader(headerErrorCode, codeRepoNotFound))
 }
 
 // revisionNotFound is the 404 of a branch or tag the model does not have.
 func revisionNotFound(id, rev string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "Invalid rev id: "+quote(rev)+" of "+quote(id)+".",
-		errs.WithHeader(headerErrorCode, codeRevisionNotFound))
+	return errs.NotFoundBecause("the model "+quote(id)+" has no revision "+quote(rev), errs.WithHeader(headerErrorCode, codeRevisionNotFound))
 }
 
 // entryNotFound is the 404 of a path a known commit does not have, with the commit, which the client caches as the file's absence.
 func entryNotFound(commit, path string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "Entry not found: "+quote(path)+".",
+	return errs.NotFoundBecause("the commit "+commit+" has no path "+quote(path),
 		errs.WithHeader(headerErrorCode, codeEntryNotFound), errs.WithHeader(headerRepoCommit, commit))
 }
 

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -120,6 +121,9 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if text == "" {
 		text = p.Title
 	}
+	if c, ok := unknownOn(r, e); ok {
+		code, text = c, errs.DetailNotFound
+	}
 	h := w.Header()
 	for k, v := range e.Headers {
 		h.Set(k, v)
@@ -169,6 +173,37 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 		observability.LoggerFrom(r.Context()).Error("oci request failed", attrs...)
 	}
+}
+
+// unknownOn is the code of a 404 of an item a route of the format reads or deletes: what the route addresses names it
+// (MANIFEST_UNKNOWN on a manifest's route, BLOB_UNKNOWN on a blob's, NAME_UNKNOWN on a name's tags or referrers), and its message
+// is the one not found of a missing or hidden resource. A missing item and one the caller may not read answer the same bytes, as
+// R-AUTHZ-016 asks, and the client reads the code it expects for what it asked for; the sentence a handler gave goes to the log
+// (formats.ServeRoute). ok is false for another error, for a 404 of an upload session (BLOB_UPLOAD_UNKNOWN), of a disabled repository
+// (which the scanner tells apart, Q-VULN-226) and for one the dispatcher renders before a route's handler: a repository that does not
+// exist or that the caller may not read stays NAME_UNKNOWN on every route.
+func unknownOn(r *http.Request, e *errs.Error) (string, bool) {
+	if e.Kind != errs.NotFound {
+		return "", false
+	}
+	switch e.Code {
+	case errs.CodeNotFound, errs.CodeOCINameUnknown, errs.CodeOCIManifestUnknown, errs.CodeOCIBlobUnknown:
+	default:
+		return "", false
+	}
+	rt, ok := formats.RouteOf(r)
+	if !ok {
+		return "", false
+	}
+	switch rt.Name {
+	case routeManifestGetTag, routeManifestGetDgs, routeManifestDelete:
+		return codeManifestUnknown, true
+	case routeBlobGet, routeBlobDelete:
+		return codeBlobUnknown, true
+	case routeTagsList, routeReferrers:
+		return codeNameUnknown, true
+	}
+	return "", false
 }
 
 // registryErrorBody is one entry of the error list. detail is always null: the message carries what a person needs.

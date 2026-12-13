@@ -187,7 +187,7 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 		return err
 	}
 	if res.served == nil {
-		return res.unserved(plan, notFound("The repository holds no version "+ver+" of the module "+m.Display()+"."))
+		return res.unserved(plan, errs.NotFoundBecause("the repository holds no version "+ver+" of the module "+m.Display()))
 	}
 	loc := answer.header.Get("X-Terraform-Get")
 	links := rq.Host.Links(res.served.rq)
@@ -257,7 +257,7 @@ func (f Format) virtualProviderDownload(ctx context.Context, rq *formats.Request
 	}
 	if win == nil {
 		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
-		return plan.Unknown(notFound("The repository holds no version " + ver + " of the provider " + pr.Display() + "."))
+		return plan.Unknown(errs.NotFoundBecause("the repository holds no version " + ver + " of the provider " + pr.Display()))
 	}
 	c := newCaptured()
 	if err := f.providerDownload(ctx, win.rq, c); err != nil {
@@ -302,7 +302,7 @@ func (f Format) virtualProviderFile(ctx context.Context, rq *formats.Request, w 
 	}
 	if win == nil {
 		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
-		return plan.Unknown(notFound("The repository holds no " + file + " of " + pr.Display() + " " + ver + "."))
+		return plan.Unknown(errs.NotFoundBecause("the repository holds no " + file + " of " + pr.Display() + " " + ver))
 	}
 	rq.Host.Resolver().Resolved(rq, formats.ResolvedLocal)
 	return f.serveProviderFile(ctx, win.rq, w)

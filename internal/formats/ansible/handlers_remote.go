@@ -83,7 +83,7 @@ func storedDocument(ctx context.Context, rq *formats.Request, path, variant stri
 		return nil, err
 	}
 	if doc.Status.Negative {
-		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.", errs.WithHeader("Cache-Status", doc.Status.Header))
+		return nil, errs.NotFoundBecause("the upstream does not have the document", errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	return doc, nil
 }

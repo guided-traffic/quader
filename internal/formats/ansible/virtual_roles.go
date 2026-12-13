@@ -105,7 +105,7 @@ func withParams(m *formats.Request, params formats.Params) *formats.Request {
 }
 
 func errNoSuchRole() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "No remote member of this repository holds the role.")
+	return errs.NotFoundBecause("no remote member of the repository holds the role")
 }
 
 // virtualRolesFind answers the lookup of a role by the first remote member whose answer is not empty (Q-ANS-19) and gives the roles of

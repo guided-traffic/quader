@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -130,7 +131,7 @@ func TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified(t *testing.T) {
 		t.Errorf("a Range of the archive: %d, %d bytes", a.Status, len(a.Body))
 	}
 	wantSaved(t, e.push(e.tokA, "", "plain-1.0.0.tgz", chart(t, "plain", "1.0.0", "y")))
-	wantError(t, e.send(http.MethodGet, base+"charts/plain/plain-1.0.0.tgz.prov", e.tokC, "", nil, false), http.StatusNotFound, "no provenance file")
+	wantError(t, e.send(http.MethodGet, base+"charts/plain/plain-1.0.0.tgz.prov", e.tokC, "", nil, false), http.StatusNotFound, errs.DetailNotFound)
 
 	sum := sha256.Sum256(archive)
 	state := ""

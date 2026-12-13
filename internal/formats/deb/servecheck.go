@@ -62,5 +62,5 @@ func (f *Format) ServeFactsKey(_ formats.DataPorts, repo formats.RepoRef, p form
 var _ formats.ServeFactsKeyer = (*Format)(nil)
 
 func errWithheld() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The package file is not available.")
+	return errs.NotFoundBecause("the package file is withheld")
 }

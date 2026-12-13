@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // TestR_HELM_009_TheChartRepositoryAPI: the push plugin's request (multipart, chunked, Basic with any user name), curl's raw body and
@@ -57,7 +59,7 @@ func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 			t.Fatalf("ChartMuseum's read API: %d", a.Status)
 		}
 		wantError(t, e.send(http.MethodDelete, base+"api/charts/nginx/1.0.0", e.tokC, "", nil, false), http.StatusForbidden, "")
-		wantError(t, e.send(http.MethodDelete, base+"api/charts/nginx/9.9.9", e.tokA, "", nil, false), http.StatusNotFound, "holds no version")
+		wantError(t, e.send(http.MethodDelete, base+"api/charts/nginx/9.9.9", e.tokA, "", nil, false), http.StatusNotFound, errs.DetailNotFound)
 	})
 }
 

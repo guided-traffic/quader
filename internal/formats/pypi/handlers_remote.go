@@ -34,7 +34,7 @@ func remotePage(ctx context.Context, rq *formats.Request, st Store, project stri
 		return index.Page{}, "", err
 	}
 	if doc.Status.Negative {
-		return index.Page{}, "", errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no project "+project+".",
+		return index.Page{}, "", errs.NotFoundBecause("the upstream has no project "+project,
 			errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	b, err := doc.Bytes(ctx)
@@ -54,7 +54,7 @@ func remotePage(ctx context.Context, rq *formats.Request, st Store, project stri
 		return index.Page{}, "", err
 	}
 	if len(pg.Files) == 0 {
-		return index.Page{}, "", errs.E(errs.NotFound, errs.CodeNotFound, "The repository serves no file of the project "+project+".",
+		return index.Page{}, "", errs.NotFoundBecause("the repository serves no file of the project "+project,
 			errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	return pg, doc.Status.Header, nil

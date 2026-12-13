@@ -1947,6 +1947,14 @@ A refused request is answered as follows (first matching row wins):
   `TestR_AUTHZ_016_AnItemTheRepositoryDoesNotHoldAnswersAsAHiddenOne`). No `404` of a format's route carries the `Cache-Status` of
   R-REPO-047, so the headers match too; the log keeps it ([Q-ARCH-1254](architecture.md#q-arch-1254--no-404-carries-cache-status),
   `TestR_AUTHZ_016_AMissingItemsNotFoundCarriesTheHeadersOfAHiddenOnes`).
+- A format's own `404` for an item it does not hold (no such package, version, file, document, symbol or provenance; a withheld version;
+  an upstream document the remote lacks) says the same "The resource does not exist." and logs its cause; a protocol that names a `404` by
+  what the route addresses keeps its code, which follows the route, and a hidden item on that route answers the same code
+  (OCI's and Ollama's `MANIFEST_UNKNOWN`, `BLOB_UNKNOWN`, `NAME_UNKNOWN`; Hugging Face's `X-Error-Code`). A `404` that names only the
+  request's grammar or the repository's configuration keeps its text: it tells nothing about an item. Kit check 30 holds every format's
+  reads to it ([Q-ARCH-1260](architecture.md#q-arch-1260--a-formats-own-404-is-the-404-of-a-hidden-item), `TestR_AUTHZ_016_KitCheck30`;
+  the paths no kit route reaches: `TestR_AUTHZ_016_ADocumentTheUpstreamLacksAnswersAsAHiddenOne` of Debian and Terraform,
+  `TestR_AUTHZ_016_AFileHiddenInAReadableModelAnswersAsAMissingOne` of Hugging Face).
 - A refused write gets 403 whether or not the target exists, and the message names only the action
   and the coordinate the caller sent. Existence matters only once the caller holds `deploy` (to
   tell a new upload from an overwrite); a caller with `deploy` learns of existence through its own

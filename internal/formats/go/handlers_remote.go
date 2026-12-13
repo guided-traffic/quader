@@ -206,8 +206,7 @@ func remoteListed(ctx context.Context, rq *formats.Request, module string) ([]st
 		return nil, "", err
 	}
 	if doc.Status.Negative && len(held) == 0 {
-		return nil, "", errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no module "+module+".",
-			errs.WithHeader("Cache-Status", doc.Status.Header))
+		return nil, "", errs.NotFoundBecause("the upstream has no module "+module, errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	for _, h := range held {
 		if !slices.Contains(vs, h.Version) {

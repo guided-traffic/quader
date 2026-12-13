@@ -39,7 +39,7 @@ func (f Format) remoteModuleVersions(ctx context.Context, rq *formats.Request, w
 	}
 	entries = remoteList(pkg, entries, formats.Delivery(rq))
 	if len(entries) == 0 {
-		return notFound("The upstream has no version of the module " + m.Display() + " this repository serves.")
+		return errs.NotFoundBecause("the upstream has no version of the module " + m.Display() + " this repository serves")
 	}
 	vs := make([]string, len(entries))
 	for i, e := range entries {

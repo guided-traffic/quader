@@ -64,7 +64,7 @@ func TestR_TF_007_TheDownloadAnswerOfAPlatform(t *testing.T) {
 	}
 
 	_, err = renderProviderDownload(twoPlatforms(), inventory, "windows", "amd64", grantURL, key)
-	if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound || !strings.Contains(e.Detail, "windows_amd64") {
+	if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound || e.Detail != errs.DetailNotFound || !strings.Contains(e.Error(), "windows_amd64") {
 		t.Errorf("a platform the version lacks = %v, want the 404 problem", err)
 	}
 }

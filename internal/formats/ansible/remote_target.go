@@ -66,7 +66,7 @@ func (t target) pkg() string {
 }
 
 func missing() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
+	return errs.NotFoundBecause("the remote serves nothing at the path")
 }
 
 // parseTarget resolves a canonical path of a remote repository; a path no document of the remote class lives at is the 404 of a

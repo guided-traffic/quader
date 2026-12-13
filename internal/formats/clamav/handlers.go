@@ -24,7 +24,7 @@ func (Format) container(ctx context.Context, rq *formats.Request, w http.Respons
 		return err
 	}
 	if !ok || served.File != db+".cvd" {
-		return notFound("No " + db + ".cvd is in use.")
+		return errs.NotFoundBecause("no " + db + ".cvd is in use")
 	}
 	return serveStored(ctx, rq, w, db, served.Version, ContainerPath(db, served.Version, served.File))
 }
@@ -62,7 +62,7 @@ func serveStored(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 		return err
 	}
 	if !found || it.Folder {
-		return notFound("The file is not stored.")
+		return errs.NotFoundBecause("the file is not stored")
 	}
 	return rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeMayRevalidate)
 }

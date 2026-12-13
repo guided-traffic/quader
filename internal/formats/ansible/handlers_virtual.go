@@ -39,12 +39,14 @@ func init() {
 	}
 }
 
+// errNoSuchCollection and errNoSuchVersion answer the one not found of a missing or hidden resource (R-AUTHZ-016); the cause goes to
+// the log.
 func errNoSuchCollection() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "No member of this repository holds the collection.")
+	return errs.NotFoundBecause("no member of the repository holds the collection")
 }
 
 func errNoSuchVersion() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "No member of this repository holds the version.")
+	return errs.NotFoundBecause("no member of the repository holds the version")
 }
 
 // partialError is the answer to a partial merge that lists no version: a member could not be asked and none of the others, nor

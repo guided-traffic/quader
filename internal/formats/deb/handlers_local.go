@@ -15,7 +15,7 @@ func init() {
 }
 
 func errNoSuchFile() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no such file.")
+	return errs.NotFoundBecause("the repository holds no such file")
 }
 
 // handlePoolGet is GET pool/<path>: the package file of a local repository, served with the streaming, range and conditional rules of

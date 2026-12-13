@@ -2,11 +2,14 @@ package deb
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -32,6 +35,37 @@ func (c *countingRemote) take() []string {
 	out := c.asked
 	c.asked = nil
 	return out
+}
+
+// TestR_AUTHZ_016_ADocumentTheUpstreamLacksAnswersAsAHiddenOne: a document the remote engine answers with its negative entry (a release,
+// an index, a by-hash file) is the problem of a hidden item, code and detail, with its cause for the log. Unit, one read of the kit's
+// empty upstream; microseconds.
+func TestR_AUTHZ_016_ADocumentTheUpstreamLacksAnswersAsAHiddenOne(t *testing.T) {
+	f := New()
+	h := formattest.NewHost(f, formattest.HostOptions{
+		Class: formats.Remote, Data: noReleases{}, Resolver: noShadow{},
+		Remote: &formattest.MemRemote{NegativeMisses: true},
+	})
+	rq, err := h.NewRequest(t.Context(), http.MethodGet, "dists/stable/InRelease", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = f.metadata(t.Context(), rq, noReleases{}, "dists/stable", "dists/stable/InRelease")
+	problem := func(err error) string {
+		t.Helper()
+		p, _ := errs.ProblemOf(err, "", "")
+		b, jerr := json.Marshal(p)
+		if jerr != nil {
+			t.Fatal(jerr)
+		}
+		return string(b)
+	}
+	if got, hidden := problem(err), problem(authz.NotFound()); got != hidden {
+		t.Errorf("a document the upstream lacks answers %s, a hidden item %s", got, hidden)
+	}
+	if e, _ := errs.As(err); e == nil || e.Err == nil {
+		t.Errorf("the 404 lost its cause: %v", err)
+	}
 }
 
 // noReleases is the data port of a remote that has stored no release yet.

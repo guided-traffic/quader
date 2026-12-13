@@ -58,9 +58,9 @@ func symbolPortOf(ports formats.DataPorts) (SymbolReader, error) {
 }
 
 // errNoSymbolFile is the 404 of a key no file answers: the debugger's "not found", which it neither retries nor counts as a
-// failure of the symbol server (R-NUGET-021).
+// failure of the symbol server (R-NUGET-021), and the one not found of a missing or hidden resource (R-AUTHZ-016).
 func errNoSymbolFile() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "No symbol file has this key.")
+	return errs.NotFoundBecause("no symbol file has the key")
 }
 
 // maxSymbolKeyBytes bounds a key: three file names and a 40-character index.

@@ -311,5 +311,5 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 }
 
 func notFound(file string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no file "+file+".")
+	return errs.NotFoundBecause("the repository holds no file " + file)
 }

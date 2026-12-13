@@ -395,6 +395,11 @@ row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-u
 | A file above the limit, or above the spool where it is held whole (R-HF-011) | 502 `upstream_item_too_large` | — |
 | Every other answer of the engine (R-REPO-029) | its status | — |
 
+The three `404`s say "The resource does not exist." and keep their cause in the log, so the code alone tells them apart. A model the caller
+may not read answers `RepoNotFound` like a missing model; a file a grant hides in a model the caller reads answers `EntryNotFound` with the
+commit like a file the commit lacks, by `GET` and by `HEAD`; `X-Repo-Commit` stands on a successful answer and on `EntryNotFound` alone
+(R-AUTHZ-016, Q-ARCH-1260; unit `TestR_AUTHZ_016_AFileHiddenInAReadableModelAnswersAsAMissingOne`, kit check 30).
+
 An upstream refusal that the format reads as an answer of its own is neither counted against the upstream's circuit nor negatively cached
 (R-REPO-078 rule 3). The Quader 401 of a protected repository keeps its `WWW-Authenticate` challenge.
 

@@ -283,7 +283,7 @@ func remoteDocument(ctx context.Context, h formats.Host, rq *formats.Request, pa
 		return nil, err
 	}
 	if doc.Status.Negative {
-		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream does not have the resource.", errs.WithHeader("Cache-Status", doc.Status.Header))
+		return nil, errs.NotFoundBecause("the upstream does not have the document", errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {

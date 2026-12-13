@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -476,6 +477,33 @@ func TestR_TF_019_TheDeliveryRulesOfARemotesModules(t *testing.T) {
 		if r, _ := whole.Serve(ctx, http.MethodGet, p, nil, false); r.Code != http.StatusForbidden || r.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("%s of a refused module: %d %s", p, r.Code, r.Body)
 		}
+	}
+}
+
+// TestR_AUTHZ_016_ADocumentTheUpstreamLacksAnswersAsAHiddenOne: a document the remote engine answers with its negative entry (a
+// version list, a location, a provider's download answer) is the problem of a hidden item, code and detail, with its cause for the
+// log. Unit, one read of the kit's empty upstream; microseconds.
+func TestR_AUTHZ_016_ADocumentTheUpstreamLacksAnswersAsAHiddenOne(t *testing.T) {
+	h := moduleRemoteHost(&formattest.MemRemote{NegativeMisses: true}, nil)
+	rq, err := h.NewRequest(t.Context(), http.MethodGet, "v1/modules/acme/network/aws/versions", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = remoteDocument(t.Context(), h, rq, VersionsDocumentPath("acme/network/aws"))
+	problem := func(err error) string {
+		t.Helper()
+		p, _ := errs.ProblemOf(err, "", "")
+		b, jerr := json.Marshal(p)
+		if jerr != nil {
+			t.Fatal(jerr)
+		}
+		return string(b)
+	}
+	if got, hidden := problem(err), problem(authz.NotFound()); got != hidden {
+		t.Errorf("a document the upstream lacks answers %s, a hidden item %s", got, hidden)
+	}
+	if e, _ := errs.As(err); e == nil || e.Err == nil {
+		t.Errorf("the 404 lost its cause: %v", err)
 	}
 }
 

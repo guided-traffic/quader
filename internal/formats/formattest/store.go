@@ -1021,6 +1021,10 @@ type MemRemote struct {
 	// requests, the addressed one or the member a request was derived for (Q-REPO-367).
 	Probes   []formats.Probe
 	ProbedOn []formats.RepoRef
+	// NegativeMisses answers a document Docs does not hold as the remote engine answers an upstream's 404 of a document, fetched or
+	// remembered: a document without content whose status is Negative. Without it the miss is errs.UpstreamMissing, the engine's 404 of
+	// a file. Check 30 asks both.
+	NegativeMisses bool
 
 	note  func([]byte)
 	asked []string
@@ -1075,8 +1079,11 @@ func (m *MemRemote) read(b []byte) {
 
 func (m *MemRemote) doc(p formats.Path) (*formats.RemoteDocument, error) {
 	b, ok := m.Docs[p.Path]
-	if !ok {
-		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no such document.", errs.WithAbsent())
+	switch {
+	case !ok && m.NegativeMisses:
+		return &formats.RemoteDocument{Status: formats.CacheStatus{Hit: true, Negative: true, Detail: "negative", Header: "quader; hit; detail=negative"}}, nil
+	case !ok:
+		return nil, errs.UpstreamMissing()
 	}
 	d := digests(b)
 	var dig [32]byte
@@ -1096,7 +1103,7 @@ func (m *MemRemote) Artifact(_ context.Context, _ *formats.Request, p formats.Pa
 	m.ask("artifact " + p.Path)
 	b, ok := m.Artifacts[p.Path]
 	if !ok {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no such artifact.", errs.WithAbsent())
+		return errs.UpstreamMissing()
 	}
 	m.read(b)
 	w.Header().Set("Content-Length", strconv.Itoa(len(b)))

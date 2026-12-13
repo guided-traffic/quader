@@ -488,6 +488,11 @@ The format's `WriteError` (R-ARCH-008) maps every core error onto the distributi
 | Upstream rate limit without a stored copy (R-REPO-029: 503 with `Retry-After`) | 503 | `TOOMANYREQUESTS` |
 | Upstream failure, offline, circuit open, object lost | 502, 503, 504 | `UNAVAILABLE` (distribution's code; the specification allows registry-specific codes) |
 
+- A `404` a route's handler answers takes its code from the route, not from where it was decided: a manifest route (get and delete)
+  `MANIFEST_UNKNOWN`, a blob route `BLOB_UNKNOWN`, the tags list and the referrers `NAME_UNKNOWN`; the message is "The resource does not
+  exist." So a manifest a grant hides answers what a manifest the repository lacks answers, byte for byte
+  ([authorization.md](../authorization.md) R-AUTHZ-016, Q-ARCH-1260; `formats.RouteOf`). A repository that is unknown or hidden is refused
+  before a route runs and answers `NAME_UNKNOWN` on every route alike.
 - `Retry-After` is the engine's wait in whole seconds, at least 1, and is never cut: a client told 60 s for a wait of six hours
   would retry into the same refusal, and the throttling of an upstream (R-REPO-054) is exactly such a wait.
 - `Docker-Content-Digest` is set on every successful manifest and blob response and on `201` of a push; `Content-Length` on

@@ -157,7 +157,7 @@ func TestR_HELM_012_TheRemovalThroughTheChartRepositoryAPI(t *testing.T) {
 	}
 	for _, p := range []string{"nginx/1.0.0", "nginx/2.0.0", "other/1.0.0"} {
 		r, err := h.Serve(ctx, http.MethodDelete, pathDeletePrefix+p, nil, false)
-		wantAnswer(t, r, err, http.StatusNotFound, "holds no version")
+		wantAnswer(t, r, err, http.StatusNotFound, errs.DetailNotFound)
 	}
 }
 
@@ -191,7 +191,7 @@ func TestR_HELM_023_AProvenanceFile(t *testing.T) {
 		t.Fatalf("the provenance file's headers are %v", got.Header())
 	}
 	r, err = h.Serve(ctx, http.MethodGet, ArchivePath("nginx", "1.1.0")+suffixProvenance, nil, false)
-	wantAnswer(t, r, err, http.StatusNotFound, "no provenance file")
+	wantAnswer(t, r, err, http.StatusNotFound, errs.DetailNotFound)
 
 	// PUT through /files/: beside the archive it signs, and nowhere else.
 	f := New()

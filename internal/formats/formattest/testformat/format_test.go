@@ -437,6 +437,32 @@ func TestR_BAS_024_KitCheck25(t *testing.T) {
 	})
 }
 
+// TestR_AUTHZ_016_KitCheck30: a tarball the repository does not hold, answered with a sentence of its own while a hidden one answers the
+// one not found, fails check 30 and no other check; a fixture whose read routes answer no 404 fails it as well. That every format
+// passes it is each format's TestR_ARCH_010_Conformance. Unit, the test format in memory; milliseconds.
+func TestR_AUTHZ_016_KitCheck30(t *testing.T) {
+	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
+	t.Run("R-AUTHZ-016 a missing tarball's own sentence fails check 30 and no other check", func(t *testing.T) {
+		rep := formattest.EvaluateChecks(testformat.With(testformat.SaysWhyMissing), sharedFixture(), notInspect...)
+		if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckHidden}) {
+			t.Fatalf("failed checks = %v, want check 30 alone:\n%v", failed, rep)
+		}
+		want := `content case "tarball" (route "tf.tarball.get"): a missing item and a hidden one answer different 404s`
+		if got := strings.Join(rep.Result(formattest.CheckHidden).Failures, "\n"); !strings.Contains(got, want) || !strings.Contains(got, "holds no such tarball") {
+			t.Fatalf("failures do not say %q with the sentence:\n%s", want, got)
+		}
+	})
+	t.Run("R-AUTHZ-016 a fixture whose read routes answer no 404 fails check 30", func(t *testing.T) {
+		fx := sharedFixture()
+		fx.Content = slices.DeleteFunc(slices.Clone(fx.Content), func(c formattest.ContentCase) bool { return c.Path != "-/all" })
+		fx.Remote = nil
+		res := formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckHidden).Result(formattest.CheckHidden)
+		if got := strings.Join(res.Failures, "\n"); !strings.Contains(got, "compared no hidden answer") {
+			t.Fatalf("check 30 does not say so:\n%s", got)
+		}
+	})
+}
+
 func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, testformat.New()) }
 
 func FuzzR_ARCH_028_Inspect(f *testing.F) {

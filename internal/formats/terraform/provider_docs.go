@@ -102,7 +102,7 @@ func renderProviderDownload(v providerVersionDoc, rel providerRelease, osName, a
 			SigningKeys: providerSigningKeyJSON{GPGPublicKeys: []providerGPGKeyJSON{{KeyID: key.KeyID, ASCIIArmor: key.ASCIIArmor}}},
 		})
 	}
-	return nil, errs.E(errs.NotFound, errs.CodeNotFound, fmt.Sprintf("Version %s has no package for %s_%s.", v.Version, osName, arch))
+	return nil, errs.NotFoundBecause(fmt.Sprintf("version %s has no package for %s_%s", v.Version, osName, arch))
 }
 
 func sortedPlatforms(ps []providerPlatformDoc) []providerPlatformDoc {

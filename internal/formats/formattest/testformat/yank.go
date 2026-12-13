@@ -60,5 +60,5 @@ func (f Format) Yank(ctx context.Context, rq *formats.Request, c formats.YankCha
 }
 
 func errNoVersion() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no such version.")
+	return errs.NotFoundBecause("the repository holds no such version")
 }

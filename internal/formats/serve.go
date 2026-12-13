@@ -108,10 +108,32 @@ func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 func (k RouteKind) WrapsContent() bool { return k.ServesContent() || k == Volatile }
 
 // renderError writes an error response on the plain writer: an error is no stored
-// content, so it does not carry Content-Disposition.
+// content, so it does not carry Content-Disposition. The request it hands WriteError
+// names the route ([RouteOf]). A 404's own sentence and cause go to the log, which is
+// where an operator reads why an item is missing: the answer says no more than the
+// one not found of R-AUTHZ-016.
 func renderError(f Format, w http.ResponseWriter, rq *Request, err error) {
 	w.Header().Del("Content-Disposition")
-	f.WriteError(w, rq.Request, err)
+	if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
+		attrs := []any{"format", rq.Repo.Format, "route", rq.Route.Name, "code", e.Code, "detail", e.Detail}
+		if e.Err != nil {
+			attrs = append(attrs, "cause", e.Err.Error())
+		}
+		requestLog(rq).Debug("a format route answered not found", attrs...)
+	}
+	f.WriteError(w, rq.WithContext(context.WithValue(rq.Context(), routeKey{}, rq.Route)), err)
+}
+
+type routeKey struct{}
+
+// RouteOf returns the route whose handler failed with the error a format's WriteError renders. ok is false for an error the
+// dispatcher renders before a route's handler runs: a path no route takes, a repository that does not exist or that the caller
+// may not read, the refusal of a stage of the chain. A format whose protocol names a 404 by what the request addresses (OCI's
+// MANIFEST_UNKNOWN and BLOB_UNKNOWN) reads the route here, so that a hidden item answers the 404 of a missing one on the same
+// route (R-AUTHZ-016).
+func RouteOf(r *http.Request) (*Route, bool) {
+	rt, ok := r.Context().Value(routeKey{}).(*Route)
+	return rt, ok && rt != nil
 }
 
 // trackWriter remembers that the status line is out, and removes the headers the

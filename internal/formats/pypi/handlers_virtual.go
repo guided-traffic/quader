@@ -67,7 +67,7 @@ func (f *Format) virtualPage(ctx context.Context, rq *formats.Request, project s
 		return index.Page{}, "", err
 	}
 	if len(files) == 0 {
-		return index.Page{}, "", errs.E(errs.NotFound, errs.CodeNotFound, "The repository serves no file of the project "+project+".")
+		return index.Page{}, "", errs.NotFoundBecause("the repository serves no file of the project " + project)
 	}
 	pg := index.Page{Name: project, Files: make([]index.File, len(files))}
 	versions := map[string]bool{}

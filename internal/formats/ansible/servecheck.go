@@ -29,7 +29,7 @@ func (f *Format) ServeCheck(ctx context.Context, h formats.Host, repo formats.Re
 		return err
 	}
 	if withheld {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The collection archive is not available.")
+		return errs.NotFoundBecause("the collection version is withheld")
 	}
 	return nil
 }

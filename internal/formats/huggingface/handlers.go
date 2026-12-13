@@ -113,7 +113,9 @@ func missingRevision(ctx context.Context, h formats.Host, rq *formats.Request, i
 }
 
 // readListing reads the listing of a commit (R-HF-005): from the replica's cache of listings, else every stored page in order, each
-// fetched where it is not stored, merged within the bounds of R-HF-016. A commit the upstream does not have is 404 RevisionNotFound.
+// fetched where it is not stored, merged within the bounds of R-HF-016. A commit the upstream does not have is 404 RevisionNotFound, and
+// RepoNotFound when the upstream does not have the model either (missingRevision): a model the caller may not read answers RepoNotFound
+// whatever the request names, so a model that does not exist must answer it too (R-AUTHZ-016).
 func readListing(ctx context.Context, h formats.Host, rq *formats.Request, id, commit string) (*Listing, error) {
 	key := listingKey(rq.Repo.ID, id, commit)
 	port := h.FormatData(ID)
@@ -129,7 +131,7 @@ func readListing(ctx context.Context, h formats.Host, rq *formats.Request, id, c
 		case err != nil:
 			return nil, err
 		case !found:
-			return nil, revisionNotFound(id, commit)
+			return nil, missingRevision(ctx, h, rq, id, commit)
 		}
 		if cursor, err = b.add(page); err != nil {
 			return nil, err
@@ -423,14 +425,55 @@ func (f Format) file(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	}
 	stored := FilePath(id, commit, file)
 	if err := authorize(ctx, rq, id, commit, stored, rules.KindArtifact); err != nil {
+		if errs.KindOf(err) == errs.NotFound {
+			// A file the caller may not read in a model it may read answers what a file the commit lacks answers (R-AUTHZ-016).
+			return missingFile(ctx, rq, id, commit, file)
+		}
 		return err
 	}
 	if rq.Method == http.MethodHead {
 		return f.headFile(ctx, rq, w, id, commit, file)
 	}
-	w.Header().Set(headerRepoCommit, commit)
-	return rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: stored}, formats.Digests{}, w)
+	err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: stored}, formats.Digests{}, commitWriter{ResponseWriter: w, commit: commit})
+	if errs.KindOf(err) == errs.NotFound {
+		return missingFile(ctx, rq, id, commit, file)
+	}
+	return err
 }
+
+// missingFile is the 404 of a file a request names and the remote cannot serve, read from the commit's listing as a HEAD reads it:
+// RepoNotFound for a model the upstream does not have, RevisionNotFound for a commit it does not have, else EntryNotFound with the
+// commit. A file the caller may not read, a file the upstream lacks and a file of a model that does not exist answer alike, by GET
+// and by HEAD (R-AUTHZ-016); the listing is read only for such a 404.
+func missingFile(ctx context.Context, rq *formats.Request, id, commit, file string) error {
+	if _, err := readListing(ctx, rq.Host, rq, id, commit); err != nil {
+		return err
+	}
+	return entryNotFound(commit, file)
+}
+
+// commitWriter puts the commit in X-Repo-Commit when the status line of a file's answer goes out below 400: a 404 carries it only as
+// EntryNotFound does, so a request for a model that does not exist is not told a commit the hidden model's 404 would not tell.
+type commitWriter struct {
+	http.ResponseWriter
+	commit string
+}
+
+func (w commitWriter) WriteHeader(code int) {
+	if code < http.StatusBadRequest {
+		w.Header().Set(headerRepoCommit, w.commit)
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w commitWriter) Write(p []byte) (int, error) {
+	if w.Header().Get(headerRepoCommit) == "" {
+		w.Header().Set(headerRepoCommit, w.commit)
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func (w commitWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // headFile answers a HEAD of a file from the commit's listing (R-HF-006): the commit, the identity in ETag and X-Linked-Etag, the size
 // in Content-Length and X-Linked-Size, and no Location, Link or X-Xet header.

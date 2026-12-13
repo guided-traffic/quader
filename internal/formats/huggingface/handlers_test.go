@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -296,6 +298,35 @@ func TestR_HF_010_AnUnknownModelIsNoUnknownRevision(t *testing.T) {
 		}
 		if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != code {
 			t.Errorf("%s: %d %q, want 404 %s: %s", p, resp.Code, resp.Header().Get(headerErrorCode), code, resp.Body.String())
+		}
+	}
+}
+
+// TestR_AUTHZ_016_AFileHiddenInAReadableModelAnswersAsAMissingOne: a file a grant's pattern hides in a model the caller may read answers,
+// by GET and by HEAD, the bytes and headers of a file the commit lacks: 404 EntryNotFound with the commit (R-HF-010). Unit tier,
+// milliseconds, the fake upstream's documents of a few hundred bytes.
+func TestR_AUTHZ_016_AFileHiddenInAReadableModelAnswersAsAMissingOne(t *testing.T) {
+	hideGGUF := func(tg formats.Target) error {
+		if strings.HasSuffix(tg.Path, "/model.gguf") {
+			return authz.NotFound()
+		}
+		return nil
+	}
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		hidden, err := remoteHost(upstream(), formattest.HostOptions{Allow: hideGGUF}).Serve(t.Context(), method, testModel+"/resolve/main/model.gguf", nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		missing, err := remoteHost(upstream(), formattest.HostOptions{}).Serve(t.Context(), method, testModel+"/resolve/main/nope.gguf", nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hidden.Code != http.StatusNotFound || hidden.Header().Get(headerErrorCode) != codeEntryNotFound || hidden.Header().Get(headerRepoCommit) != refusedCommit {
+			t.Errorf("%s of a hidden file: %d %v", method, hidden.Code, hidden.Header())
+		}
+		if hidden.Body.String() != missing.Body.String() || !maps.EqualFunc(hidden.Header(), missing.Header(), slices.Equal) {
+			t.Errorf("%s: a hidden file answers %d %v %s, a missing one %d %v %s", method, hidden.Code, hidden.Header(), hidden.Body,
+				missing.Code, missing.Header(), missing.Body)
 		}
 	}
 }

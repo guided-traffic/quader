@@ -184,7 +184,7 @@ func (f Format) mirrorIndex(ctx context.Context, rq *formats.Request, w http.Res
 		add(v.Version)
 	}
 	if len(list) == 0 {
-		return notFound("The upstream has no version of " + mp.Display() + " this repository serves.")
+		return errs.NotFoundBecause("the upstream has no version of " + mp.Display() + " this repository serves")
 	}
 	body, err := renderMirrorIndex(list)
 	if err != nil {
@@ -219,7 +219,7 @@ func (f Format) mirrorVersion(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	if len(platforms) == 0 {
-		return notFound("The upstream has no version " + ver + " of " + mp.Display() + ".")
+		return errs.NotFoundBecause("the upstream has no version " + ver + " of " + mp.Display())
 	}
 	urls := map[string]string{}
 	for _, p := range platforms {

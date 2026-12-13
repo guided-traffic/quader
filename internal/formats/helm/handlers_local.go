@@ -323,7 +323,7 @@ func (f *Format) handleProv(ctx context.Context, rq *formats.Request, w http.Res
 		return err
 	}
 	if !found || it.Folder {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no provenance file "+file+suffixProvenance+".")
+		return errs.NotFoundBecause("the repository holds no provenance file " + file + suffixProvenance)
 	}
 	return rq.Host.Items().Serve(ctx, rq, immutableWriter{w}, it, formats.ServeStored)
 }
@@ -400,5 +400,5 @@ func (f *Format) handleDelete(ctx context.Context, rq *formats.Request, w http.R
 }
 
 func noVersion(name, given string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no version "+given+" of "+name+".")
+	return errs.NotFoundBecause("the repository holds no version " + given + " of " + name)
 }

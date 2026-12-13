@@ -31,7 +31,7 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 		return err
 	}
 	if doc.Status.Negative {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no index.yaml.", errs.WithHeader("Cache-Status", doc.Status.Header))
+		return errs.NotFoundBecause("the upstream has no index.yaml", errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	if doc.Status.Header != "" {
 		w.Header().Set("Cache-Status", doc.Status.Header)

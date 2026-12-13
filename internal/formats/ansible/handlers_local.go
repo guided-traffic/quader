@@ -40,12 +40,13 @@ func jsonString(s string) []byte {
 	return b
 }
 
+// errNoCollection and errNoVersion answer the one not found of a missing or hidden resource (R-AUTHZ-016); the cause goes to the log.
 func errNoCollection(name string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The collection "+name+" does not exist in this repository.")
+	return errs.NotFoundBecause("the collection " + name + " does not exist in this repository")
 }
 
 func errNoVersion(name, ver string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The collection "+name+" has no version "+ver+" in this repository.")
+	return errs.NotFoundBecause("the collection " + name + " has no version " + ver + " in this repository")
 }
 
 // reply sends a computed document with a weak validator of its bytes and answers If-None-Match with 304 (R-ANS-004).

@@ -119,7 +119,7 @@ type docView struct {
 func (f *Format) metadata(ctx context.Context, rq *formats.Request, st RemoteStore, dir, p string) (docView, []byte, error) {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
 	if err == nil && doc.Status.Negative {
-		err = errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no such file.", errs.WithHeader("Cache-Status", doc.Status.Header))
+		err = errs.NotFoundBecause("the upstream has no such file", errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	if err != nil {
 		f.noteSignature(ctx, rq, st, dir, err)

@@ -124,7 +124,7 @@ func (w immutableWriter) WriteHeader(code int) {
 func (w immutableWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func notFound(file string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no chart archive "+file+".")
+	return errs.NotFoundBecause("the repository holds no chart archive " + file)
 }
 
 // matchExact matches one path of the repository, with or without a leading slash.

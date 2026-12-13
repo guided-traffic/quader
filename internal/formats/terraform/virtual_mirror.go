@@ -127,7 +127,7 @@ func (f Format) virtualMirrorIndex(ctx context.Context, rq *formats.Request, w h
 		if failure != nil {
 			return failure
 		}
-		return plan.Unknown(notFound("No member of this repository has a version of " + mp.Display() + "."))
+		return plan.Unknown(errs.NotFoundBecause("no member of this repository has a version of " + mp.Display()))
 	}
 	slices.SortFunc(list, func(a, b string) int { return version.Compare(b, a) })
 	body, err := renderMirrorIndex(list)
@@ -168,7 +168,7 @@ func (f Format) virtualMirrorVersion(ctx context.Context, rq *formats.Request, w
 		return err
 	}
 	if res.served == nil {
-		return res.unserved(plan, notFound("No member of this repository has the version "+ver+" of "+mp.Display()+"."))
+		return res.unserved(plan, errs.NotFoundBecause("no member of this repository has the version "+ver+" of "+mp.Display()))
 	}
 	var d mirrorVersionJSON
 	if err := json.Unmarshal(answer.body, &d); err != nil {

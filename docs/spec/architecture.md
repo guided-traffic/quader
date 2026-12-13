@@ -1796,6 +1796,11 @@ type PathInfo struct {
 // for one after it.
 func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool)
 
+// RouteOf names the route whose handler returned the error WriteError renders; false for a refusal the dispatcher renders
+// before a route runs. A protocol that names a 404 by what the route addresses (OCI's MANIFEST_UNKNOWN) reads it, so that a
+// hidden item answers the 404 of a missing one (Q-ARCH-1260).
+func RouteOf(r *http.Request) (*Route, bool)
+
 type RemoteAdapter interface {
 	// UpstreamRequest maps a repository path to the upstream request.
 	UpstreamRequest(ctx context.Context, rc RemoteContext, p Path, variant string) (*http.Request, error)
@@ -3750,10 +3755,18 @@ Check 29 is specified with the exposure adapters ([endpoints.md](endpoints.md) R
     decision point asks before a rule's range. A format whose adapter narrows no versions passes with no fixture and fails with one. In
     process, bytes, microseconds.
 
+Check 30 is specified with the hiding answer ([authorization.md](authorization.md) R-AUTHZ-016, Q-ARCH-1260, built in `checks_hidden.go`):
+
+30. Hidden answers, for every `GET` and `HEAD` content case that answers below `400` or `404`: the request on an empty repository of its
+    class and the same request on the seeded one whose host refuses the read (`authz.NotFound`, the answer of a hidden item) answer the
+    same `404`, byte for byte in body and headers. A remote asks both kinds of miss: the upstream's `404` and a negative entry
+    (`MemRemote.NegativeMisses`). A format none of whose reads answers `404` for a missing item fails it. In process, bytes,
+    milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
-checks 1, 3, 7, 12 and 13 on a format that has routes, checks 4, 22, 23, 24 and 28 on one with a remote adapter, check 5 with a
+checks 1, 3, 7, 12, 13 and 30 on a format that has routes, checks 4, 22, 23, 24 and 28 on one with a remote adapter, check 5 with a
 virtual adapter that merges a path of the format's (its `Strategy` answers `Merge` for a route's example or a `Paths` case: Ollama's
 answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
@@ -3829,6 +3842,8 @@ Acceptance criteria:
 - An exposure adapter whose `InRange` ignores the range, whose `ValidateRange` accepts every text, or whose range admits what the
   catalog's versioning calls no version fails kit check 29, and so does a fixture missing for an adapter that narrows versions or given for a
   format without one (`TestR_EP_018_KitCheck29`).
+- A test format whose missing tarball says why it is missing (`SaysWhyMissing`) fails kit check 30 and no other check, and so does a
+  fixture none of whose reads answers `404` (`TestR_AUTHZ_016_KitCheck30`).
 
 ## Request paths
 
@@ -15551,6 +15566,31 @@ item`), the `upstream` log record of the fetch, with the upstream's status, and 
 **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047, R-REPO-025 step 8, R-REPO-028;
 [authorization.md](authorization.md) R-AUTHZ-016. Code: `trackWriter.scrub` of [serve.go](../../internal/formats/serve.go),
 `LogAnswer` of [problem.go](../../internal/errs/problem.go); unit `TestR_AUTHZ_016_AMissingItemsNotFoundCarriesTheHeadersOfAHiddenOnes`.
+
+### Q-ARCH-1260 · A format's own 404 is the 404 of a hidden item
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+
+Context: after Q-ARCH-1254 the engine's `404`s matched a hidden item's; the formats' own did not. Each said why an item was missing ("The
+repository holds no version 1.2.0 of x.", "The upstream has no such module."), a hidden one said "The resource does not exist.", so a
+caller told hidden names from missing ones by the text. OCI and Ollama name a `404` by what the route addresses (`MANIFEST_UNKNOWN`,
+`BLOB_UNKNOWN`, `NAME_UNKNOWN`), and the hidden answer, decided before the handler knows the item, carried `NOT_FOUND`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every item `404` of a format is `errs.NotFoundBecause` with its cause in the log; a protocol code follows the route through `formats.RouteOf`, for a missing item and a hidden one alike; kit check 30 compares the two answers of every read (chosen) | One text; the code is the route's, not the handler's; the kit holds a format written later | No handler has to know whether the item was hidden; an addition to the contract (`RouteOf`), so `ContractVersion` stays (R-ARCH-025) | A client reads the cause no longer; an operator reads it in the debug log line `a format route answered not found` |
+| (b) The hidden answer imitates each format's sentence | The texts stay | The sentence names the item, which the refusal must not look up; every format a second time | Breaks the order of R-AUTHZ-016 (authorization before the lookup) |
+| (c) Each format's handler maps its own `404` codes | No contract change | Every OCI-shaped format repeats the route table; the dispatcher's refusal never reaches a handler | The hidden answer stays `NOT_FOUND` |
+
+**Choice:** (a). A text that names only the request's grammar or the repository's configuration (a wrong path shape, no upstream, a
+signing key not set) keeps its words: it tells nothing about an item. A refusal the dispatcher renders before a route runs (a hidden or
+missing repository) has no route and keeps the format's plain not-found answer on both sides.
+
+**Applied in the spec:** R-ARCH-008 (`RouteOf`), R-ARCH-010 (check 30); [authorization.md](authorization.md) R-AUTHZ-016;
+[formats/oci.md](formats/oci.md) R-OCI-008; [formats/huggingface.md](formats/huggingface.md) R-HF-010. Code: `RouteOf` and
+`renderError` of [serve.go](../../internal/formats/serve.go), [checks_hidden.go](../../internal/formats/formattest/checks_hidden.go),
+`unknownOn` of OCI's and Ollama's `errors.go`. Tests: `TestR_AUTHZ_016_KitCheck30`; the kit's check 30 in every format's
+`conformance_test.go`.
 
 ## What this does not cover
 

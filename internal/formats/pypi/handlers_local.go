@@ -129,7 +129,7 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 	}
 	files = keep(files, allowed)
 	if len(files) == 0 {
-		return index.Page{}, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no project "+project+".")
+		return index.Page{}, errs.NotFoundBecause("the repository holds no project " + project)
 	}
 	yanks, display, err := versionFacts(ctx, rq, repo, st, project)
 	if err != nil {

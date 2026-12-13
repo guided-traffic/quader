@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -108,6 +109,9 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	if text == "" {
 		text = p.Title
 	}
+	if c, ok := unknownOn(r, e); ok {
+		code, text = c, errs.DetailNotFound
+	}
 	h := w.Header()
 	for k, v := range e.Headers {
 		h.Set(k, v)
@@ -148,6 +152,33 @@ func (f *Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		}
 		observability.LoggerFrom(r.Context()).Error("ollama request failed", attrs...)
 	}
+}
+
+// unknownOn is the code of a 404 of a manifest or a blob a route reads (MANIFEST_UNKNOWN, BLOB_UNKNOWN), with the one not found of a
+// missing or hidden resource as its message: a model the caller may not read answers the bytes of a model that is not stored
+// (R-AUTHZ-016), and the sentence a handler gave goes to the log (formats.ServeRoute). ok is false for another error, for a name
+// outside the grammar (whose NAME_UNKNOWN says how a name is written, which hides nothing), for an upload session's 404 and for one the
+// dispatcher renders before a route's handler.
+func unknownOn(r *http.Request, e *errs.Error) (string, bool) {
+	if e.Kind != errs.NotFound {
+		return "", false
+	}
+	switch e.Code {
+	case errs.CodeNotFound, errs.CodeOllamaManifestUnknown, errs.CodeOllamaBlobUnknown:
+	default:
+		return "", false
+	}
+	rt, ok := formats.RouteOf(r)
+	if !ok {
+		return "", false
+	}
+	switch rt.Name {
+	case routeManifestGetTag, routeManifestGetDgs:
+		return codeManifestUnknown, true
+	case routeBlobGet:
+		return codeBlobUnknown, true
+	}
+	return "", false
 }
 
 // registryErrorBody is one entry of the error list. detail is always null: the message carries what a person needs.

@@ -101,10 +101,10 @@ func refusal(err error) error {
 }
 
 // notFound is the 404 of a module or a version the repository does not have (Q-GO-8): a GOPROXY list with "," moves on to its next
-// entry after it.
+// entry after it. It is the one not found of a missing or hidden resource (R-AUTHZ-016); the cause goes to the log.
 func notFound(module, v string) error {
 	if v == "" {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no module "+module+".")
+		return errs.NotFoundBecause("the repository holds no module " + module)
 	}
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no version "+v+" of "+module+".")
+	return errs.NotFoundBecause("the repository holds no version " + v + " of " + module)
 }

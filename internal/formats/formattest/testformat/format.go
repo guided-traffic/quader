@@ -322,6 +322,9 @@ const (
 	// document included: the engine would fill a document to find the address of that same document, and answer it 404. Check 3
 	// (repositories-and-proxy.md Q-REPO-552).
 	NamesEveryPathByDocument Defect = "names-every-path-by-document"
+	// SaysWhyMissing answers a tarball the repository does not hold with a sentence of its own, while a tarball the caller may not read
+	// answers the one not found: the answer tells which names the rules hide. Check 30 (authorization.md R-AUTHZ-016).
+	SaysWhyMissing Defect = "says-why-missing"
 )
 
 // UndeclaredHeader is the protocol header the defect UndeclaredReplayHeader puts on the package document.
@@ -1236,7 +1239,7 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 		found, fetched = true, true
 	}
 	if !found {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The package does not exist.")
+		return errs.NotFoundBecause("the repository holds no package of the name")
 	}
 	if f.has(string(VariesByCaller)) {
 		doc = append(append([]byte(nil), doc...), []byte("\n// served to "+rq.Subject.Name)...)
@@ -1344,7 +1347,10 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 		return err
 	}
 	if !ok {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The file does not exist.")
+		if f.has(string(SaysWhyMissing)) {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no such tarball.")
+		}
+		return errs.NotFoundBecause("the repository holds no file at the path")
 	}
 	if f.has(string(WritesOwnDownload)) {
 		body, err := rq.Host.Items().Open(ctx, it)
@@ -1363,7 +1369,7 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	err = rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeStored)
 	f.strip(w)
 	if e, ok := errs.As(err); ok && e.Code == errs.CodeContentUnavailable && f.has(string(LostAsNotFound)) {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The file does not exist.")
+		return errs.NotFoundBecause("the stored object of the file is lost")
 	}
 	if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden && f.has(string(RewordsGateRefusals)) {
 		// The status and the headers stay, so that only the reason is what the client loses.
@@ -1459,7 +1465,7 @@ func (f Format) tarballDelete(ctx context.Context, rq *formats.Request, w http.R
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{action}}); err != nil {
 		switch {
 		case f.has(string(HidesRefusedDelete)):
-			return errs.E(errs.NotFound, errs.CodeNotFound, "The file does not exist.")
+			return errs.NotFoundBecause("the delete was refused")
 		case f.has(string(RemovesDespiteRefusal)):
 			_ = h.Remove(ctx, rq, "delete", rq.Path.Path) // the defect: a file that is gone already is no error of the refusal
 		}

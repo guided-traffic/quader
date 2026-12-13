@@ -461,7 +461,7 @@ func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w h
 	path := formats.Path{Path: p}
 	gone := notFound(a.file)
 	if p != ArchivePath(a.name, a.version) {
-		gone = errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no provenance file "+a.file+suffixProvenance+".")
+		gone = errs.NotFoundBecause("the repository holds no provenance file " + a.file + suffixProvenance)
 	}
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, path, f.Classify(path))
 	if err != nil {

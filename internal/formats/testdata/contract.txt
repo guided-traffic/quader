@@ -852,6 +852,7 @@ formats.Register: func(Format)
 formats.RemoteCapabilities: func(ID) RemoteCaps
 formats.RepositoryAllowed: func(context.Context, RepoRef) error
 formats.RequiredGuideTopics: func() []string
+formats.RouteOf: func(*http.Request) (*Route, bool)
 formats.ServeRoute: func(Format, http.ResponseWriter, *Request, bool)
 formats.SetupFuncs: func() template.FuncMap
 formats.SetupTemplatesOf: func(Format, Class) []SetupTemplate
