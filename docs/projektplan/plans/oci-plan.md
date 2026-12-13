@@ -1,6 +1,6 @@
 # OCI F4's rest and F5 · build caches, WebAssembly, exposure, a tag's earlier images, promotion, Helm charts as OCI artifacts
 
-> **State (2026-12-13):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12, OC-P1, OC-4, OC-5, OC-6 and OC-7 on 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
+> **State (2026-12-14):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12, OC-P1, OC-4, OC-5, OC-6 and OC-7 on 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move, OC-P2 as M8-P3 and OC-8 as M8-4, both landed (2026-12-13 and 2026-12-14). Specified in this
 > change: [formats/oci.md](../../spec/formats/oci.md) (R-OCI-053 to R-OCI-060, Q-OCI-310 to Q-OCI-323, H-3340 to H-3342, and the notes on
 > R-OCI-013, R-OCI-023, R-OCI-027, Q-OCI-10, Q-OCI-23, H-600, H-642, H-672, the Deferred table and the catalog coverage) and the platform work
 > on the owning pages: R-STOR-119 and Q-STOR-740 ([storage.md](../../spec/storage.md)); Q-ARCH-1210 ([architecture.md](../../spec/architecture.md));

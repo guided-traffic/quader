@@ -265,9 +265,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    UT-12 landed on 2026-12-13: `Stack.WaitJob` follows a job while it moves and fails at once with its state; `TestR_VULN_034` (the
    end-of-life sync had held the vuln queue's slot 4.2 s in CI), `TestR_OCI_040_AConfigurationLeftUnread…`, the Bastion's feed reset
    and restore and `TestMemoryAdmission` (the pool's wait past the harness's 3 s retry bound, reproduced) wait for what they assert,
-   and the backup target's SSE refusal is a unit test without five retries (shard a about 15–20 s less, derived). UT-13 **in work**
-   since 2026-12-13: what UT-12 left, the scan schedule's `VulnImageNextNew` that skips a row whose delay ended between two reads, and
-   the stack's `.invalid` sources that hold the vuln queue while name resolution is slow.
+   and the backup target's SSE refusal is a unit test without five retries (shard a about 15–20 s less, derived). UT-13 landed on 2026-12-14:
+   an image whose scan delay ends while a scan run reads the schedule is scanned at once, not at the next schedule
+   (`VulnImageNextNew` skipped the row), and the integration stacks refuse the advisory sources at once instead of waiting for a name
+   lookup of their `.invalid` hosts, which held the vuln queue. What it left: the egress-denied WARN lines those refusals log, and the
+   per-area task lists that still switch off what the stack now refuses, for the next package that touches them.
 4. **M8 · copy, move, the trash can and promotion** (the owner's choice of 2026-12-12, [decisions.md](decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)):
    planned on 2026-12-13 ([m8-plan.md](plans/m8-plan.md): eighteen packages, 39 builder-days, no question for the owner; Q-STOR-741 to
    Q-STOR-750, Q-UI-2076, Q-UI-2077, ADR-480, ADR-481). Two lanes: A M8-1 (the formats cascade on every reason, before the trash), M8-P1
@@ -281,8 +283,25 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    OCI's tag history. M8-P3 landed on 2026-12-13: `POST /api/v1/content/copy` and `/move` and a version's `…/copy`, each unit in a
    savepoint of one transaction, `dryRun`, the jobs `items-copy` and `items-move` above the synchronous bound, a move removing with reason
    `move` after the source format's removal check, the contract's `ItemsCopier`, `VersionCopier` and `NoCopy`, kit check 31
-   (Q-STOR-751 to Q-STOR-755, H-3500). Until M8-P1 an overwrite replaces in place and a move deletes for good. M8-P1 and M8-2 (npm's
-   copier, with the shadowing check of Q-STOR-753, H-3500 and a rolled-back unit's after-commit hooks) **in work** since 2026-12-13.
+   (Q-STOR-751 to Q-STOR-755, H-3500). M8-2 landed on 2026-12-14: npm's copier and
+   promotion; a copy's shadowing check is the publish's, once per name before the transaction (Q-STOR-761), the target's writer decides
+   claims and ownership for the copy's caller (Q-STOR-762), a refused unit discards what its hooks registered (Q-STOR-763); H-3500
+   closed. M8-P1 landed on 2026-12-14: a person's delete, a protocol delete and a cleanup rule's removal in a local repository move the
+   files to the repository's trash can, one `trash_operations` row per deletion; an overwrite keeps the replaced content there
+   (Q-STOR-746); the collection run purges expired entries by whole operation (Q-STOR-757); the trash is the deletion, so OCI and
+   Ollama journal at the trash (Q-STOR-760); `trash {enabled, retentionDays}` in the storage settings (on, 14 days; Q-STOR-749,
+   Q-API-531); trashed bytes count in the usage; every query over `items` names `trashed_at` (Q-STOR-750, archtest); a version's folder
+   takes its generated items along (H-3513 closed, ADR-484). It fixed M8-P3's `ReplaceWithCopy`, which still set a dropped column: every
+   overwrite by a copy had answered `500` since M8-P3, and no test had overwritten by a copy. What it left, M8-P2's: a restore journals
+   for OCI and Ollama, or a replay withholds the restored image; a signature attachment of a trashed carrier stays listed until the purge
+   (H-3509). `Companion.Generated` stays: Terraform's `SHA256SUMS` and its signature still set it (M8-11 decides). M8-4 landed on 2026-12-14: a
+   container image's tag or digest is copied and promoted with its closure (index children, blobs, referrers, attachment tags; at most
+   4096 manifests; Q-OCI-336 to Q-OCI-338), a remote copies only what it cached (`oci_not_cached`, Q-STOR-764), a copied signature
+   becomes an attachment of the target's carrier without the installation's trust (Q-STOR-765), every copy is judged by the target's
+   vulnerability policy, malware scan, image scan and grades as a publish there (Q-VULN-369, Q-MAL-158, ADR-489), and npm's copy moves
+   `latest` by the target's guard (Q-NPM-101). What it left: a copy from a remote source is tested at the unit tier only, the grade's
+   poke not at all. M8-P4 (the copy and move dialog) and M8-P2 (the restore and the permanent removal, with H-3509 and H-3505) **in
+   work** since 2026-12-13, M8-3 (NuGet's copier) since 2026-12-14.
 5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
    begun. Planned on 2026-12-13 in two plans: [formats-completion-plan.md](plans/formats-completion-plan.md) (every begun format
    whole, Hugging Face's L3 included: 40 packages FC-1 to FC-42, 76 builder-days, FC-6 only on the owner's answer to Q-NPM-68, §4) and
@@ -298,8 +317,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, ADR-486, [security/huggingface.md](../security/huggingface.md)); read in the clients'
    sources: `hf_xet` checks no hash on a download, so xorbs are synthesized from the stored file and FC-16's chunk index and BLAKE3
    fall away; a repository holds 150 GiB a file, the most an upload session takes. FC-11 to FC-20 change as its report says (FC-12
-   and FC-13 grow, FC-14 and FC-16 shrink); FC-11 waits for the owner's Q-HF-78 (§4). FC-1 (npm's search) **in work** since
-   2026-12-13.
+   and FC-13 grow, FC-14 and FC-16 shrink); FC-11 waits for the owner's Q-HF-78 (§4). FC-1 landed on 2026-12-14: `npm search`
+   and `pnpm search` find a repository's packages (`-/v1/search` with `scope:`, `keywords:` and prefixes, a virtual searching its
+   members in order, a remote only what it stores, each name through the caller's read and the resolver's claims; Q-NPM-99, Q-NPM-100,
+   ADR-488); a package whose `latest` a view hides is not listed (H-3530), a search deciding names one by one reads at most 50,000
+   matches (H-3531); its kind scenario runs first in the npm leg. RS-1 (named outbound proxies, the first of the rest plan) **in work**
+   since 2026-12-13.
 
 ## 2 · Open work
 
@@ -376,6 +399,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49170736868** (78ef0677e, 2026-12-13) released nothing: `Code Linting`, which gates, ran past its 25 minutes
+  ("The job has exceeded the maximum execution time of 25m0s"); golangci-lint lints cold in every job (its cache under `.out/`), and
+  the lint step had grown from 13 to 24 minutes over the day's runs on the small runners, which request no CPU (§4). Fixed with the
+  next landing: the lint job keeps golangci-lint's cache in the Actions cache (Q-ARCH-1271); the first run after it is still cold.
 - **Test and Release 49161822172** (843053646, 2026-12-13) released v0.286.1; `integration (shard a)` failed on
   `TestR_VULN_020_TheFirstPageAtScale`: the first page under a pattern grant sorted by `-package` took a median of 1.04 s against its
   bound of 1 s, the grant's other sorts 613 to 891 ms (460 to 533 ms in run 49151232121). The push changed no listing code; passed on
@@ -416,8 +443,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   identity provider's sign-in, `e2e (npm)` took 11.6 s for `npm11 org ls` against an 8 s bound, and four layout parts were stopped by
   their limit; both legs were green on the two runs before. To watch whether UT-10's parallel seed of the layout legs (eight uploads
   at once) adds to the neighbours' load.
-- **The integration stack `quader-it3` is unhealthy** (its `valkey-replica`; seen by the builder of UT-9, 2026-12-13): `locked.sh`
-  skips it, so the runs take the other stacks; whoever started it takes it down and up.
 - **`TestThePodsOfTheIntegrationTierHoldTheBlocksOfItsTextProfiles` of `internal/tools/covermerge` failed once under load** (the
   builder of FU-1, 2026-12-13, beside renders and integration runs; it passed alone): to watch in CI's unit job.
 - **Test and Release 49092609248** (5e2302d92, 2026-12-13) released v0.279.0 and failed two jobs, both races of a test, fixed the same

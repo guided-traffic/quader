@@ -181,8 +181,8 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 The exposure adapter (R-OCI-057, OC-6: tags by globs and ranges, a digest by what reaches it; a Bastion serves the format since
   2026-11-22); foreign layers by media type only (Q-OCI-315, OC-1)
 - 🟢 A tag's earlier images (R-OCI-058, OC-7: listed on the tag's version page, pullable by digest while kept)
-- ⚪ Promotion as the platform's copy of a version (R-STOR-119, OC-P2, OC-8: with M8's
-  copy and move, the owner's answer of 2026-12-12; M8-P3 and M8-4 of [m8-plan.md](plans/m8-plan.md)); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
+- 🟢 Promotion as the platform's copy of a version (R-STOR-119, OC-P2, OC-8: with M8's
+  copy and move, the owner's answer of 2026-12-12; built in M8-P3 and M8-4 of [m8-plan.md](plans/m8-plan.md)); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
 
 ### F5 · Helm charts stored as OCI artifacts
 - 🟢 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042), its readers shared with Helm (OC-P1); its **Images** and
@@ -214,7 +214,7 @@ Milestones of the [roadmap](../coverage/roadmap.md#p1-platform-milestones); they
 parallel.
 
 ### M6 · npm and NuGet completion
-- 🟡 `npm login` (web and legacy flows), `npm search`, deprecate, single-version documents — open: `npm search` (R-NPM-037)
+- 🟢 `npm login` (web and legacy flows), `npm search`, deprecate, single-version documents
 - 🟡 npm audit forwarding to the upstream as an opt-in (Quader answers audits from its own advisory data from beta phase 6), external dependency rewrite, metadata recalculation, upload without the npm client (built) — open: R-NPM-034, R-NPM-035, planned in [formats-completion-plan.md](plans/formats-completion-plan.md)
 - 🟢 Further upstream registries with their own credentials
 - 🟢 NuGet autocomplete, symbol server and symbol proxy
@@ -225,10 +225,10 @@ parallel.
 ### M7 · Storage lifecycle and retention
 - 🟢 Cleanup and retention policies with dry run
 - 🟢 Storage accounting and quotas
-- 🟡 Cleanup of unused cached remote content; trash can — open: the trash can (R-STOR-022, R-STOR-023), planned in [m8-plan.md](plans/m8-plan.md) (M8-1, M8-P1, M8-P2, M8-P5)
+- 🟡 Cleanup of unused cached remote content; trash can — open: the restore and the permanent removal (R-STOR-023, M8-P2) and the trash screens (M8-P5) of [m8-plan.md](plans/m8-plan.md); the trash itself is built (R-STOR-022, M8-P1)
 
 ### M8 · Content operations and search
-- 🟡 Copy, move and properties on files and packages — open: copy and move (R-STOR-019, R-API-027, R-UI-013), planned in [m8-plan.md](plans/m8-plan.md) (M8-P3, M8-P4, a copier per format M8-2 to M8-12, M8-P6)
+- 🟡 Copy, move and properties on files and packages — open: the dialog (R-UI-013, M8-P4) and the copiers of the formats other than npm and OCI (M8-3, M8-5 to M8-12, M8-P6 of [m8-plan.md](plans/m8-plan.md)); the API (R-STOR-019, R-API-027) and npm's and OCI's copiers are built
 - 🟢 Checksum files, folder listings, chunked upload sessions
 - 🟡 Search API and search in the UI (R-API-028, R-UI-015) — open: the `property` filter
 
