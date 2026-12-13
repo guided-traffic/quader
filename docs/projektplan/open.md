@@ -115,12 +115,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      chart's provenance layer with its signatures, and a layer not stored yet is a check that could not run, taken up again (Q-OCI-335;
      H-3374 closed). OC-10 landed the same day: the race was real (a remote stores a cosign or Notation signature manifest before its
      layer); a missing layer is a check that could not run, and the layer's commit makes it due through the manifests that name it
-     (`formats.SignatureCarriers`, ADR-461, Q-SIG-474). OC-10's gate showed a race of its own,
-     reproduced 1 in 3 runs under load: a check in flight that finds the layer missing writes its back-off over the layer's arrival
-     (`SignatureBlobArrived` resets only rows with `attempts > 0`, `SignatureDefer` writes unconditionally), so the check waits a
-     back-off instead of running at once; the same holds for a subject that arrives while its check defers it. OC-12 (the fix) **in work** since
-     2026-12-13, then OC-11 (H-3393: an upstream without the referrers API, whose referrers tag is stored before the manifests it lists, read by
-     OC-10's builder and not run). OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     (`formats.SignatureCarriers`, ADR-461, Q-SIG-474). OC-12 landed the same day: a check in
+     flight no longer writes its back-off over the arrival of its layer or image (both races proven by a failing store test first; a row
+     stuck as `subject_missing` had been taken up only by another commit of the same blob); the row counts its arrivals and a deferral
+     writes only if none came since its read (Q-SIG-494, migration 00257). OC-11 (H-3393: an upstream without the referrers API, whose
+     referrers tag is stored before the manifests it lists) **in work** since 2026-12-13. OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
    - **F6 · Go modules:** specified on 2026-12-13 ([go-plan.md](plans/go-plan.md), ten packages GO-1 to GO-10, 20 builder-days, no
      platform package; a format of its own at `/api/go/`, its Go package `gomod`; a version published by `PUT` of its zip and published
      once; a remote speaks the module proxy protocol only, checks `.zip` and `.mod` against sum.golang.org and relays the checksum
@@ -302,6 +301,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **The commit of a signature's content blob makes nothing due** (`content_sha256`): `SignatureBlobArrived` matches subjects and objects
+  only. Older than OC-12, found by its builder on 2026-12-13; to check whether any scheme defers a check for a missing content blob, and
+  no work unless one does.
 - **The nightly's `format-helm` and `format-pypi` minutes are derived** (9 each in `nightlyMinutes`): the push legs are measured on
   `main` since 2026-12-12 (`e2e (helm)` 6.4 and 8.5 min, `e2e (pypi)` 7.2 min, test-cost.md §36 and §38, both green on the landed
   trees); the first nightly replaces the two in `nightlyMinutes` and §17. `helmvirtual`'s "about 4 s" of the spec still wants a quiet
