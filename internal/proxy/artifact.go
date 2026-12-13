@@ -484,7 +484,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	var payload any
 	if rq.Adapter.InspectsFill(rq.Path) {
 		if payload, err = rq.Adapter.InspectFill(ctx, rq.Path, sp); err != nil {
-			return f.fillRefused(err, resp.StatusCode)
+			return f.fillRefused(ctx, err, resp.StatusCode, sp)
 		}
 	}
 	early := f.tailAtVerification(ctx, tee, sp)
@@ -608,9 +608,19 @@ func (f *fetcher) finishTail(tee *stream, early earlyTail) bool {
 // fillRefused ends a fetch whose fill hook refused the artifact: nothing is stored, no
 // negative entry is written, the circuit does not count it (the upstream answered; it
 // answered with something else than was asked) and every request of the flight gets the
-// refusal, 502 unless the hook named another answer (WP3.0a).
-func (f *fetcher) fillRefused(err error, status int) flightResult {
-	f.e.log.Warn("the format refused a fetched artifact", "repo", f.rq.Remote.Repo.Name, "path", f.rq.Path, "error", err)
+// refusal, 502 unless the hook named another answer (WP3.0a). A refusal because the bytes are not
+// those the format knows of the artifact (upstream_integrity_mismatch: a Go version's files against
+// its checksum database, a Hugging Face file against its commit's listing) writes the security event
+// and counts the mismatch, as an announced digest's mismatch does (R-REPO-041).
+func (f *fetcher) fillRefused(ctx context.Context, err error, status int, sp *items.Spooled) flightResult {
+	e, rq := f.e, f.rq
+	e.log.Warn("the format refused a fetched artifact", "repo", rq.Remote.Repo.Name, "path", rq.Path, "error", err)
+	if ee, ok := errs.As(err); ok && ee.Code == errs.CodeUpstreamIntegrityMismatch {
+		e.m.integrity.WithLabelValues(rq.Remote.Repo.Name.String(), "mismatch").Inc()
+		e.o.Audit.Record(ctx, e.event(rq, audit.EventProxyIntegrityMismatch, map[string]any{
+			"path": rq.Path, "computedSha256": hex.EncodeToString(sp.SHA256[:]),
+		}))
+	}
 	return flightResult{err: asUpstreamError(err), status: status}
 }
 

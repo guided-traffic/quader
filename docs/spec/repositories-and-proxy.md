@@ -4456,7 +4456,9 @@ Priority: **MVP** · Covers: RMT-022
   of a stored answer that do not depend on the body (`Accept-Ranges`, `Cache-Control`), not its
   validators ([formats/nuget.md](formats/nuget.md) Q-NUGET-86). Nothing is stored;
   collapsed followers get 502 `upstream_integrity_mismatch`; a security event is logged; nothing is
-  negatively cached.
+  negatively cached. A format's fill check that refuses an artifact as `upstream_integrity_mismatch` (its
+  bytes are not those its own record names: a Go version against its checksum database, a Hugging Face file
+  against its commit's listing) gets the same event and counter.
 - **Immutable stays immutable.** When refreshed metadata announces, for an artifact already cached, a
   digest different from the cached one, the server MUST keep the cached artifact, MUST NOT replace it,
   and MUST write the security audit event `proxy.upstream_digest_changed` naming repository, path and
