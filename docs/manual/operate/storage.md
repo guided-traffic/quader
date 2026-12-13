@@ -120,16 +120,15 @@ figure of the page is in the management API: `/api/v1/storage/…`, `/api/v1/sys
 
 ## Unused content
 
-Two tasks give space back by themselves:
+Three tasks give space back by themselves:
 
 | Task | What it removes | When |
 |---|---|---|
 | `oci-sweep` | In a local OCI repository, an image no tag reaches any more, once it lost its tag **and** was last pulled by digest 90 days ago (the later counts), then the layers nothing references | hourly, at most 10,000 images a run |
+| `maven-sweep` | In a local Maven repository with `maven.snapshotBuildSweep` on, a superseded snapshot build unread for `maven.snapshotBuildRetentionDays` | hourly |
 | `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files no client used for that period; a file the upstream no longer has does not come back | daily, 03:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
-then wins; a repository may set its own. **Before the first runs on an installation that already holds untagged images, run the task as
-a dry run**:
-`POST /api/v1/system/tasks/oci-sweep/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked` and `manifestsRemoved`
-say what it would do. The first run only marks what no tag reaches, so all of it is due on the same day 90 days later. A remote without a
-period keeps everything.
+then wins; a repository may set its own. **Run a sweep first as a dry run**:
+`POST /api/v1/system/tasks/<task>/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked` and `manifestsRemoved`, or
+`buildsRemoved`, say what it would do. `oci-sweep`'s first run only marks what no tag reaches, so all of it is due 90 days later.

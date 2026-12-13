@@ -3,7 +3,8 @@
 Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1), the product Java of the end-of-life data
 (MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
 the class remote with its presets and mirror (MVN-4, MVN-5), the class virtual (MVN-6), the view's facts and the adapters of the
-scanning, the runtime, the dependencies and the cleanup (MVN-7), the exposure on an endpoint (MVN-8). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+scanning, the runtime, the dependencies and the cleanup (MVN-7), the exposure on an endpoint (MVN-8), the sweep of superseded snapshot
+builds (MVN-9). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -308,22 +309,47 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
 ### R-MVN-009 · Superseded snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-011
 
-Status: **Not built** (MVN-9). Off by default, the owner's choice ([Q-MVN-27](#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on)).
+Status: **Built** (MVN-9). Off by default, the owner's choice ([Q-MVN-27](#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on)).
+The sweep and its decision `dueBuilds` ([sweep.go](../../../internal/formatdata/maven/sweep.go)) over
+[maven_sweep.sql](../../../internal/meta/postgres/queries/maven_sweep.sql), the task's registration in
+[wire_formats.go](../../../internal/app/wire_formats.go), the settings in [settings.schema.json](../../../internal/formats/maven/settings.schema.json),
+the members `earlierBuilds` and `earlierBuildCount` of a version's details (`earlierBuilds` of [view.go](../../../internal/formats/maven/view.go));
+unit `TestR_MVN_009_ABuildIsDueOnceSupersededAndUnusedForTheWindow`, `TestR_MVN_009_TheWindowIsTheRepositorysDaysOrTheFieldsDefault`,
+`TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld`, `TestR_MVN_009_TheSweepIsOffAndItsWindowHoldsSevenDays`,
+`TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst`, integration
+`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case R-MVN-009). The screen's **Earlier builds** is MVN-10's.
 
 - A build that is no longer its snapshot's newest is **superseded**: it stays downloadable by its stamped name and listed under the
-  version's **Earlier builds**, newest first.
+  version's **Earlier builds**, newest first: the details' `earlierBuilds` (each with `build`, `number`, `builtAt`, `storedAt`, the
+  `uploader`'s name and `size`, at most 100) and `earlierBuildCount` ([Q-MVN-40](#q-mvn-40--a-versions-page-lists-at-most-100-earlier-builds-and-counts-them-all)).
 - **By default nothing removes a single build**: a superseded build stays as long as its version, so a build a `pom.xml` pins by its stamp
   (`<version>4.3-20261213.101500-7</version>`) resolves also when every client reads it from its own cache. A cleanup rule or a person
   removes whole versions, a snapshot version with all its builds (Q-MVN-14).
 - **Where a repository turns the sweep on**, a superseded build is removed once it has been superseded **and** was last downloaded (or,
-  never downloaded, stored) at least the window ago, counted from the later of the two, by the task `maven-sweep` of a local repository, hourly, at most 10,000 files a run,
-  through the item store with the system actor `removal`; the snapshot's document then names what is left. The newest build is never
-  removed by it.
+  never downloaded, stored) at least the window ago, counted from the later of the two, by the task `maven-sweep` of a local repository
+  (`30 * * * *`, queue `maintenance`, exclusive), at most 10,000 files a run, through the item store with the system actor `removal`; the
+  snapshot's document then names what is left. The newest build is never removed by it. A build is superseded from the first storing of a
+  live build above it ([Q-MVN-39](#q-mvn-39--a-build-is-superseded-from-the-first-storing-of-a-live-build-above-it)); the sweep decides
+  each snapshot version under its package's lock, so a deploy or a removal meanwhile is read with the decision.
+
+```mermaid
+flowchart LR
+  T["maven-sweep, hourly"] --> R["local repositories with<br/>maven.snapshotBuildSweep"]
+  R --> V["snapshot versions of two or more builds"]
+  V --> L["per version, under the package's lock:<br/>dueBuilds(live files, now − window)"]
+  L -->|"superseded and unread for the window"| X["RemoveIn, actor removal:<br/>tombstones, build row, .asc"]
+  L -->|"newest, read or superseded recently"| K["kept"]
+```
+
 - The sweep is the repository's detail setting `maven.snapshotBuildSweep` (`false` by default) with its window
   `maven.snapshotBuildRetentionDays` (1 to 3650; the field holds `7`, used only while the sweep is on), the mechanism of OCI's untagged
   manifests (oci.md R-OCI-018). A build still read through Quader stays, whatever the window, as long as it is read within it; a read from
   a client's cache does not count, so a pinned build only caches read can go. `POST /api/v1/system/tasks/maven-sweep/run` with
-  `{"dryRun": true}` counts what it would remove.
+  `{"dryRun": true}` counts what it would remove: the job's result names `repositories`, `superseded`, `buildsRemoved`, `filesRemoved`,
+  `bounded` and `held`.
+- A download a Bastion served from its cache counts once its report arrives ([bastion.md](../bastion.md) R-BAS-140): while a registration
+  that distributes the repository is overdue or lost a download within the window, the run removes nothing there and names the repository
+  under `held` with the reason, as oci-sweep does (oci.md R-OCI-018).
 
 ## Metadata
 
@@ -654,7 +680,7 @@ Status: **Partly built** (MVN-7): the data of the version page, `Describe` and `
 over one query of the data port ([maven_view.sql](../../../internal/meta/postgres/queries/maven_view.sql)): the POM's description,
 licences, facts and dependencies by scope (`compile`, `provided`, `runtime`, `test`, `system`, `import`), the files per classifier and
 extension, a snapshot version's newest build, each with its size and its `.asc`, and `java` and `plugin` as content of the main JAR; unit
-`TestR_MVN_021_*`. The screens are not (MVN-10).
+`TestR_MVN_021_*`. A snapshot version's earlier builds are in the same data (MVN-9, R-MVN-009). The screens are not (MVN-10).
 
 - **Creation** follows the plain path: "New Maven repository", the class, the key, for a remote the presets (R-MVN-015), for a virtual its
   members; `maven.versionPolicy` and the sweep of earlier snapshot builds (off, its window holding `7` days) are behind **Advanced settings**.
@@ -783,7 +809,7 @@ documents of two snapshot builds, a release and a plugin (0.7 to 0.8 s, 10 files
 the whole test 4.8 to 5.1 s over two runs. MVN-4 adds [measured 2026-12-13]: kit checks 4, 22, 23, 24 and 28 over a remote fixture of one
 artifact with two versions (the fixture 0.05 s with the local's); five unit tests of the remote and one of the document's reader (each
 under 0.01 s); the stub's own test (0.01 s); and `mavenremote`, one test on one installation over the counting stub with five cases and the
-purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). The other tiers are not (each package its own; MVN-11 the e2e set).
+purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). MVN-9 adds [measured 2026-12-13]: five unit tests of the sweep's decision, its window, a Bastion's hold, the settings' defaults and the earlier builds (each under 0.01 s, `formatdata/maven` 0.37 s); in `mavenlocal` one case of the sweep under a test clock and a one-day window, a dry run through the API included (1.0 to 1.5 s over three runs, the upper two on a loaded machine; 11 files of bytes). The other tiers are not (each package its own; MVN-11 the e2e set).
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
@@ -807,7 +833,7 @@ list of formats that opt in and R-SIG-002's row marked built (MVN-3);
 R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require` (made by MVN-4); R-REPO-062's presets with a
 preset's own probe, R-REPO-065's row and R-REPO-066's preset repositories (made by MVN-5); R-STOR-038's row, R-VULN-056's format list,
 R-API-086's and R-API-087's rows and the lists of R-VULN-003, R-VULN-010, R-VULN-025 and R-VULN-039 (made by MVN-7); R-EP-018's row
-(made by MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
+(made by MVN-8); R-OPS-019's row of `maven-sweep` (made by MVN-9); the page's rows in [spec/README.md](../README.md) (made in this change).
 [storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
 needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
 
@@ -1400,6 +1426,38 @@ rule that names packages (`org.acme:*`) does not admit `org:acme`; a rule by pat
 | (c) A group's document always `404` on an endpoint with rules | Nothing to decide | Plugin prefixes never resolve there |
 
 **Choice:** (a). **Applied in the spec:** R-MVN-024.
+
+### Q-MVN-39 · A build is superseded from the first storing of a live build above it
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-9 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-MVN-009 counts the window from the later of a build's superseding and its last download, and leaves the moment of superseding
+open. A build's files arrive one `PUT` each, builds may arrive out of their order (a CI's two jobs), and a person may remove the newest.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first storing of a file of any live build above it (a higher number, then stamp) (chosen) | The moment a client resolving the base version stopped getting it; a removed newer build no longer supersedes, so the newest live build is never swept; read from `maven_files` alone, under the package's lock | A build above that is removed and deployed again starts the count anew |
+| (b) The storing of the next build above it | Names the build that replaced it | Two builds of a CI's parallel jobs supersede each other at different moments for no reason a person sees |
+| (c) The build row's own storing (`maven_builds.stored_at`) | One column | Counts from when the build arrived, not from when it was replaced: an old build replaced yesterday goes at once |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-009.
+
+### Q-MVN-40 · A version's page lists at most 100 earlier builds and counts them all
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-9 — selected from the options below; it stands until the
+owner objects.
+
+Context: with the sweep off (Q-MVN-27), a CI that deploys on every commit gives a snapshot version thousands of builds (H-3421); the
+version page's data is one answer (R-MVN-021), and a list opened on a page is bounded ([R-UI-215](../api-and-ui.md#r-ui-215--one-scrollbar-per-page)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every earlier build | Nothing hidden | 20 builds a day make a page's answer of thousands of rows within a year |
+| (b) At most 100, newest first, and `earlierBuildCount` (chosen) | The answer stays small; the screen's ten rows and **Show all** fit; the count says how many more there are; OCI's earlier images of a tag do the same (R-OCI-058) | A build below the hundredth is reached by its folder (`/files/`), not by the page |
+| (c) A paged endpoint of builds | Every build reachable on the page | An endpoint for one format's detail, before a screen asks for it |
+
+**Choice:** (b). **Applied in the spec:** R-MVN-009, R-MVN-021.
 
 ## What this does not cover
 

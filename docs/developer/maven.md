@@ -4,7 +4,8 @@ The format `maven` ([formats/maven.md](../spec/formats/maven.md)) serves Maven r
 class local, its deploy and file reads (MVN-2) and its documents, removal and signatures (MVN-3, [below](#the-local-class)), the class
 remote with its presets and mirror (MVN-4, MVN-5, [below](#the-remote-class)), the class virtual (MVN-6,
 [below](#the-virtual-class)), the view and the extractors (MVN-7, [below](#the-view-and-the-extractors)), the exposure on an
-endpoint (MVN-8, [below](#exposure)), and the rule
+endpoint (MVN-8, [below](#exposure)), the sweep of superseded snapshot builds (MVN-9, [below](#the-sweep-of-superseded-snapshot-builds)),
+and the rule
 libraries (MVN-1): five leaves under `internal/formats/maven/` that read a path, a version, a POM and a JAR, and write the
 `maven-metadata.xml` documents, the way Maven and Maven Resolver do, so that the format, its data port and its adapters read them one way.
 They import `internal/formats/versionkey`, `internal/formats/untrusted`, the standard library and each other, no new module, and declare
@@ -72,7 +73,7 @@ flowchart LR
 | [documents.go](../../internal/formats/maven/documents.go) | The three documents and their checksum files from the rows the request's view lets through and the caller may read, the level of a snapshot's folder first (Q-MVN-30), `ETag`, `304`, `Cache-Control: private`; the base-version name, decided on its own path and the build file's |
 | [signatures.go](../../internal/formats/maven/signatures.go) | The `.asc` declaration, its detector, the gate's roles and the attestation's subjects (R-MVN-022) |
 | [view.go](../../internal/formats/maven/view.go) | The view: the order, the sort key and the pre-release of a version, the stored versions of a package, `Describe` and `Find` ([below](#the-view-and-the-extractors)) |
-| [settings.go](../../internal/formats/maven/settings.go), [settings.schema.json](../../internal/formats/maven/settings.schema.json) | `maven.versionPolicy` (R-MVN-005) |
+| [settings.go](../../internal/formats/maven/settings.go), [settings.schema.json](../../internal/formats/maven/settings.schema.json) | `maven.versionPolicy` (R-MVN-005); a local's `maven.snapshotBuildSweep` and `maven.snapshotBuildRetentionDays` (R-MVN-009) |
 | [errors.go](../../internal/formats/maven/errors.go) | Every error as one line of `text/plain`, the Basic challenge on a `401`; a missing path's `404` in the decision point's sentence, so a hidden one reads the same |
 | [store.go](../../internal/formats/maven/store.go), [formatdata/maven](../../internal/formatdata/maven/store.go) | The data port over `maven_files` and `maven_builds` ([00256_maven.sql](../../internal/meta/postgres/migrations/00256_maven.sql)): the rows of a deploy, the live files of an artifact or a version, a group's main JARs, a tombstone and its restore, a build row without files; a repository's purge clears both |
 
@@ -161,7 +162,29 @@ flowchart LR
 | [dependencies.go](../../internal/formats/maven/dependencies.go) | `RangeHolds`: a range by Maven's order, a plain version its own text alone (Q-MVN-35), the rest unknown (R-MVN-023) |
 | [cleanup.go](../../internal/formats/maven/cleanup.go) | `VersionLine`: the leading numbers (R-MVN-004, R-MVN-025) |
 | [vulnerability.go](../../internal/formats/maven/vulnerability.go) | The OSV ecosystem `Maven`, the name `groupId:artifactId` as written, Maven Resolver's order (R-MVN-023) |
-| [formatdata/maven/facts.go](../../internal/formatdata/maven/facts.go), [maven_view.sql](../../internal/meta/postgres/queries/maven_view.sql) | `Runtimes`, `Dependencies`, their sources of the task describe; `PutVersionFacts`, `ViewVersions`, `ViewFind` |
+| [formatdata/maven/facts.go](../../internal/formatdata/maven/facts.go), [maven_view.sql](../../internal/meta/postgres/queries/maven_view.sql) | `Runtimes`, `Dependencies`, their sources of the task describe; `PutVersionFacts`, `ViewVersions` (a snapshot version's earlier builds through `MavenViewBuilds`), `ViewFind` |
+
+## The sweep of superseded snapshot builds
+
+The task `maven-sweep` (R-MVN-009) runs hourly and touches only local repositories that set `maven.snapshotBuildSweep`. The decision is
+`dueBuilds`, pure over one version's live files; the rest reads rows and removes through the item store, so the hook
+`OnItemsRemoved` writes the tombstones, the build row and the `.asc` as for any removal.
+
+```mermaid
+flowchart LR
+  T["maven-sweep"] --> R["MavenSweepRepositories"]
+  R --> H{"servedHold:<br/>a Bastion's reports missing?"}
+  H -->|yes| HE["held, nothing removed"]
+  H -->|no| V["MavenSweepVersions<br/>(cursor, two or more builds)"]
+  V --> F["per version, LockPackage:<br/>MavenSweepFiles, dueBuilds"]
+  F --> X["RemoveIn, actor removal"]
+```
+
+| File | Responsibility |
+|---|---|
+| [formatdata/maven/sweep.go](../../internal/formatdata/maven/sweep.go) | The kind, its schedule `30 * * * *` and `SweepJobSpec`; `Sweeper.Run` with `dryRun`; `Window`, the days or 7; `servedHold` (R-BAS-140); `dueBuilds`; at most 10,000 files a run |
+| [maven_sweep.sql](../../internal/meta/postgres/queries/maven_sweep.sql) | The repositories that sweep, the versions of more than one live build, one version's live build files with their last download; `MavenViewBuilds`, the earlier builds of the view (at most 100, and their count) |
+| [wire_formats.go](../../internal/app/wire_formats.go) | `startMavenSweep`, the kind and the task in the registry |
 
 ## Exposure
 
@@ -203,3 +226,5 @@ A rule's range is one or more of Maven's ranges, read by `version.ParseConstrain
 | Integration | [mavenremote](../../test/integration/mavenremote/catalogue_test.go), in the same installation: a mirror pass of one artifact and the shadowing check of a local's first deploy (`R-MVN-015` subtests) | the stub's files, 4 stored, about ten requests | 0.44 to 0.47 the mirror pass, 0.10 to 0.15 the shadowing check; the test 4.5 to 6.0, the package 5.5 to 7.0 over two runs; shard a |
 | Unit | `maven`: the merge of an artifact's document over three members in any order, a remote of releases, a restricted member, a part that is no document; a local's part from its rows (`TestR_MVN_016_*`); a probe through the virtual (`TestR_REPO_065_WhatAProbeOfMavenIsThroughAVirtualRepository`); kit check 5 over a local and a remote and two remotes (`mergeFixture` of [virtual_test.go](../../internal/formats/maven/virtual_test.go)) | documents of a few hundred bytes | under 0.01 each; the kit 0.06 |
 | Integration | [mavenvirtual](../../test/integration/mavenvirtual/): one test, `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`, on one installation over a local, a remote of the stub and a remote of releases: a deploy to the target and `405 no_deploy_target`, the merge after a claim, the group's plugins, a snapshot from one member, a file and its checksum, the version policy, a caller who may not fill | the stub's lib of 6 versions, about fifty requests below 1 KiB | 7.9 for the test, 9.0 for the package, of it 3.0 the subtests (2.3 the deploys), the rest the stack's start; shard b |
+| Unit | `formatdata/maven`: `dueBuilds` over rows (out of order, one number with two stamps, one build), `Window`, `heldReason` (`TestR_MVN_009_*`); `maven`: the settings' defaults, the earlier builds over the twin (`TestR_MVN_009_*`) | rows in memory | 0.37 the package `formatdata/maven`; under 0.01 each in `maven` |
+| Integration | [mavenlocal](../../test/integration/mavenlocal/sweep_test.go), in the same installation: the sweep of a repository with a one-day window under a test clock; the dry run through `POST /api/v1/system/tasks/maven-sweep/run`, the earlier builds, the tombstones, the actor `removal`, a second run, a re-deploy of a removed build (`R-MVN-009` subtest) | 11 files of bytes | 1.0 to 1.5 over three runs, the upper two on a loaded machine; shard b (`make integration-shards`, 2026-12-13) |
