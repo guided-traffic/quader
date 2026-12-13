@@ -78,8 +78,8 @@ list() {
 # test upstream (test/<format>stub) and the manifests that start the upstream, the client pods and, for OCI, the one Bastion of its
 # set serve its set only; its e2e tests are named <format>_ and its client images live in their own directory. Per format besides:
 # npm's client matrix image is test/e2e/clients; NuGet's golden vectors (tools/nugetvectors) and its reference solution (perf/nuget)
-# are NuGet's; OCI's API is the registry root (internal/api/registry) with its token service (internal/auth/registrytoken), their
-# wiring and audit event; OpenPGP (internal/openpgp) is on no list, so shared code: Debian, Helm's provenance, Terraform, the repositories
+# are NuGet's; OCI's API is the registry root (internal/api/registry) with its token service (internal/auth/registrytoken, but the
+# malware scanner's blob token, shared_inside_format), their wiring and audit event; OpenPGP (internal/openpgp) is on no list, so shared code: Debian, Helm's provenance, Terraform, the repositories
 # and the signature anchors import it; Hugging Face's counting test
 # upstream is test/hfstub, after the Hub's short name; Ollama's key, the credential of its handshake, is read by internal/auth/ollamakey
 # alone; Helm's set runs the push plugin of its pin (HELM_PUSH_VERSION) and no client image. A format's browser
@@ -210,10 +210,12 @@ EOF
   esac
 }
 
-# Inside a format's tree but every format's: the forwarder that every client image copies in.
+# Inside a format's tree but every format's: the forwarder that every client image copies in, and the blob token of the registry
+# token service, with which the malware scanner reads a blob of any format (R-MAL-006).
 shared_inside_format() {
   list <<'EOF'
 ^test/e2e/clients/fwd/
+^internal/auth/registrytoken/blob
 EOF
 }
 
@@ -294,7 +296,8 @@ EOF
 # The role scanner's paths outside internal/vuln/ follow it, each the scanner's alone, so that no shared path starts the leg
 # (R-VULN-046): the program quader-grype (a module of its own, R-VULN-057), the wiring of the role and of the scanning, the scan token's file, the scan listener's routes of the image scanner's
 # database, the chart template of the image scanner's unit (vuln-scanner-grype or vuln-scanner-trivy) and its chart test. The malware scanning's own paths follow, each its alone (R-MAL-030): its packages, its wiring, the templates of
-# malware-scanner-clamav and malware-updater-freshclam and their chart test; its end-to-end case is in the set vuln.
+# malware-scanner-clamav and malware-updater-freshclam and their chart test, the blob token with which the malware scanner reads a
+# blob; its end-to-end case is in the set vuln.
 vuln_paths() {
   list <<'EOF'
 ^internal/vuln/
@@ -306,6 +309,7 @@ vuln_paths() {
 ^test/chart/vuln_scanner_
 ^internal/malware/
 ^internal/app/wire_malware
+^internal/auth/registrytoken/blob
 ^deploy/helm/quader/templates/(malware-scanner-clamav|malware-updater-freshclam|_malware)
 ^test/chart/malware_
 ^internal/formats/(npm|nuget)/(vuln|handlers_audit|errors)

@@ -288,6 +288,10 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"the Bastion's chart", map[string]string{"deploy/helm/quader-bastion/values.yaml": "x: 1\n"}, []string{"bastion"}},
 		{"the e2e harness", map[string]string{"deploy/dev/e2e.sh": "#!/bin/sh\n"}, []string{"npm", "vuln"}},
 		{"the scanning's queries", map[string]string{"internal/meta/postgres/queries/vuln_api.sql": "-- x\n"}, []string{"npm", "vuln"}},
+		// The malware scanner reads a blob of any format with the blob token, so it is shared code and the malware scanning's; the rest
+		// of the token service is OCI's.
+		{"the malware scanner's blob token", map[string]string{"internal/auth/registrytoken/blob.go": "package registrytoken\n"}, []string{"npm", "vuln"}},
+		{"the registry's token service", map[string]string{"internal/auth/registrytoken/token.go": "package registrytoken\n"}, []string{"oci"}},
 		{"release.yml: a line of the OCI job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-oci:", "bastion: true", "bastion: false"),
 		}, []string{"oci"}},
