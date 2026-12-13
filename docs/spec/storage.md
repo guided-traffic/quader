@@ -2576,13 +2576,19 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
 
 - Until the trash can (M8-P1) exists, an overwrite replaces the target item's content in place and nothing goes to the trash; a move's
   removal deletes the source rows as a deletion does, without an `artifact.deleted` event.
-- The shadowing check is not built: a copy into a format with claims answers `422 copy_not_supported`
-  ([Q-STOR-753](#q-stor-753--a-copy-into-a-format-with-claims-is-refused-until-its-shadowing-check-is-built)). No format with claims has a
-  copier yet.
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- No format but the contract's test format has `OnItemsCopied`; every format with package names declares `NoCopy` and answers
-  `422 copy_not_supported` (M8-2 onward).
+- Only npm and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers
+  `422 copy_not_supported` (M8-3 onward).
+
+Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
+`FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check
+([Q-STOR-761](#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction)); the target's writer bound to
+the copy's caller for claims and package ownership
+([Q-STOR-762](#q-stor-762--a-copys-target-writer-decides-claims-and-ownership-for-the-copys-caller)); a refused unit's commit hooks and
+transaction values dropped with its savepoint
+([Q-STOR-763](#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint)); npm's copier
+([formats/npm.md](formats/npm.md) R-NPM-008).
 
 ```mermaid
 flowchart LR
@@ -2713,8 +2719,8 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3); OCI's closure (M8-4, OC-8), each format's copier (M8-2 to
-M8-12) and the screen (M8-P4) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3) and npm's copier (M8-2); OCI's closure (M8-4, OC-8), the
+other formats' copiers (M8-3 to M8-12) and the screen (M8-P4) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
@@ -13673,7 +13679,8 @@ format could take versions, but generic's rows would not describe them.
 ### Q-STOR-753 · A copy into a format with claims is refused until its shadowing check is built
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3).
+(package M8-P3); fulfilled by package M8-2, which built the check with npm's copier
+([Q-STOR-761](#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction)).
 
 Context: R-STOR-019's shadowing check runs R-REPO-048's probes per (repository, package name) before the operation's transaction. No format
 with claims (`pinsAndClaims`) has an `OnItemsCopied` yet [V, the `NoCopy` reasons of the formats' `format.go`], so a check built now would
@@ -13720,6 +13727,58 @@ R-STOR-119 named "a virtual's member that serves the version" as a source, but a
 | (c) A virtual source resolved to the member serving each version | The source as the user sees it | A version may come from two members; the caller names the repository the items are in anyway |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-019, R-STOR-119.
+
+### Q-STOR-761 · A copy's shadowing check is the publish's, run once per name before the transaction
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-2).
+
+Context: R-STOR-019 runs R-REPO-048's check per (L, n) before the operation's transaction. The publish's check is
+`resolver.ShadowCheck` of [formathost/virtual.go](../../internal/formathost/virtual.go); it takes a protocol request, which a copy does not
+have [V]. Its probes reach upstreams and must not hold a transaction open.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The files layer asks once per target package name through `FilesSeam.CopyShadowCheck`, which runs the publish's engine call with the copy's caller; a refused name refuses its units per item; a passing unit carries the exposures, and `repository.remote_package_shadowed` is written in the unit's savepoint, once per package (chosen) | One check for publish and copy; nothing held open; a refused unit records nothing | The membership read before the transaction is confirmed at the commit, as a publish's is |
+| (b) The format's `OnItemsCopied` runs the check | The format sees the name first | Inside the transaction: probes held open, every format calls it |
+| (c) A second check in the files layer | No seam | Two implementations of R-REPO-048 to keep alike |
+
+**Choice:** (a). A proceed whose basis is undetermined is recorded in `artifact.copied` as `"shadowCheck": "undetermined"`. A job runs
+the check before each batch. **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-762 · A copy's target writer decides claims and ownership for the copy's caller
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-2).
+
+Context: the target's `OnItemsCopied` gets a writer on the target with no protocol request, so `Claim` failed closed with 500 and no
+format with package owners could copy (R-AUTHZ-018). The move's removal check already took the caller's index and subject.
+`internal/items` may not import `internal/authz` [V, archtest].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The files layer hands a binding (index, subject, actor, source, the check's basis per name) through `CopySpec` and `CopiedEvent` as an opaque value; the host wraps the writer, whose `Claim` runs `Ownership.EnforceTx` on the target's coordinate and whose `AutoClaim` claims as the caller (chosen) | The copy decides as a publish by the same caller; nothing new in the format contract | An opaque field the items layer passes on unread |
+| (b) A synthetic request for the copy | The writer as it is | A request no client sent: headers, route and body made up |
+| (c) Ownership decided in the files layer before the transaction | No writer change | Read outside the transaction: a concurrent publish could claim the package between |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-019; [security/file-transfer.md](../security/file-transfer.md).
+
+### Q-STOR-763 · A refused unit takes what its hooks registered for the commit with its savepoint
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-2).
+
+Context: a unit runs in a savepoint; a format's hook may refuse it after it registered work for the commit on the transaction: an auto
+claim's `Before` hook, an audit record's `After`, a cluster notification, and values the commit reads (pending claims, exposures). A
+rollback to the savepoint undoes the rows but not these [V, [meta/txstate.go](../../internal/meta/txstate.go)].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each unit marks the transaction's hooks and values at its savepoint and a refused unit discards back to the mark (`TxState.Mark`, `Discard`, which now restores the values too) (chosen) | The commit runs only what committed units registered; the mark already served the API's idempotency | A transaction without hook state cannot run units |
+| (b) The format undoes what it registered | — | Every format and every helper it calls would have to know |
+| (c) Hooks per unit in a transaction of their own | Clean | Breaks R-STOR-019's one transaction and the dry run |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-019.
 
 ## What this does not cover
 
@@ -13906,3 +13965,13 @@ only for a job-built index, so the read answers `404` for a file its members hol
 (`servingMember`, Q-STOR-626), a file read does not. The format's own address serves the file. The generic virtual repository is served by
 its format's route (Q-ARCH-1172) and is not affected. What makes it real: a client that uses `/files/` of a virtual repository of a
 package format in place of the format's address.
+
+### H-3526 · A configuration change while a copy runs fails the whole copy
+
+Component: the auto claim's pre-commit confirmation ([repository/routing.go](../../internal/repository/routing.go) `errExposureChanged`),
+reached by a copy through Q-STOR-762. Subject: a copy or a copy job's batch into a format with claims that gives the target the first
+version of a name outside its claims. Live, and rare: when a virtual repository's members, a member's or a claim's configuration change
+between the shadowing check and the commit, or a version of the name the check found in the target is removed in that time, the commit
+answers `503 shadow_check_unavailable` with `Retry-After` for the whole transaction, every unit of the request included, not only the
+version whose name moved. It fails closed: nothing is stored, and the retried copy is checked on the new configuration. What makes it
+worse: a large synchronous copy into a repository whose virtual repositories change often.

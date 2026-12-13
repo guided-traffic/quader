@@ -7747,7 +7747,8 @@ client: the private key would leave the data port, which opens it for one signat
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
 owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
-(package M8-P3); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the formats' copiers are not built.
+(package M8-P3); npm's copier (package M8-2); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
+formats' copiers are not built.
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
 `OnItemsRemoved`, and Maven's `OnCommit` refuses anything but its deploy. A format with package names describes a version by rows of its
@@ -7793,6 +7794,42 @@ cascade, holds each format's behaviour; no new interface.
 trash: the companions stay served.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-022, Q-STOR-744.
+
+### ADR-487 · A copy decides as a publish by its caller: the publish's shadowing check and a writer bound to the caller
+
+**Status:** Decided by the development agent on 2026-12-13 while building M8-2
+([Q-STOR-761](spec/storage.md#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction),
+[Q-STOR-762](spec/storage.md#q-stor-762--a-copys-target-writer-decides-claims-and-ownership-for-the-copys-caller),
+[Q-STOR-763](spec/storage.md#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint)) — it stands
+until the owner objects. Built (package M8-2 of [m8-plan.md](projektplan/plans/m8-plan.md)).
+
+**Context.** ADR-480 has the target's `OnItemsCopied` decide a unit as the format's publish decides. A publish's shadowing check, its
+claim and its package ownership all read the protocol request [V, [formathost/writer.go](../internal/formathost/writer.go)]; a copy has
+none, so the copy's writer refused `Claim` and a copy into a format with claims was refused outright. The units run in savepoints of one
+transaction, and a refused unit left the commit hooks it had registered in place.
+
+**Decision.**
+- The files layer runs R-REPO-048's check through the host's seam, the publish's own code, once per target package name before the
+  transaction, and refuses a name per item.
+- It hands the caller (index, subject, actor, source) and the check's basis per name down to the host as an opaque binding; the host
+  wraps the target's writer so `Claim` and `AutoClaim` decide for that caller. The format contract does not change.
+- Each unit marks the transaction's hooks and values at its savepoint; a refused unit discards back to the mark.
+
+```mermaid
+flowchart LR
+  F["files: per name<br/>CopyShadowCheck"] --> S["items: unit savepoint<br/>+ Mark"]
+  S --> H["host: writer bound<br/>to the caller"] --> C["format's OnItemsCopied:<br/>Claim, AutoClaim, rows"]
+  C -- "refused" --> D["ROLLBACK TO + Discard"]
+```
+
+**Consequences.** Every format with claims or owners copies through the same path; its copier calls `Claim` and `AutoClaim` as its
+publish does. A configuration change between the check and the commit fails the whole copy with `503` (storage.md H-3526).
+
+**Alternatives considered.** A synthetic protocol request for the copy: headers and a route no client sent. The check inside each
+format's copier: probes inside the transaction. Ownership decided before the transaction: a concurrent publish could claim between.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-753, Q-STOR-761, Q-STOR-762, Q-STOR-763;
+[security/file-transfer.md](security/file-transfer.md).
 
 ## Identity and authentication
 
@@ -15064,10 +15101,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-92 questions on [spec/formats/npm.md](spec/formats/npm.md).
+94 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 92 questions</summary>
+<summary>Q-NPM: 94 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15163,6 +15200,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-92](spec/formats/npm.md#q-npm-92--a-version-whose-description-job-failed-is-described-by-a-maintenance-task) | A version whose description job failed is described by a maintenance task | Decided by the development agent | (c) A maintenance task (R-OPS-019) that a starting worker queues while something is left, daily by the scheduler and by an operator through the tasks API | — |
 | [Q-NPM-95](spec/formats/npm.md#q-npm-95--npm-deprecate-and-the-management-operation-write-one-npm-deprecation) | `npm deprecate` and the management operation write one npm deprecation | Decided by the development agent on 2026-11-26 | (a), then (b) on 2026-11-28: the protocol write calls the same store write (`Store.SetDeprecated`) per changed version, in one transaction with one revision. | — |
 | [Q-NPM-96](spec/formats/npm.md#q-npm-96--a-tarball-deployed-through-files-is-a-publish-the-format-runs-answered-as-the-files-api-answers) | A tarball deployed through `/files/` is a publish the format runs, answered as the files API answers | Decided by the development agent on 2026-12-10 | (a) The files handler hands the PUT to the format dispatcher, which decides it as a route of npm's (kind Upload, action `deploy`, a local repository's) and calls the format's `RawDeploy`; the publish code is shared with `PUT {name}` and the answer is written by the files handler | [ADR-337](#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself) |
+| [Q-NPM-97](spec/formats/npm.md#q-npm-97--a-copied-version-is-stored-from-the-sources-row-and-recorded-as-a-publish-with-the-reason-copied) | A copied version is stored from the source's row and recorded as a publish with the reason `copied` | Decided by the development agent on 2026-12-13 | (a) The copier reads the source's row (`Store.CopySource`), writes the target's rows as `commitVersion` does, and records `npm.publish` with `reason: copied` and the source repository | — |
+| [Q-NPM-98](spec/formats/npm.md#q-npm-98--a-copy-moves-latest-with-the-latest-guard-on) | A copy moves `latest` with the latest guard on | Decided by the development agent on 2026-12-13 | (a) The copy tags `latest` with the guard on, whatever the target's setting: `latest` moves unless that moves it backwards or puts a pre-release before a release | — |
 
 </details>
 
@@ -16308,10 +16347,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-321 questions on [spec/storage.md](spec/storage.md).
+324 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 321 questions</summary>
+<summary>Q-STOR: 324 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16631,11 +16670,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-750](spec/storage.md#q-stor-750--every-statement-over-items-says-whether-it-reads-the-trash) | Every statement over items says whether it reads the trash | Decided by the development agent on 2026-12-13 | (a) A rule of [sqlrules.go](../internal/archtest/sqlrules.go): a statement over `items` names `trashed_at`, or a comment says it reads trashed rows on purpose | — |
 | [Q-STOR-751](spec/storage.md#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items) | A copy into a format's repository takes only that format's items | Decided by the development agent on 2026-12-13 | (a) The target's format takes only items of its own format; generic and any other format answer `422 not_a_package` | — |
 | [Q-STOR-752](spec/storage.md#q-stor-752--a-generic-target-takes-each-file-as-a-unit-of-its-own) | A generic target takes each file as a unit of its own | Decided by the development agent on 2026-12-13 | (a) Each file and each explicit folder under the source path is a unit, at `target.path` plus its rest below the source path | — |
-| [Q-STOR-753](spec/storage.md#q-stor-753--a-copy-into-a-format-with-claims-is-refused-until-its-shadowing-check-is-built) | A copy into a format with claims is refused until its shadowing check is built | Decided by the development agent on 2026-12-13 | (a) A copy into a format with claims answers `422 copy_not_supported` until the first such format's copier builds the check | — |
+| [Q-STOR-753](spec/storage.md#q-stor-753--a-copy-into-a-format-with-claims-is-refused-until-its-shadowing-check-is-built) | A copy into a format with claims is refused until its shadowing check is built | Decided by the development agent on 2026-12-13 | (a) A copy into a format with claims answers `422 copy_not_supported` until the first such format's copier builds the check | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 | [Q-STOR-754](spec/storage.md#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version) | A copy goes on after a refused unit, and a format's namespace travels with its version | Decided by the development agent on 2026-12-13 | (a) `stopOnError` defaults to false; a version copy into the same format carries the format's namespace whatever `copyProperties` says; user properties follow `copyProperties`; no other reserved namespace (`quader.` included) is copied, so a generic target gets none | — |
 | [Q-STOR-755](spec/storage.md#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member) | A copy job plans again on every attempt, and a virtual source names its member | Decided by the development agent on 2026-12-13 | (a) Every attempt plans and decides again, in batches of `storage.delete.batch_size` items, the credential held per batch; a virtual source answers `405` naming the member | — |
 | [Q-STOR-756](spec/storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex) | A restore whose rows the removal deleted queues the format's reindex | Decided by the development agent on 2026-12-13 | (a) The restore drops the tombstone of the archive's bytes and queues `ansible-reindex`, which writes the row and the documentation from the archive | — |
 | [Q-STOR-757](spec/storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again) | A purge leaves a path that holds a live item again | Decided by the development agent on 2026-12-13 | (a) The purge's hook leaves the rows of a path that holds a live item, and names no live item to its cascade | — |
+| [Q-STOR-761](spec/storage.md#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction) | A copy's shadowing check is the publish's, run once per name before the transaction | Decided by the development agent on 2026-12-13 | (a) The files layer asks once per target package name through `FilesSeam.CopyShadowCheck`, which runs the publish's engine call with the copy's caller; a refused name refuses its units per item; a passing unit carries the exposures, and `repository.remote_package_shadowed` is written in the unit's savepoint, once per package | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
+| [Q-STOR-762](spec/storage.md#q-stor-762--a-copys-target-writer-decides-claims-and-ownership-for-the-copys-caller) | A copy's target writer decides claims and ownership for the copy's caller | Decided by the development agent on 2026-12-13 | (a) The files layer hands a binding (index, subject, actor, source, the check's basis per name) through `CopySpec` and `CopiedEvent` as an opaque value; the host wraps the writer, whose `Claim` runs `Ownership.EnforceTx` on the target's coordinate and whose `AutoClaim` claims as the caller | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
+| [Q-STOR-763](spec/storage.md#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint) | A refused unit takes what its hooks registered for the commit with its savepoint | Decided by the development agent on 2026-12-13 | (a) Each unit marks the transaction's hooks and values at its savepoint and a refused unit discards back to the mark (`TxState.Mark`, `Discard`, which now restores the values too) | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 
 </details>
 

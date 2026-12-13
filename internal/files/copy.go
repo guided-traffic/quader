@@ -35,6 +35,36 @@ type Copiers interface {
 	CopyFacts(repo repository.Repository) CopyFacts
 }
 
+// CopyShadowing is an optional interface of [Formats]: the shadowing check of repositories-and-proxy.md R-REPO-048 for a copy into a
+// local repository of a format with claims (R-STOR-019, Q-STOR-761), the same check a publish of the format runs, with the caller in
+// the publisher's place. A target with claims on a seam without it refuses the copy (fail closed).
+type CopyShadowing interface {
+	CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string) (ShadowResult, error)
+}
+
+// ShadowResult is the outcome of a copy's shadowing check of one package name: Proceed, or the Refusal to report for each item of the
+// name (403 shadows_remote_package, 503 shadow_check_unavailable); what a write that proceeds records (Shadowed, Undetermined); and the
+// membership the check read (Basis), which the auto claim's pre-commit step confirms (repository.Routing.AutoClaim).
+type ShadowResult struct {
+	Proceed      bool
+	Refusal      error
+	Shadowed     []items.ShadowPair
+	Undetermined bool
+	Basis        repository.ShadowBasis
+}
+
+// CopyBinding binds the writer of a copy's target to the caller (Q-STOR-762): the index and the subject the target's format decides
+// package ownership on (PackageWriter.Claim, R-AUTHZ-018), the actor and source of its auto claim, the target repository, and the
+// membership each name's shadowing check read (Bases, by normalized name). The item store hands it to the formats' seam untouched.
+type CopyBinding struct {
+	Index   *authz.Index
+	Subject authz.Subject
+	Actor   audit.Actor
+	Source  audit.Source
+	Target  repository.Repository
+	Bases   map[string]repository.ShadowBasis
+}
+
 // CopyStore is the part of the item store a copy uses; *items.Store implements it.
 type CopyStore interface {
 	PlanCopy(ctx context.Context, spec items.PlanSpec) (items.CopyPlan, error)
@@ -76,6 +106,8 @@ type copyOp struct {
 	versions bool
 	deploy   authz.Decision
 	srcClass PathClass
+	// claims says the target's format holds claims: each version's package name passes the shadowing check (Q-STOR-761).
+	claims bool
 }
 
 // Copy implements the copy and the move of R-STOR-019 and the version copy of R-STOR-119. The request is decided coarsely first
@@ -212,17 +244,13 @@ func (s *Service) copyMode(op *copyOp) error {
 			text = "Copies into a repository of the format " + op.target.Format + " are not supported: " + tf.NoCopy + "."
 		}
 		return errs.E(errs.Unprocessable, errs.CodeCopyNotSupported, text)
-	case tf.Claims:
-		// The shadowing check of a copy (R-REPO-048) is built with the first copier of a format with claims (Q-STOR-753).
-		return errs.E(errs.Unprocessable, errs.CodeCopyNotSupported,
-			"Copies into a repository of the format "+op.target.Format+" are not supported yet: the shadowing check of a copy is not built.")
 	case sameRepo:
 		return errs.E(errs.Invalid, errs.CodeInvalidPath, "A version is copied into another repository; the source holds it already.")
 	case op.req.Version == nil && op.req.TargetPath != op.req.SourcePath:
 		return errs.E(errs.Unprocessable, errs.CodeTargetPathFixed,
 			"In a repository of the same format a version keeps its paths: the target path is the source path ("+op.req.SourcePath+").")
 	}
-	op.versions = true
+	op.versions, op.claims = true, tf.Claims
 	return nil
 }
 
@@ -241,6 +269,15 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 	if err != nil {
 		return items.CopyResult{}, err
 	}
+	binding := &CopyBinding{Index: c.Access.Index(), Subject: c.Subject, Actor: c.Actor, Source: c.Source, Target: op.target}
+	if op.claims {
+		var refused []items.CopyMessage
+		allowed, refused, err = s.shadowUnits(ctx, c, op, allowed, binding)
+		if err != nil {
+			return items.CopyResult{}, err
+		}
+		msgs = append(msgs, refused...)
+	}
 	stopped := op.req.StopOnError && len(msgs) > 0
 	res := items.CopyResult{Messages: msgs, Stopped: stopped}
 	if len(allowed) == 0 {
@@ -251,6 +288,7 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 		From: items.RepoOf(op.source), To: items.RepoOf(op.target), Units: allowed, Move: op.req.Move, DryRun: op.req.DryRun,
 		StopOnError: op.req.StopOnError, Overwrite: op.req.Overwrite, MayOverwrite: mayOverwrite, CopyProperties: op.req.CopyProperties,
 		Reserved: s.Reserved().Prefixes(), Keep: s.keptNamespaces(op), Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
+		Binding: binding,
 		Extra: func(ctx context.Context, tx meta.Tx) error {
 			if hold != nil {
 				if err := hold(ctx, tx); err != nil {
@@ -275,6 +313,60 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 	}
 	res.Add(out)
 	return res, nil
+}
+
+// shadowUnits runs the shadowing check of R-REPO-048 once per package name of the units, after their permission checks and before the
+// transaction (R-STOR-019, Q-STOR-761), with the caller in the publisher's place: a name the check refuses refuses every unit of it,
+// reported per item with the check's code; a unit that passes carries what the copy records, and the binding the membership the
+// check read. Under stopOnError the units after the first refused one are not run. An error of the check itself ends the copy.
+func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []items.CopyUnit, b *CopyBinding) ([]items.CopyUnit, []items.CopyMessage, error) {
+	seam, ok := s.formats.(CopyShadowing)
+	if !ok {
+		return nil, nil, errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a copy is not wired on this replica; the copy is refused.")
+	}
+	checked := map[string]ShadowResult{}
+	b.Bases = map[string]repository.ShadowBasis{}
+	var allowed []items.CopyUnit
+	var msgs []items.CopyMessage
+	for _, u := range units {
+		if u.Version == nil {
+			allowed = append(allowed, u)
+			continue
+		}
+		name := u.Version.TargetPackage
+		res, ok := checked[name]
+		if !ok {
+			var err error
+			if res, err = seam.CopyShadowCheck(ctx, op.target, c.Access.Index(), c.Subject, name); err != nil {
+				return nil, nil, err
+			}
+			checked[name] = res
+			b.Bases[name] = res.Basis
+		}
+		if !res.Proceed {
+			msgs = append(msgs, shadowRefused(u, name, res.Refusal)...)
+			if op.req.StopOnError {
+				break
+			}
+			continue
+		}
+		u.Shadow = items.ShadowNote{Package: name, Shadowed: res.Shadowed, Undetermined: res.Undetermined}
+		allowed = append(allowed, u)
+	}
+	return allowed, msgs, nil
+}
+
+// shadowRefused reports a unit whose package name the shadowing check refused, per item with the check's code.
+func shadowRefused(u items.CopyUnit, name string, refusal error) []items.CopyMessage {
+	code, text := errs.CodeShadowCheckUnavailable, "Whether a remote repository serves "+name+" could not be determined; retry later."
+	if e, ok := errs.As(refusal); ok {
+		code, text = e.Code, e.Detail
+	}
+	msgs := make([]items.CopyMessage, 0, len(u.Files))
+	for _, f := range u.Files {
+		msgs = append(msgs, items.CopyMessage{Level: "error", Path: f.Source, Code: code, Text: text})
+	}
+	return msgs
 }
 
 // sourceFiles lists the source paths of the units' files.

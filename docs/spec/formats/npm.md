@@ -697,6 +697,20 @@ Priority: **MVP** · Covers: PKG-NPM-016
   H-51 names what a restore still reverts.
 - Remote and virtual repositories serve upstream versions as they are; changed upstream digests
   for a cached version are handled by R-REPO-041.
+- **A copy is a publish of the same tarball.** Built (package M8-2): `OnItemsCopied` of
+  [copy.go](../../../internal/formats/npm/copy.go) stores a version copied into a local repository from the source's row, in the copy's
+  transaction ([Q-NPM-97](#q-npm-97--a-copied-version-is-stored-from-the-sources-row-and-recorded-as-a-publish-with-the-reason-copied)):
+
+  | Target holds | Outcome |
+  |---|---|
+  | the version, same tarball | `unchanged`, nothing written |
+  | the version, other bytes | `npm_version_exists`, also with `overwrite` |
+  | a tombstone of the number | `npm_version_unpublished` |
+  | the package, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
+  | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
+
+  `latest` moves to the copied version unless that moves it backwards
+  ([Q-NPM-98](#q-npm-98--a-copy-moves-latest-with-the-latest-guard-on)).
 
 Acceptance criteria:
 
@@ -5531,6 +5545,40 @@ route of (a) cannot hold.
 **Applied in the spec:** R-NPM-036, R-NPM-007 (the note after the processing steps), Q-NPM-24, [storage.md](../storage.md) R-STOR-007,
 [architecture.md](../architecture.md) Q-ARCH-223, R-ARCH-008. Code: `internal/formats/npm/{deploy.go,publish.go}`,
 `internal/formats/npm/publish/request.go` (`FromTarball`), `internal/api/dispatch/files.go`, `internal/api/rawfiles/handler.go`.
+
+### Q-NPM-97 · A copied version is stored from the source's row and recorded as a publish with the reason `copied`
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-2).
+
+Context: R-STOR-019 has the target's format decide a copied version as a publish of the same bytes (storage.md Q-STOR-741) without reading
+a byte. A publish stores the normalized manifest, the integrity, the tarball facts and the README it read from the tarball
+[V, `commitVersion` of [hooks.go](../../../internal/formats/npm/hooks.go)]; the source's `npm_versions` row holds all of them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copier reads the source's row (`Store.CopySource`), writes the target's rows as `commitVersion` does, and records `npm.publish` with `reason: copied` and the source repository (chosen) | The publish's own store step: tombstone, name fold, the shadowed-remote event; no byte read | A source version not described yet (a remote's cache before its description job) is refused with `409` and retried |
+| (b) Read the tarball again and run the publish's pass | The tarball checked again | Reads every byte, which R-STOR-019 rules out |
+| (c) A copy event of npm's own | Distinct in the audit | A second event type every consumer of `npm.publish` must learn |
+
+**Choice:** (a). The manifest's `_npmUser` keeps the source's publisher; the target's version is created by the copy's caller.
+**Applied in the spec:** R-NPM-008; [storage.md](../storage.md) R-STOR-019.
+
+### Q-NPM-98 · A copy moves `latest` with the latest guard on
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-2).
+
+Context: a publish applies the tag of its body under the target's `npm.latestGuard` (R-NPM-016). A copy carries no tag and its event names
+no repository settings [V, `formats.CopyEvent`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copy tags `latest` with the guard on, whatever the target's setting: `latest` moves unless that moves it backwards or puts a pre-release before a release (chosen) | A promotion of a newer version becomes the default; promoting an older fix leaves `latest` | A target with `latestGuard: false` keeps `latest` on a copied older version |
+| (b) The target's `npm.latestGuard` | As a publish | The repository's settings in the contract's copy event |
+| (c) No tag moves | Nothing surprising | A first copied version would leave the package without `latest` |
+
+**Choice:** (a). **Applied in the spec:** R-NPM-008.
 
 ## What this does not cover
 

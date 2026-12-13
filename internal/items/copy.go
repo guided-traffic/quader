@@ -61,7 +61,22 @@ type CopyUnit struct {
 	Folders []string
 	// Version is the version the unit is; nil for a file.
 	Version *CopyVersion
+	// Shadow is what the shadowing check of the target found of the version's package name (R-STOR-019, R-REPO-048): the zero value
+	// for a target without claims, and for a name the check let pass without shadowing anything.
+	Shadow ShadowNote
 }
+
+// ShadowNote is the outcome of a shadowing check that let a unit pass (Q-STOR-761): the pairs (virtual, remote) in which a remote
+// serves the name, which the copy records as repository.remote_package_shadowed once per package and operation, and whether a remote
+// could not be asked (Undetermined), which artifact.copied records.
+type ShadowNote struct {
+	Package      string
+	Shadowed     []ShadowPair
+	Undetermined bool
+}
+
+// ShadowPair names a virtual repository and its remote member that serves a package, by qualified name.
+type ShadowPair struct{ Virtual, Remote string }
 
 // CopyMessage is one per-item outcome of a copy: level error or info, the source path, the code and its text.
 type CopyMessage struct {
@@ -107,6 +122,24 @@ type CopyHooks interface {
 	OnItemsCopied(ctx context.Context, tx meta.Tx, e CopiedEvent) error
 }
 
+// CopyHooksOf hands a copy's hooks through a wrapper of [Hooks] (the scanning's, the evaluation's): the wrapped hooks' CopyHooks, or
+// hooks that name no closure and copy no rows when they have none. A wrapper implements CopyHooks with it, so that a copy reaches the
+// formats' copiers through every wrapper (R-STOR-019).
+func CopyHooksOf(inner Hooks) CopyHooks {
+	if h, ok := inner.(CopyHooks); ok {
+		return h
+	}
+	return noCopyHooks{}
+}
+
+type noCopyHooks struct{}
+
+func (noCopyHooks) VersionClosure(context.Context, RepoRef, CopyVersionKey) ([]ClosurePath, bool, error) {
+	return nil, false, nil
+}
+
+func (noCopyHooks) OnItemsCopied(context.Context, meta.Tx, CopiedEvent) error { return nil }
+
 // CopiedEvent is one unit as the target's format meets it.
 type CopiedEvent struct {
 	Source, Target RepoRef
@@ -115,6 +148,8 @@ type CopiedEvent struct {
 	Version       *CopyVersion
 	SourceVersion *VersionRow
 	Actor         string
+	// Binding is CopySpec.Binding: the generic layer's binding of the target's writer to the caller, untouched here.
+	Binding any
 }
 
 // CopiedItem is one file of a copied unit.
@@ -337,6 +372,9 @@ type CopySpec struct {
 	Endpoint       string
 	// Extra runs first in the transaction: the generic layer records the allowed writes and holds a job's credential with it.
 	Extra func(ctx context.Context, tx meta.Tx) error
+	// Binding binds the target's writer to the caller (files.CopyBinding, Q-STOR-762): the item store hands it to
+	// CopyHooks.OnItemsCopied untouched, so that the format decides ownership and its auto claim as a publish does.
+	Binding any
 }
 
 // CopyResult counts what a copy did: the files linked in the target, the folders it created, the files the target held with the same
@@ -385,8 +423,9 @@ func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
 				return err
 			}
 		}
+		noted := map[string]bool{}
 		for _, u := range spec.Units {
-			out, err := s.copyUnit(ctx, tx, qs, spec, u)
+			out, err := s.copyUnit(ctx, tx, qs, spec, u, noted)
 			if err != nil {
 				return err
 			}
@@ -412,23 +451,70 @@ func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
 	return res, nil
 }
 
-// copyUnit runs one unit in its savepoint.
-func (s *Store) copyUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit) (CopyResult, error) {
-	if err := qs.SavepointCopyUnit(ctx); err != nil {
+// copyUnit runs one unit in its savepoint. noted are the packages whose repository.remote_package_shadowed a released unit recorded.
+func (s *Store) copyUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, noted map[string]bool) (CopyResult, error) {
+	var out CopyResult
+	refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
+		var err error
+		out, err = s.linkUnit(ctx, tx, qs, spec, u, noted)
+		return err
+	})
+	switch {
+	case err != nil:
 		return CopyResult{}, err
-	}
-	out, err := s.linkUnit(ctx, tx, qs, spec, u)
-	var refusal *unitRefusal
-	if errors.As(err, &refusal) {
-		if err := qs.RollbackCopyUnit(ctx); err != nil {
-			return CopyResult{}, err
-		}
+	case refusal != nil:
 		return CopyResult{Messages: refusedUnit(u, refusal), Stopped: spec.StopOnError}, nil
 	}
-	if err != nil {
-		return CopyResult{}, err
+	if p := u.Shadow.Package; len(u.Shadow.Shadowed) > 0 {
+		noted[p] = true
 	}
-	return out, qs.ReleaseCopyUnit(ctx)
+	return out, nil
+}
+
+// savepoint is the savepoint of one unit; unitSavepoint is the statements of copy.sql.
+type savepoint interface {
+	Begin(ctx context.Context) error
+	Rollback(ctx context.Context) error
+	Release(ctx context.Context) error
+}
+
+type unitSavepoint struct{ qs *q.Queries }
+
+func (u unitSavepoint) Begin(ctx context.Context) error    { return u.qs.SavepointCopyUnit(ctx) }
+func (u unitSavepoint) Rollback(ctx context.Context) error { return u.qs.RollbackCopyUnit(ctx) }
+func (u unitSavepoint) Release(ctx context.Context) error  { return u.qs.ReleaseCopyUnit(ctx) }
+
+// hookScope is what a transaction of internal/meta/postgres offers to undo the hooks and values of work rolled back to a savepoint
+// (meta.TxState.Mark, Discard).
+type hookScope interface {
+	Mark() meta.HookMark
+	Discard(meta.HookMark)
+}
+
+// inUnit runs fn in a savepoint of tx. A refusal of the unit rolls the savepoint back and with it the hooks and values fn registered
+// (Q-STOR-763): a refused unit's auto claim, audit records and signals never reach the commit. Any other error is returned as it is.
+func inUnit(ctx context.Context, tx meta.Tx, sp savepoint, fn func() error) (*unitRefusal, error) {
+	scope, ok := tx.(hookScope)
+	if !ok {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "items: a copy needs a transaction whose hooks a savepoint can undo")
+	}
+	if err := sp.Begin(ctx); err != nil {
+		return nil, err
+	}
+	mark := scope.Mark()
+	err := fn()
+	var refusal *unitRefusal
+	if !errors.As(err, &refusal) {
+		if err != nil {
+			return nil, err
+		}
+		return nil, sp.Release(ctx)
+	}
+	if err := sp.Rollback(ctx); err != nil {
+		return nil, err
+	}
+	scope.Discard(mark)
+	return refusal, nil
 }
 
 // refusedUnit reports a refused unit: the item the refusal concerns with its code, every other item of the unit with the same code
@@ -443,8 +529,9 @@ func refusedUnit(u CopyUnit, r *unitRefusal) []CopyMessage {
 	return msgs
 }
 
-// linkUnit links a unit's target items, runs the target's copier and, for a move, removes the sources.
-func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit) (CopyResult, error) {
+// linkUnit links a unit's target items, runs the target's copier, records what the shadowing check let pass and, for a move, removes
+// the sources.
+func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, noted map[string]bool) (CopyResult, error) {
 	var out CopyResult
 	actor := actorID(spec.Actor)
 	for _, f := range u.Folders {
@@ -461,7 +548,7 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 	if err != nil {
 		return CopyResult{}, err
 	}
-	ev := CopiedEvent{Source: spec.From, Target: spec.To, Version: u.Version, Actor: actor}
+	ev := CopiedEvent{Source: spec.From, Target: spec.To, Version: u.Version, Actor: actor, Binding: spec.Binding}
 	for _, f := range u.Files {
 		src := sources[f.ID]
 		it, n, err := s.linkCopy(ctx, qs, spec, f, src, actor)
@@ -477,13 +564,18 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		}
 		ev.Items = append(ev.Items, it)
 		if !it.Unchanged || spec.Move {
-			if err := s.recordCopied(ctx, tx, spec, f.Source, f.Target, src.BlobSha256, src.Size); err != nil {
+			if err := s.recordCopied(ctx, tx, spec, u.Shadow, f.Source, f.Target, src.BlobSha256, src.Size); err != nil {
 				return CopyResult{}, err
 			}
 		}
 	}
 	if err := s.copied(ctx, tx, qs, ev); err != nil {
 		return CopyResult{}, err
+	}
+	if sh := u.Shadow; len(sh.Shadowed) > 0 && !noted[sh.Package] {
+		if err := s.recordShadowed(ctx, tx, spec, sh); err != nil {
+			return CopyResult{}, err
+		}
 	}
 	if spec.Move {
 		if err := s.moveSources(ctx, tx, qs, spec, u, sources); err != nil {
@@ -633,8 +725,8 @@ func (s *Store) copyFolder(ctx context.Context, qs *q.Queries, rid int64, actor,
 	return n, nil
 }
 
-// copied runs the target format's copier for the unit; a refusal of kind Conflict, Unprocessable or Forbidden refuses the unit with
-// its code, any other error ends the copy.
+// copied runs the target format's copier for the unit; a refusal of kind Conflict, Unprocessable, Forbidden, Invalid (a look-alike
+// name) or InsufficientStorage refuses the unit with its code, any other error ends the copy.
 func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev CopiedEvent) error {
 	h, ok := s.hooks.(CopyHooks)
 	if !ok {
@@ -658,7 +750,7 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 	err := h.OnItemsCopied(ctx, tx, ev)
 	if e, ok := errs.As(err); ok {
 		switch e.Kind {
-		case errs.Conflict, errs.Unprocessable, errs.Forbidden, errs.InsufficientStorage:
+		case errs.Conflict, errs.Unprocessable, errs.Forbidden, errs.Invalid, errs.InsufficientStorage:
 			return &unitRefusal{path: ev.Items[0].Source.Path, code: e.Code, text: e.Detail}
 		}
 	}
@@ -693,17 +785,22 @@ func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 }
 
 // recordCopied writes artifact.copied, or artifact.moved for a move, for one file: the source's repository and path are the event's,
-// the target's are in its data (operations-and-observability.md R-OPS-037).
-func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, source, target string, digest []byte, size int64) error {
+// the target's are in its data (operations-and-observability.md R-OPS-037), and `shadowCheck: undetermined` when the unit passed a
+// shadowing check that could not ask a remote, on the strength of manage (R-REPO-048).
+func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote, source, target string, digest []byte, size int64) error {
 	typ := audit.EventArtifactCopied
 	if spec.Move {
 		typ = audit.EventArtifactMoved
 	}
-	raw, err := json.Marshal(map[string]any{
+	details := map[string]any{
 		"source": map[string]string{"repository": spec.From.Name.String(), "path": source},
 		"target": map[string]string{"repository": spec.To.Name.String(), "path": target},
 		"sha256": hex.EncodeToString(digest), "size": size,
-	})
+	}
+	if sh.Undetermined {
+		details["shadowCheck"] = "undetermined"
+	}
+	raw, err := json.Marshal(details)
 	if err != nil {
 		return err
 	}
@@ -711,6 +808,25 @@ func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, sou
 	return s.rec.RecordTx(ctx, tx, audit.Event{
 		Type: typ, Actor: spec.Actor, Outcome: audit.Success, Source: spec.Source, Endpoint: spec.Endpoint,
 		Subject: audit.Subject{Kind: "repository", Name: name.String()}, Repository: name.String(), Project: name.Project, Path: source, Details: raw,
+	})
+}
+
+// recordShadowed writes repository.remote_package_shadowed for the first unit of a package that gives the target a name a remote
+// serves, on the strength of manage (R-STOR-019, R-REPO-048), in the unit's savepoint: a refused unit takes it back.
+func (s *Store) recordShadowed(ctx context.Context, tx meta.Tx, spec CopySpec, sh ShadowNote) error {
+	exposure := make([]map[string]string, len(sh.Shadowed))
+	for i, p := range sh.Shadowed {
+		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
+	}
+	raw, err := json.Marshal(map[string]any{"package": sh.Package, "exposure": exposure})
+	if err != nil {
+		return err
+	}
+	name := spec.To.Name
+	return s.rec.RecordTx(ctx, tx, audit.Event{
+		Type: audit.EventRepositoryRemotePackageShadowed, Actor: spec.Actor, Outcome: audit.Success, Source: spec.Source, Endpoint: spec.Endpoint,
+		Subject: audit.Subject{Kind: "package", Name: name.String() + "/" + sh.Package}, Repository: name.String(), Project: name.Project,
+		Path: sh.Package, Details: raw,
 	})
 }
 

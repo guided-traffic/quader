@@ -291,24 +291,7 @@ func (r *resolver) Resolved(rq *formats.Request, source formats.ResolutionSource
 }
 
 func (r *resolver) ShadowCheck(ctx context.Context, rq *formats.Request, name string) (formats.ShadowOutcome, error) {
-	f, ok := r.find(rq.Repo.Format)
-	if !ok {
-		return formats.ShadowOutcome{}, errs.E(errs.Internal, errs.CodeInternal, "The format of the repository is not registered.")
-	}
-	local := *rq.Repo
-	var err error
-	if local.Class == repository.Virtual {
-		if local, err = r.e.DeployTarget(local); err != nil {
-			return formats.ShadowOutcome{}, err
-		}
-	}
-	doc, has := f.PackageDocumentPath(name)
-	if !has && r.caps(formats.ID(rq.Repo.Format)).Names == nil {
-		return formats.ShadowOutcome{Proceed: true}, nil
-	}
-	// A format without a package document and with a NameServer is checked per pair of the exposure set in the scope of the
-	// virtual repository (an empty document path, R-REPO-048, Q-REPO-270).
-	out, err := r.e.ShadowCheck(ctx, callerOf(rq), local, name, doc.Path)
+	local, out, err := r.shadowCheck(ctx, callerOf(rq), *rq.Repo, name)
 	if err != nil {
 		return formats.ShadowOutcome{}, err
 	}
@@ -320,6 +303,31 @@ func (r *resolver) ShadowCheck(ctx context.Context, rq *formats.Request, name st
 		res.Shadowed = append(res.Shadowed, formats.ShadowPair{Virtual: x.Virtual.Name.String(), Remote: x.Remote.Name.String()})
 	}
 	return res, nil
+}
+
+// shadowCheck is the shadowing check of R-REPO-048 for a write of the package name into repo, for the caller c: a publish's
+// (ShadowCheck) and a copy's (FilesSeam.CopyShadowCheck, Q-STOR-761) alike. It returns the local repository the write goes to (the
+// deploy target of a virtual repository) and the engine's outcome; a format without package names has nothing to shadow.
+func (r *resolver) shadowCheck(ctx context.Context, c virtual.Caller, repo repository.Repository, name string) (repository.Repository, virtual.ShadowOutcome, error) {
+	f, ok := r.find(repo.Format)
+	if !ok {
+		return repo, virtual.ShadowOutcome{}, errs.E(errs.Internal, errs.CodeInternal, "The format of the repository is not registered.")
+	}
+	local := repo
+	var err error
+	if local.Class == repository.Virtual {
+		if local, err = r.e.DeployTarget(local); err != nil {
+			return repo, virtual.ShadowOutcome{}, err
+		}
+	}
+	doc, has := f.PackageDocumentPath(name)
+	if !has && r.caps(formats.ID(repo.Format)).Names == nil {
+		return local, virtual.ShadowOutcome{Proceed: true}, nil
+	}
+	// A format without a package document and with a NameServer is checked per pair of the exposure set in the scope of the
+	// virtual repository (an empty document path, R-REPO-048, Q-REPO-270).
+	out, err := r.e.ShadowCheck(ctx, c, local, name, doc.Path)
+	return local, out, err
 }
 
 // tiers are the tiers of an artifact over the Host: a local member's item store, a remote member's

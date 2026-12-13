@@ -226,7 +226,11 @@ func (s *Store) Publish(ctx context.Context, tx meta.Tx, in rows.PublishInput) e
 		"unit": in.Name + "@" + in.Version,
 	}
 	audit.PublishGuards(details, in.Claim, in.Shadowing.Undetermined)
-	if err := s.record(ctx, tx, audit.EventNPMPublish, in.Audit, in.Name, details, "", nil); err != nil {
+	reason := ""
+	if in.CopiedFrom != "" {
+		details["source"], reason = in.CopiedFrom, audit.ReasonCopied
+	}
+	if err := s.record(ctx, tx, audit.EventNPMPublish, in.Audit, in.Name, details, reason, nil); err != nil {
 		return err
 	}
 	// Quader's registry signature of the version, by the job signing right after this commit (signatures.md R-SIG-049, R-SIG-050).
@@ -246,6 +250,23 @@ func (s *Store) Publish(ctx context.Context, tx meta.Tx, in rows.PublishInput) e
 	}
 	return s.record(ctx, tx, audit.EventRepositoryRemotePackageShadowed, in.Audit, in.Name,
 		map[string]any{"package": in.Name, "exposure": exposure}, "", nil)
+}
+
+// CopySource reads the row of npm_versions of a version a copy takes.
+func (s *Store) CopySource(ctx context.Context, tx meta.Tx, versionID int64) (rows.CopySource, bool, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return rows.CopySource{}, false, err
+	}
+	got, err := qs.NPMCopySource(ctx, versionID)
+	if err != nil || len(got) == 0 {
+		return rows.CopySource{}, false, err
+	}
+	r := got[0]
+	return rows.CopySource{
+		Manifest: []byte(r.Manifest), Integrity: r.Integrity, Shasum: r.Shasum, FileCount: r.FileCount, UnpackedSize: r.UnpackedSize,
+		HasInstallScript: r.HasInstallScript, HasShrinkwrap: r.HasShrinkwrap, Readme: r.Readme, ReadmeFilename: r.ReadmeFilename,
+	}, true, nil
 }
 
 // RecordRetry records the acknowledged retry of a publish.

@@ -33,6 +33,10 @@ const (
 // the retry of a publish that had succeeded (R-NPM-007 step 4, Q-NPM-11).
 const ReasonRetryAcknowledged = "retry_acknowledged"
 
+// ReasonCopied is the reason of an npm.publish event of a version a copy wrote into the repository (storage.md R-STOR-019,
+// formats/npm.md Q-NPM-97); its details name the source repository.
+const ReasonCopied = "copied"
+
 func init() {
 	// package and version are the normalized name and the canonical version;
 	// integrity is the SRI string of the SHA-512. tag is the dist-tag the request
@@ -40,13 +44,15 @@ func init() {
 	// (R-NPM-016), claim is the outcome of the namespace auto claim (R-REPO-023:
 	// "created" or the reason nothing was created). shadowCheck is "undetermined" when
 	// the first version of the name was published although a remote member of a
-	// containing virtual repository could not be asked (R-REPO-048).
+	// containing virtual repository could not be asked (R-REPO-048). source is the qualified
+	// name of the repository a copy took the version from (reason "copied", Q-NPM-97).
 	Register(EventType{
 		Name: EventNPMPublish, Category: CategoryContent, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` +
 			`"package":{"type":"string"},"version":{"type":"string"},"integrity":{"type":"string"},` +
 			`"tag":{"type":"string"},"latest_guard":{"type":"boolean"},"claim":{"type":"string"},` +
-			`"shadowCheck":{"type":"string","enum":["undetermined"]},"unit":{"type":"string","maxLength":512}},` +
+			`"shadowCheck":{"type":"string","enum":["undetermined"]},"unit":{"type":"string","maxLength":512},` +
+			`"source":{"type":"string","maxLength":512}},` +
 			`"required":["package","version","integrity","tag"],"additionalProperties":false}`,
 	})
 	// One event per removed version. The journal entry is the one a replay applies.

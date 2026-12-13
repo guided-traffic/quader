@@ -233,10 +233,21 @@ storage quota per unit; a refused item refuses its unit, reported per item. A mo
 sources in the transaction, before anything changes, as a delete does: the package ownership of R-AUTHZ-018 refuses the whole move
 (Q-AUTHZ-161). A dry run takes every step and rolls the transaction back. No byte is read: the target's items reference the source's blobs.
 
+Into a format with claims (npm), two more steps decide each version as its publish would, for the copy's caller:
+
+- **Shadowing.** Before the transaction, R-REPO-048's check runs once per package name with the caller in the publisher's place; a name it
+  refuses is reported per item with `shadows_remote_package` or `shadow_check_unavailable` (Q-STOR-761).
+- **Ownership and claims.** In the transaction the target's writer is bound to the caller's index and subject: `Claim` decides the package
+  ownership of R-AUTHZ-018 and `AutoClaim` claims a first version for the caller, confirmed at the commit against the membership the check
+  read (Q-STOR-762).
+
+A refused unit drops what its hooks registered for the commit (a claim, an audit record, a notification) with its savepoint (Q-STOR-763).
+
 ```mermaid
 flowchart LR
   Q["request"] --> C["read on the source,<br/>deploy on the target"] --> I["per item: read or delete,<br/>deploy, patterns, overwrite, quota"]
-  I --> T["one transaction: the move's removal check,<br/>a savepoint per unit, the target's OnItemsCopied"]
+  I --> S["claims format: shadowing<br/>check per name"]
+  S --> T["one transaction: the move's removal check,<br/>a savepoint per unit, the target's OnItemsCopied<br/>with the caller's ownership"]
 ```
 
 Above `storage.delete.max_sync_items` items the jobs `items-copy` and `items-move` run it on the subject that asked, as the delete job
@@ -255,15 +266,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): one caller's bodies in flight hold at most its share of a replica's spool (50 %, at least one upload of `storage.upload.max_size`), but that share on every replica at once, and several callers together the whole.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 - [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
-
-### H-3500 · A copy decides no package ownership in its target
-
-Component: the target's `OnItemsCopied` ([formathost/copy.go](../../internal/formathost/copy.go), R-STOR-019, Q-STOR-741). Subject: a copy or
-a move into a repository whose format keeps package owners (R-AUTHZ-018). Dormant: no format with owners has a copier; each answers
-`422 copy_not_supported`, and only the contract's test format copies. The copy's target writer is bound to no request, so
-`PackageWriter.Claim` answers 500 and refuses: the first copier of a format with owners cannot decide ownership as its publish does, and
-one that left `Claim` out would let a holder of `deploy` add versions of a package another owner holds. What makes it real: that format's
-copier (M8-2 onward), which must carry the caller's index and subject into the writer, as the move's removal check does.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

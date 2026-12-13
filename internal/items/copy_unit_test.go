@@ -58,3 +58,69 @@ func TestR_STOR_119_OnlyAFormatThatNamesAClosureRenamesAVersion(t *testing.T) {
 		t.Fatalf("a rename without a closure: %v", err)
 	}
 }
+
+// hookTx is a transaction with hooks and values and no database, as internal/meta/postgres's carries them.
+type hookTx struct{ meta.TxState }
+
+// fakeSavepoint logs the statements of a unit's savepoint.
+type fakeSavepoint struct{ log []string }
+
+func (f *fakeSavepoint) Begin(context.Context) error {
+	f.log = append(f.log, "savepoint")
+	return nil
+}
+
+func (f *fakeSavepoint) Rollback(context.Context) error {
+	f.log = append(f.log, "rollback")
+	return nil
+}
+
+func (f *fakeSavepoint) Release(context.Context) error {
+	f.log = append(f.log, "release")
+	return nil
+}
+
+// TestR_STOR_019_ARefusedUnitSendsNothingAtTheCommit: the hooks a refused unit registered (an auto claim's pre-commit write, an audit
+// record's signal) are dropped with its savepoint and the values it set are put back, while those of a unit that was released run at
+// the commit. Microseconds, no data.
+func TestR_STOR_019_ARefusedUnitSendsNothingAtTheCommit(t *testing.T) {
+	type key string
+	tx := &hookTx{}
+	var ran []string
+	register := func(name string) {
+		tx.Before(func(context.Context, meta.Tx) error { ran = append(ran, name+" before"); return nil })
+		tx.After(func() { ran = append(ran, name+" after") })
+		tx.SetValue(key("pending"), name)
+	}
+	sp := &fakeSavepoint{}
+	refusal, err := inUnit(t.Context(), tx, sp, func() error { register("kept"); return nil })
+	if err != nil || refusal != nil {
+		t.Fatalf("a unit that passes: %v %v", refusal, err)
+	}
+	refusal, err = inUnit(t.Context(), tx, sp, func() error {
+		register("refused")
+		tx.OnRollback(func() { ran = append(ran, "refused released") })
+		return &unitRefusal{path: "a", code: errs.CodeConflict}
+	})
+	if err != nil || refusal == nil || refusal.code != errs.CodeConflict {
+		t.Fatalf("a refused unit: %v %v", refusal, err)
+	}
+	if got := tx.Value(key("pending")); got != "kept" {
+		t.Errorf("the refused unit's value stayed: %v", got)
+	}
+	if err := tx.RunBefore(t.Context(), tx); err != nil {
+		t.Fatal(err)
+	}
+	tx.RunAfter()
+	want := []string{"refused released", "kept before", "kept after"}
+	if len(ran) != len(want) || ran[0] != want[0] || ran[1] != want[1] || ran[2] != want[2] {
+		t.Errorf("hooks run: %v, want %v", ran, want)
+	}
+	if got := sp.log; len(got) != 4 || got[1] != "release" || got[3] != "rollback" {
+		t.Errorf("savepoint statements: %v", got)
+	}
+	// Any other error is no refusal: it ends the copy, and the transaction with it.
+	if _, err := inUnit(t.Context(), tx, sp, func() error { return errs.E(errs.Internal, errs.CodeInternal, "x") }); err == nil {
+		t.Error("an internal error was taken for a refusal")
+	}
+}

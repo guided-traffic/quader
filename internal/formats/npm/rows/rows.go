@@ -70,6 +70,19 @@ type PublishInput struct {
 	// Shadowing is what the shadowing check found of a first version (R-REPO-048).
 	Shadowing Shadowing
 	Audit     Audit
+	// CopiedFrom names the repository a copy took the version from, "" for a publish: its npm.publish event then has the reason
+	// "copied" and names the source (Q-NPM-97).
+	CopiedFrom string
+}
+
+// CopySource is what a copy reads of the source's row of npm_versions (storage.md R-STOR-019, Q-NPM-97): the stored manifest and the
+// facts of the tarball, which the target's row repeats; the bytes are the same.
+type CopySource struct {
+	Manifest                        []byte
+	Integrity, Shasum               string
+	FileCount, UnpackedSize         int64
+	HasInstallScript, HasShrinkwrap bool
+	Readme, ReadmeFilename          string
 }
 
 // VersionFacts are what the acknowledged-retry rule and the immutability rule read

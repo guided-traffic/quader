@@ -4966,7 +4966,9 @@ export interface paths {
          *     The service decides `read` on the source path (`404` otherwise) and that the target is visible; then, before the
          *     transaction, `read` on every source item, `deploy` and the include and exclude patterns on every target path, the target's
          *     quota per unit and, with `overwrite`, `overwrite` on the target paths. A refused item refuses its unit, reported per item in
-         *     `messages` with `forbidden`, `not_admitted` or `quota_exceeded`. In the transaction each unit runs in a savepoint: a target
+         *     `messages` with `forbidden`, `not_admitted` or `quota_exceeded`. Into a format with claims the shadowing check of R-REPO-048
+         *     runs once per package name with the caller as publisher (`shadows_remote_package`, `shadow_check_unavailable` per item), and
+         *     the format decides claims and package ownership for the caller. In the transaction each unit runs in a savepoint: a target
          *     item that holds the same bytes counts as `unchanged`, other bytes are `exists` unless `overwrite`, a folder where a file
          *     would go is `type_conflict`. `dryRun` runs the same transaction and rolls it back. Above `storage.delete.max_sync_items`
          *     items the copy runs as the job `items-copy` (`202`). The audit records `artifact.copied` per file.

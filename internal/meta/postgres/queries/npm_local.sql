@@ -66,6 +66,14 @@ VALUES (sqlc.arg(version_id)::bigint, sqlc.arg(manifest)::text::jsonb, sqlc.arg(
         NULLIF(sqlc.arg(readme)::text, ''), NULLIF(sqlc.arg(readme_filename)::text, ''),
         sqlc.arg(publish_tag)::text, sqlc.arg(published_at)::text::timestamptz);
 
+-- name: NPMCopySource :many
+-- The row of a version a copy takes (storage.md R-STOR-019, Q-NPM-97): the target's row repeats the stored manifest and the tarball's
+-- facts, the bytes being the same. No row: a remote's cached version the describe job has not written yet (R-NPM-050).
+SELECT manifest::text AS manifest, integrity, shasum, file_count::bigint AS file_count, unpacked_size,
+       has_install_script, has_shrinkwrap, COALESCE(readme, '')::text AS readme, COALESCE(readme_filename, '')::text AS readme_filename
+  FROM npm_versions
+ WHERE version_id = sqlc.arg(version_id)::bigint;
+
 -- name: NPMVersionFacts :many
 -- What the immutability and the acknowledged-retry rules read of a live version. The
 -- clock is PostgreSQL's, read in the same statement as published_at (R-NPM-007 step 4).

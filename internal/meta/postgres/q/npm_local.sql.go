@@ -11,6 +11,57 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const nPMCopySource = `-- name: NPMCopySource :many
+SELECT manifest::text AS manifest, integrity, shasum, file_count::bigint AS file_count, unpacked_size,
+       has_install_script, has_shrinkwrap, COALESCE(readme, '')::text AS readme, COALESCE(readme_filename, '')::text AS readme_filename
+  FROM npm_versions
+ WHERE version_id = $1::bigint
+`
+
+type NPMCopySourceRow struct {
+	Manifest         string
+	Integrity        string
+	Shasum           string
+	FileCount        int64
+	UnpackedSize     int64
+	HasInstallScript bool
+	HasShrinkwrap    bool
+	Readme           string
+	ReadmeFilename   string
+}
+
+// The row of a version a copy takes (storage.md R-STOR-019, Q-NPM-97): the target's row repeats the stored manifest and the tarball's
+// facts, the bytes being the same. No row: a remote's cached version the describe job has not written yet (R-NPM-050).
+func (q *Queries) NPMCopySource(ctx context.Context, versionID int64) ([]NPMCopySourceRow, error) {
+	rows, err := q.db.Query(ctx, nPMCopySource, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NPMCopySourceRow{}
+	for rows.Next() {
+		var i NPMCopySourceRow
+		if err := rows.Scan(
+			&i.Manifest,
+			&i.Integrity,
+			&i.Shasum,
+			&i.FileCount,
+			&i.UnpackedSize,
+			&i.HasInstallScript,
+			&i.HasShrinkwrap,
+			&i.Readme,
+			&i.ReadmeFilename,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nPMDeleteTombstone = `-- name: NPMDeleteTombstone :execrows
 DELETE FROM npm_tombstones t
  USING package_versions pv, npm_versions nv

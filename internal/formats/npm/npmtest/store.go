@@ -44,6 +44,8 @@ type verRec struct {
 	// facts are what VersionFacts reported while the version was live; a restore of a
 	// trashed version (P1) brings them back.
 	facts rows.VersionFacts
+	// copied is what CopySource answers of the version: its publish's row.
+	copied rows.CopySource
 }
 
 // Store is the in-memory data port.
@@ -174,6 +176,11 @@ func (s *Store) Publish(_ context.Context, _ formats.Tx, in rows.PublishInput) e
 	p.versions = append(p.versions, &verRec{
 		id: in.VersionID, version: in.Version, manifest: append([]byte(nil), in.Manifest...), publishedAt: in.At,
 		readme: in.Readme, readmeFile: in.ReadmeFilename, integrity: in.Integrity,
+		copied: rows.CopySource{
+			Manifest: append([]byte(nil), in.Manifest...), Integrity: in.Integrity, Shasum: in.Shasum, FileCount: in.FileCount,
+			UnpackedSize: in.UnpackedSize, HasInstallScript: in.HasInstallScript, HasShrinkwrap: in.HasShrinkwrap,
+			Readme: in.Readme, ReadmeFilename: in.ReadmeFilename,
+		},
 	})
 	s.revs[in.PackageID]++
 	s.versions[key(in.RepoID, in.Name, in.Version)] = rows.VersionFacts{
@@ -181,6 +188,20 @@ func (s *Store) Publish(_ context.Context, _ formats.Tx, in rows.PublishInput) e
 	}
 	s.Published = append(s.Published, in)
 	return nil
+}
+
+// CopySource answers the row of a version a publish stored, by its version id.
+func (s *Store) CopySource(_ context.Context, _ formats.Tx, versionID int64) (rows.CopySource, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range s.byID {
+		for _, v := range p.versions {
+			if v.id == versionID {
+				return v.copied, true, nil
+			}
+		}
+	}
+	return rows.CopySource{}, false, nil
 }
 
 // RecordRetry logs the acknowledgement.

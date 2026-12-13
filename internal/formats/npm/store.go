@@ -58,6 +58,9 @@ type Store interface {
 	// modified_at, and the npm.publish audit event. A tombstone of the number is 409
 	// npm_version_unpublished.
 	Publish(ctx context.Context, tx formats.Tx, in rows.PublishInput) error
+	// CopySource reads, in tx, the row of npm_versions of a version a copy takes (storage.md R-STOR-019, Q-NPM-97); found is false for
+	// a version without one (a remote's cached version the describe job has not written yet, R-NPM-050).
+	CopySource(ctx context.Context, tx formats.Tx, versionID int64) (src rows.CopySource, found bool, err error)
 	// RecordRetry writes the audit event of an acknowledged publish retry and
 	// changes nothing else.
 	RecordRetry(ctx context.Context, tx formats.Tx, in rows.RetryInput) error

@@ -2,6 +2,7 @@ package meta
 
 import (
 	"context"
+	"maps"
 	"sync"
 )
 
@@ -40,22 +41,30 @@ func (s *TxState) OnRollback(fn func()) {
 	s.mu.Unlock()
 }
 
-// HookMark is a position in the hooks of a transaction attempt.
-type HookMark struct{ before, after, rollback int }
+// HookMark is a position in the hooks of a transaction attempt, with the values
+// the slot held there.
+type HookMark struct {
+	before, after, rollback int
+	values                  map[any]any
+}
 
-// Mark returns the current position of the hooks, for [TxState.Discard].
+// Mark returns the current position of the hooks and a copy of the values, for
+// [TxState.Discard].
 func (s *TxState) Mark() HookMark {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return HookMark{len(s.before), len(s.after), len(s.rollback)}
+	return HookMark{len(s.before), len(s.after), len(s.rollback), maps.Clone(s.values)}
 }
 
-// Discard forgets the Before and After hooks registered since the mark and runs
-// the OnRollback hooks registered since it: the work that registered them was
-// undone inside the transaction (a rollback to a savepoint), so it must neither
-// write at commit nor keep what it holds. The transaction goes on.
+// Discard forgets the Before and After hooks registered since the mark, runs
+// the OnRollback hooks registered since it and puts the values back as they were
+// at the mark: the work that registered them was undone inside the transaction (a
+// rollback to a savepoint), so it must neither write at commit, nor keep what it
+// holds, nor leave a value a later step decides on (a pending claim, a check the
+// commit confirms). The transaction goes on.
 func (s *TxState) Discard(m HookMark) {
 	s.mu.Lock()
+	s.values = m.values
 	var undo []func()
 	if len(s.before) > m.before {
 		s.before = s.before[:m.before]

@@ -15,7 +15,7 @@ import (
 // takes a copy into its repositories through its copier, or says why it does not. Its fixture's version (Fixture.Copy, or the newest
 // version the View fixture seeds) is copied, as the platform copies it, into a second repository that shares the data port: the
 // version's closure (VersionCopier, or the items of the version) linked there on the same bytes with the format's own properties, then
-// OnItemsCopied in the target's transaction. The target then holds the package with the source's display name, the version with the
+// OnItemsCopied in the target's transaction, its writer bound to the copy's caller. The target then holds the package with the source's display name, the version with the
 // source's display version and attributes, the lead item at the lead's target path, every copied item of the version linked to it,
 // and a raised revision. A format that declares Descriptor.NoCopy is skipped with that reason, one without package names or without
 // the class local because generic takes its copies as plain files; one with package names, the class local and neither fails.
@@ -115,10 +115,12 @@ func (r *run) closure(caps formats.Capabilities, src *Host, pkg, version string)
 type copyPair struct{ src, dst *itemRec }
 
 // copyInto links the closure into dst as the platform does (the same bytes, the format's own properties) and runs the copier in dst's
-// transaction.
+// transaction, with a writer bound to the copy's caller, as the platform binds it (Q-STOR-762): PackageWriter.Claim and AutoClaim
+// answer as they do for a publish.
 func copyInto(src, dst *Host, closure []formats.ClosureItem, prefix string, sp formats.PackageRow, sv formats.VersionRow, c formats.ItemsCopier) ([]copyPair, error) {
 	var pairs []copyPair
-	err := dst.Write(context.Background(), nil, func(tx formats.Tx, w formats.PackageWriter) error {
+	caller := dst.bareRequest(context.Background(), "POST", "")
+	err := dst.Write(context.Background(), caller, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev := formats.CopyEvent{
 			Source: src.ref, Target: dst.ref, Package: sp.Ref.Name, Version: sv.Version, TargetPackage: sp.Ref.Name,
 			TargetVersion: sv.Version, SourceVersion: sv, SourcePackage: sp, Packages: w, Data: dst.opts.Data,

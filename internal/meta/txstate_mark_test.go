@@ -27,3 +27,22 @@ func TestR_API_014_DiscardForgetsTheHooksOfUndoneWork(t *testing.T) {
 		t.Fatalf("at commit: %v", ran)
 	}
 }
+
+// TestR_STOR_019_DiscardPutsTheValuesBackAsTheyWereAtTheMark: a value the undone work set or replaced (a claim it decided to write,
+// a check the commit confirms) is gone after Discard, and a value set before the mark stays.
+func TestR_STOR_019_DiscardPutsTheValuesBackAsTheyWereAtTheMark(t *testing.T) {
+	type key string
+	var s TxState
+	s.SetValue(key("kept"), 1)
+	s.SetValue(key("replaced"), []string{"a"})
+	mark := s.Mark()
+	s.SetValue(key("replaced"), []string{"a", "b"})
+	s.SetValue(key("new"), true)
+	s.Discard(mark)
+	if got, _ := s.Value(key("replaced")).([]string); len(got) != 1 {
+		t.Errorf("a value replaced after the mark: %v", got)
+	}
+	if s.Value(key("new")) != nil || s.Value(key("kept")) != 1 {
+		t.Errorf("after Discard: new %v, kept %v", s.Value(key("new")), s.Value(key("kept")))
+	}
+}

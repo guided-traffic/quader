@@ -104,7 +104,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 			ChecksumAlwaysVerified: true,
 		},
 		ContractVersion: formats.ContractVersion,
-		NoCopy:          "a copy must write the version's packument rows and decide the target's tombstones, which no copier of the format does yet",
 		VersionFetch:    formats.FetchLeadFile, // the tarball; the provenance bundle beside it is none (R-API-079)
 		// The requests that name one version without fetching its tarball (R-REPO-065, Q-NPM-89). The package document lists every
 		// version and is none; the clients read it and then fetch the tarball themselves.

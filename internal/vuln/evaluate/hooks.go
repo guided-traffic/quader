@@ -25,7 +25,10 @@ type hooks struct {
 	ev    vuln.Evaluator
 }
 
-var _ items.Hooks = (*hooks)(nil)
+var (
+	_ items.Hooks     = (*hooks)(nil)
+	_ items.CopyHooks = (*hooks)(nil)
+)
 
 // OnCommit implements [items.Hooks]. An error of the evaluation rolls the commit back, as the format's own does.
 func (h *hooks) OnCommit(ctx context.Context, tx meta.Tx, e items.CommitEvent) error {
@@ -57,6 +60,16 @@ func (h *hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 		}
 	}
 	return h.inner.OnItemsRemoved(ctx, tx, e)
+}
+
+// VersionClosure implements [items.CopyHooks] by handing the call to the wrapped hooks.
+func (h *hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.CopyVersionKey) ([]items.ClosurePath, bool, error) {
+	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
+}
+
+// OnItemsCopied implements [items.CopyHooks] by handing the call to the wrapped hooks.
+func (h *hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
+	return items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e)
 }
 
 // LockRemoval implements [items.RemovalLocker] by handing the call to the wrapped hooks when they implement it.

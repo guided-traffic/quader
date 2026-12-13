@@ -8,11 +8,13 @@ const (
 	EventArtifactMoved  = "artifact.moved"
 )
 
-// copySchema is the data of both events.
+// copySchema is the data of both events. shadowCheck is "undetermined" when the unit passed a shadowing check that could not ask a
+// remote, on the strength of manage (R-REPO-048, Q-STOR-761).
 const copySchema = `{"type":"object","properties":{` +
 	`"source":{"type":"object","properties":{"repository":{"type":"string"},"path":{"type":"string"}},"required":["repository","path"],"additionalProperties":false},` +
 	`"target":{"type":"object","properties":{"repository":{"type":"string"},"path":{"type":"string"}},"required":["repository","path"],"additionalProperties":false},` +
-	`"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"size":{"type":"integer","minimum":0}},` +
+	`"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"size":{"type":"integer","minimum":0},` +
+	`"shadowCheck":{"type":"string","enum":["undetermined"]}},` +
 	`"required":["source","target","sha256","size"],"additionalProperties":false}`
 
 func init() {

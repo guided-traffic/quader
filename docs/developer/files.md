@@ -242,12 +242,19 @@ flowchart TD
   L -- "more than max_sync_items" --> J["job items-copy / items-move<br/>(CopyJob: plan again, batches)"]
   L --> D["decideUnits: read or delete, deploy,<br/>patterns, overwrite, quota per unit"]
   D --> S["Store.Copy: one transaction; Extra holds the credential,<br/>a move's CheckRemoval, the recorded write"]
-  S --> U["per unit: SAVEPOINT, linkCopy, OnItemsCopied,<br/>a move's removeRows (reason move), RELEASE or ROLLBACK TO"]
+  D --> SH["claims format: shadowUnits,<br/>one check per name"] --> S
+  S --> U["per unit: SAVEPOINT + Mark, linkCopy, OnItemsCopied,<br/>a move's removeRows (reason move), RELEASE or ROLLBACK TO + Discard"]
 ```
 
 - `copyMode` picks the plan by the target's format: a generic target takes files (Q-STOR-752); any other target takes versions of its
-  own format through its `ItemsCopier` (else `422 copy_not_supported` with the format's `NoCopy`), refuses claims formats until the
-  shadowing check exists (Q-STOR-753) and another format (`not_a_package`, Q-STOR-751).
+  own format through its `ItemsCopier` (else `422 copy_not_supported` with the format's `NoCopy`) and refuses another format
+  (`not_a_package`, Q-STOR-751).
+- Into a format with claims `shadowUnits` runs R-REPO-048's check once per target package name through `CopyShadowing.CopyShadowCheck`
+  (the host's `FilesSeam`, the publish's own check) and refuses a name's units per item (Q-STOR-761). A `CopyBinding` (the caller's index,
+  subject, actor, source and the check's basis per name) travels through `CopySpec.Binding` to the host, whose `copyWriter` decides
+  `Claim` and `AutoClaim` for the caller (Q-STOR-762).
+- `inUnit` of items/copy.go marks the transaction's hooks and values at each unit's savepoint (`TxState.Mark`) and discards back to the
+  mark when the unit is refused, so a refused unit's claim, audit record or notification never runs at the commit (Q-STOR-763).
 - `Store.Copy` turns a `unitRefusal` (a conflict, a gone source, a hook's 409/422/403/507) into per-item messages and rolls the unit's
   savepoint back; `dryRun` rolls the whole transaction back with `errDryRun`.
 - The target's rows come from `Hooks.OnItemsCopied` of [formathost/copy.go](../../internal/formathost/copy.go) with a writer on the target;

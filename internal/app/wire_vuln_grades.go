@@ -137,7 +137,10 @@ type gradeHooks struct {
 	w     *gradeWaker
 }
 
-var _ items.Hooks = (*gradeHooks)(nil)
+var (
+	_ items.Hooks     = (*gradeHooks)(nil)
+	_ items.CopyHooks = (*gradeHooks)(nil)
+)
 
 // OnCommit implements [items.Hooks].
 func (h *gradeHooks) OnCommit(ctx context.Context, tx meta.Tx, e items.CommitEvent) error {
@@ -155,6 +158,16 @@ func (h *gradeHooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.Rem
 	}
 	h.w.poke(tx)
 	return nil
+}
+
+// VersionClosure implements [items.CopyHooks] by handing the call to the wrapped hooks.
+func (h *gradeHooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.CopyVersionKey) ([]items.ClosurePath, bool, error) {
+	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
+}
+
+// OnItemsCopied implements [items.CopyHooks] by handing the call to the wrapped hooks.
+func (h *gradeHooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
+	return items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e)
 }
 
 // LockRemoval implements [items.RemovalLocker] by handing the call to the wrapped hooks when they implement it.

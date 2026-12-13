@@ -1,0 +1,118 @@
+//go:build integration
+
+package npm
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// copyResult is the answer of a copy (R-STOR-019).
+type copyResult struct {
+	Files, Unchanged int
+	Messages         []struct{ Level, Path, Code string }
+}
+
+// copyVersion copies a version through the version route of R-STOR-119.
+func (r *renv) copyVersion(rep *testenv.Replica, token, from, name, version, to string, dryRun bool) (testenv.Answer, copyResult) {
+	r.t.Helper()
+	path := "/api/v1/projects/it/repositories/" + from + "/packages/" + escapeName(name) + "/versions/" + version + "/copy"
+	a := r.st.Do(rep, http.MethodPost, path, token, map[string]any{"target": "it/" + to, "dryRun": dryRun})
+	var res copyResult
+	if a.Status == 200 {
+		if err := json.Unmarshal(a.Body, &res); err != nil {
+			r.t.Fatalf("%s: %v", a.Body, err)
+		}
+	}
+	return a, res
+}
+
+// errorCodes are the codes of a copy's error messages.
+func errorCodes(res copyResult) []string {
+	var out []string
+	for _, m := range res.Messages {
+		if m.Level == "error" {
+			out = append(out, m.Code)
+		}
+	}
+	return out
+}
+
+// TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish: the version route copies @acme/ui@1.4.0 into another local repository, whose
+// package document lists it and serves the same tarball, owned by the caller as a first publish makes it; a path copy into a target
+// path of its own answers 422 target_path_fixed; and the shadowing check of R-REPO-048 refuses a deploy holder's copy of a name the
+// upstream serves into a repository a virtual repository exposes with that upstream, also in a dry run, and lets a holder of manage
+// copy it with repository.remote_package_shadowed recorded (R-STOR-019, R-NPM-008). One replica, three tarballs of a few hundred
+// bytes, about 1 s past the stack.
+func TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{})
+	rep := r.start(1)[0]
+	ui := pkg{Name: "@acme/ui", Version: "1.4.0"}
+	r.publishTo(rep, rLocal, r.tokA, ui)
+
+	a, res := r.copyVersion(rep, r.tokA, rLocal, ui.Name, ui.Version, rLocal2, false)
+	if a.Status != 200 || res.Files != 1 || len(errorCodes(res)) != 0 {
+		t.Fatalf("the version route: %d %s", a.Status, a.Body)
+	}
+	doc := r.view(rep, rLocal2, ui.Name, r.tokA)
+	if vs := versionsOf(t, doc); doc.Status != 200 || len(vs) != 1 || vs[0] != ui.Version {
+		t.Fatalf("the target's document: %d %s", doc.Status, doc.Body)
+	}
+	if tags := tagsOf(t, doc); tags["latest"] != ui.Version {
+		t.Errorf("the target's latest: %v", tags)
+	}
+	got := r.install(rep, tarballsOf(t, doc)[ui.Version], r.tokA)
+	if want, _ := digests(tarballOf(t, ui)); got.Status != 200 || integrityOf(got.Body) != want {
+		t.Errorf("the target's tarball: %d, integrity %s, want %s", got.Status, integrityOf(got.Body), want)
+	}
+	if o := r.owners(rLocal2, ui.Name); o != "alice" {
+		t.Errorf("the copy's first version is owned by %q, want the caller", o)
+	}
+	if n := r.events("npm.publish", ui.Name, "copied"); n != 1 {
+		t.Errorf("%d npm.publish events with the reason copied", n)
+	}
+	// The same copy again changes nothing; bob, who owns nothing of @acme/ui there, may not add a version to alice's package.
+	if _, again := r.copyVersion(rep, r.tokA, rLocal, ui.Name, ui.Version, rLocal2, false); again.Unchanged != 1 || len(errorCodes(again)) != 0 {
+		t.Errorf("the same copy again: %+v", again)
+	}
+	next := pkg{Name: ui.Name, Version: "1.5.0"}
+	r.publishTo(rep, rLocal, r.tokA, next)
+	if _, owned := r.copyVersion(rep, r.tokB, rLocal, next.Name, next.Version, rLocal2, false); len(errorCodes(owned)) != 1 || errorCodes(owned)[0] != "package_owned_by_other_owner" {
+		t.Errorf("another owner's package: %+v", owned)
+	}
+
+	fixed := r.st.Do(rep, http.MethodPost, "/api/v1/content/copy", r.tokA, map[string]any{
+		"source": map[string]string{"repository": "it/" + rLocal, "path": "@acme/ui/-/ui-1.4.0.tgz"},
+		"target": map[string]string{"repository": "it/" + rLocal3, "path": "other/ui-1.4.0.tgz"},
+	})
+	if fixed.Status != 422 || !contains(string(fixed.Body), "target_path_fixed") || r.versions(rLocal3, ui.Name) != 0 {
+		t.Errorf("another target path: %d %s", fixed.Status, fixed.Body)
+	}
+
+	// npm-local3 is a sandbox: the virtual repositories that contain it have no remote member, so its first publish shadows nothing.
+	if err := r.stub.Publish("acme-internal", "99.0.0", nil); err != nil {
+		t.Fatal(err)
+	}
+	internal := pkg{Name: "acme-internal", Version: "1.0.0"}
+	r.publishTo(rep, rLocal3, r.tokA, internal)
+	for _, dry := range []bool{true, false} {
+		if _, refused := r.copyVersion(rep, r.tokA, rLocal3, internal.Name, internal.Version, rClaims, dry); len(errorCodes(refused)) != 1 || errorCodes(refused)[0] != "shadows_remote_package" {
+			t.Errorf("a deploy holder's copy (dry run %v): %+v", dry, refused)
+		}
+	}
+	if n := r.versions(rClaims, internal.Name); n != 0 {
+		t.Errorf("%d versions stored by a refused copy", n)
+	}
+	if _, managed := r.copyVersion(rep, r.tokL, rLocal3, internal.Name, internal.Version, rClaims, false); managed.Files != 1 || len(errorCodes(managed)) != 0 {
+		t.Fatalf("a manage holder's copy: %+v", managed)
+	}
+	if n := r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'repository.remote_package_shadowed' AND repository = $1 AND path = $2`, "it/"+rClaims, internal.Name); n != 1 {
+		t.Errorf("%d repository.remote_package_shadowed events", n)
+	}
+	if n := r.versions(rClaims, internal.Name); n != 1 {
+		t.Errorf("%d versions after the manage holder's copy", n)
+	}
+}
