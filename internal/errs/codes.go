@@ -1079,6 +1079,19 @@ const (
 	CodeHelmProvenanceExists = "helm_provenance_exists"
 )
 
+// Codes of the Go format (formats/go.md R-GO-003 to R-GO-007, Q-GO-2). The publish answers each as one line of text,
+// "<code>: <detail>" (Q-GO-8), which curl and the go command print.
+const (
+	// CodeInvalidModule: invalid_module (Invalid), a module path, a version, a module zip or a go.mod the go command's rules refuse
+	// (R-GO-003 to R-GO-005).
+	CodeInvalidModule = "invalid_module"
+	// CodeGoVersionExists: go_version_exists (Conflict), a module version published, in the trash, or deleted with other files
+	// (R-GO-007).
+	CodeGoVersionExists = "go_version_exists"
+	// CodeGoPathConfused: go_path_confused (Conflict), a module path that differs from a held module's only by case (Q-GO-2).
+	CodeGoPathConfused = "go_path_confused"
+)
+
 // CodeInfo documents one code for the problem catalog.
 type CodeInfo struct {
 	Code   string
@@ -1582,6 +1595,9 @@ var registry = []CodeInfo{
 	{CodeHelmNameConfused, Conflict, "Chart name differs only by case", "The repository holds a chart whose name differs from the upload's only by case. A chart's name is its identity, case and all, and two names a person reads as one are refused: publish under the held chart's name."},
 	{CodeInvalidProvenance, Invalid, "Invalid provenance file", "The provenance file is not one Helm verifies: not an OpenPGP cleartext-signed message within 64 KiB, no chart name and version in its signed text, or a files entry that does not name the stored archive's SHA-256. Nothing was stored."},
 	{CodeHelmProvenanceExists, Conflict, "Helm provenance file exists", "The chart version holds its provenance file already. A provenance file is published once per version: publish a new version to sign it again."},
+	{CodeInvalidModule, Invalid, "Invalid module", "The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside <module>@<version>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored."},
+	{CodeGoVersionExists, Conflict, "Go module version exists", "The module version is published with other files, is in the trash, or was published with other files and deleted. A published version is never replaced, since every go.sum that uses it pins its h1: hashes: publish a new version."},
+	{CodeGoPathConfused, Conflict, "Module path differs only by case", "The repository holds a module whose path differs from the publish's only by case. A module path is its identity, case and all, and two paths a person reads as one are refused: publish under the held module's path."},
 }
 
 // Codes returns a copy of the registry in declaration order.

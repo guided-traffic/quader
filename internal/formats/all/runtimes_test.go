@@ -32,6 +32,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"ollama": nil,
 		"pypi":   {runtimeeol.ProductPython},     // Requires-Python of the version's first file
 		"helm":   {runtimeeol.ProductKubernetes}, // kubeVersion of the version's Chart.yaml (formats/helm.md R-HELM-022)
+		// the go line of go.mod is the oldest Go that builds the module, and every newer Go builds it (formats/go.md Q-GO-19)
+		"go": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

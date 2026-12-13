@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/clamav"
 	"github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/generic"
+	gomod "github.com/guided-traffic/quader/internal/formats/go"
 	"github.com/guided-traffic/quader/internal/formats/helm"
 	"github.com/guided-traffic/quader/internal/formats/huggingface"
 	"github.com/guided-traffic/quader/internal/formats/npm"
@@ -34,4 +35,5 @@ func init() {
 	formats.Register(ollama.New())
 	formats.Register(pypi.New())
 	formats.Register(helm.New())
+	formats.Register(gomod.New())
 }

@@ -17657,13 +17657,13 @@ export interface components {
          *     fails on any difference.
          * @enum {string}
          */
-        FormatName: "ansible" | "clamav" | "deb" | "generic" | "helm" | "huggingface" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        FormatName: "ansible" | "clamav" | "deb" | "generic" | "go" | "helm" | "huggingface" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
         /**
          * @description The formats whose classes contain `local`, without a system-only format (`systemOnly`, R-CLAMAV-001), of which no repository
          *     is created. The create form offers these for a local repository.
          * @enum {string}
          */
-        LocalFormatName: "ansible" | "deb" | "generic" | "helm" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
+        LocalFormatName: "ansible" | "deb" | "generic" | "go" | "helm" | "npm" | "nuget" | "oci" | "ollama" | "pypi" | "terraform";
         /**
          * @description The formats whose classes contain `remote`. The create form offers these for a remote repository.
          * @enum {string}
@@ -37751,6 +37751,7 @@ export interface operations {
                      *         "ansible.",
                      *         "clamav.",
                      *         "deb.",
+                     *         "go.",
                      *         "helm.",
                      *         "huggingface.",
                      *         "npm.",

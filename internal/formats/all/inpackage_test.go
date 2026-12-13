@@ -67,6 +67,11 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 			inside: []string{"charts/nginx/nginx-1.0.0.tgz", "charts/nginx/nginx-1.0.0.tgz.prov"},
 			taken:  []string{"charts/nginx/**", "charts/**", "index.yaml", "**"},
 		},
+		// A version's .zip, .mod and .info lie below <emodule>/@v/; its document is the list <emodule>/@v/list (formats/go.md R-GO-002).
+		"go": {
+			inside: []string{"git.example.com/acme/lib/@v/v1.0.0.zip", "git.example.com/acme/lib/@v/*.zip", "github.com/!azure/sdk/@v/v1.0.0.mod"},
+			taken:  []string{"git.example.com/acme/lib/@v/list", "git.example.com/acme/lib/**", "git.example.com/**", "**"},
+		},
 	}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
@@ -101,7 +106,7 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 // (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
 // definitions; every other format with package names has a document per package and takes path patterns as before.
 func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
-	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true}
+	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false, "huggingface": false, "ollama": false, "pypi": false, "helm": true, "go": false}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
 		want, ok := without[string(e.ID)]

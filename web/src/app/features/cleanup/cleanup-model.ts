@@ -50,6 +50,9 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   pypi: { versioned: true, lines: false, prereleases: true },
   // SemVer 2 has pre-releases; the release line is the server's once the format declares it (formats/helm.md R-HELM-004).
   helm: { versioned: true, lines: false, prereleases: true },
+  // Semantic versions have pre-releases, and a pseudo-version is one; the release line is the server's once the format declares it
+  // (formats/go.md R-GO-020).
+  go: { versioned: true, lines: false, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

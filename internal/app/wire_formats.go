@@ -20,6 +20,7 @@ import (
 	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
 	clamavdata "github.com/guided-traffic/quader/internal/formatdata/clamav"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	gomoddata "github.com/guided-traffic/quader/internal/formatdata/go"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
 	hfdata "github.com/guided-traffic/quader/internal/formatdata/huggingface"
 	"github.com/guided-traffic/quader/internal/formatdata/npm"
@@ -34,6 +35,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	clamavformat "github.com/guided-traffic/quader/internal/formats/clamav"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
+	gomodformat "github.com/guided-traffic/quader/internal/formats/go"
 	helmformat "github.com/guided-traffic/quader/internal/formats/helm"
 	hfformat "github.com/guided-traffic/quader/internal/formats/huggingface"
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
@@ -248,6 +250,9 @@ var _ pypiformat.Store = (*pypidata.Store)(nil)
 // The same for the Helm data port.
 var _ helmformat.Store = (*helmdata.Store)(nil)
 
+// The same for the Go data port.
+var _ gomodformat.Store = (*gomoddata.Store)(nil)
+
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, debCfg config.Deb, ociCfg config.OCI, sig signaturePorts, log *slog.Logger, caches *cache.Registry, changes *cluster.Changes) (map[formats.ID]any, error) {
@@ -394,9 +399,18 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: helm data port: %w", err)
 	}
+	// A publish is recorded as package.published in its transaction (formats/go.md R-GO-006).
+	gomod, err := gomoddata.New(gomoddata.Options{
+		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+	})
+	if err != nil {
+		return nil, fmt.Errorf("formats: go data port: %w", err)
+	}
 	return map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
 		terraformformat.ID: terraform, hfformat.ID: hf, ollamaformat.ID: ollama, pypiformat.ID: pypi, helmformat.ID: helm,
+		gomodformat.ID: gomod,
 	}, nil
 }
 

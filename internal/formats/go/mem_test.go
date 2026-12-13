@@ -1,0 +1,177 @@
+package gomod
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/go/rows"
+)
+
+// twin is the in-memory twin of the data port: the rows of gomod_versions by module and version, and the published events.
+type twin struct {
+	mu        sync.Mutex
+	versions  map[[2]string]rows.Version
+	order     [][2]string
+	published []rows.Published
+}
+
+var _ Store = (*twin)(nil)
+
+func newTwin() *twin { return &twin{versions: map[[2]string]rows.Version{}} }
+
+func (t *twin) Version(_ context.Context, _ formats.Tx, _ int64, module, version string) (rows.Version, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	v, ok := t.versions[[2]string{module, version}]
+	return v, ok, nil
+}
+
+func (t *twin) LockFolded(context.Context, formats.Tx, int64, string) error { return nil }
+
+func (t *twin) Confused(_ context.Context, _ formats.Tx, _ int64, module, folded string) (string, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, k := range t.order {
+		v := t.versions[k]
+		if v.Folded == folded && v.Module != module && v.State == rows.StateLive {
+			return v.Module, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := [2]string{v.Module, v.Version}
+	v.State, v.PublishedAt = rows.StateLive, time.Date(2026, 12, 1, 0, 0, len(t.order), 0, time.UTC)
+	t.versions[k] = v
+	t.order = append(t.order, k)
+	return nil
+}
+
+func (t *twin) StoredVersions(_ context.Context, _ int64, module string, limit int) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for i := len(t.order) - 1; i >= 0 && len(out) < limit; i-- {
+		k := t.order[i]
+		if k[0] == module && t.versions[k].State == rows.StateLive && !slices.Contains(out, k[1]) {
+			out = append(out, k[1])
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.published = append(t.published, p)
+	return nil
+}
+
+// proceedResolver lets every first version through the shadowing check.
+type proceedResolver struct{ formattest.Resolver }
+
+func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	return formats.ShadowOutcome{Proceed: true}, nil
+}
+
+// hostOptions is a fresh host over the twin and a resolver that lets every publish through.
+func hostOptions() formattest.HostOptions {
+	return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+}
+
+func twinOf(h *formattest.Host) *twin { return h.FormatData(ID).(*twin) }
+
+// zipEntry is one entry of a zip a test builds: a folder when its name ends in a slash.
+type zipEntry struct {
+	name, body string
+	modified   time.Time
+}
+
+// zipOf builds a zip of the entries in their order, as `git archive --format=zip` writes one: a file deflated, a folder stored.
+func zipOf(entries ...zipEntry) []byte {
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for _, e := range entries {
+		h := &zip.FileHeader{Name: e.name, Method: zip.Deflate, Modified: e.modified}
+		if e.modified.IsZero() {
+			h.Modified = time.Date(2026, 12, 13, 10, 15, 0, 0, time.UTC)
+		}
+		if e.name[len(e.name)-1] == '/' {
+			h.Method = zip.Store
+		}
+		w, err := zw.CreateHeader(h)
+		if err != nil {
+			panic(err)
+		}
+		_, _ = w.Write([]byte(e.body))
+	}
+	if err := zw.Close(); err != nil {
+		panic(err)
+	}
+	return b.Bytes()
+}
+
+// moduleZip is the zip of a module of a few hundred bytes: its go.mod, a README and one Go file below `<module>@<version>/`; seed makes
+// its files its own.
+func moduleZip(module, version, seed string, extra map[string]string) []byte {
+	return zipOfModule(module, version, seed, time.Time{}, extra)
+}
+
+// zipOfModule is moduleZip with every entry's time modified, the zero time for the tests' one.
+func zipOfModule(module, version, seed string, modified time.Time, extra ...map[string]string) []byte {
+	files := map[string]string{
+		"go.mod":    "module " + module + "\n\ngo 1.24\n",
+		"README.md": "# " + module + "\n\nA module of the tests.\n",
+		"lib.go":    "package lib\n\n// Seed is " + seed + ".\nconst Seed = " + fmt.Sprintf("%q", seed) + "\n",
+	}
+	for _, x := range extra {
+		for k, v := range x {
+			files[k] = v
+		}
+	}
+	names := make([]string, 0, len(files))
+	for n := range files {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	entries := make([]zipEntry, len(names))
+	for i, n := range names {
+		entries[i] = zipEntry{name: module + "@" + version + "/" + n, body: files[n], modified: modified}
+	}
+	return zipOf(entries...)
+}
+
+// put sends PUT of a zip to its route.
+func put(h *formattest.Host, module, version string, body []byte) (*formattest.Response, error) {
+	p, ok := ZipPath(module, version)
+	if !ok {
+		return nil, fmt.Errorf("no path for %s %s", module, version)
+	}
+	return h.Serve(context.Background(), http.MethodPut, p, bytes.NewReader(body), false, func(r *http.Request) {
+		r.Header.Set("Content-Type", "application/zip")
+		r.ContentLength = int64(len(body))
+	})
+}
+
+// publish is a seed step: the PUT of a module zip that must store the version.
+func publish(module, version string) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		r, err := put(h, module, version, moduleZip(module, version, version, nil))
+		if err == nil && r.Code != http.StatusCreated {
+			err = fmt.Errorf("publish %s %s: %d %s", module, version, r.Code, r.Body.String())
+		}
+		return err
+	}
+}

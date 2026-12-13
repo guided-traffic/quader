@@ -1047,6 +1047,22 @@ type FileLink struct {
 	LastUsedAt    *time.Time
 }
 
+type GomodVersion struct {
+	RepoID       int64
+	Module       string
+	ModuleFolded string
+	Version      string
+	ZipHash      string
+	ModHash      string
+	Facts        json.RawMessage
+	ReadmeName   string
+	Readme       []byte
+	ReadmeCut    bool
+	PublishedAt  pgtype.Timestamptz
+	State        string
+	RemovedAt    pgtype.Timestamptz
+}
+
 type GroupMembership struct {
 	GroupID  pgtype.UUID
 	MemberID pgtype.UUID

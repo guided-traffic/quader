@@ -166,6 +166,16 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"helm.upload.prov":  formats.Upload,
 			"helm.chart.delete": formats.Delete,
 		},
+		// A module's list, @latest and .info are rendered from its version rows at each request; a .mod and a .zip never change under
+		// their name (formats/go.md R-GO-002).
+		"go": {
+			"go.list.get":   formats.Metadata,
+			"go.latest.get": formats.Metadata,
+			"go.info.get":   formats.Metadata,
+			"go.mod.get":    formats.Download,
+			"go.zip.get":    formats.Download,
+			"go.zip.put":    formats.Upload,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

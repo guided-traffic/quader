@@ -487,6 +487,8 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   pypi: true,
   // A chart's name is the identity as written, case and all (formats/helm.md R-HELM-003).
   helm: false,
+  // A module path is the identity as written, case and all (formats/go.md R-GO-003).
+  go: false,
 };
 
 /**

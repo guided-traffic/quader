@@ -1,0 +1,146 @@
+package gomod
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/go/modzip"
+	"github.com/guided-traffic/quader/internal/formats/go/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+func newHost() *formattest.Host { return formattest.NewHost(New(), hostOptions()) }
+
+// TestR_GO_006_WhatTheGoCommandLeavesOutIsLeftOutOfThePublish: a zip with folder entries, another module's folder and a vendored package
+// is stored as the go command zips the same tree: the kept files below the prefix, no folder entry; the answer names what was left out,
+// and the version's h1: is the stored zip's (R-GO-005, R-GO-006, Q-GO-23). Milliseconds; a zip of under a kilobyte.
+func TestR_GO_006_WhatTheGoCommandLeavesOutIsLeftOutOfThePublish(t *testing.T) {
+	const mod, v = "git.example.com/acme/lib", "v1.0.0"
+	p := mod + "@" + v + "/"
+	h := newHost()
+	r, err := put(h, mod, v, zipOf(
+		zipEntry{name: p}, zipEntry{name: p + "go.mod", body: "module " + mod + "\n\ngo 1.24\n"},
+		zipEntry{name: p + "lib.go", body: "package lib\n"},
+		zipEntry{name: p + "tools/"}, zipEntry{name: p + "tools/go.mod", body: "module " + mod + "/tools\n"},
+		zipEntry{name: p + "tools/tool.go", body: "package tools\n"},
+		zipEntry{name: p + "vendor/modules.txt", body: "# example.com/dep v1.0.0\n"},
+		zipEntry{name: p + "vendor/example.com/dep/dep.go", body: "package dep\n"},
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Code != http.StatusCreated || !strings.HasPrefix(r.Body.String(), mod+" "+v+" published; left out: ") {
+		t.Fatalf("publish: %d %q", r.Code, r.Body.String())
+	}
+	for _, f := range []string{"tools", "vendor"} {
+		if !strings.Contains(r.Body.String(), f) {
+			t.Errorf("the answer %q does not name %s", r.Body.String(), f)
+		}
+	}
+	zp, _ := ZipPath(mod, v)
+	got, err := h.Serve(context.Background(), http.MethodGet, zp, nil, false)
+	if err != nil || got.Code != http.StatusOK {
+		t.Fatalf("GET the zip: %v %d", err, got.Code)
+	}
+	stored := got.Body.Bytes()
+	zr, err := zip.NewReader(bytes.NewReader(stored), int64(len(stored)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range zr.File {
+		names = append(names, f.Name)
+	}
+	if want := []string{p + "go.mod", p + "lib.go"}; !slices.Equal(names, want) {
+		t.Errorf("the stored zip holds %q, want %q", names, want)
+	}
+	m, err := modzip.Read(context.Background(), bytes.NewReader(stored), int64(len(stored)), mod, v, untrusted.DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, _, _ := twinOf(h).Version(context.Background(), nil, 0, mod, v)
+	if row.ZipHash != m.ZipHash || row.ModHash != m.ModHash {
+		t.Errorf("the version's hashes %s %s are not the stored zip's %s %s", row.ZipHash, row.ModHash, m.ZipHash, m.ModHash)
+	}
+	if pub := twinOf(h).published; len(pub) != 1 || len(pub[0].LeftOut) == 0 {
+		t.Errorf("package.published: %+v", pub)
+	}
+}
+
+// TestR_GO_007_AVersionIsTakenByItsHashesInEveryState: the rule a publish and its commit apply to a version the repository took before
+// (R-GO-007): a live version with the same h1: hashes is a repeat, with other files 409; a trashed version 409; a tombstone takes the
+// same files again, also in a zip of other timestamps, and refuses other files naming the removal. The rows are the twin's, written in
+// the states the removal of R-GO-009 will write. Milliseconds; zips of a few hundred bytes.
+func TestR_GO_007_AVersionIsTakenByItsHashesInEveryState(t *testing.T) {
+	const mod, v = "git.example.com/acme/lib", "v1.0.0"
+	read := func(data []byte) *incoming {
+		m, err := modzip.Read(context.Background(), bytes.NewReader(data), int64(len(data)), mod, v, untrusted.DefaultLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &incoming{m: m}
+	}
+	held := read(moduleZip(mod, v, "held", nil))
+	later := time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)
+	same := read(zipOfModule(mod, v, "held", later))
+	other := read(moduleZip(mod, v, "other", nil))
+	for _, c := range []struct {
+		state  string
+		in     *incoming
+		repeat bool
+		word   string // a word of the 409's line; "" for none
+	}{
+		{rows.StateLive, same, true, ""},
+		{rows.StateLive, other, false, "never replaced"},
+		{rows.StateTrashed, same, false, "trash"},
+		{rows.StateDeleted, same, false, ""},
+		{rows.StateDeleted, other, false, "deleted"},
+	} {
+		st := newTwin()
+		st.versions[[2]string{mod, v}] = rows.Version{Module: mod, Folded: mod, Version: v, ZipHash: held.m.ZipHash, ModHash: held.m.ModHash, State: c.state}
+		repeat, err := admissible(context.Background(), st, nil, 1, c.in)
+		e, isErr := errs.As(err)
+		switch {
+		case c.word == "" && err != nil:
+			t.Errorf("%s, same files %t: %v", c.state, c.in == same, err)
+		case c.word != "" && (!isErr || e.Code != errs.CodeGoVersionExists || !strings.Contains(e.Detail, c.word)):
+			t.Errorf("%s, same files %t: %v, want go_version_exists naming %q", c.state, c.in == same, err, c.word)
+		case repeat != c.repeat:
+			t.Errorf("%s, same files %t: repeat %t, want %t", c.state, c.in == same, repeat, c.repeat)
+		}
+	}
+}
+
+// TestR_GO_008_LatestIsTheHighestReleaseElsePreReleaseElsePseudoVersion: @latest of a local repository (Q-GO-6). Microseconds.
+func TestR_GO_008_LatestIsTheHighestReleaseElsePreReleaseElsePseudoVersion(t *testing.T) {
+	rows := func(vs ...string) []formats.VersionRow {
+		out := make([]formats.VersionRow, len(vs))
+		for i, v := range vs {
+			out[i] = formats.VersionRow{Version: v}
+		}
+		return out
+	}
+	const pseudoLow, pseudoHigh = "v0.0.0-20261213101500-0123456789ab", "v0.0.0-20261213111500-0123456789ab"
+	for _, c := range []struct {
+		vs   []formats.VersionRow
+		want string
+	}{
+		{rows("v1.0.0", "v1.0.1-0.20261213101500-0123456789ab", "v1.1.0-rc.1"), "v1.0.0"},
+		{rows("v1.0.0-rc.1", "v1.1.0-rc.1", pseudoHigh), "v1.1.0-rc.1"},
+		{rows(pseudoLow, pseudoHigh), pseudoHigh},
+		{rows("v1.0.0", "v2.0.0+incompatible"), "v2.0.0+incompatible"},
+	} {
+		if got := latest(c.vs).Version; got != c.want {
+			t.Errorf("latest of %v = %s, want %s", c.vs, got, c.want)
+		}
+	}
+}

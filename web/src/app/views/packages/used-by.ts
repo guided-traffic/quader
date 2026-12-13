@@ -43,6 +43,7 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   ollama: null,
   pypi: 'pip',
   helm: null,
+  go: null,
 };
 
 /**

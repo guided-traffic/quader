@@ -354,7 +354,9 @@ func Formats() iface.HandshakeFormats {
 	pypi.ErrorShape = iface.ErrorShapeText
 	helm := plain("helm")
 	helm.ErrorShape = iface.ErrorShapeNPM
-	return iface.HandshakeFormats{ansible, clamav, plain("deb"), helm, hf, npm, nuget, oci, ollama, pypi, terraform}
+	gomod := plain("go")
+	gomod.ErrorShape = iface.ErrorShapeText
+	return iface.HandshakeFormats{ansible, clamav, plain("deb"), gomod, helm, hf, npm, nuget, oci, ollama, pypi, terraform}
 }
 
 // SetDelay makes every request wait before it is answered.

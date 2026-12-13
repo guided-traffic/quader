@@ -14,6 +14,7 @@ const OWN_ACCENT: Readonly<Record<FormatName, boolean>> = {
   ollama: false,
   pypi: false,
   helm: false,
+  go: false,
 };
 
 /**

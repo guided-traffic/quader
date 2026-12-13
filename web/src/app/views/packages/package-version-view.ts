@@ -171,6 +171,8 @@ const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
   pypi: true,
   // A chart's dependency names a chart of a chart repository, unless it is at an oci:// address or in a folder (formats/helm.md R-HELM-022).
   helm: true,
+  // A require line names a module, which a Go repository holds by its path (formats/go.md R-GO-020).
+  go: true,
 };
 /** The formats whose versions may be Helm charts, which show the same chart blocks (Q-UI-2030). */
 const CHART_FORMATS: ReadonlySet<string> = new Set(['oci', 'helm']);
@@ -629,6 +631,8 @@ export class PackageVersionView {
       case 'terraform':
       case 'huggingface':
       case 'ollama':
+      case 'go':
+        // A Go module's require lines are not read for the screens yet (formats/go.md R-GO-020).
         return [];
       default:
         unnamedFormat(f);
@@ -681,6 +685,7 @@ export class PackageVersionView {
       case 'huggingface':
       case 'ollama':
       case 'helm':
+      case 'go':
         return [];
       default:
         unnamedFormat(f);

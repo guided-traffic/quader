@@ -28,6 +28,8 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		"pypi": formats.FetchAnyFile,
 		// The chart archive; its provenance file and the index are none (formats/helm.md R-HELM-001).
 		"helm": formats.FetchLeadFile,
+		// The module zip; its .mod, which the module graph reads of many versions, its .info and the list are none (formats/go.md R-GO-001).
+		"go": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -76,6 +78,7 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"pypi": {"HEAD pypi.file.get"},
 		// A HEAD of a chart archive names its version; the index is no probe (formats/helm.md Q-HELM-18).
 		"helm": {"HEAD helm.chart.get"},
+		"go":   nil, // no class remote yet; the probe is GO-4's (formats/go.md R-GO-013)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -161,6 +164,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"ollama":      formats.DownloadUnitImage,   // a tag pulled with its manifest, its config and its layers (R-OLL-016)
 		"pypi":        formats.DownloadUnitVersion, // the files of one version one caller fetches (R-PYPI-014)
 		"helm":        formats.DownloadUnitVersion, // a chart archive and its .prov one caller fetches (R-HELM-001)
+		// No class remote yet; R-OPS-049's row comes with the remote (formats/go.md R-GO-001, package GO-4).
+		"go": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -198,6 +203,9 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"pypi": nil,
 		// Helm checks an archive against the index's digest, but the index is not served yet (formats/helm.md R-HELM-006).
 		"helm": nil,
+		// The go command checks a zip and a .mod against go.sum and the checksum database; which routes may hand a download to a signed
+		// link is decided with the class remote (formats/go.md R-GO-011, package GO-4).
+		"go": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

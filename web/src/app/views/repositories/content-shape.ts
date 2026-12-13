@@ -87,6 +87,8 @@ export function notScannedText(format: string | null | undefined): string {
     case 'oci':
     case 'clamav':
     case 'pypi':
+    case 'go':
+      // A Go module is matched against OSV's ecosystem Go once the format declares it (formats/go.md R-GO-020): until then the sentence below.
       break;
     default:
       unnamedFormat(f);
