@@ -142,8 +142,12 @@ func TestR_BAK_021_KillNine(t *testing.T) {
 		}
 	}
 
+	// The kills run side by side, each restoring into a destination of its own (destinationFor) under the package's cap of restores
+	// (restoreSlot). Each polls only its own database and blob prefix, and a killed restore's resume waits for no other.
 	t.Run("R-BAK-021 kill -9 during step 2, the schema steps", func(t *testing.T) {
-		dst := src.destination()
+		t.Parallel()
+		restoreSlot(t)
+		dst := src.destinationFor(t)
 		p := dst.startQuader(t, "restore-first", "restore", id, "--skip-revocation-journal")
 		p.until(t, "a few migration steps", time.Minute, func() bool {
 			n, err := dst.stack.TryNumber("SELECT count(*) FROM schema_migration")
@@ -161,7 +165,9 @@ func TestR_BAK_021_KillNine(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 kill -9 during step 3, the blob copy", func(t *testing.T) {
-		dst := src.destination("QUADER_BACKUP_COPY_CONCURRENCY=1")
+		t.Parallel()
+		restoreSlot(t)
+		dst := src.destinationFor(t, "QUADER_BACKUP_COPY_CONCURRENCY=1")
 		p := dst.startQuader(t, "restore-first", "restore", id, "--skip-revocation-journal")
 		var seen int
 		p.until(t, "part of the blobs copied", 2*time.Minute, func() bool {
@@ -180,7 +186,9 @@ func TestR_BAK_021_KillNine(t *testing.T) {
 	})
 
 	t.Run("R-BAK-021 kill -9 during step 4, the load transaction", func(t *testing.T) {
-		dst := src.destination()
+		t.Parallel()
+		restoreSlot(t)
+		dst := src.destinationFor(t)
 		p := dst.startQuader(t, "restore-first", "restore", id, "--skip-revocation-journal")
 		p.until(t, "the COPY of the load", 3*time.Minute, func() bool {
 			n, err := dst.stack.TryNumber("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state = 'active' AND query ILIKE 'COPY%audit%'")

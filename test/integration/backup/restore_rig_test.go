@@ -80,6 +80,18 @@ func (s *source) destination(env ...string) *destination {
 	return s.destinationFor(s.t, env...)
 }
 
+// restoreSlots bounds the restores of the package that run side by side (restoreSlot). A restore's load takes about 1,800 locks in
+// one transaction (the TRUNCATE and the trigger switch of every table) and the server has room for 12,800 (64 a transaction for each
+// of its 200 connections), so eight at once, CI's -parallel, could run out of it ("out of shared memory").
+var restoreSlots = make(chan struct{}, 4)
+
+// restoreSlot waits for one of restoreSlots and holds it until t and its cleanups end.
+func restoreSlot(t *testing.T) {
+	t.Helper()
+	restoreSlots <- struct{}{}
+	t.Cleanup(func() { <-restoreSlots })
+}
+
 // destinationFor is a destination of t, a subtest's: its stack is cleaned up and its failures are reported with t, so subtests that
 // run side by side (t.Parallel) each restore into one of their own. A destination has its own database, blob prefix and key file,
 // and a restore only reads the source's backup.

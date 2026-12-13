@@ -75,6 +75,23 @@ wait_for() { # wait_for <what> <seconds> <url> <log> <pid>: until the URL answer
   return 1
 }
 
+# The dev server starts first and builds beside quader's build and the Bastion's: it needs only the instance's certificates (up.sh), and
+# its proxy reaches quader per request. Started after them, its build of about a minute came on top of theirs in each leg of ui-layout.
+web_pid=
+if ! curl -skf -o /dev/null "https://localhost:$UI_WEB_PORT/ui/"; then
+  # web.sh installs the packages again when the lock file is newer than the last install. Here that comes first: serve.sh and
+  # bastion.sh, which start beside the dev server, build the documentation's and the Bastion's bundles from the same node_modules.
+  if [ ! -f web/node_modules/.package-lock.json ] || [ web/package-lock.json -nt web/node_modules/.package-lock.json ]; then
+    echo "ui-renders: web/package-lock.json is newer than web/node_modules; npm ci" >&2
+    (cd web && npm ci)
+  fi
+  echo "ui-renders: starting the dev server in $locale (log: $web_log)"
+  # web.sh execs the ng process itself, not npm around it, so that the TERM of cleanup reaches it.
+  UI_LOCALE="$([ "$locale" = en ] || echo "$locale")" deploy/ui-dev/web.sh > "$web_log" 2>&1 &
+  web_pid=$!
+  started+=("$web_pid")
+fi
+
 # A backend the run starts runs no scanner (Q-ARCH-1064): the screens' scanner replicas are rows the seed writes, and no render fetches
 # the analyser's database. UI_SCANNERS=1 starts them for a walk that needs them.
 export UI_SCANNERS="${UI_SCANNERS:-0}"
@@ -95,12 +112,8 @@ if [ "${UI_BASTION:-1}" != 0 ] && ! curl -skf -o /dev/null "https://127.0.0.1:$U
   wait_for "the Bastion" 600 "https://127.0.0.1:$UI_BASTION_OPS_PORT/readyz" "$bastion_log" "$!"
 fi
 
-if ! curl -skf -o /dev/null "https://localhost:$UI_WEB_PORT/ui/"; then
-  echo "ui-renders: starting the dev server in $locale (log: $web_log)"
-  # web.sh execs the ng process itself, not npm around it, so that the TERM of cleanup reaches it.
-  UI_LOCALE="$([ "$locale" = en ] || echo "$locale")" deploy/ui-dev/web.sh > "$web_log" 2>&1 &
-  started+=("$!")
-  wait_for "the dev server" 300 "https://localhost:$UI_WEB_PORT/ui/" "$web_log" "$!"
+if [ -n "$web_pid" ]; then
+  wait_for "the dev server" 300 "https://localhost:$UI_WEB_PORT/ui/" "$web_log" "$web_pid"
 fi
 # The dev server builds one locale: one that runs already must serve the run's (its page's lang attribute).
 served="$(curl -skf "https://localhost:$UI_WEB_PORT/ui/" | sed -n 's/.*<html lang="\([a-z-]*\)".*/\1/p' | head -n 1)"

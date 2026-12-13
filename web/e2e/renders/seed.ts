@@ -543,6 +543,22 @@ export class Api {
 }
 
 /**
+ * Runs `each` over `items`, at most `width` at a time, and fails with the first failure once every call it started has ended. The seed's
+ * uploads that nothing orders run so: one after the other, the 246 files of the generic repositories took 23 s of the seed and the 120
+ * layers of the facts' image 27 s (2026-12-13), in every leg of ui-layout before its first screen. Publishes whose order a screen shows
+ * (versions, tags) stay one after the other.
+ */
+export async function pooled<T>(items: readonly T[], width: number, each: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    while (next < items.length) await each(items[next++]!);
+  };
+  const ended = await Promise.allSettled(Array.from({ length: Math.min(width, items.length) }, lane));
+  const failed = ended.find((e) => e.status === 'rejected');
+  if (failed) throw failed.reason;
+}
+
+/**
  * Sends a request again after the `Retry-After` of a 429, up to ten times: the seed publishes some sixty versions and uploads a
  * folder of many entries in a row, more than the rate limit of one principal lets through at once (R-API-016, R-API-052).
  */
@@ -892,10 +908,10 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await publishCollections(ctx, auth);
   await publishModules(ctx, auth);
   await publishProvider(ctx, auth);
-  for (const f of [...genericFiles, ...publicDownloadFiles]) {
+  await pooled([...genericFiles, ...publicDownloadFiles], 8, async (f) => {
     const url = `/files/${f.project ?? mainProject}/${f.repo}/${f.path.split('/').map(encodeURIComponent).join('/')}`;
     const head = await patient(() => ctx.head(url, { headers: auth }));
-    if (head.status() === 200) continue;
+    if (head.status() === 200) return;
     const res = await patient(() =>
       ctx.put(url, {
         data: Buffer.from(f.content),
@@ -903,7 +919,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
       }),
     );
     await expectStatus(res, [200, 201], `upload ${f.repo}/${f.path}`);
-  }
+  });
   // Three files of one folder through the generic remote, which stores them (formats/generic.md R-GENERIC-031).
   for (const file of genericClasses.fetched) {
     const url = `/files/${mainProject}/${genericClasses.remote}/${genericClasses.folder}/${file}`;
@@ -2001,13 +2017,14 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
     });
   }
   const children: { mediaType: string; digest: string; size: number; platform: Record<string, string>; annotations?: Record<string, string> }[] = [];
-  for (const p of platforms) {
+  // The twenty layers of each platform, uploaded side by side before the manifests that name them (pooled).
+  const layersOf = platforms.map((p) => {
     const arch = [p.architecture, p.variant].filter(Boolean).join('');
-    const layers = [];
-    for (let i = 0; i < 20; i++) {
-      const layer = gzipSync(tarEntry(`opt/web-api/layer-${i}-${arch}`, Buffer.from(`${arch} ${i}\n`)));
-      layers.push({ mediaType: layerType, digest: await api.blob(layer), size: layer.length });
-    }
+    return Array.from({ length: 20 }, (_, i) => gzipSync(tarEntry(`opt/web-api/layer-${i}-${arch}`, Buffer.from(`${arch} ${i}\n`))));
+  });
+  await pooled(layersOf.flat(), 8, async (layer) => void (await api.blob(layer)));
+  for (const [n, p] of platforms.entries()) {
+    const layers = (layersOf[n] ?? []).map((layer) => ({ mediaType: layerType, digest: digestOf(layer), size: layer.length }));
     const config = json({
       ...p,
       created,

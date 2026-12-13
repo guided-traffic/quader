@@ -751,7 +751,7 @@ The slowest areas left in that run took their time where it is asserted:
 
 | Area (shard, s) | Its slowest tests | Why nothing was cut |
 |---|---|---|
-| `backup` (a, 599) | `TestR_BAK_021_Resumption` 64, `…_KillNine` 49 | Each of the nine points of the resumption and each kill is a restore of its own; a restore migrates its empty destination, which is what it tests, so no template stands in. The points run side by side since (below). |
+| `backup` (a, 599) | `TestR_BAK_021_Resumption` 64, `…_KillNine` 49 | Each of the nine points of the resumption and each kill is a restore of its own; a restore migrates its empty destination, which is what it tests, so no template stands in. The points run side by side since (below), and the kills too. |
 | `coordination` (d, 222) | `TestChangePropagation` 45, `TestJobPickup` 31, `TestReplicaLostWithDefaults` 30 | The first two are the spread of the samples whose bounds hold without the gate (the share of woken changes, the p99 of the modes without Valkey: the maximum of 30 and 40 samples); the third asserts the shipped 30 s, so it waits them out. |
 | `bastion` (c, 258) | `TestR_BAS_109_…` 25, `TestR_BAS_104_…` 25 | Most of each is the catalogue job's cadence the test reports (6.2 s for the versions, 8.6 s for the documents in that run). The job is claimed sooner since (below); its debounce stays. |
 | `ci`, `npm`, `vulnsync`, `mirror` (d, c, c, d; 176 to 234) | none above 15 s | 56 to 118 tests each, on stacks that clone the template already; the slowest of `mirror` wait out the pauses they assert (a `Retry-After`, a wait named as a date). |
@@ -804,6 +804,56 @@ Each still fails on what it holds, checked by planting it in the product: a chan
 `TestR_BAS_104` ("the published packages in the catalogue did not happen within 30s") and `TestR_BAS_109`; a failed round that
 confirms the catalogue fails `TestR_BAS_109` in the 1.5 s with the link cut ("with the link cut: confirmedAt …"); a resumed restore
 that applies its fix-ups again fails the points `step8` and `step9`.
+
+#### The restore's kills, and the layout legs' start and seed
+
+- **`backup`:** `TestR_BAK_021_KillNine` killed its three restores (in the schema steps, the blob copy and the load) one after the
+  other. They run side by side now, each into an empty database of its own (`destinationFor`), under the cap the resumption's points
+  use too (`restoreSlot` of [restore_rig_test.go](../../test/integration/backup/restore_rig_test.go), four at a time for the lock
+  table). The source and the reference restore stay before them: 15.3 s of the test.
+- **The layout legs:** renders.sh started the dev server after Quader and the Bastion; it needs only the instance's certificates, so
+  it starts first now and builds beside them. The seed uploaded the 246 files of the generic repositories and the 120 layers of the
+  facts' image one at a time; they go eight at a time now (`pooled` of [seed.ts](../../web/e2e/renders/seed.ts)), the same bytes,
+  while the versions and tags whose order a screen shows stay one after the other.
+
+Where a leg's time went in Test and Release 49115068446 (the six legs took 19 to 25 minutes):
+
+| Phase | Seconds per leg | What changed |
+|---|---|---|
+| Job setup (checkout, Node.js, Go, modules, `npm ci` 90 to 120, the browser) | about 240 | nothing |
+| `up.sh` | 35 to 49 | nothing |
+| Quader: the cold build of quader and devidp, migrate, start | 53 to 92 | nothing |
+| The Bastion | 22 to 29 | nothing |
+| The dev server | 44 to 59 | builds beside the two above |
+| The seed (Playwright's global setup) | 171 to 199 | the uploads above, eight at a time |
+| The screens, three workers | 575 to 876 | nothing |
+
+The screens' time is their walks and pictures, not the waits for them to settle: with `UI_RENDERS_DEBUG=1` locally, each settle of
+`repository-settings-signature-gate` as power took 50 to 620 ms of its 21.7 s, and the same screen took 102 s on the runner, where
+three browsers, Quader and the dev server share a small runner's six CPUs. The seed's waits that are left are the product's: the
+replica writes a link's downloads every 30 s (`seedFileLinks`, 19 to 27 s), the descriptions and the catalogue are jobs.
+
+Seconds measured locally (load 25 to 58, an empty instance each time):
+
+| What | Before | After |
+|---|---|---|
+| `TestR_BAK_021_KillNine`, wall time of three alternating runs | 58.2, 108.3, 48.2 | 28.3, 53.9, 35.1 |
+| The dev server, after the Bastion was ready | 33 | 0 (ready before it) |
+| `seedContent` of the seed | 99.9, 96.0 | 43.0, 50.3 (the second the run of the mutation below that leaves out one icon) |
+| The whole seed | 197.5, 194.5 | 127.4, 137.5 |
+
+Derived for CI, not seen on a runner: shard a (`backup`) about 15 s less, the kills' share of the 37.8 s of 49115068446 scaled by
+the share left locally. Each layout leg about 50 s less in its seed, whose uploads wait on round trips, not on CPUs, and up to its
+dev server's 44 to 59 s at the start, less what the dev server's build takes from Quader's build on the same six CPUs.
+
+Each still fails on what it holds: a restore that applies no fix-ups fails all three kills ("rev_seq = 6: the fix-ups did not run
+exactly once"); a seed that leaves out one of the 230 icons fails `files-many` (229 rows after Load more, 230 expected); a seed
+that leaves out one layer fails at the push of its platform's manifest.
+
+Not shortened, and why: `TestR_BAK_026_TargetSSE` (23 s) is the backup target's own five attempts at SeaweedFS's 500 to a
+server-side encrypted write; the area's install (`newInstall`) migrates a database of its own, as the template's rule names for
+`backup` (`MigratedDatabase` of [template.go](../../test/integration/testenv/template.go)); the slowest screens of the legs are
+their walks (`repository-npm-remote-upstream` 84 to 150 s), whose entries are not the render machinery's.
 
 ### Architecture test
 

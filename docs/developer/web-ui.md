@@ -479,7 +479,8 @@ run writes into a folder of its own beside `.out/ui-renders` (`-de`, `-firefox`,
 | The logs of what it started | `.out/ui-renders.backend.log`, `.out/ui-renders.web.log` |
 
 **What it does.** [deploy/ui-dev/renders.sh](../../deploy/ui-dev/renders.sh) runs `up.sh` (idempotent), then starts what is not
-running and stops only what it started: Quader with the sign-in provider (`serve.sh`), and the dev server. Then Playwright with
+running and stops only what it started: the dev server first, which builds while Quader with the sign-in provider (`serve.sh`) and
+the profile's Bastion (`bastion.sh`) build and start one after the other, and it waits for the dev server last. Then Playwright with
 [web/e2e/playwright.renders.config.ts](../../web/e2e/playwright.renders.config.ts):
 
 1. **The seed** ([renders/seed.ts](../../web/e2e/renders/seed.ts), [setup.ts](../../web/e2e/renders/setup.ts)), idempotent, through
