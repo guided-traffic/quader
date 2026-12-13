@@ -248,6 +248,51 @@ func traceTransfer(t *testing.T, serving, file, tag string) func() (lastGrowth t
 	}
 }
 
+// upload500 is one curl -T of R-HA-011's loops.
+type upload500 struct {
+	path       string
+	start, end time.Time
+	code       string
+	exit       int
+	err        string
+}
+
+// uploadLoops are R-HA-011's two loops of curl -T of a 500 MB file at 50 MB/s, each upload to a path of its own.
+type uploadLoops struct {
+	mu   sync.Mutex
+	ups  []upload500
+	stop atomic.Bool
+	wg   sync.WaitGroup
+}
+
+func startUploadLoops(t *testing.T, file, auth, base string) *uploadLoops {
+	t.Helper()
+	l := &uploadLoops{}
+	for w := 0; w < 2; w++ {
+		l.wg.Add(1)
+		go func(w int) {
+			defer l.wg.Done()
+			for n := 0; !l.stop.Load(); n++ {
+				p := fmt.Sprintf("e2e-ha-011/w%d-%d.bin", w, n)
+				c := startCurl(t, "-T", file, "--limit-rate", "50M", "-H", auth, "-o", "/dev/null", "-w", "%{http_code}", base+p)
+				<-c.done
+				l.mu.Lock()
+				l.ups = append(l.ups, upload500{p, c.start, c.end, strings.TrimSpace(c.out.String()), c.exit, strings.TrimSpace(c.err.String())})
+				l.mu.Unlock()
+			}
+		}(w)
+	}
+	t.Cleanup(func() { l.end() }) // a test that ends early leaves no loop behind
+	return l
+}
+
+// end starts no more uploads and returns them all once the last in flight has ended.
+func (l *uploadLoops) end() []upload500 {
+	l.stop.Store(true)
+	l.wg.Wait()
+	return l.ups
+}
+
 func TestE1_13Transfers(t *testing.T) {
 	useScatter(t)
 	adm := adminAPI(t)
@@ -256,72 +301,6 @@ func TestE1_13Transfers(t *testing.T) {
 	auth := "Authorization: Bearer " + tok
 	// A large transfer is not the management API's business: the write class does not apply to /files/ in the
 	// way a loop of small requests would hit it; the token is the one of the transfer account.
-
-	t.Run("R-HA-011 E1.13 no curl -T of 500 MB fails during kubectl rollout restart deploy/quader-packages", func(t *testing.T) {
-		file, sum := dataFile(t, "xfer-500mb.bin", 500<<20)
-		type up struct {
-			path       string
-			start, end time.Time
-			code       string
-			exit       int
-			err        string
-		}
-		var mu sync.Mutex
-		var ups []up
-		var stop atomic.Bool
-		var wg sync.WaitGroup
-		for w := 0; w < 2; w++ {
-			wg.Add(1)
-			go func(w int) {
-				defer wg.Done()
-				for n := 0; !stop.Load(); n++ {
-					p := fmt.Sprintf("e2e-ha-011/w%d-%d.bin", w, n)
-					c := startCurl(t, "-T", file, "--limit-rate", "50M", "-H", auth, "-o", "/dev/null", "-w", "%{http_code}", base+p)
-					<-c.done
-					mu.Lock()
-					ups = append(ups, up{p, c.start, c.end, strings.TrimSpace(c.out.String()), c.exit, strings.TrimSpace(c.err.String())})
-					mu.Unlock()
-				}
-			}(w)
-		}
-		time.Sleep(8 * time.Second) // uploads in flight
-		restartAt := time.Now()
-		kn(t, "rollout", "restart", "deployment/quader-packages")
-		kn(t, "rollout", "status", "deployment/quader-packages", "--timeout=10m")
-		waitServingSettled(t)
-		restartDone := time.Now()
-		stop.Store(true)
-		wg.Wait()
-
-		spanned, failed := 0, 0
-		for _, u := range ups {
-			if u.exit != 0 || (u.code != "200" && u.code != "201") {
-				failed++
-				t.Errorf("upload %s: curl exit %d, HTTP %q, %s", u.path, u.exit, u.code, u.err)
-			}
-			if u.start.Before(restartAt) && u.end.After(restartAt) || u.start.Before(restartDone) && u.end.After(restartDone) || u.start.After(restartAt) && u.end.Before(restartDone) {
-				spanned++
-			}
-		}
-		t.Logf("%d uploads of 500 MB at 50 MB/s, %d failed; the rollout took %s and %d uploads overlapped it", len(ups), failed, restartDone.Sub(restartAt).Round(time.Second), spanned)
-		if len(ups) < 4 || spanned < 2 {
-			t.Errorf("%d uploads, %d overlapping the rollout: too few to say anything", len(ups), spanned)
-		}
-		// what arrived is what was sent
-		if len(ups) > 0 {
-			last := ups[len(ups)-1]
-			out := filepath.Join(dataDir(), "ha011-check.bin")
-			c := startCurl(t, "-H", auth, "-o", out, base+last.path)
-			c.wait(t, 5*time.Minute)
-			if c.exit != 0 || fileSHA(t, out) != sum {
-				t.Errorf("the download of %s (curl exit %d) does not match the upload", last.path, c.exit)
-			}
-			_ = os.Remove(out)
-		}
-		for _, u := range ups {
-			adm.do(http.MethodDelete, filesBase+"generic-local/"+u.path, nil)
-		}
-	})
 
 	big, bigSum := dataFile(t, "xfer-400mib.bin", 400<<20)
 	upload := func(t *testing.T) {
@@ -335,11 +314,17 @@ func TestE1_13Transfers(t *testing.T) {
 	}
 	downloaded := filepath.Join(dataDir(), "download.bin")
 
-	t.Run("R-ARCH-024 E1.13 a download of a generic-local file survives a rollout restart of quader-packages and its SHA-256 matches", func(t *testing.T) {
+	// R-HA-011's uploads and R-ARCH-024's first download share one rollout restart of quader-packages, and each asserts what it
+	// asserted through a rollout of its own: the uploads are in flight 8 s before the restart and go on until the pods have settled,
+	// the download starts just before the restart.
+	t.Run("R-HA-011 R-ARCH-024 E1.13 during one kubectl rollout restart deploy/quader-packages no curl -T of 500 MB fails, and a download of a generic-local file survives it with a matching SHA-256", func(t *testing.T) {
+		file, sum := dataFile(t, "xfer-500mb.bin", 500<<20)
 		upload(t)
 		_ = os.Remove(downloaded)
 		dump := filepath.Join(dataDir(), "download-1.hdr")
 		_ = os.Remove(dump) // the headers of an earlier run would pass for this one
+		loops := startUploadLoops(t, file, auth, base)
+		time.Sleep(8 * time.Second) // uploads in flight
 		// The criterion's 20 MB/s (about 20 s) would let the restart miss the serving pod two times in three, so
 		// the transfer is slowed to outlast the rollout (about 50 s): 6 MB/s, about 70 s for 400 MiB, well inside the
 		// 110 s shutdown timeout of a drained packages pod (grace 120 s - drain delay 5 s - 5 s). At 4 MB/s (100 s) a slow
@@ -374,6 +359,39 @@ func TestE1_13Transfers(t *testing.T) {
 		lastBytes, timeline := stopTrace()
 		t.Logf("the file grew until +%s after the restart; timeline %v", lastBytes.Sub(restartAt).Round(time.Second), timeline)
 		waitServingSettled(t)
+		restartDone := time.Now()
+		ups := loops.end()
+
+		// R-HA-011: no upload failed, enough of them overlapped the rollout, and what arrived is what was sent.
+		spanned, failed := 0, 0
+		for _, u := range ups {
+			if u.exit != 0 || (u.code != "200" && u.code != "201") {
+				failed++
+				t.Errorf("upload %s: curl exit %d, HTTP %q, %s", u.path, u.exit, u.code, u.err)
+			}
+			if u.start.Before(restartAt) && u.end.After(restartAt) || u.start.Before(restartDone) && u.end.After(restartDone) || u.start.After(restartAt) && u.end.Before(restartDone) {
+				spanned++
+			}
+		}
+		t.Logf("%d uploads of 500 MB at 50 MB/s, %d failed; the rollout took %s and %d uploads overlapped it", len(ups), failed, restartDone.Sub(restartAt).Round(time.Second), spanned)
+		if len(ups) < 4 || spanned < 2 {
+			t.Errorf("%d uploads, %d overlapping the rollout: too few to say anything", len(ups), spanned)
+		}
+		if len(ups) > 0 {
+			last := ups[len(ups)-1]
+			out := filepath.Join(dataDir(), "ha011-check.bin")
+			r := startCurl(t, "-H", auth, "-o", out, base+last.path)
+			r.wait(t, 5*time.Minute)
+			if r.exit != 0 || fileSHA(t, out) != sum {
+				t.Errorf("the download of %s (curl exit %d) does not match the upload", last.path, r.exit)
+			}
+			_ = os.Remove(out)
+		}
+		for _, u := range ups {
+			adm.do(http.MethodDelete, filesBase+"generic-local/"+u.path, nil)
+		}
+
+		// R-ARCH-024: the download's serving pod was drained while it ran, and it ended whole.
 		var drainedAt time.Time
 		if d := drained.Load(); d != nil {
 			drainedAt = *d

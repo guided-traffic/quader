@@ -14,6 +14,10 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/guided-traffic/quader/internal/config"
 )
 
 // E1.11, the API part: requests that span replicas, in the scatter profile (three api and three packages replicas, every request to
@@ -289,26 +293,53 @@ func TestE1_11Scatter(t *testing.T) {
 	})
 
 	// R-AUTH-042: the suite runs with Valkey up, with Valkey stopped for its whole duration, and with FLUSHALL in
-	// the middle. The pacing keeps the browser logins below starts_per_address (30 per minute, R-AUTH-038): they
-	// all come from the host's address behind the edge.
+	// the middle. The browser logins all come from the host's address behind the edge, so they are paced a tenth below
+	// the release's starts_per_address (R-AUTH-038): 2.2 s at the default of 30 a minute; the leg access-long raises it.
+	pace := 66 * time.Second / time.Duration(startsPerAddress(t))
 	t.Run("R-AUTH-042 E1.11 browser logins, re-authentication, logout, revocation and a break-glass lockout on consecutive requests to different replicas", func(t *testing.T) {
-		r042Suite(t, adm, "Valkey up", 50, false)
+		r042Suite(t, adm, "Valkey up", 50, pace, false)
 	})
 	t.Run("R-AUTH-042 R-AUTH-023 E1.11 the same suite with Valkey stopped for its whole duration, every replica staying ready with degraded valkey", func(t *testing.T) {
 		withValkeyStopped(t, func() {
 			servingReadyDegraded(t, true)
-			r042Suite(t, adm, "Valkey stopped", 25, false)
+			r042Suite(t, adm, "Valkey stopped", 25, pace, false)
 			servingReadyDegraded(t, true)
 		})
 	})
 	t.Run("R-AUTH-042 R-AUTH-023 E1.11 the same suite with FLUSHALL in the middle: no login, session or token request fails, no revoked token revives", func(t *testing.T) {
-		r042Suite(t, adm, "FLUSHALL", 25, true)
+		r042Suite(t, adm, "FLUSHALL", 25, pace, true)
 	})
 }
 
-// r042Suite is the acceptance suite of R-AUTH-042 in one mode. logins is the number of browser logins; flush
-// runs valkey-cli FLUSHALL at the points where a lost counter or marker could hurt.
-func r042Suite(t *testing.T, adm *api, mode string, logins int, flush bool) {
+// startsPerAddress is the flow starts an address may make a minute (auth.rate_limit.starts_per_address, R-AUTH-038): the value of
+// the release's ConfigMap, or the product's default where the release does not set it.
+func startsPerAddress(t testing.TB) int {
+	t.Helper()
+	const path = "auth.rate_limit.starts_per_address"
+	var c struct {
+		Auth struct {
+			RateLimit struct {
+				StartsPerAddress int `yaml:"starts_per_address"`
+			} `yaml:"rate_limit"`
+		} `yaml:"auth"`
+	}
+	if err := yaml.Unmarshal([]byte(kn(t, "get", "configmap", "quader-config", "-o", "jsonpath={.data.quader\\.yaml}")), &c); err != nil {
+		t.Fatalf("the quader ConfigMap: %v", err)
+	}
+	if n := c.Auth.RateLimit.StartsPerAddress; n > 0 {
+		return n
+	}
+	k, ok := config.MustDescribe().ByPath(path)
+	n, err := strconv.Atoi(k.Default)
+	if !ok || err != nil || n < 1 {
+		t.Fatalf("%s has no default of the product (%q)", path, k.Default)
+	}
+	return n
+}
+
+// r042Suite is the acceptance suite of R-AUTH-042 in one mode. logins is the number of browser logins, one started every pace at
+// most; flush runs valkey-cli FLUSHALL at the points where a lost counter or marker could hurt.
+func r042Suite(t *testing.T, adm *api, mode string, logins int, pace time.Duration, flush bool) {
 	alicePw := secretValue(t, "quader-keycloak", "alice-password")
 	bobPw := secretValue(t, "quader-keycloak", "bob-password")
 	bgPw := secretValue(t, "quader-break-glass", "password")
@@ -487,11 +518,11 @@ func r042Suite(t *testing.T, adm *api, mode string, logins int, flush bool) {
 					t.Errorf("login %d (%s): whoami %d on %s = %s", i, user, k, r.Replica(), r)
 				}
 			}
-			if left := 2200*time.Millisecond - time.Since(tick); left > 0 {
+			if left := pace - time.Since(tick); left > 0 {
 				time.Sleep(left)
 			}
 		}
-		t.Logf("%d logins in %s, %d failed; start and callback on the same replica in %d, replicas seen %v", logins, time.Since(started).Round(time.Second), failed, sameReplica, sortedKeys(seen))
+		t.Logf("%d logins in %s (one every %s at most), %d failed; start and callback on the same replica in %d, replicas seen %v", logins, time.Since(started).Round(time.Second), pace, failed, sameReplica, sortedKeys(seen))
 		if len(seen) != 3 {
 			t.Errorf("the logins reached %v, want all three replicas", sortedKeys(seen))
 		}

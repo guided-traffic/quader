@@ -1704,6 +1704,10 @@ jobs:
             # Every test of the set runs in the scatter profile: the cluster comes up in it and the suite does not switch (69 s in
             # Test and Release 49110947331).
             profile: scatter
+            # E1.11 paces its 100 browser logins a tenth below the flow starts an address may make a minute, which it reads from
+            # the release: at the default of 30 that is 2.2 s a login, 220 s; at 120 the logins' own time. E1.8 asserts the
+            # default in a set of its own.
+            helm_extra: --set config.auth.rate_limit.starts_per_address=120
     env:
       # The job image builds it with an explicit VERSION=dev (the binary refuses a version that is not major.minor.patch or "dev",
       # docs/developer/e2e.md); the leg loads it from the artifact quader-image into the local Docker.
@@ -1849,6 +1853,7 @@ jobs:
         timeout-minutes: 25
         env:
           QUADER_PROFILE: ${{ matrix.profile || 'default' }}
+          QUADER_HELM_EXTRA: ${{ matrix.helm_extra || '' }}
         run: make dev-up
 
       - name: Wait for the install of the browser journeys
