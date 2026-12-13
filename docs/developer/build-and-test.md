@@ -277,7 +277,7 @@ it, each green alone; the rows from `TestR_ANS_039` on are from 2026-12-03, at a
 | The last 8 fixed pauses of the web specs, in 7 files: the policy editor's preview, the Debian index's poll, the interceptors' retries, the served build's reload, the client command menu, two states (web, unit and states) | each stood for a component's timer with a margin (the preview's 500 ms and 80 more, the index's reads every 10 ms counted after 40 and 60 ms, a retry after a `Retry-After` of 0) or guessed how long a state takes (the menu's panel, the preview's spinner, the disclosure's region); halved, removed or lengthened, no pause failed a test | each pause stepped by its constant, from both sides: `PREVIEW_DEBOUNCE_MS`, `DEB_INDEX_POLL_INTERVAL_MS` and then `LIVE_SLOW_MS`, a `Retry-After` of 2 and 3 s on the test's clock (the retry's RxJS `timer` runs on `setInterval`); a state is waited for (`drawUntil` of [testing/screen.ts](../../web/src/app/testing/screen.ts), `quiet` of the states). The other 23 sites are 0 ms yields, where a turn is what the test means. `make web-test`: 32.6 s to 32.5 s (Vitest 14.4 s to 14.3 s; medians of five runs each, alternated, at a load of 8 to 47, 2026-12-10), the same within the runs' spread |
 | `package-version.spec.ts`, the Debian files' filter (web, unit) | every timer faked and stepped by a literal 300 ms against the filter's own 250 ms, so a pause that was missing or up to 300 ms long passed | the filter waits `SEARCH_DEBOUNCE_MS`, the search fields' pause; the test steps it 1 ms short (no query) and then on time (one query); halving or doubling the pause fails it |
 | `repository-files.spec.ts`, the two upload tests (web, unit) | the checksum before an upload is the host's work (`crypto.subtle.digest`), not a timer: the act's answer on the test's clock came before it, and at a load of 14 the refusal still showed "computing checksum" | the tests wait for the state they assert (`waitUntil`); with the checksum slowed by 300 ms the old tests fail and these pass |
-| `TestValkeyClientFollowsASentinelFailover` (`smoke`), `failover` of the area `valkey` | a failover started once the Sentinel that fails over listed a replica it would promote; another Sentinel's last look still found that replica the primary it had been before the previous failover, it turned the promoted replica back 0.6 s after the promotion (`+convert-to-slave`), and the failover aborted at its timeout: "the primary is still … after 60s" (CI run 47547099617). The test had started every second failover in that state; load decides only whether that Sentinel's next look (every 10 s) falls before the new configuration reaches it | Sentinel's work is a precondition, waited for within bounds read from the Sentinels' own settings (`testenv.SentinelBoundsOf`): before a failover no Sentinel's last look found the replica a primary (`testenv.WaitFailoverReady`), and after it the old primary is a replica before the client's write is judged, since a write it still took was lost at its resync. A failover fired under the old precondition just before such a look aborts as in CI; a client without Sentinel discovery fails at "never reached the new primary". The test takes 33 s where it took 25 s: the 8 s are the wait for the stale Sentinel's next look. The area `valkey` waits for the same before each failover and pays for it with fewer failovers: a test no longer fails back (every test asks for the current primary, and TestMain returns the stack to its initial layout, `testenv.RestoreValkeyLayout`), and the two cases of `TestFlightLockFailover` share one failover. Ten failovers became six, and the area takes 129 s where it took 160 s |
+| `TestValkeyClientFollowsASentinelFailover` (`smoke`), `failover` of the area `valkey` | a failover started once the Sentinel that fails over listed a replica it would promote; another Sentinel's last look still found that replica the primary it had been before the previous failover, it turned the promoted replica back 0.6 s after the promotion (`+convert-to-slave`), and the failover aborted at its timeout: "the primary is still … after 60s" (CI run 47547099617). The test had started every second failover in that state; load decides only whether that Sentinel's next look (every 10 s) falls before the new configuration reaches it | Sentinel's work is a precondition, waited for within bounds read from the Sentinels' own settings (`testenv.SentinelBoundsOf`): before a failover no Sentinel's last look found the replica a primary (`testenv.WaitFailoverReady`), and after it the old primary is a replica before the client's write is judged, since a write it still took was lost at its resync. A failover fired under the old precondition just before such a look aborts as in CI; a client without Sentinel discovery fails at "never reached the new primary". The test takes 33 s where it took 25 s: the 8 s are the wait for the stale Sentinel's next look. The area `valkey` waits for the same before each failover and pays for it with fewer failovers: a test no longer fails back (every test asks for the current primary, and TestMain returns the stack to its initial layout, `testenv.RestoreValkeyLayout`), and the two cases of `TestFlightLockFailover` share one failover. Ten failovers became six, and the area took 129 s where it took 160 s. Since the two clients of `TestFailover` watch the same failovers there are four ([below](#the-slowest-integration-areas)) |
 
 How a repair was shown to hold: the one test run with `GOMAXPROCS=1` under `taskpolicy -c background` (the lowest CPU class of macOS)
 while the other builders' gates ran, never by starving the machine for everyone and never by a `-count` loop.
@@ -428,7 +428,7 @@ round of growing the window to the page's length. A resize now waits for frames 
 | `repository-npm-upstream-readme` as power | 54 | 75 (33.0) | 48 | 0.7, 3.6 | 16 |
 | `package-version-signatures` as plain | 48 | 63 (27.7) | 42 | 0.4, 2.4 | 17 |
 
-### The layout fixtures, the render resizes and the CI scripts' tests
+### More places where tests waited
 
 More places where tests waited or started processes rather than checked (2026-12-13, the development machine, 20 cores under
 other builders' load of 30 to 90; three alternating runs before and after each, every case and assertion kept).
@@ -586,6 +586,44 @@ access-long; a journey's file that a Go test runs and that does not exist; a sha
 the Makefile has beyond the matrix; the Makefile listing only one package. With the last row (2026-12-13, load 16 to 43): 67, 60
 and 67 CPU seconds before, 52, 48 and 53 after; a copy that shares a step's `with`, a job's `needs` or a node's children fails the
 copy's test.
+
+#### The slowest integration areas
+
+The slowest tests of the integration shards of Test and Release 49082680793 were `TestFailover` of `valkey` (77 s), `TestCollapse`
+of `proxy` (54 s) and the three scale tests of `vulnapi` (24 to 33 s). Their time went to waits and seeds, not to what they assert.
+Three alternating runs of `test/integration/run.sh -count=1 -run …` (load 12 to 51), in seconds of each test:
+
+| Test (area) | Before | After | What changed |
+|---|---|---|---|
+| `TestFailover` (`valkey`) | 68.0, 67.2, 68.3 | 24.4, 24.7, 24.4 | The two clients (one hears `+switch-master`, one whose Sentinel user may not subscribe moves by its poll) watch the same two failovers, there and back, as parallel subtests timed from the same announcement. Each failover first waits about 20 s for every Sentinel to see the one before (`testenv.WaitFailoverReady`); each client had two failovers of its own. |
+| `TestCollapse` (`proxy`) | 76.0, 90.4, 130.2 | 34.7, 42.8, 42.9 | Each of the area's 126 environments (`newEnv`) is a clone of the migrated template (`testenv.MigratedDatabase`, tens of milliseconds), not a new database migrated from scratch (about 1.9 s). |
+| `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` (`vulnapi`) | 16.7, 17.3, 22.6 | 5.5, 6.0, 5.7 | The seed writes `package_fold` as every writer of a finding does, and checks one row against `store.PackageFold`. The fill of `quader migrate` took 16 s for the 100,000 rows; `ThePackagePrefixReadsItsIndex` still runs it. |
+| `TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun` (`vulnapi`) | 16.4, 16.5, 17.9 | 6.0, 9.3, 7.2 | Without the performance gate it sends ten requests, not 100. Only `QUADER_PERF_GATE` bounds the p99, and the gate still sends 100. The page's statements are still asserted on the first, a middle and the last request. |
+| `TestR_VULN_020_TheFirstPageAtScale` (`vulnapi`) | 21.6, 37.4, 15.4 | 12.4, 12.9, 13.2 | Nothing changed: its time is the seed of 100,000 findings and the pattern grant's 50 requests at about 140 ms each, and each of the ten sorts needs its five requests, since its bound is on their median. Its spread before did not come back in the areas' runs below: 12.7 and 12.0 s before, 12.8 and 13.8 s after. |
+
+The waits left in `TestCollapse` are what its cases measure: the flight lock's TTL of 3 s, `fetch_wait_timeout` of 5 s (asserted
+between 4 and 8 s), a document that expires after a second with a refresh timeout of 2 s, a body sent in chunks over 6 s to be
+cancelled mid-body. Together they are about 23 of its 35 to 43 s.
+
+Two alternating runs of each whole area (`run.sh -count=1 ./test/integration/<area>/`, load 15 to 37), in seconds of the package:
+
+| Area | Before | After | Test and Release 49082680793 | Derived for its shard |
+|---|---|---|---|---|
+| `valkey` | 133.0, 140.4 | 87.6, 88.1 | 130.9 (shard c) | about 45 s less |
+| `proxy` | 613.7, 483.4 | 175.5, 201.2 | 352.1 (shard a) | about 230 s less, about a third of its time left |
+| `vulnapi` | 101.8, 92.7 | 76.6, 90.1 | 147.6 (shard d) | about 15 s less |
+
+All runs after passed. One run before failed in `proxy`: a request of "with Valkey unavailable" answered 503
+`database_unavailable` (context deadline exceeded) at a load of 36, while the area migrated a new database for each environment.
+The shards run their packages one after the other, so each saves what its area saves. The integration stage still ends with shard d
+(31 minutes; a, b and c took 25, 26 and 28): the shorter shards a and c show in the stage's time only once the shards are weighed again
+(`test/integration/weights.txt`). This is derived, not yet seen on a runner.
+
+Each test still fails on what it holds, checked by planting it in the product or the seed: a Sentinel poll four times as long fails
+the poll-bound client of `TestFailover` (7.0 s against 3 s), and hooks of a primary change that never run fail both clients; no
+cross-replica flight fails `TestCollapse` (two upstream GETs); a seed that folds `pkg-4711` to `PKG-4711` fails the seed's check, and
+one that writes no fold fails the package prefix (0 of 11 findings); a page that reads its pairs twice fails the first, the sixth and
+the tenth of the ten requests.
 
 ### Architecture test
 

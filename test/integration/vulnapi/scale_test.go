@@ -55,9 +55,9 @@ func TestR_VULN_020_TheFirstPageAtScale(t *testing.T) {
 
 // TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun: 100,000 findings in the shape of the performance run (90,000 npm
 // in two repositories, 10,000 NuGet, ten versions of every package, one finding per version) and a caller whose grants are the
-// package patterns of V-7b. Like the run, it takes 100 requests, the first included, and logs the first, the median and the p99; the
-// p99 is bounded at the V-7 target of R-VULN-028 only with the performance gate (QUADER_PERF_GATE). The statements of the page are
-// asserted always (F-121): the shared stack's load is not the reference environment's.
+// package patterns of V-7b. With the performance gate (QUADER_PERF_GATE) it takes 100 requests like the run, the first included, and
+// bounds their p99 at the V-7 target of R-VULN-028; without it, ten, and logs the first, the median and the slowest. The statements
+// of the page are asserted always (F-121): the shared stack's load is not the reference environment's.
 func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) {
 	e := newEnv(t)
 	grace := e.st.User("grace")
@@ -136,12 +136,19 @@ func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) 
 			break
 		}
 	}
-	// The run takes the p99 of 100 requests, the first of them included: that one meets the caller's cold caches.
+	// The run takes the p99 of 100 requests, the first of them included: that one meets the caller's cold caches. Without the gate
+	// the p99 bounds nothing, and ten requests show the page's statements on the first, a middle and the last one as a hundred do
+	// (which took 9.5 s on the development machine).
+	gate := os.Getenv("QUADER_PERF_GATE") != ""
+	n := 10
+	if gate {
+		n = 100
+	}
 	rt.Count(true)
 	defer rt.Count(false)
 	var samples []time.Duration
 	var ids []string
-	for range 100 {
+	for range n {
 		start := time.Now()
 		a := e.get(web, "/api/v1/vulnerabilities/findings?limit=50", tok)
 		samples = append(samples, time.Since(start))
@@ -153,19 +160,19 @@ func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) 
 	first := samples[0]
 	sorted := slices.Clone(samples)
 	slices.Sort(sorted)
-	t.Logf("pattern grant at the shape of the run: first request %s, median %s, p90 %s, p99 %s, slowest %s", first, sorted[50], sorted[90], sorted[98], sorted[99])
+	t.Logf("pattern grant at the shape of the run, %d requests: first %s, median %s, slowest %s", n, first, sorted[n/2], sorted[n-1])
 	// The page costs two statements in two transactions, the pair read and the page (Q-VULN-77, Q-VULN-81); a third one, or the
 	// triples instead of the pairs, is the regression that would move V-7b before any runner's load does.
 	// The authentication stage reloads the caller's token, principal and groups when its caches pass their safety TTL
 	// (auth.tokens.cache_ttl, 15 s); a run slower than that meets the reload in one of its requests (Test and Release
 	// 43007020170: request 50 at a median of 196 ms). Those loads are the stage's, not the page's, so they are left out.
 	const wantCost = "[VulnScopePackages] [VulnFindingsList]"
-	for _, i := range []int{0, 50, 99} {
+	for _, i := range []int{0, n / 2, n - 1} {
 		if got := describeCost(withoutIdentityLoads(rt.Of(ids[i]))); got != wantCost {
 			t.Errorf("request %d ran %s, want %s", i, got, wantCost)
 		}
 	}
-	if os.Getenv("QUADER_PERF_GATE") != "" && sorted[98] > 300*time.Millisecond {
+	if gate && sorted[98] > 300*time.Millisecond {
 		t.Errorf("the p99 of the first page was %s, the bound is 300ms", sorted[98])
 	}
 }

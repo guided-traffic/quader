@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/vuln/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -23,13 +24,17 @@ func TestR_VULN_028_TheSearchesOfTheDashboardAtScale(t *testing.T) {
 	e.st.Exec(`INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, kind, aliases, summary, severity, severity_source, record_sha256)
 		SELECT 'npm', 'GHSA-scale-' || g, 'GHSA-scale-' || g, now(), 'vulnerability', ARRAY['CVE-2099-' || g], 'scale advisory ' || g, 'high', 'cvss', '\x00'
 		  FROM generate_series(0, 4999) g`)
+	// package_fold is what every writer of a finding stores (store.PackageFold, Q-HA-511): a lower-case name of ASCII is its own fold.
+	// Written here, not by the fill of `quader migrate`, which took 16 s for these rows (ThePackagePrefixReadsItsIndex runs the fill).
 	e.st.Exec(`INSERT INTO vuln_finding (id, repo_id, ecosystem, package_name, version, advisory_id, kind, severity, severity_rank, cvss_score,
-			fix_available, status, advisory_modified, detected_at)
+			fix_available, status, advisory_modified, detected_at, package_fold)
 		SELECT gen_random_uuid(), r.id, 'npm', 'pkg-' || g, '1.0.' || g, 'GHSA-scale-' || (g % 5000), 'vulnerability',
 		       (ARRAY['critical','high','medium','low'])[1 + g % 4], 5 - (g % 4), (g % 100) / 10.0, true,
-		       (ARRAY['needs_triage','confirmed','blocked','dismissed'])[1 + g % 4], now(), now() - (g || ' seconds')::interval
+		       (ARRAY['needs_triage','confirmed','blocked','dismissed'])[1 + g % 4], now(), now() - (g || ' seconds')::interval, 'pkg-' || g
 		  FROM generate_series(1, 100000) g, repositories r WHERE r.key = CASE WHEN g % 2 = 0 THEN 'npm-local' ELSE 'shop-npm' END`)
-	e.st.FoldText() // package_fold, as the fill of `quader migrate` writes it for rows stored by SQL (Q-HA-511)
+	if got, want := e.st.Text(`SELECT package_fold FROM vuln_finding WHERE package_name = 'pkg-4711'`), store.PackageFold("pkg-4711"); got != want {
+		t.Fatalf("the seed folded pkg-4711 to %q, a writer of a finding to %q", got, want)
+	}
 	e.st.Exec(`ANALYZE vuln_finding`)
 	e.st.Exec(`ANALYZE vuln_advisory`)
 	list := "/api/v1/vulnerabilities/findings"
