@@ -14,6 +14,7 @@
   - option "Docker Model Runner (docker model)"
   - option "modctl"
   - option "KitOps (kit)"
+  - option "wkg"
   - option "ORAS"
 - text: Install from
 - button "About Install from"
@@ -65,8 +66,14 @@
     - button "Which credential the client sends"
   - heading "Pull an image" [level=3]:
     - button "Pull an image"
+  - heading "Build caches" [level=3]:
+    - button "Build caches"
   - heading "Push an image" [level=3]:
     - button "Push an image"
+  - heading "Promote an image" [level=3]:
+    - button "Promote an image"
+  - heading "Set a tag back" [level=3]:
+    - button "Set a tag back"
   - heading "Delete tags, images and layers" [level=3]:
     - button "Delete tags, images and layers"
   - heading "On this endpoint" [level=3]:

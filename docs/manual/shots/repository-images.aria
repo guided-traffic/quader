@@ -30,6 +30,42 @@
         - columnheader "Downloads"
         - columnheader "Actions"
     - rowgroup:
+      - 'row "Show the versions of builds/portal-api builds/portal-api 1.4.0 <time> 3 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 1.4.0: Pull"':
+        - rowheader "Show the versions of builds/portal-api builds/portal-api":
+          - button "Show the versions of builds/portal-api"
+          - link "builds/portal-api":
+            - /url: /ui/projects/web-frontend/packages/oci/builds/portal-api
+        - cell "1.4.0 <time>":
+          - text: 1.4.0
+          - time: <time>
+        - cell "3"
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
+          - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "1.4.0: Pull"':
+          - 'button "1.4.0: Pull"'
+      - row:
+        - cell
+      - 'row "Show the versions of charts/signed charts/signed 0.1.0 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 0.1.0: Pull"':
+        - rowheader "Show the versions of charts/signed charts/signed":
+          - button "Show the versions of charts/signed"
+          - link "charts/signed":
+            - /url: /ui/projects/web-frontend/packages/oci/charts/signed
+        - cell "0.1.0 <time>":
+          - text: 0.1.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image)"
+          - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "0.1.0: Pull"':
+          - 'button "0.1.0: Pull"'
+      - row:
+        - cell
       - 'row "Show the versions of charts/web-api charts/web-api 0.3.0 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 0.3.0: Pull"':
         - rowheader "Show the versions of charts/web-api charts/web-api":
           - button "Show the versions of charts/web-api"
@@ -103,6 +139,42 @@
         - cell "0"
         - 'cell "2.4.1: Pull"':
           - 'button "2.4.1: Pull"'
+      - row:
+        - cell
+      - 'row "Show the versions of history/nightly history/nightly latest <time> 1 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 latest: Pull"':
+        - rowheader "Show the versions of history/nightly history/nightly":
+          - button "Show the versions of history/nightly"
+          - link "history/nightly":
+            - /url: /ui/projects/web-frontend/packages/oci/history/nightly
+        - cell "latest <time>":
+          - text: latest
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
+          - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "latest: Pull"':
+          - 'button "latest: Pull"'
+      - row:
+        - cell
+      - 'row "Show the versions of history/web history/web 1.2 <time> 3 Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details 0 1.2: Pull"':
+        - rowheader "Show the versions of history/web history/web":
+          - button "Show the versions of history/web"
+          - link "history/web":
+            - /url: /ui/projects/web-frontend/packages/oci/history/web
+        - cell "1.2 <time>":
+          - text: "1.2"
+          - time: <time>
+        - cell "3"
+        - 'cell "Grade N/A · No vulnerability database No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · No vulnerability database"
+          - text: No vulnerability database for images is in use, so it cannot be scanned <time>. It is scanned once one is imported.
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "1.2: Pull"':
+          - 'button "1.2: Pull"'
       - row:
         - cell
       - 'row "Show the versions of models/granite-code models/granite-code Model 8b-instruct <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 8b-instruct: Pull"':
@@ -237,6 +309,44 @@
         - cell "0"
         - 'cell "1.16.6: Pull"':
           - 'button "1.16.6: Pull"'
+      - row:
+        - cell
+      - 'row "Show the versions of wasm/hello-core wasm/hello-core WebAssembly 0.1.0 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 0.1.0: Pull"':
+        - rowheader "Show the versions of wasm/hello-core wasm/hello-core WebAssembly":
+          - button "Show the versions of wasm/hello-core"
+          - link "wasm/hello-core":
+            - /url: /ui/projects/web-frontend/packages/oci/wasm/hello-core
+          - text: WebAssembly
+        - cell "0.1.0 <time>":
+          - text: 0.1.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image)"
+          - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "0.1.0: Pull"':
+          - 'button "0.1.0: Pull"'
+      - row:
+        - cell
+      - 'row "Show the versions of wasm/http-router wasm/http-router WebAssembly 0.3.2 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 0.3.2: Pull"':
+        - rowheader "Show the versions of wasm/http-router wasm/http-router WebAssembly":
+          - button "Show the versions of wasm/http-router"
+          - link "wasm/http-router":
+            - /url: /ui/projects/web-frontend/packages/oci/wasm/http-router
+          - text: WebAssembly
+        - cell "0.3.2 <time>":
+          - text: 0.3.2
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image)"
+          - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
+          - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
+        - cell "0"
+        - 'cell "0.3.2: Pull"':
+          - 'button "0.3.2: Pull"'
       - row:
         - cell
   - 'link "Professional support for Quader: guided-traffic.com (opens in a new tab)"':
