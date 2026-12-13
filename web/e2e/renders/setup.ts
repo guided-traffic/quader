@@ -35,7 +35,7 @@ import { seedDeprecations } from './deprecations';
 import { seedFacts } from './facts';
 import { seedUsedBy } from './used-by';
 import { seedRoles } from './roles';
-import { seedFileLinks, seedForeignFileLinks } from './file-links';
+import { LinkDownloads, seedFileLinks, seedForeignFileLinks } from './file-links';
 import { seedOllamaKeys } from './ollama';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
@@ -87,7 +87,7 @@ export default async function setup(): Promise<void> {
     await seedDelegations(admin);
     // After the project's member, repository, policy and CI mapping: the pipeline that provisions them marks them (R-TFP-013).
     await seedManagedMarkers(admin);
-    await publishAsPowerUser(browser);
+    const linkDownloads = await publishAsPowerUser(browser);
     // After the power user's links to the file: the administrator's and the auditor's beside them, the auditor's paused.
     await seedForeignFileLinks(admin, browser);
     await removeCachedSources(admin);
@@ -133,6 +133,8 @@ export default async function setup(): Promise<void> {
     // Last of the content, against the sizes: a project near its quota, one over it (which refuses every upload after it), one at a
     // quarter, and a repository's own (R-STOR-029, quotas.ts).
     await seedStorageQuotas(admin);
+    // The downloads through the power user's link, which a replica wrote meanwhile (file-links.ts).
+    await linkDownloads(admin);
     for (const kind of ['plain', 'power', 'admin'] as const) await openRecent(browser, kind);
   } finally {
     await browser.close();
@@ -221,8 +223,11 @@ async function plainUserToken(browser: Browser): Promise<void> {
   }
 }
 
-/** The power user's packages and files, with a personal access token of an hour that is revoked afterwards. */
-async function publishAsPowerUser(browser: Browser): Promise<void> {
+/**
+ * The power user's packages and files, with a personal access token of an hour that is revoked afterwards; returns the wait for the
+ * downloads through its link.
+ */
+async function publishAsPowerUser(browser: Browser): Promise<LinkDownloads> {
   const context = await browser.newContext({ baseURL: edge, ignoreHTTPSErrors: true, storageState: authFile('power') });
   try {
     const api = await Api.of(context.request, edge);
@@ -234,6 +239,7 @@ async function publishAsPowerUser(browser: Browser): Promise<void> {
     const token = (await created.json()) as { id: string; value?: string; token?: string };
     const value = token.value ?? token.token;
     if (!value) throw new Error('the token answer carries no value');
+    let linkDownloads: LinkDownloads;
     try {
       await seedContent(context.request, edge, value);
       await seedCachedVersions(context.request, edge, value);
@@ -241,12 +247,13 @@ async function publishAsPowerUser(browser: Browser): Promise<void> {
       await seedDeprecations(context.request, value);
       await seedFacts(context.request, edge, value);
       await seedUsedBy(context.request, edge, value);
-      await seedFileLinks(context.request, value, api);
+      linkDownloads = await seedFileLinks(context.request, value, api);
       await seedOllamaKeys(api);
     } finally {
       await expectStatus(await api.delete(`/api/v1/tokens/${token.id}`), [204, 404], 'revoke the seed token');
     }
     writeFileSync(join(outDir, '.auth', 'seeded'), `${mainProject}\n`);
+    return linkDownloads;
   } finally {
     await context.close();
   }

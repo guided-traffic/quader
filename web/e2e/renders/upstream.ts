@@ -389,6 +389,20 @@ export async function open(p: Page, query: string): Promise<void> {
   await p.goto(url.toString());
 }
 
+/**
+ * A query of the tab's address taken in place, as the browser's Back and Forward hand one to the app's router: the tab searches or looks
+ * up again and keeps the capabilities it read at its load (`capsRead` of remote-upstream.ts), so a state whose answers change only the
+ * search or the package needs no reload of the page (`open`).
+ */
+async function requery(p: Page, query: string): Promise<void> {
+  await p.evaluate((search) => {
+    const url = new URL(location.href);
+    url.search = search;
+    history.pushState(null, '', url);
+    dispatchEvent(new PopStateEvent('popstate', { state: null }));
+  }, query);
+}
+
 export const tab = 'main quader-remote-upstream';
 
 /**
@@ -433,7 +447,7 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
     await p.keyboard.press('Escape');
     await expect(p.locator('quader-download-preview-dialog')).toBeHidden();
   }
-  await open(p, '?name=axios');
+  await requery(p, '?name=axios');
   await expect(p.locator(`${tab} [data-testid="upstream-lookup"] quader-upstream-package tbody tr`).first()).toBeVisible();
   yield 'lookup';
   // Mode allExceptBlocked without a rule: the package's switch and every version's on, the cache's Download (R-CUR-024).
@@ -460,11 +474,11 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   await expect(p.locator(`${tab} quader-data-table`)).toBeVisible();
   yield 'no-hit';
   await answerNpm(p, { search: (r) => refuse(r, 429, 'catalogue_budget_exhausted', 'The upstream catalogue budget of web-frontend/npmjs is used up.', 40) });
-  await open(p, '?q=gitlab');
+  await requery(p, '?q=gitlab');
   await expect(p.locator(`${tab} [data-testid="upstream-list-state"]`)).toBeVisible();
   yield 'budget';
   await answerNpm(p, { pkg: (r) => refuse(r, 502, 'catalogue_answer_too_large', 'The document is larger than 64 MiB.') });
-  await open(p, '?name=typescript');
+  await requery(p, '?name=typescript');
   await expect(p.locator(`${tab} [data-testid="upstream-package-state"]`)).toBeVisible();
   yield 'too-large';
   await answerNpm(p, { caps: (r) => refuse(r, 503, 'upstream_assumed_offline', 'The upstream of web-frontend/npmjs is assumed to be offline.', 600) });

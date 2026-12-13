@@ -46,12 +46,16 @@ async function createLink(api: Api, who: string, extra?: Record<string, string>)
   return (await res.json()) as SeededLink;
 }
 
+/** Waits until the live link's two downloads are counted; `admin` lists every creator's links. */
+export type LinkDownloads = (admin: Api) => Promise<void>;
+
 /**
  * Seeds the file and the power user's links (`power`, its session; `token` for the file): the file uploaded, a link created, the file
  * deleted (the link ends with it), the file uploaded again, a link revoked and a live one used twice. A run that finds the three states
- * changes nothing.
+ * changes nothing. A replica writes a link's downloads every 30 seconds (R-STOR-113): the wait for the two is returned, for the setup to
+ * collect at its end, after the rest of the seed has run meanwhile.
  */
-export async function seedFileLinks(ctx: APIRequestContext, token: string, power: Api): Promise<void> {
+export async function seedFileLinks(ctx: APIRequestContext, token: string, power: Api): Promise<LinkDownloads> {
   const auth = { Authorization: `Bearer ${token}` };
   const file = `/files/${mainProject}/assets/${linkedPath.split('/').map(encodeURIComponent).join('/')}`;
   const listed = async (): Promise<readonly SeededLink[]> => (await listLinks(power)).filter((l) => l.createdByCaller);
@@ -62,7 +66,7 @@ export async function seedFileLinks(ctx: APIRequestContext, token: string, power
   const create = (): Promise<SeededLink> => createLink(power, kinds.power);
   if ((await ctx.head(file, { headers: auth })).status() !== 200) await upload();
   const states = new Set((await listed()).map((l) => l.state));
-  if (states.has('active') && states.has('revoked') && states.has('fileDeleted')) return;
+  if (states.has('active') && states.has('revoked') && states.has('fileDeleted')) return async () => {};
 
   await create();
   await expectStatus(await ctx.delete(file, { headers: auth }), [204], `delete assets/${linkedPath}`);
@@ -70,14 +74,15 @@ export async function seedFileLinks(ctx: APIRequestContext, token: string, power
   const revoked = await create();
   await expectStatus(await power.delete(`${linksOf}/${revoked.id}`), [204], 'revoke a link');
   const live = await create();
-  // Two downloads through the live link, which its row counts once a replica has written them (every 30 seconds).
   for (let i = 0; i < 2; i++) await expectStatus(await ctx.get(live.address ?? '', { headers: {} }), [200], 'a download through the link');
-  // The replica writes the counts every 30 seconds: the screens and the manual's shot show them once they are written.
-  for (let waited = 0; waited < 90; waited++) {
-    if ((await listed()).some((l) => l.state === 'active' && l.downloads === 2)) return;
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  throw new Error('the downloads through the link were not counted within 90 s');
+  // The screens and the manual's shot show the counts once they are written.
+  return async (admin) => {
+    for (let waited = 0; waited < 90; waited++) {
+      if ((await listLinks(admin)).some((l) => l.id === live.id && l.state === 'active' && l.downloads === 2)) return;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    throw new Error('the downloads through the link were not counted within 90 s');
+  };
 }
 
 /**

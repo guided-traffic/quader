@@ -839,8 +839,9 @@ Where a leg's time went in Test and Release 49115068446 (the six legs took 19 to
 
 The screens' time is their walks and pictures, not the waits for them to settle: with `UI_RENDERS_DEBUG=1` locally, each settle of
 `repository-settings-signature-gate` as power took 50 to 620 ms of its 21.7 s, and the same screen took 102 s on the runner, where
-three browsers, Quader and the dev server share a small runner's six CPUs. The seed's waits that are left are the product's: the
-replica writes a link's downloads every 30 s (`seedFileLinks`, 19 to 27 s), the descriptions and the catalogue are jobs.
+three browsers, Quader and the dev server share a small runner's six CPUs. The seed's waits that are left are the product's jobs
+(the descriptions, the catalogue); the wait for a link's downloads moved to the seed's end
+([below](#the-seeds-link-and-the-npm-remotes-queries)).
 
 Seconds measured locally (load 25 to 58, an empty instance each time):
 
@@ -852,16 +853,21 @@ Seconds measured locally (load 25 to 58, an empty instance each time):
 | The whole seed | 197.5, 194.5 | 127.4, 137.5 |
 
 Derived for CI, not seen on a runner: shard a (`backup`) about 15 s less, the kills' share of the 37.8 s of 49115068446 scaled by
-the share left locally. Each layout leg about 50 s less in its seed, whose uploads wait on round trips, not on CPUs, and up to its
-dev server's 44 to 59 s at the start, less what the dev server's build takes from Quader's build on the same six CPUs.
+the share left locally. Seen on the runners: from Quader's start to the first screen a leg took 381 to 599 s in Test and Release
+49122528434, and 243 to 452 s in 49145918810 and 49148441397. Quader's build beside the dev server took 60 to 90 s on one of the
+runners' two nodes and 149 to 236 s on the other (92 to 133 s alone before). The eight uploads at once slow no neighbour: the
+integration shards kept the pace of 49122528434 (0.6 to 1.4 times its seconds per three minutes) while the legs seeded, also in
+49151232121, where four legs seeded on one node beside shard a. That node starved from 19:26 to 19:31 UTC, two minutes after those
+seeds ended, while five of the six legs rendered on it: shard a took 4.5 times its seconds, five legs failed on timeouts, and the
+shards on the other node kept their pace. A small runner requests no CPU, so nothing keeps the scheduler from placing five legs on
+one node.
 
 Each still fails on what it holds: a restore that applies no fix-ups fails all three kills ("rev_seq = 6: the fix-ups did not run
 exactly once"); a seed that leaves out one of the 230 icons fails `files-many` (229 rows after Load more, 230 expected); a seed
 that leaves out one layer fails at the push of its platform's manifest.
 
 Not shortened, and why: `TestR_BAK_026_TargetSSE` (23 s) is the backup target's own five attempts at SeaweedFS's 500 to a
-server-side encrypted write; the slowest screens of the legs are their walks (`repository-npm-remote-upstream` 84 to 150 s), whose
-entries are not the render machinery's.
+server-side encrypted write.
 
 #### The backup's installations
 
@@ -882,6 +888,37 @@ Each still fails on what it holds: a grant step that leaves the backup login INS
 `TestR_BAK_015_TheBackupLoginWritesItsOwnAuditEventsAndNoOthers`, an export that leaves out the table `items` fails
 `TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation`, and a replay that skips a finding's block fails
 `TestR_VULN_013_ABlockSetAfterTheRestorePointIsReplayed`, each on its clone.
+
+#### The seed's link and the npm remote's queries
+
+- **The seed's link:** a replica writes a link's downloads every 30 s (R-STOR-113), and the seed waited right after the two downloads
+  for them to be counted, 0 to 30 s by the flush's phase. `seedFileLinks` of [file-links.ts](../../web/e2e/renders/file-links.ts)
+  returns that wait now, and the setup collects it at the seed's end, after the rest of the seed ran meanwhile.
+- **The npm remote's queries:** three states of `repository-npm-remote-upstream` (`lookup`, `budget`, `too-large`) reloaded the page
+  to change its query, 0.45 to 1.1 s each. `requery` of [upstream.ts](../../web/e2e/renders/upstream.ts) takes the query in place, as
+  Back and Forward hand it to the router: the tab searches or looks up again and keeps the capabilities it read at its load.
+
+Measured locally, alternating, before and after back to back:
+
+| What | Before | After |
+|---|---|---|
+| The seed's wait for the link's downloads (an empty instance, load 14 to 37) | 10.4, 23.6 | 0.34 and 0.03 at the end; 0.25 and 0.02 |
+| The whole seed, with `seedContent`'s seconds | 97.2 (40), 127.9 (47) | 99.3 (42), 149.9 (90) |
+| The acts of the three states at three widths, plain (load 8 to 16) | 7.0, 7.0 | 0.4, 0.4 |
+| The same, admin | 5.2, 9.1 | 0.6, 0.6 |
+| The same, power | 5.7, 7.7 | 0.6, 0.6 |
+| The screen as one test: plain, admin, power | 33.3, 42.3, 42.4; 35.6, 51.2, 49.9 | 30.4, 41.8, 43.0; 27.7, 36.7, 38.3 |
+
+Every picture of the screen had the same recorded fields before and after (sideways overflow, offender, regions, findings, allowed
+findings and size), 240 pictures in English and 240 in German.
+
+Derived for CI, not seen on a runner: each layout leg's seed about 15 s less, the mean of the flush's 0 to 30 s; the whole seeds
+above vary more with the load. Each of the screen's three walks about 25 to 40 s less: they took 186 to 210 s in Test and Release
+49122528434, four to five times their local time.
+
+Each still fails on what it holds: a seed whose link is used once fails at the seed's end ("the downloads through the link were not
+counted within 90 s"); a query taken in place without the event the router reads fails the walk at `lookup` (the package's rows not
+visible).
 
 ### Architecture test
 
