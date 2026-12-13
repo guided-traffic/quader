@@ -191,9 +191,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `maven-sweep` removes, hourly and only where a local turns `maven.snapshotBuildSweep` on (off by default, the window's field holding
      7 days, the owner's Q-MVN-27), a snapshot build superseded and unread for the window, never the newest or a release, holds while a
      Bastion's download reports are behind, offers a dry run and lists a version's earlier builds (Q-MVN-39, Q-MVN-40). MVN-10 (the
-     screens and the setup) and MVN-11 (the e2e set `maven`) **in work** since 2026-12-13. `mavenvirtual` was red once MVN-7's fill hook read the main JAR:
-     a version counted as stored by any hooked file; now a format names its lead files (`LeadFillInspector`, ADR-474, Q-MVN-38). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
-     end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
+     screens and the setup) and MVN-11 (the e2e set `maven`) **in work** since 2026-12-13; FU-1 (Maven's group document in one
+     query, H-3442; a remote's hidden and missing files answer alike; the Go guide's code column) **in work** since 2026-12-13.
+     `mavenvirtual` was red once MVN-7's fill hook read the main JAR: a version counted as stored by any hooked file; now a format
+     names its lead files (`LeadFillInspector`, ADR-474, Q-MVN-38). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a
+     product of the end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -230,8 +232,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    measured on the development machine, CI's gains derived (shard a about 230 s, c 45 s, d 15 s until the weights are refreshed). The
    weights were refreshed from Test and Release 49102030418 (the shards' packages 1,450 to 1,593 s there, planned now 1,546 to 1,550 s;
    UT-7's gains show after the next refresh). UT-8
-   **in work** since 2026-12-13: the template clone for every area that migrates per test, the next slowest areas, the `e2e (bastion)`
-   leg (33 min), and `settle`, which misses a call answered between two looks. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   landed on 2026-12-13: the areas `authz`, `audit`, `bastioniface`, `bastionreg`, `login`, `virtual` and the stack clone the migrated
+   template (the areas 106–263 → 26–85 s locally; CI's shards a about 135 s, b 145, c 155, d 25 less, derived), two slow tests wait only
+   for what they assert, the Bastion leg runs its two sites side by side, builds the mismatch's images during the grace period and keeps
+   its cluster (about 6.5 of 33 min, derived, not yet run on kind), and `settle` counts a call answered between two looks (2,667 pictures
+   compared). UT-9 **in work** since 2026-12-13: UT-8's open points (the Bastion leg's first run, the catalogue's rhythm in
+   `TestR_BAS_104`/`109`, `backup`'s resumption points, a load whose calls keep coming read "frames" 3 of 90 times under load) and the
+   `e2e (access-long)` leg (26 min). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
    The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
