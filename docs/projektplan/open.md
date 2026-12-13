@@ -319,8 +319,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   day: shard c's `TestR_BAS_070_…/a read cut after its first segment …` read a front record's bytes before the proxy had returned (the
   record's `Bytes` are set after `ServeHTTP`, while the Bastion answers its caller from the last byte; now `front.Finished` waits for
   the record), and `e2e (npm)`'s login during valkey's FLUSHALL lost its output because `execPTY` closed stdin on a timer while npm's
-  request was still out (now open until the client ends; the next npm leg shows it). A docs shot that counts a cleanup run
-  (`cleanup-tab`) is stale on a reused local instance ("Completed 2" against "0") and green on a fresh one, as `upstream-registries`'.
+  request was still out (now open until the client ends; the next npm leg shows it). Test and Release 49097373643 (7d106849d, v0.280.0)
+  failed the same two ways before the fixes reached `main`: shard d's `TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked`
+  ("fetched pending::1", the race OC-12 fixed) and the npm leg's login during a Sentinel failover. A docs shot that counts a cleanup run
+  (`cleanup-tab`) is stale on a reused local instance ("Completed 2" against "0") and green on a fresh one, as `upstream-registries`'. Test and Release 49102030418 (61f7ffc05) held no release: every
+  job green but `web (Angular)`, whose `earlier-images.spec.ts` (R-OCI-058) dated its rows on 2026-12-12 and read "Replaced yesterday"
+  a day later; the rows are now dated from the clock. The npm leg passed with stdin open until the client ends.
 - **The commit of a signature's content blob makes nothing due** (`content_sha256`): `SignatureBlobArrived` matches subjects and objects
   only. Older than OC-12, found by its builder on 2026-12-13; to check whether any scheme defers a check for a missing content blob, and
   no work unless one does.
