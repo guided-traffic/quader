@@ -12263,10 +12263,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-115 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+116 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 115 questions</summary>
+<summary>Q-ANS: 116 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12385,6 +12385,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-150](spec/formats/ansible.md#q-ans-150--a-documentation-string-built-in-python-warns-a-plugin-without-one-does-not) | A documentation string built in Python warns; a plugin without one does not | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 | (a) A statement at the start of a line that assigns one of the three names with `=` and no literal the scanner reads warns `docs_not_read`, with the name and the line; no assignment, no warning | — |
 | [Q-ANS-151](spec/formats/ansible.md#q-ans-151--a-remote-collections-documentation-is-fetched-with-the-version-a-client-installs-not-with-its-version-list) | A remote collection's documentation is fetched with the version a client installs, not with its version list | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 (decision queue #89, H-2156 closed) | (a), nothing is queued at a version list's fill. | — |
 | [Q-ANS-152](spec/formats/ansible.md#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote) | A fill of a collection archive queues a job that reads the collection document through the remote | Decided by the development agent under the owner's rule of 2026-12-02 on 2026-12-03 (H-2162 closed) | (a), no new setting. | — |
+| [Q-ANS-155](spec/formats/ansible.md#q-ans-155--the-reindex-after-a-restore-stays-the-repositorys-whole-reindex) | The reindex after a restore stays the repository's whole reindex | Decided by the development agent on 2026-12-14 in building M8-P2 | (a) for now; (b) or (c) close H-3505. | — |
 
 </details>
 
@@ -15471,10 +15472,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-168 questions on [spec/formats/oci.md](spec/formats/oci.md).
+169 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 168 questions</summary>
+<summary>Q-OCI: 169 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15646,15 +15647,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-336](spec/formats/oci.md#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item) | A closure item the source cannot give refuses the version item by item | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) `ClosureItem.Refusal`: the format names the item with its refusal, the platform reports it per item and the other items of the unit as "not copied" with the first refusal's code | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 | [Q-OCI-337](spec/formats/oci.md#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name) | A copied manifest's rows are the source's under the target name | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) One statement copies each row and its references under the target's repository and name; a row the target holds stays | — |
 | [Q-OCI-338](spec/formats/oci.md#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them) | The target name and tag are checked as a push checks them | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) A target name or tag a push would refuse answers the push's code (`oci_name_invalid`, `oci_tag_invalid`); an attachment tag is neither a source nor a target version (`404`, `oci_tag_invalid`): it comes with its subject at its own name | — |
+| [Q-OCI-339](spec/formats/oci.md#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) | A restore from the trash journals the manifests it brings back | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a), as Ansible's `ansible.tombstone.cleared` does for its tombstone. | — |
 
 </details>
 
 ### Q-OLL
 
-26 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
+27 questions on [spec/formats/ollama.md](spec/formats/ollama.md).
 
 <details>
-<summary>Q-OLL: 26 questions</summary>
+<summary>Q-OLL: 27 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15684,6 +15686,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OLL-45](spec/formats/ollama.md#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks) | The server resolves a bound host only for a format whose text asks | Decided by the development agent on 2026-12-12 | (a) The setup and the guide resolve the bound host on the server when a template or a section of the format names `.BoundHostPrivate`, within 2 s | [ADR-404](#adr-404--the-setup-data-says-whether-the-bound-host-resolves-to-an-address-that-is-not-public) |
 | [Q-OLL-51](spec/formats/ollama.md#q-oll-51--the-shadowing-check-asks-a-remote-for-the-pushed-tag-then-for-latest) | The shadowing check asks a remote for the pushed tag, then for `latest` | Decided by the development agent on 2026-12-12, building OL-4 | (a) The tag or digest the push names, then `latest` while that is not served | — |
 | [Q-OLL-59](spec/formats/ollama.md#q-oll-59--a-remotes-tag-is-listed-with-the-key-of-a-tag-the-format-does-not-rank) | A remote's tag is listed with the key of a tag the format does not rank | Decided by the development agent on 2026-12-12, building LF-3 | (a) A view `ollama_remote_tags` beside OCI's, its key computed from the tag as the format's `SortKey` writes it, a tag read by the walk of the unranked part on the index of the fetch time | — |
+| [Q-OLL-60](spec/formats/ollama.md#q-oll-60--a-restore-from-the-trash-journals-the-models-it-brings-back) | A restore from the trash journals the models it brings back | Decided by the development agent on 2026-12-14, building M8-P2 | (a) `ollama.manifest.restored`, journaled, per manifest the restore brings back (a list's child that comes back with its blob included); its replay lifts the mark while the row and an item with the digest are stored | — |
 
 </details>
 
@@ -16196,10 +16199,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-248 questions on [spec/signatures.md](spec/signatures.md).
+249 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 248 questions</summary>
+<summary>Q-SIG: 249 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16451,15 +16454,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-494](spec/signatures.md#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for) | A check in flight never undoes the arrival it waited for | Decided by the development agent on 2026-12-13 in building package OC-12 | (a) A count of arrivals on the row: the commit adds one on every row of the blob that is due or that it makes due; the check carries the count it read, and its deferral is written only while the count is unchanged; a lost compare leaves the row due as the arrival made it | — |
 | [Q-SIG-496](spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run) | An object recorded before it is stored is a check that could not run | Decided by the development agent on 2026-12-13 in building package OC-11 | (a) The due read tells whether the object is stored (bytes of its own, or a blob row of its item blob); the job defers a signature whose object is not, as a check that could not run, before any scheme reads; a blob row whose content is gone is read and `malformed` | — |
 | [Q-SIG-497](spec/signatures.md#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew) | A record that names an object's scheme more exactly renames it and checks it anew | Decided by the development agent on 2026-12-13 in building package OC-13 | (a) An order of exactness: a known scheme over `unknown`, `notation-cose` over `notation-jws`, never back. A record that names more renames the object in its upsert; every signature of it is `pending` without its verdict and trust rows, due at once at the record's priority, attempts anew, an arrival counted; the rows the record names take its role; a verdict of the old scheme is not written over it | — |
+| [Q-SIG-498](spec/signatures.md#q-sig-498--a-restored-signature-files-attachment-comes-back-with-it-hiding-a-trashed-carrier-stays-open) | A restored signature file's attachment comes back with it; hiding a trashed carrier stays open | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a) The restore brings the row back as it is; the readers skipping a trashed carrier is a change of its own | — |
 
 </details>
 
 ### Q-STOR
 
-330 questions on [spec/storage.md](spec/storage.md).
+333 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 330 questions</summary>
+<summary>Q-STOR: 333 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16792,6 +16796,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-763](spec/storage.md#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint) | A refused unit takes what its hooks registered for the commit with its savepoint | Decided by the development agent on 2026-12-13 | (a) Each unit marks the transaction's hooks and values at its savepoint and a refused unit discards back to the mark (`TxState.Mark`, `Discard`, which now restores the values too) | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 | [Q-STOR-764](spec/storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along) | A copy takes the signatures of its items along | Decided by the development agent on 2026-12-13 | (a) The platform copies the unit's source attachments onto the target items in the copy's transaction, with the target's path and package name; the installation's trust row of a checked signature the target's repository held no attachment of goes, and the job `signature-trust` is woken to compute it with the projects that reach it then | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 | [Q-STOR-765](spec/storage.md#q-stor-765--a-copy-is-judged-by-the-targets-gates-as-a-publish-there-is) | A copy is judged by the target's gates as a publish there is | Decided by the development agent on 2026-12-13 | (a) Each wrapper's `OnItemsCopied` runs after the format's, for every format: the vulnerability evaluation of each copied item in the target with its policy, as a publish (Q-VULN-369); the malware row of each blob it linked anew in a scannable target (Q-MAL-158); the image scan's wake-up for a copied manifest; the grade's wake-up | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
+| [Q-STOR-767](spec/storage.md#q-stor-767--a-restore-and-a-permanent-removal-take-whole-units-of-one-deletion) | A restore and a permanent removal take whole units of one deletion | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) A unit is the files of one deletion that belong to one package (the format's unit classification, as the download statistics use it), or one file of no package; what a request names is widened to its units; within a unit, the files of a version published again stay in the trash with `version_republished` and the rest is restored | — |
+| [Q-STOR-768](spec/storage.md#q-stor-768--the-trash-cans-permissions-are-decided-per-path-and-a-refused-path-refuses-the-request) | The trash can's permissions are decided per path, and a refused path refuses the request | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) A deletion is listed where the caller holds `deploy` or `manage` on the path it named; an entry on its own path; a restore or a removal decides every path of its units before anything changes and answers `403` for the first refused one; a page skips what the caller does not see and reads at most eight store pages, so a short page still carries a cursor | — |
+| [Q-STOR-769](spec/storage.md#q-stor-769--a-restore-is-admitted-as-an-upload-and-evaluated-again) | A restore is admitted as an upload and evaluated again | Decided by the development agent on 2026-12-14 (package M8-P2) | (a) The repository's include and exclude patterns and its quota admit each unit (`not_admitted`, `quota_exceeded`); the restored versions are evaluated again as a publish is; an occupant replaced with `overwrite` goes to the trash as an overwrite's replaced content (Q-STOR-746) | — |
 | [Q-STOR-770](spec/storage.md#q-stor-770--a-copied-generated-item-stays-generated-and-the-same-bytes-are-unchanged) | A copied generated item stays generated, and the same bytes are unchanged | Decided by the development agent on 2026-12-14 (package M8-3) | (a) The copied row keeps the source's `generated` mark; the same bytes count as `unchanged` before a generated target refuses | [ADR-484](#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead) |
 
 </details>

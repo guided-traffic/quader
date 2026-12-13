@@ -24,9 +24,15 @@ const actor = "5b2a0c0e-0000-4000-8000-000000000001"
 // domain registered, with the replica's change log as the notifier (a post-restore's replay beside a running installation).
 func (e *env) replay(entry any) journal.Result {
 	e.t.Helper()
-	h, ok := journal.HandlerFor(audit.EventOCIManifestDeleted)
+	return e.replayEvent(audit.EventOCIManifestDeleted, entry)
+}
+
+// replayEvent is replay for an entry of the given event.
+func (e *env) replayEvent(event string, entry any) journal.Result {
+	e.t.Helper()
+	h, ok := journal.HandlerFor(event)
 	if !ok {
-		e.t.Fatal("no replay handler for oci.manifest.deleted")
+		e.t.Fatal("no replay handler for " + event)
 	}
 	raw, err := json.Marshal(entry)
 	if err != nil {
@@ -35,7 +41,7 @@ func (e *env) replay(entry any) journal.Result {
 	h32 := testenv.RandHex(16)
 	id := h32[:8] + "-" + h32[8:12] + "-4" + h32[13:16] + "-8" + h32[17:20] + "-" + h32[20:]
 	at := time.Now().Add(-time.Minute)
-	o := journal.Object{V: journal.Version, ID: id, At: at.UTC(), Event: audit.EventOCIManifestDeleted, Entry: raw}
+	o := journal.Object{V: journal.Version, ID: id, At: at.UTC(), Event: event, Entry: raw}
 	if _, err := o.Encode(); err != nil {
 		e.t.Fatalf("object: %v", err)
 	}
@@ -261,6 +267,56 @@ func TestR_OCI_033_ADeletionReplaysAfterARestore(t *testing.T) {
 	}
 	if e.files(im.path()) != 404 || e.files("app/_tags/latest") != 404 || e.itemCount(repoLocal, im.path()) != 1 {
 		t.Error("the replayed deletion does not withhold the image")
+	}
+}
+
+// TestR_OCI_033_ARestoreFromTheTrashReplaysAfterItsDeletion: an image deleted into the trash and restored from it through the management
+// API journals both (storage.md R-STOR-023, Q-OCI-339); a backup restore from before the deletion replays the deletion, which withholds
+// the image, and then the restore, which lifts the mark for the same stored bytes, so the image is served as it was before the backup's
+// restore. Integration, area ocilocal, one image of a few hundred bytes; about a second beside the replica's start.
+func TestR_OCI_033_ARestoreFromTheTrashReplaysAfterItsDeletion(t *testing.T) {
+	e := newEnv(t)
+	body := `{"image":"restored from the trash"}`
+	im := e.manifestOf(repoLocal, "app", body, manifest, nil, "")
+	e.tag(repoLocal, "app", "latest", body)
+	if a := e.st.Do(e.r, "DELETE", "/files/"+project+"/"+repoLocal+"/"+im.path(), e.tokAdmin, nil); a.Status/100 != 2 {
+		t.Fatalf("DELETE: %d %s", a.Status, a.Body)
+	}
+	op := e.st.Text(`SELECT id::text FROM trash_operations WHERE repo_id = $1`, e.repoID(repoLocal))
+	a := e.st.Do(e.r, "POST", "/api/v1/trash-can/restorations", e.tokAdmin, map[string]any{"operationId": op})
+	var res struct{ Restored, Skipped int }
+	if a.Status != 200 || json.Unmarshal(a.Body, &res) != nil || res.Restored == 0 || res.Skipped != 0 {
+		t.Fatalf("restore: %d %s", a.Status, a.Body)
+	}
+	if e.files(im.path()) != 200 || e.files("app/_tags/latest") != 200 {
+		t.Fatal("the restore does not serve the image and its tag")
+	}
+	deleted := e.strings(`SELECT entry::text FROM revocation_outbox WHERE event = 'oci.manifest.deleted'`)
+	restored := e.strings(`SELECT entry::text FROM revocation_outbox WHERE event = 'oci.manifest.restored'`)
+	if len(deleted) != 1 || len(restored) != 1 {
+		t.Fatalf("journal entries: %d deleted, %d restored; want one each", len(deleted), len(restored))
+	}
+	// The backup from before the deletion holds the image as it is live now: the replay runs both entries in their order.
+	for _, step := range []struct {
+		event, entry string
+		served       int
+	}{{audit.EventOCIManifestDeleted, deleted[0], 404}, {audit.EventOCIManifestRestored, restored[0], 200}} {
+		var entry map[string]any
+		must(t, json.Unmarshal([]byte(step.entry), &entry))
+		if res := e.replayEvent(step.event, entry); res.Outcome != journal.Applied {
+			t.Fatalf("%s: outcome %q: %s", step.event, res.Outcome, res.Detail)
+		}
+		if got := e.files(im.path()); got != step.served {
+			t.Errorf("after the replay of %s the manifest answers %d, want %d", step.event, got, step.served)
+		}
+	}
+	if e.files("app/_tags/latest") != 200 || e.tombstones(repoLocal) != 0 {
+		t.Errorf("after the replay: the tag answers %d, %d tombstones", e.files("app/_tags/latest"), e.tombstones(repoLocal))
+	}
+	var entry map[string]any
+	must(t, json.Unmarshal([]byte(restored[0]), &entry))
+	if res := e.replayEvent(audit.EventOCIManifestRestored, entry); res.Outcome != journal.AlreadyInEffect {
+		t.Errorf("a second replay of the restore: %q", res.Outcome)
 	}
 }
 

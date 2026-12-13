@@ -446,6 +446,18 @@ func changes() []formattest.ChangeCase {
 				return h.Remove(ctx, nil, "trash", ManifestPath("app", digestText(tagged)))
 			},
 		},
+		{
+			Name: "the restore of a tagged manifest from the trash (OnItemsRestored)", Package: "app",
+			Seed: func(h *formattest.Host) error {
+				if err := seedTagged(h); err != nil {
+					return err
+				}
+				return h.Remove(context.Background(), nil, "trash", ManifestPath("app", digestText(tagged)))
+			},
+			Do: func(ctx context.Context, h *formattest.Host) error {
+				return h.Restore(ctx, nil, ManifestPath("app", digestText(tagged)))
+			},
+		},
 	}
 }
 

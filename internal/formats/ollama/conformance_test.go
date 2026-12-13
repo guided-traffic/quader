@@ -107,6 +107,27 @@ func conformance() formattest.Fixture {
 					return h.Remove(ctx, rq, "delete", TagPath(name, "latest"))
 				},
 			},
+			{
+				Name: "the restore of a tag from the trash (OnItemsRestored)", Package: name,
+				Seed: func(h *formattest.Host) error {
+					if err := seed("latest", "3b")(h); err != nil {
+						return err
+					}
+					ctx := context.Background()
+					rq, err := h.NewRequest(ctx, http.MethodGet, "v2/team/llama/manifests/latest", nil)
+					if err != nil {
+						return err
+					}
+					return h.Remove(ctx, rq, "trash", TagPath(name, "latest"))
+				},
+				Do: func(ctx context.Context, h *formattest.Host) error {
+					rq, err := h.NewRequest(ctx, http.MethodGet, "v2/team/llama/manifests/latest", nil)
+					if err != nil {
+						return err
+					}
+					return h.Restore(ctx, rq, TagPath(name, "latest"))
+				},
+			},
 		},
 		NoRevision: map[string]string{
 			routeUploadStart: uploadNoRow,

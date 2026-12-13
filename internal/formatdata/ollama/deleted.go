@@ -42,3 +42,23 @@ func (s *Store) RecordManifestDeleted(ctx context.Context, tx meta.Tx, in rows.M
 	ev.Journal = entry
 	return s.o.Recorder.RecordTx(ctx, tx, ev)
 }
+
+// RecordManifestRestored implements the port: ollama.manifest.restored with its journal entry, in the transaction of the restore
+// (storage.md R-STOR-023): a replay after a backup restore lifts the mark the deletion's entry wrote.
+func (s *Store) RecordManifestRestored(ctx context.Context, tx meta.Tx, in rows.ManifestRestored) error {
+	if s.o.Recorder == nil {
+		return nil
+	}
+	digest := "sha256:" + hex.EncodeToString(in.Digest[:])
+	details, err := json.Marshal(map[string]any{"name": in.Name, "digest": digest, "unit": in.Name})
+	if err != nil {
+		return err
+	}
+	entry, err := json.Marshal(journalEntry{Repository: in.RepoID, Name: in.Name, Digest: digest, ActorID: in.Actor})
+	if err != nil {
+		return err
+	}
+	ev := s.event(ctx, audit.EventOllamaManifestRestored, in.RepoKey, in.Name, in.Actor, details)
+	ev.Journal = entry
+	return s.o.Recorder.RecordTx(ctx, tx, ev)
+}

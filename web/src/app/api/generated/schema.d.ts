@@ -5528,6 +5528,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trash-can/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the deletions in the trash can
+         * @description The deletions the trash can holds, newest first, one row per delete call, overwrite or cleanup rule's removal (storage.md
+         *     R-STOR-023, Q-STOR-748): its path, the package and version where its files are one version's, how many files and bytes it
+         *     still holds and when it expires under the retention in force. A deletion is listed where the caller holds `deploy` or
+         *     `manage` on the path it named, decided as for a live item (R-STOR-022, Q-STOR-768). A page reads a bounded number of rows;
+         *     where the caller sees few of them, a page holds fewer rows than `limit` and still carries a `nextCursor`.
+         */
+        get: operations["listTrashOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trash-can/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the files in the trash can
+         * @description The trashed files, newest first (storage.md R-STOR-023): one deletion's (`operationId`), or one repository's at a path and
+         *     below it. An entry is listed where the caller holds `deploy` or `manage` on its path, decided as for a live item
+         *     (R-STOR-022). A page reads a bounded number of rows; where the caller sees few of them, a page holds fewer rows than `limit`
+         *     and still carries a `nextCursor`.
+         */
+        get: operations["listTrashItems"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove files from the trash can for good
+         * @description Removes entries from the trash can for good (storage.md R-STOR-023): one deletion (`operationId`), entries by `ids`, or one
+         *     repository's entries at a path and below it. What a request names is widened to whole units (Q-STOR-767): the files of one
+         *     deletion that belong to one package, or one file of no package. Every file needs `delete` or `manage` on its path; one refused
+         *     answers `403` and nothing is removed. A format's version tombstones stay, so a version number stays reserved (R-STOR-022).
+         *     The audit records `artifact.purged` per file.
+         */
+        delete: operations["deleteTrashItems"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trash-can/restorations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore files from the trash can
+         * @description Brings entries back where they were (storage.md R-STOR-023, Q-STOR-747): one deletion (`operationId`), entries by `ids`, or
+         *     one repository's entries at a path and below it (`source`). What a request names is widened to whole units (Q-STOR-767):
+         *     the files of one deletion that belong to one package, an image's tag with its manifest and layers among them, or one file of
+         *     no package. Every file needs `deploy` and `delete` on its path; one refused answers `403` and nothing changes. The include and
+         *     exclude patterns and the quota of the repository admit each unit, and a unit that gives a local repository whose format holds
+         *     claims a package name's first version again passes the shadowing check of R-REPO-048 with the caller as publisher.
+         *
+         *     Each unit is restored whole in a savepoint of its own, or skipped whole with a code in `messages` and left in the trash can:
+         *     `exists` when a live file holds a path and `overwrite` is false (with `overwrite` the occupant goes to the trash can),
+         *     `type_conflict` when a folder holds a path, `version_republished` when the version was published again meanwhile,
+         *     `not_in_trash` when it left the trash can meanwhile, `not_admitted`, `quota_exceeded`, `shadows_remote_package`,
+         *     `shadow_check_unavailable`, or a format's own code. The folders a file needs are created. The version row comes back with
+         *     its attributes, and the format lifts the version's tombstone. Above `storage.delete.max_sync_items` files the restore runs as
+         *     the job `trash-restore` (`202`), which decides every batch again. The audit records `artifact.restored` per file.
+         */
+        post: operations["restoreTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trash-can/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empty the trash can of every repository
+         * @description Queues the job `trash-purge`, which removes every entry of every repository's trash can for good, each deletion as the
+         *     expiry's purge removes one (storage.md R-STOR-023, Q-STOR-760): the system's removal, counted in the job's result and not
+         *     recorded per file. A format's version tombstones stay. The same request while the job runs answers with that job.
+         */
+        post: operations["purgeTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/endpoints": {
         parameters: {
             query?: never;
@@ -13370,6 +13480,90 @@ export interface components {
              * @description The bytes of the files linked.
              */
             bytes: number;
+            messages: components["schemas"]["CopyMessage"][];
+        };
+        TrashOperationList: {
+            items: components["schemas"]["TrashOperation"][];
+            nextCursor: string | null;
+        };
+        /** @description One deletion of the trash can (storage.md R-STOR-023, Q-STOR-748). */
+        TrashOperation: {
+            /** Format: uuid */
+            id: string;
+            /** @description The qualified name `<projectKey>/<repoKey>` of the repository the deletion was made in. */
+            repository: string;
+            /** @description The path the deletion named. */
+            path: string;
+            /**
+             * @description A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
+             * @enum {string}
+             */
+            cause: "delete" | "overwrite" | "cleanup";
+            /** @description The package where the deletion's files are one version's. */
+            package: string | null;
+            version: string | null;
+            /**
+             * Format: int64
+             * @description The files the deletion still holds in the trash can.
+             */
+            items: number;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: date-time */
+            trashedAt: string;
+            /** @description The principal that deleted, `<kind>:<name>`; `null` for none. */
+            trashedBy: string | null;
+            /**
+             * Format: date-time
+             * @description When a collection run removes the deletion for good under the retention in force.
+             */
+            expiresAt: string;
+        };
+        TrashEntryList: {
+            items: components["schemas"]["TrashEntry"][];
+            nextCursor: string | null;
+        };
+        /** @description One trashed file (storage.md R-STOR-023). */
+        TrashEntry: {
+            /** Format: int64 */
+            id: number;
+            /** @description The qualified name `<projectKey>/<repoKey>`. */
+            repository: string;
+            /** @description The path the file had and comes back to. */
+            path: string;
+            /** @enum {string} */
+            kind: "file";
+            /** Format: int64 */
+            size: number;
+            sha256: string;
+            /** Format: date-time */
+            trashedAt: string;
+            /** @description The principal that deleted, `<kind>:<name>`; `null` for none. */
+            trashedBy: string | null;
+            /** Format: uuid */
+            operationId: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @description What a restore takes; exactly one of `operationId`, `ids` and `source`. */
+        TrashRestoreInput: {
+            /** Format: uuid */
+            operationId?: string;
+            ids?: number[];
+            /** @description The entries of one repository at this path and below it. */
+            source?: components["schemas"]["ContentLocation"];
+            /**
+             * @description Restore a unit whose path a live file holds; the occupant goes to the trash can.
+             * @default false
+             */
+            overwrite: boolean;
+        };
+        /** @description What a restore did (R-STOR-023). */
+        TrashRestoreResult: {
+            /** @description The files back where they were. */
+            restored: number;
+            /** @description The files of the units skipped; they stay in the trash can. */
+            skipped: number;
             messages: components["schemas"]["CopyMessage"][];
         };
         JobReferenceEnvelope: {
@@ -39453,6 +39647,240 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listTrashOperations: {
+        parameters: {
+            query?: {
+                /** @description A qualified repository name `<projectKey>/<repoKey>`; only that repository's deletions. */
+                repository?: string;
+                /** @description Only the deletions whose path is this path or lies below it; needs `repository`. */
+                path?: string;
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of deletions. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10",
+                     *           "repository": "web/npm-local",
+                     *           "path": "@acme/widget/-/widget-1.4.0.tgz",
+                     *           "cause": "delete",
+                     *           "package": "@acme/widget",
+                     *           "version": "1.4.0",
+                     *           "items": 1,
+                     *           "bytes": 18342,
+                     *           "trashedAt": "2026-12-14T09:12:44Z",
+                     *           "trashedBy": "user:anna",
+                     *           "expiresAt": "2026-12-28T09:12:44Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TrashOperationList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listTrashItems: {
+        parameters: {
+            query?: {
+                /** @description The id of one deletion; only its files. */
+                operationId?: string;
+                /** @description A qualified repository name `<projectKey>/<repoKey>`; only that repository's files. */
+                repository?: string;
+                /** @description Only the files whose path is this path or lies below it; needs `repository`. */
+                path?: string;
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of trashed files. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 81233,
+                     *           "repository": "web/generic-local",
+                     *           "path": "installers/1.4/QuaderSetup.msi",
+                     *           "kind": "file",
+                     *           "size": 48211,
+                     *           "sha256": "9f2c1d0b6a1e7b6f0c4e2a9d8b7f6e5d4c3b2a1908f7e6d5c4b3a2918f7e6d5c",
+                     *           "trashedAt": "2026-12-14T09:12:44Z",
+                     *           "trashedBy": "user:anna",
+                     *           "operationId": "3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10",
+                     *           "expiresAt": "2026-12-28T09:12:44Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TrashEntryList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteTrashItems: {
+        parameters: {
+            query?: {
+                /** @description The id of one deletion. */
+                operationId?: string;
+                /** @description Entry ids, the parameter repeated (`ids=81233&ids=81234`); at most 10000. */
+                ids?: number[];
+                /** @description A qualified repository name `<projectKey>/<repoKey>`, with `path`. */
+                repository?: string;
+                /** @description The entries at this path and below it, with `repository`. */
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries are removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    restoreTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "operationId": "3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10",
+                 *       "overwrite": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["TrashRestoreInput"];
+            };
+        };
+        responses: {
+            /** @description What the restore did. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "restored": 1,
+                     *       "skipped": 1,
+                     *       "messages": [
+                     *         {
+                     *           "level": "error",
+                     *           "path": "installers/1.4/QuaderSetup.msi",
+                     *           "code": "exists",
+                     *           "text": "Another file holds the path and overwrite is false."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TrashRestoreResult"];
+                };
+            };
+            /** @description The restore job. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobReferenceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    purgeTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purge job. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobReferenceEnvelope"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

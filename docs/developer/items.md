@@ -41,6 +41,7 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
 | [children.go](../../internal/items/children.go) | `Children`: keyset batches, the cursor, the scan limit; visibility is a callback |
 | [delete.go](../../internal/items/delete.go) | `Delete` (at once or by the job), `RunDeleteJob`, `DeleteJobKind` / `DeleteJobSpec`, `DeleteArgs` |
 | [trash.go](../../internal/items/trash.go) | the trash can: `trashFor` (the decision), `trashOp` (one `trash_operations` row), `trashRows`, `trashReplaced` (the overwrite's entry), `PurgeExpiredTrash`, the storage settings' row (`StorageSettings`, `SetStorageSettings`, `ValidateTrash`) |
+| [restore.go](../../internal/items/restore.go) | the restore and the permanent removal (R-STOR-023): `PlanTrash` and `cutUnits` (Q-STOR-767), `Restore` (a savepoint per unit, `withoutRepublished`, `clearPath`, `untrashVersions`, the `Restorer` hook, `artifact.restored`), `PurgeTrash` (`artifact.purged`), `EmptyTrash` and `RunTrashPurgeJob`, the listings `TrashOperations` and `TrashEntries`, `LivePackages` |
 | [stats.go](../../internal/items/stats.go) | `Stats` (the in-memory download counter and its flush), `Served` |
 | [item.go](../../internal/items/item.go) | `Item`, `Root`, `ETag`, the kinds |
 

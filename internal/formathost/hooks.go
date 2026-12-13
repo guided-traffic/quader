@@ -240,6 +240,31 @@ func (h *Hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 	return f.OnItemsRemoved(ctx, tx, ev)
 }
 
+var _ items.Restorer = (*Hooks)(nil)
+
+// OnItemsRestored implements [items.Restorer]: the format's optional restore hook (formats.ItemsRestorer, storage.md R-STOR-023) with
+// the reason "restore", in the restoring transaction. A format without one keeps no state for a restored file.
+func (h *Hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.RestoredEvent) error {
+	f, ok := h.d.lookup(e.Repo.Format)
+	if !ok {
+		return nil
+	}
+	r := formats.CapabilitiesOf(f).ItemsRestorer
+	if r == nil {
+		return nil
+	}
+	w, err := h.d.writerForEvent(tx, refOf(e.Repo), e.Repo.Format)
+	if err != nil {
+		return err
+	}
+	ev := formats.ItemsEvent{Repo: refOf(e.Repo), Reason: "restore", Actor: e.Actor, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID)}
+	ev.Items = make([]formats.RemovedItem, len(e.Items))
+	for i, it := range e.Items {
+		ev.Items[i] = formats.RemovedItem{Item: itemRef(it.Item), Version: formats.VersionID(it.Version), SHA256: slices.Clone(it.Digest[:])}
+	}
+	return r.OnItemsRestored(ctx, tx, ev)
+}
+
 // LockRemoval implements [items.RemovalLocker].
 func (h *Hooks) LockRemoval(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) error {
 	if _, ok := h.d.lookup(repo.Format); !ok {

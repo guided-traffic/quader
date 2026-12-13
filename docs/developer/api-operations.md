@@ -637,6 +637,16 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}` | `deployContent` | action `deploy` on `path.projectKey`/`path.repoKey` |
 | `HEAD /api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}` | `headContent` | action `read` on `path.projectKey`/`path.repoKey` |
 
+**trash-can** (R-STOR-022, R-STOR-023)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/trash-can/operations` | `listTrashOperations` | authenticated; each deletion listed where the caller holds `deploy` or `manage` on the path it named (Q-STOR-768) |
+| `GET /api/v1/trash-can/items` | `listTrashItems` | authenticated; each entry listed where the caller holds `deploy` or `manage` on its path |
+| `DELETE /api/v1/trash-can/items` | `deleteTrashItems` | authenticated; `delete` or `manage` on every entry's path, else 403 and nothing removed |
+| `POST /api/v1/trash-can/restorations` | `restoreTrash` | authenticated; `deploy` and `delete` on every entry's path, else 403 and nothing restored |
+| `POST /api/v1/trash-can/purge` | `purgeTrash` | role `admin` |
+
 **endpoints**
 
 | Method and path | Operation | Permission |

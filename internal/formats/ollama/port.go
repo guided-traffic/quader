@@ -46,6 +46,8 @@ type Store interface {
 
 	// RecordManifestDeleted writes ollama.manifest.deleted with its journal entry in tx.
 	RecordManifestDeleted(ctx context.Context, tx formats.Tx, in rows.ManifestDeleted) error
+	// RecordManifestRestored writes ollama.manifest.restored with its journal entry in tx (storage.md R-STOR-023).
+	RecordManifestRestored(ctx context.Context, tx formats.Tx, in rows.ManifestRestored) error
 	// NameWithheld answers from the replica's memory whether the name carries a withheld mark; known is false while the replica has not
 	// read its set of such names, and for a port that keeps none.
 	NameWithheld(repoID int64, name string) (withheld, known bool)

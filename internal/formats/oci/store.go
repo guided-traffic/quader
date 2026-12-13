@@ -130,6 +130,9 @@ type Store interface {
 	// RecordManifestDeleted writes the audit event oci.manifest.deleted with the journal entry a restore's replay withholds the
 	// manifest by (R-OCI-033).
 	RecordManifestDeleted(ctx context.Context, tx formats.Tx, in rows.ManifestDeleted) error
+	// RecordManifestRestored writes the audit event oci.manifest.restored with the journal entry a restore's replay lifts the
+	// deletion's mark by (storage.md R-STOR-023, R-OCI-033).
+	RecordManifestRestored(ctx context.Context, tx formats.Tx, in rows.ManifestRestored) error
 	// RecordPublished writes the audit event package.published of a version the name was given, with the outcome of the name's auto
 	// claim and of its shadowing check, and the security event repository.remote_package_shadowed when the version shadows a remote
 	// member's name on the strength of manage (R-REPO-048).

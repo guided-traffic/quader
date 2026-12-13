@@ -31,6 +31,10 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.artifact.moved:File moved`;
     case 'artifact.properties_changed':
       return $localize`:@@audit.action.artifact.properties_changed:Properties changed`;
+    case 'artifact.purged':
+      return $localize`:@@audit.action.artifact.purged:File removed from the trash can for good`;
+    case 'artifact.restored':
+      return $localize`:@@audit.action.artifact.restored:File restored from the trash can`;
     case 'audit.exported':
       return $localize`:@@audit.action.audit.exported:Audit log exported`;
     case 'audit.read':
@@ -313,12 +317,16 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.npm.unpublish:npm version unpublished`;
     case 'oci.manifest.deleted':
       return $localize`:@@audit.action.oci.manifest.deleted:Image manifest deleted`;
+    case 'oci.manifest.restored':
+      return $localize`:@@audit.action.oci.manifest.restored:Image manifest restored from the trash can`;
     case 'oci.settings.changed':
       return $localize`:@@audit.action.oci.settings.changed:Retention of untagged images changed`;
     case 'oci.reinstate':
       return $localize`:@@audit.action.oci.reinstate:Withheld image manifest reinstated`;
     case 'ollama.manifest.deleted':
       return $localize`:@@audit.action.ollama.manifest.deleted:Ollama model manifest deleted`;
+    case 'ollama.manifest.restored':
+      return $localize`:@@audit.action.ollama.manifest.restored:Ollama model manifest restored from the trash can`;
     case 'ollama.reinstate':
       return $localize`:@@audit.action.ollama.reinstate:Withheld Ollama model manifest reinstated`;
     case 'package.deleted':

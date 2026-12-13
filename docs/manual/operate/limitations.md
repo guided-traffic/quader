@@ -26,7 +26,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Checking Debian packages and Ansible collections for vulnerabilities; npm and NuGet packages match advisories by name and version, their content is not analysed | Container images are analysed ([Container images](../security/vulnerability-sources.md#container-images)) |
 | Telling ClamAV's false alarm on Go programs from content made to pass a scan limit: both are **Not checkable** | Release it with a reason ([Malware scanning](../security/malware-scanning.md#could-not-be-checked)) |
 | Advisories for internal names: an audit through the claiming repository, or a virtual repository that holds it, reports the names its claims cover as clean | Watch `quader_npm_audit_names_withheld_total` |
-| A search over files from the top bar, a warning before a session ends, restoring from the trash can | A repository's file pages; a deleted file stays stored for the trash's retention (14 days by default) but cannot be restored yet |
+| A search over files from the top bar, a warning before a session ends, the trash can's screens | A repository's file pages; a deleted file is listed, restored and removed for good through the API (`/api/v1/trash-can/…`, [API reference](../reference/api.md#trash-can)) |
 | A search takes no `ss` for `ß`: `strasse` does not find `Straße` | Type `ß` |
 | Binding a token to an endpoint on the token screens | `quader admin token` or the API ([Endpoints](endpoints.md#bind-a-token-to-an-endpoint)) |
 | Package lists whose time does not grow with a package's versions: with 100,000 versions or image tags of one package a page took 0.2 to 0.4 s | — |

@@ -167,6 +167,11 @@ tags:
     description: Raw file transfer below `/files/<projectKey>/<repoKey>/` (PUT, GET, HEAD, DELETE), without a format protocol, and the same transfer for the UI below `/api/v1/projects/{projectKey}/repositories/{repoKey}/content/` (GET, HEAD, PUT), which the session cookie authenticates.
   # <<< M1 files
   #
+  # >>> M8-P2 trash can
+  - name: trash-can
+    description: The deletions and files of the repositories' trash can, their restore and their removal for good.
+  # <<< M8-P2 trash can
+  #
   # >>> M1 endpoints
   - name: endpoints
     description: |
@@ -15179,6 +15184,291 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
   # <<< M1 files
+  #
+  # >>> M8-P2 trash can
+  /api/v1/trash-can/operations:
+    get:
+      operationId: listTrashOperations
+      tags: [trash-can]
+      summary: List the deletions in the trash can
+      description: |
+        The deletions the trash can holds, newest first, one row per delete call, overwrite or cleanup rule's removal (storage.md
+        R-STOR-023, Q-STOR-748): its path, the package and version where its files are one version's, how many files and bytes it
+        still holds and when it expires under the retention in force. A deletion is listed where the caller holds `deploy` or
+        `manage` on the path it named, decided as for a live item (R-STOR-022, Q-STOR-768). A page reads a bounded number of rows;
+        where the caller sees few of them, a page holds fewer rows than `limit` and still carries a `nextCursor`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - name: repository
+          in: query
+          description: A qualified repository name `<projectKey>/<repoKey>`; only that repository's deletions.
+          schema:
+            type: string
+        - name: path
+          in: query
+          description: Only the deletions whose path is this path or lies below it; needs `repository`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of deletions.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashOperationList"
+              example:
+                items:
+                  - id: 3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10
+                    repository: web/npm-local
+                    path: "@acme/widget/-/widget-1.4.0.tgz"
+                    cause: delete
+                    package: "@acme/widget"
+                    version: 1.4.0
+                    items: 1
+                    bytes: 18342
+                    trashedAt: "2026-12-14T09:12:44Z"
+                    trashedBy: "user:anna"
+                    expiresAt: "2026-12-28T09:12:44Z"
+                nextCursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/trash-can/items:
+    get:
+      operationId: listTrashItems
+      tags: [trash-can]
+      summary: List the files in the trash can
+      description: |
+        The trashed files, newest first (storage.md R-STOR-023): one deletion's (`operationId`), or one repository's at a path and
+        below it. An entry is listed where the caller holds `deploy` or `manage` on its path, decided as for a live item
+        (R-STOR-022). A page reads a bounded number of rows; where the caller sees few of them, a page holds fewer rows than `limit`
+        and still carries a `nextCursor`.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - name: operationId
+          in: query
+          description: The id of one deletion; only its files.
+          schema:
+            type: string
+            format: uuid
+        - name: repository
+          in: query
+          description: A qualified repository name `<projectKey>/<repoKey>`; only that repository's files.
+          schema:
+            type: string
+        - name: path
+          in: query
+          description: Only the files whose path is this path or lies below it; needs `repository`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of trashed files.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashEntryList"
+              example:
+                items:
+                  - id: 81233
+                    repository: web/generic-local
+                    path: installers/1.4/QuaderSetup.msi
+                    kind: file
+                    size: 48211
+                    sha256: 9f2c1d0b6a1e7b6f0c4e2a9d8b7f6e5d4c3b2a1908f7e6d5c4b3a2918f7e6d5c
+                    trashedAt: "2026-12-14T09:12:44Z"
+                    trashedBy: "user:anna"
+                    operationId: 3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10
+                    expiresAt: "2026-12-28T09:12:44Z"
+                nextCursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteTrashItems
+      tags: [trash-can]
+      summary: Remove files from the trash can for good
+      description: |
+        Removes entries from the trash can for good (storage.md R-STOR-023): one deletion (`operationId`), entries by `ids`, or one
+        repository's entries at a path and below it. What a request names is widened to whole units (Q-STOR-767): the files of one
+        deletion that belong to one package, or one file of no package. Every file needs `delete` or `manage` on its path; one refused
+        answers `403` and nothing is removed. A format's version tombstones stay, so a version number stays reserved (R-STOR-022).
+        The audit records `artifact.purged` per file.
+      x-quader-permission:
+        authenticated: true
+      parameters:
+        - name: operationId
+          in: query
+          description: The id of one deletion.
+          schema:
+            type: string
+            format: uuid
+        - name: ids
+          in: query
+          description: Entry ids, the parameter repeated (`ids=81233&ids=81234`); at most 10000.
+          schema:
+            type: array
+            maxItems: 10000
+            items:
+              type: integer
+              format: int64
+          style: form
+          explode: true
+        - name: repository
+          in: query
+          description: A qualified repository name `<projectKey>/<repoKey>`, with `path`.
+          schema:
+            type: string
+        - name: path
+          in: query
+          description: The entries at this path and below it, with `repository`.
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The entries are removed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/trash-can/restorations:
+    post:
+      operationId: restoreTrash
+      tags: [trash-can]
+      summary: Restore files from the trash can
+      description: |
+        Brings entries back where they were (storage.md R-STOR-023, Q-STOR-747): one deletion (`operationId`), entries by `ids`, or
+        one repository's entries at a path and below it (`source`). What a request names is widened to whole units (Q-STOR-767):
+        the files of one deletion that belong to one package, an image's tag with its manifest and layers among them, or one file of
+        no package. Every file needs `deploy` and `delete` on its path; one refused answers `403` and nothing changes. The include and
+        exclude patterns and the quota of the repository admit each unit, and a unit that gives a local repository whose format holds
+        claims a package name's first version again passes the shadowing check of R-REPO-048 with the caller as publisher.
+
+        Each unit is restored whole in a savepoint of its own, or skipped whole with a code in `messages` and left in the trash can:
+        `exists` when a live file holds a path and `overwrite` is false (with `overwrite` the occupant goes to the trash can),
+        `type_conflict` when a folder holds a path, `version_republished` when the version was published again meanwhile,
+        `not_in_trash` when it left the trash can meanwhile, `not_admitted`, `quota_exceeded`, `shadows_remote_package`,
+        `shadow_check_unavailable`, or a format's own code. The folders a file needs are created. The version row comes back with
+        its attributes, and the format lifts the version's tombstone. Above `storage.delete.max_sync_items` files the restore runs as
+        the job `trash-restore` (`202`), which decides every batch again. The audit records `artifact.restored` per file.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrashRestoreInput"
+            example:
+              operationId: 3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10
+              overwrite: false
+      responses:
+        "200":
+          description: What the restore did.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashRestoreResult"
+              example:
+                restored: 1
+                skipped: 1
+                messages:
+                  - { level: error, path: installers/1.4/QuaderSetup.msi, code: exists, text: Another file holds the path and overwrite is false. }
+        "202":
+          description: The restore job.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobReferenceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/trash-can/purge:
+    post:
+      operationId: purgeTrash
+      tags: [trash-can]
+      summary: Empty the trash can of every repository
+      description: |
+        Queues the job `trash-purge`, which removes every entry of every repository's trash can for good, each deletion as the
+        expiry's purge removes one (storage.md R-STOR-023, Q-STOR-760): the system's removal, counted in the job's result and not
+        recorded per file. A format's version tombstones stay. The same request while the job runs answers with that job.
+      x-quader-permission:
+        role: admin
+      responses:
+        "202":
+          description: The purge job.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobReferenceEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  # <<< M8-P2 trash can
   #
   # >>> M1 endpoints
   /api/v1/endpoints:
@@ -32893,6 +33183,144 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CopyMessage"
+    # >>> M8-P2 trash can
+    TrashOperationList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrashOperation"
+        nextCursor:
+          type: [string, "null"]
+    TrashOperation:
+      type: object
+      additionalProperties: false
+      description: One deletion of the trash can (storage.md R-STOR-023, Q-STOR-748).
+      required: [id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        repository:
+          type: string
+          description: The qualified name `<projectKey>/<repoKey>` of the repository the deletion was made in.
+        path:
+          type: string
+          description: The path the deletion named.
+        cause:
+          type: string
+          enum: [delete, overwrite, cleanup]
+          description: A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
+        package:
+          type: [string, "null"]
+          description: The package where the deletion's files are one version's.
+        version:
+          type: [string, "null"]
+        items:
+          type: integer
+          format: int64
+          description: The files the deletion still holds in the trash can.
+        bytes:
+          type: integer
+          format: int64
+        trashedAt:
+          type: string
+          format: date-time
+        trashedBy:
+          type: [string, "null"]
+          description: The principal that deleted, `<kind>:<name>`; `null` for none.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When a collection run removes the deletion for good under the retention in force.
+    TrashEntryList:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrashEntry"
+        nextCursor:
+          type: [string, "null"]
+    TrashEntry:
+      type: object
+      additionalProperties: false
+      description: One trashed file (storage.md R-STOR-023).
+      required: [id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        repository:
+          type: string
+          description: The qualified name `<projectKey>/<repoKey>`.
+        path:
+          type: string
+          description: The path the file had and comes back to.
+        kind:
+          type: string
+          enum: [file]
+        size:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        trashedAt:
+          type: string
+          format: date-time
+        trashedBy:
+          type: [string, "null"]
+          description: The principal that deleted, `<kind>:<name>`; `null` for none.
+        operationId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+    TrashRestoreInput:
+      type: object
+      additionalProperties: false
+      description: What a restore takes; exactly one of `operationId`, `ids` and `source`.
+      properties:
+        operationId:
+          type: string
+          format: uuid
+        ids:
+          type: array
+          maxItems: 10000
+          items:
+            type: integer
+            format: int64
+        source:
+          $ref: "#/components/schemas/ContentLocation"
+          description: The entries of one repository at this path and below it.
+        overwrite:
+          type: boolean
+          default: false
+          description: Restore a unit whose path a live file holds; the occupant goes to the trash can.
+    TrashRestoreResult:
+      type: object
+      additionalProperties: false
+      description: What a restore did (R-STOR-023).
+      required: [restored, skipped, messages]
+      properties:
+        restored:
+          type: integer
+          description: The files back where they were.
+        skipped:
+          type: integer
+          description: The files of the units skipped; they stay in the trash can.
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CopyMessage"
+    # <<< M8-P2 trash can
     JobReferenceEnvelope:
       type: object
       required: [job]

@@ -23,6 +23,15 @@ func TestR_OCI_033_TheReplayHandlerIsRegisteredForTheDeletionEvent(t *testing.T)
 	}
 }
 
+// TestR_OCI_033_TheReplayHandlerIsRegisteredForTheRestoreEvent: a restore from the trash journals oci.manifest.restored (storage.md
+// R-STOR-023), whose handler lifts the deletion's mark, so a backup restore keeps the image a person brought back served.
+func TestR_OCI_033_TheReplayHandlerIsRegisteredForTheRestoreEvent(t *testing.T) {
+	h, ok := journal.HandlerFor(audit.EventOCIManifestRestored)
+	if !ok || h.Domain != "oci" || h.Apply == nil {
+		t.Fatalf("handler %+v, registered %v", h, ok)
+	}
+}
+
 func TestR_OCI_033_AnEntryIsAClaimTheReplayChecksBeforeItReachesAStatement(t *testing.T) {
 	d := strings.Repeat("ab", 32)
 	cases := []struct {

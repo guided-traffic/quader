@@ -140,6 +140,7 @@ type gradeHooks struct {
 var (
 	_ items.Hooks     = (*gradeHooks)(nil)
 	_ items.CopyHooks = (*gradeHooks)(nil)
+	_ items.Restorer  = (*gradeHooks)(nil)
 )
 
 // OnCommit implements [items.Hooks].
@@ -163,6 +164,11 @@ func (h *gradeHooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.Rem
 // VersionClosure implements [items.CopyHooks] by handing the call to the wrapped hooks.
 func (h *gradeHooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.CopyVersionKey) ([]items.ClosurePath, bool, error) {
 	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
+}
+
+// OnItemsRestored implements [items.Restorer] by handing the call to the wrapped hooks.
+func (h *gradeHooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.RestoredEvent) error {
+	return items.RestorerOf(h.inner).OnItemsRestored(ctx, tx, e)
 }
 
 // OnItemsCopied implements [items.CopyHooks]: a copy gives the target a version as a commit does, so it wakes vuln-grade too.

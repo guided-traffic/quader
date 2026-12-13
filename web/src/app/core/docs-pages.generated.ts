@@ -618,6 +618,7 @@ export interface DocPages {
     | 'system'
     | 'terraform'
     | 'tokens'
+    | 'trash-can'
     | 'upstream'
     | 'users'
     | 'visibility'

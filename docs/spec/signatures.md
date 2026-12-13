@@ -8003,6 +8003,24 @@ sequenceDiagram
   T->>DB: unknown again: nothing changes
 ```
 
+### Q-SIG-498 · A restored signature file's attachment comes back with it; hiding a trashed carrier stays open
+
+Status: **Decided by the development agent on 2026-12-14** in building package M8-P2 — selected from the options below; it stands until
+the owner objects. The restore half is built by the trash's own rows; the hiding half is H-3509.
+
+Context: an attachment row keeps the trashed carrier's `item_id` [V], and the restore of storage.md R-STOR-023 clears the trash fields of
+the same item rows ([trash_restore.sql](../../internal/meta/postgres/queries/trash_restore.sql) `UntrashItems`), so the attachment needs no
+change to come back. Hiding a trashed carrier is a change to 42 statements over `signature_attachments` in eight query files (the trust,
+gate, release and view queries) [V, a count of the statements naming the table].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The restore brings the row back as it is; the readers skipping a trashed carrier is a change of its own (chosen) | Nothing to undo on restore; the signature and its verdict stay as checked | Until that change a trashed signature file is shown as attached (H-3509) |
+| (b) The readers skip a trashed carrier now, in the restore's package | Closes H-3509 | Every trust and gate query changes in a package about the trash; each needs its own test |
+| (c) The trash removes the attachment and the restore writes it again | No reader changes | The restore re-runs the check, and a verdict that was valid can come back as another |
+
+**Choice:** (a). **Applied in the spec:** H-3509.
+
 ## What this does not cover
 
 The gaps of the mechanisms are on [security/artifact-signatures.md](../security/artifact-signatures.md#what-this-does-not-cover). This page
@@ -8253,6 +8271,7 @@ trust and gate queries, the holders of a signature object). Subject: a signature
 trash can is enabled ([storage.md](storage.md) R-STOR-022), and a Maven or Helm signature that went to the trash with its artifact. The
 attachment row keeps the trashed carrier's `item_id`, so the restore brings it back unchanged; but no reader asks whether its carrier is
 trashed, and the file beside it is still shown as signed by it until the purge removes the row (its foreign key cascades). Live today in every
-local repository with the trash can enabled. What closes it: the readers of attachments with a carrier item skip a trashed one, decided together
-with the restore from the trash can, which has to bring the attachment back with its file
+local repository with the trash can enabled. The restore brings the attachment back with its file, since it keeps the item rows
+([Q-SIG-498](#q-sig-498--a-restored-signature-files-attachment-comes-back-with-it-hiding-a-trashed-carrier-stays-open)). What closes it:
+the readers of attachments with a carrier item skip a trashed one
 (`TestR_SIG_003_ASignatureIsStoredOncePerObjectAndSubjectAndAttachedPerRepository` checks only that no live carrier is left).

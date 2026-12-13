@@ -34,6 +34,7 @@ type twin struct {
 	remote    remoteTwin
 	// deleted are the events ollama.manifest.deleted, tombstones the marks a replay wrote (R-OLL-020).
 	deleted    []rows.ManifestDeleted
+	restored   []rows.ManifestRestored
 	tombstones map[mkey]bool
 	// fileVersions are the version IDs StoredFile was asked by.
 	fileVersions []int64
@@ -54,6 +55,13 @@ func (t *twin) RecordManifestDeleted(_ context.Context, _ formats.Tx, in rows.Ma
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.deleted = append(t.deleted, in)
+	return nil
+}
+
+func (t *twin) RecordManifestRestored(_ context.Context, _ formats.Tx, in rows.ManifestRestored) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.restored = append(t.restored, in)
 	return nil
 }
 

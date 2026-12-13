@@ -1,6 +1,6 @@
 package audit
 
-// The artifact events of the files transfer (R-OPS-016, R-STOR-005, R-STOR-018, R-STOR-022).
+// The artifact events of the files transfer (R-OPS-016, R-STOR-005, R-STOR-018, R-STOR-022, R-STOR-023).
 // artifact.deployed and artifact.deleted are transactional: the producer records
 // them in the transaction of the change, one per file. Neither carries the
 // revocation flag (R-OPS-014 lists none for them). artifact.downloaded is
@@ -18,6 +18,10 @@ const (
 	EventArtifactDeleted       = "artifact.deleted"
 	EventArtifactDownloaded    = "artifact.downloaded"
 	EventArtifactDeleteStopped = "artifact.delete_stopped"
+	// EventArtifactRestored is a file a person brought back from the trash can, EventArtifactPurged one a person removed from it for
+	// good (storage.md R-STOR-023, Q-STOR-748): one per file, in the transaction of the change, with the deletion it belonged to.
+	EventArtifactRestored = "artifact.restored"
+	EventArtifactPurged   = "artifact.purged"
 )
 
 func init() {
@@ -43,6 +47,17 @@ func init() {
 			`"trashed":{"type":"boolean"},"operation":{"type":"string","maxLength":64}},` +
 			`"required":["path","sha256","size"],"additionalProperties":false}`,
 	})
+	for _, name := range []string{EventArtifactRestored, EventArtifactPurged} {
+		Register(EventType{
+			Name: name, Category: CategoryContent, Mode: Transactional, Webhook: true,
+			Schema: `{"type":"object","properties":{` +
+				`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
+				`"size":{"type":"integer","minimum":0},` +
+				`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64},` +
+				`"operation":{"type":"string","maxLength":64}},` +
+				`"required":["path","sha256","size","operation"],"additionalProperties":false}`,
+		})
+	}
 	Register(EventType{
 		Name: EventArtifactDeleteStopped, Category: CategoryContent, Mode: Async,
 		Schema: `{"type":"object","properties":{` +

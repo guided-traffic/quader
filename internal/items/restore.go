@@ -1,0 +1,753 @@
+package items
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+// The trash can's listing, restore and permanent removal (storage.md R-STOR-023, Q-STOR-747, Q-STOR-748, Q-STOR-767). What a request
+// names (a deletion, entries, a path) is cut into units ([Store.PlanTrash]): the files of one deletion that belong to one package, or one
+// file of no package. A restore brings each unit back where it was, in a savepoint of its own, or skips it whole with a code
+// ([Store.Restore]); a permanent removal purges whole units ([Store.PurgeTrash]). The generic layer decides the permissions before.
+
+// The per-unit codes of a restore (R-STOR-023).
+const (
+	// RestoreOccupied: a live file holds a path of the unit and overwrite is false.
+	RestoreOccupied = CopyExists
+	// RestoreTypeConflict: a folder holds a file's path, or a file a path a folder of the unit needs.
+	RestoreTypeConflict = CopyTypeConflict
+	// RestoreRepublished: the unit's version was published again while it lay in the trash.
+	RestoreRepublished = "version_republished"
+	// RestoreGone: the unit left the trash (restored or removed) while the request ran.
+	RestoreGone = "not_in_trash"
+)
+
+// TrashJobKind restores the units of a request above storage.delete.max_sync_items items (R-STOR-023); the generic layer runs it
+// (files.Service.RestoreJob) and decides every batch again. TrashPurgeJobKind empties the whole trash can (POST
+// /api/v1/trash-can/purge).
+const (
+	TrashJobKind      = "trash-restore"
+	TrashPurgeJobKind = "trash-purge"
+)
+
+// TrashJobSpec is the registration of both kinds: exclusive per request, so the same request queued twice answers with the job that runs.
+func TrashJobSpec(h jobs.Handler) jobs.KindSpec {
+	return jobs.KindSpec{Handler: h, DedupMode: jobs.Exclusive}
+}
+
+// TrashSelection names what a restore or a permanent removal takes (R-STOR-023): one deletion, trash entries by id, or the entries of
+// one repository at a path and below it. Exactly one is set.
+type TrashSelection struct {
+	Operation string  `json:"operation,omitempty"`
+	IDs       []int64 `json:"ids,omitempty"`
+	RepoID    int64   `json:"repoId,omitempty"`
+	Path      string  `json:"path,omitempty"`
+}
+
+// TrashFile is one trashed file of a unit.
+type TrashFile struct {
+	ID        int64
+	Path      string
+	SHA256    []byte
+	Size      int64
+	Version   int64
+	Generated bool
+}
+
+// TrashUnit is what a restore or a permanent removal takes whole or not at all (Q-STOR-767): the files of one deletion that belong to one
+// package, which a format's cascade put there together (an image's tag, its manifest and its children), or one file of no package.
+type TrashUnit struct {
+	// Key names the unit in messages: "<operation>/<package>" or "<operation>/<path>".
+	Key       string
+	Repo      RepoRef
+	Operation string
+	// Package is the package the files belong to, "" for a file of no package.
+	Package string
+	Files   []TrashFile
+}
+
+// TrashPlan is a request's units in the order of their deletion and path.
+type TrashPlan struct {
+	Units []TrashUnit
+	// Items counts their files, the measure storage.delete.max_sync_items bounds.
+	Items int
+}
+
+// maxTrashSeeds bounds the entries one selection reads before it is cut into units.
+const maxTrashSeeds = 100000
+
+// PlanTrash cuts what sel names into units: the deletions it touches are read whole, and a unit is taken when the selection names one of
+// its files (every unit of a deletion named by its id).
+func (s *Store) PlanTrash(ctx context.Context, sel TrashSelection) (TrashPlan, error) {
+	var plan TrashPlan
+	err := s.read(ctx, func(qs *q.Queries) error {
+		plan = TrashPlan{}
+		ops, seeds, err := trashSeeds(ctx, qs, sel)
+		if err != nil || len(ops) == 0 {
+			return err
+		}
+		repos, err := qs.TrashOperationRepos(ctx, ops)
+		if err != nil {
+			return err
+		}
+		repoOf := make(map[string]RepoRef, len(repos))
+		for _, r := range repos {
+			repoOf[r.ID] = RepoRef{ID: r.RepoID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: r.Class, Format: r.Format}
+		}
+		files, err := qs.TrashedFilesOfOperations(ctx, ops)
+		if err != nil {
+			return err
+		}
+		plan = s.cutUnits(files, repoOf, seeds)
+		return nil
+	})
+	return plan, err
+}
+
+// trashSeeds reads the operations a selection touches and, unless it names a whole operation, the files it names.
+func trashSeeds(ctx context.Context, qs *q.Queries, sel TrashSelection) ([]string, map[int64]bool, error) {
+	if sel.Operation != "" {
+		return []string{sel.Operation}, nil, nil
+	}
+	if len(sel.IDs) == 0 && (sel.RepoID == 0 || sel.Path == "") {
+		return nil, nil, errs.E(errs.Invalid, errs.CodeInvalid, "Name a deletion (operationId), trash entries (ids) or a repository and a path.")
+	}
+	ids := sel.IDs
+	if ids == nil {
+		ids = []int64{} // an empty array, never NULL: the statement asks for its cardinality
+	}
+	rows, err := qs.TrashedSeeds(ctx, q.TrashedSeedsParams{Ids: ids, RepoID: sel.RepoID, Path: sel.Path, RowLimit: maxTrashSeeds})
+	if err != nil {
+		return nil, nil, err
+	}
+	seeds := make(map[int64]bool, len(rows))
+	var ops []string
+	seen := map[string]bool{}
+	for _, r := range rows {
+		seeds[r.ID] = true
+		if !seen[r.Operation] {
+			seen[r.Operation] = true
+			ops = append(ops, r.Operation)
+		}
+	}
+	return ops, seeds, nil
+}
+
+// cutUnits groups the files of the operations by unit and keeps the units seeds names one file of (all of them for nil seeds).
+func (s *Store) cutUnits(files []q.TrashedFilesOfOperationsRow, repoOf map[string]RepoRef, seeds map[int64]bool) TrashPlan {
+	var plan TrashPlan
+	index := map[string]int{}
+	taken := map[string]bool{}
+	for _, f := range files {
+		repo, ok := repoOf[f.Operation]
+		if !ok {
+			continue // a repository being deleted: its own deletion removes the rest
+		}
+		pkg := ""
+		if s.units != nil {
+			pkg = s.units(repo.Format, f.Path).Package
+		}
+		key := f.Operation + "/" + f.Path
+		if pkg != "" {
+			key = f.Operation + "/" + pkg
+		}
+		i, ok := index[key]
+		if !ok {
+			i = len(plan.Units)
+			index[key] = i
+			plan.Units = append(plan.Units, TrashUnit{Key: key, Repo: repo, Operation: f.Operation, Package: pkg})
+		}
+		plan.Units[i].Files = append(plan.Units[i].Files, TrashFile{
+			ID: f.ID, Path: f.Path, SHA256: f.BlobSha256, Size: f.Size, Version: f.VersionID, Generated: f.Generated,
+		})
+		if seeds == nil || seeds[f.ID] {
+			taken[key] = true
+		}
+	}
+	kept := plan.Units[:0]
+	for _, u := range plan.Units {
+		if taken[u.Key] {
+			kept = append(kept, u)
+			plan.Items += len(u.Files)
+		}
+	}
+	plan.Units = kept
+	return plan
+}
+
+// RestoredEvent is what a storage hook learns of files a restore brought back (R-STOR-023), in the restoring transaction, once per unit.
+type RestoredEvent struct {
+	Repo  RepoRef
+	Items []Removed
+	// Operation is the deletion the files came back from.
+	Operation string
+	// Actor is the principal id behind the restore, "" for none.
+	Actor  string
+	By     audit.Actor
+	Source audit.Source
+}
+
+// Restorer is an optional interface of [Hooks]: OnItemsRestored runs in a restore's transaction after the files and their version rows
+// are live again (the format's formats.ItemsRestorer). An error of kind Conflict, Unprocessable, Forbidden or Invalid refuses the unit
+// with its code; any other error ends the restore. internal/formathost implements it.
+type Restorer interface {
+	OnItemsRestored(ctx context.Context, tx meta.Tx, e RestoredEvent) error
+}
+
+// RestorerOf hands a restore through a wrapper of [Hooks]: the wrapped hooks' Restorer, or one that does nothing.
+func RestorerOf(inner Hooks) Restorer {
+	if r, ok := inner.(Restorer); ok {
+		return r
+	}
+	return noRestorer{}
+}
+
+type noRestorer struct{}
+
+func (noRestorer) OnItemsRestored(context.Context, meta.Tx, RestoredEvent) error { return nil }
+
+// RestoreSpec is one transaction of a restore: the units the generic layer decided.
+type RestoreSpec struct {
+	Units []TrashUnit
+	// Overwrite restores a unit whose path a live file holds: the occupant goes to the trash can as an overwrite's replaced content does
+	// (Q-STOR-746), or is removed when the trash can is off.
+	Overwrite bool
+	// Shadow is what the shadowing check let pass for a unit (by its Key), recorded as repository.remote_package_shadowed in the unit's
+	// savepoint (R-REPO-048); absent for a unit that needed no check.
+	Shadow   map[string]ShadowNote
+	Actor    audit.Actor
+	Source   audit.Source
+	Endpoint string
+	// Job names the restore's job in the events, "" for a request.
+	Job string
+	// Extra runs first in the transaction: a job holds its subject's credential with it.
+	Extra func(ctx context.Context, tx meta.Tx) error
+}
+
+// RestoreResult counts what a restore did: the files back where they were, the files of skipped units, and a message per skipped file.
+type RestoreResult struct {
+	Restored int           `json:"restored"`
+	Skipped  int           `json:"skipped"`
+	Messages []CopyMessage `json:"messages"`
+}
+
+// Add adds the counts and messages of o.
+func (r *RestoreResult) Add(o RestoreResult) {
+	r.Restored += o.Restored
+	r.Skipped += o.Skipped
+	r.Messages = append(r.Messages, o.Messages...)
+}
+
+// Restore brings the units of spec back where they were (R-STOR-023, Q-STOR-747), in one transaction, each in a savepoint: a unit whose
+// version was published again, whose path a live item holds without overwrite, or whose format's restore hook refuses, is skipped whole
+// with the code and stays in the trash can.
+func (s *Store) Restore(ctx context.Context, spec RestoreSpec) (RestoreResult, error) {
+	var res RestoreResult
+	touched := map[int64]bool{}
+	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+		res = RestoreResult{}
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		if spec.Extra != nil {
+			if err := spec.Extra(ctx, tx); err != nil {
+				return err
+			}
+		}
+		noted := map[string]bool{}
+		for _, u := range spec.Units {
+			var n int
+			var held []CopyMessage
+			refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
+				var err error
+				n, held, err = s.restoreUnit(ctx, tx, qs, spec, u, noted)
+				return err
+			})
+			switch {
+			case err != nil:
+				return err
+			case refusal != nil:
+				res.Skipped += len(u.Files)
+				res.Messages = append(res.Messages, skippedUnit(u, refusal)...)
+			default:
+				res.Restored += n
+				res.Skipped += len(held)
+				res.Messages = append(res.Messages, held...)
+				touched[u.Repo.ID] = true
+				if sh := spec.Shadow[u.Key]; len(sh.Shadowed) > 0 {
+					noted[u.Repo.Name.String()+"/"+sh.Package] = true
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return RestoreResult{}, err
+	}
+	for id := range touched {
+		s.touch(id)
+	}
+	return res, nil
+}
+
+// skippedUnit reports a skipped unit: the file the refusal concerns with its code and text, every other file with the same code.
+func skippedUnit(u TrashUnit, r *unitRefusal) []CopyMessage {
+	msgs := []CopyMessage{{Level: "error", Path: r.path, Code: r.code, Text: r.text}}
+	for _, f := range u.Files {
+		if f.Path != r.path {
+			msgs = append(msgs, CopyMessage{Level: "error", Path: f.Path, Code: r.code, Text: "Not restored: " + r.path + " of the same unit was skipped."})
+		}
+	}
+	return msgs
+}
+
+// restoreUnit restores one unit in its savepoint and returns the files it brought back. The files of a version published again while
+// it lay in the trash stay there, each reported with version_republished, and the rest of the unit is restored (R-STOR-023).
+func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec RestoreSpec, u TrashUnit, noted map[string]bool) (int, []CopyMessage, error) {
+	if len(u.Files) == 0 {
+		return 0, nil, nil
+	}
+	paths := make([]string, len(u.Files))
+	for i, f := range u.Files {
+		paths[i] = f.Path
+	}
+	// The format's locks first, in the order its writers take them (a package row), as a removal takes them.
+	if l, ok := s.hooks.(RemovalLocker); ok {
+		if err := l.LockRemoval(ctx, tx, u.Repo, paths); err != nil {
+			return 0, nil, err
+		}
+	}
+	u, held, err := withoutRepublished(ctx, qs, u)
+	if err != nil || len(u.Files) == 0 {
+		return 0, held, err
+	}
+	ids := make([]int64, len(u.Files))
+	var versions []int64
+	for i, f := range u.Files {
+		ids[i] = f.ID
+		if f.Version != 0 && !containsID(versions, f.Version) {
+			versions = append(versions, f.Version)
+		}
+	}
+	for _, f := range u.Files {
+		if err := s.clearPath(ctx, tx, qs, spec, u.Repo, f.Path); err != nil {
+			return 0, nil, err
+		}
+	}
+	back, err := qs.UntrashItems(ctx, q.UntrashItemsParams{Ids: ids, RepoID: u.Repo.ID})
+	if err != nil {
+		return 0, nil, err
+	}
+	if len(back) != len(ids) {
+		return 0, nil, &unitRefusal{path: u.Files[0].Path, code: RestoreGone, text: "The entry left the trash can while the restore ran."}
+	}
+	if err := s.untrashVersions(ctx, qs, versions); err != nil {
+		return 0, nil, err
+	}
+	ev := RestoredEvent{Repo: u.Repo, Operation: u.Operation, Actor: actorID(spec.Actor), By: spec.Actor, Source: spec.Source}
+	var bytes int64
+	for _, r := range back {
+		it := Removed{Item: Ref{ID: r.ID, Repo: u.Repo, Path: r.Path}, Size: r.Size, Version: r.VersionID}
+		copy(it.Digest[:], r.BlobSha256)
+		ev.Items = append(ev.Items, it)
+		bytes += r.Size
+	}
+	if err := s.restored(ctx, tx, ev); err != nil {
+		return 0, nil, err
+	}
+	if sh := spec.Shadow[u.Key]; len(sh.Shadowed) > 0 && !noted[u.Repo.Name.String()+"/"+sh.Package] {
+		if err := s.recordShadowed(ctx, tx, CopySpec{To: u.Repo, Actor: spec.Actor, Source: spec.Source, Endpoint: spec.Endpoint}, sh); err != nil {
+			return 0, nil, err
+		}
+	}
+	if err := s.leaveOperation(ctx, qs, u.Operation, len(back), bytes); err != nil {
+		return 0, nil, err
+	}
+	for _, r := range back {
+		if err := s.recordTrashEvent(ctx, tx, audit.EventArtifactRestored, spec.Actor, spec.Source, spec.Endpoint, spec.Job, u, r.Path, r.BlobSha256, r.Size); err != nil {
+			return 0, nil, err
+		}
+	}
+	return len(back), held, nil
+}
+
+// withoutRepublished takes the files of the unit's versions that were published again out of the unit, each reported with
+// version_republished: the version number holds the new one, and the old one stays in the trash can.
+func withoutRepublished(ctx context.Context, qs *q.Queries, u TrashUnit) (TrashUnit, []CopyMessage, error) {
+	var versions []int64
+	for _, f := range u.Files {
+		if f.Version != 0 && !containsID(versions, f.Version) {
+			versions = append(versions, f.Version)
+		}
+	}
+	if len(versions) == 0 {
+		return u, nil, nil
+	}
+	again, err := qs.RepublishedVersions(ctx, versions)
+	if err != nil || len(again) == 0 {
+		return u, nil, err
+	}
+	var held []CopyMessage
+	kept := make([]TrashFile, 0, len(u.Files))
+	for _, f := range u.Files {
+		if f.Version != 0 && containsID(again, f.Version) {
+			held = append(held, CopyMessage{
+				Level: "error", Path: f.Path, Code: RestoreRepublished,
+				Text: "The version was published again while this one lay in the trash can; the version number holds the new one.",
+			})
+			continue
+		}
+		kept = append(kept, f)
+	}
+	u.Files = kept
+	return u, held, nil
+}
+
+// clearPath makes a unit's path free: the folders the file needs are created as an upload creates them (Q-STOR-759), and a live file at
+// the path is refused without overwrite, else it goes to the trash as an overwrite's replaced content (Q-STOR-746).
+func (s *Store) clearPath(ctx context.Context, tx meta.Tx, qs *q.Queries, spec RestoreSpec, repo RepoRef, path string) error {
+	refuse := func(code, text string) error { return &unitRefusal{path: path, code: code, text: text} }
+	if _, err := ensureParentsN(ctx, qs, repo.ID, actorID(spec.Actor), path); codeOf(err) == errs.CodePathConflict {
+		return refuse(RestoreTypeConflict, "A file is where this file's folder would be.")
+	} else if err != nil {
+		return err
+	}
+	if locked, err := lockAncestors(ctx, qs, repo.ID, path); err != nil || !locked {
+		if err == nil {
+			err = errs.E(errs.Unavailable, errs.CodeUnavailable, "The path is being changed by concurrent requests; retry.", errs.WithRetryAfter(retryAfter))
+		}
+		return err
+	}
+	rows, err := qs.LockLiveItem(ctx, q.LockLiveItemParams{RepoID: repo.ID, Path: path})
+	switch {
+	case err != nil:
+		return err
+	case len(rows) == 0:
+		return nil
+	case rows[0].Kind != KindFile:
+		return refuse(RestoreTypeConflict, "A folder holds the path; a folder is never replaced by a file.")
+	case rows[0].Generated:
+		return refuse(errs.CodeGeneratedItem, "Quader generates the file at the path from the repository's rows; a restore never replaces it.")
+	case !spec.Overwrite:
+		return refuse(RestoreOccupied, "Another file holds the path and overwrite is false.")
+	}
+	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, root: path}
+	if trash, err := trashFor(ctx, qs, repo, true); err != nil {
+		return err
+	} else if trash {
+		w.trash = newTrashOp(repo, path, CauseOverwrite, spec.Actor)
+	}
+	occupant := []subtreeRow{{ID: rows[0].ID, Path: path, Kind: KindFile, Digest: rows[0].BlobSha256, Size: rows[0].Size.Int64}}
+	return s.removeRows(ctx, tx, qs, w, repo, occupant, scopeOf(occupant))
+}
+
+// untrashVersions makes the version rows of restored files live again and raises their packages' revisions.
+func (s *Store) untrashVersions(ctx context.Context, qs *q.Queries, versions []int64) error {
+	if len(versions) == 0 {
+		return nil
+	}
+	pkgs, err := qs.UntrashVersions(ctx, versions)
+	if err != nil {
+		return err
+	}
+	done := map[int64]bool{}
+	for _, p := range pkgs {
+		if done[p] {
+			continue
+		}
+		done[p] = true
+		if _, err := qs.BumpPackageRevision(ctx, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// restored runs the format's restore hook; a refusal of kind Conflict, Unprocessable, Forbidden or Invalid skips the unit with its code.
+func (s *Store) restored(ctx context.Context, tx meta.Tx, ev RestoredEvent) error {
+	err := RestorerOf(s.hooks).OnItemsRestored(ctx, tx, ev)
+	if e, ok := errs.As(err); ok {
+		switch e.Kind {
+		case errs.Conflict, errs.Unprocessable, errs.Forbidden, errs.Invalid:
+			return &unitRefusal{path: ev.Items[0].Item.Path, code: e.Code, text: e.Detail}
+		}
+	}
+	return err
+}
+
+// leaveOperation takes files out of their operation's counts and removes the operation once no item names it.
+func (s *Store) leaveOperation(ctx context.Context, qs *q.Queries, op string, n int, bytes int64) error {
+	if err := qs.SubtractFromTrashOperation(ctx, q.SubtractFromTrashOperationParams{ID: op, N: int64(n), Bytes: bytes}); err != nil {
+		return err
+	}
+	_, err := qs.DeleteEmptiedTrashOperations(ctx, []string{op})
+	return err
+}
+
+// recordTrashEvent writes artifact.restored or artifact.purged for one file (Q-STOR-748).
+func (s *Store) recordTrashEvent(ctx context.Context, tx meta.Tx, typ string, actor audit.Actor, src audit.Source, endpoint, job string,
+	u TrashUnit, path string, digest []byte, size int64,
+) error {
+	details := map[string]any{"path": path, "sha256": hex.EncodeToString(digest), "size": size, "operation": u.Operation}
+	if job != "" {
+		details["job"] = job
+	}
+	s.nameChangeUnit(details, u.Repo.Format, path, "", false)
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return err
+	}
+	name := u.Repo.Name
+	return s.rec.RecordTx(ctx, tx, audit.Event{
+		Type: typ, Actor: actor, Outcome: audit.Success, Source: src, Endpoint: endpoint,
+		Subject: audit.Subject{Kind: "repository", Name: name.String()}, Repository: name.String(), Project: name.Project, Path: path, Details: raw,
+	})
+}
+
+func containsID(ids []int64, id int64) bool {
+	for _, x := range ids {
+		if x == id {
+			return true
+		}
+	}
+	return false
+}
+
+// PurgeSpec is a person's permanent removal of units from the trash can (DELETE /api/v1/trash-can/items).
+type PurgeSpec struct {
+	Units    []TrashUnit
+	Actor    audit.Actor
+	Source   audit.Source
+	Endpoint string
+}
+
+// PurgeTrash removes the units for good (R-STOR-023), in transactions of at most storage.delete.batch_size files, each with the reason
+// "purge" for the storage hooks and the whole deletion as their scope, as the expiry's purge does (Q-STOR-760); the tombstones stay. The
+// audit records artifact.purged per file. It returns the files removed.
+func (s *Store) PurgeTrash(ctx context.Context, spec PurgeSpec) (int, error) {
+	purged := 0
+	batch := s.BatchSize()
+	for i := 0; i < len(spec.Units); {
+		n, end := 0, i
+		for end < len(spec.Units) && (n == 0 || n+len(spec.Units[end].Files) <= batch) {
+			n += len(spec.Units[end].Files)
+			end++
+		}
+		part := spec.Units[i:end]
+		got := 0
+		err := s.run.InTx(ctx, func(tx meta.Tx) error {
+			got = 0
+			qs, err := queries(tx)
+			if err != nil {
+				return err
+			}
+			for _, u := range part {
+				k, err := s.purgeUnit(ctx, tx, qs, spec, u)
+				if err != nil {
+					return err
+				}
+				got += k
+			}
+			return nil
+		})
+		if err != nil {
+			return purged, err
+		}
+		purged += got
+		i = end
+	}
+	return purged, nil
+}
+
+func (s *Store) purgeUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec PurgeSpec, u TrashUnit) (int, error) {
+	rows := make([]trashedRow, len(u.Files))
+	var bytes int64
+	for i, f := range u.Files {
+		rows[i] = trashedRow{ID: f.ID, Path: f.Path, Kind: KindFile, BlobSha256: f.SHA256, Size: f.Size, VersionID: f.Version}
+	}
+	n, err := s.purgeRows(ctx, tx, qs, u.Repo, u.Operation, rows, nil)
+	if err != nil || n == 0 {
+		return 0, err
+	}
+	for _, f := range u.Files {
+		bytes += f.Size
+		if err := s.recordTrashEvent(ctx, tx, audit.EventArtifactPurged, spec.Actor, spec.Source, spec.Endpoint, "", u, f.Path, f.SHA256, f.Size); err != nil {
+			return 0, err
+		}
+	}
+	return n, s.leaveOperation(ctx, qs, u.Operation, n, bytes)
+}
+
+// EmptyTrash purges every trash operation of every repository, oldest first, each as the expiry's purge removes one (POST
+// /api/v1/trash-can/purge): the system's removal, counted and not recorded per file. It returns the files purged.
+func (s *Store) EmptyTrash(ctx context.Context) (int, error) {
+	purged := 0
+	for {
+		var ops []q.AllTrashOperationsRow
+		if err := s.read(ctx, func(qs *q.Queries) error {
+			var err error
+			ops, err = qs.AllTrashOperations(ctx, purgeOperations)
+			return err
+		}); err != nil {
+			return purged, err
+		}
+		left := 0
+		for _, op := range ops {
+			n, gone, err := s.purgeOperation(ctx, q.ExpiredTrashOperationsRow(op))
+			purged += n
+			if err != nil {
+				return purged, err
+			}
+			if !gone {
+				left++
+			}
+		}
+		if len(ops) < purgeOperations || left == len(ops) {
+			return purged, nil
+		}
+	}
+}
+
+// RunTrashPurgeJob is the handler of [TrashPurgeJobKind]: it empties the trash can and reports the files it purged.
+func (s *Store) RunTrashPurgeJob(ctx context.Context, run *jobs.Run) error {
+	n, err := s.EmptyTrash(ctx)
+	if err != nil {
+		return err
+	}
+	return run.SetResult(map[string]int{"purged": n})
+}
+
+// TrashOperation is one deletion of the trash can (Q-STOR-748).
+type TrashOperation struct {
+	ID        string
+	Repo      RepoRef
+	Path      string
+	Cause     string
+	Package   string
+	Version   string
+	Items     int64
+	Bytes     int64
+	TrashedAt time.Time
+	TrashedBy string
+	ExpiresAt time.Time
+}
+
+// TrashOperationsQuery is one page of the deletions: of a repository (RepoID 0 for every one), at a path prefix, after a cursor.
+type TrashOperationsQuery struct {
+	RepoID  int64
+	Path    string
+	AfterAt time.Time
+	AfterID string
+	Limit   int
+}
+
+// TrashOperations reads one page of the deletions, newest first; the generic layer filters them by visibility.
+func (s *Store) TrashOperations(ctx context.Context, in TrashOperationsQuery) ([]TrashOperation, error) {
+	st, err := s.StorageSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []TrashOperation
+	err = s.read(ctx, func(qs *q.Queries) error {
+		p := q.ListTrashOperationsParams{
+			Days: int32(st.Trash.RetentionDays), RepoID: in.RepoID, Path: in.Path, RowLimit: int32(max(in.Limit, 1)), //nolint:gosec // bounded
+			AfterID: "00000000-0000-0000-0000-000000000000",
+		}
+		if in.AfterID != "" {
+			p.After, p.AfterID = true, in.AfterID
+			p.AfterAt.Time, p.AfterAt.Valid = in.AfterAt, true
+		}
+		rows, err := qs.ListTrashOperations(ctx, p)
+		if err != nil {
+			return err
+		}
+		out = make([]TrashOperation, len(rows))
+		for i, r := range rows {
+			out[i] = TrashOperation{
+				ID: r.ID, Repo: RepoRef{ID: r.RepoID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: r.Class, Format: r.Format},
+				Path: r.Path, Cause: r.Cause, Package: r.Package, Version: r.Version, Items: r.Items, Bytes: r.Bytes,
+				TrashedAt: r.TrashedAt.Time, TrashedBy: r.TrashedBy, ExpiresAt: r.ExpiresAt.Time,
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// TrashEntry is one trashed file (R-STOR-023).
+type TrashEntry struct {
+	ID        int64
+	Repo      qname.Repo
+	RepoID    int64
+	Path      string
+	Kind      string
+	Size      int64
+	SHA256    []byte
+	TrashedAt time.Time
+	TrashedBy string
+	Operation string
+	ExpiresAt time.Time
+}
+
+// TrashEntriesQuery is one page of the entries: one operation's, or a repository's at a path prefix, after the last id.
+type TrashEntriesQuery struct {
+	Operation string
+	RepoID    int64
+	Path      string
+	AfterID   int64
+	Limit     int
+}
+
+// TrashEntries reads one page of the trash entries, newest first; the generic layer filters them by visibility.
+func (s *Store) TrashEntries(ctx context.Context, in TrashEntriesQuery) ([]TrashEntry, error) {
+	st, err := s.StorageSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []TrashEntry
+	err = s.read(ctx, func(qs *q.Queries) error {
+		rows, err := qs.ListTrashedItems(ctx, q.ListTrashedItemsParams{
+			Days: int32(st.Trash.RetentionDays), Operation: in.Operation, RepoID: in.RepoID, Path: in.Path, AfterID: in.AfterID, //nolint:gosec // 0 to 365
+			RowLimit: int32(max(in.Limit, 1)), //nolint:gosec // bounded by the API
+		})
+		if err != nil {
+			return err
+		}
+		out = make([]TrashEntry, len(rows))
+		for i, r := range rows {
+			out[i] = TrashEntry{
+				ID: r.ID, Repo: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, RepoID: r.RepoID, Path: r.Path, Kind: r.Kind, Size: r.Size,
+				SHA256: r.BlobSha256, TrashedAt: r.TrashedAt.Time, TrashedBy: r.TrashedBy, Operation: r.OperationID, ExpiresAt: r.ExpiresAt.Time,
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// LivePackages returns the names among names that hold a live version in the repository: a restore of a unit of any other name gives
+// the repository the name's first version again, which the shadowing check decides (R-STOR-023).
+func (s *Store) LivePackages(ctx context.Context, repoID int64, names []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(names) == 0 {
+		return out, nil
+	}
+	err := s.read(ctx, func(qs *q.Queries) error {
+		rows, err := qs.LivePackagesOf(ctx, q.LivePackagesOfParams{RepoID: repoID, Names: names})
+		for _, n := range rows {
+			out[n] = true
+		}
+		return err
+	})
+	return out, err
+}

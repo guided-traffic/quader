@@ -71,3 +71,15 @@ type ManifestDeleted struct {
 	// Actor is the principal id behind the removal, "" for a removal that no principal asked for (a retention run, a job).
 	Actor string
 }
+
+// ManifestRestored is the event ollama.manifest.restored of a manifest a restore brought back from the trash can, with its journal entry (R-OLL-020,
+// storage.md R-STOR-023): the replay after a backup restore lifts the mark the deletion's entry wrote.
+type ManifestRestored struct {
+	RepoID int64
+	// RepoKey is "<projectKey>/<repoKey>".
+	RepoKey string
+	Name    string
+	Digest  [32]byte
+	// Actor is the principal id behind the restore.
+	Actor string
+}

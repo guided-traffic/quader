@@ -277,6 +277,28 @@ blob stays referenced, so its bytes stay in the object store and in every backup
 restore journal: OCI, Ollama, Debian and Ansible journal it when the item is trashed, so a backup restored from before the trash withholds
 what was deleted, possibly because it was malicious, and the purge journals nothing more (storage.md Q-STOR-760).
 
+## The trash can's restore and removal
+
+```mermaid
+flowchart LR
+  L["listing: deploy or manage<br/>on each path"] --> R["restore: deploy and delete<br/>on every path, else 403"]
+  R --> A["patterns, quota, shadowing check;<br/>one savepoint per unit"]
+  L --> X["removal: delete or manage<br/>on every path, else 403"]
+  X --> P["purged; blob to the collection"]
+  E["POST /trash-can/purge"] -- "admin role" --> P
+```
+
+The trash can's routes decide on the path of every entry as if the item were live (storage.md R-STOR-023, Q-STOR-768,
+[files/trash.go](../../internal/files/trash.go)). A listing shows a deletion where the caller holds `deploy` or `manage` on the path it
+named and an entry where it holds them on its own path; a repository it cannot see is the 404 of a missing one. A restore decides `deploy`
+and `delete` on every path of the units it takes, and a removal `delete` or `manage`, before anything changes: one refused path answers
+`403` without naming it, so a request never learns which entry it may not touch. A restore is admitted as an upload is: the repository's
+patterns, its quota, and in a format with claims the shadowing check of a first version, with the caller as publisher (Q-STOR-769); an
+occupant replaced with `overwrite` goes to the trash itself. The job `trash-restore` decides every batch again on the subject's standing
+and holds its credential, as the copy job does. Emptying the whole trash can is the system administrator's (`role: admin`) and records no
+per-file event. The restore journals OCI's and Ollama's manifests again, so a backup's replay lifts the deletion's mark for the same bytes
+(Q-OCI-339, Q-OLL-60); npm's and Debian's restores do not (storage.md H-3538).
+
 ## What this does not cover
 
 The gaps of the spec pages whose mechanism this page describes:
@@ -346,7 +368,8 @@ inbox for reports. The mitigation is a path pattern of its own for every deposit
 Component: the trash can (storage.md R-STOR-022, package M8-P1). Subject: a file deleted because it must not be kept, such as a pushed
 credential or a file pulled for legal reasons. Live from M8-P1 in every local repository while the trash can is on (the default, 14 days):
 the delete hides the file from every read at once, but its row, its blob and its copies in the object store and in the backups stay until
-a collection run purges it after `retentionDays`, and `storage.gc.grace_period` after that the blob. The permanent removal of one entry is
-R-STOR-023's (package M8-P2) and not built: until then the only way to remove a trashed file early is an administrator's `PUT` of
-`trash.retentionDays: 0` followed by a collection run, which purges every entry of the installation. What makes it real: a secret that
-must stop existing in storage, not only stop being served; what it does not open is a read of the file, which no route serves.
+a collection run purges it after `retentionDays`, and `storage.gc.grace_period` after that the blob. A holder of `delete` or `manage` on
+the path removes the entry at once (`DELETE /api/v1/trash-can/items`, R-STOR-023), which queues its blob for the collection; that is a
+second act after the delete, and the blob and its copies in the backups stay until the collection and the backups' own retention. What
+makes it real: a secret that must stop existing in storage, not only stop being served, deleted by someone who does not know the trash can
+keeps it; what it does not open is a read of the file, which no route serves.

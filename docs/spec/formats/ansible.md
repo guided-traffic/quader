@@ -4451,6 +4451,21 @@ transaction of its own; a repository that is gone ends it, an upstream that fail
 longer holds and a document the upstream does not have record nothing. A role is not described: Galaxy's role documents carry no
 deprecation (H-2164). **Applied in the spec:** R-ANS-060, R-ANS-018.
 
+### Q-ANS-155 · The reindex after a restore stays the repository's whole reindex
+
+Status: **Decided by the development agent** on 2026-12-14 in building M8-P2 — selected from the options below; it stands until the owner
+objects. Context: H-3505. The restore queues `ansible-reindex` under the dedup key `index:<repository id>` that R-REPO-016's endpoint
+uses, and the job checkpoints per package name and coalesces a second request into the one waiting [V,
+[reindex.go](../../../internal/formatdata/ansible/reindex.go)].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep the whole reindex (chosen) | One job, one dedup key; a restore and the endpoint's reindex coalesce | The restored version is in no document until the job has read every archive (H-3505) |
+| (b) A narrowed job with the restored versions as arguments | The version is served after reading one archive | A second job kind or arguments merged across coalesced requests, and a checkpoint per archive list: a change to the reindex beyond the restore's package |
+| (c) The restore writes the version's row itself, in its transaction | Served at once | Reads the archive's two documents inside the restore's transaction, from the object store |
+
+**Choice:** (a) for now; (b) or (c) close H-3505. **Applied in the spec:** H-3505.
+
 ## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
@@ -4641,7 +4656,9 @@ page (checked on 2026-11-23).
 ### H-3505 · A restored version is served once the reindex has run
 
 Component: the restore of a local repository's archive (R-ANS-012, `OnItemsRestored`, [Q-STOR-756](../storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex)). Subject: a version restored from the
-trash. Dormant until the platform's restore (storage.md R-STOR-023) is built. The restore drops the tombstone and queues `ansible-reindex`;
+trash. Live since the platform's restore (storage.md R-STOR-023, M8-P2); the reindex stays whole
+([Q-ANS-155](#q-ans-155--the-reindex-after-a-restore-stays-the-repositorys-whole-reindex)). The restore drops the tombstone and queues
+`ansible-reindex`;
 until the job has run, the archive is live and its version is in no document, and the job reads every archive of the repository. What makes
 it real: a busy `index` queue, or a repository of many archives, between a restore and an install of the restored version.
 

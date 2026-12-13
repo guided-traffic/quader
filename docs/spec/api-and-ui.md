@@ -1615,8 +1615,11 @@ Acceptance criteria:
 ### R-API-027 · Copy, move and trash can
 Priority: **P1** · Covers: API-023, API-024, API-111
 
-Built in part (package M8-P3): the copy, the move and the version's copy, in [copy_api.go](../../internal/api/v1/copy_api.go) (`200` with
-the result, `202` with the job above `storage.delete.max_sync_items` items). The trash can's routes are not built (M8-P2).
+Built: the copy, the move and the version's copy (package M8-P3) in [copy_api.go](../../internal/api/v1/copy_api.go) (`200` with
+the result, `202` with the job above `storage.delete.max_sync_items` items), and the trash can's routes (package M8-P2) in
+[trash_api.go](../../internal/api/v1/trash_api.go): the restore answers `200` with the result or `202` with the job `trash-restore`, the
+purge `202` with the job `trash-purge`; a selection names exactly one of a deletion, entry ids and a repository's path, else
+`400 malformed_request`.
 
 Owned by [storage.md](storage.md):
 
@@ -1625,9 +1628,9 @@ Owned by [storage.md](storage.md):
 | POST | `/api/v1/content/copy` | Copy a file or folder to another path or repository, whole versions in a format with package names; dry run | `read` on the source, `deploy` on the target (`overwrite` when replacing) |
 | POST | `/api/v1/content/move` | Move a file or folder; dry run | as copy, plus `delete` on the source |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy` | Copy a version with its closure (promotion, R-STOR-119); dry run | as copy |
-| GET | `/api/v1/trash-can/operations` | Deletions the caller may see, one row each | visibility rule of [storage.md](storage.md) |
+| GET | `/api/v1/trash-can/operations` | Deletions the caller may see, one row each | `deploy` or `manage` on the path the deletion named ([storage.md](storage.md) Q-STOR-768) |
 | GET | `/api/v1/trash-can/items` | Trash entries the caller may see, or one deletion's | visibility rule of [storage.md](storage.md) |
-| POST | `/api/v1/trash-can/restorations` | Restore a deletion, entries or a source path, where they were | as [storage.md](storage.md) |
+| POST | `/api/v1/trash-can/restorations` | Restore a deletion, entries or a source path, where they were | `deploy` and `delete` on every entry's path |
 | DELETE | `/api/v1/trash-can/items` | Purge a deletion or entries | `delete` or `manage` on the original path |
 | POST | `/api/v1/trash-can/purge` | Empty the trash can; 202 | `admin` |
 

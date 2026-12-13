@@ -853,6 +853,23 @@ Raw file transfer below `/files/<projectKey>/<repoKey>/` (PUT, GET, HEAD, DELETE
 
 </details>
 
+## `trash-can`
+
+The deletions and files of the repositories' trash can, their restore and their removal for good.
+
+<details>
+<summary>5 operations</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| List the deletions in the trash can | `GET` `/api/v1/trash-can/operations` | Signed in |
+| List the files in the trash can | `GET` `/api/v1/trash-can/items` | Signed in |
+| Remove files from the trash can for good | `DELETE` `/api/v1/trash-can/items` | Signed in |
+| Restore files from the trash can | `POST` `/api/v1/trash-can/restorations` | Signed in |
+| Empty the trash can of every repository | `POST` `/api/v1/trash-can/purge` | Administrator |
+
+</details>
+
 ## `endpoints`
 
 The configured endpoints and the exposure rules that decide what an endpoint with `exposure: rules` serves. Endpoints are configuration-file data and are read only here; exposure rules change at runtime and take effect on every replica within the bound of the grant index.

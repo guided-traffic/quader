@@ -131,9 +131,12 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	})
 	store.SetJobGuard(svc.DeleteJobGuard(az.engine, standing))
 	// A copy or a move too large for its request plans and decides every batch again on the subject's standing then (R-STOR-019).
-	a.copyJob.set(svc.CopyJob(func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (files.Access, error) {
+	begin := func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (files.Access, error) {
 		return edge.Begin(ctx, az.engine, sub, names...)
-	}, standing))
+	}
+	a.copyJob.set(svc.CopyJob(begin, standing))
+	// A restore too large for its request plans and decides every batch again the same way (R-STOR-023).
+	a.restoreJob.set(svc.RestoreJob(begin, standing))
 	if gc, ok := a.gc.get(); ok {
 		gc.SetTrashPurge(store.PurgeExpiredTrash) // every collection run purges the expired trash first (storage.md R-STOR-022)
 	}
@@ -180,7 +183,8 @@ func (a *App) repositoryAPI() v1.RepositoryServices {
 	}
 }
 
-// registerFilesJobs registers the job that deletes a large subtree (R-STOR-018).
+// registerFilesJobs registers the jobs that delete a large subtree (R-STOR-018), copy or move (R-STOR-019) and restore or empty the
+// trash can (R-STOR-023).
 // The handler finds the item store through a late value, because the registry is
 // built, and frozen, before the files area is wired. The request that queued the job
 // decided every item of the subtree; the job decides every batch again, on what the subject
@@ -193,6 +197,13 @@ func (a *App) registerFilesJobs(r *jobs.Registry) {
 	copyJob := a.copyJob.handler("copy job", func(ctx context.Context, h jobs.Handler, run *jobs.Run) error { return h(ctx, run) })
 	r.RegisterKind(items.CopyJobKind, items.CopyJobSpec(copyJob))
 	r.RegisterKind(items.MoveJobKind, items.CopyJobSpec(copyJob))
+	// The restore and the emptying of the trash can (R-STOR-023).
+	r.RegisterKind(items.TrashJobKind, items.TrashJobSpec(
+		a.restoreJob.handler("restore job", func(ctx context.Context, h jobs.Handler, run *jobs.Run) error { return h(ctx, run) })))
+	r.RegisterKind(items.TrashPurgeJobKind, items.TrashJobSpec(
+		a.itemStore.handler("item store", func(ctx context.Context, store *items.Store, run *jobs.Run) error {
+			return store.RunTrashPurgeJob(ctx, run)
+		})))
 }
 
 // Items returns the item store of the files area, nil on a replica without it. The restore hands it to the remote-cache

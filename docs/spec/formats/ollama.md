@@ -772,6 +772,12 @@ sequenceDiagram
 - The replay acts only in a local Ollama repository and only on a manifest whose row and an item with exactly the digest (its own, or the
   blob a list's child is stored as) are stored; any other entry is "subject unknown", an incomplete one "skipped". The command removes the
   mark only on the same condition; a manifest deleted to confirm the withdrawal keeps its mark, so the digest stays refused.
+- **A restore from the trash is journaled too** ([Q-OLL-60](#q-oll-60--a-restore-from-the-trash-journals-the-models-it-brings-back),
+  storage.md R-STOR-023): `OnItemsRestored` of [restore.go](../../../internal/formats/ollama/restore.go) writes `ollama.manifest.restored`
+  with the deletion's entry for every manifest it brings back, a list's child included; the replay of
+  [journal_restored.go](../../../internal/formatdata/ollama/journal_restored.go) lifts the mark on the condition the reinstate has, so a
+  deletion and its restore, replayed in their order, withhold nothing (`TestR_OLL_020_ARestoreFromTheTrashReplaysAfterItsDeletion`,
+  `ollamalocal`, about 1.2 s, one model of a few hundred bytes).
 
 Acceptance criteria:
 
@@ -1209,6 +1215,22 @@ entry, `tag_sort_key`, is OCI's order, which ranks a tag such as `3.2` or `v1` a
 [package_view.sql](../../../internal/meta/postgres/queries/package_view.sql), `CatalogueStoredVersions` of
 [upstream_catalogue.sql](../../../internal/meta/postgres/queries/upstream_catalogue.sql), `OllamaStoredFile` and `OllamaVersionSizes`
 of [ollama.sql](../../../internal/meta/postgres/queries/ollama.sql).
+
+### Q-OLL-60 · A restore from the trash journals the models it brings back
+
+Status: **Decided by the development agent** on 2026-12-14, building M8-P2 — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: as OCI's ([oci.md](oci.md) Q-OCI-339): the deletion is journaled at the trash (storage.md Q-STOR-760), and a backup's replay would
+withhold a model a person restored from the trash on purpose.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ollama.manifest.restored`, journaled, per manifest the restore brings back (a list's child that comes back with its blob included); its replay lifts the mark while the row and an item with the digest are stored (chosen) | The same rule as OCI and the reinstate; never admits other bytes | One more event and handler |
+| (b) Journal nothing; `quader admin ollama reinstate` after a restore | Nothing to build | A restored model is withheld after every backup restore until someone acts |
+
+**Choice:** (a). The Bastion feed yields no entry for the event, as for OCI's. **Applied in the spec:** R-OLL-020; [storage.md](../storage.md)
+R-STOR-023.
 
 ## What this does not cover
 

@@ -20,7 +20,8 @@ func (fx *fixture) get(path string) (int, string) {
 
 // TestR_OLL_020_ARemovalJournalsEveryManifestWhoseRowGoes: removing a model's last tag journals ollama.manifest.deleted for the model with
 // the number of items its cascade removed; removing a list's tag journals the list and the child only it named; a removal into the trash
-// takes the model with its tag, drops no row and journals the model (storage.md Q-STOR-760), and its restore brings the model back. Unit tier on the kit's memory
+// takes the model with its tag, drops no row and journals the model (storage.md Q-STOR-760), and its restore brings the model back
+// and journals ollama.manifest.restored for it (R-STOR-023). Unit tier on the kit's memory
 // host, blobs of a few bytes.
 func TestR_OLL_020_ARemovalJournalsEveryManifestWhoseRowGoes(t *testing.T) {
 	fx := newFixture(t)
@@ -50,6 +51,10 @@ func TestR_OLL_020_ARemovalJournalsEveryManifestWhoseRowGoes(t *testing.T) {
 	}
 	if err := fx.h.Restore(t.Context(), nil, TagPath(name, "1b")); err != nil {
 		t.Fatal(err)
+	}
+	// The restore journals the reversal, so a replay after a backup restore lifts the deletion's mark again (storage.md R-STOR-023).
+	if r := fx.twin.restored; len(r) != 1 || r[0].Name != name || DigestText(r[0].Digest) != digest(manifestOf(cfgM, layersM)) {
+		t.Fatalf("the restore journaled %+v, want the model", r)
 	}
 
 	if err := fx.h.Remove(t.Context(), rq, "delete", ManifestPath(name, digest(manifestOf(cfgM, layersM)))); err != nil {

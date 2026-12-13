@@ -23,6 +23,7 @@ type hooks struct {
 var (
 	_ items.Hooks     = (*hooks)(nil)
 	_ items.CopyHooks = (*hooks)(nil)
+	_ items.Restorer  = (*hooks)(nil)
 )
 
 // OnCommit implements [items.Hooks].
@@ -44,6 +45,11 @@ func (h *hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 // VersionClosure implements [items.CopyHooks] by handing the call to the wrapped hooks.
 func (h *hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.CopyVersionKey) ([]items.ClosurePath, bool, error) {
 	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
+}
+
+// OnItemsRestored implements [items.Restorer] by handing the call to the wrapped hooks.
+func (h *hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.RestoredEvent) error {
+	return items.RestorerOf(h.inner).OnItemsRestored(ctx, tx, e)
 }
 
 // OnItemsCopied implements [items.CopyHooks]: a copy that linked a manifest into an OCI repository wakes the job as its commit would; the

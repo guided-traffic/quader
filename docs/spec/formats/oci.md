@@ -1372,6 +1372,14 @@ Priority: **P1** · Covers: quader-only
 - The event, the table, the journal registration, the serve-facts kinds, the set of names with a mark, the replay handler and the command
   are built; the entry of the event is `{"repository": <id>, "name", "digest", "actorId"}`, a claim that the replay checks against the
   restored database.
+- **A restore from the trash is journaled too** ([Q-OCI-339](#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back)).
+  The deletion is journaled when the manifest goes to the trash (storage.md Q-STOR-760); `OnItemsRestored` of
+  [restore.go](../../../internal/formats/oci/restore.go) writes `oci.manifest.restored` with the same entry for every manifest the restore
+  brings back. Its replay lifts the mark of the digest under the name, raises `rev_seq` and notifies the set of names with a mark, only
+  while the manifest row and an item with that digest are stored (`applied`); without a mark it is `already in effect`, and a manifest the
+  restored database does not hold is `subject unknown`. A replay in the journal's order thus ends where the installation was: a deletion
+  and its restore withhold nothing (`TestR_OCI_033_ARestoreFromTheTrashReplaysAfterItsDeletion`, area `ocilocal`, about 1.2 s, one image of
+  a few hundred bytes).
 
 Acceptance criteria:
 
@@ -6079,6 +6087,26 @@ owner objects.
 | (b) Accept any name and tag the item paths can hold | Fewer checks | A tag no client can pull; an attachment tag renamed away from the digest it names |
 
 **Choice:** (a). **Applied in the spec:** R-OCI-059.
+
+### Q-OCI-339 · A restore from the trash journals the manifests it brings back
+
+Status: **Decided by the development agent on 2026-12-14** in building package M8-P2 — selected from the options below; it stands until the
+owner objects. **Built.**
+
+Context: the deletion of a manifest is journaled when it goes to the trash (storage.md Q-STOR-760). A restore from the trash brings the
+manifest back; a later restore of a backup taken before the deletion replays `oci.manifest.deleted` and withholds an image a person
+restored on purpose [V, `replayManifestDeleted`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The restore writes `oci.manifest.restored`, journaled, per manifest it brings back; its replay lifts the mark only while the manifest row and an item with the digest are stored, as the reinstate does (chosen) | The replay in the journal's order ends where the installation was; never admits other bytes | One more event and replay handler |
+| (b) Journal nothing; the administrator reinstates after a restore | Nothing to build | An image restored from the trash is withheld after every backup restore until someone acts |
+| (c) The restore deletes the deletion's journal entry | No second event | The journal is append-only and already shipped to the object store |
+
+**Choice:** (a), as Ansible's `ansible.tombstone.cleared` does for its tombstone. The twin's case
+`TestR_OCI_033_ARestoreFromTheTrashJournalsTheManifestsItBringsBack` and the registration's `TestR_OCI_033_TheReplayHandlerIsRegisteredForTheRestoreEvent`
+hold the event, the integration case the replay. The Bastion feed yields no entry for the event: a restore widens what is served, as a
+publish does, and a Bastion's negative entry for the name ends after `negative_period` (bastion.md R-BAS-024, H-384). **Applied in the spec:** R-OCI-033; [storage.md](../storage.md) R-STOR-023.
 
 ## What this does not cover
 

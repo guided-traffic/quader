@@ -8863,6 +8863,42 @@ func (e TokenSuggestionType) Valid() bool {
 	}
 }
 
+// Defines values for TrashEntryKind.
+const (
+	TrashEntryKindFile TrashEntryKind = "file"
+)
+
+// Valid indicates whether the value is a known member of the TrashEntryKind enum.
+func (e TrashEntryKind) Valid() bool {
+	switch e {
+	case TrashEntryKindFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrashOperationCause.
+const (
+	TrashOperationCauseCleanup   TrashOperationCause = "cleanup"
+	TrashOperationCauseDelete    TrashOperationCause = "delete"
+	TrashOperationCauseOverwrite TrashOperationCause = "overwrite"
+)
+
+// Valid indicates whether the value is a known member of the TrashOperationCause enum.
+func (e TrashOperationCause) Valid() bool {
+	switch e {
+	case TrashOperationCauseCleanup:
+		return true
+	case TrashOperationCauseDelete:
+		return true
+	case TrashOperationCauseOverwrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpstreamAboutLinksKind.
 const (
 	UpstreamLinkDocumentation UpstreamAboutLinksKind = "documentation"
@@ -26897,6 +26933,96 @@ type TokenSuggestions struct {
 	More bool `json:"more"`
 }
 
+// TrashEntry One trashed file (storage.md R-STOR-023).
+type TrashEntry struct {
+	ExpiresAt   time.Time          `json:"expiresAt"`
+	Id          int64              `json:"id"`
+	Kind        TrashEntryKind     `json:"kind"`
+	OperationId openapi_types.UUID `json:"operationId"`
+
+	// Path The path the file had and comes back to.
+	Path string `json:"path"`
+
+	// Repository The qualified name `<projectKey>/<repoKey>`.
+	Repository string    `json:"repository"`
+	Sha256     string    `json:"sha256"`
+	Size       int64     `json:"size"`
+	TrashedAt  time.Time `json:"trashedAt"`
+
+	// TrashedBy The principal that deleted, `<kind>:<name>`; `null` for none.
+	TrashedBy *string `json:"trashedBy"`
+}
+
+// TrashEntryKind defines model for TrashEntry.Kind.
+type TrashEntryKind string
+
+// TrashEntryList defines model for TrashEntryList.
+type TrashEntryList struct {
+	Items      []TrashEntry `json:"items"`
+	NextCursor *string      `json:"nextCursor"`
+}
+
+// TrashOperation One deletion of the trash can (storage.md R-STOR-023, Q-STOR-748).
+type TrashOperation struct {
+	Bytes int64 `json:"bytes"`
+
+	// Cause A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
+	Cause TrashOperationCause `json:"cause"`
+
+	// ExpiresAt When a collection run removes the deletion for good under the retention in force.
+	ExpiresAt time.Time          `json:"expiresAt"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Items The files the deletion still holds in the trash can.
+	Items int64 `json:"items"`
+
+	// Package The package where the deletion's files are one version's.
+	Package *string `json:"package"`
+
+	// Path The path the deletion named.
+	Path string `json:"path"`
+
+	// Repository The qualified name `<projectKey>/<repoKey>` of the repository the deletion was made in.
+	Repository string    `json:"repository"`
+	TrashedAt  time.Time `json:"trashedAt"`
+
+	// TrashedBy The principal that deleted, `<kind>:<name>`; `null` for none.
+	TrashedBy *string `json:"trashedBy"`
+	Version   *string `json:"version"`
+}
+
+// TrashOperationCause A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
+type TrashOperationCause string
+
+// TrashOperationList defines model for TrashOperationList.
+type TrashOperationList struct {
+	Items      []TrashOperation `json:"items"`
+	NextCursor *string          `json:"nextCursor"`
+}
+
+// TrashRestoreInput What a restore takes; exactly one of `operationId`, `ids` and `source`.
+type TrashRestoreInput struct {
+	Ids         *[]int64            `json:"ids,omitempty"`
+	OperationId *openapi_types.UUID `json:"operationId,omitempty"`
+
+	// Overwrite Restore a unit whose path a live file holds; the occupant goes to the trash can.
+	Overwrite *bool `json:"overwrite,omitempty"`
+
+	// Source The entries of one repository at this path and below it.
+	Source *ContentLocation `json:"source,omitempty"`
+}
+
+// TrashRestoreResult What a restore did (R-STOR-023).
+type TrashRestoreResult struct {
+	Messages []CopyMessage `json:"messages"`
+
+	// Restored The files back where they were.
+	Restored int `json:"restored"`
+
+	// Skipped The files of the units skipped; they stay in the trash can.
+	Skipped int `json:"skipped"`
+}
+
 // UploadToken The token of one upload from the screen (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006).
 type UploadToken struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -32549,6 +32675,54 @@ type RotateTokenParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// DeleteTrashItemsParams defines parameters for DeleteTrashItems.
+type DeleteTrashItemsParams struct {
+	// OperationId The id of one deletion.
+	OperationId *openapi_types.UUID `form:"operationId,omitempty" json:"operationId,omitempty"`
+
+	// Ids Entry ids, the parameter repeated (`ids=81233&ids=81234`); at most 10000.
+	Ids *[]int64 `form:"ids,omitempty" json:"ids,omitempty"`
+
+	// Repository A qualified repository name `<projectKey>/<repoKey>`, with `path`.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// Path The entries at this path and below it, with `repository`.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+}
+
+// ListTrashItemsParams defines parameters for ListTrashItems.
+type ListTrashItemsParams struct {
+	// OperationId The id of one deletion; only its files.
+	OperationId *openapi_types.UUID `form:"operationId,omitempty" json:"operationId,omitempty"`
+
+	// Repository A qualified repository name `<projectKey>/<repoKey>`; only that repository's files.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// Path Only the files whose path is this path or lies below it; needs `repository`.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListTrashOperationsParams defines parameters for ListTrashOperations.
+type ListTrashOperationsParams struct {
+	// Repository A qualified repository name `<projectKey>/<repoKey>`; only that repository's deletions.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// Path Only the deletions whose path is this path or lies below it; needs `repository`.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // SetAllUpstreamRepositoriesVisibilityParams defines parameters for SetAllUpstreamRepositoriesVisibility.
 type SetAllUpstreamRepositoriesVisibilityParams struct {
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
@@ -33516,6 +33690,9 @@ type RevokeTokenByValueJSONRequestBody = RevokeByValueRequest
 
 // RotateTokenJSONRequestBody defines body for RotateToken for application/json ContentType.
 type RotateTokenJSONRequestBody = RotateRequest
+
+// RestoreTrashJSONRequestBody defines body for RestoreTrash for application/json ContentType.
+type RestoreTrashJSONRequestBody = TrashRestoreInput
 
 // SetAllUpstreamRepositoriesVisibilityJSONRequestBody defines body for SetAllUpstreamRepositoriesVisibility for application/json ContentType.
 type SetAllUpstreamRepositoriesVisibilityJSONRequestBody = UpstreamRepositoryVisibilityRequest
@@ -36157,6 +36334,21 @@ type ServerInterface interface {
 	// RotateToken Rotate a token
 	// (POST /api/v1/tokens/{id}/rotate)
 	RotateToken(w http.ResponseWriter, r *http.Request, id string, params RotateTokenParams)
+	// DeleteTrashItems Remove files from the trash can for good
+	// (DELETE /api/v1/trash-can/items)
+	DeleteTrashItems(w http.ResponseWriter, r *http.Request, params DeleteTrashItemsParams)
+	// ListTrashItems List the files in the trash can
+	// (GET /api/v1/trash-can/items)
+	ListTrashItems(w http.ResponseWriter, r *http.Request, params ListTrashItemsParams)
+	// ListTrashOperations List the deletions in the trash can
+	// (GET /api/v1/trash-can/operations)
+	ListTrashOperations(w http.ResponseWriter, r *http.Request, params ListTrashOperationsParams)
+	// PurgeTrash Empty the trash can of every repository
+	// (POST /api/v1/trash-can/purge)
+	PurgeTrash(w http.ResponseWriter, r *http.Request)
+	// RestoreTrash Restore files from the trash can
+	// (POST /api/v1/trash-can/restorations)
+	RestoreTrash(w http.ResponseWriter, r *http.Request)
 	// ListUpstreamRepositories List the well-known repositories of the project upstream
 	// (GET /api/v1/upstream-repositories)
 	ListUpstreamRepositories(w http.ResponseWriter, r *http.Request)
@@ -61080,6 +61272,263 @@ func (siw *ServerInterfaceWrapper) RotateToken(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteTrashItems operation middleware
+func (siw *ServerInterfaceWrapper) DeleteTrashItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteTrashItemsParams
+
+	// ------------- Optional query parameter "operationId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "operationId", r.URL.Query(), &params.OperationId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "operationId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operationId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteTrashItems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTrashItems operation middleware
+func (siw *ServerInterfaceWrapper) ListTrashItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTrashItemsParams
+
+	// ------------- Optional query parameter "operationId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "operationId", r.URL.Query(), &params.OperationId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "operationId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operationId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrashItems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTrashOperations operation middleware
+func (siw *ServerInterfaceWrapper) ListTrashOperations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTrashOperationsParams
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrashOperations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeTrash operation middleware
+func (siw *ServerInterfaceWrapper) PurgeTrash(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeTrash(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreTrash operation middleware
+func (siw *ServerInterfaceWrapper) RestoreTrash(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreTrash(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpstreamRepositories operation middleware
 func (siw *ServerInterfaceWrapper) ListUpstreamRepositories(w http.ResponseWriter, r *http.Request) {
 
@@ -64415,6 +64864,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal", wrapper.RevealFileLink)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/children", wrapper.ListChildren)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/stats", wrapper.GetItemStats)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/trash-can/operations", wrapper.ListTrashOperations)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/trash-can/items", wrapper.DeleteTrashItems)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/trash-can/items", wrapper.ListTrashItems)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/trash-can/restorations", wrapper.RestoreTrash)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/trash-can/purge", wrapper.PurgeTrash)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/endpoints", wrapper.ListEndpoints)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/endpoints/{endpoint}", wrapper.GetEndpoint)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/endpoints/{endpoint}/exposure-rules", wrapper.ListExposureRules)

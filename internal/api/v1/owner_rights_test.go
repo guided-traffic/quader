@@ -53,6 +53,12 @@ var ownerRightsExempt = map[string]string{
 		"target path with the request's subject and scope through the decision point (R-STOR-019)",
 	"moveContent":        "as copyContent",
 	"copyPackageVersion": "as copyContent, on the version's items and their target paths (R-STOR-119)",
+	// >>> M8-P2 trash can
+	"restoreTrash": "the files service decides deploy and delete on every entry's path with the request's subject and scope through " +
+		"the decision point (R-STOR-023)",
+	"deleteTrashItems": "the files service decides delete or manage on every entry's path with the request's subject and scope " +
+		"through the decision point (R-STOR-023)",
+	// <<< M8-P2 trash can
 	"setPackageYank": "the format decides deploy on the package with the request's subject and scope through the decision point, as a " +
 		"protocol write of its own does (R-API-085)",
 	"clearPackageYank": "as setPackageYank",
@@ -178,6 +184,11 @@ var ownerRightsReads = map[string]string{
 	"getBastion": "endpoints:read or limits:read through the decision point with the scope (GetBastion, R-BAS-093); nothing of the " +
 		"caller's account",
 	"listDeliveryRules": "decided through the decision point with the scope (requireRuleReader, R-CUR-005)",
+	// >>> M8-P2 trash can
+	"listTrashOperations": "each deletion decided on its path (deploy or manage) through the decision point with the scope (R-STOR-022, " +
+		"R-STOR-023); nothing of the caller's account",
+	"listTrashItems": "as listTrashOperations, on each entry's path",
+	// <<< M8-P2 trash can
 	// The cleanup rules (cleanup_api.go): manage on the repository, or the role admin for a run of no repository's rule, through the
 	// decision point with the scope; nothing of the caller's account.
 	"listRepositoryCleanupRules":          "manage on the repository through the decision point with the scope (R-STOR-037)",

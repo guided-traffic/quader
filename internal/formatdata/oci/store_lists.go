@@ -213,6 +213,20 @@ func (s *Store) RecordManifestDeleted(ctx context.Context, tx meta.Tx, in rows.M
 	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventOCIManifestDeleted, in.RepoKey, in.Name, in.Actor, details, entry))
 }
 
+// RecordManifestRestored writes oci.manifest.restored with its journal entry in the transaction of the restore (storage.md R-STOR-023).
+func (s *Store) RecordManifestRestored(ctx context.Context, tx meta.Tx, in rows.ManifestRestored) error {
+	digest := "sha256:" + hex.EncodeToString(in.Digest[:])
+	details, err := json.Marshal(map[string]any{"name": in.Name, "digest": digest, "unit": in.Name})
+	if err != nil {
+		return err
+	}
+	entry, err := journalEntry(rows.ManifestDeleted{RepoID: in.RepoID, Name: in.Name, Digest: in.Digest, Actor: in.Actor})
+	if err != nil {
+		return err
+	}
+	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventOCIManifestRestored, in.RepoKey, in.Name, in.Actor, details, entry))
+}
+
 // event completes an audit event of the OCI data port: the repository, the image name as the subject, the actor of the request when
 // it is the principal with the id, and the source.
 func (s *Store) event(ctx context.Context, typ, repoKey, name, actorID string, details, journal []byte) audit.Event {

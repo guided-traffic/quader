@@ -28,6 +28,7 @@ type hooks struct {
 var (
 	_ items.Hooks     = (*hooks)(nil)
 	_ items.CopyHooks = (*hooks)(nil)
+	_ items.Restorer  = (*hooks)(nil)
 )
 
 // OnCommit implements [items.Hooks]. An error of the evaluation rolls the commit back, as the format's own does.
@@ -65,6 +66,27 @@ func (h *hooks) OnItemsRemoved(ctx context.Context, tx meta.Tx, e items.RemovedE
 // VersionClosure implements [items.CopyHooks] by handing the call to the wrapped hooks.
 func (h *hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.CopyVersionKey) ([]items.ClosurePath, bool, error) {
 	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
+}
+
+// OnItemsRestored implements [items.Restorer]: after the format's restore hook, the restored versions are evaluated again in the
+// restoring transaction, as a publish of them is (storage.md R-STOR-023): their findings resolved with version_removed when they went to
+// the trash, and a restore that left them resolved would serve a blocked version unblocked. A companion file is passed over by the
+// evaluation, which evaluates a version by its lead item.
+func (h *hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.RestoredEvent) error {
+	if err := items.RestorerOf(h.inner).OnItemsRestored(ctx, tx, e); err != nil {
+		return err
+	}
+	for _, it := range e.Items {
+		if it.Version == 0 {
+			continue
+		}
+		if err := h.ev.OnVersionCommitted(ctx, tx, vuln.CommittedVersion{
+			RepoID: e.Repo.ID, Repo: e.Repo.Name, Format: e.Repo.Format, ItemID: it.Item.ID, Trigger: vuln.TriggerPublish,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // OnItemsCopied implements [items.CopyHooks]: after the format's OnItemsCopied gave the copied items their versions in the target, each

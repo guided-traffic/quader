@@ -647,6 +647,14 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 	reg.RegisterKind(items.CopyJobKind, items.CopyJobSpec(copyJob))
 	reg.RegisterKind(items.MoveJobKind, items.CopyJobSpec(copyJob))
+	reg.RegisterKind(items.TrashJobKind, items.TrashJobSpec(func(ctx context.Context, run *jobs.Run) error {
+		return r.files.RestoreJob(func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (files.Access, error) {
+			return edge.Begin(ctx, r.engine, sub, names...)
+		}, e)(ctx, run)
+	}))
+	reg.RegisterKind(items.TrashPurgeJobKind, items.TrashJobSpec(func(ctx context.Context, run *jobs.Run) error {
+		return r.items.RunTrashPurgeJob(ctx, run)
+	}))
 	reg.Freeze()
 	r.queue = jobs.NewQueue(jobs.QueueOptions{DB: r.db.Main(), Registry: reg, Signals: r.signals, Log: quiet})
 	if o.worker {

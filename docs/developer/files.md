@@ -50,6 +50,7 @@ quotas are P1.
 | [files/children_merged.go](../../internal/files/children_merged.go) | the merged folder of a virtual repository whose format's protocol is `/files/` (`mergedChildren`, `listedMembers`, `mergePages`, `openMergedCursor`; Q-STOR-719) |
 | [files/delete.go](../../internal/files/delete.go) | `Delete`: the decisions, then `items.Store.Delete` with the subtree check as its callback and, in its `Extra`, the recorded write and the format's `CheckRemoval` |
 | [files/copy.go](../../internal/files/copy.go), [items/copy.go](../../internal/items/copy.go), [formathost/copy.go](../../internal/formathost/copy.go), [api/v1/copy_api.go](../../internal/api/v1/copy_api.go), [queries/copy.sql](../../internal/meta/postgres/queries/copy.sql) | the copy and the move (R-STOR-019, R-STOR-119); see [Copy and move](#copy-and-move) |
+| [files/trash.go](../../internal/files/trash.go), [items/restore.go](../../internal/items/restore.go), [api/v1/trash_api.go](../../internal/api/v1/trash_api.go), [queries/trash_restore.sql](../../internal/meta/postgres/queries/trash_restore.sql) | the trash can's listing, restore and permanent removal (R-STOR-023); see [The trash can](#the-trash-can) |
 | [items/](../../internal/items/) | the store; see [items.md](items.md) |
 | [api/edge/content.go](../../internal/api/edge/content.go) | `ServeItem`: ETag, `Last-Modified`, the conditional rules, `Range`, `Content-Length`, the content headers, the aborted body |
 | [api/edge/conditional.go](../../internal/api/edge/conditional.go) | `If-Match`, `If-None-Match`, `If-(Un)Modified-Since`, `Range`, `If-Range` of RFC 9110 |
@@ -67,7 +68,7 @@ quotas are P1.
 | [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161) |
 | [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
 | [audit/events_copy.go](../../internal/audit/events_copy.go) | `artifact.copied`, `artifact.moved` (transactional) |
-| [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted` (transactional), `artifact.downloaded` and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
+| [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted`, `artifact.restored`, `artifact.purged` (transactional), `artifact.downloaded` and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
 
 ## The content routes
 
@@ -271,6 +272,30 @@ flowchart TD
 - Properties: `CopyItemProperties` copies user keys with `copyProperties` and the format's own namespace in a version copy (Q-STOR-754).
 - The job re-plans on every attempt and holds the credential per batch with `Standings.Hold` (Q-STOR-755); copies found unchanged and
   sources already moved make a retry idempotent.
+
+## The trash can
+
+The listing, the restore and the permanent removal of R-STOR-023 reuse the copy's machinery: units in savepoints (`inUnit`), the shadowing
+check of the seam, the job pattern of `CopyJob`.
+
+```mermaid
+flowchart TD
+  S["TrashSelection: operation, ids,<br/>or repository + path"] --> P["Store.PlanTrash: cutUnits<br/>(op + package, or op + path)"]
+  P --> D["decideTrash: deploy and delete<br/>on every path, else 403"]
+  D -- "more than max_sync_items" --> J["job trash-restore<br/>(RestoreJob: plan again, batches)"]
+  D --> A["admitTrash (patterns, quota),<br/>shadowTrash (first version, claims)"]
+  A --> R["Store.Restore: per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions, OnItemsRestored"]
+```
+
+- `cutUnits` keys a file by its deletion and the package `Options.Units` gives its path (Q-STOR-767); a seed id selects its unit.
+- `clearPath` creates the folders a file needs, refuses a folder or a generated file at the path, and with `overwrite` sends a live file to
+  the trash through `removeRows` with an operation of cause `overwrite`.
+- The hook is `Restorer.OnItemsRestored` (`formathost.Hooks` calls the format's `ItemsRestorer`); wrappers pass it on with `RestorerOf`,
+  and `vuln/evaluate` evaluates the restored versions again (Q-STOR-769).
+- `PurgeTrash` purges whole units with `purgeRows` and records `artifact.purged`; `EmptyTrash` (the job `trash-purge`) purges every
+  operation as the expiry does and records nothing per file.
+- A listing filters rows by `trashVisible` (`deploy`, then `manage`, one `PathsAllowed` per repository and action) and reads at most
+  `trashScanRounds` store pages per page (Q-STOR-768).
 
 ## Listings and statistics
 

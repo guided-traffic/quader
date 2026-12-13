@@ -73,15 +73,21 @@ func (noBytes) Open(context.Context, [32]byte, int64) (io.ReadCloser, error) {
 // the format registered, with the replica's change log as the notifier.
 func (e *env) replay(p port, raw string) journal.Result {
 	e.t.Helper()
-	h, ok := journal.HandlerFor(audit.EventOllamaManifestDeleted)
+	return e.replayEvent(p, audit.EventOllamaManifestDeleted, raw)
+}
+
+// replayEvent is replay for an entry of the given event.
+func (e *env) replayEvent(p port, event, raw string) journal.Result {
+	e.t.Helper()
+	h, ok := journal.HandlerFor(event)
 	if !ok {
-		e.t.Fatal("no replay handler for ollama.manifest.deleted")
+		e.t.Fatal("no replay handler for " + event)
 	}
 	x := testenv.RandHex(16)
 	at := time.Now().Add(-time.Minute)
 	o := journal.Object{
 		V: journal.Version, ID: x[:8] + "-" + x[8:12] + "-4" + x[13:16] + "-8" + x[17:20] + "-" + x[20:], At: at.UTC(),
-		Event: audit.EventOllamaManifestDeleted, Entry: json.RawMessage(raw),
+		Event: event, Entry: json.RawMessage(raw),
 	}
 	if _, err := o.Encode(); err != nil {
 		e.t.Fatalf("object: %v", err)
@@ -297,4 +303,51 @@ func TestR_OLL_020_ADeletedModelIsWithheldAfterTheReplayAndReinstatedByTheComman
 			t.Errorf("event %+v", reinstated)
 		}
 	})
+}
+
+// TestR_OLL_020_ARestoreFromTheTrashReplaysAfterItsDeletion: a model deleted into the trash and restored from it through the management
+// API journals both (storage.md R-STOR-023, Q-OLL-60); a backup restore from before the deletion replays the deletion, which withholds
+// the model, and then the restore, which lifts the mark for the same stored bytes, so the model is served again. Integration tier on the
+// area's shared installation, bob's Ollama client on the bound host, one model of a name of its own (restore/back), blobs of a few
+// hundred bytes; about a second.
+func TestR_OLL_020_ARestoreFromTheTrashReplaysAfterItsDeletion(t *testing.T) {
+	e := newEnv(t)
+	p := e.port()
+	bound, bob := on(boundHost), e.ollama(e.bobKey)
+	m := ollamaclient.NewModel("back", 256, []byte("{{ .Prompt }} back"))
+	if a := bob.Push(bound, "restore/back", "1", m); a.Status != http.StatusCreated {
+		t.Fatalf("push: %d %s", a.Status, a.Body)
+	}
+	get := func() int { return bob.Call(http.MethodGet, bound+"/v2/restore/back/manifests/1", nil, nil).Status }
+	if s := e.files(http.MethodDelete, "restore/back/_tags/1"); s/100 != 2 {
+		t.Fatalf("DELETE of the tag: %d", s)
+	}
+	op := e.st.Text(`SELECT trash_operation::text FROM items WHERE path = 'restore/back/_tags/1' AND trashed_at IS NOT NULL`)
+	a := e.st.Do(e.rep, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": op})
+	var res struct{ Restored, Skipped int }
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &res) != nil || res.Restored == 0 || res.Skipped != 0 {
+		t.Fatalf("restore: %d %s", a.Status, a.Body)
+	}
+	if s := get(); s != http.StatusOK {
+		t.Fatalf("the restored model answers %d", s)
+	}
+	entry := func(event string) string {
+		t.Helper()
+		q := `FROM revocation_outbox WHERE event = $1 AND entry->>'name' = 'restore/back'`
+		if n := e.st.Number(`SELECT count(*) `+q, event); n != 1 {
+			t.Fatalf("%d journal entries of %s, want one", n, event)
+		}
+		return e.st.Text(`SELECT entry::text `+q, event)
+	}
+	deleted, restored := entry(audit.EventOllamaManifestDeleted), entry(audit.EventOllamaManifestRestored)
+	// The backup from before the deletion holds the model as it is live now: the replay runs both entries in their order.
+	if r := e.replayEvent(p, audit.EventOllamaManifestDeleted, deleted); r.Outcome != journal.Applied || get() != http.StatusNotFound {
+		t.Fatalf("the replay of the deletion: %q %s, the tag answers %d", r.Outcome, r.Detail, get())
+	}
+	if r := e.replayEvent(p, audit.EventOllamaManifestRestored, restored); r.Outcome != journal.Applied || get() != http.StatusOK {
+		t.Fatalf("the replay of the restore: %q %s, the tag answers %d", r.Outcome, r.Detail, get())
+	}
+	if r := e.replayEvent(p, audit.EventOllamaManifestRestored, restored); r.Outcome != journal.AlreadyInEffect {
+		t.Errorf("a second replay of the restore: %q", r.Outcome)
+	}
 }

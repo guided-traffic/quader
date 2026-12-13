@@ -83,12 +83,16 @@ func noFeedEntry() map[string]string {
 		"authz.ownership.removed":          "bounds who may publish a package name (R-AUTHZ-018); a read is never decided by ownership",
 		"authz.ownership.released":         "bounds who may publish a package name (R-AUTHZ-018); a read is never decided by ownership",
 		audit.EventAnsibleTombstoneCleared: "frees the number of a deleted Ansible Galaxy version, which widens what may be published and changes no byte a Bastion holds (Q-BAS-175)",
-		audit.EventPackagePublished:        "reserves the version numbers a publish took (R-HA-054); a Bastion never publishes",
-		audit.EventProjectDeleted:          "a project is deleted only when it holds no repository and no service account, and its policies are deleted before it, each journaled as authz.policy.deleted (grants)",
-		audit.EventBastionDeleted:          "a registration is no caller a Bastion answers; its tokens' token.revoked entries come before it, and the Bastion learns of its end from 401 bastion_token_invalid (R-BAS-006, Q-BAS-145)",
-		audit.EventGroupUpdated:            "clearing auto-join removes no membership that exists (R-AUTH-019): only users created afterwards stay out of the group; a rename or a description changes no grant",
-		audit.EventUserUpdated:             "removes a pending identity link, which no caller holds until a login completes it; a profile change changes no grant",
-		audit.EventMalwareSettingsChanged:  "turning the switch on changes which bytes the main installation serves in every repository; a content entry for every repository would empty every Bastion's cache, so a Bastion learns it at its next revalidation (H-1102, Q-BAS-164)",
+		// A restore from the trash (storage.md R-STOR-023) serves again the bytes a deletion withheld: it widens what is read, as a publish
+		// does, and a Bastion's negative entry for the name ends after negative_period (R-BAS-024, H-384).
+		audit.EventOCIManifestRestored:    "lifts the withholding of a deleted manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
+		audit.EventOllamaManifestRestored: "lifts the withholding of a deleted model manifest whose same bytes are stored, which widens what is served and narrows nothing a Bastion keeps (R-STOR-023)",
+		audit.EventPackagePublished:       "reserves the version numbers a publish took (R-HA-054); a Bastion never publishes",
+		audit.EventProjectDeleted:         "a project is deleted only when it holds no repository and no service account, and its policies are deleted before it, each journaled as authz.policy.deleted (grants)",
+		audit.EventBastionDeleted:         "a registration is no caller a Bastion answers; its tokens' token.revoked entries come before it, and the Bastion learns of its end from 401 bastion_token_invalid (R-BAS-006, Q-BAS-145)",
+		audit.EventGroupUpdated:           "clearing auto-join removes no membership that exists (R-AUTH-019): only users created afterwards stay out of the group; a rename or a description changes no grant",
+		audit.EventUserUpdated:            "removes a pending identity link, which no caller holds until a login completes it; a profile change changes no grant",
+		audit.EventMalwareSettingsChanged: "turning the switch on changes which bytes the main installation serves in every repository; a content entry for every repository would empty every Bastion's cache, so a Bastion learns it at its next revalidation (H-1102, Q-BAS-164)",
 		// Quader's signing identity (signatures.md R-SIG-048, R-SIG-059): what a withdrawal changes on the wire, npm's keys and the
 		// documents that carry the identity's signatures, reaches a Bastion as those documents' new revisions, not as an entry of its own.
 		audit.EventSigningRemoved: "stops the signing identity; the keys document and the npm documents it changes reach a Bastion as their new revisions (R-SIG-048)",

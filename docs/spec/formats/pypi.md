@@ -1791,6 +1791,10 @@ does on the client is outside what any index checks. What makes it real: a malic
 
 ### H-3260 · A version whose every file was trashed comes back from the trash without its yank
 
+**Closed on 2026-12-14** by M8-P2: the restore makes the trashed version row live again where no live row of the version exists, with every
+attribute it had, the yank among them (`UntrashVersions` of
+[trash_restore.sql](../../../internal/meta/postgres/queries/trash_restore.sql), storage.md R-STOR-023).
+
 Component: the restore of a local repository (R-PYPI-012, `OnItemsRestored` of [hooks.go](../../../internal/formats/pypi/hooks.go)).
 Subject: a yanked version all of whose files were trashed. Dormant while the platform has no trash (R-STOR-022). The last file's trash
 trashes the version row, and the yank hangs on that row; a restore makes the files' rows live again, but the format's writer has no way to

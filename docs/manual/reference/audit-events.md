@@ -217,7 +217,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `content`
 
 <details>
-<summary>56 events</summary>
+<summary>60 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -233,6 +233,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `artifact.downloaded` | after the request | `bastion`, `connection`, `delivery`, `encrypted`, `linkExpiresAt`, `origin`, `package`, `path`, `replica`, `sha256`, `size`, `unit`, `version` |
 | `artifact.moved` | with the change | `sha256`, `shadowCheck`, `size`, `source`, `target` |
 | `artifact.properties_changed` | with the change | `deploy`, `items`, `path`, `recursive`, `removed`, `set`, `truncated` |
+| `artifact.purged` | with the change | `job`, `operation`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
+| `artifact.restored` | with the change | `job`, `operation`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
 | `bastion.data_key.handed` | with the change | `bastion`, `connection`, `linkExpiresAt`, `package`, `replica`, `sha256`, `storageKeyId`, `unit`, `version` |
 | `cleanup.exception.removed` | with the change | `exception`, `key`, `mark`, `package`, `path`, `scope`, `version` |
 | `cleanup.marks.executed` | with the change | `bytes`, `bytesFreed`, `errorCode`, `evaluated`, `failed`, `key`, `kind`, `marked`, `removed`, `run`, `scope`, `selected`, `status`, `unmarked`, `unmatched` |
@@ -260,8 +262,10 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `npm.reinstate` | with the change | `integrity`, `journal_entry`, `package`, `version` |
 | `npm.unpublish` | with the change | `integrity`, `job`, `package`, `unit`, `version` |
 | `oci.manifest.deleted` | with the change | `deleted`, `digest`, `job`, `name`, `unit` |
+| `oci.manifest.restored` | with the change | `digest`, `name`, `unit` |
 | `oci.reinstate` | with the change | `digest`, `name` |
 | `ollama.manifest.deleted` | with the change | `deleted`, `digest`, `name`, `unit` |
+| `ollama.manifest.restored` | with the change | `digest`, `name`, `unit` |
 | `ollama.reinstate` | with the change | `digest`, `name` |
 | `package.deleted` | with the change | `job`, `package`, `unit`, `version` |
 | `package.metadata_changed` | with the change | `alternatePackage`, `change`, `message`, `package`, `reason`, `reasons`, `version` |
