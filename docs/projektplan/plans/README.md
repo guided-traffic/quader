@@ -15,3 +15,4 @@ record of what was built is in the git history of the former `promt.md` and in t
 | [pypi-plan.md](pypi-plan.md) | FULL.md F2, PyPI in the three classes: specified, twelve packages, building; PEP 740 attestations kept and verified (the owner, 2026-12-12), their packages to be specified |
 | [helm-plan.md](helm-plan.md) | FULL.md F3, Helm chart repositories in the three classes: specified, eleven packages, none in work; no owner question (the index's bound is the development agent's choice, Q-HELM-14) |
 | [oci-plan.md](oci-plan.md) | FULL.md F4's rest and F5 (build caches, WebAssembly, exposure, a tag's earlier images, promotion, Helm charts as OCI artifacts): specified, eleven packages, none in work; one owner question (when promotion is built) |
+| [go-plan.md](go-plan.md) | FULL.md F6, Go modules in the three classes: specified, ten packages, none in work; one owner question (modules that live in GitLab: a remote of the forge, or a publish from CI) |

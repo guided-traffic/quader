@@ -102,11 +102,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// formats/helm.md (R-HELM-001 to R-HELM-024, block B's F3) lists 13 P1 entries of PKG-HELM-*, the P2 entries PKG-HELM-007,
 	// PKG-HELM-016 and PKG-HELM-023 and the Later entry PKG-HELM-025. PyPI's PEP 740 attestations (R-PYPI-026 to R-PYPI-030) list the
 	// P2 entry BEYOND-022. F4's rest and F5 of formats/oci.md (R-OCI-053 to R-OCI-060) list the P1 entries PKG-DOCKER-029 and
-	// PKG-DOCKER-032 and the P2 entries PKG-DOCKER-036, PKG-OCI-015 and PKG-OCI-016.
+	// PKG-DOCKER-032 and the P2 entries PKG-DOCKER-036, PKG-OCI-015 and PKG-OCI-016. formats/go.md (R-GO-001 to R-GO-023, block B's
+	// F6) lists nine P1 entries of PKG-GO-* and the P2 entry PKG-GO-005.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
-		prioP1:    {514, 389},
-		prioP2:    {884, 97},
+		prioP1:    {514, 398},
+		prioP2:    {884, 98},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -128,11 +129,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 885 {
-			t.Errorf("listed entries: got %d, want 885", got)
+		if got := m.countSpecified(m.Features); got != 895 {
+			t.Errorf("listed entries: got %d, want 895", got)
 		}
-		if got := m.countOpen(m.Features); got != 1354 {
-			t.Errorf("not listed entries: got %d, want 1354", got)
+		if got := m.countOpen(m.Features); got != 1344 {
+			t.Errorf("not listed entries: got %d, want 1344", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -324,8 +325,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// Q-PYPI-38: R-PYPI-026 to R-PYPI-030 and R-SIG-080 to R-SIG-084, all P1): 1625 + 10.
 		// 1644 since F4's rest and F5 are specified (R-OCI-053 to R-OCI-060 and the copy of a version R-STOR-119; seven P1 and two
 		// P2 requirements, not built): 1635 + 9.
-		if len(m.Reqs) != 1644 || count[prioMVP] != 753 || count[prioP1] != 767 || count[prioP2] != 123 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1644 (753, 767, 123)",
+		// 1667 since Go modules are specified (F6 of block B: R-GO-001 to R-GO-023, all P1): 1644 + 23.
+		if len(m.Reqs) != 1667 || count[prioMVP] != 753 || count[prioP1] != 790 || count[prioP2] != 123 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1667 (753, 790, 123)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

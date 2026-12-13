@@ -2942,6 +2942,7 @@ Priority: **MVP** · Covers: RMT-004
 | `helm` | `jetstack` | Jetstack (cert-manager) | `https://charts.jetstack.io/` | none | |
 | `helm` | `argo` | Argo | `https://argoproj.github.io/argo-helm/` | none | |
 | `helm` | `grafana` | Grafana | `https://grafana.github.io/helm-charts/` | `github.com`, no credential | |
+| `go` | `golang` | Go module mirror | `https://proxy.golang.org/` | `sum.golang.org`, no credential (the checksum database the remote checks its modules against and relays to clients, [formats/go.md](formats/go.md) R-GO-012, R-GO-014; not built, GO-6) | yes |
 
 Which registries are presets is [Q-REPO-321](#q-repo-321--which-registries-are-presets). Verified on 2026-11-12 with one request
 each from a workstation, by the planning agent and again before the presets were built: the four OCI registries answer `GET /v2/`

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 885 specified, 1,354 open. 1,644 spec requirements:
-919 cover catalog features, 725 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 895 specified, 1,344 open. 1,667 spec requirements:
+938 cover catalog features, 729 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -54,7 +54,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 17 | 8 |
 | [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 0 | 39 |
 | [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 27 | 2 |
-| [Go modules format](#go-modules-format-pkg-go) | `PKG-GO` | 16 | – | 0 | 16 |
+| [Go modules format](#go-modules-format-pkg-go) | `PKG-GO` | 16 | – | 10 | 6 |
 | [Generic format](#generic-format-pkg-generic) | `PKG-GENERIC` | 11 | – | 11 | 0 |
 | [Ansible collection format](#ansible-collection-format-pkg-ansible) | `PKG-ANSIBLE` | 13 | – | 13 | 0 |
 | [Alpine Linux package format](#alpine-linux-package-format-pkg-apk) | `PKG-APK` | 14 | – | 0 | 14 |
@@ -2128,29 +2128,29 @@ Catalog page: [formats/pypi.md](../features/formats/pypi.md) · specified by pri
 
 ## Go modules format (PKG-GO)
 
-Catalog page: [formats/go.md](../features/formats/go.md) · specified by priority: P1 0 of 13 · P2 0 of 3
+Catalog page: [formats/go.md](../features/formats/go.md) · specified by priority: P1 9 of 13 · P2 1 of 3
 
 <details>
-<summary>16 features: 0 specified, 16 open</summary>
+<summary>16 features: 10 specified, 6 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-GO-001 | Go repositories in all three repository classes | P1 | open | – |
-| PKG-GO-002 | Module proxy endpoint of a repository | P1 | open | – |
-| PKG-GO-003 | Resolution only through local and virtual repositories | P1 | open | – |
-| PKG-GO-004 | Native `go` client configuration | P1 | open | – |
-| PKG-GO-005 | Companion client integration for Go | P2 | open | – |
-| PKG-GO-006 | Publish a module version | P1 | open | – |
-| PKG-GO-007 | Go remote repository and upstream kind | P1 | open | – |
-| PKG-GO-008 | Module-mirror remote | P1 | open | – |
+| PKG-GO-001 | Go repositories in all three repository classes | P1 | specified | [R-GO-001](../spec/formats/go.md), [R-GO-019](../spec/formats/go.md) |
+| PKG-GO-002 | Module proxy endpoint of a repository | P1 | specified | [R-GO-002](../spec/formats/go.md), [R-GO-003](../spec/formats/go.md), [R-GO-004](../spec/formats/go.md), [R-GO-005](../spec/formats/go.md), [R-GO-008](../spec/formats/go.md) |
+| PKG-GO-003 | Resolution only through local and virtual repositories | P1 | specified | [R-GO-015](../spec/formats/go.md) |
+| PKG-GO-004 | Native `go` client configuration | P1 | specified | [R-GO-017](../spec/formats/go.md), [R-GO-018](../spec/formats/go.md) |
+| PKG-GO-005 | Companion client integration for Go | P2 | specified | [R-GO-017](../spec/formats/go.md) |
+| PKG-GO-006 | Publish a module version | P1 | specified | [R-GO-005](../spec/formats/go.md), [R-GO-006](../spec/formats/go.md), [R-GO-007](../spec/formats/go.md), [R-GO-009](../spec/formats/go.md) |
+| PKG-GO-007 | Go remote repository and upstream kind | P1 | specified | [R-GO-010](../spec/formats/go.md), [R-GO-011](../spec/formats/go.md), [R-GO-012](../spec/formats/go.md), [R-GO-013](../spec/formats/go.md) |
+| PKG-GO-008 | Module-mirror remote | P1 | specified | [R-GO-010](../spec/formats/go.md), [R-GO-013](../spec/formats/go.md) |
 | PKG-GO-009 | VCS-backed remote for private modules | P1 | open | – |
 | PKG-GO-010 | GitHub and GitHub Enterprise upstreams | P2 | open | – |
 | PKG-GO-011 | GitLab upstream | P1 | open | – |
 | PKG-GO-012 | GitLab subgroup resolution | P1 | open | – |
 | PKG-GO-013 | Bitbucket Cloud and Bitbucket Server upstreams | P2 | open | – |
-| PKG-GO-014 | Checksum database proxy | P1 | open | – |
+| PKG-GO-014 | Checksum database proxy | P1 | specified | [R-GO-012](../spec/formats/go.md), [R-GO-014](../spec/formats/go.md) |
 | PKG-GO-015 | Following `go-import` meta tags | P1 | open | – |
-| PKG-GO-016 | Routing module paths to members of a virtual repository | P1 | open | – |
+| PKG-GO-016 | Routing module paths to members of a virtual repository | P1 | specified | [R-GO-011](../spec/formats/go.md), [R-GO-015](../spec/formats/go.md), [R-GO-016](../spec/formats/go.md) |
 
 </details>
 
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>725 requirements</summary>
+<summary>729 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3366,6 +3366,10 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-GENERIC-019 | Checksum files beside a file | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-GENERIC-033 | Remote: private addresses only with an administrator's flag | P1 | [formats/generic.md](../spec/formats/generic.md) |
 | R-GENERIC-032 | Test suites and their cost | P1 | [formats/generic.md](../spec/formats/generic.md) |
+| R-GO-020 | Advisories, the runtime, dependencies, cleanup, quotas and malware | P1 | [formats/go.md](../spec/formats/go.md) |
+| R-GO-021 | Endpoint exposure | P1 | [formats/go.md](../spec/formats/go.md) |
+| R-GO-022 | Signatures and the Bastion | P1 | [formats/go.md](../spec/formats/go.md) |
+| R-GO-023 | Test suites and their cost | P1 | [formats/go.md](../spec/formats/go.md) |
 | R-HELM-023 | Provenance, receipt attestations and the Bastion | P1 | [formats/helm.md](../spec/formats/helm.md) |
 | R-HELM-024 | Test suites and their cost | P1 | [formats/helm.md](../spec/formats/helm.md) |
 | R-HF-015 | Replicas, backups, audit and metrics | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
