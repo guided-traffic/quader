@@ -5,16 +5,6 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
-## 2026-12-13 · A remote without a search links to the upstream's search and explains how a name is found
-
-On the tab **Upstream** of a Terraform remote of registry.terraform.io, the lookup of `gitlabhq/gitlab` answered "The upstream has no
-package or version of this name." The owner: "Wenn der Terraform Upstream "gitlabhq/gitlab" nicht findet, was soll dann eingegeben
-werden? Gerade bei den Remotes die keine Suche unterstützen, braucht es einen Link zur Suche beim Anbieter und eine Aufklappbare
-Anleitung wie das entsprechende Remote gefunden werden und eingesetzt werden kann." The lookup took only the full origin address
-(`registry.terraform.io/gitlabhq/gitlab`) and no module. Package CUR-HELP specifies R-CUR-029 and builds it: a link to the upstream's
-own search where its protocol offers none, a closed disclosure with the format's steps and examples, the name as the provider's page
-shows it, and a validation error for a name of the wrong shape. This entry moves to the spec with R-CUR-029.
-
 ## 2026-12-12 · Promotion is built with M8's copy and move
 
 Shown, when F4's rest was planned ([oci-plan.md](plans/oci-plan.md#questions-for-the-owner)): build promotion, the platform's copy of a
