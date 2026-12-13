@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { MAX_SHOT_HEIGHT, SHOT_LOCALE, SHOT_WIDTH, ariaOf, docsShots, shootRegion, shotDir, shotReady, staleShot } from './docs-shots';
 import { locale } from './paths';
-import { trackRequests } from './requests';
+import { trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { KEEP_OPEN, screens } from './screens';
 import { settle } from './settle';
@@ -24,6 +24,9 @@ for (const shot of docsShots) {
     expect(screen, `the screen ${shot.screen} of the docs shot ${shot.id}`).toBeTruthy();
     expect(screen!.kinds, `the kinds of the screen ${shot.screen}`).toContain(shot.kind);
     trackRequests(page);
+    // The calls of the page's documents, counted in the page, as the renders do: settle waits for a call answered between two of its
+    // looks too (settle.ts).
+    await watchCalls(page);
     awaitAnswersOnUnroute(page);
     // As the renders: a walk's Details are not reopened from the browser's memory.
     await page.addInitScript((keep) => {

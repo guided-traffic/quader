@@ -5,8 +5,9 @@ import { isHeld } from './routes';
 /**
  * Waits until the screen stands still: the document loaded, the app's first navigation ended (its spinner of the first paint,
  * `.quader-boot`, gone) and no call of the app's API open for 400 ms after it (at most 15 s: a screen that polls never gets there and
- * is taken as it is), the fonts loaded and every finite animation finished. The renders (render.spec.ts) and the documentation's
- * screenshots (docs-shots.spec.ts) take their pictures of a screen that stands still.
+ * is taken as it is), the fonts loaded and every finite animation finished. It looks every 100 ms; on a page that watches its calls
+ * (watchCalls of requests.ts) a call that began since the last look counts as open, also one answered before it. The renders
+ * (render.spec.ts) and the documentation's screenshots (docs-shots.spec.ts) take their pictures of a screen that stands still.
  *
  * The first navigation loads the screen's code, which is no call of the API: on a busy runner 400 ms passed without a call between the
  * session's read and the screen's, and the run measured and pictured the first paint as the screen at 1,024 px (CI run 46312267845,
@@ -24,20 +25,33 @@ export async function settle(page: Page): Promise<void> {
   const start = Date.now();
   const deadline = start + 15_000;
   let quietSince = start;
-  let booting = false;
+  // The calls the page's document began, as watchCalls counts them in the page: a call answered between two looks is open at
+  // neither, and a chain of calls 100 ms apart ended the quiet after the sixth of eight (requests.spec.ts).
+  let begun = (await page.evaluate(look).catch(() => null))?.begun;
+  // Why the last look was not quiet, and whether the quiet was reached.
+  let why = '';
+  let still = false;
   while (Date.now() < deadline) {
     await page.waitForTimeout(100);
     // A call a walk holds open to picture a load (R-UI-217) is not waited for, nor is the first paint while one is held (the walk of the
-    // boot holds the session's read to picture it).
+    // boot holds the session's read to picture it). A held call begins once, and is waited for as open by neither count.
     const held = [...pending].some((r) => isHeld(r));
-    booting = !held && (await page.evaluate(() => document.querySelector('.quader-boot') !== null).catch(() => true));
-    if (booting || [...pending].some((r) => !isHeld(r))) quietSince = Date.now();
-    else if (Date.now() - quietSince >= 400) break;
+    const seen = await page.evaluate(look).catch(() => null);
+    const booting = !held && (seen === null || seen.booting);
+    const began = seen !== null && seen.begun !== begun;
+    if (seen !== null) begun = seen.begun;
+    const open = [...pending].filter((r) => !isHeld(r)).map((r) => r.url());
+    if (booting || began || open.length > 0) {
+      quietSince = Date.now();
+      why = [booting ? 'the first paint still shows' : '', open.length > 0 ? `still open: ${open.join(', ')}` : '', began ? 'a call began' : '']
+        .filter((w) => w !== '')
+        .join('; ');
+    } else if (Date.now() - quietSince >= 400) {
+      still = true;
+      break;
+    }
   }
-  if (Date.now() >= deadline && (booting || [...pending].some((r) => !isHeld(r)))) {
-    const open = [...pending].map((r) => r.url()).join(', ');
-    console.log(`settle: on ${new URL(page.url()).pathname}, after 15 s ${booting ? 'the first paint still shows' : ''}${booting && open ? '; ' : ''}${open ? `still open: ${open}` : ''}`);
-  }
+  if (!still) console.log(`settle: on ${new URL(page.url()).pathname}, after 15 s ${why}`);
   const t0 = Date.now();
   await page.evaluate(finished);
   // The time a call was open or the first paint showed, the quiet after it, and the fonts and animations.
@@ -182,6 +196,17 @@ export function debug(line: string): void {
     // Outside a test.
   }
   console.log(`${title ? `[${title}] ` : ''}${line}`);
+}
+
+/**
+ * What `settle` reads at each look (run in the page): whether the first paint shows, and the calls the page's document began, as
+ * callsBegun of requests.ts counts them (undefined on a page that does not watch them).
+ */
+function look(): { booting: boolean; begun: number | undefined } {
+  return {
+    booting: document.querySelector('.quader-boot') !== null,
+    begun: (window as unknown as { __renders?: { begun: number } }).__renders?.begun,
+  };
 }
 
 /** Waits for the fonts and every finite animation, and answers how many had not finished yet (run in the page). */

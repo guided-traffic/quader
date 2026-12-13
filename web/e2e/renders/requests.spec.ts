@@ -113,6 +113,9 @@ const loads: Record<string, string> = {
   // Begins eight calls, each 100 ms after the answer before it.
   eight: `const next = (n) => fetch('/api/fast').then((r) => r.text()).then(() => { out.textContent = String(n);
     if (n < 8) setTimeout(() => next(n + 1), 100); }); next(1);`,
+  // Begins twenty calls, each 100 ms after the answer before it: one look of settle in 100 ms finds few of them open.
+  twenty: `const next = (n) => fetch('/api/fast').then((r) => r.text()).then(() => { out.textContent = String(n);
+    if (n < 20) setTimeout(() => next(n + 1), 100); }); next(1);`,
   // Loads its view's module, which arrives after 300 ms and begins its call, as the app's first navigation does.
   module: `import('/module.js?' + Date.now());`,
 };
@@ -392,13 +395,21 @@ test('a load waits until the first paint is gone', async ({ context }) => {
 });
 
 // Five rounds at most: a load whose calls keep coming waits as settle does. Each round ends when the next call begins, after the
-// answer before it is shown. settle itself may end before the eighth: it looks every 100 ms, and a call answered at once is open
-// between two looks.
+// answer before it is shown.
 test('a load whose calls keep coming waits as settle does', async ({ context }) => {
   const page = await watchedPage(context);
   await page.goto(`${base}/load/eight`);
   expect(await settleLoad(page)).toBe('calls');
-  expect(Number(await page.locator('#out').textContent())).toBeGreaterThanOrEqual(5);
+  await expect(page.locator('#out')).toHaveText('8', { timeout: 1 });
+});
+
+// settle looks every 100 ms, and a call answered at once is open at neither of two looks: it counts the calls the page began as well,
+// so a chain of calls 100 ms apart is waited for to its end (a chain of eight stood still for settle after the sixth).
+test('settle waits for every call of a chain, also one answered between two of its looks', async ({ context }) => {
+  const page = await watchedPage(context);
+  await page.goto(`${base}/load/twenty`);
+  await settle(page);
+  await expect(page.locator('#out')).toHaveText('20', { timeout: 1 });
 });
 
 // A call a walk holds open to picture a load is not waited for (holdCalls of routes.ts): the load waits as settle does, which leaves

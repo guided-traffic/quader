@@ -574,7 +574,8 @@ running and stops only what it started: Quader with the sign-in provider (`serve
    each with the kinds of user that reach it. For each width the screen is loaded, then every tab of it (`role=tab` inside
    `main`) is opened in turn; each view is taken light and dark (`prefers-color-scheme`, which the app follows while no theme is
    stored, the theme button's "Follow the system"). A view is taken when the pointer has left it and no call of the app's API has been open for 400 ms (at most
-   15 s; a new document drops the calls of the one before it when it commits, not when its navigation begins: the old document
+   15 s; looked at every 100 ms, a call that began and answered between two looks counts, from the page's own count of its calls;
+   a new document drops the calls of the one before it when it commits, not when its navigation begins: the old document
    sends on until then, and Chromium cancels what it left open without a word to the run; a call carries the document that began it,
    since Firefox reports a new document's first call before its commit; a navigation inside the document keeps
    them, [requests.ts](../../web/e2e/renders/requests.ts), proven on pages of its own by `make ui-layout-test`). After a screen's load

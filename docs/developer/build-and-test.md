@@ -593,8 +593,27 @@ The case "a navigation inside the document keeps the calls open" of `requests.sp
 load. Firefox reports a new document's first call before the document's commit, and the tracker dropped every open call at the commit.
 A watched page's call now carries its document's time origin (the header `x-quader-renders-document`); at a commit the tracker reads
 the new document's and drops only the calls of an earlier one, also one reported after the commit. A case holds that order without a
-browser. Afterwards 600 runs of the case in Firefox, six workers at a load of 13 to 50, all passed. The documentation's screenshots do not
-watch their calls; they run in Chromium, which reports a commit first.
+browser. Afterwards 600 runs of the case in Firefox, six workers at a load of 13 to 50, all passed. The documentation's screenshots run in
+Chromium, which reports a commit first.
+
+#### A call between two looks of `settle`
+
+`settle` looked every 100 ms and knew only the calls open at a look: a call that began and answered between two looks was open at
+neither, so a chain of calls, each 100 ms after the answer before, stood still for it after the sixth of eight. At each look it now
+also reads how many calls the page's document began (`watchCalls` of [requests.ts](../../web/e2e/renders/requests.ts), counted in the
+page) and takes a changed count for a call. The documentation's screenshots (`docs-shots.spec.ts`) watch their calls as the renders do,
+so `settle` counts there too. Cases of `requests.spec.ts` (no stack, a second or two each in the three engines):
+
+| Case | Old `settle` | New |
+|---|---|---|
+| `settle` after a chain of twenty calls | returned after 4 to 8 of them in 30 of 30 runs | after all twenty |
+| `settleLoad` after a chain of eight calls (five rounds, then as `settle`) | after at least 5 (what the case asserted) | after all eight, asserted |
+
+The screens the change reaches (145 pairs of screen and kind of user, 2,667 pictures in both schemes from 390 to 1440 px) were rendered
+with the old and then the new `settle` on the same instance: every recorded field of every picture is the same (the URL, the overflow,
+the regions, the offender, the findings), and the 71 documentation screenshots compare equal to the committed ones. 140 pictures of 12
+screens have another height, each from what the instance held by then and not from the wait: a relative date one character longer
+("14 minutes ago" wraps), the second run's usage, the first run's replica listed as lost, the storage's 24 hours moved on.
 
 #### The tests of the CI scripts
 
