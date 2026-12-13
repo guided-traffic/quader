@@ -262,8 +262,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    WebKit's flake of `requests.spec.ts` was the test's: under load the act's 200 ms call had been answered before the first look, so
    five cases hold their call 2.5 s (at background priority 12 and 16 of 32 runs failed before, 0 of 32 after; the fixtures job about
    17 s longer). The weights wait for a green run that carries UT-9 to UT-11; the layout seed caused none of run 49151232121's reds (§3).
-   UT-12 **in work** since 2026-12-13: the waits of `TestR_VULN_034`, `TestR_OCI_040`, `TestR_BAS_015_…` and `TestMemoryAdmission`
-   follow the state they assert, not a clock, and `TestR_BAK_026_TargetSSE` loses its five retries.
+   UT-12 landed on 2026-12-13: `Stack.WaitJob` follows a job while it moves and fails at once with its state; `TestR_VULN_034` (the
+   end-of-life sync had held the vuln queue's slot 4.2 s in CI), `TestR_OCI_040_AConfigurationLeftUnread…`, the Bastion's feed reset
+   and restore and `TestMemoryAdmission` (the pool's wait past the harness's 3 s retry bound, reproduced) wait for what they assert,
+   and the backup target's SSE refusal is a unit test without five retries (shard a about 15–20 s less, derived). UT-13 **in work**
+   since 2026-12-13: what UT-12 left, the scan schedule's `VulnImageNextNew` that skips a row whose delay ended between two reads, and
+   the stack's `.invalid` sources that hold the vuln queue while name resolution is slow.
 4. **M8 · copy, move, the trash can and promotion** (the owner's choice of 2026-12-12, [decisions.md](decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)):
    planned on 2026-12-13 ([m8-plan.md](plans/m8-plan.md): eighteen packages, 39 builder-days, no question for the owner; Q-STOR-741 to
    Q-STOR-750, Q-UI-2076, Q-UI-2077, ADR-480, ADR-481). Two lanes: A M8-1 (the formats cascade on every reason, before the trash), M8-P1
@@ -285,9 +289,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    [rest-plan.md](plans/rest-plan.md) (the platform's, the operations' and the test machinery's open rest: 25 packages RS-1 to RS-25,
    50 builder-days, no question). **How a slot is filled:** an M8 package whose dependency has landed first; otherwise, in turn, the
    next package of the formats plan and of the rest plan, each in its plan's lane order. FC-23 and RS-21/RS-22 never run at once (both
-   in `internal/bastion`). FU-8 **in work** since 2026-12-13: five format leftovers (NuGet's folder delete answering `409
-   generated_item`, a failing model card failing the download, `markDeprecated` through `namedLatest`, the German wrap of npm's download
-   buttons, H-3505). FC-10, the L3 spec, **in work** since 2026-12-13 (a planner).
+   in `internal/bastion`). FU-8 landed on 2026-12-13: a NuGet version's folder is deleted in one request (its `.nuspec` an
+   ordinary item, Q-NUGET-185), a model card the upstream fails to serve fails no download (Q-HF-60), a suggestion is marked deprecated
+   by its format's named latest; npm's download buttons do not wrap in German (390 px breaks the file page's row the same in English).
+   What it left: H-3513 (a version with indexed symbols still answers `409`) and the unused `Companion.Generated`, both handed to
+   M8-P1; H-3505 (the Ansible reindex after a restore reads every archive) waits for the next small package, since M8-1 was not on
+   FU-8's base. FC-10, the L3 spec, **in work** since 2026-12-13 (a planner).
 
 ## 2 · Open work
 
@@ -365,7 +372,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 ## 3 · Findings of tests and CI
 
 - **Test and Release 49151232121** (5dafd90a1, 2026-12-13) released v0.286.0; jobs that do not gate failed: `integration (shard a)` on
-  `TestR_OCI_040_…`, `(shard b)` on `TestR_VULN_034_…` (`vulnimage/flow_test.go:526`, a 4 s clock wait for the push's scan job), the
+  `ociremote`'s `TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored` (its blob reads timed out in the node's stall), `(shard b)` on `TestR_VULN_034_…` (`vulnimage/flow_test.go:526`, a 4 s clock wait for the push's scan job), the
   layout checks' parts 2 to 6 on render and readiness timeouts. Cause, from the runner cluster's scheduling events (the builder of
   UT-11): five of the six layout legs and shard a ran on one node, `k8s-runner-lambda`, which stalled from 19:26 to 19:31; the small
   class requests no CPU, so the scheduler stacked them there (shard a at 4.5 times its baseline, shards b to d elsewhere at their pace).
@@ -427,23 +434,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   object store timed out together; the area took 575 s against 127 s; alone 34 s) and `TestR_ARCH_024_…` of `files` in the gate of OC-2
   (its setup's policy; alone 28 s), and once a statement timeout of `OCIBuildCacheLatest` (EXPLAIN about 1 ms) in a render run of
   the builder of OC-3 at load 87: load, not code; watched in CI, where the runners carry no such load.
-- UT-12 **in work** since 2026-12-13: **`TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` waits 60 s for the run of the task `describe`**, which
-  did not end in time once in the landing gate of OM-4/OM-5 at a load of about 100 (the area `oci` took 537 s against 100 s; the test
-  passed alone in 37 s on the same tree, 2026-12-12): watched in CI; if it recurs, the wait follows the job's own state, not a clock.
-- UT-12 **in work** since 2026-12-13: **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
-  time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
-  passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
 - **An endpoint's exposure fingerprint is the ceiling's also where its listener does not restrict** (seen by VF-1, 2026-12-13): a
   configured endpoint in mode `all` gets `fingerprint("all")` and `scan` the fingerprint of an empty rule set, where the doc comment of
   `EndpointFacts` promises `""`; only cache keys and ETag text, no reader sees more or less. Taking it from the ceiling only where the
   listener restricts changes the ETag of every document on the default endpoint; to be decided with the next change of exposure.
-- UT-12 **in work** since 2026-12-13: **`TestMemoryAdmission`'s case of far more slow downloads than the memory holds failed once** (shard b of run 49044184574, 5.2 s; passed
-  in the next run): watched; a second failure is looked into.
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
   (the builder estimates a flake under 1 % a run, not seen in CI): watched in CI; if it fails on the restore phase, the seed rises to
   120,000 rows (about 4 s a run).
-- UT-12 **in work** since 2026-12-13: **`TestR_BAK_026_TargetSSE` spends 12.6 s on five retries** because the local object store answers an SSE write with 500 (the builder of
-  UT-3, 2026-12-12): a store that refuses with a status that is not retried, or a retry setting of the backup target (a product change).
 - **OCI behind an endpoint with exposure rules is tested for a local repository only** (the builder of OC-6, 2026-12-13): a remote's and
   a virtual's paths and the package screens are wired the same way (read, not run); a remote's referrer is exposed once stored
   (H-3371). One integration step for a virtual behind a range would show it in about a second.
