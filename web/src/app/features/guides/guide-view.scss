@@ -18,6 +18,13 @@ quader-guide-view {
     margin-block-start: 0;
   }
 
+  // A word of inline code in the prose (`--version`, marked by guide-view.ts) never breaks inside itself: at 390 px `--version`
+  // broke as `-` / `-version` at its hyphen. A code of several words still breaks between them, and the full stop after a code
+  // stays on its line, which an inline-block box would not keep (main.scss, `.with-stop`).
+  .guide-prose .readme .guide-token {
+    white-space: nowrap;
+  }
+
   // A troubleshooting table fits the column (R-UI-125): its first column is a status (npm's 404) or a sentence (ClamAV's "A curl
   // error such as ..."), so it wraps like the others, and a long code breaks inside itself instead of widening the table past the
   // page. As one line, ClamAV's first column took the page at 390 px and left the reason and the remedy a word wide.

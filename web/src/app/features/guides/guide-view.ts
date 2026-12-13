@@ -20,6 +20,9 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { guideTitle } from './guide-titles';
 import { PackageReadmeView } from '../../views/packages/package-readme';
 
+/** The longest word of inline code kept whole: it fits a line of the prose at 390 px (some 40 characters of code). */
+const TOKEN_MAX = 32;
+
 /**
  * The explanation of a guide below its snippets (R-UI-121, R-UI-125, Q-UI-805): under the page's heading **Guide**, every section is
  * a closed row titled with its heading, in the server's topic order, the first one ("What a local repository is") too, so the
@@ -85,6 +88,26 @@ export class GuideView {
         code.classList.add('guide-name');
         const parts = breakParts(name, '_');
         code.replaceChildren(...parts.flatMap((p, i) => (i < parts.length - 1 ? [p, document.createElement('wbr')] : [p])));
+      }
+      // A word of the prose's inline code (`--version`, `quader/<chart>`) is one token that never breaks at its hyphens, slashes or
+      // dots: a code of one word is marked, a code of several words gets each word marked, so it still breaks between them
+      // (guide-view.scss). A word longer than a narrow line (an address) keeps breaking inside itself.
+      for (const code of this.host.nativeElement.querySelectorAll<HTMLElement>('.readme code')) {
+        if (code.closest('pre, th, td') || code.childElementCount > 0 || code.classList.contains('guide-token')) continue;
+        const text = code.textContent ?? '';
+        if (/^\S+$/.test(text)) {
+          if (text.length <= TOKEN_MAX) code.classList.add('guide-token');
+          continue;
+        }
+        code.replaceChildren(
+          ...text.split(/(\s+)/).map((part) => {
+            if (part === '' || /\s/.test(part) || part.length > TOKEN_MAX) return part;
+            const word = document.createElement('span');
+            word.className = 'guide-token';
+            word.textContent = part;
+            return word;
+          }),
+        );
       }
       for (const pre of this.host.nativeElement.querySelectorAll<HTMLPreElement>('.readme pre')) {
         if (pre.parentElement?.classList.contains('prose-code')) continue;

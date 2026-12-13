@@ -191,4 +191,25 @@ describe('Guides', () => {
     expect(codes.map((c) => c.classList.contains('guide-name'))).toEqual([true, false, true, false]);
     expect(codes.map((c) => c.textContent)).toEqual(['invalid_module', '<module>@<version>/', 'upstream_integrity_mismatch', 'GONOSUMDB']);
   });
+
+  it('R-UI-125 a word of the prose\'s inline code is one token, a code of several words breaks between them', async () => {
+    const long = 'oci://registry.example.com/web/oci-internal/chart';
+    const r = await renderScreen(GuideView, {
+      inputs: {
+        sections: [
+          {
+            id: 'helm.install',
+            topic: 'install',
+            title: 'Install',
+            html: `<p>Pin one with <code>--version</code>. Run <code>dotnet restore --no-http-cache</code>, name <code>${long}</code>.</p><pre><code>helm pull --version 1.0.0</code></pre>`,
+          },
+        ],
+      },
+    });
+    const codes = [...r.root.querySelectorAll<HTMLElement>('.readme p code')];
+    expect(codes.map((c) => c.classList.contains('guide-token'))).toEqual([true, false, false]);
+    expect([...codes[1]!.querySelectorAll('.guide-token')].map((w) => w.textContent)).toEqual(['dotnet', 'restore', '--no-http-cache']);
+    expect(codes.map((c) => c.textContent)).toEqual(['--version', 'dotnet restore --no-http-cache', long]);
+    expect(r.root.querySelector('.readme pre .guide-token')).toBeNull();
+  });
 });
