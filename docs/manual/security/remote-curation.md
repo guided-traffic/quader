@@ -74,6 +74,22 @@ the allow rules stay.
 In a repository that delivers only what is allowed, a search shows only what is delivered and says how many hits it leaves out. The
 address keeps the search, so you can share the link. When the registry cannot be asked, the tab says why and until when.
 
+### When the registry has no search
+
+Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the field is **Look up**:
+
+![A Terraform remote's tab Upstream: the links to the registry's searches and the guide under the field, open](../shots/remote-upstream-name-guide.light.png)
+
+| Part | What it does |
+|---|---|
+| **Search … on** *the registry's site* | Opens the registry's own search in a new tab, with what you typed in the field |
+| **How to find a package's name** | Closed by default: where the site shows the name and the forms the lookup takes, each with an example |
+| "The upstream has no package named …" | The name is well formed, but the registry does not have it: check it on the site |
+| "The lookup does not read this name" | The name has none of the forms listed under it |
+
+Copy the name as the site shows it: a Terraform provider `gitlabhq/gitlab` or `registry.terraform.io/gitlabhq/gitlab`, a module
+`terraform-aws-modules/vpc/aws`, a Maven `groupId:artifactId` (a version after it is left out), a `docker pull` reference.
+
 ### npm tags
 
 An npm tag such as `latest` or `next` names one version; it stands as a badge on that version's row, and **Filter versions and npm

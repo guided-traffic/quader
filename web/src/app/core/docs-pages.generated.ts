@@ -199,7 +199,8 @@ export interface DocPages {
     | 'npm-tags'
     | 'the-tab-upstream'
     | 'what-a-remote-repository-delivers'
-    | 'what-your-client-shows-when-the-rules-refuse';
+    | 'what-your-client-shows-when-the-rules-refuse'
+    | 'when-the-registry-has-no-search';
   'security/vulnerability-sources':
     | 'after-a-restore'
     | 'check-that-it-works'

@@ -1,0 +1,24 @@
+- search:
+  - text: Look up by name
+  - searchbox "Look up by name"
+  - button "Look up"
+  - paragraph:
+    - text: This upstream offers no search; enter a package's exact name. ·
+    - link "Search providers on registry.terraform.io (opens another site)":
+      - /url: https://registry.terraform.io/search/providers
+    - text: ·
+    - link "Search modules on registry.terraform.io (opens another site)":
+      - /url: https://registry.terraform.io/search/modules
+  - button "How to find a package's name" [expanded]
+  - paragraph: "Open the provider's or the module's page on the registry's site. Copy the address from its usage example: a provider's source in required_providers, a module's source."
+  - paragraph: "The lookup takes:"
+  - list:
+    - listitem:
+      - text: "A provider:"
+      - code: gitlabhq/gitlab
+    - listitem:
+      - text: "A provider with its registry:"
+      - code: registry.terraform.io/gitlabhq/gitlab
+    - listitem:
+      - text: "A module:"
+      - code: terraform-aws-modules/vpc/aws

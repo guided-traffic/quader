@@ -352,12 +352,12 @@ async function* issuances(page: Page): AsyncGenerator<string> {
  * A list with its first row's menu open (G5-20, R-UI-163): the menu of **Actions for <name>** over the list, which no other state shows,
  * so that the layout checks see its entries and the row it stands beside. One state per list that has a row menu; nothing is chosen.
  */
-/** The documentation's lightbox (R-UI-276): the page, then its diagram large, then its screenshot large. */
+/** The documentation's lightbox (R-UI-276): the page, then its first diagram large, then its first screenshot large. */
 async function* docsLightbox(page: Page): AsyncGenerator<string> {
-  await expect(page.locator('figure.diagram svg')).toBeVisible();
+  await expect(page.locator('figure.diagram svg').first()).toBeVisible();
   yield '';
   for (const [what, state] of [['figure.diagram .zoom', 'diagram-large'], ['figure.shot .zoom', 'shot-large']] as const) {
-    await page.locator(what).click();
+    await page.locator(what).first().click();
     await expect(page.locator('dialog.lightbox')).toBeVisible();
     yield state;
     await page.keyboard.press('Escape');
