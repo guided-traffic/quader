@@ -249,7 +249,8 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format, file string) re
 	var challengeReachable, registryRoot bool
 	var hint func(catalog.ProbeAnswer) (catalog.ProbeHint, bool)
 	if e, ok := c.cat.Lookup(format); ok {
-		probePath, challengeReachable, registryRoot, hint = e.ProbePath, e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
+		// A preset's URL asks the preset's probe path where the format's is not on that registry (Q-MVN-33).
+		probePath, challengeReachable, registryRoot, hint = e.ProbePathFor(cl.settings.URL), e.ProbeChallengeReachable, e.RegistryRoot, e.Hint
 	}
 	target := probeURL(cl.origin, probePath, registryRoot)
 	if file != "" {

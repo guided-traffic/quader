@@ -1073,6 +1073,7 @@ catalog.Facts: field Wiki bool
 catalog.Facts: method BoundPrefixes() []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)
 catalog.Facts: method PresetFor(string) (UpstreamPreset, bool)
+catalog.Facts: method ProbePathFor(string) string
 catalog.Facts: method ServedAtFiles() bool
 catalog.Facts: method Supports(Class) bool
 catalog.ID: type string
@@ -1115,6 +1116,7 @@ catalog.UpstreamPreset: field Default bool
 catalog.UpstreamPreset: field DisplayName string
 catalog.UpstreamPreset: field ExtraHosts []PresetHost
 catalog.UpstreamPreset: field ID string
+catalog.UpstreamPreset: field ProbePath string
 catalog.UpstreamPreset: field Settings json.RawMessage
 catalog.UpstreamPreset: field URL string
 catalog.VersionCanon: method Canonical(string) (string, bool)
