@@ -7012,6 +7012,53 @@ the server: no list, but English only (Q-CUR-166).
 **Spec:** [spec/remote-curation.md](spec/remote-curation.md) R-CUR-007, R-CUR-009, R-CUR-018, R-CUR-029, Q-CUR-273 to Q-CUR-277;
 [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-476 · A format's not found follows its route, and a README names the base of its relative images
+
+**Status:** Decided by the development agent on 2026-12-13, building package FU-5
+([R-AUTHZ-016](spec/authorization.md#r-authz-016--denial-responses-and-hidden-existence),
+[Q-ARCH-1260](spec/architecture.md#q-arch-1260--a-formats-own-404-is-the-404-of-a-hidden-item),
+[Q-ARCH-1261](spec/architecture.md#q-arch-1261--a-readme-names-the-base-its-relative-images-resolve-against)). Additions to the frozen
+contract: `ContractVersion` stays 24.
+
+**Context.** The formats answered an item they lack with texts of their own ("The upstream has no such file.", OCI's `name_unknown` for a
+missing name), while an item hidden from the caller answered the plain not found, so a caller could tell the two apart. A Hugging Face
+model card lost its relative images, files of the same commit, because the format may build neither the content route nor the reader's
+permissions.
+
+**Decision.** The contract gains `formats.RouteOf(*http.Request)`, the route whose handler returned the error `WriteError` renders, so a
+protocol's code of a not found (`MANIFEST_UNKNOWN`, `BLOB_UNKNOWN`, `NAME_UNKNOWN`) follows the route for a missing item and a hidden one
+alike; every item `404` of a format is `errs.NotFoundBecause` with its cause in the debug log. `ViewData` gains `ReadmeBase`, the
+canonical path a README's relative images resolve against; the core resolves each among the version's stored files the reader may read
+and links it to the content route, which reads stored items only. Kit check 30 compares the missing and the hidden answer of every read.
+
+**Consequences.** A format written later inherits the one answer through the kit. A client reads no cause any more; an operator reads it
+in the log line `a format route answered not found`. A card's image the remote has not stored shows its alternative text.
+
+**Alternatives considered.** A not-found code per handler: each handler would have to know whether the item was hidden. Absolute URLs
+written by the format: same-origin images are dropped (R-UI-008), and the format does not know the reader's permissions. Images linked to
+the Hub: the reader's browser would ask the Hub for every card it opens.
+
+### ADR-477 · A format names the properties that describe one file of a version
+
+**Status:** Decided by the development agent on 2026-12-13, building package FU-6
+([R-STOR-020](spec/storage.md#r-stor-020--item-properties),
+[Q-UI-2065](spec/api-and-ui.md#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone)). An addition to the
+frozen contract: `ContractVersion` stays 24.
+
+**Context.** A version's properties are its lead file's. The lead of a Terraform provider version of two platforms is its first zip, so
+the version showed that zip's `terraform.os`, `terraform.arch` and `h1:` as the version's own; each zip needs them, since a rebuild of the
+version's rows reads the stored `terraform.h1`.
+
+**Decision.** `formats.Descriptor` and `catalog.Entry` gain `FileProperties`, the reserved keys of a format that describe one file of a
+version; `Register` refuses a key that is not below the format's `PropertyPrefix`, and `catalog.Registry.FileProperties` is their union.
+`GET …/properties` names them in `fileKeys`; the UI leaves them out of a version's block and shows them on each file.
+
+**Consequences.** A format without such keys declares none and shows as before. The refusal of a key outside the prefix is held by
+`Validate` and a unit test, not yet by a kit check with a defect of `testformat`.
+
+**Alternatives considered.** The version's block hides keys by a list in the UI: the knowledge of a format in the screen. The keys stored
+on the version as well: two places for one fact, and still the lead's.
+
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
 **Status:** Decided by the development agent — it stands until the owner objects
@@ -12651,8 +12698,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1210](spec/architecture.md#q-arch-1210--a-charts-image-list-and-provenance-readers-join-the-chart-leaf-both-formats-import) | A chart's image list and provenance readers join the chart leaf both formats import | Decided by the development agent on 2026-12-12 | (a) Both readers move into `internal/formats/chartarchive` | — |
 | [Q-ARCH-1219](spec/architecture.md#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci) | The integration shards are cut by the seconds their areas took in CI | Decided by the development agent on 2026-12-13 | (a), with the work done twice taken out: the run takes the binaries the build linked (`go test -o` with the build's flags, stripped, which `go test` does to a binary it only runs), the build runs while the stack starts, and the tests that run quader share one binary built beside the test binaries (`testenv.QuaderBinary`). | — |
 | [Q-ARCH-1254](spec/architecture.md#q-arch-1254--no-404-carries-cache-status) | No 404 carries Cache-Status | Decided by the development agent on 2026-12-13 | (a) None on both: `formats.ServeRoute` drops `Cache-Status` from every `404` | — |
-| [Q-ARCH-1260](spec/architecture.md#q-arch-1260--a-formats-own-404-is-the-404-of-a-hidden-item) | A format's own 404 is the 404 of a hidden item | Decided by the development agent on 2026-12-13 | (a) Every item `404` of a format is `errs.NotFoundBecause` with its cause in the log; a protocol code follows the route through `formats.RouteOf`, for a missing item and a hidden one alike; kit check 30 compares the two answers of every read | — |
-| [Q-ARCH-1261](spec/architecture.md#q-arch-1261--a-readme-names-the-base-its-relative-images-resolve-against) | A README names the base its relative images resolve against | Decided by the development agent on 2026-12-13 | (a) `ViewData.ReadmeBase` names the canonical path the card's relative images resolve against; the core resolves each among the version's stored files the reader may read, links it to the content route through the renderer's images resolver, and puts the `alt` text in the place of one it does not find | — |
+| [Q-ARCH-1260](spec/architecture.md#q-arch-1260--a-formats-own-404-is-the-404-of-a-hidden-item) | A format's own 404 is the 404 of a hidden item | Decided by the development agent on 2026-12-13 | (a) Every item `404` of a format is `errs.NotFoundBecause` with its cause in the log; a protocol code follows the route through `formats.RouteOf`, for a missing item and a hidden one alike; kit check 30 compares the two answers of every read | [ADR-476](#adr-476--a-formats-not-found-follows-its-route-and-a-readme-names-the-base-of-its-relative-images) |
+| [Q-ARCH-1261](spec/architecture.md#q-arch-1261--a-readme-names-the-base-its-relative-images-resolve-against) | A README names the base its relative images resolve against | Decided by the development agent on 2026-12-13 | (a) `ViewData.ReadmeBase` names the canonical path the card's relative images resolve against; the core resolves each among the version's stored files the reader may read, links it to the content route through the renderer's images resolver, and puts the `alt` text in the place of one it does not find | [ADR-476](#adr-476--a-formats-not-found-follows-its-route-and-a-readme-names-the-base-of-its-relative-images) |
 
 </details>
 
@@ -17581,7 +17628,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2062](spec/api-and-ui.md#q-ui-2062--a-block-a-reader-copies-whole-wraps-its-lines-where-it-would-scroll-sideways-and-a-key-panels-armored-keys-stand-below-its-table) | A block a reader copies whole wraps its lines where it would scroll sideways, and a key panel's armored keys stand below its table | Decided by the development agent on 2026-12-13 (FU-2) | (a) A document block wraps its long lines everywhere; the armored keys of a key panel stand below its table at its full width, one fold per key named by its state, in a document block with its copy button; a README's code block wraps on a phone and keeps its lines from 40 rem | — |
 | [Q-UI-2063](spec/api-and-ui.md#q-ui-2063--a-marked-objects-notice-names-the-provisioning-pipeline-and-its-principal-is-the-notices-detail) | A marked object's notice names the provisioning pipeline, and its principal is the notice's detail | Decided by the development agent on 2026-12-13 (FU-2) | (a), in the notice and in the sentence of `managedConfirmLine` that a confirmation adds before access is taken away: "This is managed by the pipeline `platform-infrastructure`. …", the name the same button. | — |
 | [Q-UI-2064](spec/api-and-ui.md#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced) | A Debian remote's upstream keys are shown as keys, the armored block only replaced | Decided by the development agent on 2026-12-13 (FU-6) | (a) One row per key, named by its user ID and its creation date, the fingerprint behind its button with a copy action; **Replace the keys** opens an empty field for a new block; the stored value stays the block | — |
-| [Q-UI-2065](spec/api-and-ui.md#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone) | A version's properties leave out the keys that describe its lead file alone | Decided by the development agent on 2026-12-13 (FU-6) | (a) A format declares the keys of its namespace that describe one file; the read names them in `fileKeys`; a version's block leaves them out | — |
+| [Q-UI-2065](spec/api-and-ui.md#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone) | A version's properties leave out the keys that describe its lead file alone | Decided by the development agent on 2026-12-13 (FU-6) | (a) A format declares the keys of its namespace that describe one file; the read names them in `fileKeys`; a version's block leaves them out | [ADR-477](#adr-477--a-format-names-the-properties-that-describe-one-file-of-a-version) |
 
 </details>
 
