@@ -257,7 +257,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    'frames'), and `e2e (access-long)` starts in the scatter profile and builds its suite while the cluster comes up (about 3.3 min
    less, `e2e (push)` about 2.8, derived, not yet run on a runner). Left: `TestR_BAK_021_KillNine` (37–48 s) restores one kill after
    another; access-long's paced sign-ins (220 s under `starts_per_address` 30 a minute) could take a higher limit through the leg's
-   `QUADER_HELM_EXTRA` (about 140 s, derived); E1.13's two rollouts could share one (about 65 s). Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   `QUADER_HELM_EXTRA` (about 140 s, derived); E1.13's two rollouts could share one (about 65 s): UT-10 **in work** since 2026-12-13 with these and the next slowest areas
+   and UI layout parts. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
    The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
@@ -279,9 +280,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ([H-3041](../security/terraform.md#h-3041--the-upstreams-signature-of-a-remotes-version-is-not-kept-as-a-signature-of-the-role-registry)):
   attaching it as a signature of the role `registry` (signatures.md R-SIG-002) would show it in the panel and let the signature gate
   judge it (the builder of TF-6, 2026-12-11).
-- FU-3 **in work** since 2026-12-13: **A version restored from the trash after a key promotion is served under the retired key**
-  ([H-3045](../security/terraform.md#h-3045--a-version-restored-from-the-trash-after-a-promotion-is-served-under-the-retired-key-until-a-reindex)):
-  the restore should queue the version's reindex, which adds the primary key's signature (the builder of TF-9, 2026-12-11).
 - **A restore of a backup older than a promotion brings the retired key back as primary**
   ([H-3044](../security/terraform.md#h-3044--a-restore-of-a-backup-older-than-a-promotion-brings-the-retired-key-back-as-primary)):
   the operator's restore runbook should say to repeat the rotation (the builder of TF-9, 2026-12-11).
@@ -315,10 +313,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ([H-3049](../security/terraform.md#h-3049--over-two-remote-members-a-module-versions-archive-can-come-from-the-later-members-cache)):
   serve the archive from the member whose download answer named it, by the plan or by the member in the archive URL; a Q-TF decision
   (the builder of TF-8b, 2026-12-11).
-- FU-3 **in work** since 2026-12-13: **A remote's module version list is filtered twice**: `remoteEntries` of `virtual.go` repeats the
-  delivery rules of `remoteModuleVersions`; one shared function (the builder of TF-8b, 2026-12-11).
-- FU-3 **in work** since 2026-12-13: **The helpers of the area `terraformvirtual` fail the parent test** (`mustPublish` calls the
-  parent's `Fatalf` inside subtests): the helpers take the subtest's `t` (the builder of TF-8b, 2026-12-11).
 - **A GitHub source with a subdirectory** (`git::https://github.com/<o>/<r>//<dir>?ref=…`) is passed through, not stored
   ([Q-TF-60](../spec/formats/terraform.md#q-tf-60--only-a-github-repository-at-one-ref-with-nothing-else-in-its-address-is-translated)):
   keeping the subdirectory in the stored archive's answer would cover the common layout of module monorepos (the builder of TF-7,
@@ -327,8 +321,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - FU-2 **in work** since 2026-12-13: **The marker's notice wraps the principal mid-word at 390 px**
   (`ci:gitlab-internal/provisioning:platform-infrastructure`): the notice should show the choice's name and keep the whole principal
   for the details (the builder of TFP-8, 2026-12-11).
-- FU-3 **in work** since 2026-12-13: **An issuer named `new` or `provisioning` has no page of its own**: both addresses below the CI
-  identity's pages are taken by a page (`new` already today); the server should refuse both names (the builder of TFP-2, 2026-12-11).
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
   client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
   HF-7, 2026-12-11).
@@ -368,14 +360,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The engine's table of the remote's optional interfaces in [proxy.md](../developer/proxy.md)** lists fewer than the tables of
   [architecture.md](../spec/architecture.md) R-ARCH-008: read once against them, so it says which the engine does not consult (the
   builder of LF-4, 2026-12-12).
-- FU-3 **in work** since 2026-12-13: **The auto-claim queries count a virtual repository of the files protocol as a shared virtual**
-  (`ListOtherClaims`'s `shares_virtual`/`in_virtual`, `AutoClaimState`'s `is_member`, `MembershipsOfMember`): an auto claim is skipped
-  where it need not be, nothing is exposed; filter them by the virtual's format, with a case in the integration area `virtual` (the
-  builder of GN-P2, 2026-12-12).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
   recommendation; not yet seen in a PyPI provenance).
+- **FU-3 landed on 2026-12-13; what it left (a package FU-5):** the formats' own `404` texts still differ from a hidden item's
+  (Terraform's `remote.go` "The upstream does not have the resource.", Debian's "The upstream has no such file.", Helm's "The upstream
+  has no index.yaml.", OCI's `name_unknown`): through `errs.NotFoundBecause` as generic and formathost; the API's description of a CI
+  issuer's name names the reserved `new` and `provisioning` (with the regenerated web types); `web/e2e/renders/properties.ts` mocks the
+  old "The item does not exist."; H-3045's fix takes effect once the trash's restore (R-STOR-022/023) is built.
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
