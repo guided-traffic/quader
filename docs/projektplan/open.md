@@ -147,7 +147,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      connection test that tells a web site from a module proxy, and a mirror pass of the modules its include names. GO-8 landed the same
      day: the virtual merges its members' lists after claims, takes a version from the first member that has it, takes publishes for
      its deploy target and relays the checksum database through its first remote member, refusing a module a member keeps private
-     (Q-GO-35, Q-GO-36). GO-9 (the screens and the setup) and GO-10 (the e2e set `go`) **in work** since 2026-12-13.
+     (Q-GO-35, Q-GO-36). GO-10 landed the same day: the e2e set `go` runs the real go command (no client image) against a virtual
+     on the kind cluster, fetching a published and a remote module and checking them through the virtual's relay of the stub's
+     checksum database, and a fetch without credentials fails with Quader's one-line answer; a change of Go's own files (the word
+     `gomod` for shared files) starts the leg, the nightly runs `format-go` in its third lane (about 9 runner-minutes, derived).
+     GO-9 (the screens and the setup) **in work** since 2026-12-13.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
@@ -165,7 +169,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      it, revalidates documents and checksum files after 600 s, remembers an upstream's `404` for 300 s, checks every fetched file
      against the upstream's `.sha1` before storing (`502 upstream_integrity_mismatch`), renders an artifact's document from the
      upstream's versions and the ones it holds, and records what it fetches as a deploy does (Q-MVN-31, Q-MVN-32, H-3454, H-3455).
-     MVN-5 (the presets, the probe, the catalogue and the mirror) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     MVN-5 (the presets, the probe, the catalogue and the mirror) and MVN-7 (the view, the Java extractor, ranges and advisories) **in
+     work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint

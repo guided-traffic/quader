@@ -1,6 +1,6 @@
 # Maven F7 · Maven repositories in the local, remote and virtual class, with Gradle's basics
 
-> **State (2026-12-13):** MVN-P1 and MVN-1 to MVN-4 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote); MVN-5 in work. Specified in this change:
+> **State (2026-12-13):** MVN-P1 and MVN-1 to MVN-4 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote); MVN-5 and MVN-7 in work. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
 > Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a sweep of a snapshot's superseded builds exists and is off by
