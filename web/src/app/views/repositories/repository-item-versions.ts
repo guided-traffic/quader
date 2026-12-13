@@ -25,7 +25,7 @@ import { ImageTags } from '../packages/image-tags';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { ContentShape } from './content-shape';
 import { HashDetails, checksumsOf, digestFact } from '../../shared/ui/hash-details';
-import { MODEL_FORMAT, committedColumn } from '../packages/model-commit';
+import { HeldSize, MODEL_FORMAT, committedColumn } from '../packages/model-commit';
 import { commitName, newestCommitsFirst } from '../packages/commit-name';
 
 /**
@@ -51,7 +51,7 @@ export const OPENED_OTHER_TAGS = 4;
  */
 @Component({
   selector: 'quader-repository-item-versions',
-  imports: [TimeAgo, RouterLink, HashDetails, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, ClientCommandMenu, SecurityCell, VersionSize, ImageTags, CleanupBadge],
+  imports: [TimeAgo, RouterLink, HashDetails, HeldSize, DataTable, DeprecationMark, GradeLabel, MalwareMark, NoValue, ClientCommandMenu, SecurityCell, VersionSize, ImageTags, CleanupBadge],
   template: `
     <quader-data-table
       [caption]="caption()"
@@ -92,10 +92,14 @@ export const OPENED_OTHER_TAGS = 4;
               <!-- A cleanup rule scheduled it for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
               <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
             }
-            <!-- Its size under it, muted, as on the package's page (H-2173): the size has no column of its own. An image's digest is a
+            <!-- Its size under it, muted, as on the package's page (H-2173): the size has no column of its own; a model's commit "held of
+                 declared" while files of its listing are not stored (R-HF-014). An image's digest is a
                  detail behind the checksums button at the end of the size's line (R-UI-283). -->
             <span class="secondary size-line"
-              ><quader-version-size [bytes]="v.sizeBytes ?? null" [partial]="v.sizePartial" />@if (shape().digest && v.digest; as d) {&ngsp;<quader-hash-details
+              >@if (model()) {<quader-held-size [held]="v.sizeBytes ?? null" [declared]="v.declaredSizeBytes ?? null" />} @else {<quader-version-size
+                  [bytes]="v.sizeBytes ?? null"
+                  [partial]="v.sizePartial"
+                />}@if (shape().digest && v.digest; as d) {&ngsp;<quader-hash-details
                   [hashes]="[digest(d)]"
                   [label]="checksumsOf(v.version)"
                 />}</span
@@ -303,7 +307,7 @@ export class RepositoryItemVersions {
         const fetch = this.api.versions(id, {
           repository: [repository],
           sort: '-version',
-          ...(images ? { group: 'content' as const, include: ['kind'] } : model ? { include: ['refs'] } : {}),
+          ...(images ? { group: 'content' as const, include: ['kind'] } : model ? { include: ['refs', 'declaredSize'] } : {}),
         });
         void this.versions.start(model ? newestCommitsFirst(fetch) : fetch);
       });

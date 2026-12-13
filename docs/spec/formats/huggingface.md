@@ -543,7 +543,8 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
 - **Model page** (the package view): the model ID; **Latest** names the package's latest commit by its name, as the package list, a
   repository's content and the search do (`latestRefs`, `latestCommittedAt` of the package, which the adapter's summary describe reads
   without the listing); its versions are the commits the remote holds, each by its name, with the size held of the commit's declared size
-  ("1.9 GiB of 5.4 GiB" while a file is not stored, the size alone once every one is); the model card of the latest commit, headed by
+  ("1.9 GiB of 5.4 GiB" while a file is not stored, the size alone once every one is), and so does a model opened in a repository's
+  content; the model card of the latest commit, headed by
   its name (R-HF-018, [Q-HF-56](#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit)); the setup dialog.
 - **The order of the commits** ([Q-HF-55](#q-hf-55--a-models-commits-are-listed-newest-first-by-their-date-never-by-their-hash)): the
   model page and a model opened in a repository's content list the commits newest first by the upstream's date (`committedAt`), shown in
