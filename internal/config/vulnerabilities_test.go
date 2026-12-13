@@ -73,19 +73,20 @@ func TestR_VULN_025_TheSectionDefaults(t *testing.T) {
 	}
 	pu := v.Matching.PublicUpstreams
 	if !slices.Equal(pu["npm"], []string{"registry.npmjs.org"}) || !slices.Equal(pu["nuget"], []string{"api.nuget.org", "www.nuget.org"}) ||
-		!slices.Equal(pu["deb"], []string{"deb.debian.org", "security.debian.org"}) || len(pu) != 3 {
+		!slices.Equal(pu["deb"], []string{"deb.debian.org", "security.debian.org"}) || !slices.Equal(pu["go"], []string{"proxy.golang.org"}) ||
+		len(pu) != 4 {
 		t.Errorf("public_upstreams %v", pu)
 	}
 	if v.Findings.ResolvedRetention != 9600*time.Hour || v.Export.MaxRows != 100000 {
 		t.Errorf("findings %+v export %+v", v.Findings, v.Export)
 	}
-	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian", "PyPI"}) {
+	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian", "PyPI", "Go"}) {
 		t.Errorf("EffectiveEcosystems = %v", got)
 	}
 }
 
-// R-VULN-025 acceptance: `quader admin config validate` refuses max_shrink: 1.5, ecosystems: [Go] on a release without a
-// Go adapter, and mode: repository without repository.
+// R-VULN-025 acceptance: `quader admin config validate` refuses max_shrink: 1.5, ecosystems: [Hex] on a release without a
+// Hex adapter, and mode: repository without repository.
 func TestR_VULN_025_TheRefusals(t *testing.T) {
 	cases := []struct {
 		name, file string
@@ -94,7 +95,7 @@ func TestR_VULN_025_TheRefusals(t *testing.T) {
 	}{
 		{"max_shrink above 1", "vulnerabilities:\n  sources:\n    osv:\n      max_shrink: 1.5\n", nil, []string{"vulnerabilities.sources.osv.max_shrink"}},
 		{"max_shrink below 0", "vulnerabilities:\n  sources:\n    osv:\n      max_shrink: -0.1\n", nil, []string{"vulnerabilities.sources.osv.max_shrink"}},
-		{"an ecosystem without an adapter", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [npm, Go]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems", "Go"}},
+		{"an ecosystem without an adapter", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [npm, Hex]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems", "Hex"}},
 		{"the ecosystem is spelled as OSV spells it", "vulnerabilities:\n  sources:\n    osv:\n      ecosystems: [nuget]\n", nil, []string{"vulnerabilities.sources.osv.ecosystems"}},
 		{"mode repository without repository", "vulnerabilities:\n  sources:\n    osv:\n      mode: repository\n", nil, []string{"vulnerabilities.sources.osv.repository"}},
 		{"kev mode repository without repository", "vulnerabilities:\n  sources:\n    kev:\n      mode: repository\n", nil, []string{"vulnerabilities.sources.kev.repository"}},

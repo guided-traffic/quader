@@ -136,8 +136,8 @@ func TestExpectedSources(t *testing.T) {
 	var v config.Vulnerabilities
 	v.Enabled = true
 	v.Sources.OSV.Mode, v.Sources.KEV.Mode, v.Sources.EOL.Mode = "online", "online", "online"
-	if got := ExpectedSources(v); len(got) != 6 || got[2] != (ExpectedSource{"osv", "Debian"}) || got[3] != (ExpectedSource{"osv", "PyPI"}) ||
-		got[4] != (ExpectedSource{"kev", ""}) || got[5] != (ExpectedSource{"eol", ""}) {
+	if got := ExpectedSources(v); len(got) != 7 || got[2] != (ExpectedSource{"osv", "Debian"}) || got[3] != (ExpectedSource{"osv", "PyPI"}) ||
+		got[4] != (ExpectedSource{"osv", "Go"}) || got[5] != (ExpectedSource{"kev", ""}) || got[6] != (ExpectedSource{"eol", ""}) {
 		t.Errorf("default = %v", got)
 	}
 	v.Sources.OSV.Ecosystems = []string{"npm"}

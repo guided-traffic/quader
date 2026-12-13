@@ -131,7 +131,7 @@ func md5b64(b []byte) string {
 func TestR_VULN_029_LayoutAndHeaders(t *testing.T) { // R-VULN-004, R-VULN-029
 	f := newServer(t, Config{})
 
-	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "Debian\nnpm\nNuGet\nPyPI\n" {
+	if r := f.get("/ecosystems.txt"); r.status != 200 || string(r.body) != "Debian\nGo\nnpm\nNuGet\nPyPI\n" {
 		t.Fatalf("ecosystems.txt: %d %q", r.status, r.body)
 	}
 
@@ -197,7 +197,7 @@ func TestChangeFileAndRecords(t *testing.T) { // R-VULN-004
 		}
 	}
 
-	for _, p := range []string{"/Go/all.zip", "/npm/nothing.txt", "/npm/", "/", "/npm/GHSA-zzzz-zzzz-zzzz.json", "/npm/a/b.json"} {
+	for _, p := range []string{"/Hex/all.zip", "/npm/nothing.txt", "/npm/", "/", "/npm/GHSA-zzzz-zzzz-zzzz.json", "/npm/a/b.json"} {
 		if r := f.get(p); r.status != 404 {
 			t.Errorf("%s: %d, want 404", p, r.status)
 		}
@@ -456,7 +456,7 @@ func TestR_VULN_029_FaultControl(t *testing.T) { // R-VULN-004, R-VULN-029
 	if err := json.Unmarshal(f.mustControl(http.MethodGet, "/-/stub/faults", nil).body, &got); err != nil || got["NuGet"].Error != 500 {
 		t.Fatalf("faults: %v %v", got, err)
 	}
-	if r := f.control(http.MethodPut, "/-/stub/faults/Go", Fault{Error: 500}); r.status != 404 {
+	if r := f.control(http.MethodPut, "/-/stub/faults/Hex", Fault{Error: 500}); r.status != 404 {
 		t.Errorf("unknown ecosystem: %d", r.status)
 	}
 	if r := f.control(http.MethodPut, "/-/stub/faults/npm", map[string]any{"bogus": 1}); r.status != 400 {
@@ -515,7 +515,7 @@ func TestMutableDataset(t *testing.T) { // R-VULN-004: add, replace, withdraw; R
 	if r := f.control(http.MethodPost, "/-/stub/records", map[string]any{"ecosystem": "npm", "record": map[string]string{}}); r.status != 400 {
 		t.Errorf("a record without an id: %d", r.status)
 	}
-	if r := f.control(http.MethodPost, "/-/stub/records", map[string]any{"ecosystem": "Go", "record": json.RawMessage(adv.JSON())}); r.status != 404 {
+	if r := f.control(http.MethodPost, "/-/stub/records", map[string]any{"ecosystem": "Hex", "record": json.RawMessage(adv.JSON())}); r.status != 404 {
 		t.Errorf("unknown ecosystem: %d", r.status)
 	}
 
@@ -737,7 +737,7 @@ func TestRequestLog(t *testing.T) { // R-VULN-004, R-VULN-005: "no request", "ex
 	if p := c.Path("/nothing"); p.Errors != 1 {
 		t.Errorf("/nothing: %+v", p)
 	}
-	if c.Under("/npm/") != 7 || c.Under("/Go/") != 0 {
+	if c.Under("/npm/") != 7 || c.Under("/Hex/") != 0 {
 		t.Errorf("under: %d", c.Under("/npm/"))
 	}
 	if len(c.Log) != 9 || c.Log[0].Seq != 1 || c.Log[8].Path != "/nothing" || c.Log[2].Range != "bytes=0-9" || !c.Log[2].Conditional {
@@ -869,6 +869,7 @@ func TestR_VULN_029_FixtureContent(t *testing.T) { // R-VULN-006 id rules, R-VUL
 		{"NuGet", IDNuGetMedium},
 		{"Debian", IDDebian},
 		{"PyPI", IDPyPI},
+		{"Go", IDGo},
 	} {
 		if !seen[need.eco+need.id] {
 			t.Errorf("fixture lacks %s %s", need.eco, need.id)
