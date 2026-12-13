@@ -80210,7 +80210,7 @@
     </unit>
     <unit id="pkg.earlier.replaced-by">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:82,83</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:83,84</note>
       </notes>
       <segment>
         <source>Replaced <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;e.replacedAt&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;e.replacedAt&quot; absolute=&quot;title&quot; /&gt;"></pc> by <pc id="1" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;who&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ e.replacedBy }}"/></pc></source>
@@ -80218,7 +80218,7 @@
     </unit>
     <unit id="pkg.earlier.replaced">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:83,84</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:84,85</note>
       </notes>
       <segment>
         <source>Replaced <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;e.replacedAt&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;e.replacedAt&quot; absolute=&quot;title&quot; /&gt;"></pc></source>
@@ -80226,7 +80226,7 @@
     </unit>
     <unit id="pkg.earlier.digest">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:96,97</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:97,98</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -80234,7 +80234,7 @@
     </unit>
     <unit id="pkg.earlier.pull">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:99,101</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:100,102</note>
       </notes>
       <segment>
         <source>Pull</source>
@@ -80242,7 +80242,7 @@
     </unit>
     <unit id="pkg.earlier.kept-until">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:126,127</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:127,128</note>
       </notes>
       <segment>
         <source>until <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;until&quot; [attr.title]=&quot;until | time&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ until | time: &apos;date&apos; }}"/></pc></source>
@@ -80250,7 +80250,7 @@
     </unit>
     <unit id="pkg.earlier.kept-tagged">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:128,131</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:129,132</note>
       </notes>
       <segment>
         <source>while another tag names it</source>
@@ -80258,7 +80258,7 @@
     </unit>
     <unit id="pkg.earlier.newest">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:139,142</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:140,143</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="INTERPOLATION" disp="{{ images().length }}"/> newest of <ph id="1" equiv="INTERPOLATION_1" disp="{{ count() }}"/> are listed.</source>
@@ -80266,7 +80266,7 @@
     </unit>
     <unit id="pkg.earlier.all-newest">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:228</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:239</note>
         <note category="location">src/app/views/packages/maven-builds.ts:146</note>
       </notes>
       <segment>
@@ -80275,7 +80275,7 @@
     </unit>
     <unit id="pkg.earlier.all">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:229</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:240</note>
         <note category="location">src/app/views/packages/maven-builds.ts:147</note>
       </notes>
       <segment>
@@ -80284,7 +80284,7 @@
     </unit>
     <unit id="pkg.earlier.caption">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:232</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:243</note>
       </notes>
       <segment>
         <source>Earlier images of this tag</source>
@@ -80292,7 +80292,7 @@
     </unit>
     <unit id="pkg.earlier.copy-digest">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:233</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:244</note>
       </notes>
       <segment>
         <source>Copy the digest</source>
@@ -80300,7 +80300,7 @@
     </unit>
     <unit id="pkg.earlier.pull-label">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:234</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:245</note>
       </notes>
       <segment>
         <source>Command for Docker: pull by digest</source>
@@ -80308,7 +80308,7 @@
     </unit>
     <unit id="pkg.earlier.copy-pull">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:235</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:246</note>
       </notes>
       <segment>
         <source>Copy the command for Docker: pull by digest</source>
@@ -80316,7 +80316,7 @@
     </unit>
     <unit id="pkg.earlier.col.replaced">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:237</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:248</note>
       </notes>
       <segment>
         <source>Replaced</source>
@@ -80324,7 +80324,7 @@
     </unit>
     <unit id="pkg.earlier.col.size">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:238</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:249</note>
         <note category="location">src/app/views/packages/maven-builds.ts:155</note>
       </notes>
       <segment>
@@ -80333,7 +80333,7 @@
     </unit>
     <unit id="pkg.earlier.col.platforms">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:239</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:250</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -80341,7 +80341,7 @@
     </unit>
     <unit id="pkg.earlier.col.kept">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:242</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:253</note>
       </notes>
       <segment>
         <source>Kept</source>
@@ -80349,7 +80349,7 @@
     </unit>
     <unit id="pkg.earlier.col.kept-help">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:243</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:254</note>
       </notes>
       <segment>
         <source>An image no tag names is removed once the repository&apos;s retention of untagged images has passed since it was replaced and since its last pull by digest.</source>
@@ -80357,7 +80357,7 @@
     </unit>
     <unit id="pkg.earlier.details">
       <notes>
-        <note category="location">src/app/views/packages/earlier-images.ts:248</note>
+        <note category="location">src/app/views/packages/earlier-images.ts:259</note>
       </notes>
       <segment>
         <source>Digest of the image replaced <ph id="0" equiv="time" disp="formatTime(e.replacedAt)"/></source>

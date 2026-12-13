@@ -77,6 +77,7 @@ export function earlierImagesOf(m: Readonly<Record<string, unknown>>): EarlierIm
       @for (e of shown(); track e.digest) {
         <tr>
           <th scope="row"
+            ><span class="replaced-line"
             ><span class="replaced"
               >@if (e.replacedBy) {<ng-container i18n="@@pkg.earlier.replaced-by"
                   >Replaced <quader-time-ago [at]="e.replacedAt" absolute="title" /> by <span class="who" translate="no">{{ e.replacedBy }}</span></ng-container
@@ -90,7 +91,7 @@ export function earlierImagesOf(m: Readonly<Record<string, unknown>>): EarlierIm
               >
                 <span class="material-icons" aria-hidden="true">fingerprint</span>
               </button></span
-            >
+            ></span>
             <ng-template #card>
               <dl class="earlier-facts">
                 <dt i18n="@@pkg.earlier.digest">Digest</dt>
@@ -160,7 +161,17 @@ export function earlierImagesOf(m: Readonly<Record<string, unknown>>): EarlierIm
     .who {
       font-weight: 600;
     }
-    /* The details button stands at the end of the row's name line, on its middle, in the box of the checksums button of a file's row
+    /* The row's text and its details button are one flex row: the text wraps in its own box and the button stays beside it, never on a
+       line of its own (in a full line an inline button was the first thing to break onto the next one; a word joiner before it does
+       not hold an inline-flex box in Chromium). Not .name-line: that global class of a list's package name wraps its items. */
+    .replaced-line {
+      display: flex;
+      align-items: flex-start;
+    }
+    .replaced {
+      min-inline-size: 0;
+    }
+    /* The details button stands on the middle of the row's first line, in the box of the checksums button of a file's row
        (quader-hash-details; R-UI-283, R-UI-175). */
     .details {
       display: inline-flex;

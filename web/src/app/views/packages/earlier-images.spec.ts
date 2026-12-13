@@ -77,6 +77,16 @@ describe('Earlier images of this tag', () => {
     await expectAccessible(root);
   });
 
+  it('R-OCI-058 R-UI-175 the details button stands beside its row\'s text in one flex row, so a full line never leaves it alone', async () => {
+    const { root } = await render(images(2));
+    for (const th of root.querySelectorAll('tbody th')) {
+      const line = th.querySelector<HTMLElement>('.replaced-line')!;
+      expect(getComputedStyle(line).display).toBe('flex');
+      expect([...line.children].map((c) => c.className)).toEqual(['replaced', 'details']);
+      expect(getComputedStyle(line.querySelector('.details')!).flexShrink).toBe('0');
+    }
+  });
+
   it('R-OCI-058 R-UI-215 ten rows, then Show all grows the page to every row the page carries and says how many there are', async () => {
     const { fixture, root } = await render(images(100), 150);
     expect(root.querySelectorAll('tbody tr')).toHaveLength(10);
