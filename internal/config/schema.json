@@ -1712,7 +1712,7 @@
                 "type": "integer"
               },
               "name": {
-                "description": "The issuer's handle in the API, the audit trail and the metrics: ^[a-z0-9][a-z0-9._-]{1,63}$, unique; required, never changes.",
+                "description": "The issuer's handle in the API, the audit trail and the metrics: ^[a-z0-9][a-z0-9._-]{1,63}$ except new and provisioning, unique; required, never changes.",
                 "type": "string"
               },
               "pin_claims": {

@@ -57,7 +57,7 @@ The screens are **Admin area › Identity › CI identity** and a project's **CI
 config:
   ci:
     issuers:
-      - name: gitlab-main                  # example
+      - name: gitlab-main                  # example; never new or provisioning
         kind: gitlab                       # gitlab, github, bitbucket or generic
         issuer: https://gitlab.example.com # example: exactly its iss
         public_issuer: false               # example: see Public issuer below

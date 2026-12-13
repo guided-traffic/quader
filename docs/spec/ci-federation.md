@@ -106,7 +106,8 @@ Terms used on this page:
 Priority: **MVP** · Covers: CIOIDC-001, CIOIDC-002
 
 Quader MUST let a system administrator register any number of CI issuers. A CI issuer has a
-unique name (`^[a-z0-9][a-z0-9._-]{1,63}$`), a kind (`gitlab`, `github`, `bitbucket` or `generic`; the profile of R-CI-031
+unique name (`^[a-z0-9][a-z0-9._-]{1,63}$`; `new` and `provisioning` address pages of the CI settings beside an issuer's own
+and are refused as `invalid_name`), a kind (`gitlab`, `github`, `bitbucket` or `generic`; the profile of R-CI-031
 fixes what a kind means, R-CI-025, R-CI-026, R-CI-033) and an issuer URL. The issuer URL MUST be an
 `https` URL and MUST be unique across CI issuers, so that the `iss` claim of a token selects at
 most one CI issuer (R-CI-005). For GitLab, the issuer URL is the instance's base URL, for example

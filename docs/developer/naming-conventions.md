@@ -598,7 +598,7 @@ release name of at most 28, or 35 if it contains `quader`); the message names th
 
 | Name | Pattern | Rule |
 |---|---|---|
-| CI issuer name | `^[a-z0-9][a-z0-9._-]{1,63}$` | unique; immutable; the handle in the API, the audit and the metrics |
+| CI issuer name | `^[a-z0-9][a-z0-9._-]{1,63}$`, not `new` or `provisioning` (pages of the CI settings) | unique; immutable; the handle in the API, the audit and the metrics |
 | Mapping name | `^[a-z0-9][a-z0-9._-]{1,63}$` | unique within the issuer and the tier (the system tier, or one project's tier `project:<projectKey>`); immutable |
 | Mapping principal | `<issuer>/<mapping>` for the system tier, `<issuer>/<projectKey>/<mapping>` for a project's tier (kind `ci_mapping`); API reference `ci:<issuer>/<mapping>`, `ci:<issuer>/<projectKey>/<mapping>` | created and deleted with the mapping; the principal set of a CI token ([Q-AUTHZ-214](../spec/authorization.md)) |
 | Package owner identity of a CI project | `ci:<issuer>:repo:<repository id>` | the immutable project ID with the issuer; stored by issuer ID ([R-CI-015](../spec/ci-federation.md)) |

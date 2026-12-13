@@ -22,6 +22,10 @@ import (
 
 var issuerNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)
 
+// reservedIssuerName reports a name an issuer cannot take: a page of the CI settings beside an issuer's own, whose address would
+// otherwise be the issuer's (R-CI-001).
+func reservedIssuerName(name string) bool { return name == "new" || name == "provisioning" }
+
 // maxDescription bounds the free text of an issuer.
 const maxDescription = 1024
 
@@ -113,8 +117,11 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 	var fe []errs.FieldError
 	is := Issuer{Name: in.Name, Kind: in.Kind, Issuer: in.Issuer, Description: in.Description}
 
-	if !issuerNamePattern.MatchString(in.Name) {
+	switch {
+	case !issuerNamePattern.MatchString(in.Name):
 		fe = append(fe, field("/name", "invalid_name", "The name matches ^[a-z0-9][a-z0-9._-]{1,63}$."))
+	case reservedIssuerName(in.Name):
+		fe = append(fe, field("/name", "invalid_name", "The names new and provisioning are reserved: they name pages of the CI settings."))
 	}
 	fe = append(fe, buildProfile(in, &is)...)
 	if err := checkIssuerURL(in.Issuer); err != "" {

@@ -108,6 +108,8 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		{"a tolerated audience that is no glob", func(in *IssuerInput) { in.ToleratedAudiences = []string{"a**"} }, "/toleratedAudiences invalid_audiences"},
 		{"a display name as the kind", func(in *IssuerInput) { in.Kind = "GitHub" }, "/kind invalid_kind"},
 		{"an invalid name", func(in *IssuerInput) { in.Name = "Gitlab Main" }, "/name invalid_name"},
+		{"the name of the page of a new issuer", func(in *IssuerInput) { in.Name = "new" }, "/name invalid_name"},
+		{"the name of the page of the provisioning pipelines", func(in *IssuerInput) { in.Name = "provisioning" }, "/name invalid_name"},
 		{"a clock skew above 300", func(in *IssuerInput) { in.ClockSkewSeconds = &five }, "/clockSkewSeconds invalid_clock_skew"},
 		{"a max TTL above the ceiling", func(in *IssuerInput) { in.MaxTTLSeconds = &long }, "/maxTtlSeconds invalid_max_ttl"},
 		{"a max TTL of zero", func(in *IssuerInput) { in.MaxTTLSeconds = &zero }, "/maxTtlSeconds invalid_max_ttl"},

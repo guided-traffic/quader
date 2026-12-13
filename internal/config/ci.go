@@ -146,7 +146,7 @@ type CIIssuances struct {
 // pointer fields tell "false" and "0" from "not set"; the defaults of R-CI-001 are applied by quader
 // migrate when it stores the issuer.
 type CIIssuer struct {
-	Name                   string   `yaml:"name" json:"name" doc:"The issuer's handle in the API, the audit trail and the metrics: ^[a-z0-9][a-z0-9._-]{1,63}$, unique; required, never changes."`
+	Name                   string   `yaml:"name" json:"name" doc:"The issuer's handle in the API, the audit trail and the metrics: ^[a-z0-9][a-z0-9._-]{1,63}$ except new and provisioning, unique; required, never changes."`
 	Kind                   string   `yaml:"kind" json:"kind" doc:"gitlab, github, bitbucket or generic (R-CI-031); required, never changes. A generic issuer names its CI system with recipe."`
 	Issuer                 string   `yaml:"issuer" json:"issuer" doc:"The iss of the CI system's ID tokens, compared exactly, without trailing-slash or case normalization; an https URL, unique; required, never changes. For GitLab the instance's base URL, for GitHub https://token.actions.githubusercontent.com (or the enterprise's), for Bitbucket the workspace's OIDC URL."`
 	Description            string   `yaml:"description" json:"description,omitempty" doc:"Free text, at most 1024 characters."`
