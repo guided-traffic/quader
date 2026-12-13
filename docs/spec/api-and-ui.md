@@ -1615,13 +1615,16 @@ Acceptance criteria:
 ### R-API-027 · Copy, move and trash can
 Priority: **P1** · Covers: API-023, API-024, API-111
 
+Built in part (package M8-P3): the copy, the move and the version's copy, in [copy_api.go](../../internal/api/v1/copy_api.go) (`200` with
+the result, `202` with the job above `storage.delete.max_sync_items` items). The trash can's routes are not built (M8-P2).
+
 Owned by [storage.md](storage.md):
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
 | POST | `/api/v1/content/copy` | Copy a file or folder to another path or repository, whole versions in a format with package names; dry run | `read` on the source, `deploy` on the target (`overwrite` when replacing) |
 | POST | `/api/v1/content/move` | Move a file or folder; dry run | as copy, plus `delete` on the source |
-| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{name}/versions/{version}/copy` | Copy a version with its closure (promotion, R-STOR-119); dry run | as copy |
+| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy` | Copy a version with its closure (promotion, R-STOR-119); dry run | as copy |
 | GET | `/api/v1/trash-can/operations` | Deletions the caller may see, one row each | visibility rule of [storage.md](storage.md) |
 | GET | `/api/v1/trash-can/items` | Trash entries the caller may see, or one deletion's | visibility rule of [storage.md](storage.md) |
 | POST | `/api/v1/trash-can/restorations` | Restore a deletion, entries or a source path, where they were | as [storage.md](storage.md) |
@@ -3607,8 +3610,8 @@ Priority: **P1** · Covers: API-046, API-166
   (`/api/pypi/{projectKey}/{repoKey}/…`, INV-6) in the shape of the [PyPI JSON API](https://docs.pypi.org/api/json/),
   not under `/api/v1/`; owned by the future PyPI format page.
 - Container image promotion (API-166) is the copy of a version of every format,
-  `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{name}/versions/{version}/copy`
-  ([storage.md](storage.md) R-STOR-119, not built; [Q-STOR-740](storage.md#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)),
+  `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy`
+  ([storage.md](storage.md) R-STOR-119, the route built, OCI's closure not; [Q-STOR-740](storage.md#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)),
   with OCI's closure of [formats/oci.md](formats/oci.md) R-OCI-059.
 - Maven metadata calculation (API-043) and Helm index recalculation (API-050) are `reindex`
   (R-API-024).

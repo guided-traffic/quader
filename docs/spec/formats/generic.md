@@ -1090,9 +1090,10 @@ Priority: **P1** · Covers: PKG-GENERIC-002, PKG-GENERIC-011
 - A generic local repository is the one target that accepts a copy or move of items of any format
   ([storage.md](../storage.md) R-STOR-019); every other target keeps the same-format rule. An item
   copied into a generic repository is a plain file there: no package, no index entry. The reverse
-  direction, from a generic repository into a format repository, is checked against that format:
-  the format's deploy rules decide, and a path that is not a package of that format is refused with
-  `not_a_package`.
+  direction, from a generic repository into a format repository, is refused with `422 not_a_package`:
+  a copy reads no byte, so the format cannot inspect the file; its own client publishes it
+  ([storage.md](../storage.md#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items) Q-STOR-751).
+  Built (package M8-P3): `copyMode` of [files/copy.go](../../../internal/files/copy.go).
 - The repository selector of the copy and move dialog offers local repositories whose format is
   `generic` or the item's own.
 

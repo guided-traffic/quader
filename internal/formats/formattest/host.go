@@ -25,6 +25,7 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +50,9 @@ type HostOptions struct {
 	Class formats.Class
 	// RepoKey is the repository key within the project "it"; "main" when empty.
 	RepoKey string
+	// RepoID is the id of the repository row; 1 when zero. FirstID is the id the Host's first item, package and version follow; 0
+	// starts at 1. Check 31 gives the target of a copy another of both, so that two Hosts can share one data port.
+	RepoID, FirstID int64
 	// RemoteURL is the upstream of a remote repository, its remote.url; the repository is then built as the snapshot builds it, with the
 	// format's spellings of a name bound to it (repository.Repository.Spellings). Empty: a remote without a remote section.
 	RemoteURL string
@@ -310,6 +314,9 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 	if o.BaseURL == "" {
 		o.BaseURL = DefaultBaseURL
 	}
+	if o.RepoID == 0 {
+		o.RepoID = 1
+	}
 	d := f.Descriptor()
 	switch port := d.DataPort; {
 	case port == nil && o.Data != nil:
@@ -321,7 +328,8 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 	}
 	h := &Host{
 		f: f, opts: o,
-		repo:    &repository.Repository{ID: "1", Name: qname.Repo{Project: "it", Key: o.RepoKey}, Class: o.Class, Format: string(d.ID), Lifecycle: repository.Active},
+		nextID:  o.FirstID,
+		repo:    &repository.Repository{ID: strconv.FormatInt(o.RepoID, 10), Name: qname.Repo{Project: "it", Key: o.RepoKey}, Class: o.Class, Format: string(d.ID), Lifecycle: repository.Active},
 		items:   map[string]*itemRec{},
 		byID:    map[int64]*itemRec{},
 		pkgs:    map[string]*pkgRec{},
@@ -337,7 +345,7 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 		r := repository.Assemble(*h.repo, o.Members, nil, 0)
 		h.repo = &r
 	}
-	h.ref = formats.RepoRef{ID: 1, Name: qname.Repo{Project: "it", Key: o.RepoKey}, Class: o.Class, Format: d.ID}
+	h.ref = formats.RepoRef{ID: o.RepoID, Name: qname.Repo{Project: "it", Key: o.RepoKey}, Class: o.Class, Format: d.ID}
 	if m, ok := o.Remote.(*MemRemote); ok {
 		m.note = h.noteRead
 	}

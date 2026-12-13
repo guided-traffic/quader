@@ -52,6 +52,7 @@ formats.Capabilities: field Deprecations DeprecationFinder
 formats.Capabilities: field Deprecator Deprecator
 formats.Capabilities: field DocumentRewriter DocumentRewriter
 formats.Capabilities: field ImageScanned ImageScanned
+formats.Capabilities: field ItemsCopier ItemsCopier
 formats.Capabilities: field ItemsRestorer ItemsRestorer
 formats.Capabilities: field NameSpeller NameSpeller
 formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
@@ -65,6 +66,7 @@ formats.Capabilities: field SignatureCarriers SignatureCarriers
 formats.Capabilities: field SignatureCoverage SignatureCoverage
 formats.Capabilities: field SignaturePublishers SignaturePublishers
 formats.Capabilities: field SourceSpeller SourceSpeller
+formats.Capabilities: field VersionCopier VersionCopier
 formats.Capabilities: field VersionLine VersionLiner
 formats.Capabilities: field ViewEmbedder ViewEmbedder
 formats.Capabilities: field ViewLatest ViewLatestNamer
@@ -87,6 +89,8 @@ formats.Client: field Versions []string
 formats.ClientDigest: field Against string
 formats.ClientDigest: field Checks bool
 formats.ClientDigest: field Evidence string
+formats.ClosureItem: field Source string
+formats.ClosureItem: field Target string
 formats.CommandLineLogins: method Legacy(context.Context, *Request, string) (string, error)
 formats.CommandLineLogins: method Logout(context.Context, *Request, string)
 formats.CommandLineLogins: method StartWeb(context.Context, *Request) (string, string, error)
@@ -124,6 +128,28 @@ formats.Companion: field MediaType string
 formats.Companion: field Path Path
 formats.Companion: field Payload any
 formats.Companion: field Spooled Spooled
+formats.CopiedItem: field SHA256 []byte
+formats.CopiedItem: field Size int64
+formats.CopiedItem: field Source ItemRef
+formats.CopiedItem: field Target ItemRef
+formats.CopiedItem: field Unchanged bool
+formats.CopiedItem: field Version VersionID
+formats.CopyEvent: field Actor string
+formats.CopyEvent: field Data any
+formats.CopyEvent: field Items []CopiedItem
+formats.CopyEvent: field Package string
+formats.CopyEvent: field Packages PackageWriter
+formats.CopyEvent: field Source RepoRef
+formats.CopyEvent: field SourcePackage PackageRow
+formats.CopyEvent: field SourceVersion VersionRow
+formats.CopyEvent: field Target RepoRef
+formats.CopyEvent: field TargetPackage string
+formats.CopyEvent: field TargetVersion string
+formats.CopyEvent: field Version string
+formats.CopyVersion: field Package string
+formats.CopyVersion: field TargetPackage string
+formats.CopyVersion: field TargetVersion string
+formats.CopyVersion: field Version string
 formats.CoveringDocument: field Date time.Time
 formats.CoveringDocument: field Name string
 formats.CoveringDocument: field Path string
@@ -160,6 +186,7 @@ formats.Descriptor: field FileProperties []string
 formats.Descriptor: field Limits Limits
 formats.Descriptor: field MaxDocumentBytes int64
 formats.Descriptor: field Names catalog.Names
+formats.Descriptor: field NoCopy string
 formats.Descriptor: field NoProbe string
 formats.Descriptor: field NotifyAreas []string
 formats.Descriptor: field Probes []ProbeRoute
@@ -318,6 +345,7 @@ formats.ItemStore: method Open(context.Context, Item) (io.ReadCloser, error)
 formats.ItemStore: method RecordDownload(context.Context, *Request, Item)
 formats.ItemStore: method Serve(context.Context, *Request, http.ResponseWriter, Item, ServeMode) error
 formats.ItemStore: method Stat(context.Context, RepoRef, Path) (Item, bool, error)
+formats.ItemsCopier: method OnItemsCopied(context.Context, Tx, CopyEvent) error
 formats.ItemsEvent: field Actor string
 formats.ItemsEvent: field Cascade func(context.Context, ...string) error
 formats.ItemsEvent: field Data any
@@ -740,6 +768,7 @@ formats.UploadSessions: method Get(context.Context, *Request, SessionRef) (Uploa
 formats.UploadSessions: method Start(context.Context, *Request, RepoRef, string, int64) (UploadSession, error)
 formats.UpstreamRefusal: field Err *errs.Error
 formats.UpstreamRefusal: field Missing bool
+formats.VersionCopier: method VersionClosure(context.Context, DataPorts, RepoRef, CopyVersion) ([]ClosureItem, error)
 formats.VersionFetch: method String() string
 formats.VersionFetch: type uint8
 formats.VersionID: type int64

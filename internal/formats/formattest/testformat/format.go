@@ -389,7 +389,10 @@ type Format struct {
 	flags map[string]bool
 }
 
-var _ formats.Format = Format{}
+var (
+	_ formats.Format      = Format{}
+	_ formats.ItemsCopier = Format{}
+)
 
 // WriteError implements [formats.Format]: the core's problem+json, or with RendersBareErrors the status and the text alone.
 func (f Format) WriteError(w http.ResponseWriter, r *http.Request, err error) {
@@ -1045,6 +1048,57 @@ func (f Format) fillCommitted(ctx context.Context, c formats.CommitEvent) error 
 	}
 	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: info.Version, LeadItem: &c.Item})
 	return err
+}
+
+// OnItemsCopied implements formats.ItemsCopier (storage.md R-STOR-019, Q-STOR-741): the target's rows of a copied version, written from
+// the source's as its publish writes them: the package under the source's display name, the version with its display version and
+// attributes, led by the copy of the source's lead, every other copied item of the version linked to it. A version the target holds
+// already is the same copy again when every item was unchanged, and a refusal (409 already_exists) otherwise, as a publish of other
+// bytes under that version is.
+func (f Format) OnItemsCopied(ctx context.Context, _ formats.Tx, e formats.CopyEvent) error {
+	if e.Version == "" {
+		return nil
+	}
+	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Target, e.TargetPackage, e.SourcePackage.DisplayName)
+	if err != nil {
+		return err
+	}
+	live, err := e.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		if v.Version != e.TargetVersion {
+			continue
+		}
+		for _, it := range e.Items {
+			if !it.Unchanged {
+				return errs.E(errs.Conflict, errs.CodeAlreadyExists, "The target holds version "+e.TargetVersion+" of "+e.TargetPackage+" with other content.")
+			}
+		}
+		return nil
+	}
+	var lead *formats.ItemRef
+	for i := range e.Items {
+		if e.Items[i].Source.ID == e.SourceVersion.LeadItem {
+			lead = &e.Items[i].Target
+		}
+	}
+	vid, err := e.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+		Version: e.TargetVersion, DisplayVersion: e.SourceVersion.DisplayVersion, LeadItem: lead, Attributes: e.SourceVersion.Attributes,
+		CreatedBy: e.Actor,
+	})
+	if err != nil {
+		return err
+	}
+	for _, it := range e.Items {
+		if it.Version == e.SourceVersion.ID && (lead == nil || it.Target.ID != lead.ID) {
+			if err := e.Packages.LinkItem(ctx, it.Target, vid, false); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // OnItemsRemoved implements formats.Format: a removed item takes its version with

@@ -69,6 +69,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Bastion:               bastionFacts(),
 		},
 		ContractVersion: formats.ContractVersion,
+		NoCopy:          "a copy must take a version's .zip, .mod and .info and enter them in the target's checksum database, which no copier of the format does yet",
 		Names:           moduleNames{},
 		PropertyPrefix:  "go.",
 		Clients:         clients(), // the go command, and its setup with the publish by git archive and curl (setup.go, R-GO-018)

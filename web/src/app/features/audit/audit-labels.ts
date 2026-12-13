@@ -17,6 +17,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.ansible.version.deleted:Ansible collection version deleted`;
     case 'artifact.cached':
       return $localize`:@@audit.action.artifact.cached:File cached from the upstream`;
+    case 'artifact.copied':
+      return $localize`:@@audit.action.artifact.copied:File copied`;
     case 'artifact.delete_stopped':
       return $localize`:@@audit.action.artifact.delete_stopped:Large delete stopped`;
     case 'artifact.deleted':
@@ -25,6 +27,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.artifact.deployed:File deployed`;
     case 'artifact.downloaded':
       return $localize`:@@audit.action.artifact.downloaded:File downloaded`;
+    case 'artifact.moved':
+      return $localize`:@@audit.action.artifact.moved:File moved`;
     case 'artifact.properties_changed':
       return $localize`:@@audit.action.artifact.properties_changed:Properties changed`;
     case 'audit.exported':

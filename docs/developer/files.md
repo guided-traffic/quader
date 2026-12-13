@@ -49,6 +49,7 @@ quotas are P1.
 | [files/children.go](../../internal/files/children.go) | `ItemInfo` (through a virtual repository the serving member's item, `servingMember` of [properties.go](../../internal/files/properties.go), R-STOR-016), `Stats`, `Children` (the per-entry decision is the store's `Visibility` callback) |
 | [files/children_merged.go](../../internal/files/children_merged.go) | the merged folder of a virtual repository whose format's protocol is `/files/` (`mergedChildren`, `listedMembers`, `mergePages`, `openMergedCursor`; Q-STOR-719) |
 | [files/delete.go](../../internal/files/delete.go) | `Delete`: the decisions, then `items.Store.Delete` with the subtree check as its callback and, in its `Extra`, the recorded write and the format's `CheckRemoval` |
+| [files/copy.go](../../internal/files/copy.go), [items/copy.go](../../internal/items/copy.go), [formathost/copy.go](../../internal/formathost/copy.go), [api/v1/copy_api.go](../../internal/api/v1/copy_api.go), [queries/copy.sql](../../internal/meta/postgres/queries/copy.sql) | the copy and the move (R-STOR-019, R-STOR-119); see [Copy and move](#copy-and-move) |
 | [items/](../../internal/items/) | the store; see [items.md](items.md) |
 | [api/edge/content.go](../../internal/api/edge/content.go) | `ServeItem`: ETag, `Last-Modified`, the conditional rules, `Range`, `Content-Length`, the content headers, the aborted body |
 | [api/edge/conditional.go](../../internal/api/edge/conditional.go) | `If-Match`, `If-None-Match`, `If-(Un)Modified-Since`, `Range`, `If-Range` of RFC 9110 |
@@ -65,6 +66,7 @@ quotas are P1.
 | [api/v1/items_api.go](../../internal/api/v1/items_api.go) | `GetItem`, `DeleteItem` (strict for every caller without `content:bypass`, Q-AUTHZ-162), `ListChildren`, `GetItemStats`; `filesCaller`, `filesAccess` |
 | [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161) |
 | [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
+| [audit/events_copy.go](../../internal/audit/events_copy.go) | `artifact.copied`, `artifact.moved` (transactional) |
 | [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted` (transactional), `artifact.downloaded` and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
 
 ## The content routes
@@ -229,6 +231,31 @@ is. Items are deleted for good: the trash can is P1 (Q-STOR-19). The `Extra` of 
 the files the check saw, so an ownership refusal queues nothing. The items API deletes with `Strict` (patterns and the disabled flag,
 as `/files/`) for every caller who does not hold `content:bypass` (Q-AUTHZ-162).
 
+## Copy and move
+
+`Service.Copy` takes `POST /api/v1/content/copy`, `/move` and a version's `…/versions/{version}/copy` alike (`CopyRequest`, the version
+route with `Version` set).
+
+```mermaid
+flowchart TD
+  P["prepareCopy: coarse read and deploy,<br/>resolve, copySources, copyMode"] --> L["planCopy: Store.PlanCopy / PlanVersion<br/>units of files or versions"]
+  L -- "more than max_sync_items" --> J["job items-copy / items-move<br/>(CopyJob: plan again, batches)"]
+  L --> D["decideUnits: read or delete, deploy,<br/>patterns, overwrite, quota per unit"]
+  D --> S["Store.Copy: one transaction; Extra holds the credential,<br/>a move's CheckRemoval, the recorded write"]
+  S --> U["per unit: SAVEPOINT, linkCopy, OnItemsCopied,<br/>a move's removeRows (reason move), RELEASE or ROLLBACK TO"]
+```
+
+- `copyMode` picks the plan by the target's format: a generic target takes files (Q-STOR-752); any other target takes versions of its
+  own format through its `ItemsCopier` (else `422 copy_not_supported` with the format's `NoCopy`), refuses claims formats until the
+  shadowing check exists (Q-STOR-753) and another format (`not_a_package`, Q-STOR-751).
+- `Store.Copy` turns a `unitRefusal` (a conflict, a gone source, a hook's 409/422/403/507) into per-item messages and rolls the unit's
+  savepoint back; `dryRun` rolls the whole transaction back with `errDryRun`.
+- The target's rows come from `Hooks.OnItemsCopied` of [formathost/copy.go](../../internal/formathost/copy.go) with a writer on the target;
+  a version's closure from `Hooks.VersionClosure`. `FilesSeam.CopyFacts` gives the files layer what it needs of the format.
+- Properties: `CopyItemProperties` copies user keys with `copyProperties` and the format's own namespace in a version copy (Q-STOR-754).
+- The job re-plans on every attempt and holds the credential per batch with `Standings.Hold` (Q-STOR-755); copies found unchanged and
+  sources already moved make a retry idempotent.
+
 ## Listings and statistics
 
 `Children` of the generic layer decides the folder, and `items.Store.Children` reads a keyset batch from PostgreSQL and asks the
@@ -305,6 +332,8 @@ the request's index (`Decider.Begin(ctx, sub, key)`, R-ARCH-011 step 2, Q-ARCH-4
 |---|---|---|
 | unit | [internal/files](../../internal/files/files_test.go), [internal/items](../../internal/items/items_test.go), [edge](../../internal/api/edge/) (`content_test.go`, `conditional_test.go`, `digest_test.go`, `links_test.go`), [rawfiles](../../internal/api/rawfiles/) (`rawfiles_test.go`, `access_test.go`), [httpserver/content_test.go](../../internal/httpserver/content_test.go) | the generic layer's decisions on one holder and the post-body re-check, the content response (R-ARCH-007 headers, 200/206/304/412/416, HEAD without an open, abort on a failed body, counting), range and conditional rules, `Repr-Digest`, the item description, the directory index escaping, invalid paths before everything else, one index per request, route parity with the document, the content header wrapper |
 | unit | [files/sidecars_test.go](../../internal/files/sidecars_test.go), [sidecar](../../internal/sidecar/sidecar_test.go), kit check 26 ([kit_sidecars_test.go](../../internal/formats/formattest/kit_sidecars_test.go)) | the checksum files: the path rule, the hex answer, the parse, both decisions, pending and recorded declarations; in memory, milliseconds |
+| unit | [files/copy_test.go](../../internal/files/copy_test.go), [items/copy_unit_test.go](../../internal/items/copy_unit_test.go), kit check 31 ([kit_copy_test.go](../../internal/formats/formattest/kit_copy_test.go)) | the copy's mode by the target's format, a refused item refusing its unit, the target paths of a folder's files, a rename only with a closure; the kit copies the test format's version into a second repository; milliseconds |
+| integration | [copy_test.go](../../test/integration/files/copy_test.go) (`TestR_STOR_019_CopyAndMove`) | a repeated copy unchanged without nesting and without an object-store request, dry runs without `deploy` and without `delete`, the quota, generic into a format (`not_a_package`), a move with `artifact.moved`, a move the source's format refuses, the job `items-copy`; under a second of subtests, files of a few bytes |
 | integration | [test/integration/files](../../test/integration/files/) | E1.4 (201 then 200, a range of 100 bytes, digest mismatch, `evil.svg`), the checksum files (`TestR_STOR_010_ChecksumFiles`: the four reads, an upload after and before the file, another uploader, the bound of 10,000 and the sweep; about 4 s, bytes), R-GENERIC-002 to -007, hidden existence byte for byte, the overwrite permission, listings filtered by grants, folder and job deletes, statistics and activity, the 500 MiB upload through the spool (heap and spool file measured), a download cut at the shutdown deadline and resumed on another replica, uploads during a rollout restart, concurrent writers and the folder protocol, the item store's commit order and rollback and the delete hooks ([items.md](items.md)), the repository API (contract suite of E1.6, validation, ETag views, merge patch, delete job, idempotency across replicas) |
 
 Run the area with the shared stack:
@@ -315,5 +344,5 @@ Valkey is not part of it: nothing in the transfer needs it.
 
 ## Decisions
 
-[Q-STOR-17 to Q-STOR-21, Q-STOR-143 to Q-STOR-146, Q-STOR-640 to Q-STOR-642](../spec/storage.md#decisions), [Q-ARCH-40 to Q-ARCH-43, Q-ARCH-206 to Q-ARCH-208](../spec/architecture.md#decisions),
+[Q-STOR-17 to Q-STOR-21, Q-STOR-143 to Q-STOR-146, Q-STOR-640 to Q-STOR-642, Q-STOR-741 to Q-STOR-743, Q-STOR-751 to Q-STOR-755](../spec/storage.md#decisions), [Q-ARCH-40 to Q-ARCH-43, Q-ARCH-206 to Q-ARCH-208](../spec/architecture.md#decisions),
 [Q-GENERIC-6](../spec/formats/generic.md#decisions), [Q-API-32 to Q-API-34](../spec/api-and-ui.md#decisions).

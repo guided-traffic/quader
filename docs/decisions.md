@@ -7709,7 +7709,8 @@ client: the private key would leave the data port, which opens it for one signat
 **Status:** Decided by the development agent on 2026-12-13 while planning M8
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
-owner objects. Not built (packages M8-P3 and M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)).
+owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
+(package M8-P3); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the formats' copiers are not built.
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
 `OnItemsRemoved`, and Maven's `OnCommit` refuses anything but its deploy. A format with package names describes a version by rows of its
@@ -16248,10 +16249,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-316 questions on [spec/storage.md](spec/storage.md).
+321 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 316 questions</summary>
+<summary>Q-STOR: 321 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16569,6 +16570,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-748](spec/storage.md#q-stor-748--a-deletion-is-one-trash-operation-listed-restored-and-removed-as-one) | A deletion is one trash operation, listed, restored and removed as one | Decided by the development agent on 2026-12-13 | (a) A row per deletion in `trash_operations` (repository, the path the person named, package and version where the items are one version's, time, actor, count, bytes), listed by `GET /api/v1/trash-can/operations`, restored and removed by its id | — |
 | [Q-STOR-749](spec/storage.md#q-stor-749--the-trashs-settings-are-a-member-of-the-storage-settings-with-the-retention-in-days) | The trash's settings are a member of the storage settings, with the retention in days | Decided by the development agent on 2026-12-13 | (a) `trash: {enabled: true, retentionDays: 14}` in the document, which gains its revision and `If-Match` as R-API-012 requires | — |
 | [Q-STOR-750](spec/storage.md#q-stor-750--every-statement-over-items-says-whether-it-reads-the-trash) | Every statement over items says whether it reads the trash | Decided by the development agent on 2026-12-13 | (a) A rule of [sqlrules.go](../internal/archtest/sqlrules.go): a statement over `items` names `trashed_at`, or a comment says it reads trashed rows on purpose | — |
+| [Q-STOR-751](spec/storage.md#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items) | A copy into a format's repository takes only that format's items | Decided by the development agent on 2026-12-13 | (a) The target's format takes only items of its own format; generic and any other format answer `422 not_a_package` | — |
+| [Q-STOR-752](spec/storage.md#q-stor-752--a-generic-target-takes-each-file-as-a-unit-of-its-own) | A generic target takes each file as a unit of its own | Decided by the development agent on 2026-12-13 | (a) Each file and each explicit folder under the source path is a unit, at `target.path` plus its rest below the source path | — |
+| [Q-STOR-753](spec/storage.md#q-stor-753--a-copy-into-a-format-with-claims-is-refused-until-its-shadowing-check-is-built) | A copy into a format with claims is refused until its shadowing check is built | Decided by the development agent on 2026-12-13 | (a) A copy into a format with claims answers `422 copy_not_supported` until the first such format's copier builds the check | — |
+| [Q-STOR-754](spec/storage.md#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version) | A copy goes on after a refused unit, and a format's namespace travels with its version | Decided by the development agent on 2026-12-13 | (a) `stopOnError` defaults to false; a version copy into the same format carries the format's namespace whatever `copyProperties` says; user properties follow `copyProperties`; no other reserved namespace (`quader.` included) is copied, so a generic target gets none | — |
+| [Q-STOR-755](spec/storage.md#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member) | A copy job plans again on every attempt, and a virtual source names its member | Decided by the development agent on 2026-12-13 | (a) Every attempt plans and decides again, in batches of `storage.delete.batch_size` items, the credential held per batch; a virtual source answers `405` naming the member | — |
 | [Q-STOR-756](spec/storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex) | A restore whose rows the removal deleted queues the format's reindex | Decided by the development agent on 2026-12-13 | (a) The restore drops the tombstone of the archive's bytes and queues `ansible-reindex`, which writes the row and the documentation from the archive | — |
 | [Q-STOR-757](spec/storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again) | A purge leaves a path that holds a live item again | Decided by the development agent on 2026-12-13 | (a) The purge's hook leaves the rows of a path that holds a live item, and names no live item to its cascade | — |
 

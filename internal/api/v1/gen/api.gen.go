@@ -2164,6 +2164,24 @@ func (e ConnectedAccountKind) Valid() bool {
 	}
 }
 
+// Defines values for CopyMessageLevel.
+const (
+	CopyMessageLevelError CopyMessageLevel = "error"
+	CopyMessageLevelInfo  CopyMessageLevel = "info"
+)
+
+// Valid indicates whether the value is a known member of the CopyMessageLevel enum.
+func (e CopyMessageLevel) Valid() bool {
+	switch e {
+	case CopyMessageLevelError:
+		return true
+	case CopyMessageLevelInfo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DamagedBlobContentStatus.
 const (
 	DamagedBlobContentStatusCorrupt DamagedBlobContentStatus = "corrupt"
@@ -16600,6 +16618,67 @@ type ConnectedAccountPaste struct {
 	Token *string `json:"token,omitempty"`
 }
 
+// ContentCopyInput A copy or a move of a path (R-STOR-019).
+type ContentCopyInput struct {
+	// CopyProperties Copy the source items' properties outside the reserved namespaces.
+	CopyProperties *bool `json:"copyProperties,omitempty"`
+
+	// DryRun Run the operation's transaction and roll it back; the answer reports exactly what a real run would.
+	DryRun *bool `json:"dryRun,omitempty"`
+
+	// Overwrite Replace a target file that holds other bytes (needs `overwrite` on it).
+	Overwrite *bool `json:"overwrite,omitempty"`
+
+	// Source One end of a copy or a move (R-STOR-019).
+	Source ContentLocation `json:"source"`
+
+	// StopOnError End at the first refused unit; the units before it stay.
+	StopOnError *bool `json:"stopOnError,omitempty"`
+
+	// Target One end of a copy or a move (R-STOR-019).
+	Target ContentLocation `json:"target"`
+}
+
+// ContentLocation One end of a copy or a move (R-STOR-019).
+type ContentLocation struct {
+	// Path The canonical path of a file or folder, not the root.
+	Path string `json:"path"`
+
+	// Repository The qualified name `<projectKey>/<repoKey>`.
+	Repository string `json:"repository"`
+}
+
+// CopyMessage The outcome of one item of a copy or a move that did not simply succeed.
+type CopyMessage struct {
+	// Code `exists`, `type_conflict`, `not_admitted`, `forbidden`, `quota_exceeded`, `generated_item`, `source_gone`, a target
+	// format's own code; at level `info` `not_in_a_version` or `generated_item` for an item no unit takes.
+	Code  string           `json:"code"`
+	Level CopyMessageLevel `json:"level"`
+
+	// Path The source path of the item.
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
+
+// CopyMessageLevel defines model for CopyMessage.Level.
+type CopyMessageLevel string
+
+// CopyResult What a copy or a move did (R-STOR-019).
+type CopyResult struct {
+	// Bytes The bytes of the files linked.
+	Bytes int64 `json:"bytes"`
+
+	// Files The files linked in the target.
+	Files int `json:"files"`
+
+	// Folders The folders created in the target.
+	Folders  int           `json:"folders"`
+	Messages []CopyMessage `json:"messages"`
+
+	// Unchanged The files the target held with the same bytes already.
+	Unchanged int `json:"unchanged"`
+}
+
 // CreateOllamaKeyRequest defines model for CreateOllamaKeyRequest.
 type CreateOllamaKeyRequest struct {
 	Description string     `json:"description"`
@@ -28375,6 +28454,22 @@ type VersionCleanup struct {
 // VersionCleanupScope defines model for VersionCleanup.Scope.
 type VersionCleanupScope string
 
+// VersionCopyInput The copy of a version to another repository (R-STOR-119).
+type VersionCopyInput struct {
+	CopyProperties *bool `json:"copyProperties,omitempty"`
+	DryRun         *bool `json:"dryRun,omitempty"`
+	Overwrite      *bool `json:"overwrite,omitempty"`
+
+	// Package The package name in the target; the source's by default.
+	Package *string `json:"package,omitempty"`
+
+	// Target The qualified name `<projectKey>/<repoKey>` of the target repository.
+	Target string `json:"target"`
+
+	// Version The version in the target; the source's by default.
+	Version *string `json:"version,omitempty"`
+}
+
 // VirtualFormatName The formats whose classes contain `virtual`. The create form offers these for a virtual repository.
 type VirtualFormatName string
 
@@ -33005,6 +33100,12 @@ type ReplaceCleanupRuleJSONRequestBody = CleanupRuleInput
 // RunCleanupRuleJSONRequestBody defines body for RunCleanupRule for application/json ContentType.
 type RunCleanupRuleJSONRequestBody = CleanupRunInput
 
+// CopyContentJSONRequestBody defines body for CopyContent for application/json ContentType.
+type CopyContentJSONRequestBody = ContentCopyInput
+
+// MoveContentJSONRequestBody defines body for MoveContent for application/json ContentType.
+type MoveContentJSONRequestBody = ContentCopyInput
+
 // UpdateDownloadLinkSettingsApplicationMergePatchPlusJSONRequestBody defines body for UpdateDownloadLinkSettings for application/merge-patch+json ContentType.
 type UpdateDownloadLinkSettingsApplicationMergePatchPlusJSONRequestBody = DownloadLinkSettingsPatch
 
@@ -33196,6 +33297,9 @@ type SetPackageDeprecationJSONRequestBody = PackageDeprecationInput
 
 // AddPackageOwnerJSONRequestBody defines body for AddPackageOwner for application/json ContentType.
 type AddPackageOwnerJSONRequestBody = PackageOwnerInput
+
+// CopyPackageVersionJSONRequestBody defines body for CopyPackageVersion for application/json ContentType.
+type CopyPackageVersionJSONRequestBody = VersionCopyInput
 
 // SetPackageYankJSONRequestBody defines body for SetPackageYank for application/json ContentType.
 type SetPackageYankJSONRequestBody = PackageYankInput
@@ -34808,6 +34912,12 @@ type ServerInterface interface {
 	// StopCleanupRun Stop a cleanup run
 	// (POST /api/v1/cleanup-runs/{runId}/stop)
 	StopCleanupRun(w http.ResponseWriter, r *http.Request, runId CleanupRunId)
+	// CopyContent Copy a file or folder to another path or repository
+	// (POST /api/v1/content/copy)
+	CopyContent(w http.ResponseWriter, r *http.Request)
+	// MoveContent Move a file or folder to another path or repository
+	// (POST /api/v1/content/move)
+	MoveContent(w http.ResponseWriter, r *http.Request)
 	// GetDownloadLinkSettings Read the switch of the signed links, its details and each connection's state
 	// (GET /api/v1/download-links/settings)
 	GetDownloadLinkSettings(w http.ResponseWriter, r *http.Request)
@@ -35444,6 +35554,9 @@ type ServerInterface interface {
 	// RemovePackageOwner Remove an owner, or release the name with its last owner
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners/{owner})
 	RemovePackageOwner(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, packageName string, owner string, params RemovePackageOwnerParams)
+	// CopyPackageVersion Copy a version with its closure to another repository
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy)
+	CopyPackageVersion(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, packageName string, version string)
 	// ClearPackageYank Undo the yank of a version
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank)
 	ClearPackageYank(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, packageName string, params ClearPackageYankParams)
@@ -40911,6 +41024,34 @@ func (siw *ServerInterfaceWrapper) StopCleanupRun(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StopCleanupRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CopyContent operation middleware
+func (siw *ServerInterfaceWrapper) CopyContent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyContent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveContent operation middleware
+func (siw *ServerInterfaceWrapper) MoveContent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveContent(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52543,6 +52684,59 @@ func (siw *ServerInterfaceWrapper) RemovePackageOwner(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// CopyPackageVersion operation middleware
+func (siw *ServerInterfaceWrapper) CopyPackageVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "packageName" -------------
+	var packageName string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageName", r.PathValue("packageName"), &packageName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageName", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyPackageVersion(w, r, projectKey, repoKey, packageName, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ClearPackageYank operation middleware
 func (siw *ServerInterfaceWrapper) ClearPackageYank(w http.ResponseWriter, r *http.Request) {
 
@@ -64151,6 +64345,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick", wrapper.ProjectCiConditionFromPick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}", wrapper.GetProjectCiSnippet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/ci/issuances", wrapper.ListProjectCiIssuances)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/content/copy", wrapper.CopyContent)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/content/move", wrapper.MoveContent)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/items", wrapper.DeleteItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/items", wrapper.GetItem)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/properties", wrapper.DeleteItemProperties)
@@ -64226,6 +64422,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/claims", wrapper.GetRepositoryClaims)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/claims", wrapper.PutRepositoryClaims)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/resolution", wrapper.GetRepositoryResolution)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy", wrapper.CopyPackageVersion)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation", wrapper.ClearPackageDeprecation)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation", wrapper.SetPackageDeprecation)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank", wrapper.ClearPackageYank)

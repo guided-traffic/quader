@@ -134,6 +134,7 @@ func (Format) Descriptor() formats.Descriptor {
 			BoundPaths: []string{"/" + DiscoveryPath},
 		},
 		ContractVersion: formats.ContractVersion,
+		NoCopy:          "a copy must sign the copied SHA256SUMS with the target's keys, which no copier of the format does yet",
 		Names:           names{},
 		Clients: []formats.Client{
 			{ID: ClientTerraform, DisplayName: "Terraform"},

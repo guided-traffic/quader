@@ -1628,6 +1628,9 @@ type Descriptor struct {
 	// not GET or HEAD.
 	Probes  []ProbeRoute
 	NoProbe string
+	// NoCopy is the reason a format with package names and the class local takes no copy into its repositories: it has no
+	// ItemsCopier, and a copy into it answers 422 copy_not_supported with the reason (storage.md Q-STOR-741, ADR-480).
+	NoCopy string
 	// Catalogue declares what the remote adapter answers of the upstream catalogue and why it answers no more (remote-curation.md
 	// R-CUR-007); VersionCanon is the canonical form of a version that a delivery rule stores and the decision folds into (R-CUR-006).
 	// Both are required of a format with the class remote and refused of any other.
@@ -2158,11 +2161,56 @@ type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx Tx, w PackageWriter, repo RepoRef, paths []string) error
 }
 
+// ItemsCopier is the optional copy hook of a format with package names: it writes the target's rows of each copied unit from the
+// source's rows in the copy's transaction, deciding as its publish decides (storage.md R-STOR-019, Q-STOR-741, ADR-480). A format
+// with package names and the class local without it declares Descriptor.NoCopy.
+type ItemsCopier interface {
+	OnItemsCopied(ctx context.Context, tx Tx, e CopyEvent) error
+}
+
+// VersionCopier names the closure of a version a copy takes and each item's target path (R-STOR-119, ADR-480).
+type VersionCopier interface {
+	VersionClosure(ctx context.Context, ports DataPorts, repo RepoRef, v CopyVersion) ([]ClosureItem, error)
+}
+
+// CopyEvent is one unit of a copy as the target's format meets it: the source's and the target's items on the same blobs, the
+// version's names in both, the source's version and package rows, and the writer bound to the target.
+type CopyEvent struct {
+	Source, Target               RepoRef
+	Items                        []CopiedItem
+	Package, Version             string
+	TargetPackage, TargetVersion string
+	SourceVersion                VersionRow
+	SourcePackage                PackageRow
+	Actor                        string
+	Packages                     PackageWriter
+	Data                         any
+}
+
+// CopiedItem is one file of a unit; Unchanged says the target held the same bytes at the path already.
+type CopiedItem struct {
+	Source, Target ItemRef
+	Version        VersionID
+	SHA256         []byte
+	Size           int64
+	Unchanged      bool
+}
+
+// CopyVersion is the version a VersionCopier names the closure of; ClosureItem one item of it with its target path.
+type CopyVersion struct {
+	Package, Version             string
+	TargetPackage, TargetVersion string
+}
+
+type ClosureItem struct{ Source, Target string }
+
 // Capabilities are the optional behaviours of a format, found once when it registers. A new behaviour is an optional
 // interface and a field here (R-ARCH-025).
 type Capabilities struct {
 	ItemsRestorer ItemsRestorer // nil for a format without a restore hook
 	RemovalLocker RemovalLocker // nil for a format without one (ADR-168)
+	ItemsCopier   ItemsCopier   // nil for a format that takes no copy (Descriptor.NoCopy, ADR-480)
+	VersionCopier VersionCopier // nil for a format whose version is the items of its row (ADR-480)
 	Remote        RemoteCaps    // the optional interfaces of the remote adapter (WP3.0a, WP3.0b)
 	Vulnerability VulnerabilityAdapter // nil for a format without the vulnerability adapter (R-VULN-009, ADR-150)
 	ImageScanned  ImageScanned         // nil for a format whose content the image scanning does not read (R-VULN-033, ADR-190)
@@ -3072,7 +3120,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 49: 26 on the format and 23 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 51: 28 on the format and 23 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3081,6 +3129,8 @@ tables and the three numbers to `CapabilitiesOf`.
 |---|---|---|---|
 | `ItemsRestorer` | `ItemsRestorer` | the format's own state of items restored from the trash, in the restoring transaction | R-STOR-022, Q-ARCH-256 |
 | `RemovalLocker` | `RemovalLocker` | the locks the format's writers take first (a package row), taken before a removal deletes item rows | [ADR-168](../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
+| `ItemsCopier` | `ItemsCopier` | the target's rows of a copied version, written from the source's in the copy's transaction and decided as a publish; without it a format with package names declares `Descriptor.NoCopy` | R-STOR-019, Q-STOR-741, ADR-480 |
+| `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs) and each item's target path | R-STOR-119, Q-STOR-740, ADR-480 |
 | `VulnerabilityAdapter` | `Vulnerability` | stored versions matched against advisories by name and version; `Entry.Ecosystem` | R-VULN-009, [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) |
 | `ImageScanned` | `ImageScanned` | stored content scanned for what it holds instead of matched by name; `Entry.ImageEcosystem` | R-VULN-033, [ADR-190](../decisions.md#adr-190--the-format-contract-gains-the-optional-interface-imagescanned-and-a-port-of-the-host-for-the-block-of-an-image-pull) |
 | `SourceSpeller` | `SourceSpeller` | the other spellings of an item a link's source is decided on (`nginx`, `library/nginx`) | Q-OCI-129 |

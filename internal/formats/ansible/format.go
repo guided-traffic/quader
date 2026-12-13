@@ -137,6 +137,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Bastion: catalog.BastionFacts{RetryAfterMax: maxRetryAfter, ErrorShape: catalog.ShapeGalaxy, RateLimitedStatus: http.StatusServiceUnavailable},
 		},
 		ContractVersion: formats.ContractVersion,
+		NoCopy:          "a copy must write the target's version and documentation rows, which no copier of the format does yet",
 		VersionFetch:    formats.FetchLeadFile, // the collection archive (R-API-079)
 		// The requests that name one version without fetching its archive (R-REPO-065, Q-ANS-80). The collection document and the
 		// version lists name every version, a role's version list every version of the role, and are none.

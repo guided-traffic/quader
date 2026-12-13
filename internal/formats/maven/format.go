@@ -69,6 +69,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Bastion:          bastionFacts(),
 		},
 		ContractVersion: formats.ContractVersion,
+		NoCopy:          "a copy must take a version's files and every build of a snapshot, which no copier of the format does yet",
 		Names:           names{},
 		PropertyPrefix:  "maven.",
 		Clients:         clients(), // Maven and Gradle, each with its read, its dependency and its deploy (setup.go, R-MVN-020)

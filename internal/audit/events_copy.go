@@ -1,0 +1,21 @@
+package audit
+
+// The events of a copy and a move between repositories (storage.md R-STOR-019, operations-and-observability.md R-OPS-037): one per file,
+// in the operation's transaction. The event's repository and path are the source's, the filter subject; the data names both ends,
+// because a webhook delivery carries the data and not the columns. A move records artifact.moved and no artifact.deleted.
+const (
+	EventArtifactCopied = "artifact.copied"
+	EventArtifactMoved  = "artifact.moved"
+)
+
+// copySchema is the data of both events.
+const copySchema = `{"type":"object","properties":{` +
+	`"source":{"type":"object","properties":{"repository":{"type":"string"},"path":{"type":"string"}},"required":["repository","path"],"additionalProperties":false},` +
+	`"target":{"type":"object","properties":{"repository":{"type":"string"},"path":{"type":"string"}},"required":["repository","path"],"additionalProperties":false},` +
+	`"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"size":{"type":"integer","minimum":0}},` +
+	`"required":["source","target","sha256","size"],"additionalProperties":false}`
+
+func init() {
+	Register(EventType{Name: EventArtifactCopied, Category: CategoryContent, Mode: Transactional, Webhook: true, Schema: copySchema})
+	Register(EventType{Name: EventArtifactMoved, Category: CategoryContent, Mode: Transactional, Webhook: true, Schema: copySchema})
+}

@@ -2587,6 +2587,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `package.metadata_changed` | T | yes | Deprecate, undeprecate, unlist, relist, yank, unyank, dist-tag set or removed | `package`, `version` (absent for a whole package: an Ansible collection), `change`; a deprecation's `reasons`, `message` (at most 1,024 characters) and `alternatePackage`, a yank's `reason` (at most 512 characters) (R-API-085) |
 | `artifact.deployed` | T | yes | A file was stored in a local repository by any upload path | `path`, `sha256`, `size`, `overwritten`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056) ; `properties` where the deploy carried any ([storage.md](storage.md) R-STOR-009), `propertiesTruncated` past the bound of Q-STOR-623 |
 | `artifact.deleted` | T | yes | A file was removed | `path`, `sha256`, `size`; from 2026-11-26 `package`, `version` and `unit` where the format names them (R-OPS-056); from 2026-12-04 `job` for a removal of a run of the system (R-OPS-056) |
+| `artifact.copied`, `artifact.moved` | T | yes | A file was copied or moved by the copy, the move or a version's copy ([storage.md](storage.md) R-STOR-019, R-STOR-119); repository and path are the source's; a copy that found the target unchanged records none, a move records no `artifact.deleted` | `source` (`repository`, `path`), `target` (`repository`, `path`), `sha256`, `size` |
 | `artifact.delete_stopped` | A | — | The job of a large delete stopped because a batch was refused or the subject that asked was withdrawn ([storage.md](storage.md) R-STOR-018, Q-STOR-193); the subject as actor, the reason code as `reason`, outcome `denied`; what earlier batches removed stays removed | `path` (the root the request named), `reason`, `job`, `removed` |
 | `artifact.downloaded` | A | — | Only with `audit.record_downloads`, one per item served (R-OPS-054) | `path`, `sha256`; from 2026-11-26 `size`, and `package`, `version` and `unit` where the format names them (R-OPS-054); `delivery` (`link`) and `linkExpiresAt` for a download handed to a signed link of the object store ([storage.md](storage.md) R-STOR-073); `delivery` (`handover`), `linkExpiresAt`, `bastion`, `connection` and `encrypted` for one handed over to a Bastion (R-STOR-095). A download through a link to a stored file has the actor type `link`, the link's ID as `token_id` and its hint as the name ([storage.md](storage.md) R-STOR-113) |
 | `artifact.properties_changed` | T | yes | The properties of a file or folder changed through the API, once per request whatever the number of items ([storage.md](storage.md) R-STOR-020, Q-STOR-623), or a deploy carried properties to a file whose content did not change (R-STOR-009) | `path`, `recursive`, `items`, `set` (each key with its values), `removed`; `deploy` for a deploy; `truncated` when the data hold less than the change wrote |
@@ -2675,7 +2676,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 </details>
 
 P1 features add their events when they ship, under R-OPS-014: `artifact.cached` (webhook only, no
-audit), `artifact.copied`, `artifact.moved`,
+audit),
 `container.tag_pushed`, `container.tag_deleted`, `build.uploaded`, `build.deleted`,
 `build.promoted`, and the retention events of [storage.md](storage.md).
 
@@ -4545,7 +4546,7 @@ selects them.
 | `artifact.deleted` | A file is removed, or goes to the trash can | path | `path`, `name`, `sha256`, `size`; `trashed` and `operationId` for a file that went to the trash can ([storage.md](storage.md) Q-STOR-748) | P1; `trashed` with the trash can |
 | `artifact.restored`, `artifact.purged` | A file comes back from the trash can, or a person removes it from there for good | path | `path`, `name`, `sha256`, `size`, `operationId` | with the trash can |
 | `artifact.cached` | A remote repository stores a file fetched from its upstream | path | `path`, `name`, `sha256`, `size`, `upstreamUrl` (without credentials) | P1 |
-| `artifact.copied`, `artifact.moved` | A file is copied or moved (ART-032, ART-033) | source path | `source{repository,path}`, `target{repository,path}`, `sha256`, `size` | with copy and move |
+| `artifact.copied`, `artifact.moved` | A file is copied or moved (ART-032, ART-033) | source path | `source{repository,path}`, `target{repository,path}`, `sha256`, `size` | built |
 | `artifact.properties_changed` | Properties are set or removed (ART-021 to ART-025); one per request ([storage.md](storage.md) Q-STOR-623) | path | `path`, `recursive`, `items`, `set{key:[values]}`, `removed[keys]` | built |
 | `container.tag_pushed`, `container.tag_deleted` | A Docker or OCI tag is created or deleted | image name | `image`, `tag`, `digest`, `mediaType`, `platforms[{os,architecture,variant}]` | with Docker and OCI |
 | `build.uploaded`, `build.deleted`, `build.promoted` | Build information is stored, deleted or promoted | build name | `build{name,number,startedAt}`, promotion target | with build information |

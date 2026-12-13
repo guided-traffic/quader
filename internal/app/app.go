@@ -198,7 +198,9 @@ type App struct {
 	objectStores late[*blob.Connections]
 	repoSvc      late[*repository.Service]
 	itemStore    late[*items.Store]
-	tokenSvc     late[*token.Service]
+	// copyJob is the handler of the jobs items-copy and items-move, the files service's (wire_files.go).
+	copyJob  late[jobs.Handler]
+	tokenSvc late[*token.Service]
 	// principals is the identity manager, the task user-dormancy's (R-AUTH-021).
 	principals late[*principal.Manager]
 	folder     late[*invalidation.Folder]

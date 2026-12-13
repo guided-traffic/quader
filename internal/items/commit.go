@@ -513,9 +513,15 @@ func replaceFile(ctx context.Context, qs *q.Queries, id int64, p fileParams) err
 // ensureParents creates the missing ancestor folders of a path and refuses a path
 // whose ancestor is a file (Q-GENERIC-3).
 func ensureParents(ctx context.Context, qs *q.Queries, rid int64, actor, path string) error {
+	_, err := ensureParentsN(ctx, qs, rid, actor, path)
+	return err
+}
+
+// ensureParentsN is ensureParents that counts the folders it created (a copy reports them, R-STOR-019).
+func ensureParentsN(ctx context.Context, qs *q.Queries, rid int64, actor, path string) (int, error) {
 	chain := ancestors(path)
 	if len(chain) == 0 {
-		return nil
+		return 0, nil
 	}
 	type folder struct {
 		Path   string `json:"path"`
@@ -527,21 +533,22 @@ func ensureParents(ctx context.Context, qs *q.Queries, rid int64, actor, path st
 	}
 	raw, err := json.Marshal(folders)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	if _, err := qs.InsertImplicitFolders(ctx, q.InsertImplicitFoldersParams{RepoID: rid, Actor: actor, Folders: string(raw)}); err != nil {
-		return err
+	n, err := qs.InsertImplicitFolders(ctx, q.InsertImplicitFoldersParams{RepoID: rid, Actor: actor, Folders: string(raw)})
+	if err != nil {
+		return 0, err
 	}
 	kinds, err := qs.ListItemKinds(ctx, q.ListItemKindsParams{RepoID: rid, Paths: chain})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for _, k := range kinds {
 		if k.Kind != KindFolder {
-			return PathConflict("a file exists at " + k.Path)
+			return 0, PathConflict("a file exists at " + k.Path)
 		}
 	}
-	return nil
+	return int(n), nil
 }
 
 // lockAncestors holds every ancestor folder of the path FOR SHARE until the

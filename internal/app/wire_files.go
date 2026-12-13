@@ -5,10 +5,12 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/rawfiles"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/session"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formathost"
@@ -16,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -125,6 +128,10 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 		return session.Standing(ctx, in.db, sid)
 	})
 	store.SetJobGuard(svc.DeleteJobGuard(az.engine, standing))
+	// A copy or a move too large for its request plans and decides every batch again on the subject's standing then (R-STOR-019).
+	a.copyJob.set(svc.CopyJob(func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (files.Access, error) {
+		return edge.Begin(ctx, az.engine, sub, names...)
+	}, standing))
 	if err := a.startComponent(ctx, &filesComponent{stats: stats, activity: activity}); err != nil {
 		return filesArea{}, err
 	}
@@ -178,6 +185,9 @@ func (a *App) registerFilesJobs(r *jobs.Registry) {
 		a.itemStore.handler("item store", func(ctx context.Context, store *items.Store, run *jobs.Run) error {
 			return store.RunDeleteJob(ctx, run)
 		})))
+	copyJob := a.copyJob.handler("copy job", func(ctx context.Context, h jobs.Handler, run *jobs.Run) error { return h(ctx, run) })
+	r.RegisterKind(items.CopyJobKind, items.CopyJobSpec(copyJob))
+	r.RegisterKind(items.MoveJobKind, items.CopyJobSpec(copyJob))
 }
 
 // Items returns the item store of the files area, nil on a replica without it. The restore hands it to the remote-cache

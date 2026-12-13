@@ -2563,7 +2563,25 @@ Acceptance criteria:
 ### R-STOR-019 · Copy and move
 Priority: **P1** · Covers: ART-032, ART-033, STOR-002
 
-Status: **Not built** (package M8-P3 of [m8-plan.md](../projektplan/plans/m8-plan.md); each format's copier M8-2 to M8-12).
+Status: **Built in part** (package M8-P3 of [m8-plan.md](../projektplan/plans/m8-plan.md): the engine, the API, the jobs and generic;
+each format's copier M8-2 to M8-12, the trash can M8-P1).
+
+Built (package M8-P3): `Service.Copy` of [files/copy.go](../../internal/files/copy.go) resolves both repositories, decides the coarse `read`
+and `deploy`, picks the mode by the target's format (`copyMode`) and plans the units; `Store.Copy` of [items/copy.go](../../internal/items/copy.go)
+runs them in one transaction, each in a savepoint, rolled back whole for `dryRun`; the target's `OnItemsCopied` and a move's
+`OnItemsRemoved` (reason `move`) run through [formathost/copy.go](../../internal/formathost/copy.go); the statements are
+[queries/copy.sql](../../internal/meta/postgres/queries/copy.sql); above `storage.delete.max_sync_items` items the jobs `items-copy` and
+`items-move` run it. What differs from the text below until later packages land:
+
+- Until the trash can (M8-P1) exists, an overwrite replaces the target item's content in place and nothing goes to the trash; a move's
+  removal deletes the source rows as a deletion does, without an `artifact.deleted` event.
+- The shadowing check is not built: a copy into a format with claims answers `422 copy_not_supported`
+  ([Q-STOR-753](#q-stor-753--a-copy-into-a-format-with-claims-is-refused-until-its-shadowing-check-is-built)). No format with claims has a
+  copier yet.
+- A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
+  ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
+- No format but the contract's test format has `OnItemsCopied`; every format with package names declares `NoCopy` and answers
+  `422 copy_not_supported` (M8-2 onward).
 
 ```mermaid
 flowchart LR
@@ -2596,12 +2614,14 @@ Content-Type: application/json
   the guard trigger), and the target's format writes its rows from the source's
   ([Q-STOR-741](#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish));
   a move is a copy and the source's removal with the reason `move` in one transaction
-  ([Q-STOR-743](#q-stor-743--a-move-is-a-copy-and-a-removal-with-the-reason-move-in-one-transaction)). No S3 request is made,
-  except that a copy from a generic repository into a format's repository is decided from the stored bytes by that format's raw deploy.
+  ([Q-STOR-743](#q-stor-743--a-move-is-a-copy-and-a-removal-with-the-reason-move-in-one-transaction)). No S3 request is made.
+  A target of another format than the source's takes nothing, unless it is generic (`422 not_a_package`,
+  [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
 - In a format with package names the unit is the version
   ([Q-STOR-742](#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)): a path stands for the
   versions with a file under it, each copied or moved whole with its closure, each unit in a savepoint of its own. In a target of the
-  same format `target.path` is the source's path (`422 target_path_fixed`).
+  same format `target.path` is the source's path (`422 target_path_fixed`). A generic target takes each file and each explicit folder as a
+  unit of its own ([Q-STOR-752](#q-stor-752--a-generic-target-takes-each-file-as-a-unit-of-its-own)).
 - `target.path` names the exact destination (Q-STOR-8). If a folder already exists there, the
   source content is merged into it; it is never nested inside. Repeating a request therefore yields
   the same tree.
@@ -2614,7 +2634,9 @@ Content-Type: application/json
 - Every target path MUST be admitted by the target repository's include and exclude patterns
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-005); a path they do not admit
   is reported per item (`not_admitted`).
-- Sources: copy from local repositories and remote caches; move from local repositories only.
+- Sources: copy from local repositories and remote caches; move from local repositories only (`422 copy_not_supported`). A
+  virtual repository holds no items: as a source it answers `405`, naming the member to copy from
+  ([Q-STOR-755](#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member)).
   Targets: a local repository, or a virtual repository with a deployment target, of the same
   format as the source or of the generic format. The target format plug-in may reject items that
   do not fit its layout (reported per item).
@@ -2642,7 +2664,8 @@ Content-Type: application/json
   needs `delete` on each source item and `deploy` on each target path; replacing an existing
   target item needs `overwrite` (the replaced content goes to the trash can, Q-STOR-746).
 - Properties are copied when `copyProperties` is true (default); download statistics are not.
-  Copied items get the caller and the current time as creator.
+  Copied items get the caller and the current time as creator. `stopOnError` defaults to false
+  ([Q-STOR-754](#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version)).
 - The target format's `OnItemsCopied` (`formats.ItemsCopier`) runs in the same transaction and decides each unit as a publish of the
   same bytes in the target: its tombstones, claims, ownership and quota (Q-STOR-741). A format with package names without it answers
   `422 copy_not_supported`. A move then runs the source format's `OnItemsRemoved` with the reason `move`. Each hook increments the
@@ -2655,8 +2678,9 @@ Content-Type: application/json
 - `dryRun: true` runs the operation's transaction and rolls it back, so it reports exactly the per-item codes a real run would, the
   target format's included, and changes nothing.
 - Per-item codes: `exists`, `type_conflict`, `not_admitted`, `forbidden`, `shadows_remote_package`,
-  `shadow_check_unavailable`, `quota_exceeded`, and the target format's own codes (NuGet: `nuget_version_exists`,
-  `nuget_version_deleted`); at level `info`, `not_in_a_version` for an item no copied version takes.
+  `shadow_check_unavailable`, `quota_exceeded`, `source_gone` (the source changed while the operation ran), and the target format's own
+  codes (NuGet: `nuget_version_exists`, `nuget_version_deleted`); at level `info`, `not_in_a_version` for an item no copied version takes
+  and `generated_item` for a file Quader builds from the repository's rows, which the target builds itself.
 - The audit records `artifact.copied` or `artifact.moved` per file in the operation's transaction
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`.
 - Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}]}`.
@@ -2688,12 +2712,18 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built**: packages M8-P3 (the route, on R-STOR-019's engine) and M8-4 (OCI's closure, OC-8) of
-[m8-plan.md](../projektplan/plans/m8-plan.md); the owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
+Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3); OCI's closure (M8-4, OC-8), each format's copier (M8-2 to
+M8-12) and the screen (M8-P4) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
+Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
+[files/copy.go](../../internal/files/copy.go); `Store.PlanVersion` of [items/copy.go](../../internal/items/copy.go) takes the format's
+`VersionClosure` where it has one, otherwise the items of the version's `version_id`, and answers `404` for a version the source does not
+hold and `409` for a closure that names an item the source does not hold. A virtual source answers `405`
+([Q-STOR-755](#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member)).
+
 ```http
-POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{name}/versions/{version}/copy
+POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy
 Content-Type: application/json
 
 { "target": "web/docker-release", "package": "app", "version": "1.4.0", "dryRun": false }
@@ -2707,8 +2737,9 @@ Content-Type: application/json
   target's hooks in the transaction; `dryRun`; the per-item codes; above `storage.delete.max_sync_items` items a job (`202`).
 - `package` and `version` default to the source's; another name or version only where the format can rename (OCI can: digests do not change);
   elsewhere `422 rename_not_supported`.
-- Sources: a local repository, a remote's cache (what it holds), a virtual's member that serves the version. Targets: a local repository of
-  the same format, or a virtual's deploy target. A copy, never a move: the source keeps what was tested.
+- Sources: a local repository or a remote's cache (what it holds); a virtual repository answers `405` and its member is named instead
+  (Q-STOR-755). Targets: a local repository of the same format, or a virtual's deploy target. A copy, never a move: the source keeps what was
+  tested.
 - **The screen**: a version's page offers **Copy to…** to a holder of `read`; the dialog chooses the target among the repositories the caller
   may deploy to, with the name and the version under **Advanced**, a **Dry run**, then **Copy**. Its title names the thing ("Copy app 1.4.0").
 - The audit records what R-STOR-019's copy records. The route replaces the one [api-and-ui.md](api-and-ui.md) R-API-036 reserved for
@@ -13313,8 +13344,9 @@ decision at one format holds for every format (rules.md §5).
 
 ### Q-STOR-741 · A copied item's format rows are written by the target's format from the source's rows, decided there as a publish
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (packages M8-P3 and M8-2 to M8-12 of [m8-plan.md](../projektplan/plans/m8-plan.md)).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+in part: the interface, `NoCopy` and the engine's call (package M8-P3); each format's copier (M8-2 to M8-12 of
+[m8-plan.md](../projektplan/plans/m8-plan.md)) is not built.
 
 Context: R-STOR-019 says "format plug-in hooks run for both repositories in the same transaction", but the format contract has no hook for
 a copy: the item store's `Hooks` carry `OnCommit` and `OnItemsRemoved` [V, [items/hooks.go](../../internal/items/hooks.go)]. Every format
@@ -13339,19 +13371,19 @@ queues the target's index build). What a publish queues for the target is queued
   `NoCopy` with its reason, as `NoProbe` is declared. When the last format has its copier, `Register` requires the hook or a reason
   (Hugging Face: no local class; ClamAV: system repositories only).
 - Generic needs no hook: it keeps no rows of its own, and it takes a copy of any format's items as plain files (R-GENERIC-011).
-- A copy from a generic repository into a format's repository has no source rows: the target's raw deploy (`RawDeployer`, a deploy through
-  `/files/`) decides it from the stored bytes, which are read once; a format without a raw deploy refuses it (`not_a_package`).
+- A copy from a generic repository, or from a repository of another format, into a format's repository is refused (`422 not_a_package`,
+  [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
 - Where the source's rows lack what the target needs (a remote's cache of a format that keeps no rows per file), the copier may read the
   stored file through the host. The platform reads no byte.
 
 **Rationale:** (a) keeps R-STOR-019's promise that a copy moves no byte, at one call per version. The drift between the copy and the
 publish that (b) would rule out is a test's to catch, not a reason to read every byte (c). **Applied in the spec:** R-STOR-019,
-R-STOR-119; [formats/generic.md](formats/generic.md) R-GENERIC-011 reads unchanged.
+R-STOR-119; [formats/generic.md](formats/generic.md) R-GENERIC-011.
 
 ### Q-STOR-742 · A copy or a move in a format with package names takes whole versions
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (package M8-P3).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P3).
 
 Context: R-STOR-019 copies paths. A format with package names stores a version as several items (an npm tarball; a Maven version's JAR,
 POM and builds; an OCI tag with its manifests and blobs; a NuGet package with its generated `.nuspec`), and its rows describe the version.
@@ -13383,8 +13415,8 @@ and move. **Applied in the spec:** R-STOR-019, R-STOR-119.
 
 ### Q-STOR-743 · A move is a copy and a removal with the reason "move" in one transaction
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (package M8-P3).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P3); until the trash can exists (M8-P1) the removal deletes the source rows as a deletion does.
 
 Context: R-STOR-019 said a move "updates repository and path" and makes no object-store request. But the format's rows, its tombstones, its
 claims, the download statistics, file links (Q-STOR-536) and signature attachments are keyed by repository and item; npm's removal hook
@@ -13598,6 +13630,95 @@ OCI's and Ollama's rows and Maven's file row are keyed by the path or the digest
 
 **Choice:** (a). The kit's purge fails a cascade that names a path holding a live item
 ([formattest/store.go](../../internal/formats/formattest/store.go) `Purge`). **Applied in the spec:** R-STOR-023.
+
+### Q-STOR-751 · A copy into a format's repository takes only that format's items
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P3).
+
+Context: Q-STOR-741 had a copy from generic into a format's repository decided by the target's raw deploy. `RawDeployer.RawDeploy` takes a
+request and a body stream and runs its own transactions through the protocol's publish [V, [formats.go](../../internal/formats/formats.go),
+`RawDeployer`]: it cannot run inside the copy's savepoint, a dry run cannot roll it back, and it reads every byte from the object store,
+which R-STOR-019 rules out.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The target's format takes only items of its own format; generic and any other format answer `422 not_a_package` (chosen) | One transaction, `dryRun` exact, no byte read | A file uploaded to generic is published to the format by its own client, not copied |
+| (b) The raw deploy, per file, after the copy's transaction | A generic file becomes a package | Not in the unit's savepoint, not rolled back by a dry run, reads every byte; a refused file after a committed one leaves half a unit |
+| (c) A copier per format that reads the bytes inside the transaction | One transaction | Every format builds a second inspection path beside its publish |
+
+**Choice:** (a). The other direction stays: a generic target takes items of every format as plain files
+([Q-STOR-752](#q-stor-752--a-generic-target-takes-each-file-as-a-unit-of-its-own)). **Applied in the spec:** R-STOR-019, Q-STOR-741;
+[formats/generic.md](formats/generic.md) R-GENERIC-011.
+
+### Q-STOR-752 · A generic target takes each file as a unit of its own
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P3).
+
+Context: Q-STOR-742 makes the version the unit in a format with package names and says a generic target takes "each unit's items at the
+paths the request names". Generic keeps no versions, so a copy into it from generic has no version to cut by; a copy into it from another
+format could take versions, but generic's rows would not describe them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each file and each explicit folder under the source path is a unit, at `target.path` plus its rest below the source path (chosen) | A refused file refuses only itself; the same plan for every source format | A version copied into generic may arrive in part when a file of it is refused |
+| (b) A version of the source's format is the unit into generic too | Whole versions | Generic cannot describe them; a source path with files of no version needs the item rule anyway |
+| (c) The whole request is one unit | All or nothing | One refused file blocks a tree of thousands |
+
+**Choice:** (a). A file Quader generates from the repository's rows (a job-built index) is skipped with `generated_item` at level `info`.
+**Applied in the spec:** R-STOR-019.
+
+### Q-STOR-753 · A copy into a format with claims is refused until its shadowing check is built
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P3).
+
+Context: R-STOR-019's shadowing check runs R-REPO-048's probes per (repository, package name) before the operation's transaction. No format
+with claims (`pinsAndClaims`) has an `OnItemsCopied` yet [V, the `NoCopy` reasons of the formats' `format.go`], so a check built now would
+run against nothing and be tested against nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A copy into a format with claims answers `422 copy_not_supported` until the first such format's copier builds the check (chosen) | No unchecked path into a shared repository; the check is built with the first caller that needs it | That format's copier package carries the check |
+| (b) Build the check now | Ready | Untestable without a copier; written twice when the first one shows what it needs |
+| (c) Copy without the check | — | A `deploy` holder could shadow a remote's package by a copy (R-REPO-048) |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-754 · A copy goes on after a refused unit, and a format's namespace travels with its version
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P3).
+
+Context: R-STOR-019's example sends `stopOnError: true` and names no default. Properties travel with `copyProperties`; the reserved
+namespaces (`quader.` and each format's prefix, Q-STOR-620) are written by Quader alone, and a format reads its own namespace in its
+documents.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `stopOnError` defaults to false; a version copy into the same format carries the format's namespace whatever `copyProperties` says; user properties follow `copyProperties`; no other reserved namespace (`quader.` included) is copied, so a generic target gets none (chosen) | A tree copies what it can and reports the rest; the target's documents read the version as the source's did | — |
+| (b) `stopOnError` defaults to true | Stops at the first refusal | A dry run lists only the first refused unit |
+| (c) Reserved namespaces follow `copyProperties` | One switch | `copyProperties: false` would strip what the format's documents need |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-755 · A copy job plans again on every attempt, and a virtual source names its member
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-P3).
+
+Context: above `storage.delete.max_sync_items` items a copy or a move is a job. A job's attempt may fail after some batches committed;
+R-STOR-119 named "a virtual's member that serves the version" as a source, but a virtual repository holds no item rows [V,
+[items/copy.go](../../internal/items/copy.go) plans over `items` of one repository].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every attempt plans and decides again, in batches of `storage.delete.batch_size` items, the credential held per batch; a virtual source answers `405` naming the member (chosen) | Idempotent: copied files are found `unchanged`, moved sources gone; a revoked grant stops the next batch | A long job plans again after a retry |
+| (b) The plan stored in the job's arguments | Planned once | Stale after any change between attempts; large arguments |
+| (c) A virtual source resolved to the member serving each version | The source as the user sees it | A version may come from two members; the caller names the repository the items are in anyway |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-019, R-STOR-119.
 
 ## What this does not cover
 

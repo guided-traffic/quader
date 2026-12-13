@@ -794,10 +794,12 @@ The cleanup rules of the repositories: rules over the versions of every format t
 Files and folders of a repository, their listing, statistics and deletion.
 
 <details>
-<summary>9 operations</summary>
+<summary>11 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
+| Copy a file or folder to another path or repository | `POST` `/api/v1/content/copy` | Signed in |
+| Move a file or folder to another path or repository | `POST` `/api/v1/content/move` | Signed in |
 | Describe a file or folder | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/items` | `read` on the repository |
 | Delete a file or folder | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/items` | `delete` on the repository |
 | List the links of a file or a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/links` | `deploy` on the repository |
@@ -877,7 +879,7 @@ The configured endpoints and the exposure rules that decide what an endpoint wit
 Packages across repositories, their versions, files and rendered READMEs; the client setup snippets of a repository are in the repositories tag.
 
 <details>
-<summary>21 operations</summary>
+<summary>22 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -898,6 +900,7 @@ Packages across repositories, their versions, files and rendered READMEs; the cl
 | Read the index of a Terraform provider version's documentation | `GET` `/api/v1/packages/{packageId}/versions/{version}/provider-docs` | Anyone |
 | Read one page of a Terraform provider version's documentation | `GET` `/api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug}` | Anyone |
 | A public package's status badge | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}` | Anyone |
+| Copy a version with its closure to another repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy` | Signed in |
 | Deprecate a version or a package | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | Signed in |
 | Undo the deprecation of a version or a package | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | Signed in |
 | Yank a version | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` | Signed in |

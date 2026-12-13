@@ -1,0 +1,123 @@
+-- The copy and the move of items between repositories (storage.md R-STOR-019, R-STOR-119): the units are read here, the target's
+-- rows are inserted on the source's blobs (the guard trigger of 00002 holds each blob live), and every unit runs in a savepoint of
+-- its own.
+
+-- name: ListCopyItems :many
+-- A keyset batch of the live files and explicit folders at a path and below it, in path order, with the version each file belongs
+-- to: the units of a copy are cut from it (Q-STOR-742).
+SELECT i.id, i.path, i.kind, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.generated,
+       COALESCE(i.version_id, 0)::bigint AS version_id, COALESCE(p.name, '')::text AS package,
+       COALESCE(v.version, '')::text AS version
+  FROM items i
+  LEFT JOIN package_versions v ON v.id = i.version_id AND v.trashed_at IS NULL
+  LEFT JOIN packages p ON p.id = v.package_id
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL
+   AND (i.path = sqlc.arg(path)::text OR (i.path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR i.path < sqlc.arg(hi)::text)))
+   AND (i.kind = 'file' OR i.explicit_folder)
+   AND i.path > sqlc.arg(after)::text
+ ORDER BY i.path
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: ListVersionItems :many
+-- The live files of a version: the closure of a version whose format names none (R-STOR-119).
+SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.generated
+  FROM items i
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.version_id = sqlc.arg(version_id)::bigint AND i.kind = 'file'
+   AND i.trashed_at IS NULL
+ ORDER BY i.path;
+
+-- name: FindCopyVersion :many
+-- The live version of a package of a repository by its normalized name and version, with its package's row.
+SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
+       COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
+       p.attributes AS package_attributes
+  FROM package_versions v
+  JOIN packages p ON p.id = v.package_id
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
+   AND v.trashed_at IS NULL;
+
+-- name: CopyVersionByID :many
+-- A live version and its package by the version's id: what the target's format reads of the source's version.
+SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
+       COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
+       p.attributes AS package_attributes
+  FROM package_versions v
+  JOIN packages p ON p.id = v.package_id
+ WHERE v.id = sqlc.arg(id)::bigint AND v.trashed_at IS NULL;
+
+-- name: ItemsAtPaths :many
+-- The live files of a repository at the paths a format's closure names.
+SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.generated, COALESCE(i.version_id, 0)::bigint AS version_id
+  FROM items i
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = ANY(sqlc.arg(paths)::text[]) AND i.kind = 'file' AND i.trashed_at IS NULL
+ ORDER BY i.path;
+
+-- name: ShareCopySources :many
+-- The source files of a unit, read again in the copy's transaction and held FOR SHARE until it ends: a delete of a source waits for
+-- the copy, and the copy links the blob the source holds now.
+SELECT id, path, blob_sha256, COALESCE(size, 0)::bigint AS size, COALESCE(version_id, 0)::bigint AS version_id
+  FROM items
+ WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint AND kind = 'file' AND trashed_at IS NULL
+ ORDER BY path
+   FOR SHARE;
+
+-- name: LockMoveSources :many
+-- ShareCopySources for a move, which removes the sources in the same transaction.
+SELECT id, path, blob_sha256, COALESCE(size, 0)::bigint AS size, COALESCE(version_id, 0)::bigint AS version_id
+  FROM items
+ WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint AND kind = 'file' AND trashed_at IS NULL
+ ORDER BY path
+   FOR UPDATE;
+
+-- name: InsertCopiedFile :many
+-- A copied file: a new item row of the target on the source's blob, with the source's media type, declared digests and upstream URL;
+-- the caller is its creator, now its time (R-STOR-019). A concurrent write that took the path wins, and no row comes back.
+INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
+                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, created_by, modified_by)
+SELECT sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(parent)::text, sqlc.arg(name_fold)::text, 'file',
+       s.blob_sha256, s.size, s.media_type, s.declared_sha256, s.declared_sha512, s.declared_sha1, s.declared_md5, s.upstream_url,
+       NULLIF(sqlc.arg(actor)::text, '')::uuid, NULLIF(sqlc.arg(actor)::text, '')::uuid
+  FROM items s
+ WHERE s.id = sqlc.arg(source_id)::bigint
+ON CONFLICT (repo_id, path) WHERE trashed_at IS NULL DO NOTHING
+RETURNING id;
+
+-- name: ReplaceWithCopy :execrows
+-- An overwrite by a copy: the target's file takes the source's content in place. Its version link ends; the target's format links it
+-- again (Q-STOR-741).
+UPDATE items t
+   SET blob_sha256 = s.blob_sha256, size = s.size, media_type = s.media_type,
+       declared_sha256 = s.declared_sha256, declared_sha512 = s.declared_sha512, declared_sha1 = s.declared_sha1,
+       declared_md5 = s.declared_md5, declared_mismatch = false, upstream_url = s.upstream_url, version_id = NULL,
+       modified_at = now(), updated_at = now(), modified_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
+  FROM items s
+ WHERE t.id = sqlc.arg(id)::bigint AND s.id = sqlc.arg(source_id)::bigint;
+
+-- name: DeleteCopiedProperties :exec
+-- The properties of a replaced target item a copy writes again: those outside the reserved namespaces, and those below the kept ones
+-- (the format's own namespace in a copy between repositories of the format).
+DELETE FROM item_properties
+ WHERE item_id = sqlc.arg(item_id)::bigint
+   AND (NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(reserved)::text[]) AS r(prefix) WHERE starts_with(key, r.prefix))
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(keep)::text[]) AS k(prefix) WHERE starts_with(key, k.prefix)));
+
+-- name: CopyItemProperties :execrows
+-- The source's properties onto the target item (R-STOR-019): with user, those outside the reserved namespaces; always those below the
+-- kept ones. A format writes the rest of its own namespace.
+INSERT INTO item_properties (item_id, key, value)
+SELECT sqlc.arg(target_id)::bigint, p.key, p.value
+  FROM item_properties p
+ WHERE p.item_id = sqlc.arg(source_id)::bigint
+   AND ((sqlc.arg(user_keys)::bool
+         AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(reserved)::text[]) AS r(prefix) WHERE starts_with(p.key, r.prefix)))
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(keep)::text[]) AS k(prefix) WHERE starts_with(p.key, k.prefix)))
+ON CONFLICT DO NOTHING;
+
+-- name: SavepointCopyUnit :exec
+SAVEPOINT copy_unit;
+
+-- name: ReleaseCopyUnit :exec
+RELEASE SAVEPOINT copy_unit;
+
+-- name: RollbackCopyUnit :exec
+ROLLBACK TO SAVEPOINT copy_unit;

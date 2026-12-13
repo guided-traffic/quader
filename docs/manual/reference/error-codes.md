@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>124 codes</summary>
+<summary>123 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -76,7 +76,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `mirror_unbounded` | **Mirror unbounded.** A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run. |
 | `no_usable_keys` | **No usable keys.** The key set of the issuer holds no key that meets the key rules (use, key\_ops, key type, 2048-bit RSA). |
 | `non_expiring_not_allowed` | **Non-expiring token not allowed.** Only a service-account token can be non-expiring, and only while the configuration allows it. |
-| `not_a_package` | **Not a package.** The format refuses content that is not one of its packages. |
 | `not_applicable` | **Not applicable.** The setting does not apply to the repository's class or format. |
 | `npm_bad_publish` | **Malformed npm publish.** The publish request or its tarball is malformed or ambiguous: the envelope, the attachments, the archive rules of R-NPM-007. |
 | `npm_deploy_path` | **npm deploy at the wrong path.** A file deployed through /files/ into an npm repository is a package tarball at its canonical path, \<name\>/-/\<basename\>-\<version\>.tgz; the problem's canonicalPath names the path of the tarball that was sent, when it was read. |
@@ -428,7 +427,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>36 codes</summary>
+<summary>40 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -438,6 +437,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ansible_path_mismatch` | **Path does not match the archive.** The file name of the upload names another collection or version than the archive's MANIFEST.json. |
 | `ci_provider_token_rejected` | **Token rejected by the provider.** The provider did not accept the token: it is unknown, expired or lacks read access to the user's account. |
 | `content_refused` | **Content refused.** The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, or a document that is not well-formed. |
+| `copy_not_supported` | **Copy not supported.** The target repository's format keeps rows of its own beside its files and has no copier yet, so nothing is copied or moved into it; the detail says what the copy would have to write. Publish the package there with the format's client, or copy it into a generic repository. |
 | `deb_invalid_archive` | **Invalid Debian package archive.** The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed. |
 | `deb_invalid_control` | **Invalid Debian control file.** The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field. |
 | `deb_key_unsupported` | **Unsupported signing key.** The key is not an unprotected or passphrase-protected EdDSALegacy (Ed25519) or RSA key of at least 3072 bits that can sign, has no expiry, was not created in the future and has no signing subkeys. |
@@ -450,16 +450,19 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_name` | **Invalid name.** The name is not a package name of the repository's format. Write it as the format's clients name it; a pattern belongs in a section rule. |
 | `invalid_query` | **Invalid search text.** The search text is shorter than two characters or longer than 512 characters. |
 | `invalid_version` | **Invalid version.** The version is not one the repository's format can read. Write it as the format's clients name it; a range is not a version. |
+| `not_a_package` | **Not a package.** The format refuses content that is not one of its packages: a deploy of another file than a package, or a copy from a repository of another format than the generic one or the target's own. |
 | `pick_not_supported` | **Cannot be picked.** The tokens of the issuer's CI system carry no claim for what was picked, so it cannot become a pin. |
 | `principal_not_allowed` | **Principal not allowed.** A Bastion registration holds no grant, role, ownership or group membership: it owns Bastion tokens only. Nor can anonymous or authenticated be named in a policy, a role binding, a membership or an owner record: a visibility level opens content to everyone or to every internal user. |
 | `property_subtree_too_large` | **Too many items below the path.** A recursive change of properties covers more items than storage.properties.max\_recursive\_items allows; nothing changed. The members items and limit give the count and the bound: change a smaller folder, or ask the administrator to raise the bound. |
 | `property_values_exceeded` | **Too many property values.** After the change an item would hold more property values than storage.properties.max\_values\_per\_item allows; nothing changed. The members path and limit name the item and the bound. |
+| `rename_not_supported` | **Rename not supported.** The format cannot copy a version under another name or version: its files name them. Leave package and version out to copy the version as it is. |
 | `reserved_name` | **Reserved name.** The name is reserved because a route of the collection uses it as a literal path segment. |
 | `reserved_property` | **Reserved property.** The key is below a namespace Quader or a format writes (quader., npm., and the like): such a property is shown and never written by a client. The members key and namespace name it; choose a key outside the reserved namespaces. |
 | `signature_invalid` | **Signature invalid.** The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs. |
 | `signing_key_mismatch` | **Certificate for another key.** The certificate's public key is not the key of the pending certificate request. |
 | `status_not_settable` | **Status not settable.** The status resolved is set by Quader only. |
 | `subject_or_email_required` | **Address or subject required.** The provider has a public issuer, where anyone chooses a username: its first sign-in claims a pending link only by a verified address equal to the user's. Give the user's e-mail address, or the subject of the identity, which links it at once. |
+| `target_path_fixed` | **Target path fixed.** A copy into a repository of the source's own format takes each version at its own path, which the format's layout names; leave target.path out or name the source's path. A version is renamed only where its format can rename it. |
 | `terraform_checksums_mismatch` | **SHA256SUMS does not match the upload.** The uploaded SHA256SUMS of a provider version names a file that was not uploaded, names one twice, gives a file another SHA-256 than its bytes have, or leaves out an uploaded zip. The detail names the line. Nothing was stored. |
 | `terraform_invalid_archive` | **Invalid Terraform archive.** The upload is not a module archive or a provider version Quader accepts: for a module neither a zip archive nor a gzip-compressed tar archive, a link, a device, an absolute name or one that leaves the archive, or no \*.tf, \*.tf.json, \*.tofu or \*.tofu.json at the archive's root; for a provider a part that is no file of the version, a zip without the provider's executable at its root, or a manifest without protocol versions. The detail names the rule. Nothing was stored. |
 | `terraform_invalid_docs` | **Invalid Terraform provider documentation.** The archive of a provider's documentation is not one Quader reads: not a gzip-compressed tar archive, an entry that is a link, a device, an absolute name or one that leaves the archive or is nested too deep, or no page of docs/ (or of the legacy website/docs/) in it. The detail names the rule. Nothing of the publish was stored. |

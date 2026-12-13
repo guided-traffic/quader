@@ -600,6 +600,8 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/items` | `getItem` | action `read` on `path.projectKey`/`path.repoKey` |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/items` | `deleteItem` | action `delete` on `path.projectKey`/`path.repoKey` |
+| `POST /api/v1/content/copy` | `copyContent` | authenticated; the files service decides `read` on each source item and `deploy` on each target path (R-STOR-019) |
+| `POST /api/v1/content/move` | `moveContent` | authenticated; as copy, with `delete` on each source item |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links` | `listFileLinks` | action `deploy` on `path.projectKey`/`path.repoKey`; each link decided on its file's path (R-API-088) |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links` | `createFileLink` | action `deploy` on `path.projectKey`/`path.repoKey`; `security-settings:write` too while `public` is restricted; a session only · recent sign-in |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}` | `getFileLink` | action `deploy` on `path.projectKey`/`path.repoKey`, then on the link's file |
@@ -670,6 +672,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/packages/{packageId}/versions/{version}/provider-docs` | `getTerraformProviderDocs` | public; read the index of the documentation of a Terraform provider version |
 | `GET /api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug}` | `getTerraformProviderDocPage` | public; read one page of the documentation of a Terraform provider version |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}` | `getStatusBadge` | public; credentials ignored (`x-quader-credentials: ignored`): a public package's status badge, every refusal the same **not found** picture, loadable by any site (R-API-087) |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy` | `copyPackageVersion` | authenticated; copy a version with its closure to another repository (R-STOR-119) |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | `setPackageDeprecation` | authenticated; deprecate a version or a package |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | `clearPackageDeprecation` | authenticated; undo the deprecation of a version or a package |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/yank` | `setPackageYank` | authenticated; yank a version |

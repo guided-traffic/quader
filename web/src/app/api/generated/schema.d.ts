@@ -4944,6 +4944,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/content/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a file or folder to another path or repository
+         * @description Copies the items at `source.path` to `target.path`, in the same repository or another, of the same project or another
+         *     (R-STOR-019). Metadata only: the target's item rows reference the source's blobs and no byte is read. A repository served at
+         *     `/files/` (generic) takes any format's files as plain files, each a unit of its own, at `target.path` plus its path below
+         *     `source.path`; a folder already there is merged into, never nested. A repository of the source's format with package names
+         *     takes whole versions, each with its closure, at their own paths (`target.path` must be `source.path`, otherwise
+         *     `422 target_path_fixed`), written there by the format's copier; a format without one answers `422 copy_not_supported` with
+         *     its reason, and a repository of another format answers `422 not_a_package`.
+         *
+         *     The service decides `read` on the source path (`404` otherwise) and that the target is visible; then, before the
+         *     transaction, `read` on every source item, `deploy` and the include and exclude patterns on every target path, the target's
+         *     quota per unit and, with `overwrite`, `overwrite` on the target paths. A refused item refuses its unit, reported per item in
+         *     `messages` with `forbidden`, `not_admitted` or `quota_exceeded`. In the transaction each unit runs in a savepoint: a target
+         *     item that holds the same bytes counts as `unchanged`, other bytes are `exists` unless `overwrite`, a folder where a file
+         *     would go is `type_conflict`. `dryRun` runs the same transaction and rolls it back. Above `storage.delete.max_sync_items`
+         *     items the copy runs as the job `items-copy` (`202`). The audit records `artifact.copied` per file.
+         */
+        post: operations["copyContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a file or folder to another path or repository
+         * @description A copy (see `copyContent`) and the removal of the sources with the reason `move`, in one transaction per unit (R-STOR-019,
+         *     Q-STOR-743): `delete` on every source item in place of `read`, and a local source repository only. The source format's
+         *     removal hook runs (npm and NuGet keep the version's tombstone in the source). Until the trash can exists the sources are
+         *     removed as a delete removes them. Above `storage.delete.max_sync_items` items the move runs as the job `items-move`
+         *     (`202`). The audit records `artifact.moved` per file and no `artifact.deleted`.
+         */
+        post: operations["moveContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/items": {
         parameters: {
             query?: {
@@ -6987,6 +7045,38 @@ export interface paths {
         get: operations["getRepositoryResolution"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                /** @description The package name as one path segment, percent-encoded (`@acme%2Fui`); the format normalizes it with its name rule. */
+                packageName: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a version with its closure to another repository
+         * @description Promotes a version: copies it with its closure, which its format names (`VersionCopier`, otherwise the items of the version),
+         *     into a local repository of the same format or a virtual repository's deploy target (R-STOR-119, Q-STOR-740), as `copyContent`
+         *     copies: metadata only, `read` on each source item, `deploy` on each target path, `overwrite` where asked and needed, the
+         *     target's patterns and quota, the target format's copier in the transaction, `dryRun`, the per-item codes, and above
+         *     `storage.delete.max_sync_items` items the job `items-copy` (`202`). `package` and `version` default to the source's; another
+         *     name or version only where the format can rename (`422 rename_not_supported`). A copy, never a move.
+         */
+        post: operations["copyPackageVersion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13172,6 +13262,90 @@ export interface components {
             kind: string;
             state: components["schemas"]["JobState"];
             href: string;
+        };
+        /** @description One end of a copy or a move (R-STOR-019). */
+        ContentLocation: {
+            /**
+             * @description The qualified name `<projectKey>/<repoKey>`.
+             * @example web/generic-staging
+             */
+            repository: string;
+            /**
+             * @description The canonical path of a file or folder, not the root.
+             * @example tools/widget/2.3
+             */
+            path: string;
+        };
+        /** @description A copy or a move of a path (R-STOR-019). */
+        ContentCopyInput: {
+            source: components["schemas"]["ContentLocation"];
+            target: components["schemas"]["ContentLocation"];
+            /**
+             * @description Run the operation's transaction and roll it back; the answer reports exactly what a real run would.
+             * @default false
+             */
+            dryRun: boolean;
+            /**
+             * @description End at the first refused unit; the units before it stay.
+             * @default false
+             */
+            stopOnError: boolean;
+            /**
+             * @description Replace a target file that holds other bytes (needs `overwrite` on it).
+             * @default false
+             */
+            overwrite: boolean;
+            /**
+             * @description Copy the source items' properties outside the reserved namespaces.
+             * @default true
+             */
+            copyProperties: boolean;
+        };
+        /** @description The copy of a version to another repository (R-STOR-119). */
+        VersionCopyInput: {
+            /**
+             * @description The qualified name `<projectKey>/<repoKey>` of the target repository.
+             * @example web/npm-release
+             */
+            target: string;
+            /** @description The package name in the target; the source's by default. */
+            package?: string;
+            /** @description The version in the target; the source's by default. */
+            version?: string;
+            /** @default false */
+            dryRun: boolean;
+            /** @default false */
+            overwrite: boolean;
+            /** @default true */
+            copyProperties: boolean;
+        };
+        /** @description The outcome of one item of a copy or a move that did not simply succeed. */
+        CopyMessage: {
+            /** @enum {string} */
+            level: "error" | "info";
+            /** @description The source path of the item. */
+            path: string;
+            /**
+             * @description `exists`, `type_conflict`, `not_admitted`, `forbidden`, `quota_exceeded`, `generated_item`, `source_gone`, a target
+             *     format's own code; at level `info` `not_in_a_version` or `generated_item` for an item no unit takes.
+             */
+            code: string;
+            text: string;
+        };
+        /** @description What a copy or a move did (R-STOR-019). */
+        CopyResult: {
+            /** @description The files linked in the target. */
+            files: number;
+            /** @description The folders created in the target. */
+            folders: number;
+            /** @description The files the target held with the same bytes already. */
+            unchanged: number;
+            /**
+             * Format: int64
+             * @description The bytes of the files linked.
+             */
+            bytes: number;
+            messages: components["schemas"]["CopyMessage"][];
         };
         JobReferenceEnvelope: {
             job: components["schemas"]["JobReference"];
@@ -37740,6 +37914,153 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    copyContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "source": {
+                 *         "repository": "web/generic-staging",
+                 *         "path": "tools/widget/2.3"
+                 *       },
+                 *       "target": {
+                 *         "repository": "web/generic-release",
+                 *         "path": "tools/widget/2.3"
+                 *       },
+                 *       "dryRun": false,
+                 *       "stopOnError": false,
+                 *       "overwrite": false,
+                 *       "copyProperties": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["ContentCopyInput"];
+            };
+        };
+        responses: {
+            /** @description What the copy did, or would do for a dry run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "files": 12,
+                     *       "folders": 3,
+                     *       "unchanged": 0,
+                     *       "bytes": 81233920,
+                     *       "messages": [
+                     *         {
+                     *           "level": "error",
+                     *           "path": "tools/widget/2.3/a.bin",
+                     *           "code": "exists",
+                     *           "text": "The target exists with other content and overwrite is false."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CopyResult"];
+                };
+            };
+            /** @description The copy job. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobReferenceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    moveContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "source": {
+                 *         "repository": "web/generic-staging",
+                 *         "path": "tools/widget/2.3"
+                 *       },
+                 *       "target": {
+                 *         "repository": "web/generic-release",
+                 *         "path": "tools/widget/2.3"
+                 *       },
+                 *       "dryRun": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["ContentCopyInput"];
+            };
+        };
+        responses: {
+            /** @description What the move did, or would do for a dry run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyResult"];
+                };
+            };
+            /** @description The move job. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobReferenceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getItem: {
         parameters: {
             query?: {
@@ -42083,6 +42404,70 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    copyPackageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                /** @description The package name as one path segment, percent-encoded (`@acme%2Fui`); the format normalizes it with its name rule. */
+                packageName: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "target": "web/npm-release",
+                 *       "dryRun": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["VersionCopyInput"];
+            };
+        };
+        responses: {
+            /** @description What the copy did, or would do for a dry run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyResult"];
+                };
+            };
+            /** @description The copy job. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobReferenceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`. */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

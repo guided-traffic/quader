@@ -49,6 +49,10 @@ var ownerRightsExempt = map[string]string{
 	"setPackageDeprecation": "the format decides deploy on the package with the request's subject and scope through the decision point, " +
 		"and npm's and NuGet's ownership of the name, as a protocol write of its own does (R-API-085)",
 	"clearPackageDeprecation": "as setPackageDeprecation",
+	"copyContent": "the files service decides read (delete for a move) on every source item and deploy, and overwrite where asked, on every " +
+		"target path with the request's subject and scope through the decision point (R-STOR-019)",
+	"moveContent":        "as copyContent",
+	"copyPackageVersion": "as copyContent, on the version's items and their target paths (R-STOR-119)",
 	"setPackageYank": "the format decides deploy on the package with the request's subject and scope through the decision point, as a " +
 		"protocol write of its own does (R-API-085)",
 	"clearPackageYank": "as setPackageYank",

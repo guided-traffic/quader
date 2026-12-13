@@ -88,7 +88,7 @@ type Removed struct {
 type RemovedEvent struct {
 	Repo  RepoRef
 	Items []Removed
-	// Reason is "delete" (the only reason before the trash can).
+	// Reason is "delete", or "move" for the source's files of a move (storage.md Q-STOR-743).
 	Reason string
 	// Actor is the principal id behind the removal, "" for none.
 	Actor string

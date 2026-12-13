@@ -258,6 +258,10 @@ type Descriptor struct {
 	Probes []ProbeRoute
 	// NoProbe is the reason a format with the class remote has no probe; empty for a format that declares Probes.
 	NoProbe string
+	// NoCopy is the reason a format with package names and the class local takes no copy into its repositories: it has no
+	// [ItemsCopier] and answers a copy with 422 copy_not_supported (storage.md R-STOR-019, Q-STOR-741, ADR-480). Empty for a format with
+	// the hook, and for one without package names, which takes a copy as plain files.
+	NoCopy string
 	// Catalogue declares what the format's remote adapter answers of the upstream catalogue and why it answers no more
 	// (remote-curation.md R-CUR-007); required of a format with the class remote, whose floor is the lookup by exact name.
 	Catalogue CatalogueDeclaration
@@ -357,6 +361,11 @@ type RemovalLocker interface {
 type Capabilities struct {
 	// ItemsRestorer is the restore hook; nil for a format without one.
 	ItemsRestorer ItemsRestorer
+	// ItemsCopier writes the target's rows of a copied unit (R-STOR-019, ADR-480); nil for a format that takes no copy (Descriptor.NoCopy)
+	// or keeps no rows.
+	ItemsCopier ItemsCopier
+	// VersionCopier names a version's closure for a copy (R-STOR-119, ADR-480); nil for a format whose version is the items of its row.
+	VersionCopier VersionCopier
 	// RemovalLocker takes the locks a format's writers take first, before a removal deletes item rows; nil for a format without one.
 	RemovalLocker RemovalLocker
 	// Remote are the optional interfaces of the format's remote adapter (the fill
@@ -439,6 +448,12 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if l, ok := f.(RemovalLocker); ok {
 		c.RemovalLocker = l
+	}
+	if cp, ok := f.(ItemsCopier); ok {
+		c.ItemsCopier = cp
+	}
+	if vc, ok := f.(VersionCopier); ok {
+		c.VersionCopier = vc
 	}
 	if v, ok := f.(VulnerabilityAdapter); ok {
 		c.Vulnerability = v

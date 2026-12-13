@@ -113,6 +113,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Bastion: catalog.BastionFacts{RetryAfterMax: maxRetryAfter, ErrorShape: catalog.ShapeText, ReplayHeaders: []string{"X-Nuget-Warning"}},
 		},
 		ContractVersion: formats.ContractVersion,
+		NoCopy:          "a copy must decide the target's existing and deleted versions (nuget_version_exists, nuget_version_deleted), which no copier of the format does yet",
 		VersionFetch:    formats.FetchLeadFile, // the .nupkg; the .nuspec and the symbol package beside it are none (R-API-079)
 		// The requests that name one version without fetching its .nupkg (R-REPO-065, Q-NUGET-124). The registration index and its
 		// pages and the flat container's version list name every version and are none.

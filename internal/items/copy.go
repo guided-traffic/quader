@@ -1,0 +1,759 @@
+package items
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"sort"
+	"strconv"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// The copy and the move of items between repositories (storage.md R-STOR-019, R-STOR-119, Q-STOR-741 to Q-STOR-743): the units are
+// planned from the source's rows ([Store.PlanCopy], [Store.PlanVersion]), the generic layer decides them, and [Store.Copy] links each
+// unit's target items to the source's blobs in a savepoint of its own, runs the target format's copier, and for a move removes the
+// sources with the reason "move", all in one transaction. No byte is read: the guard trigger of the items table holds each blob live.
+
+// The per-item codes of a copy that are no error of a request (R-STOR-019).
+const (
+	CopyExists        = "exists"
+	CopyTypeConflict  = "type_conflict"
+	CopyNotInAVersion = "not_in_a_version"
+	CopySourceGone    = "source_gone"
+)
+
+// reasonMove is the reason of the source's removal in a move (Q-STOR-743).
+const reasonMove = "move"
+
+// CopyFile is one file of a unit: the source item and the path it takes in the target.
+type CopyFile struct {
+	ID        int64
+	Source    string
+	Target    string
+	SHA256    []byte
+	Size      int64
+	Version   int64
+	Generated bool
+}
+
+// CopyVersion names the version a unit is: the source's normalized package and version, and the ones it takes in the target.
+type CopyVersion struct {
+	ID                           int64
+	Package, Version             string
+	TargetPackage, TargetVersion string
+}
+
+// CopyUnit is what a copy takes whole or not at all (Q-STOR-742): a version with its closure, or one file (or explicit folder) of a
+// copy that is no version's.
+type CopyUnit struct {
+	// Key names the unit in a job's checkpoint and in its messages: "v<version id>" or the source path.
+	Key   string
+	Files []CopyFile
+	// Folders are the target paths of explicit folders the unit creates (a folder's copy into a generic repository).
+	Folders []string
+	// Version is the version the unit is; nil for a file.
+	Version *CopyVersion
+}
+
+// CopyMessage is one per-item outcome of a copy: level error or info, the source path, the code and its text.
+type CopyMessage struct {
+	Level string `json:"level"`
+	Path  string `json:"path"`
+	Code  string `json:"code"`
+	Text  string `json:"text"`
+}
+
+// CopyPlan is what a path of the source stands for: its units in path order, and the messages of the items no unit takes.
+type CopyPlan struct {
+	Units    []CopyUnit
+	Messages []CopyMessage
+	// Items counts the files and folders of the units, the measure storage.delete.max_sync_items bounds.
+	Items int
+}
+
+// PlanSpec is the path of a copy whose units [Store.PlanCopy] cuts.
+type PlanSpec struct {
+	Repo RepoRef
+	// Path is the source path, not the root; TargetPath where its subtree lands.
+	Path, TargetPath string
+	// Versions cuts the units by version (a target of the source's format with package names): each version with a file under the
+	// path goes whole, with its closure, at its own paths; an item of no version is skipped with not_in_a_version. Without it every
+	// file and explicit folder is a unit of its own, at TargetPath plus its path below Path.
+	Versions bool
+}
+
+// CopyVersionKey is the closure question of a unit put to the source's format (formats.VersionCopier).
+type CopyVersionKey struct {
+	Package, Version             string
+	TargetPackage, TargetVersion string
+}
+
+// ClosurePath is one item of a version's closure: the source path and its target path.
+type ClosurePath struct{ Source, Target string }
+
+// CopyHooks is an optional interface of [Hooks]: the format side of a copy. VersionClosure names the closure of a version when the
+// repository's format names one (formats.VersionCopier), ok false otherwise; OnItemsCopied runs the target's copier
+// (formats.ItemsCopier) in the unit's savepoint, after the target items were linked. internal/formathost implements it.
+type CopyHooks interface {
+	VersionClosure(ctx context.Context, repo RepoRef, v CopyVersionKey) (closure []ClosurePath, ok bool, err error)
+	OnItemsCopied(ctx context.Context, tx meta.Tx, e CopiedEvent) error
+}
+
+// CopiedEvent is one unit as the target's format meets it.
+type CopiedEvent struct {
+	Source, Target RepoRef
+	Items          []CopiedItem
+	// Version is the unit's version, nil for a file; SourceVersion its row, read in the transaction.
+	Version       *CopyVersion
+	SourceVersion *VersionRow
+	Actor         string
+}
+
+// CopiedItem is one file of a copied unit.
+type CopiedItem struct {
+	Source    Ref
+	Target    Ref
+	Version   int64
+	SHA256    []byte
+	Size      int64
+	Unchanged bool
+}
+
+// VersionRow is a live version with its package, as a copy reads it.
+type VersionRow struct {
+	ID, PackageID       int64
+	Version, Display    string
+	LeadItem            int64
+	Attributes          json.RawMessage
+	CreatedAt           time.Time
+	CreatedBy           string
+	Package, PackageDis string
+	PackageAttributes   json.RawMessage
+}
+
+// PlanCopy reads the units of a copy of the subtree at spec.Path (Q-STOR-742).
+func (s *Store) PlanCopy(ctx context.Context, spec PlanSpec) (CopyPlan, error) {
+	if spec.Path == "" {
+		return CopyPlan{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "The repository root cannot be copied or moved as an item.")
+	}
+	var rows []q.ListCopyItemsRow
+	if err := s.read(ctx, func(qs *q.Queries) error {
+		var err error
+		rows, err = listCopyItems(ctx, qs, spec.Repo.ID, spec.Path)
+		return err
+	}); err != nil {
+		return CopyPlan{}, err
+	}
+	if !spec.Versions {
+		return planFiles(spec, rows), nil
+	}
+	return s.planVersions(ctx, spec, rows)
+}
+
+// listCopyItems reads the files and explicit folders of the subtree in keyset batches.
+func listCopyItems(ctx context.Context, qs *q.Queries, rid int64, path string) ([]q.ListCopyItemsRow, error) {
+	lo, hi := subtreeBounds(path)
+	var out []q.ListCopyItemsRow
+	after := ""
+	for {
+		rows, err := qs.ListCopyItems(ctx, q.ListCopyItemsParams{RepoID: rid, Path: path, Lo: lo, Hi: hi, After: after, RowLimit: 1000})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rows...)
+		if len(rows) < 1000 {
+			return out, nil
+		}
+		after = rows[len(rows)-1].Path
+	}
+}
+
+// TargetOf maps a source path below from onto the subtree at to: the path itself lands at to, a path below it keeps its rest.
+func TargetOf(from, to, p string) string {
+	if p == from {
+		return to
+	}
+	return to + p[len(from):]
+}
+
+// planFiles cuts one unit per file and explicit folder. A file Quader generates from rows is never copied (Q-STOR-742): the target
+// builds its own.
+func planFiles(spec PlanSpec, rows []q.ListCopyItemsRow) CopyPlan {
+	var p CopyPlan
+	for _, r := range rows {
+		target := TargetOf(spec.Path, spec.TargetPath, r.Path)
+		switch {
+		case r.Kind == KindFolder:
+			p.Units = append(p.Units, CopyUnit{Key: r.Path, Folders: []string{target}})
+		case r.Generated:
+			p.Messages = append(p.Messages, generatedSkipped(r.Path))
+			continue
+		default:
+			p.Units = append(p.Units, CopyUnit{Key: r.Path, Files: []CopyFile{{
+				ID: r.ID, Source: r.Path, Target: target, SHA256: r.BlobSha256, Size: r.Size, Version: r.VersionID,
+			}}})
+		}
+		p.Items++
+	}
+	return p
+}
+
+func generatedSkipped(path string) CopyMessage {
+	return CopyMessage{
+		Level: "info", Path: path, Code: errs.CodeGeneratedItem,
+		Text: "The file is generated by Quader from the repository's rows; the target builds its own.",
+	}
+}
+
+// planVersions cuts one unit per version with a file under the path, in the order of its first file, each with its closure.
+func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []q.ListCopyItemsRow) (CopyPlan, error) {
+	var p CopyPlan
+	seen := map[int64]bool{}
+	for _, r := range rows {
+		switch {
+		case r.Kind == KindFolder:
+			continue
+		case r.VersionID == 0 && r.Generated:
+			p.Messages = append(p.Messages, generatedSkipped(r.Path))
+			continue
+		case r.VersionID == 0:
+			p.Messages = append(p.Messages, CopyMessage{
+				Level: "info", Path: r.Path, Code: CopyNotInAVersion,
+				Text: "The file belongs to no version, and a copy into a repository of this format takes whole versions.",
+			})
+			continue
+		case seen[r.VersionID]:
+			continue
+		}
+		seen[r.VersionID] = true
+		u, err := s.versionUnit(ctx, spec.Repo, CopyVersion{
+			ID: r.VersionID, Package: r.Package, Version: r.Version,
+			TargetPackage: r.Package, TargetVersion: r.Version,
+		})
+		if err != nil {
+			return CopyPlan{}, err
+		}
+		p.Units = append(p.Units, u)
+		p.Items += len(u.Files)
+	}
+	return p, nil
+}
+
+// PlanVersion reads the unit of one version (R-STOR-119): v names the source's package and version and the target's; a version the
+// repository does not hold is a 404.
+func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (CopyPlan, error) {
+	var found []q.FindCopyVersionRow
+	if err := s.read(ctx, func(qs *q.Queries) error {
+		var err error
+		found, err = qs.FindCopyVersion(ctx, q.FindCopyVersionParams{RepoID: repo.ID, Name: v.Package, Version: v.Version})
+		return err
+	}); err != nil {
+		return CopyPlan{}, err
+	}
+	if len(found) == 0 {
+		return CopyPlan{}, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no version "+v.Version+" of "+v.Package+".")
+	}
+	v.ID = found[0].ID
+	u, err := s.versionUnit(ctx, repo, v)
+	if err != nil {
+		return CopyPlan{}, err
+	}
+	return CopyPlan{Units: []CopyUnit{u}, Items: len(u.Files)}, nil
+}
+
+// versionUnit reads a version's closure: the one its format names (formats.VersionCopier), else the files of its row at their own
+// paths. A format without a closure renames nothing (422 rename_not_supported).
+func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (CopyUnit, error) {
+	u := CopyUnit{Key: "v" + strconv.FormatInt(v.ID, 10), Version: &v}
+	var closure []ClosurePath
+	named := false
+	if h, ok := s.hooks.(CopyHooks); ok {
+		var err error
+		closure, named, err = h.VersionClosure(ctx, repo, CopyVersionKey{Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion})
+		if err != nil {
+			return CopyUnit{}, err
+		}
+	}
+	if !named && (v.TargetPackage != v.Package || v.TargetVersion != v.Version) {
+		return CopyUnit{}, errs.E(errs.Unprocessable, errs.CodeRenameNotSupported,
+			"A version of this format is copied under its own name and version; the format cannot rename it.")
+	}
+	err := s.read(ctx, func(qs *q.Queries) error {
+		if !named {
+			rows, err := qs.ListVersionItems(ctx, q.ListVersionItemsParams{RepoID: repo.ID, VersionID: v.ID})
+			for _, r := range rows {
+				u.Files = append(u.Files, CopyFile{ID: r.ID, Source: r.Path, Target: r.Path, SHA256: r.BlobSha256, Size: r.Size, Version: v.ID, Generated: r.Generated})
+			}
+			return err
+		}
+		paths := make([]string, len(closure))
+		target := make(map[string]string, len(closure))
+		for i, c := range closure {
+			paths[i], target[c.Source] = c.Source, c.Target
+		}
+		rows, err := qs.ItemsAtPaths(ctx, q.ItemsAtPathsParams{RepoID: repo.ID, Paths: paths})
+		if err != nil {
+			return err
+		}
+		if len(rows) != len(closure) {
+			return errs.E(errs.Conflict, errs.CodeConflict, "The version "+v.Version+" of "+v.Package+" is not whole in the source: an item its format names is missing.")
+		}
+		for _, r := range rows {
+			u.Files = append(u.Files, CopyFile{ID: r.ID, Source: r.Path, Target: target[r.Path], SHA256: r.BlobSha256, Size: r.Size, Version: r.VersionID, Generated: r.Generated})
+		}
+		return nil
+	})
+	return u, err
+}
+
+// CopySpec is one transaction of a copy or a move: the units the generic layer decided.
+type CopySpec struct {
+	From, To RepoRef
+	Units    []CopyUnit
+	// Move removes each unit's sources with the reason "move" in its savepoint (Q-STOR-743).
+	Move bool
+	// DryRun rolls the whole transaction back: it reports what a real run would and changes nothing (R-STOR-019).
+	DryRun bool
+	// StopOnError ends the transaction's units at the first refused one; the units before it stay.
+	StopOnError bool
+	// Overwrite is the request's; MayOverwrite whether the caller holds `overwrite` on a target path (nil: on none).
+	Overwrite    bool
+	MayOverwrite func(target string) bool
+	// CopyProperties copies the source's properties outside Reserved (the namespaces Quader and the formats write). Keep are the
+	// namespaces copied whatever it says: the format's own in a copy between repositories of the format, which describe the bytes.
+	CopyProperties bool
+	Reserved       []string
+	Keep           []string
+	Actor          audit.Actor
+	Source         audit.Source
+	Endpoint       string
+	// Extra runs first in the transaction: the generic layer records the allowed writes and holds a job's credential with it.
+	Extra func(ctx context.Context, tx meta.Tx) error
+}
+
+// CopyResult counts what a copy did: the files linked in the target, the folders it created, the files the target held with the same
+// bytes, the bytes linked, and the per-item messages. Stopped says StopOnError ended it.
+type CopyResult struct {
+	Files     int           `json:"files"`
+	Folders   int           `json:"folders"`
+	Unchanged int           `json:"unchanged"`
+	Bytes     int64         `json:"bytes"`
+	Messages  []CopyMessage `json:"messages"`
+	Stopped   bool          `json:"-"`
+}
+
+// Add adds the counts and messages of o.
+func (r *CopyResult) Add(o CopyResult) {
+	r.Files += o.Files
+	r.Folders += o.Folders
+	r.Unchanged += o.Unchanged
+	r.Bytes += o.Bytes
+	r.Messages = append(r.Messages, o.Messages...)
+	r.Stopped = r.Stopped || o.Stopped
+}
+
+// errDryRun rolls back the transaction of a dry run.
+var errDryRun = errors.New("items: dry run")
+
+// unitRefusal is a refusal of one unit: the item it concerns and its code, reported for every file of the unit.
+type unitRefusal struct {
+	path, code, text string
+}
+
+func (u *unitRefusal) Error() string { return u.code + ": " + u.path }
+
+// Copy runs the units of spec in one transaction, each in a savepoint (Q-STOR-742): a refused unit leaves nothing and is reported
+// per item; dryRun rolls everything back.
+func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
+	var res CopyResult
+	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+		res = CopyResult{}
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		if spec.Extra != nil {
+			if err := spec.Extra(ctx, tx); err != nil {
+				return err
+			}
+		}
+		for _, u := range spec.Units {
+			out, err := s.copyUnit(ctx, tx, qs, spec, u)
+			if err != nil {
+				return err
+			}
+			res.Add(out)
+			if out.Stopped {
+				break
+			}
+		}
+		if spec.DryRun {
+			return errDryRun
+		}
+		return nil
+	})
+	if errors.Is(err, errDryRun) {
+		err = nil
+	}
+	if err != nil {
+		return CopyResult{}, err
+	}
+	if !spec.DryRun {
+		s.touch(spec.To.ID)
+	}
+	return res, nil
+}
+
+// copyUnit runs one unit in its savepoint.
+func (s *Store) copyUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit) (CopyResult, error) {
+	if err := qs.SavepointCopyUnit(ctx); err != nil {
+		return CopyResult{}, err
+	}
+	out, err := s.linkUnit(ctx, tx, qs, spec, u)
+	var refusal *unitRefusal
+	if errors.As(err, &refusal) {
+		if err := qs.RollbackCopyUnit(ctx); err != nil {
+			return CopyResult{}, err
+		}
+		return CopyResult{Messages: refusedUnit(u, refusal), Stopped: spec.StopOnError}, nil
+	}
+	if err != nil {
+		return CopyResult{}, err
+	}
+	return out, qs.ReleaseCopyUnit(ctx)
+}
+
+// refusedUnit reports a refused unit: the item the refusal concerns with its code, every other item of the unit with the same code
+// and a text that names it, so that a whole version reads as refused.
+func refusedUnit(u CopyUnit, r *unitRefusal) []CopyMessage {
+	msgs := []CopyMessage{{Level: "error", Path: r.path, Code: r.code, Text: r.text}}
+	for _, f := range u.Files {
+		if f.Source != r.path {
+			msgs = append(msgs, CopyMessage{Level: "error", Path: f.Source, Code: r.code, Text: "Not copied: " + r.path + " of the same version was refused."})
+		}
+	}
+	return msgs
+}
+
+// linkUnit links a unit's target items, runs the target's copier and, for a move, removes the sources.
+func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit) (CopyResult, error) {
+	var out CopyResult
+	actor := actorID(spec.Actor)
+	for _, f := range u.Folders {
+		n, err := s.copyFolder(ctx, qs, spec.To.ID, actor, f)
+		if err != nil {
+			return CopyResult{}, err
+		}
+		out.Folders += n
+	}
+	if len(u.Files) == 0 {
+		return out, nil
+	}
+	sources, err := s.lockSources(ctx, qs, spec, u)
+	if err != nil {
+		return CopyResult{}, err
+	}
+	ev := CopiedEvent{Source: spec.From, Target: spec.To, Version: u.Version, Actor: actor}
+	for _, f := range u.Files {
+		src := sources[f.ID]
+		it, n, err := s.linkCopy(ctx, qs, spec, f, src, actor)
+		if err != nil {
+			return CopyResult{}, err
+		}
+		out.Folders += n
+		if it.Unchanged {
+			out.Unchanged++
+		} else {
+			out.Files++
+			out.Bytes += src.Size
+		}
+		ev.Items = append(ev.Items, it)
+		if !it.Unchanged || spec.Move {
+			if err := s.recordCopied(ctx, tx, spec, f.Source, f.Target, src.BlobSha256, src.Size); err != nil {
+				return CopyResult{}, err
+			}
+		}
+	}
+	if err := s.copied(ctx, tx, qs, ev); err != nil {
+		return CopyResult{}, err
+	}
+	if spec.Move {
+		if err := s.moveSources(ctx, tx, qs, spec, u, sources); err != nil {
+			return CopyResult{}, err
+		}
+	}
+	return out, nil
+}
+
+// copySource is a source file as the copy's transaction holds it.
+type copySource struct {
+	ID         int64
+	Path       string
+	BlobSha256 []byte
+	Size       int64
+	Version    int64
+}
+
+// lockSources reads the unit's sources again in the transaction, FOR SHARE (FOR UPDATE for a move): a source that is gone refuses
+// the unit.
+func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u CopyUnit) (map[int64]copySource, error) {
+	ids := make([]int64, len(u.Files))
+	for i, f := range u.Files {
+		ids[i] = f.ID
+	}
+	out := make(map[int64]copySource, len(ids))
+	if spec.Move {
+		rows, err := qs.LockMoveSources(ctx, q.LockMoveSourcesParams{Ids: ids, RepoID: spec.From.ID})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out[r.ID] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID}
+		}
+	} else {
+		rows, err := qs.ShareCopySources(ctx, q.ShareCopySourcesParams{Ids: ids, RepoID: spec.From.ID})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out[r.ID] = copySource{r.ID, r.Path, r.BlobSha256, r.Size, r.VersionID}
+		}
+	}
+	for _, f := range u.Files {
+		if src, ok := out[f.ID]; !ok || src.Path != f.Source {
+			return nil, &unitRefusal{path: f.Source, code: CopySourceGone, text: "The source was removed or replaced while the copy ran."}
+		}
+	}
+	return out, nil
+}
+
+// linkCopy links one target item to the source's blob: a new row, the row the target holds with the same bytes (unchanged), or the
+// row it holds with other bytes when overwrite is asked and held. It returns the folders it created.
+func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f CopyFile, src copySource, actor string) (CopiedItem, int, error) {
+	it := CopiedItem{
+		Source: Ref{ID: src.ID, Repo: spec.From, Path: src.Path}, Target: Ref{Repo: spec.To, Path: f.Target},
+		Version: src.Version, SHA256: src.BlobSha256, Size: src.Size,
+	}
+	refuse := func(code, text string) (CopiedItem, int, error) {
+		return CopiedItem{}, 0, &unitRefusal{path: f.Source, code: code, text: text}
+	}
+	n, err := ensureParentsN(ctx, qs, spec.To.ID, actor, f.Target)
+	if codeOf(err) == errs.CodePathConflict {
+		return refuse(CopyTypeConflict, "A file of the target is where this file's folder would be.")
+	}
+	if err != nil {
+		return CopiedItem{}, 0, err
+	}
+	if locked, err := lockAncestors(ctx, qs, spec.To.ID, f.Target); err != nil || !locked {
+		if err == nil {
+			err = errs.E(errs.Unavailable, errs.CodeUnavailable, "The target path is being changed by concurrent requests; retry.", errs.WithRetryAfter(retryAfter))
+		}
+		return CopiedItem{}, 0, err
+	}
+	rows, err := qs.LockLiveItem(ctx, q.LockLiveItemParams{RepoID: spec.To.ID, Path: f.Target})
+	if err != nil {
+		return CopiedItem{}, 0, err
+	}
+	switch {
+	case len(rows) == 0:
+		ids, err := qs.InsertCopiedFile(ctx, q.InsertCopiedFileParams{
+			RepoID: spec.To.ID, Path: f.Target, Parent: ParentOf(f.Target),
+			NameFold: NameFold(f.Target), Actor: actor, SourceID: src.ID,
+		})
+		if err != nil {
+			return CopiedItem{}, 0, err
+		}
+		if len(ids) != 1 {
+			return refuse(CopyExists, "A concurrent write took the target path.")
+		}
+		it.Target.ID = ids[0]
+	case rows[0].Kind != KindFile:
+		return refuse(CopyTypeConflict, "The target path is a folder; a folder is never replaced by a file.")
+	case rows[0].Generated:
+		return refuse(errs.CodeGeneratedItem, "The target is generated by Quader from the repository's rows; a copy never replaces it.")
+	case bytes.Equal(rows[0].BlobSha256, src.BlobSha256):
+		it.Target.ID, it.Unchanged = rows[0].ID, true
+		return it, n, nil
+	case !spec.Overwrite:
+		return refuse(CopyExists, "The target exists with other content and overwrite is false.")
+	case spec.MayOverwrite == nil || !spec.MayOverwrite(f.Target):
+		return refuse(errs.CodeForbidden, "Replacing the target needs overwrite on it.")
+	default:
+		if _, err := qs.ReplaceWithCopy(ctx, q.ReplaceWithCopyParams{ID: rows[0].ID, SourceID: src.ID, Actor: actor}); err != nil {
+			return CopiedItem{}, 0, err
+		}
+		it.Target.ID = rows[0].ID
+		if err := qs.DeleteCopiedProperties(ctx, q.DeleteCopiedPropertiesParams{ItemID: it.Target.ID, Reserved: spec.Reserved, Keep: spec.Keep}); err != nil {
+			return CopiedItem{}, 0, err
+		}
+	}
+	if spec.CopyProperties || len(spec.Keep) > 0 {
+		if _, err := qs.CopyItemProperties(ctx, q.CopyItemPropertiesParams{
+			TargetID: it.Target.ID, SourceID: src.ID, UserKeys: spec.CopyProperties,
+			Reserved: spec.Reserved, Keep: spec.Keep,
+		}); err != nil {
+			return CopiedItem{}, 0, err
+		}
+	}
+	return it, n, nil
+}
+
+// copyFolder creates an explicit folder of a copy with its ancestors, and counts the folders it created; a file at the path refuses
+// the unit, a folder there is merged into.
+func (s *Store) copyFolder(ctx context.Context, qs *q.Queries, rid int64, actor, path string) (int, error) {
+	n, err := ensureParentsN(ctx, qs, rid, actor, path)
+	if codeOf(err) == errs.CodePathConflict {
+		return 0, &unitRefusal{path: path, code: CopyTypeConflict, text: "A file of the target is where this folder would be."}
+	}
+	if err != nil {
+		return 0, err
+	}
+	ids, err := qs.InsertExplicitFolder(ctx, q.InsertExplicitFolderParams{RepoID: rid, Path: path, Parent: ParentOf(path), Actor: actor})
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 1 {
+		return n + 1, nil
+	}
+	kinds, err := qs.ListItemKinds(ctx, q.ListItemKindsParams{RepoID: rid, Paths: []string{path}})
+	if err != nil {
+		return 0, err
+	}
+	if len(kinds) == 1 && kinds[0].Kind != KindFolder {
+		return 0, &unitRefusal{path: path, code: CopyTypeConflict, text: "The target path is a file; a file is never replaced by a folder."}
+	}
+	return n, nil
+}
+
+// copied runs the target format's copier for the unit; a refusal of kind Conflict, Unprocessable or Forbidden refuses the unit with
+// its code, any other error ends the copy.
+func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev CopiedEvent) error {
+	h, ok := s.hooks.(CopyHooks)
+	if !ok {
+		return nil
+	}
+	if ev.Version != nil {
+		rows, err := qs.CopyVersionByID(ctx, ev.Version.ID)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return &unitRefusal{path: ev.Items[0].Source.Path, code: CopySourceGone, text: "The source's version was removed while the copy ran."}
+		}
+		r := rows[0]
+		ev.SourceVersion = &VersionRow{
+			ID: r.ID, PackageID: r.PackageID, Version: r.Version, Display: r.DisplayVersion, LeadItem: r.LeadItemID,
+			Attributes: r.Attributes, CreatedAt: r.CreatedAt.Time, CreatedBy: r.CreatedBy, Package: r.Name, PackageDis: r.DisplayName,
+			PackageAttributes: r.PackageAttributes,
+		}
+	}
+	err := h.OnItemsCopied(ctx, tx, ev)
+	if e, ok := errs.As(err); ok {
+		switch e.Kind {
+		case errs.Conflict, errs.Unprocessable, errs.Forbidden, errs.InsufficientStorage:
+			return &unitRefusal{path: ev.Items[0].Source.Path, code: e.Code, text: e.Detail}
+		}
+	}
+	return err
+}
+
+// moveSources removes a moved unit's sources with the reason "move" (Q-STOR-743): the source format's removal hook runs, and the
+// implicit folders the sources leave empty go. Until the trash can exists the sources are removed as a delete removes them.
+func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[int64]copySource) error {
+	rows := make([]subtreeRow, 0, len(u.Files))
+	parents := map[string]bool{}
+	for _, f := range u.Files {
+		src := sources[f.ID]
+		rows = append(rows, subtreeRow{ID: src.ID, Path: src.Path, Kind: KindFile, Digest: src.BlobSha256, Size: src.Size})
+		parents[ParentOf(src.Path)] = true
+	}
+	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: reasonMove}
+	if err := s.removeRows(ctx, tx, qs, w, spec.From, rows, scopeOf(rows)); err != nil {
+		return err
+	}
+	ps := make([]string, 0, len(parents))
+	for p := range parents {
+		ps = append(ps, p)
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(ps)))
+	for _, p := range ps {
+		if err := s.sweepAncestors(ctx, tx, qs, spec.From.ID, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recordCopied writes artifact.copied, or artifact.moved for a move, for one file: the source's repository and path are the event's,
+// the target's are in its data (operations-and-observability.md R-OPS-037).
+func (s *Store) recordCopied(ctx context.Context, tx meta.Tx, spec CopySpec, source, target string, digest []byte, size int64) error {
+	typ := audit.EventArtifactCopied
+	if spec.Move {
+		typ = audit.EventArtifactMoved
+	}
+	raw, err := json.Marshal(map[string]any{
+		"source": map[string]string{"repository": spec.From.Name.String(), "path": source},
+		"target": map[string]string{"repository": spec.To.Name.String(), "path": target},
+		"sha256": hex.EncodeToString(digest), "size": size,
+	})
+	if err != nil {
+		return err
+	}
+	name := spec.From.Name
+	return s.rec.RecordTx(ctx, tx, audit.Event{
+		Type: typ, Actor: spec.Actor, Outcome: audit.Success, Source: spec.Source, Endpoint: spec.Endpoint,
+		Subject: audit.Subject{Kind: "repository", Name: name.String()}, Repository: name.String(), Project: name.Project, Path: source, Details: raw,
+	})
+}
+
+// codeOf is the code of the first errs.Error in err's chain, "" for none.
+func codeOf(err error) string {
+	if e, ok := errs.As(err); ok {
+		return e.Code
+	}
+	return ""
+}
+
+// The job kinds of a copy and a move above storage.delete.max_sync_items items (R-STOR-019). The generic layer runs them
+// (files.Service.RunCopyJob): it plans and decides every batch again on what the subject that asked holds then.
+const (
+	CopyJobKind = "items-copy"
+	MoveJobKind = "items-move"
+)
+
+// CopyJobSpec is the registration of both kinds: exclusive per source, path and target, so that the same request queued twice
+// answers with the job that runs.
+func CopyJobSpec(h jobs.Handler) jobs.KindSpec {
+	return jobs.KindSpec{Handler: h, DedupMode: jobs.Exclusive}
+}
+
+// MaxSyncItems is storage.delete.max_sync_items: above it a copy, a move and a delete run as a job.
+func (s *Store) MaxSyncItems() int { return s.cfg.Delete.MaxSyncItems }
+
+// BatchSize is storage.delete.batch_size: the items of one transaction of such a job.
+func (s *Store) BatchSize() int { return max(s.cfg.Delete.BatchSize, 1) }
+
+// EnqueueJob queues a job in a transaction of its own and answers it as a delete's job is answered (202 with the job).
+func (s *Store) EnqueueJob(ctx context.Context, e jobs.EnqueueSpec) (DeleteResult, error) {
+	if s.jobs == nil {
+		return DeleteResult{}, errs.E(errs.Unavailable, errs.CodeUnavailable, "An operation this large runs as a job, and this replica has no job queue.")
+	}
+	var res DeleteResult
+	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+		job, err := s.jobs.Enqueue(ctx, tx, e)
+		if err != nil {
+			return err
+		}
+		res = DeleteResult{JobID: job.Job.ID, JobState: job.Job.State}
+		return nil
+	})
+	return res, err
+}

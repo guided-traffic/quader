@@ -13352,6 +13352,148 @@ paths:
           $ref: "#/components/responses/Unavailable"
   # <<< M4 ci
   # >>> M1 files
+  /api/v1/content/copy:
+    post:
+      operationId: copyContent
+      tags: [items]
+      summary: Copy a file or folder to another path or repository
+      description: |
+        Copies the items at `source.path` to `target.path`, in the same repository or another, of the same project or another
+        (R-STOR-019). Metadata only: the target's item rows reference the source's blobs and no byte is read. A repository served at
+        `/files/` (generic) takes any format's files as plain files, each a unit of its own, at `target.path` plus its path below
+        `source.path`; a folder already there is merged into, never nested. A repository of the source's format with package names
+        takes whole versions, each with its closure, at their own paths (`target.path` must be `source.path`, otherwise
+        `422 target_path_fixed`), written there by the format's copier; a format without one answers `422 copy_not_supported` with
+        its reason, and a repository of another format answers `422 not_a_package`.
+
+        The service decides `read` on the source path (`404` otherwise) and that the target is visible; then, before the
+        transaction, `read` on every source item, `deploy` and the include and exclude patterns on every target path, the target's
+        quota per unit and, with `overwrite`, `overwrite` on the target paths. A refused item refuses its unit, reported per item in
+        `messages` with `forbidden`, `not_admitted` or `quota_exceeded`. In the transaction each unit runs in a savepoint: a target
+        item that holds the same bytes counts as `unchanged`, other bytes are `exists` unless `overwrite`, a folder where a file
+        would go is `type_conflict`. `dryRun` runs the same transaction and rolls it back. Above `storage.delete.max_sync_items`
+        items the copy runs as the job `items-copy` (`202`). The audit records `artifact.copied` per file.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentCopyInput"
+            example:
+              source: { repository: web/generic-staging, path: tools/widget/2.3 }
+              target: { repository: web/generic-release, path: tools/widget/2.3 }
+              dryRun: false
+              stopOnError: false
+              overwrite: false
+              copyProperties: true
+      responses:
+        "200":
+          description: What the copy did, or would do for a dry run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CopyResult"
+              example:
+                files: 12
+                folders: 3
+                unchanged: 0
+                bytes: 81233920
+                messages:
+                  - { level: error, path: tools/widget/2.3/a.bin, code: exists, text: The target exists with other content and overwrite is false. }
+        "202":
+          description: The copy job.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobReferenceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: 'The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/content/move:
+    post:
+      operationId: moveContent
+      tags: [items]
+      summary: Move a file or folder to another path or repository
+      description: |
+        A copy (see `copyContent`) and the removal of the sources with the reason `move`, in one transaction per unit (R-STOR-019,
+        Q-STOR-743): `delete` on every source item in place of `read`, and a local source repository only. The source format's
+        removal hook runs (npm and NuGet keep the version's tombstone in the source). Until the trash can exists the sources are
+        removed as a delete removes them. Above `storage.delete.max_sync_items` items the move runs as the job `items-move`
+        (`202`). The audit records `artifact.moved` per file and no `artifact.deleted`.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentCopyInput"
+            example:
+              source: { repository: web/generic-staging, path: tools/widget/2.3 }
+              target: { repository: web/generic-release, path: tools/widget/2.3 }
+              dryRun: true
+      responses:
+        "200":
+          description: What the move did, or would do for a dry run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CopyResult"
+        "202":
+          description: The move job.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobReferenceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: 'The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/items:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -18683,6 +18825,86 @@ paths:
   # <<< M2 npm
   #
   # >>> M2 ownership
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: packageName
+        in: path
+        required: true
+        description: |
+          The package name as one path segment, percent-encoded (`@acme%2Fui`); the format normalizes it with its name rule.
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: copyPackageVersion
+      tags: [packages]
+      summary: Copy a version with its closure to another repository
+      description: |
+        Promotes a version: copies it with its closure, which its format names (`VersionCopier`, otherwise the items of the version),
+        into a local repository of the same format or a virtual repository's deploy target (R-STOR-119, Q-STOR-740), as `copyContent`
+        copies: metadata only, `read` on each source item, `deploy` on each target path, `overwrite` where asked and needed, the
+        target's patterns and quota, the target format's copier in the transaction, `dryRun`, the per-item codes, and above
+        `storage.delete.max_sync_items` items the job `items-copy` (`202`). `package` and `version` default to the source's; another
+        name or version only where the format can rename (`422 rename_not_supported`). A copy, never a move.
+      x-quader-permission:
+        authenticated: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionCopyInput"
+            example:
+              target: web/npm-release
+              dryRun: false
+      responses:
+        "200":
+          description: What the copy did, or would do for a dry run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CopyResult"
+        "202":
+          description: The copy job.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobReferenceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: 'The source is a virtual repository, which holds no items, or the target is a remote repository: problem details with `Allow`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -32514,6 +32736,116 @@ components:
           $ref: "#/components/schemas/JobState"
         href:
           type: string
+    ContentLocation:
+      type: object
+      description: One end of a copy or a move (R-STOR-019).
+      required: [repository, path]
+      additionalProperties: false
+      properties:
+        repository:
+          type: string
+          maxLength: 320
+          description: The qualified name `<projectKey>/<repoKey>`.
+          example: web/generic-staging
+        path:
+          type: string
+          maxLength: 4096
+          description: The canonical path of a file or folder, not the root.
+          example: tools/widget/2.3
+    ContentCopyInput:
+      type: object
+      description: A copy or a move of a path (R-STOR-019).
+      required: [source, target]
+      additionalProperties: false
+      properties:
+        source:
+          $ref: "#/components/schemas/ContentLocation"
+        target:
+          $ref: "#/components/schemas/ContentLocation"
+        dryRun:
+          type: boolean
+          default: false
+          description: Run the operation's transaction and roll it back; the answer reports exactly what a real run would.
+        stopOnError:
+          type: boolean
+          default: false
+          description: End at the first refused unit; the units before it stay.
+        overwrite:
+          type: boolean
+          default: false
+          description: Replace a target file that holds other bytes (needs `overwrite` on it).
+        copyProperties:
+          type: boolean
+          default: true
+          description: Copy the source items' properties outside the reserved namespaces.
+    VersionCopyInput:
+      type: object
+      description: The copy of a version to another repository (R-STOR-119).
+      required: [target]
+      additionalProperties: false
+      properties:
+        target:
+          type: string
+          maxLength: 320
+          description: The qualified name `<projectKey>/<repoKey>` of the target repository.
+          example: web/npm-release
+        package:
+          type: string
+          maxLength: 1024
+          description: The package name in the target; the source's by default.
+        version:
+          type: string
+          maxLength: 256
+          description: The version in the target; the source's by default.
+        dryRun:
+          type: boolean
+          default: false
+        overwrite:
+          type: boolean
+          default: false
+        copyProperties:
+          type: boolean
+          default: true
+    CopyMessage:
+      type: object
+      description: The outcome of one item of a copy or a move that did not simply succeed.
+      required: [level, path, code, text]
+      properties:
+        level:
+          type: string
+          enum: [error, info]
+        path:
+          type: string
+          description: The source path of the item.
+        code:
+          type: string
+          description: |
+            `exists`, `type_conflict`, `not_admitted`, `forbidden`, `quota_exceeded`, `generated_item`, `source_gone`, a target
+            format's own code; at level `info` `not_in_a_version` or `generated_item` for an item no unit takes.
+        text:
+          type: string
+    CopyResult:
+      type: object
+      description: What a copy or a move did (R-STOR-019).
+      required: [files, folders, unchanged, bytes, messages]
+      properties:
+        files:
+          type: integer
+          description: The files linked in the target.
+        folders:
+          type: integer
+          description: The folders created in the target.
+        unchanged:
+          type: integer
+          description: The files the target held with the same bytes already.
+        bytes:
+          type: integer
+          format: int64
+          description: The bytes of the files linked.
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CopyMessage"
     JobReferenceEnvelope:
       type: object
       required: [job]

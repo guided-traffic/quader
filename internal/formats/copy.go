@@ -1,0 +1,69 @@
+package formats
+
+import "context"
+
+// ItemsCopier is the optional hook of a format with package names that takes a copy into its repositories (storage.md R-STOR-019,
+// Q-STOR-741, ADR-480): OnItemsCopied runs in the copy's transaction, once per unit (a version with its closure), after the platform has
+// linked the target items to the source's blobs, and writes the target's rows from the source's rows, deciding as the format's publish
+// decides: its tombstones and immutability, ownership (PackageWriter.Claim) and what only the target writes itself. A refusal is an
+// errs.Error whose code the copy reports for each item of the unit; the platform rolls the unit back. A format with package names and a
+// local class without it declares [Descriptor.NoCopy] and answers a copy into it with 422 copy_not_supported. [CapabilitiesOf] finds it.
+type ItemsCopier interface {
+	OnItemsCopied(ctx context.Context, tx Tx, e CopyEvent) error
+}
+
+// CopyEvent is one unit of a copy as the target's format meets it. Packages is bound to Target; Data is the format's data port, which
+// reads the source's rows as well, since one port serves every repository of the format.
+type CopyEvent struct {
+	Source RepoRef
+	Target RepoRef
+	// Items are the unit's files: each source item with the target item the platform linked to the same blob. A file the target held
+	// with the same bytes already is among them, with Unchanged set.
+	Items []CopiedItem
+	// Package and Version name the source's version (normalized), empty for a unit that is no version. TargetPackage and TargetVersion
+	// name it in the target: equal to them unless the request renamed it, which only a [VersionCopier] allows.
+	Package, Version             string
+	TargetPackage, TargetVersion string
+	// SourceVersion is the source's version row, its package's display name and attributes in SourcePackage; zero for a unit that is
+	// no version.
+	SourceVersion VersionRow
+	SourcePackage PackageRow
+	// Actor is the principal id behind the copy, "" for none.
+	Actor    string
+	Packages PackageWriter
+	Data     any
+}
+
+// CopiedItem is one file of a unit: the source item, the target item linked to the same blob, and whether the target held those bytes
+// at the path already.
+type CopiedItem struct {
+	Source ItemRef
+	Target ItemRef
+	// Version is the source item's version, 0 for a closure item that belongs to no version (an OCI blob).
+	Version VersionID
+	SHA256  []byte
+	Size    int64
+	// Unchanged says the target held the same bytes at the path before the copy.
+	Unchanged bool
+}
+
+// VersionCopier is the optional interface of a format whose version is more than the items of its version row (an OCI tag with its
+// manifests and blobs, R-STOR-119, Q-STOR-740): VersionClosure names the source items the version needs to be whole in the target and
+// each one's target path, read through the format's data port, for the version v.Package at v.Version of repo copied as v.TargetPackage
+// at v.TargetVersion. A format without it copies the items of the version's row at their own paths, and refuses another name or version
+// (422 rename_not_supported); a format with it may refuse a rename with the same code. [CapabilitiesOf] finds it.
+type VersionCopier interface {
+	VersionClosure(ctx context.Context, ports DataPorts, repo RepoRef, v CopyVersion) ([]ClosureItem, error)
+}
+
+// CopyVersion is the version a [VersionCopier] names the closure of: normalized names and versions.
+type CopyVersion struct {
+	Package, Version             string
+	TargetPackage, TargetVersion string
+}
+
+// ClosureItem is one item of a version's closure: the canonical path of the source item and the path it takes in the target.
+type ClosureItem struct {
+	Source string
+	Target string
+}

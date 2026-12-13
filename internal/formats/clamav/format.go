@@ -70,6 +70,7 @@ func (Format) Descriptor() formats.Descriptor {
 			Bastion: catalog.BastionFacts{RateLimitedStatus: http.StatusServiceUnavailable, ErrorShape: catalog.ShapeProblem},
 		},
 		ContractVersion: formats.ContractVersion,
+		NoCopy:          "its one repository is a system repository that Quader writes",
 		Names:           dbNames{},
 		Clients:         []formats.Client{{ID: ClientFreshclam, DisplayName: "freshclam"}},
 		PropertyPrefix:  "clamav.",

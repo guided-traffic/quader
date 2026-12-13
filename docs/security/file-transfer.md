@@ -223,6 +223,27 @@ a job between two batches through the component test stage (`TestR_STOR_018_AWit
 and delete the repository between two batches (`TestR_STOR_018_TheDeleteJobFollowsItsRepositoryByID`), and refuse a later batch's
 ownership and a folder batch (`TestR_STOR_018_EveryBatchOfTheDeleteJobAsksTheFormatAndDecidesItsFolders`).
 
+## A copy, a move and their job
+
+A copy or a move (R-STOR-019, R-STOR-119, [files/copy.go](../../internal/files/copy.go)) is decided in two steps. At the request: `read` on
+the source path (a source the caller cannot see answers its 404), `deploy` on the target path (a target it cannot see answers its 404, one
+it sees without `deploy` is reported per item). Then on every item, before the transaction: `read` (a move: `delete`) on each source item,
+`deploy` and the include and exclude patterns on each target path, `overwrite` on a target that holds other content, and the target's
+storage quota per unit; a refused item refuses its unit, reported per item. A move asks the source's format about the removal of its
+sources in the transaction, before anything changes, as a delete does: the package ownership of R-AUTHZ-018 refuses the whole move
+(Q-AUTHZ-161). A dry run takes every step and rolls the transaction back. No byte is read: the target's items reference the source's blobs.
+
+```mermaid
+flowchart LR
+  Q["request"] --> C["read on the source,<br/>deploy on the target"] --> I["per item: read or delete,<br/>deploy, patterns, overwrite, quota"]
+  I --> T["one transaction: the move's removal check,<br/>a savepoint per unit, the target's OnItemsCopied"]
+```
+
+Above `storage.delete.max_sync_items` items the jobs `items-copy` and `items-move` run it on the subject that asked, as the delete job
+does: each attempt finds both repositories by ID, plans and decides again on the subject's standing, and holds its credential in every
+batch's transaction (`Standings.Hold`), so a withdrawal stops the next batch (Q-STOR-755). The job outlives the credential's expiry as the
+delete job does (H-659).
+
 ## What this does not cover
 
 The gaps of the spec pages whose mechanism this page describes:
@@ -234,6 +255,15 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): one caller's bodies in flight hold at most its share of a replica's spool (50 %, at least one upload of `storage.upload.max_size`), but that share on every replica at once, and several callers together the whole.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 - [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
+
+### H-3500 · A copy decides no package ownership in its target
+
+Component: the target's `OnItemsCopied` ([formathost/copy.go](../../internal/formathost/copy.go), R-STOR-019, Q-STOR-741). Subject: a copy or
+a move into a repository whose format keeps package owners (R-AUTHZ-018). Dormant: no format with owners has a copier; each answers
+`422 copy_not_supported`, and only the contract's test format copies. The copy's target writer is bound to no request, so
+`PackageWriter.Claim` answers 500 and refuses: the first copier of a format with owners cannot decide ownership as its publish does, and
+one that left `Claim` out would let a holder of `deploy` add versions of a package another owner holds. What makes it real: that format's
+copier (M8-2 onward), which must carry the caller's index and subject into the writer, as the move's removal check does.
 
 ### H-659 · A delete job outlives the expiry of the credential that queued it
 

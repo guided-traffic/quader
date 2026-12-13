@@ -52,7 +52,7 @@ var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
-	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden,
+	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy,
 }
 
 // name is the short name of the check.
@@ -116,6 +116,8 @@ func (c Check) name() string {
 		return "exposure rules"
 	case CheckHidden:
 		return "hidden answers"
+	case CheckCopy:
+		return "copy"
 	}
 	return "unknown"
 }
@@ -259,6 +261,9 @@ type Fixture struct {
 	// Exposure is the fixture of check 29 (endpoints.md R-EP-012): ranges of the format's syntax and texts it refuses, for a format whose
 	// exposure adapter narrows versions; a format whose adapter narrows none gives none.
 	Exposure *ExposureFixture
+	// Copy is the fixture of check 31 for a format with a copier and without a View fixture: the version it copies into a second
+	// repository (storage.md R-STOR-019).
+	Copy *CopyFixture
 	// Skip lists the checks that do not apply to the format, each with the reason.
 	// A skip without a reason fails the check, and so does a skip the format
 	// contradicts (a skipped check 1 on a format that has routes).
@@ -571,6 +576,42 @@ func Run(t *testing.T, f formats.Format, fx Fixture) {
 	}
 }
 
+// checkRun is what a check runs; nil for a check this table does not name.
+func checkRun(c Check) func(*run) {
+	return map[Check]func(*run){
+		CheckAmbiguity:       (*run).ambiguity,
+		CheckTraversal:       (*run).traversal,
+		CheckClassify:        (*run).classify,
+		CheckRewrite:         (*run).rewrite,
+		CheckMerge:           (*run).merge,
+		CheckInspect:         (*run).inspect,
+		CheckHeaders:         (*run).headers,
+		CheckSetup:           (*run).setup,
+		CheckRevision:        (*run).revision,
+		CheckNames:           (*run).names,
+		CheckView:            (*run).view,
+		CheckShared:          (*run).shared,
+		CheckAuthzPaths:      (*run).authzPaths,
+		CheckWiki:            (*run).wiki,
+		CheckAdmission:       (*run).admission,
+		CheckMalware:         (*run).malware,
+		CheckSignatures:      (*run).signatures,
+		CheckBastion:         (*run).bastion,
+		CheckLinks:           (*run).links,
+		CheckPackageShape:    (*run).packageShapes,
+		CheckCatalogue:       (*run).catalogue,
+		CheckDelivery:        (*run).delivery,
+		CheckUpstreamDeleted: (*run).upstreamDeleted,
+		CheckAbsent:          (*run).absentAnswers,
+		CheckSidecars:        (*run).sidecars,
+		CheckWriteRefusals:   (*run).writeRefusals,
+		CheckVersionPlan:     (*run).versionPlan,
+		CheckExposure:        (*run).exposure,
+		CheckHidden:          (*run).hiddenAnswers,
+		CheckCopy:            (*run).copyCheck,
+	}[c]
+}
+
 // runCheck runs one check, or checks its skip.
 func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 	res.Check = c
@@ -589,65 +630,8 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		}
 		return res
 	}
-	switch c {
-	case CheckAmbiguity:
-		r.ambiguity()
-	case CheckTraversal:
-		r.traversal()
-	case CheckClassify:
-		r.classify()
-	case CheckRewrite:
-		r.rewrite()
-	case CheckMerge:
-		r.merge()
-	case CheckInspect:
-		r.inspect()
-	case CheckHeaders:
-		r.headers()
-	case CheckSetup:
-		r.setup()
-	case CheckRevision:
-		r.revision()
-	case CheckNames:
-		r.names()
-	case CheckView:
-		r.view()
-	case CheckShared:
-		r.shared()
-	case CheckAuthzPaths:
-		r.authzPaths()
-	case CheckWiki:
-		r.wiki()
-	case CheckAdmission:
-		r.admission()
-	case CheckMalware:
-		r.malware()
-	case CheckSignatures:
-		r.signatures()
-	case CheckBastion:
-		r.bastion()
-	case CheckLinks:
-		r.links()
-	case CheckPackageShape:
-		r.packageShapes()
-	case CheckCatalogue:
-		r.catalogue()
-	case CheckDelivery:
-		r.delivery()
-	case CheckUpstreamDeleted:
-		r.upstreamDeleted()
-	case CheckAbsent:
-		r.absentAnswers()
-	case CheckSidecars:
-		r.sidecars()
-	case CheckWriteRefusals:
-		r.writeRefusals()
-	case CheckVersionPlan:
-		r.versionPlan()
-	case CheckExposure:
-		r.exposure()
-	case CheckHidden:
-		r.hiddenAnswers()
+	if do := checkRun(c); do != nil {
+		do(r)
 	}
 	return res
 }

@@ -35,6 +35,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/quota"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/prometheus/client_golang/prometheus"
@@ -523,6 +524,8 @@ type replicaOpts struct {
 	commitGrace time.Duration
 	// links builds the links to one stored file on the replica's database (filelinks_test.go); nil serves none.
 	links func(r *replica) *filelinks.Service
+	// quota admits deploys and copies against the repositories' storage quotas (R-STOR-029); false admits every one.
+	quota bool
 }
 
 // replica is one in-process web replica with a listener of its own.
@@ -636,6 +639,13 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	reg.RegisterKind(items.DeleteJobKind, items.DeleteJobSpec(func(ctx context.Context, run *jobs.Run) error {
 		return r.items.RunDeleteJob(ctx, run)
 	}))
+	copyJob := func(ctx context.Context, run *jobs.Run) error {
+		return r.files.CopyJob(func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (files.Access, error) {
+			return edge.Begin(ctx, r.engine, sub, names...)
+		}, e)(ctx, run)
+	}
+	reg.RegisterKind(items.CopyJobKind, items.CopyJobSpec(copyJob))
+	reg.RegisterKind(items.MoveJobKind, items.CopyJobSpec(copyJob))
 	reg.Freeze()
 	r.queue = jobs.NewQueue(jobs.QueueOptions{DB: r.db.Main(), Registry: reg, Signals: r.signals, Log: quiet})
 	if o.worker {
@@ -696,7 +706,11 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if r.files, err = files.New(files.Options{Items: r.items, Repos: r.reader, Formats: o.formats, Log: quiet}); err != nil {
+	fo := files.Options{Items: r.items, Repos: r.reader, Formats: o.formats, Log: quiet}
+	if o.quota {
+		fo.Quota = quota.New(quota.Options{DB: r.db})
+	}
+	if r.files, err = files.New(fo); err != nil {
 		t.Fatal(err)
 	}
 	guard := r.files.DeleteJobGuard(r.engine, e)

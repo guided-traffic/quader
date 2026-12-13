@@ -145,7 +145,7 @@ func (s *Store) Delete(ctx context.Context, spec DeleteSpec) (DeleteResult, erro
 				return err
 			}
 		}
-		if err := s.removeRows(ctx, tx, qs, who{spec.Actor, spec.Source, spec.Endpoint, spec.Path}, repo, rows, scopeOf(rows)); err != nil {
+		if err := s.removeRows(ctx, tx, qs, who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, root: spec.Path}, repo, rows, scopeOf(rows)); err != nil {
 			return err
 		}
 		return s.sweepAncestors(ctx, tx, qs, repo.ID, ParentOf(spec.Path))
@@ -165,6 +165,17 @@ type who struct {
 	// root is the path the person named, a folder or a file; "" where a format named the paths. A file of a format whose unit is a file
 	// names it as its unit when it is a folder (R-OPS-056).
 	root string
+	// reason is the reason the storage hooks learn: "delete", or "move" for the source's half of a move (Q-STOR-743), which records
+	// artifact.moved per file in place of artifact.deleted.
+	reason string
+}
+
+// removal is the reason the storage hooks learn of a removal by w.
+func (w who) removal() string {
+	if w.reason == "" {
+		return "delete"
+	}
+	return w.reason
 }
 
 type subtreeRow struct {
@@ -265,7 +276,7 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 		if err != nil {
 			return err
 		}
-		ev := RemovedEvent{Repo: repo, Reason: "delete", Actor: actorID(w.actor), By: w.actor, Source: w.source, InScope: scope, Items: make([]Removed, len(removed))}
+		ev := RemovedEvent{Repo: repo, Reason: w.removal(), Actor: actorID(w.actor), By: w.actor, Source: w.source, InScope: scope, Items: make([]Removed, len(removed))}
 		for j, r := range removed {
 			ev.Items[j] = Removed{Item: Ref{ID: r.ID, Repo: repo, Path: r.Path}, Size: r.Size.Int64, Version: r.VersionID}
 			copy(ev.Items[j].Digest[:], r.BlobSha256)
@@ -285,6 +296,9 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 			}
 		}
 		for _, r := range removed {
+			if w.reason == reasonMove {
+				continue // the copy's half recorded artifact.moved for the file (R-STOR-019)
+			}
 			if err := s.recordDeleted(ctx, tx, w, repo, r.Path, r.BlobSha256, r.Size.Int64); err != nil {
 				return err
 			}

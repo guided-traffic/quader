@@ -1,0 +1,136 @@
+package v1
+
+import (
+	"net/http"
+
+	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/files"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+// The copy and the move of items (storage.md R-STOR-019) and the copy of a version (R-STOR-119), R-API-027. The operations declare
+// `authenticated`: the files service decides `read` (or `delete`) on every source item and `deploy` on every target path itself.
+
+// CopyContent implements POST /api/v1/content/copy.
+func (s *Server) CopyContent(w http.ResponseWriter, r *http.Request) { s.copyContent(w, r, false) }
+
+// MoveContent implements POST /api/v1/content/move.
+func (s *Server) MoveContent(w http.ResponseWriter, r *http.Request) { s.copyContent(w, r, true) }
+
+func (s *Server) copyContent(w http.ResponseWriter, r *http.Request, move bool) {
+	var in gen.ContentCopyInput
+	err := DecodeJSON(w, r, &in, s.bodyLimit())
+	var req files.CopyRequest
+	if err == nil {
+		req, err = contentCopyRequest(in, move)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	s.runCopy(w, r, req)
+}
+
+// contentCopyRequest reads the request: two repository names and two canonical paths, neither the root.
+func contentCopyRequest(in gen.ContentCopyInput, move bool) (files.CopyRequest, error) {
+	req := files.CopyRequest{
+		Move: move, DryRun: boolOr(in.DryRun, false), StopOnError: boolOr(in.StopOnError, false), Overwrite: boolOr(in.Overwrite, false),
+		CopyProperties: boolOr(in.CopyProperties, true),
+	}
+	var err error
+	if req.Source, err = copyRepoName("source.repository", in.Source.Repository); err != nil {
+		return req, err
+	}
+	if req.Target, err = copyRepoName("target.repository", in.Target.Repository); err != nil {
+		return req, err
+	}
+	if req.SourcePath, err = CheckItemPath(in.Source.Path, PathOptions{}); err != nil {
+		return req, err
+	}
+	req.TargetPath, err = CheckItemPath(in.Target.Path, PathOptions{})
+	return req, err
+}
+
+// CopyPackageVersion implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy.
+func (s *Server) CopyPackageVersion(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText, packageName, version string) {
+	var in gen.VersionCopyInput
+	err := DecodeJSON(w, r, &in, s.bodyLimit())
+	req := files.CopyRequest{Source: qname.Repo{Project: projectKey, Key: repoKeyText}}
+	if err == nil {
+		req.Target, err = copyRepoName("target", in.Target)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	req.Version = &items.CopyVersion{Package: packageName, Version: version, TargetPackage: derefString(in.Package), TargetVersion: derefString(in.Version)}
+	req.DryRun, req.Overwrite, req.CopyProperties = boolOr(in.DryRun, false), boolOr(in.Overwrite, false), boolOr(in.CopyProperties, true)
+	s.runCopy(w, r, req)
+}
+
+// runCopy asks the files service, on a holder that knows both repositories, and answers 200 with the result or 202 with the job.
+func (s *Server) runCopy(w http.ResponseWriter, r *http.Request, req files.CopyRequest) {
+	svc, err := s.filesService()
+	var out files.CopyOutcome
+	if err == nil {
+		var c files.Caller
+		if c, err = s.filesCallerFor(r, req.Source, req.Target); err == nil {
+			out, err = svc.Copy(r.Context(), c, req)
+		}
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	if out.Job.JobID != "" {
+		kind := items.CopyJobKind
+		if req.Move {
+			kind = items.MoveJobKind
+		}
+		edge.WriteJob(w, r, out.Job.JobID, kind, out.Job.JobState)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, copyResultRep(out.Result))
+}
+
+// filesCallerFor is filesCaller on a holder that knows every repository named.
+func (s *Server) filesCallerFor(r *http.Request, keys ...qname.Repo) (files.Caller, error) {
+	ctx := r.Context()
+	if _, ok := edge.AccessFrom(ctx); !ok && s.o.FilesDecider == nil {
+		return files.Caller{}, unavailable("The files service")
+	}
+	acc, err := edge.Resolve(ctx, s.o.FilesDecider, edge.SubjectFrom(r), keys...)
+	if err != nil {
+		return files.Caller{}, err
+	}
+	return files.Caller{Access: acc, Subject: acc.Subject, Actor: edge.ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r)}, nil
+}
+
+func copyResultRep(res items.CopyResult) gen.CopyResult {
+	out := gen.CopyResult{Files: res.Files, Folders: res.Folders, Unchanged: res.Unchanged, Bytes: res.Bytes, Messages: []gen.CopyMessage{}}
+	for _, m := range res.Messages {
+		out.Messages = append(out.Messages, gen.CopyMessage{Level: gen.CopyMessageLevel(m.Level), Path: m.Path, Code: m.Code, Text: m.Text})
+	}
+	return out
+}
+
+// repoName reads a qualified repository name of a request body.
+func copyRepoName(field, text string) (qname.Repo, error) {
+	n, err := qname.ParseRepo(text)
+	if err != nil {
+		return qname.Repo{}, errs.E(errs.Invalid, errs.CodeInvalid, "\""+field+"\" is not a repository name <projectKey>/<repoKey>.")
+	}
+	return n, nil
+}
+
+func boolOr(b *bool, def bool) bool {
+	if b == nil {
+		return def
+	}
+	return *b
+}

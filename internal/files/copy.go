@@ -1,0 +1,560 @@
+package files
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// CopyFacts is what a repository's format says about a copy (storage.md R-STOR-019, Q-STOR-741): whether it is served at /files/ and
+// takes any format's items as plain files, whether it has package names, whether it has a copier (formats.ItemsCopier) or the reason
+// it takes no copy (Descriptor.NoCopy), and whether its local repositories hold claims (the shadowing check). Known is false for a
+// format this replica does not have.
+type CopyFacts struct {
+	Known, Files, PackageNames, Copier bool
+	NoCopy                             string
+	Claims                             bool
+}
+
+// Copiers is an optional interface of [Formats]: the copy facts of a repository's format. A seam without it treats every repository
+// as one served at /files/.
+type Copiers interface {
+	CopyFacts(repo repository.Repository) CopyFacts
+}
+
+// CopyStore is the part of the item store a copy uses; *items.Store implements it.
+type CopyStore interface {
+	PlanCopy(ctx context.Context, spec items.PlanSpec) (items.CopyPlan, error)
+	PlanVersion(ctx context.Context, repo items.RepoRef, v items.CopyVersion) (items.CopyPlan, error)
+	Copy(ctx context.Context, spec items.CopySpec) (items.CopyResult, error)
+	MaxSyncItems() int
+	BatchSize() int
+	EnqueueJob(ctx context.Context, e jobs.EnqueueSpec) (items.DeleteResult, error)
+}
+
+var _ CopyStore = (*items.Store)(nil)
+
+// CopyRequest is a copy or a move of a path (R-STOR-019), or the copy of a version (R-STOR-119) when Version is set.
+type CopyRequest struct {
+	Source     qname.Repo `json:"source"`
+	SourcePath string     `json:"sourcePath,omitempty"`
+	Target     qname.Repo `json:"target"`
+	TargetPath string     `json:"targetPath,omitempty"`
+	// Version names the version of the version route: the source's package and version, and the target's.
+	Version        *items.CopyVersion `json:"version,omitempty"`
+	Move           bool               `json:"move,omitempty"`
+	DryRun         bool               `json:"dryRun,omitempty"`
+	StopOnError    bool               `json:"stopOnError,omitempty"`
+	Overwrite      bool               `json:"overwrite,omitempty"`
+	CopyProperties bool               `json:"copyProperties,omitempty"`
+}
+
+// CopyOutcome is the answer of a copy: its result, or the job that runs it.
+type CopyOutcome struct {
+	Result items.CopyResult
+	Job    items.DeleteResult
+}
+
+// copyOp is a copy after its request-level checks: both repositories, the coarse decisions and the mode.
+type copyOp struct {
+	req            CopyRequest
+	source, target repository.Repository
+	// versions cuts the units by version (a target of the source's format with package names).
+	versions bool
+	deploy   authz.Decision
+	srcClass PathClass
+}
+
+// Copy implements the copy and the move of R-STOR-019 and the version copy of R-STOR-119. The request is decided coarsely first
+// (`read` on the source path, the target visible), then its units are planned, every item is decided (`read`, or `delete` for a move,
+// on the source; `deploy` on the target path; the target's patterns; its quota; `overwrite` where asked), and the item store runs the
+// allowed units in one transaction, each in a savepoint, reporting the refused ones per item. Above storage.delete.max_sync_items items
+// it queues the job `items-copy` or `items-move` (202), which decides again on every batch.
+func (s *Service) Copy(ctx context.Context, c Caller, req CopyRequest) (CopyOutcome, error) {
+	store, ok := s.items.(CopyStore)
+	if !ok {
+		return CopyOutcome{}, errs.E(errs.Internal, errs.CodeInternal, "files: the item store does not copy")
+	}
+	op, err := s.prepareCopy(ctx, c, req)
+	if err != nil {
+		return CopyOutcome{}, err
+	}
+	plan, err := s.planCopy(ctx, store, op)
+	if err != nil {
+		return CopyOutcome{}, err
+	}
+	if plan.Items > store.MaxSyncItems() {
+		job, err := s.enqueueCopy(ctx, c, store, op)
+		return CopyOutcome{Job: job}, err
+	}
+	res, err := s.runCopy(ctx, c, store, op, plan.Units, nil)
+	if err != nil {
+		return CopyOutcome{}, err
+	}
+	res.Messages = append(plan.Messages, res.Messages...)
+	return CopyOutcome{Result: res}, nil
+}
+
+// prepareCopy answers what the request alone decides: the paths, the coarse decisions, the classes of both repositories and how the
+// target's format meets the source's.
+func (s *Service) prepareCopy(ctx context.Context, c Caller, req CopyRequest) (copyOp, error) {
+	if req.Version == nil && req.SourcePath == "" {
+		return copyOp{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "The repository root cannot be copied or moved as an item; name a path.")
+	}
+	if req.Version == nil && req.TargetPath == "" {
+		req.TargetPath = req.SourcePath
+	}
+	if v := req.Version; v != nil {
+		vv := *v
+		if vv.TargetPackage == "" {
+			vv.TargetPackage = vv.Package
+		}
+		if vv.TargetVersion == "" {
+			vv.TargetVersion = vv.Version
+		}
+		req.Version, req.SourcePath, req.TargetPath = &vv, "", ""
+	}
+	st := s.locate(ctx, req.Source, req.SourcePath, false)
+	tt := s.locateWrite(ctx, req.Target, req.TargetPath, false)
+	if v := req.Version; v != nil && st.err == nil {
+		v.Package, v.Version = s.normalized(st.repo.Format, v.Package, v.Version)
+		v.TargetPackage, v.TargetVersion = s.normalized(st.repo.Format, v.TargetPackage, v.TargetVersion)
+	}
+	if v := req.Version; v != nil {
+		// The version route is decided on the version's coordinate in both repositories (R-EP-014).
+		st.class = PathClass{Package: v.Package, Version: v.Version, ByName: true}
+		tt.class = PathClass{Package: v.TargetPackage, Version: v.TargetVersion, ByName: true}
+	}
+	if _, err := c.decide(ctx, req.Source, req.SourcePath, st.class, authz.KindMetadata, authz.Read); err != nil {
+		return copyOp{}, err
+	}
+	dec := c.Access.Decide(ctx, coordinate(req.Target, req.TargetPath, tt.class, authz.KindWrite, authz.Deploy))
+	if !dec.Allowed() && dec.Status() != 403 {
+		// A target the caller cannot see is the decision's 404; one it sees and may not deploy to is reported per item.
+		return copyOp{}, dec.Err()
+	}
+	if err := s.refuseWrite(ctx); err != nil {
+		return copyOp{}, err
+	}
+	src, err := st.resolved(true)
+	if err != nil {
+		return copyOp{}, err
+	}
+	tgt, err := tt.resolved(true)
+	if err != nil {
+		return copyOp{}, err
+	}
+	if tgt, err = writtenTo(tgt); err != nil {
+		return copyOp{}, err
+	}
+	op := copyOp{req: req, source: src, target: tgt, deploy: dec, srcClass: st.class}
+	if err := s.copySources(op); err != nil {
+		return copyOp{}, err
+	}
+	if err := s.copyMode(&op); err != nil {
+		return copyOp{}, err
+	}
+	return op, nil
+}
+
+// copySources refuses a source the operation cannot take from: a virtual repository holds no items (its member is named), and a move
+// takes from a local repository only (R-STOR-019).
+func (s *Service) copySources(op copyOp) error {
+	if op.source.Class == repository.Virtual {
+		return errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
+			"A virtual repository holds no items; copy from the member repository that holds them.", errs.WithAllow(repository.FilesMethods(op.source.Class)...))
+	}
+	if op.req.Move && op.source.Class != repository.Local {
+		return errs.E(errs.Unprocessable, errs.CodeCopyNotSupported, "A move takes from a local repository only; copy from a "+string(op.source.Class)+" repository.")
+	}
+	return nil
+}
+
+// facts reads the copy facts of a repository's format; a seam without them, or no seam, is a repository served at /files/.
+func (s *Service) facts(repo repository.Repository) CopyFacts {
+	if cp, ok := s.formats.(Copiers); ok {
+		return cp.CopyFacts(repo)
+	}
+	return CopyFacts{Known: true, Files: true}
+}
+
+// copyMode decides how the target's format takes the source's items (Q-STOR-741, Q-STOR-742, Q-STOR-751): a repository served at
+// /files/ takes any format's files one by one at the paths the request names; a repository of another format takes nothing
+// (422 not_a_package); one of the same format takes whole versions at their own paths through its copier.
+func (s *Service) copyMode(op *copyOp) error {
+	tf := s.facts(op.target)
+	sameRepo := op.source.ID == op.target.ID
+	switch {
+	case tf.Files && op.req.Version == nil:
+		if sameRepo && (op.req.TargetPath == op.req.SourcePath || strings.HasPrefix(op.req.TargetPath, op.req.SourcePath+"/")) {
+			return errs.E(errs.Invalid, errs.CodeInvalidPath, "The target path is the source path or lies below it.")
+		}
+		return nil
+	case op.target.Format != op.source.Format:
+		return errs.E(errs.Unprocessable, errs.CodeNotAPackage,
+			"A repository of the format "+op.target.Format+" takes no copy from a "+op.source.Format+" repository: its packages are published there through its own protocol.")
+	case !tf.Copier:
+		text := "Copies into a repository of the format " + op.target.Format + " are not supported."
+		if tf.NoCopy != "" {
+			text = "Copies into a repository of the format " + op.target.Format + " are not supported: " + tf.NoCopy + "."
+		}
+		return errs.E(errs.Unprocessable, errs.CodeCopyNotSupported, text)
+	case tf.Claims:
+		// The shadowing check of a copy (R-REPO-048) is built with the first copier of a format with claims (Q-STOR-753).
+		return errs.E(errs.Unprocessable, errs.CodeCopyNotSupported,
+			"Copies into a repository of the format "+op.target.Format+" are not supported yet: the shadowing check of a copy is not built.")
+	case sameRepo:
+		return errs.E(errs.Invalid, errs.CodeInvalidPath, "A version is copied into another repository; the source holds it already.")
+	case op.req.Version == nil && op.req.TargetPath != op.req.SourcePath:
+		return errs.E(errs.Unprocessable, errs.CodeTargetPathFixed,
+			"In a repository of the same format a version keeps its paths: the target path is the source path ("+op.req.SourcePath+").")
+	}
+	op.versions = true
+	return nil
+}
+
+// planCopy cuts the units of the operation.
+func (s *Service) planCopy(ctx context.Context, store CopyStore, op copyOp) (items.CopyPlan, error) {
+	if v := op.req.Version; v != nil {
+		return store.PlanVersion(ctx, items.RepoOf(op.source), *v)
+	}
+	return store.PlanCopy(ctx, items.PlanSpec{Repo: items.RepoOf(op.source), Path: op.req.SourcePath, TargetPath: op.req.TargetPath, Versions: op.versions})
+}
+
+// runCopy decides every item of the units and runs the allowed ones in one transaction; hold, when set, runs first in it (a job's
+// credential).
+func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit, hold func(context.Context, meta.Tx) error) (items.CopyResult, error) {
+	allowed, msgs, mayOverwrite, err := s.decideUnits(ctx, c, op, units)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	stopped := op.req.StopOnError && len(msgs) > 0
+	res := items.CopyResult{Messages: msgs, Stopped: stopped}
+	if len(allowed) == 0 {
+		return res, nil
+	}
+	record := c.recorder(op.req.Target, op.req.TargetPath, PathClass{}, op.deploy, authz.Deploy)
+	out, err := store.Copy(ctx, items.CopySpec{
+		From: items.RepoOf(op.source), To: items.RepoOf(op.target), Units: allowed, Move: op.req.Move, DryRun: op.req.DryRun,
+		StopOnError: op.req.StopOnError, Overwrite: op.req.Overwrite, MayOverwrite: mayOverwrite, CopyProperties: op.req.CopyProperties,
+		Reserved: s.Reserved().Prefixes(), Keep: s.keptNamespaces(op), Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
+		Extra: func(ctx context.Context, tx meta.Tx) error {
+			if hold != nil {
+				if err := hold(ctx, tx); err != nil {
+					return err
+				}
+			}
+			if op.req.Move {
+				// A move removes its sources: the source's format decides their removal as it decides a delete's, the package
+				// ownership of R-AUTHZ-018 included (Q-AUTHZ-161).
+				if err := s.checkRemoval(ctx, tx, op.source, sourceFiles(allowed), c.Access.Index(), c.Subject); err != nil {
+					return err
+				}
+			}
+			if op.req.DryRun || !op.deploy.Allowed() {
+				return nil
+			}
+			return record(ctx, tx)
+		},
+	})
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	res.Add(out)
+	return res, nil
+}
+
+// sourceFiles lists the source paths of the units' files.
+func sourceFiles(units []items.CopyUnit) []string {
+	var out []string
+	for _, u := range units {
+		for _, f := range u.Files {
+			out = append(out, f.Source)
+		}
+	}
+	return out
+}
+
+// decideUnits decides every item of the units before the transaction (R-STOR-019): the source action on each source path, `deploy`
+// and the patterns on each target path, the target's quota per unit, and `overwrite` on the target paths when the request asks for
+// it. A refused item refuses its unit, reported per item; under stopOnError the units after the first refused one are not run.
+func (s *Service) decideUnits(ctx context.Context, c Caller, op copyOp, units []items.CopyUnit) ([]items.CopyUnit, []items.CopyMessage, func(string) bool, error) {
+	var srcPaths, tgtPaths []string
+	for _, u := range units {
+		for _, f := range u.Files {
+			srcPaths = append(srcPaths, f.Source)
+			tgtPaths = append(tgtPaths, f.Target)
+		}
+		tgtPaths = append(tgtPaths, u.Folders...)
+	}
+	srcAction, srcKind := authz.Read, authz.KindArtifact
+	if op.req.Move {
+		srcAction, srcKind = authz.Delete, authz.KindWrite
+	}
+	srcOK, err := c.Access.PathsAllowed(ctx, authz.Coordinate{Repository: op.req.Source, Kind: srcKind}, srcAction, srcPaths, s.classifier(op.source))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	tgtOK, err := c.allowedPaths(ctx, op.req.Target, authz.Deploy, tgtPaths, s.classifier(op.target))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	mayOverwrite := func(string) bool { return false }
+	if op.req.Overwrite {
+		ow, err := c.allowedPaths(ctx, op.req.Target, authz.Overwrite, tgtPaths, s.classifier(op.target))
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		set := make(map[string]bool, len(tgtPaths))
+		for i, p := range tgtPaths {
+			set[p] = ow[i]
+		}
+		mayOverwrite = func(p string) bool { return set[p] }
+	}
+	var allowed []items.CopyUnit
+	var msgs []items.CopyMessage
+	var admitted int64
+	si, ti := 0, 0
+	for _, u := range units {
+		refused := s.refuseUnit(ctx, op, u, srcOK[si:si+len(u.Files)], tgtOK[ti:ti+len(u.Files)+len(u.Folders)], admitted)
+		si += len(u.Files)
+		ti += len(u.Files) + len(u.Folders)
+		if refused != nil {
+			msgs = append(msgs, refused...)
+			if op.req.StopOnError {
+				break
+			}
+			continue
+		}
+		admitted += unitSize(u)
+		allowed = append(allowed, u)
+	}
+	return allowed, msgs, mayOverwrite, nil
+}
+
+func unitSize(u items.CopyUnit) int64 {
+	var n int64
+	for _, f := range u.Files {
+		n += f.Size
+	}
+	return n
+}
+
+// refuseUnit returns the messages of a refused unit, nil for an allowed one: the first refused item names the code, every other
+// item of the unit is reported as not copied with it.
+func (s *Service) refuseUnit(ctx context.Context, op copyOp, u items.CopyUnit, srcOK, tgtOK []bool, admitted int64) []items.CopyMessage {
+	refuse := func(path, code, text string) []items.CopyMessage {
+		msgs := []items.CopyMessage{{Level: "error", Path: path, Code: code, Text: text}}
+		for _, f := range u.Files {
+			if f.Source != path {
+				msgs = append(msgs, items.CopyMessage{Level: "error", Path: f.Source, Code: code, Text: "Not copied: " + path + " of the same unit was refused."})
+			}
+		}
+		return msgs
+	}
+	action := authz.Read
+	if op.req.Move {
+		action = authz.Delete
+	}
+	for i, f := range u.Files {
+		if !srcOK[i] {
+			return refuse(f.Source, errs.CodeForbidden, "The action "+string(action)+" is not permitted on the source.")
+		}
+	}
+	targets := make([]string, 0, len(tgtOK))
+	for _, f := range u.Files {
+		targets = append(targets, f.Target)
+	}
+	targets = append(targets, u.Folders...)
+	for i, p := range targets {
+		src := p
+		if i < len(u.Files) {
+			src = u.Files[i].Source
+		}
+		if !tgtOK[i] {
+			return refuse(src, errs.CodeForbidden, "The action deploy is not permitted on "+op.req.Target.String()+"/"+p+".")
+		}
+		if !admits(op.target, p, i >= len(u.Files), s.classify(op.target, p, i >= len(u.Files))) {
+			return refuse(src, errs.CodeNotAdmitted, "The target path is not admitted by the include and exclude patterns of "+op.target.Name.String()+".")
+		}
+	}
+	if size := unitSize(u); size > 0 {
+		if err := s.quota.Admit(ctx, repository.QuotaTarget(op.target), admitted+size); err != nil {
+			path := u.Key
+			if len(u.Files) > 0 {
+				path = u.Files[0].Source
+			}
+			return refuse(path, errs.CodeQuotaExceeded, "A storage quota of the target does not admit the copy.")
+		}
+	}
+	return nil
+}
+
+// CopyJobArgs are the arguments of the jobs `items-copy` and `items-move`: the request, the repositories by their ids (a job follows
+// a renamed repository), the actor of its events, and the subject that asked, decided again on every batch.
+type CopyJobArgs struct {
+	Request  CopyRequest     `json:"request"`
+	SourceID int64           `json:"sourceId"`
+	TargetID int64           `json:"targetId"`
+	Actor    audit.Actor     `json:"actor"`
+	Subject  json.RawMessage `json:"subject"`
+}
+
+// enqueueCopy queues the job of a large copy or move.
+func (s *Service) enqueueCopy(ctx context.Context, c Caller, store CopyStore, op copyOp) (items.DeleteResult, error) {
+	subject, err := json.Marshal(c.Access.JobSubject())
+	if err != nil {
+		return items.DeleteResult{}, err
+	}
+	kind := items.CopyJobKind
+	if op.req.Move {
+		kind = items.MoveJobKind
+	}
+	srcID, _ := strconv.ParseInt(op.source.ID, 10, 64)
+	tgtID, _ := strconv.ParseInt(op.target.ID, 10, 64)
+	what := op.req.SourcePath
+	if v := op.req.Version; v != nil {
+		what = v.Package + "@" + v.Version
+	}
+	return store.EnqueueJob(ctx, jobs.EnqueueSpec{
+		Kind:       kind,
+		DedupKey:   fmt.Sprintf("%s:%d:%s:%d:%s", kind, srcID, what, tgtID, op.req.TargetPath),
+		Args:       CopyJobArgs{Request: op.req, SourceID: srcID, TargetID: tgtID, Actor: c.Actor, Subject: subject},
+		TargetKind: "item", TargetKey: op.source.Name.String() + "/" + what, CreatedBy: principal.IDOrEmpty(c.Actor.ID),
+	})
+}
+
+// CopyJobAccess begins the decisions of one batch of a copy job for the subject it carries, on the index installed now; the
+// composition root binds the entry points' (edge.Begin).
+type CopyJobAccess func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (Access, error)
+
+// CopyJob returns the handler of the jobs `items-copy` and `items-move` (R-STOR-019): every attempt finds both repositories by their
+// ids, reads what the subject that asked holds now, plans the units again and runs them in batches of storage.delete.batch_size items,
+// each decided again on that standing in a transaction of its own that holds the subject's credential. A copy that ran before is found
+// unchanged and a moved source is gone, so a repeated attempt continues where the last one stopped. A refusal of the whole request or a
+// withdrawn credential ends the job without a further attempt; a repository that is gone ends it as done.
+func (s *Service) CopyJob(begin CopyJobAccess, st Standings) jobs.Handler {
+	return func(ctx context.Context, run *jobs.Run) error {
+		var a CopyJobArgs
+		if err := json.Unmarshal(run.Args, &a); err != nil {
+			return jobs.Permanent(fmt.Errorf("items-copy: arguments: %w", err))
+		}
+		var j authz.JobSubject
+		if len(a.Subject) == 0 || json.Unmarshal(a.Subject, &j) != nil {
+			return jobs.Permanent(errors.New("items-copy: the job names no subject that asked for it; it copies nothing"))
+		}
+		res, err := s.runCopyJob(ctx, run, a, j, begin, st)
+		switch {
+		case errors.Is(err, items.ErrRepositoryGone):
+			return nil
+		case err != nil:
+			if k := errs.KindOf(err); k == errs.Forbidden || k == errs.Unauthenticated || k == errs.NotFound || k == errs.Unprocessable || k == errs.Invalid {
+				return jobs.Permanent(err)
+			}
+			return err
+		}
+		return run.SetResult(res)
+	}
+}
+
+// runCopyJob is one attempt of the job.
+func (s *Service) runCopyJob(ctx context.Context, run *jobs.Run, a CopyJobArgs, j authz.JobSubject, begin CopyJobAccess, st Standings) (items.CopyResult, error) {
+	store, ok := s.items.(CopyStore)
+	if !ok {
+		return items.CopyResult{}, jobs.Permanent(errors.New("items-copy: the item store does not copy"))
+	}
+	for _, id := range []int64{a.SourceID, a.TargetID} {
+		repo, err := s.repos.ByID(ctx, id)
+		switch {
+		case errs.KindOf(err) == errs.NotFound, err == nil && repo.Lifecycle == repository.Deleting:
+			return items.CopyResult{}, items.ErrRepositoryGone
+		case err != nil:
+			return items.CopyResult{}, err
+		case id == a.SourceID:
+			a.Request.Source = repo.Name
+		default:
+			a.Request.Target = repo.Name
+		}
+	}
+	now, err := st.Standing(ctx, j)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	sub := j.Subject(now)
+	acc, err := begin(ctx, sub, a.Request.Source, a.Request.Target)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	c := Caller{Access: acc, Subject: sub, Actor: a.Actor}
+	op, err := s.prepareCopy(ctx, c, a.Request)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	plan, err := s.planCopy(ctx, store, op)
+	if err != nil {
+		return items.CopyResult{}, err
+	}
+	res := items.CopyResult{Messages: plan.Messages}
+	hold := func(ctx context.Context, tx meta.Tx) error { return st.Hold(ctx, tx, j) }
+	batch, done := store.BatchSize(), 0
+	for i := 0; i < len(plan.Units); {
+		if err := ctx.Err(); err != nil {
+			return items.CopyResult{}, context.Cause(ctx)
+		}
+		n, end := 0, i
+		for end < len(plan.Units) && (n == 0 || n+unitItems(plan.Units[end]) <= batch) {
+			n += unitItems(plan.Units[end])
+			end++
+		}
+		out, err := s.runCopy(ctx, c, store, op, plan.Units[i:end], hold)
+		if err != nil {
+			return items.CopyResult{}, err
+		}
+		res.Add(out)
+		done += n
+		if err := run.SaveProgress(ctx, int64(done), int64(plan.Items), jobs.UnitItems); err != nil {
+			return items.CopyResult{}, err
+		}
+		if out.Stopped {
+			break
+		}
+		i = end
+	}
+	return res, nil
+}
+
+func unitItems(u items.CopyUnit) int { return len(u.Files) + len(u.Folders) }
+
+// normalized is the name as the format stores it, the rows of a version being found by its normalized name; the version is taken as
+// written, as the version page names it.
+func (s *Service) normalized(format, name, version string) (string, string) {
+	if n, ok := s.catalog.NormalizeName(format, name); ok {
+		name = n
+	}
+	return name, version
+}
+
+// keptNamespaces are the property namespaces a copy takes whatever copyProperties says: the format's own, in a copy between
+// repositories of the format, where they describe the same bytes the format would describe in the target.
+func (s *Service) keptNamespaces(op copyOp) []string {
+	if !op.versions {
+		return nil
+	}
+	if p := s.catalog.PropertyPrefixes()[op.source.Format]; p != "" {
+		return []string{p}
+	}
+	return nil
+}

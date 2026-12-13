@@ -64,6 +64,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 			Bastion:          bastionFacts(),
 		},
 		ContractVersion: formats.ContractVersion,
+		NoCopy:          "a copy must take a release's files with their companions and yanks, which no copier of the format does yet",
 		Clients:         clients(), // pip with Twine, uv and Poetry, and their setup (setup.go, R-PYPI-020)
 		Names:           projectNames{},
 		PropertyPrefix:  "pypi.",

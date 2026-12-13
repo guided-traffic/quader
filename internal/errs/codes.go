@@ -657,6 +657,16 @@ const (
 	CodeNotAdmitted          = "not_admitted"
 )
 
+// The copy and the move of items between repositories (storage.md R-STOR-019, R-STOR-119, Q-STOR-741, Q-STOR-742).
+const (
+	// CodeCopyNotSupported: the target's format keeps rows of its own and has no copier (formats.Descriptor.NoCopy) (422).
+	CodeCopyNotSupported = "copy_not_supported"
+	// CodeTargetPathFixed: a copy into a repository of the source's format names another target path than the source's (422).
+	CodeTargetPathFixed = "target_path_fixed"
+	// CodeRenameNotSupported: a version's copy names another package or version where the format cannot rename (422).
+	CodeRenameNotSupported = "rename_not_supported"
+)
+
 // The checksum files of a stored file (storage.md R-STOR-010).
 const (
 	// CodeChecksumInvalid: the body of an uploaded checksum file is no digest of its algorithm in hex (400).
@@ -1423,7 +1433,10 @@ var registry = []CodeInfo{
 	{CodeUnsupportedClass, Invalid, "Unsupported class", "The class is unknown, or the format does not support it."},
 	{CodeUnsupportedLayout, Invalid, "Unsupported layout", "A repository has the one layout of its format; it cannot be set to another."},
 	{CodeBatchTooLarge, Invalid, "Batch too large", "A batch operation names more repositories than repositories.batch_limit."},
-	{CodeNotAPackage, Invalid, "Not a package", "The format refuses content that is not one of its packages."},
+	{CodeNotAPackage, Unprocessable, "Not a package", "The format refuses content that is not one of its packages: a deploy of another file than a package, or a copy from a repository of another format than the generic one or the target's own."},
+	{CodeCopyNotSupported, Unprocessable, "Copy not supported", "The target repository's format keeps rows of its own beside its files and has no copier yet, so nothing is copied or moved into it; the detail says what the copy would have to write. Publish the package there with the format's client, or copy it into a generic repository."},
+	{CodeTargetPathFixed, Unprocessable, "Target path fixed", "A copy into a repository of the source's own format takes each version at its own path, which the format's layout names; leave target.path out or name the source's path. A version is renamed only where its format can rename it."},
+	{CodeRenameNotSupported, Unprocessable, "Rename not supported", "The format cannot copy a version under another name or version: its files name them. Leave package and version out to copy the version as it is."},
 	{CodeNoDeployTarget, MethodNotAllowed, "No deploy target", "The virtual repository has no default deployment target, so it takes no deploys."},
 	{CodeInvalidPath, Invalid, "Invalid path", "The path has an empty, \".\" or \"..\" segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits."},
 	{CodeNotAdmitted, Forbidden, "Path not admitted", "The path does not match the repository's include patterns, or matches an exclude pattern."},
