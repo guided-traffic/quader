@@ -134,12 +134,36 @@ type VersionRef struct {
 	GroupID, ArtifactID, Version string
 }
 
-// ViewVersion is what the screens read of a version: its attributes (the JSON of Facts) and, of each classifier and extension among its
-// live files, the newest build's file.
+// ViewVersion is what the screens read of a version: its attributes (the JSON of Facts), of each classifier and extension among its
+// live files, the newest build's file, and of a snapshot version its earlier builds (R-MVN-009): at most as many as asked for, newest
+// first, and the count of them all.
 type ViewVersion struct {
-	Attributes []byte
-	Files      []ViewFile
+	Attributes        []byte
+	Files             []ViewFile
+	EarlierBuilds     []ViewBuild
+	EarlierBuildCount int
 }
+
+// MaxEarlierBuilds bounds the earlier builds a version page reads (R-MVN-009, R-MVN-021); ViewVersion.EarlierBuildCount names them all.
+const MaxEarlierBuilds = 100
+
+// ViewBuild is a live build of a snapshot version below its newest (R-MVN-009): its stamp, when its first file was stored, the name of
+// the principal that stored it ("" for none) and the size of its live files.
+type ViewBuild struct {
+	Number   int
+	Time     time.Time
+	StoredAt time.Time
+	Uploader string
+	Size     int64
+}
+
+// The sweep of superseded snapshot builds (R-MVN-009, Q-MVN-27): maven.snapshotBuildSweep is off unless a repository turns it on, and
+// its window maven.snapshotBuildRetentionDays holds DefaultSnapshotBuildRetentionDays, 1 to MaxSnapshotBuildRetentionDays. The format's
+// settings schema names the same numbers; its unit test holds them together.
+const (
+	DefaultSnapshotBuildRetentionDays = 7
+	MaxSnapshotBuildRetentionDays     = 3650
+)
 
 // ViewFile is a live file of a version: its path, classifier and extension (`jar.asc` for a signature), its build's stamp (0 and the
 // zero time for a release's file) and its size, 0 while no item holds the path.

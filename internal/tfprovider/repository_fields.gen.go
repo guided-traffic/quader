@@ -358,6 +358,22 @@ func repositoryFields() []field {
 			description: "The settings of the Maven format, the `maven` member of a repository document (R-REPO-004, formats/maven.md R-MVN-005). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default.",
 			fields: []field{
 				{
+					name:        "snapshot_build_retention_days",
+					json:        "snapshotBuildRetentionDays",
+					kind:        kindInt,
+					description: "Local repositories (R-MVN-009). Days a replaced snapshot build stays while `snapshotBuildSweep` is on, counted from the later of its replacement and its last download.",
+					def:         "7",
+					min:         bound(1),
+					max:         bound(3650),
+				},
+				{
+					name:        "snapshot_build_sweep",
+					json:        "snapshotBuildSweep",
+					kind:        kindBool,
+					description: "Local repositories (R-MVN-009, Q-MVN-27). The task `maven-sweep` removes a snapshot build once a newer build of the same version replaced it and it was not downloaded for `snapshotBuildRetentionDays`, counted from the later of the two; the newest build and a release stay. Off, every build stays as long as its version, so a build a POM names by its stamp keeps resolving; a build read only from clients' caches counts as unread.",
+					def:         "false",
+				},
+				{
 					name:        "version_policy",
 					json:        "versionPolicy",
 					kind:        kindString,

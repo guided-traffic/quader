@@ -4,8 +4,8 @@
 // by one PUT per file as Maven and Gradle send it, through the authentication stage and the grants (R-MVN-006, R-MVN-018), a file stored
 // once (Q-MVN-6), a path outside the layout refused (Q-MVN-3), a file's checksum files through the platform's sidecars before and after
 // their file (R-MVN-012), the documents computed from the rows of two snapshot builds with their checksum files (R-MVN-008, R-MVN-010),
-// a removal through /files/ with its cascade and its tombstone (R-MVN-011, R-MVN-013), and the rows and the page of a version's facts over
-// the store's SQL (R-MVN-021, R-MVN-023). The layout, the POM check, the documents'
+// a removal through /files/ with its cascade and its tombstone (R-MVN-011, R-MVN-013), the rows and the page of a version's facts over
+// the store's SQL (R-MVN-021, R-MVN-023), and the sweep of superseded snapshot builds where a repository turns it on (R-MVN-009). The layout, the POM check, the documents'
 // bytes, the policy and the restore are the unit tests' and the kit's. Files of a few dozen to a few hundred bytes are built in the test.
 package mavenlocal
 
@@ -21,7 +21,11 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/config"
+	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -30,33 +34,51 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 const (
 	project = testenv.DefaultProject
 	repo    = "maven-local"
-	base    = "/api/maven/" + project + "/" + repo + "/"
-	files   = "/files/" + project + "/" + repo + "/"
+	// swept is a local repository that turned the sweep of superseded snapshot builds on, with a window of one day (R-MVN-009).
+	swept = "maven-swept"
+	base  = "/api/maven/" + project + "/" + repo + "/"
+	files = "/files/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private local Maven repository and two people: alice may read, deploy and delete, carol may
-// only read; ops is the administrator who writes the exposure rules of the endpoint customers (customersEndpoint).
+// env is one installation with two private local Maven repositories, the second with the sweep on, and three people: alice may read,
+// deploy and delete, carol may only read, ops administers the installation and writes the exposure rules of the endpoint customers
+// (customersEndpoint).
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
 	tokA, tokC, tokAdmin string
+	// db and store are a connection of the test's own and the data port over it, for the sweeper the test runs under its own clock.
+	db    *postgres.DB
+	store *mavendata.Store
 }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "mavenlocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
-	alice, carol := st.User("alice"), st.User("carol")
+	alice, carol, ops := st.User("alice"), st.User("carol"), st.User("ops")
 	st.Repository(repo, "local", "maven", "")
-	st.Policy("maven-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
-	st.Policy("maven-readers", []string{"read"}, []string{repo}, carol)
+	st.Repository(swept, "local", "maven", `{"maven":{"snapshotBuildSweep":true,"snapshotBuildRetentionDays":1}}`)
+	st.Policy("maven-writers", []string{"read", "deploy", "delete"}, []string{repo, swept}, alice)
+	st.Policy("maven-readers", []string{"read"}, []string{repo, swept}, carol)
+	st.Bind("admin", ops)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
-	admin := st.User("ops")
-	st.Bind("admin", admin)
-	e.tokAdmin = st.Token(admin, scope.Scope{Inherit: true, Admin: true})
+	e.tokAdmin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
+	loaded, err := config.Load(config.Options{Environ: st.Environ(), Command: config.CommandAdmin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.db, err = postgres.Open(context.Background(), loaded.Config.Database, "mavenlocal", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(e.db.Close)
+	if e.store, err = mavendata.New(mavendata.Options{DB: e.db}); err != nil {
+		t.Fatal(err)
+	}
 	return e
 }
 

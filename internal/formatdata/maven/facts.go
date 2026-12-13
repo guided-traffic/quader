@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -131,6 +132,9 @@ func (s *Store) ViewVersions(ctx context.Context, vs []rows.VersionRef, files bo
 			return nil
 		}
 		fs, err := qs.MavenViewFiles(ctx, p)
+		if err != nil {
+			return err
+		}
 		for _, f := range fs {
 			v := out[f.ID]
 			vf := rows.ViewFile{
@@ -142,9 +146,32 @@ func (s *Store) ViewVersions(ctx context.Context, vs []rows.VersionRef, files bo
 			v.Files = append(v.Files, vf)
 			out[f.ID] = v
 		}
-		return err
+		return earlierBuilds(ctx, qs, p, out)
 	})
 	return out, err
+}
+
+// earlierBuilds adds to each snapshot version its live builds below the newest, newest first, at most rows.MaxEarlierBuilds, and their
+// count (R-MVN-009).
+func earlierBuilds(ctx context.Context, qs *q.Queries, p q.MavenViewFilesParams, out map[int64]rows.ViewVersion) error {
+	bs, err := qs.MavenViewBuilds(ctx, q.MavenViewBuildsParams{
+		Ids: p.Ids, GroupIds: p.GroupIds, ArtifactIds: p.ArtifactIds, Versions: p.Versions, MaxRows: rows.MaxEarlierBuilds,
+	})
+	if err != nil {
+		return err
+	}
+	for _, b := range bs {
+		v, ok := out[b.ID]
+		if !ok || b.BuildTime == nil {
+			continue
+		}
+		v.EarlierBuilds = append(v.EarlierBuilds, rows.ViewBuild{
+			Number: int(b.BuildNumber), Time: b.BuildTime.UTC(), StoredAt: time.UnixMicro(b.StoredUs).UTC(), Uploader: b.Uploader, Size: b.Size,
+		})
+		v.EarlierBuildCount = int(b.Earlier)
+		out[b.ID] = v
+	}
+	return nil
 }
 
 // ViewFind implements the port.

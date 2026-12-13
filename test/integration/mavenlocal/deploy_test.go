@@ -19,7 +19,7 @@ func sha1Hex(b []byte) []byte {
 
 // TestR_MVN_002_ALocalRepositoryOnOneInstallation runs the area's cases on one installation, so that each adds its requests and not a
 // stack's start (about 3 s): the deploy, the documents of two snapshot builds, a removal, the facts the platform reads of a version,
-// and what an endpoint with exposure rules serves.
+// what an endpoint with exposure rules serves, and the sweep of superseded snapshot builds.
 func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 	e := newEnv(t)
 	t.Run("R-MVN-006 R-MVN-012 R-MVN-018 a deploy by one PUT per file", func(t *testing.T) { deployByOnePUTPerFile(t, e) })
@@ -27,6 +27,7 @@ func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 	t.Run("R-MVN-011 R-MVN-013 a removal and its tombstone", func(t *testing.T) { aRemoval(t, e) })
 	t.Run("R-MVN-021 R-MVN-023 a version's facts reach the platform", func(t *testing.T) { aVersionsFactsReachThePlatform(t, e) })
 	t.Run("R-MVN-024 an endpoint serves only what its rule admits", func(t *testing.T) { anEndpointServesOnlyWhatItsRuleAdmits(t, e) })
+	t.Run("R-MVN-009 superseded snapshot builds are swept where the repository turns it on", func(t *testing.T) { supersededBuildsAreSwept(t, e) })
 }
 
 // deployByOnePUTPerFile: an anonymous read of a private repository is challenged with Basic and a reader's deploy refused; a release's

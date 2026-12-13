@@ -11,7 +11,7 @@ import (
 
 // Entry is a registration that distributes a repository and may leave its downloads unknown at the main installation (R-BAS-140):
 // its name, its last report and the last download it served but lost (zero for none). The sweeps that delete by a last download read
-// these (storage.md R-STOR-038, R-STOR-045, formats/oci.md R-OCI-018).
+// these (storage.md R-STOR-038, R-STOR-045, formats/oci.md R-OCI-018, formats/maven.md R-MVN-009).
 type Entry struct {
 	Bastion  string
 	Reported time.Time

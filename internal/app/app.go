@@ -34,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/docserver"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/hopmark"
@@ -208,6 +209,8 @@ type App struct {
 	badges   late[statusBadgeRuntime]
 	host     late[formats.Host]
 	ociSweep late[*ocidata.Sweeper]
+	// mavenSweep is the sweeper of the task maven-sweep (wire_formats.go).
+	mavenSweep late[*mavendata.Sweeper]
 	// remoteCache is the cleaner of the task remote-cache-cleanup (wire_remote_cache.go).
 	remoteCache late[*remotecache.Cleaner]
 	// remoteCacheDelete is the handler of the job remote-cache-delete (wire_remote_cache.go).

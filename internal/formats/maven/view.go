@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/maven/layout"
@@ -20,7 +21,7 @@ import (
 //	details  + the licences' names, kind "maven-artifact", pom (packaging, name, url, parent, scm, relocation), licenses (name and
 //	         url), dependencies (a group per scope), java and plugin (read from the main JAR's content), files (per classifier and
 //	         extension the newest build's file, the POM first, then the main artifact, then the classified ones, each with its size,
-//	         its build and its `.asc`)
+//	         its build and its `.asc`), and of a snapshot version earlierBuilds and earlierBuildCount (R-MVN-009)
 
 // Facts is the part of the data port (Store) the screens and the extractors of the runtime and the dependencies read and write
 // (R-MVN-021, R-MVN-023).
@@ -121,6 +122,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		d := formats.ViewData{Description: fx.Description}
 		if details {
 			describeVersion(&d, fx, r.Files)
+			earlierBuilds(&d, r)
 		}
 		out[v.ID] = d
 	}
@@ -136,6 +138,8 @@ const (
 	memberJava         = "java"
 	memberPlugin       = "plugin"
 	memberFiles        = "files"
+	memberEarlier      = "earlierBuilds"
+	memberEarlierCount = "earlierBuildCount"
 	kindArtifact       = "maven-artifact"
 )
 
@@ -171,6 +175,34 @@ type fileView struct {
 	Build string `json:"build,omitempty"`
 	// Signature is the path of the file's `.asc`, "" for none.
 	Signature string `json:"signature,omitempty"`
+}
+
+// buildView is one entry of the member earlierBuilds: a live build of a snapshot version below its newest (R-MVN-009), named by its
+// stamp and its time as a person reads it.
+type buildView struct {
+	Build    string    `json:"build"`
+	Number   int       `json:"number"`
+	BuiltAt  time.Time `json:"builtAt"`
+	StoredAt time.Time `json:"storedAt"`
+	// Uploader is the name of the principal that stored the build, absent for none.
+	Uploader string `json:"uploader,omitempty"`
+	Size     int64  `json:"size"`
+}
+
+// earlierBuilds adds a snapshot version's live builds below its newest, newest first, at most rows.MaxEarlierBuilds, and the count of
+// them all (R-MVN-009, R-MVN-021); a release and a snapshot version of one build get neither.
+func earlierBuilds(d *formats.ViewData, r rows.ViewVersion) {
+	if len(r.EarlierBuilds) == 0 {
+		return
+	}
+	list := make([]buildView, len(r.EarlierBuilds))
+	for i, b := range r.EarlierBuilds {
+		list[i] = buildView{
+			Build: layout.Build{Number: b.Number, Time: b.Time}.String(), Number: b.Number, BuiltAt: b.Time.UTC(), StoredAt: b.StoredAt.UTC(),
+			Uploader: b.Uploader, Size: b.Size,
+		}
+	}
+	d.Metadata[memberEarlier], d.Metadata[memberEarlierCount] = list, r.EarlierBuildCount
 }
 
 // scopeRank is the place of a scope in the member dependencies: Maven's scopes in the order compile, provided, runtime, test, system,

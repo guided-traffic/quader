@@ -190,6 +190,8 @@ Optional:
 
 Optional:
 
+- `snapshot_build_retention_days` (Number) Local repositories (R-MVN-009). Days a replaced snapshot build stays while `snapshotBuildSweep` is on, counted from the later of its replacement and its last download.
+- `snapshot_build_sweep` (Boolean) Local repositories (R-MVN-009, Q-MVN-27). The task `maven-sweep` removes a snapshot build once a newer build of the same version replaced it and it was not downloaded for `snapshotBuildRetentionDays`, counted from the later of the two; the newest build and a release stay. Off, every build stays as long as its version, so a build a POM names by its stamp keeps resolving; a build read only from clients' caches counts as unread.
 - `version_policy` (String) Local repositories (R-MVN-005). Which versions the repository takes: releases and snapshots side by side, or only one of the two kinds. A deploy of a file of the other kind, or of its checksum file, answers 400 version_policy.
 
 

@@ -97,6 +97,9 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		if err := a.startOCISweep(in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
+		if err := a.startMavenSweep(in, ports); err != nil {
+			return formatPortsArea{}, err
+		}
 		if err := a.startDebRemote(ports); err != nil {
 			return formatPortsArea{}, err
 		}
@@ -159,6 +162,29 @@ func (a *App) startOCISweep(in infra, ports map[formats.ID]any) error {
 	return nil
 }
 
+// startMavenSweep builds the sweeper of the task maven-sweep (formats/maven.md R-MVN-009) on a replica that claims jobs. It removes
+// through the item store, which the files area builds later, so it asks for it when a run starts.
+func (a *App) startMavenSweep(in infra, ports map[formats.ID]any) error {
+	st, ok := ports[mavenformat.ID].(*mavendata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the Maven data port is not the PostgreSQL store")
+	}
+	sw, err := mavendata.NewSweeper(mavendata.SweepOptions{
+		Store: st, DB: in.db, Log: a.log.With("component", "maven-sweep"),
+		Items: func() mavendata.Remover {
+			if s, ok := a.itemStore.get(); ok {
+				return s
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		return err
+	}
+	a.mavenSweep.set(sw)
+	return nil
+}
+
 // registerFormatJobs registers the kinds of the format data ports that the composition root
 // binds. Their handlers find the replica's runner at run time; the start functions build it on a
 // replica that claims jobs.
@@ -172,6 +198,11 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 		spec.Schedule, spec.Disabled = t.Schedule, !t.Enabled
 	}
 	r.RegisterTask(ocidata.SweepJobKind, spec)
+	r.RegisterKind(mavendata.SweepJobKind, mavendata.SweepJobSpec(
+		a.mavenSweep.handler("Maven sweep", func(ctx context.Context, sw *mavendata.Sweeper, run *jobs.Run) error {
+			return sw.Run(ctx, run)
+		})))
+	r.RegisterTask(mavendata.SweepJobKind, jobs.TaskSpec{Schedule: mavendata.SweepSchedule, Mutating: true})
 	debdata.RegisterJobs(r, a.debHandlers())
 	ansibledata.RegisterJobs(r, ansibledata.Handlers{Reindex: a.ansibleReindexHandler(), DocsFill: a.ansibleDocsFillHandler(), Describe: a.ansibleDescribe.handler("Ansible Galaxy remote describe", runLate), ImportTaskKeep: a.cfg.Ansible.ImportTaskKeep})
 	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate), a.terraformResign.handler("Terraform re-signing", runLate))

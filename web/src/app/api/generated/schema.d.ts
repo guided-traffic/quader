@@ -13093,7 +13093,7 @@ export interface components {
         /** @enum {string} */
         JobState: "queued" | "running" | "succeeded" | "failed" | "cancelling" | "cancelled";
         TaskName: string;
-        /** @description The parameters of the task; each task defines its own (garbage collection takes `dryRun`, the OSV sync tasks `vuln-sync-osv` and `vuln-sync-osv-full` take `acceptShrink`, the scrub takes `connection`, the orphan sweep `orphan-sweep` takes `dryRun`, `resume`, `minAge` and `connection`, `oci-sweep` takes `dryRun`). */
+        /** @description The parameters of the task; each task defines its own (garbage collection takes `dryRun`, the OSV sync tasks `vuln-sync-osv` and `vuln-sync-osv-full` take `acceptShrink`, the scrub takes `connection`, the orphan sweep `orphan-sweep` takes `dryRun`, `resume`, `minAge` and `connection`, `oci-sweep` and `maven-sweep` take `dryRun`). */
         TaskRunRequest: {
             [key: string]: unknown;
         };
@@ -24705,6 +24705,20 @@ export interface components {
              * @enum {string}
              */
             versionPolicy: "releasesAndSnapshots" | "releases" | "snapshots";
+            /**
+             * @description Local repositories (R-MVN-009, Q-MVN-27). The task `maven-sweep` removes a snapshot build once a newer build of the same
+             *     version replaced it and it was not downloaded for `snapshotBuildRetentionDays`, counted from the later of the two; the
+             *     newest build and a release stay. Off, every build stays as long as its version, so a build a POM names by its stamp keeps
+             *     resolving; a build read only from clients' caches counts as unread.
+             * @default false
+             */
+            snapshotBuildSweep: boolean;
+            /**
+             * @description Local repositories (R-MVN-009). Days a replaced snapshot build stays while `snapshotBuildSweep` is on, counted from the
+             *     later of its replacement and its last download.
+             * @default 7
+             */
+            snapshotBuildRetentionDays: number;
         };
         /**
          * @description The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document

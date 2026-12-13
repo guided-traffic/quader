@@ -130,6 +130,11 @@ func settingsSchemaEqualsOpenAPI(t *testing.T, format, schema string) {
 		if p.ReadOnly {
 			delete(documented.Properties, name)
 		}
+		// YAML decodes a whole number as an int, JSON as a float64: a default of 7 is the same number in both.
+		if n, ok := p.Default.(int); ok {
+			p.Default = float64(n)
+			documented.Properties[name] = p
+		}
 	}
 	if registered.AdditionalProperties != false || documented.AdditionalProperties != false {
 		t.Errorf("additionalProperties: registered %v, documented %v, both must be false", registered.AdditionalProperties, documented.AdditionalProperties)

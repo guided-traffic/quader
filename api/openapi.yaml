@@ -32382,7 +32382,7 @@ components:
       pattern: "^[a-z][a-z0-9_.:-]{0,62}$"
     TaskRunRequest:
       type: object
-      description: The parameters of the task; each task defines its own (garbage collection takes `dryRun`, the OSV sync tasks `vuln-sync-osv` and `vuln-sync-osv-full` take `acceptShrink`, the scrub takes `connection`, the orphan sweep `orphan-sweep` takes `dryRun`, `resume`, `minAge` and `connection`, `oci-sweep` takes `dryRun`).
+      description: The parameters of the task; each task defines its own (garbage collection takes `dryRun`, the OSV sync tasks `vuln-sync-osv` and `vuln-sync-osv-full` take `acceptShrink`, the scrub takes `connection`, the orphan sweep `orphan-sweep` takes `dryRun`, `resume`, `minAge` and `connection`, `oci-sweep` and `maven-sweep` take `dryRun`).
       additionalProperties: true
     JobProgress:
       type: object
@@ -49138,6 +49138,22 @@ components:
           description: |
             Local repositories (R-MVN-005). Which versions the repository takes: releases and snapshots side by side, or only one of
             the two kinds. A deploy of a file of the other kind, or of its checksum file, answers 400 version_policy.
+        snapshotBuildSweep:
+          type: boolean
+          default: false
+          description: |
+            Local repositories (R-MVN-009, Q-MVN-27). The task `maven-sweep` removes a snapshot build once a newer build of the same
+            version replaced it and it was not downloaded for `snapshotBuildRetentionDays`, counted from the later of the two; the
+            newest build and a release stay. Off, every build stays as long as its version, so a build a POM names by its stamp keeps
+            resolving; a build read only from clients' caches counts as unread.
+        snapshotBuildRetentionDays:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          default: 7
+          description: |
+            Local repositories (R-MVN-009). Days a replaced snapshot build stays while `snapshotBuildSweep` is on, counted from the
+            later of its replacement and its last download.
     GoSettings:
       type: object
       additionalProperties: false

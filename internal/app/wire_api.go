@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
@@ -207,6 +208,8 @@ func (a *App) apiServices() v1.Services {
 			blob.SweepTask: func() any { return blob.NewSweepJobArgs(a.cfg.Storage) },
 			// {"dryRun": true} counts what oci-sweep would mark and remove (formats/oci.md R-OCI-018, R-OCI-019).
 			ocidata.SweepJobKind: func() any { return &ocidata.SweepArgs{} },
+			// {"dryRun": true} counts what maven-sweep would remove (formats/maven.md R-MVN-009).
+			mavendata.SweepJobKind: func() any { return &mavendata.SweepArgs{} },
 			// The manual run of the OSV sync takes {"acceptShrink": true} (R-VULN-004).
 			vuln.TaskSyncOSV:     func() any { return &vuln.SyncArgs{} },
 			vuln.TaskSyncOSVFull: func() any { return &vuln.SyncArgs{} },

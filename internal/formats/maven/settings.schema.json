@@ -17,6 +17,22 @@
         "releases": "Releases only",
         "snapshots": "Snapshots only"
       }
+    },
+    "snapshotBuildSweep": {
+      "title": "Remove earlier snapshot builds",
+      "description": "Removes a snapshot build once a newer build of the same version replaced it and it was not downloaded for the days earlier builds are kept. Off, every build stays as long as its version, so a build a POM names by its stamp keeps resolving.",
+      "type": "boolean",
+      "default": false,
+      "x-quader-classes": ["local"]
+    },
+    "snapshotBuildRetentionDays": {
+      "title": "Keep earlier snapshot builds (days)",
+      "description": "Days a replaced snapshot build stays, counted from the later of its replacement and its last download. Used only while earlier snapshot builds are removed.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650,
+      "default": 7,
+      "x-quader-classes": ["local"]
     }
   }
 }

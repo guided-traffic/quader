@@ -3,6 +3,7 @@ package maven
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -21,7 +22,8 @@ func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID int64,
 	return nil
 }
 
-// ViewVersions answers as the store does: a version's facts, and per classifier and extension the newest build's live file, size 0.
+// ViewVersions answers as the store does: a version's facts, per classifier and extension the newest build's live file, size 0, and
+// the live builds below the newest, newest first, with the uploader's id for a name.
 func (t *twin) ViewVersions(_ context.Context, vs []rows.VersionRef, files bool) (map[int64]rows.ViewVersion, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -44,11 +46,37 @@ func (t *twin) ViewVersions(_ context.Context, vs []rows.VersionRef, files bool)
 			})
 		}
 		slices.SortFunc(r.Files, func(a, b rows.ViewFile) int { return strings.Compare(a.Path, b.Path) })
+		if files {
+			r.EarlierBuilds, r.EarlierBuildCount = t.earlierBuilds(v)
+		}
 		if _, ok := t.facts[v.ID]; ok || len(r.Files) > 0 {
 			out[v.ID] = r
 		}
 	}
 	return out, nil
+}
+
+// earlierBuilds are the live builds of a version below its newest, newest first, at most rows.MaxEarlierBuilds, and their count.
+func (t *twin) earlierBuilds(v rows.VersionRef) ([]rows.ViewBuild, int) {
+	var out []rows.ViewBuild
+	for _, b := range t.builds {
+		if b.GroupID != v.GroupID || b.ArtifactID != v.ArtifactID || b.Version != v.Version {
+			continue
+		}
+		live := false
+		for _, f := range t.files {
+			live = live || (!f.Removed && f.GroupID == b.GroupID && f.ArtifactID == b.ArtifactID && f.Version == b.Version &&
+				f.BuildNumber == b.Number && f.BuildTime.Equal(b.Time))
+		}
+		if live {
+			out = append(out, rows.ViewBuild{Number: b.Number, Time: b.Time, StoredAt: b.StoredAt, Uploader: b.Uploader})
+		}
+	}
+	slices.SortFunc(out, func(a, b rows.ViewBuild) int { return cmp.Or(cmp.Compare(b.Number, a.Number), b.Time.Compare(a.Time)) })
+	if len(out) < 2 {
+		return nil, 0
+	}
+	return out[1:min(len(out), rows.MaxEarlierBuilds+1)], len(out) - 1
 }
 
 // ViewFind finds the versions whose facts' description contains text in any case.
@@ -269,6 +297,39 @@ func TestR_MVN_021_AVersionIsDescribedByItsPOMItsFilesAndItsDependenciesByScope(
 		`{"path":"` + snap + `20261213.101500-1.jar","extension":"jar","size":0,"build":"20261213.101500-1"}]`
 	if files != want {
 		t.Fatalf("the snapshot's files =\n%s\nwant\n%s", files, want)
+	}
+}
+
+// TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst: a snapshot version's details list its live builds below the newest,
+// newest first, each named by its stamp, with their count; a build whose files are removed leaves the list, and a release and a snapshot
+// version of one build list none. Unit through the deploy route and the view, milliseconds; POMs of a few hundred bytes.
+func TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst(t *testing.T) {
+	h := newHost()
+	snap := folderOf("org.acme", "lib", "4.3-SNAPSHOT") + "/lib-4.3-"
+	pom := []byte(strings.Replace(viewPOM, "VERSION", "4.3-SNAPSHOT", 1))
+	mustPut(t, h, snap+"20261213.101500-1.pom", pom, 201, "")
+	if d := describe(t, h, versionRow(t, h, "4.3-SNAPSHOT"), formats.ViewDetails); d.Metadata[memberEarlier] != nil {
+		t.Fatalf("a snapshot version of one build lists %s", metadataJSON(t, d, memberEarlier))
+	}
+	for _, b := range []string{"20261213.111500-2", "20261213.121500-3"} {
+		mustPut(t, h, snap+b+".pom", pom, 201, "")
+	}
+	d := describe(t, h, versionRow(t, h, "4.3-SNAPSHOT"), formats.ViewDetails)
+	want := `[{"build":"20261213.111500-2","number":2,"builtAt":"2026-12-13T11:15:00Z","storedAt":"0001-01-01T00:00:00Z","size":0},` +
+		`{"build":"20261213.101500-1","number":1,"builtAt":"2026-12-13T10:15:00Z","storedAt":"0001-01-01T00:00:00Z","size":0}]`
+	if got := metadataJSON(t, d, memberEarlier); got != want || d.Metadata[memberEarlierCount] != 2 {
+		t.Fatalf("the earlier builds =\n%s (%v)\nwant\n%s (2)", got, d.Metadata[memberEarlierCount], want)
+	}
+	if err := h.Remove(context.Background(), nil, "delete", snap+"20261213.111500-2.pom"); err != nil {
+		t.Fatal(err)
+	}
+	d = describe(t, h, versionRow(t, h, "4.3-SNAPSHOT"), formats.ViewDetails)
+	if got := metadataJSON(t, d, memberEarlier); !strings.Contains(got, `"number":1`) || strings.Contains(got, `"number":2`) || d.Metadata[memberEarlierCount] != 1 {
+		t.Fatalf("after build 2's removal the earlier builds = %s (%v), want build 1", got, d.Metadata[memberEarlierCount])
+	}
+	mustPut(t, h, folderOf("org.acme", "lib", "1.0")+"/lib-1.0.pom", []byte(strings.Replace(viewPOM, "VERSION", "1.0", 1)), 201, "")
+	if d := describe(t, h, versionRow(t, h, "1.0"), formats.ViewDetails); d.Metadata[memberEarlier] != nil {
+		t.Fatalf("a release lists earlier builds %s", metadataJSON(t, d, memberEarlier))
 	}
 }
 
