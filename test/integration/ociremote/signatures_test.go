@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -210,6 +211,31 @@ func (s cosignSigner) layer(t *testing.T, name, subject string) ocistub.Layer {
 	}
 }
 
+// attestation is a DSSE layer of SLSA provenance of the image name whose manifest is subject, signed with the key as `cosign attest
+// --key` signs it: an in-toto statement in an envelope, its predicate type in the layer's annotation, about 600 bytes.
+func (s cosignSigner) attestation(t *testing.T, name, subject string) ocistub.Layer {
+	t.Helper()
+	const payloadType, predicate = "application/vnd.in-toto+json", "https://slsa.dev/provenance/v1"
+	statement := []byte(`{"_type":"https://in-toto.io/Statement/v1","subject":[{"name":"registry.example.com/` + name +
+		`","digest":{"sha256":"` + strings.TrimPrefix(subject, "sha256:") + `"}}],"predicateType":"` + predicate +
+		`","predicate":{"buildDefinition":{"buildType":"https://example.com/build/v1"}}}`)
+	// DSSE's pre-authentication encoding, which the signature covers.
+	pae := fmt.Appendf(nil, "DSSEv1 %d %s %d %s", len(payloadType), payloadType, len(statement), statement)
+	sum := sha256.Sum256(pae)
+	sig, err := ecdsa.SignASN1(rand.Reader, s.key, sum[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	envelope, err := json.Marshal(map[string]any{
+		"payloadType": payloadType, "payload": base64.StdEncoding.EncodeToString(statement),
+		"signatures": []map[string]string{{"keyid": "", "sig": base64.StdEncoding.EncodeToString(sig)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ocistub.Layer{MediaType: "application/vnd.dsse.envelope.v1+json", Data: envelope, Annotations: map[string]string{"predicateType": predicate}}
+}
+
 // trust makes the key an installation anchor.
 func (s cosignSigner) trust(t *testing.T, e *renv, web *testenv.Replica) {
 	t.Helper()
@@ -307,8 +333,11 @@ func TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked(t *testing.T
 // manifest: the check finds no object and could not run (pending, an attempt spent, never malformed); the client's read of the manifest
 // makes it due at once and valid against an anchor of the signing key, long before the back-off of a minute. At a remote whose fetch asks
 // for one manifest per image (signatures.remote.max_manifests_per_subject 1), the fetch stores the first of two listed referrers and its
-// layer, valid as soon; the second, never stored, could not run and is not malformed. Integration, about 2 s, the stub of R-OCI-035
-// without the referrers API, a key made in the test, three signature layers of about 300 bytes.
+// layer, valid as soon; the second, never stored, could not run and is not malformed. A DSSE attestation the tag lists is named by its
+// descriptor as an attachment without a signature (unknown, attestation), which its check reads unsupported; its manifest's commit names
+// it by its layer, cosign-legacy with the role of its SLSA predicate, and it is checked anew and valid (signatures.md R-SIG-011,
+// R-SIG-023, Q-SIG-497). Integration, about 16 s with its stack and replicas (the attestation's step 1.3 s), the stub of R-OCI-035
+// without the referrers API, a key made in the test, three signature layers of about 300 bytes and an attestation layer of about 600.
 func TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStored(t *testing.T) {
 	env := []string{"QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_SIGNATURES_REMOTE_MAX_MANIFESTS_PER_SUBJECT=1"}
 	e := newEnv(t, options{env: env})
@@ -327,6 +356,9 @@ func TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStore
 	}
 	listed, listedRefs, listedLayers := referred("acme/listed", 1)
 	fetched, fetchedRefs, _ := referred("acme/fetched", 2)
+	attested, _ := e.stub.PutArtifact("acme/attested", "1.0", "application/vnd.oci.image.config.v1+json", []byte(`{"os":"linux"}`),
+		"application/vnd.oci.image.layer.v1.tar", []byte("the layer of acme/attested"))
+	attRef, attLayers := e.stub.PutReferrer("acme/attested", attested, "application/vnd.in-toto+json", s.attestation(t, "acme/attested", attested))
 	web := e.start(1)[0]
 	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-1", Role: "worker", DialOverride: e.dial, Env: env})
 	s.trust(t, e, web)
@@ -346,6 +378,29 @@ func TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStore
 	eventually(t, 15*time.Second, "the check without its manifest spends an attempt", func() bool { return state(listedRefs[0]) == "pending::1" })
 	read("oci-nofetch", "acme/listed/manifests/"+listedRefs[0])
 	eventually(t, 20*time.Second, "the stored manifest makes the check due and valid", func() bool { return state(listedRefs[0]) == "valid::0" })
+
+	// The attestation's layer and the referrers tag first: the tag names the attestation by its descriptor's artifact type, an attachment
+	// without a signature. The attestation's manifest then names its scheme and role, and the check runs anew.
+	attestation := func() string {
+		return e.st.Text(`SELECT coalesce(string_agg(o.scheme || ' ' || s.role || ' ' || s.state || ':' || coalesce(s.reason, ''), ','), '')
+			FROM signatures s JOIN signature_objects o ON o.sha256 = s.object_sha256 WHERE s.object_sha256 = decode($1, 'hex')`,
+			strings.TrimPrefix(attRef, "sha256:"))
+	}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the attestation: %q", attestation())
+		}
+	})
+	read("oci-nofetch", "acme/attested/manifests/1.0")
+	read("oci-nofetch", "acme/attested/blobs/"+attLayers[0])
+	read("oci-nofetch", "acme/attested/manifests/"+ocistub.FallbackTag(attested))
+	eventually(t, 15*time.Second, "the tag's record of the attestation is checked", func() bool {
+		return attestation() == "unknown attestation unsupported:scheme_unknown"
+	})
+	read("oci-nofetch", "acme/attested/manifests/"+attRef)
+	eventually(t, 20*time.Second, "the attestation's manifest names it and it is valid provenance", func() bool {
+		return attestation() == "cosign-legacy provenance valid:"
+	})
 
 	// The background fetch stores the referrers tag, then the one manifest its bound allows and that manifest's layer.
 	read(rAnon, "acme/fetched/manifests/1.0")

@@ -93,6 +93,13 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   it due at once, and a signature file Quader holds whose content is gone is `malformed`
   ([Q-SIG-496](../spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run); H-3393 closed on
   2026-12-13).
+- **A verdict belongs to the scheme it was checked under.** A referrers tag names a listed referrer by its descriptor, which names no
+  layer: a DSSE attestation is recorded as an attachment without a signature. The manifest's own commit names it by its layer and renames
+  the object (a known scheme over `unknown`, `notation-cose` over `notation-jws`, never back), and the attestation is checked anew, its old
+  verdict and trust rows gone; a check that read the old scheme writes nothing over the rename. No later record can lower a scheme, so no
+  writer of a referrers tag turns a checked signature into one nobody verifies
+  ([Q-SIG-497](../spec/signatures.md#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew); H-3444
+  closed on 2026-12-13). A descriptor that names another known scheme than the layer holds keeps it, and that scheme's check fails closed.
 
 ## Quader's own signature (stage 2)
 
@@ -603,17 +610,3 @@ A block of its signer ends both: the endpoint at its next answer, the document w
 (H-3345 closed on 2026-12-13).
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
-
-### H-3444 · An attestation referrer a referrers tag lists before its manifest is stored is never verified
-
-Component: the detection of a referrers tag (R-SIG-023) and the first record of a signature's object (R-SIG-011). Subject: readers of a
-remote OCI repository whose upstream serves no referrers API who look at an image's attestations. A referrers tag's descriptor names a
-referrer's artifact type, not its layers, and a DSSE attestation is recognised by its layer: the tag's commit records it as an attachment
-without a signature (scheme `unknown`, role `attestation`), and the referrer's own commit, which names it `cosign-legacy` with the role of
-its predicate, changes neither, since an object's scheme and a signature's row are kept as first recorded (`SignatureInsertObjects`,
-`SignatureInsertRows`). Such an attestation is never verified, so a forged one reads as a genuine one does [I, by reading `descriptorKind`
-and the two statements, not run]. A Notation, cosign or Sigstore bundle referrer is named by its artifact type and checked
-([Q-SIG-496](../spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)). A gate counts the
-roles `publisher` and `provenance` (R-SIG-062), so a DSSE SLSA provenance listed so is not counted and the gate refuses what it alone would
-pass: it fails closed. What makes it real: an image whose DSSE attestation is a referrer (not cosign's `.att` tag, not a Sigstore bundle)
-at an upstream without the referrers API, and a reader or a gate that relies on it.

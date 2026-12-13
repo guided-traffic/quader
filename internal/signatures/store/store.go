@@ -130,10 +130,11 @@ func (s *Store) Resolve(ctx context.Context, tx meta.Tx, repoID int64, paths []s
 	return out, nil
 }
 
-// Record stores a batch in tx (R-SIG-003, R-SIG-004): the objects and the signatures once (an existing row keeps what it has), and
-// the attachments of the batch in place of those of the batch's sources its carrier and its locations had: an attachment another writer
-// recorded under another source stays (Q-SIG-217). At most MaxPerSubject candidates per subject are recorded. An object larger than
-// MaxObjectSize is recorded with a signature that is born malformed (limits_exceeded) and not due.
+// Record stores a batch in tx (R-SIG-003, R-SIG-004): the objects and the signatures once (an existing row keeps what it has, but an
+// object takes a more specific scheme the batch names, Q-SIG-497), and the attachments of the batch in place of those of the batch's
+// sources its carrier and its locations had: an attachment another writer recorded under another source stays (Q-SIG-217). At most
+// MaxPerSubject candidates per subject are recorded. An object larger than MaxObjectSize is recorded with a signature that is born
+// malformed (limits_exceeded) and not due.
 func (s *Store) Record(ctx context.Context, tx meta.Tx, b signatures.Batch) error {
 	qs, err := queries(tx)
 	if err != nil {
@@ -208,7 +209,9 @@ func (s *Store) bounded(in []signatures.Candidate) []signatures.Candidate {
 	return out
 }
 
-// insert writes the objects and the signatures of a batch, each once.
+// insert writes the objects and the signatures of a batch, each once. An object the batch names with a more specific scheme than it
+// holds (a known one over unknown, notation-cose over notation-jws) takes it, and its signatures are checked anew: pending and due at
+// once at the batch's priority, an arrival counted, their trust rows gone; those the batch names take its role (Q-SIG-497).
 func (s *Store) insert(ctx context.Context, qs *q.Queries, cands []signatures.Candidate, priority int) error {
 	if len(cands) == 0 {
 		return nil
@@ -232,9 +235,24 @@ func (s *Store) insert(ctx context.Context, qs *q.Queries, cands []signatures.Ca
 		rp.Priorities = append(rp.Priorities, int16(priority)) //nolint:gosec // 0 to 3
 		rp.Publishers = append(rp.Publishers, string(c.Publisher))
 	}
-	if err := qs.SignatureInsertObjects(ctx, op); err != nil {
+	renamed, err := qs.SignatureInsertObjects(ctx, op)
+	if err != nil {
 		return err
 	}
+	if len(renamed) > 0 {
+		// An object the statement inserted has no signature yet, so the rows reset are the renamed objects'. Their trust rows go in a
+		// statement of its own, whose snapshot sees those a check committed while the reset waited for its row.
+		ids, err := qs.SignatureRecheckRenamed(ctx, q.SignatureRecheckRenamedParams{Priority: int16(priority), Objects: renamed}) //nolint:gosec // 0 to 3
+		if err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			if _, err := qs.SignatureTrustDelete(ctx, ids); err != nil {
+				return err
+			}
+		}
+	}
+	rp.Renamed = renamed
 	return qs.SignatureInsertRows(ctx, rp)
 }
 
@@ -445,24 +463,27 @@ func (s *Store) Due(ctx context.Context, tx meta.Tx, limit int) ([]signatures.Si
 	return out, nil
 }
 
-// SetResult writes what the read and the integrity check of a signature found, with its evidence (Q-SIG-109); the row is no longer due.
-func (s *Store) SetResult(ctx context.Context, tx meta.Tx, id int64, r signatures.Result) error {
+// SetResult writes what the read and the integrity check of a signature under scheme found, with its evidence (Q-SIG-109); the row is
+// no longer due. It reports whether it wrote: not when the row's object holds another scheme now, which a batch named while the check
+// ran and which left the row due for a check of its own (Q-SIG-497), nor when the row went.
+func (s *Store) SetResult(ctx context.Context, tx meta.Tx, id int64, scheme string, r signatures.Result) (bool, error) {
 	if !r.State.Valid() || r.State == signatures.StatePending {
-		return fmt.Errorf("signatures: %q is no result of a check", r.State)
+		return false, fmt.Errorf("signatures: %q is no result of a check", r.State)
 	}
 	qs, err := queries(tx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	keys := r.KeyIDs
 	if keys == nil {
 		keys = []string{}
 	}
-	_, err = qs.SignatureSetResult(ctx, q.SignatureSetResultParams{
-		ID: id, State: string(r.State), Evidence: r.Evidence, Reason: r.Reason, Role: r.Role, PredicateType: r.PredicateType, Signer: r.Signer, KeyIds: keys,
-		SignedDigest: r.SignedDigest, DigestAlg: r.DigestAlg, ClaimedAt: rfc3339(r.ClaimedAt), ProvenAt: rfc3339(r.ProvenAt), TimeProof: r.TimeProof,
+	n, err := qs.SignatureSetResult(ctx, q.SignatureSetResultParams{
+		ID: id, Scheme: scheme, State: string(r.State), Evidence: r.Evidence, Reason: r.Reason, Role: r.Role, PredicateType: r.PredicateType,
+		Signer: r.Signer, KeyIds: keys, SignedDigest: r.SignedDigest, DigestAlg: r.DigestAlg, ClaimedAt: rfc3339(r.ClaimedAt),
+		ProvenAt: rfc3339(r.ProvenAt), TimeProof: r.TimeProof,
 	})
-	return err
+	return n > 0, err
 }
 
 // Deferral is what a check that did not end in a result writes (R-SIG-011): Spend attempts and be due again at NotBefore, or wait (Due

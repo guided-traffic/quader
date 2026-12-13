@@ -562,14 +562,19 @@ func (q *Queries) SignatureInsertIssuedObject(ctx context.Context, arg Signature
 	return err
 }
 
-const signatureInsertObjects = `-- name: SignatureInsertObjects :exec
+const signatureInsertObjects = `-- name: SignatureInsertObjects :many
 INSERT INTO signature_objects (sha256, scheme, media_type, raw, item_blob, locator, size)
-SELECT o.sha256, o.scheme, NULLIF(o.media_type, ''), NULLIF(o.raw, ''::bytea), NULLIF(o.item_blob, ''::bytea), NULLIF(o.locator, ''), o.size
+SELECT DISTINCT ON (o.sha256) o.sha256, o.scheme, NULLIF(o.media_type, ''), NULLIF(o.raw, ''::bytea), NULLIF(o.item_blob, ''::bytea),
+       NULLIF(o.locator, ''), o.size
   FROM (SELECT unnest($1::bytea[]) AS sha256, unnest($2::text[]) AS scheme,
                unnest($3::text[]) AS media_type, unnest($4::bytea[]) AS raw,
                unnest($5::bytea[]) AS item_blob, unnest($6::text[]) AS locator,
-               unnest($7::bigint[]) AS size) AS o
-ON CONFLICT (sha256) DO NOTHING
+               unnest($7::bigint[]) AS size, generate_subscripts($1::bytea[], 1) AS ord) AS o
+ ORDER BY o.sha256, o.scheme = 'unknown', o.scheme = 'notation-jws', o.ord
+ON CONFLICT (sha256) DO UPDATE SET scheme = EXCLUDED.scheme
+ WHERE (signature_objects.scheme = 'unknown' AND EXCLUDED.scheme <> 'unknown')
+    OR (signature_objects.scheme = 'notation-jws' AND EXCLUDED.scheme = 'notation-cose')
+RETURNING sha256
 `
 
 type SignatureInsertObjectsParams struct {
@@ -582,9 +587,14 @@ type SignatureInsertObjectsParams struct {
 	Sizes      []int64
 }
 
-// The originals of a batch, once per their own SHA-256: an object that is there stays as it was first seen (R-SIG-003).
-func (q *Queries) SignatureInsertObjects(ctx context.Context, arg SignatureInsertObjectsParams) error {
-	_, err := q.db.Exec(ctx, signatureInsertObjects,
+// The originals of a batch, once per their own SHA-256 (R-SIG-003). An object that is there keeps what it has, but its scheme when the
+// batch names a more specific one (Q-SIG-497): a known scheme where it holds unknown, notation-cose where it holds notation-jws, as the
+// commit of a manifest a referrers tag listed names it by its layer where the tag named it by its descriptor; never the other way. A
+// batch that names an object twice offers the most specific of its schemes, else the first. The upsert waits for a commit that is
+// inserting the object, so the more specific record wins in either order. It answers the objects it inserted or renamed; one it
+// inserted has no signature yet.
+func (q *Queries) SignatureInsertObjects(ctx context.Context, arg SignatureInsertObjectsParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, signatureInsertObjects,
 		arg.Sha256s,
 		arg.Schemes,
 		arg.MediaTypes,
@@ -593,23 +603,46 @@ func (q *Queries) SignatureInsertObjects(ctx context.Context, arg SignatureInser
 		arg.Locators,
 		arg.Sizes,
 	)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var sha256 []byte
+		if err := rows.Scan(&sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, sha256)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const signatureInsertRows = `-- name: SignatureInsertRows :exec
 INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, content_sha256, content_locator, signed_digest,
                         digest_alg, state, reason, due, priority, publisher)
-SELECT s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), s.role, NULLIF(s.content_sha256, ''::bytea),
-       NULLIF(s.content_locator, ''), NULLIF(s.signed_digest, ''::bytea), NULLIF(s.digest_alg, ''),
-       CASE WHEN s.too_large THEN 'malformed' ELSE 'pending' END, CASE WHEN s.too_large THEN 'limits_exceeded' END,
-       NOT s.too_large, s.priority, NULLIF(s.publisher, '')::jsonb
-  FROM (SELECT unnest($1::bytea[]) AS object_sha256, unnest($2::smallint[]) AS part,
-               unnest($3::bytea[]) AS subject_sha256, unnest($4::text[]) AS subject_name,
-               unnest($5::text[]) AS role, unnest($6::bytea[]) AS content_sha256,
-               unnest($7::text[]) AS content_locator, unnest($8::bytea[]) AS signed_digest,
-               unnest($9::text[]) AS digest_alg, unnest($10::boolean[]) AS too_large,
-               unnest($11::smallint[]) AS priority, unnest($12::text[]) AS publisher) AS s
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING
+SELECT d.object_sha256, d.part, d.subject_sha256, d.subject_name, d.role, d.content_sha256, d.content_locator, d.signed_digest,
+       d.digest_alg, CASE WHEN d.too_large THEN 'malformed' ELSE 'pending' END, CASE WHEN d.too_large THEN 'limits_exceeded' END,
+       NOT d.too_large, d.priority, d.publisher
+  FROM (SELECT DISTINCT ON (s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), NULLIF(s.publisher, '')::jsonb)
+               s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, '') AS subject_name, s.role,
+               NULLIF(s.content_sha256, ''::bytea) AS content_sha256, NULLIF(s.content_locator, '') AS content_locator,
+               NULLIF(s.signed_digest, ''::bytea) AS signed_digest, NULLIF(s.digest_alg, '') AS digest_alg, s.too_large, s.priority,
+               NULLIF(s.publisher, '')::jsonb AS publisher, s.ord
+          FROM (SELECT unnest($1::bytea[]) AS object_sha256, unnest($2::smallint[]) AS part,
+                       unnest($3::bytea[]) AS subject_sha256, unnest($4::text[]) AS subject_name,
+                       unnest($5::text[]) AS role, unnest($6::bytea[]) AS content_sha256,
+                       unnest($7::text[]) AS content_locator,
+                       unnest($8::bytea[]) AS signed_digest, unnest($9::text[]) AS digest_alg,
+                       unnest($10::boolean[]) AS too_large, unnest($11::smallint[]) AS priority,
+                       unnest($12::text[]) AS publisher, generate_subscripts($1::bytea[], 1) AS ord) AS s
+         ORDER BY s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), NULLIF(s.publisher, '')::jsonb, s.ord) AS d
+ ORDER BY d.ord
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO UPDATE SET role = EXCLUDED.role
+ WHERE signatures.object_sha256 = ANY($13::bytea[])
 `
 
 type SignatureInsertRowsParams struct {
@@ -625,11 +658,14 @@ type SignatureInsertRowsParams struct {
 	TooLarge        []bool
 	Priorities      []int16
 	Publishers      []string
+	Renamed         [][]byte
 }
 
 // The signatures of a batch, once per object, part, subject, subject name and publisher statement (Q-SIG-457); one that is there keeps
-// its verdict (R-SIG-003). A row that waits behind the bounds of R-SIG-013 (an object larger than signatures.max_object_size) is born
-// malformed and not due (Q-SIG-49). An empty publisher element is none.
+// its verdict (R-SIG-003), and takes the batch's role when the batch renamed its object (renamed, Q-SIG-497: a DSSE attestation a
+// referrers tag recorded as an attestation without a signature takes its predicate's role). A batch that names a row twice records the
+// first; the rows go in in the batch's order, so their ids follow it. A row that waits behind the bounds of R-SIG-013 (an object larger
+// than signatures.max_object_size) is born malformed and not due (Q-SIG-49). An empty publisher element is none.
 func (q *Queries) SignatureInsertRows(ctx context.Context, arg SignatureInsertRowsParams) error {
 	_, err := q.db.Exec(ctx, signatureInsertRows,
 		arg.Objects,
@@ -644,6 +680,7 @@ func (q *Queries) SignatureInsertRows(ctx context.Context, arg SignatureInsertRo
 		arg.TooLarge,
 		arg.Priorities,
 		arg.Publishers,
+		arg.Renamed,
 	)
 	return err
 }
@@ -728,6 +765,44 @@ func (q *Queries) SignatureOrigin(ctx context.Context, itemID int64) ([]Signatur
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const signatureRecheckRenamed = `-- name: SignatureRecheckRenamed :many
+UPDATE signatures
+   SET state = 'pending', reason = NULL, evidence = NULL, predicate_type = NULL, signer = NULL, key_ids = '{}', claimed_at = NULL,
+       proven_at = NULL, time_proof = NULL, checked_at = NULL, due = true, priority = $1::smallint, attempts = 0,
+       not_before = now(), arrivals = arrivals + 1
+ WHERE object_sha256 = ANY($2::bytea[]) AND identity_id IS NULL
+RETURNING id
+`
+
+type SignatureRecheckRenamedParams struct {
+	Priority int16
+	Objects  [][]byte
+}
+
+// The signatures of the objects a batch renamed (SignatureInsertObjects, Q-SIG-497): no verdict of the old scheme stands for the new
+// one, so each is pending, without the fields a check writes, and due at once at the batch's priority with its attempts anew. It counts
+// an arrival (Q-SIG-494), so that a check in flight that read the old scheme writes no deferral over it (its verdict SignatureSetResult
+// refuses). A signature Quader made itself is never renamed. It answers the signatures, whose trust rows go next.
+func (q *Queries) SignatureRecheckRenamed(ctx context.Context, arg SignatureRecheckRenamedParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signatureRecheckRenamed, arg.Priority, arg.Objects)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -825,6 +900,7 @@ UPDATE signatures
        proven_at = NULLIF($11::text, '')::timestamptz, time_proof = NULLIF($12::text, ''),
        checked_at = now(), due = false, attempts = 0
  WHERE id = $13::bigint
+   AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = signatures.object_sha256 AND o.scheme = $14::text)
 `
 
 type SignatureSetResultParams struct {
@@ -841,10 +917,12 @@ type SignatureSetResultParams struct {
 	ProvenAt      string
 	TimeProof     string
 	ID            int64
+	Scheme        string
 }
 
 // The read and the integrity check of one signature (R-SIG-005, R-SIG-006) with the evidence the trust step judges it by (Q-SIG-109):
-// the row is no longer due.
+// the row is no longer due. Written only while the object's scheme is the one the check read (scheme): a batch that renamed the object
+// since left the row due for a check of the new scheme, which a verdict of the old one does not replace (Q-SIG-497).
 func (q *Queries) SignatureSetResult(ctx context.Context, arg SignatureSetResultParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureSetResult,
 		arg.State,
@@ -860,6 +938,7 @@ func (q *Queries) SignatureSetResult(ctx context.Context, arg SignatureSetResult
 		arg.ProvenAt,
 		arg.TimeProof,
 		arg.ID,
+		arg.Scheme,
 	)
 	if err != nil {
 		return 0, err

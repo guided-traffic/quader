@@ -71,12 +71,16 @@ type fakeStore struct {
 	heldEpoch int64
 	// arrived are the rows whose deferral Defer does not write: a blob they wait for committed since the check's read.
 	arrived map[int64]bool
+	// renamed are the rows whose verdict WriteCheck does not write: a record renamed their object since the check's read (Q-SIG-497);
+	// schemes is the scheme each WriteCheck was handed.
+	renamed map[int64]bool
+	schemes map[int64]string
 }
 
 func newFake() *fakeStore {
 	return &fakeStore{
 		results: map[int64]signatures.Result{}, parts: map[int64]int{}, integrity: map[int64]signatures.State{}, keyIDs: map[int64][]string{},
-		sigs: map[int64]trust.Signature{}, reach: map[int64][]string{},
+		sigs: map[int64]trust.Signature{}, reach: map[int64][]string{}, schemes: map[int64]string{},
 	}
 }
 
@@ -100,9 +104,13 @@ func (f *fakeStore) take(id int64) {
 	f.queue = slices.DeleteFunc(f.queue, func(c store.Check) bool { return c.Signature.ID == id })
 }
 
-func (f *fakeStore) WriteCheck(_ context.Context, _ meta.Tx, id int64, r signatures.Result, _ time.Time) (signatures.State, bool, error) {
+func (f *fakeStore) WriteCheck(_ context.Context, _ meta.Tx, id int64, scheme string, r signatures.Result, _ time.Time) (signatures.State, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.schemes[id] = scheme
+	if f.renamed[id] {
+		return "", false, nil
+	}
 	f.results[id] = r
 	f.take(id)
 	return f.before, true, nil
@@ -450,6 +458,22 @@ func TestR_SIG_011_TheDecisionsOfOneRow(t *testing.T) {
 		}
 		if len(f.trustRows) != 1 || f.trustRows[0].State != trust.StateUntrusted || f.trustRows[0].Project != "" {
 			t.Fatalf("trust rows %+v", f.trustRows)
+		}
+	})
+	t.Run("a verdict of a scheme the object no longer holds writes nothing beside it", func(t *testing.T) {
+		f, w := setup(signatures.StateInvalid, 3)
+		f.renamed = map[int64]bool{4: true}
+		c := due(4, 1, t0)
+		c.Object.Scheme = signatures.SchemeUnknown
+		if err := w.one(context.Background(), c); err != nil {
+			t.Fatal(err)
+		}
+		if f.schemes[4] != signatures.SchemeUnknown {
+			t.Fatalf("the store was handed the scheme %q, want the one the check read", f.schemes[4])
+		}
+		if len(f.results)+len(f.parts)+len(f.invalids)+len(f.deleted)+len(f.trustRows) != 0 {
+			t.Fatalf("beside a verdict not written: results %v, parts %v, invalid %v, trust removed %v, trust rows %v",
+				f.results, f.parts, f.invalids, f.deleted, f.trustRows)
 		}
 	})
 	t.Run("the receipt is the earlier of object and subject", func(t *testing.T) {

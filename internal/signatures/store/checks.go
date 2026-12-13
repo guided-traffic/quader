@@ -78,9 +78,10 @@ func (s *Store) DueChecks(ctx context.Context, limit int, inFlight []int64) ([]C
 }
 
 // WriteCheck writes the verdict of a check in tx (R-SIG-005, R-SIG-006, R-SIG-007): the result with its evidence, and the receipt the
-// check used when it is earlier than the row's. It answers the state the row had before; ok is false when the row went meanwhile (the
-// orphan removal), and nothing is written then.
-func (s *Store) WriteCheck(ctx context.Context, tx meta.Tx, id int64, r signatures.Result, receivedAt time.Time) (before signatures.State, ok bool, err error) {
+// check used when it is earlier than the row's. scheme is the object's scheme the check read. It answers the state the row had before;
+// ok is false when the row went meanwhile (the orphan removal) or its object was renamed since the check read it (Q-SIG-497), and
+// nothing is written then. The row is locked first, so the write's own statement sees a rename that committed before it.
+func (s *Store) WriteCheck(ctx context.Context, tx meta.Tx, id int64, scheme string, r signatures.Result, receivedAt time.Time) (before signatures.State, ok bool, err error) {
 	qs, err := queries(tx)
 	if err != nil {
 		return "", false, err
@@ -89,7 +90,7 @@ func (s *Store) WriteCheck(ctx context.Context, tx meta.Tx, id int64, r signatur
 	if err != nil || len(states) == 0 {
 		return "", false, err
 	}
-	if err := s.SetResult(ctx, tx, id, r); err != nil {
+	if written, err := s.SetResult(ctx, tx, id, scheme, r); err != nil || !written {
 		return "", false, err
 	}
 	if !receivedAt.IsZero() {

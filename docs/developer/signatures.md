@@ -145,8 +145,10 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    enabled anchors and the upstream keys of the repositories that attach it (a Debian remote's `deb.upstreamKeys`, an npm remote's stored
    `-/npm/v1/keys`), and the trust roots; `all.Check` runs the scheme's verifier under the deadline. A transient error spends an attempt with a
    doubling back-off from a minute, unless a blob the row waits for committed since the read (the deferral's compare of `arrivals`,
-   Q-SIG-494: the row stays due and runs again at once); a result is written with its evidence, the parts a detector could not name are added (`AddParts`), and the
-   signature's trust rows are judged at once under the current epoch; a state that turned `invalid` records `signature.invalid` once.
+   Q-SIG-494: the row stays due and runs again at once); a result is written with its evidence, unless a record renamed the object since
+   the read (`WriteCheck` with the scheme read, Q-SIG-497: the row stays due for the new scheme), the parts a detector could not name are
+   added (`AddParts`), and the signature's trust rows are judged at once under the current epoch; a state that turned `invalid` records
+   `signature.invalid` once.
 3. A write of an anchor, a block, the switch or a stored public root raises `signature_settings.anchor_epoch`, announces the change area
    `signature_anchors` and wakes `signature-trust`, which judges every `valid` or `no_key` signature whose rows are older than the epoch
    (`signature_trust.anchor_epoch`, the epoch a row was computed under), in batches of 10,000, from the stored fields alone: the
@@ -445,12 +447,12 @@ added. What each state is decided from:
 | Method | For | What |
 |---|---|---|
 | `Resolve(ctx, tx, repoID, paths)` | the hook | What the paths of one repository hold now: a live file's blob, size and item, or a remote's stored document |
-| `Record(ctx, tx, Batch)` | the hook, and package 3's management API (Ansible's posted signatures) | Objects and signatures once, attachments replaced of the batch's own `Sources` only (the hook: the eight a detector names; the API: `upload`; none: nothing replaced, Q-SIG-217); at most `MaxPerSubject` per subject; an object above `MaxObjectSize` is born `malformed`, `limits_exceeded`, not due (Q-SIG-49); calls `Options.Wake` |
+| `Record(ctx, tx, Batch)` | the hook, and package 3's management API (Ansible's posted signatures) | Objects and signatures once, but an object a batch names with a more exact scheme (a known one over `unknown`, `notation-cose` over `notation-jws`) is renamed and its signatures checked anew: `pending`, verdict and trust rows gone, due at the batch's priority, an arrival counted, the named rows with the batch's role (Q-SIG-497); attachments replaced of the batch's own `Sources` only (the hook: the eight a detector names; the API: `upload`; none: nothing replaced, Q-SIG-217); at most `MaxPerSubject` per subject; an object above `MaxObjectSize` is born `malformed`, `limits_exceeded`, not due (Q-SIG-49); calls `Options.Wake` |
 | `BlobArrived(ctx, tx, blob, carriers)` | the hook | Makes the signatures waiting for the blob due: as their subject, their object, or the layer of one of `carriers` (the format's `SignatureCarriers`); adds one to `arrivals` of each of those and of every due row of the blob (Q-SIG-494) |
 | `RecordOrigin(ctx, tx, Origin)` | the hook | The origin of an uploaded item, with a CI job's claims |
 | `Due(ctx, tx, limit)` | package 2's job | Locks due rows whose `not_before` passed, by priority and time, `SKIP LOCKED` |
 | `DueChecks(ctx, limit, inFlight)` | package 2's job | The due rows not in flight, with their objects, `arrivals`, `SubjectStored` and `ObjectStored` (the object has bytes of its own or its item blob a row; Q-SIG-496) |
-| `SetResult(ctx, tx, id, Result)` | package 2's job | State, reason, role, predicate, signer, key IDs, signed digest, times; no longer due |
+| `SetResult(ctx, tx, id, scheme, Result)` | `WriteCheck` | State, reason, role, predicate, signer, key IDs, signed digest, times; no longer due; written only while the object holds the scheme the check read (Q-SIG-497), and reports whether it was |
 | `Defer(ctx, tx, Deferral)` | package 2's job | An attempt spent, a wait for the subject (`pending`, `subject_missing`, not due), or `failed`; written only while `arrivals` is the `Check.Arrivals` the check read, and reports whether it was |
 | `RemoveOrphans(ctx, tx, limit)` | package 2's job | Signatures without an attachment, then objects without a signature |
 | `Object`, `Signature`, `BySubject`, `Attachments`, `AttachmentsUnder`, `Origin` | package 2's API and job | The rows of an object, a signature, a subject, a signature's attachments, a repository's attachments under a package or image name, an item's origin |

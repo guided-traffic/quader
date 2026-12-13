@@ -574,10 +574,18 @@ The owner's decision ([Q-SIG-5](#q-sig-5--where-and-when-verification-runs)): a 
 process, no tool binary and no new Deployment. The shape is the malware scanning's ([malware-scanning.md](malware-scanning.md) R-MAL-004).
 
 - **At commit.** The item store's commit hook ([storage.md](storage.md) R-STOR-005) asks the format's signature adapter (R-SIG-022) what
-  the committed item or document carries or points at, and inserts what it names (`ON CONFLICT DO NOTHING` on the object and the
-  signature, an attachment per place), in the commit's transaction, then wakes the job (`signature-verify`, queue `signatures`,
-  `coalesce`). An upload, a remote fill, a mirror pass, a background fetch (R-SIG-026) and a link of every format pass through it. What a
-  commit makes due again, at priority 2:
+  the committed item or document carries or points at, and inserts what it names (the object and the signature once, an attachment per
+  place), in the commit's transaction, then wakes the job (`signature-verify`, queue `signatures`, `coalesce`). An upload, a remote fill,
+  a mirror pass, a background fetch (R-SIG-026) and a link of every format pass through it.
+- **A more exact scheme renames the object**
+  ([Q-SIG-497](#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew)). An object and a signature
+  recorded before keep what they have, but for the object's scheme: a record that names a known scheme where it holds `unknown`, or
+  `notation-cose` where it holds `notation-jws`, renames it, never the other way. Each signature of the object is then checked anew:
+  `pending` without its verdict and its trust rows, due at once at the record's priority with its attempts anew and an arrival counted;
+  those the record names take its role. A check in flight that read the old scheme writes nothing over it: its deferral loses the
+  arrivals' compare (below), and a verdict is written only while the object holds the scheme the check read. So a DSSE attestation a
+  referrers tag listed as an attachment without a signature is verified once its manifest's commit names it by its layer (R-SIG-023).
+- **What a commit makes due again**, at priority 2:
 
   | The committed blob is the signature's | Waiting as | Attempts |
   |---|---|---|
@@ -641,6 +649,16 @@ Acceptance criteria:
 - Unit (`TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun` of `internal/signatures/job`, milliseconds, no bytes): a cosign
   manifest and a chart's provenance layer recorded but not stored are a deferral with an attempt spent and the arrivals the read found,
   never a verdict; with a blob row whose content is gone, `malformed`; an SBOM not stored stays an attachment without a signature.
+- Integration in process (area `signatures`, `TestR_SIG_011_AnObjectRecordedWithoutItsSchemeIsCheckedAnewOnceARecordNamesIt`, no
+  replica, about 0.2 s beside its stack and 2 s with it, rows of bytes): an attestation recorded `unknown` and checked `unsupported` takes
+  `cosign-legacy` and `provenance` from a later record, `pending` and due at once with an arrival counted; a Notation envelope named
+  `notation-jws` and checked `valid` takes `notation-cose` without its verdict and its trust row; the first record again renames neither
+  back; a check that read the old scheme writes neither its verdict nor its deferral over the rename, and the new scheme's check writes.
+  Integration (area `ociremote`, a step of R-SIG-026's `TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStored`,
+  about 1.3 s, a DSSE attestation of about 600 bytes signed with a key made in the test): read through a remote, the referrers tag's index
+  leaves the attestation an attachment `unsupported`, and the read of its manifest makes it `valid` provenance. Unit
+  (`TestR_SIG_011_TheDecisionsOfOneRow` of `internal/signatures/job`, milliseconds): a check whose object was renamed since its read hands
+  the store the scheme it read, and nothing is written beside the verdict the store refuses.
 
 ### R-SIG-012 · Trust recomputed on a change of anchors, blocks or the switch
 Priority: **P1** · Covers: quader-only
@@ -1134,10 +1152,16 @@ Priority: **P1** · Covers: BEYOND-034
 
 - **The referrers tag** `sha256-<64 hex>` (the OCI distribution specification's fallback, written by Notation 1.x by default): an attachment
   of its digest's subject (`source` `referrers_tag`); the index it holds lists referrers that are recognised as above by their descriptors'
-  artifact types, unread, and recorded before their manifests are stored (R-SIG-026). A Notation referrer is named `notation-jws`, since
-  the descriptor does not tell JWS from COSE and an object's scheme is fixed at its first record; the check reads the envelope by its
-  layer's media type, so a COSE envelope listed first keeps the name `notation-jws` and is checked as COSE
-  ([Q-SIG-496](#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)).
+  artifact types, unread, and recorded before their manifests are stored (R-SIG-026). A descriptor names no layer, so the tag names less
+  than the manifest's own commit, which renames the object
+  ([Q-SIG-497](#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew), R-SIG-011):
+
+  | Listed referrer | The tag records | Its manifest's commit names |
+  |---|---|---|
+  | Notation | `notation-jws` (the descriptor does not tell JWS from COSE, [Q-SIG-496](#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)) | `notation-jws` or `notation-cose`, by its layer |
+  | Sigstore bundle, cosign signature | the scheme and role of its artifact type | the same |
+  | DSSE attestation (an artifact type of its own) | `unknown`, `attestation`: an attachment without a signature | `cosign-legacy`, the role of its predicate |
+  | SBOM, any other | `unknown`, `attestation` | the same |
 - **The older cosign tags** `sha256-<64 hex>.sig`, `.att`, `.sbom` (the tag form `<algorithm>-<hex>.<suffix>`, verified in cosign's
   `normalize` of `pkg/oci/remote/remote.go`): each layer of a `.sig` manifest is one signature (`cosign-legacy`, `part` the layer's index)
   whose payload must name the tag's digest; an `.att` layer is a DSSE attestation; an `.sbom` is an attachment.
@@ -1297,7 +1321,7 @@ signatures along.
   it due at once with its attempts anew; a stored manifest whose content is gone is `malformed`. A listed manifest beyond
   `max_manifests_per_subject` is never fetched: it waits as a check that could not run, `failed` after the last attempt and retried once a
   day; a client that pulls it through the remote makes it due at once. An SBOM listed so stays an attachment without a
-  signature, never waiting.
+  signature, never waiting; so does a DSSE attestation until its manifest's commit names its scheme (R-SIG-023, Q-SIG-497).
 
   ```mermaid
   sequenceDiagram
@@ -1373,8 +1397,9 @@ Acceptance criteria:
   `TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStored`, about 2 s, the OCI stub without the referrers API, cosign
   signatures of about 300 bytes, a key made in the test): read through a remote with the fetch off, the tag's index leaves the listed
   signature `pending` with an attempt spent, never `malformed`, and the manifest's read makes it `valid` at once; with the fetch on and
-  `max_manifests_per_subject` 1, the fetched signature is `valid` and the one beyond waits `pending`, its manifest never asked. Unit:
-  R-SIG-011's `TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun`. Built (OC-11).
+  `max_manifests_per_subject` 1, the fetched signature is `valid` and the one beyond waits `pending`, its manifest never asked; a listed
+  DSSE attestation is `valid` provenance once its manifest is read (R-SIG-011's step, Q-SIG-497, OC-13). Unit: R-SIG-011's
+  `TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun`. Built (OC-11).
 
 ### R-SIG-027 · OCI virtual repositories
 Priority: **P1** · Covers: BEYOND-015
@@ -7913,8 +7938,9 @@ check alone (Q-OCI-335). A Notation referrer listed so was recorded with no sche
 the last attempt and retried once a day, as Q-OCI-335 reads a layer no one stores; not `malformed`, which says that bytes Quader holds are
 broken, and none are held. A client's pull of it makes it due at once. An object of the scheme `unknown` (an SBOM) is not deferred: it is
 an attachment without a signature, whatever its bytes. A referrers tag names a Notation referrer `notation-jws`, Notation's default: the
-descriptor does not tell JWS from COSE, an object's scheme is fixed at its first record, and the check reads the envelope by its layer's
-media type, so a COSE envelope listed first is checked as COSE under that name. **Applied in the spec:** R-SIG-011, R-SIG-023, R-SIG-026;
+descriptor does not tell JWS from COSE, and the check reads the envelope by its layer's media type, so a COSE envelope listed first is
+checked as COSE under that name until its manifest's commit renames it
+([Q-SIG-497](#q-sig-497--a-record-that-names-an-objects-scheme-more-exactly-renames-it-and-checks-it-anew)). **Applied in the spec:** R-SIG-011, R-SIG-023, R-SIG-026;
 [formats/oci.md](formats/oci.md) R-OCI-060, Q-OCI-335.
 
 ```mermaid
@@ -7925,6 +7951,50 @@ flowchart LR
   S -- "yes" --> C[the scheme's check]
   C -- "content gone" --> M[malformed]
   C --> V[valid, invalid, ...]
+```
+
+### Q-SIG-497 · A record that names an object's scheme more exactly renames it and checks it anew
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-13 — selected from the options below; it stands until
+the owner objects. Built: `SignatureInsertObjects`, `SignatureRecheckRenamed`, `SignatureInsertRows` and `SignatureSetResult` of
+[signatures.sql](../../internal/meta/postgres/queries/signatures.sql), `insert` of [store.go](../../internal/signatures/store/store.go),
+`WriteCheck` of [checks.go](../../internal/signatures/store/checks.go).
+
+Context: a referrers tag's descriptor names a referrer's artifact type, not its layers (R-SIG-023). Its commit recorded a DSSE attestation
+as `unknown`, `attestation`, checked `unsupported`; the referrer's own commit, which names it `cosign-legacy` with its predicate's role,
+changed nothing, since an object and a signature were kept as first recorded. A forged attestation read the same as a genuine one, and a gate
+did not count a DSSE SLSA provenance listed so (H-3444) [V: the store case of R-SIG-011 and the `ociremote` step of R-SIG-026 failed so
+before this decision].
+A COSE Notation envelope listed first kept the name `notation-jws` (Q-SIG-496).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An order of exactness: a known scheme over `unknown`, `notation-cose` over `notation-jws`, never back. A record that names more renames the object in its upsert; every signature of it is `pending` without its verdict and trust rows, due at once at the record's priority, attempts anew, an arrival counted; the rows the record names take its role; a verdict of the old scheme is not written over it (chosen) | The columns carry it, no migration; either order of the two commits ends renamed, since the upsert waits for the other's insert; a descriptor only fills a gap and never unnames what a read named | A descriptor that names another known scheme than the manifest's layers keeps it, and that scheme's check fails on the layer; a Notation verdict is checked once more |
+| (b) A read wins: a column says whether the scheme came from the object's own bytes or a descriptor, and a read replaces a descriptor's name, whatever it is | Also corrects a descriptor's wrong known scheme | A migration and a flag through the format contract; a lying descriptor hides only its own signature, which its writer can withhold anyway |
+| (c) The last record wins | No order to keep | A later referrers tag, a writer's or an upstream's, unnames a checked signature to `unknown` for good: the gap the other way round |
+| (d) The tag records only what its descriptor names fully | Nothing renamed | An attestation or SBOM listed beyond the fetch's bound is in no list at all, which Q-SIG-496 (d) refused |
+| (e) As before: the first record stays | Nothing to build | H-3444 |
+
+**Choice:** (a). **Rationale:** the layer names the scheme, the descriptor only guesses it: `unknown` is a descriptor's gap and
+`notation-jws` may be its default, while `notation-cose` is only ever read from a layer. Ordering by exactness gives the read the last word
+in every honest case, and no record can lower a scheme, so no writer of a referrers tag can turn a checked signature into an attachment
+nobody verifies. A verdict belongs to the scheme its check ran under: `unsupported` of `unknown` says nothing of a DSSE envelope, so the
+rename drops it with its trust rows, and a check in flight that read the old scheme writes nothing over the rename (its deferral loses the
+arrivals' compare of Q-SIG-494, its verdict the scheme's). Where a descriptor lies about a known scheme, the wrong check fails closed:
+nothing reads as more trusted than it is. **Applied in the spec:** R-SIG-011, R-SIG-023, R-SIG-026, Q-SIG-496;
+[security/artifact-signatures.md](../security/artifact-signatures.md) (H-3444 closed).
+
+```mermaid
+sequenceDiagram
+  participant T as commit of the referrers tag
+  participant M as commit of the listed manifest
+  participant DB as object and row
+  participant J as check
+  T->>DB: unknown, attestation
+  J->>DB: unsupported
+  M->>DB: cosign-legacy, provenance: pending, due, arrivals+1
+  J->>DB: the DSSE envelope's check: valid
+  T->>DB: unknown again: nothing changes
 ```
 
 ## What this does not cover

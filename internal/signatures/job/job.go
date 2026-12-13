@@ -81,7 +81,7 @@ type Discoverer interface {
 // Store is what the jobs need of the store; *store.Store implements it.
 type Store interface {
 	DueChecks(ctx context.Context, limit int, inFlight []int64) ([]store.Check, error)
-	WriteCheck(ctx context.Context, tx meta.Tx, id int64, r signatures.Result, receivedAt time.Time) (signatures.State, bool, error)
+	WriteCheck(ctx context.Context, tx meta.Tx, id int64, scheme string, r signatures.Result, receivedAt time.Time) (signatures.State, bool, error)
 	Defer(ctx context.Context, tx meta.Tx, d store.Deferral) (bool, error)
 	AddParts(ctx context.Context, tx meta.Tx, id int64, parts int) (int64, error)
 	RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error
@@ -569,7 +569,8 @@ func (w *work) transient(ctx context.Context, c store.Check, cause error) error 
 }
 
 // write stores a check's verdict with its evidence, adds the rows of the object's other parts, computes the signature's trust rows at
-// once under the run's epoch, and records signature.invalid when the state became invalid.
+// once under the run's epoch, and records signature.invalid when the state became invalid. A verdict of the scheme the check read is
+// not written over a rename of its object since (Q-SIG-497): the row stays due, and the run checks it again under the new scheme.
 func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, received time.Time, out scheme.Output) error {
 	j := w.j
 	id := c.Signature.ID
@@ -587,7 +588,7 @@ func (w *work) write(ctx context.Context, tx meta.Tx, c store.Check, received ti
 		j.o.Log.WarnContext(ctx, "the evidence of a signature is larger than its bound and is not kept", "signature", id, "size", len(r.Evidence))
 		r.Evidence = nil
 	}
-	before, ok, err := j.o.Store.WriteCheck(ctx, tx, id, r, received)
+	before, ok, err := j.o.Store.WriteCheck(ctx, tx, id, c.Object.Scheme, r, received)
 	if err != nil || !ok {
 		return err
 	}

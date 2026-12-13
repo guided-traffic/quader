@@ -17,33 +17,65 @@ SELECT DISTINCT ON (e.path) e.path::text, e.blob_sha256::bytea, b.size::bigint, 
    AND NOT EXISTS (SELECT 1 FROM items x WHERE x.repo_id = e.repo_id AND x.path = e.path AND x.kind = 'file' AND x.trashed_at IS NULL)
  ORDER BY 1;
 
--- name: SignatureInsertObjects :exec
--- The originals of a batch, once per their own SHA-256: an object that is there stays as it was first seen (R-SIG-003).
+-- name: SignatureInsertObjects :many
+-- The originals of a batch, once per their own SHA-256 (R-SIG-003). An object that is there keeps what it has, but its scheme when the
+-- batch names a more specific one (Q-SIG-497): a known scheme where it holds unknown, notation-cose where it holds notation-jws, as the
+-- commit of a manifest a referrers tag listed names it by its layer where the tag named it by its descriptor; never the other way. A
+-- batch that names an object twice offers the most specific of its schemes, else the first. The upsert waits for a commit that is
+-- inserting the object, so the more specific record wins in either order. It answers the objects it inserted or renamed; one it
+-- inserted has no signature yet.
 INSERT INTO signature_objects (sha256, scheme, media_type, raw, item_blob, locator, size)
-SELECT o.sha256, o.scheme, NULLIF(o.media_type, ''), NULLIF(o.raw, ''::bytea), NULLIF(o.item_blob, ''::bytea), NULLIF(o.locator, ''), o.size
+SELECT DISTINCT ON (o.sha256) o.sha256, o.scheme, NULLIF(o.media_type, ''), NULLIF(o.raw, ''::bytea), NULLIF(o.item_blob, ''::bytea),
+       NULLIF(o.locator, ''), o.size
   FROM (SELECT unnest(sqlc.arg(sha256s)::bytea[]) AS sha256, unnest(sqlc.arg(schemes)::text[]) AS scheme,
                unnest(sqlc.arg(media_types)::text[]) AS media_type, unnest(sqlc.arg(raws)::bytea[]) AS raw,
                unnest(sqlc.arg(item_blobs)::bytea[]) AS item_blob, unnest(sqlc.arg(locators)::text[]) AS locator,
-               unnest(sqlc.arg(sizes)::bigint[]) AS size) AS o
-ON CONFLICT (sha256) DO NOTHING;
+               unnest(sqlc.arg(sizes)::bigint[]) AS size, generate_subscripts(sqlc.arg(sha256s)::bytea[], 1) AS ord) AS o
+ ORDER BY o.sha256, o.scheme = 'unknown', o.scheme = 'notation-jws', o.ord
+ON CONFLICT (sha256) DO UPDATE SET scheme = EXCLUDED.scheme
+ WHERE (signature_objects.scheme = 'unknown' AND EXCLUDED.scheme <> 'unknown')
+    OR (signature_objects.scheme = 'notation-jws' AND EXCLUDED.scheme = 'notation-cose')
+RETURNING sha256;
+
+-- name: SignatureRecheckRenamed :many
+-- The signatures of the objects a batch renamed (SignatureInsertObjects, Q-SIG-497): no verdict of the old scheme stands for the new
+-- one, so each is pending, without the fields a check writes, and due at once at the batch's priority with its attempts anew. It counts
+-- an arrival (Q-SIG-494), so that a check in flight that read the old scheme writes no deferral over it (its verdict SignatureSetResult
+-- refuses). A signature Quader made itself is never renamed. It answers the signatures, whose trust rows go next.
+UPDATE signatures
+   SET state = 'pending', reason = NULL, evidence = NULL, predicate_type = NULL, signer = NULL, key_ids = '{}', claimed_at = NULL,
+       proven_at = NULL, time_proof = NULL, checked_at = NULL, due = true, priority = sqlc.arg(priority)::smallint, attempts = 0,
+       not_before = now(), arrivals = arrivals + 1
+ WHERE object_sha256 = ANY(sqlc.arg(objects)::bytea[]) AND identity_id IS NULL
+RETURNING id;
 
 -- name: SignatureInsertRows :exec
 -- The signatures of a batch, once per object, part, subject, subject name and publisher statement (Q-SIG-457); one that is there keeps
--- its verdict (R-SIG-003). A row that waits behind the bounds of R-SIG-013 (an object larger than signatures.max_object_size) is born
--- malformed and not due (Q-SIG-49). An empty publisher element is none.
+-- its verdict (R-SIG-003), and takes the batch's role when the batch renamed its object (renamed, Q-SIG-497: a DSSE attestation a
+-- referrers tag recorded as an attestation without a signature takes its predicate's role). A batch that names a row twice records the
+-- first; the rows go in in the batch's order, so their ids follow it. A row that waits behind the bounds of R-SIG-013 (an object larger
+-- than signatures.max_object_size) is born malformed and not due (Q-SIG-49). An empty publisher element is none.
 INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, content_sha256, content_locator, signed_digest,
                         digest_alg, state, reason, due, priority, publisher)
-SELECT s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), s.role, NULLIF(s.content_sha256, ''::bytea),
-       NULLIF(s.content_locator, ''), NULLIF(s.signed_digest, ''::bytea), NULLIF(s.digest_alg, ''),
-       CASE WHEN s.too_large THEN 'malformed' ELSE 'pending' END, CASE WHEN s.too_large THEN 'limits_exceeded' END,
-       NOT s.too_large, s.priority, NULLIF(s.publisher, '')::jsonb
-  FROM (SELECT unnest(sqlc.arg(objects)::bytea[]) AS object_sha256, unnest(sqlc.arg(parts)::smallint[]) AS part,
-               unnest(sqlc.arg(subjects)::bytea[]) AS subject_sha256, unnest(sqlc.arg(subject_names)::text[]) AS subject_name,
-               unnest(sqlc.arg(roles)::text[]) AS role, unnest(sqlc.arg(content_sha256s)::bytea[]) AS content_sha256,
-               unnest(sqlc.arg(content_locators)::text[]) AS content_locator, unnest(sqlc.arg(signed_digests)::bytea[]) AS signed_digest,
-               unnest(sqlc.arg(digest_algs)::text[]) AS digest_alg, unnest(sqlc.arg(too_large)::boolean[]) AS too_large,
-               unnest(sqlc.arg(priorities)::smallint[]) AS priority, unnest(sqlc.arg(publishers)::text[]) AS publisher) AS s
-ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NOTHING;
+SELECT d.object_sha256, d.part, d.subject_sha256, d.subject_name, d.role, d.content_sha256, d.content_locator, d.signed_digest,
+       d.digest_alg, CASE WHEN d.too_large THEN 'malformed' ELSE 'pending' END, CASE WHEN d.too_large THEN 'limits_exceeded' END,
+       NOT d.too_large, d.priority, d.publisher
+  FROM (SELECT DISTINCT ON (s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), NULLIF(s.publisher, '')::jsonb)
+               s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, '') AS subject_name, s.role,
+               NULLIF(s.content_sha256, ''::bytea) AS content_sha256, NULLIF(s.content_locator, '') AS content_locator,
+               NULLIF(s.signed_digest, ''::bytea) AS signed_digest, NULLIF(s.digest_alg, '') AS digest_alg, s.too_large, s.priority,
+               NULLIF(s.publisher, '')::jsonb AS publisher, s.ord
+          FROM (SELECT unnest(sqlc.arg(objects)::bytea[]) AS object_sha256, unnest(sqlc.arg(parts)::smallint[]) AS part,
+                       unnest(sqlc.arg(subjects)::bytea[]) AS subject_sha256, unnest(sqlc.arg(subject_names)::text[]) AS subject_name,
+                       unnest(sqlc.arg(roles)::text[]) AS role, unnest(sqlc.arg(content_sha256s)::bytea[]) AS content_sha256,
+                       unnest(sqlc.arg(content_locators)::text[]) AS content_locator,
+                       unnest(sqlc.arg(signed_digests)::bytea[]) AS signed_digest, unnest(sqlc.arg(digest_algs)::text[]) AS digest_alg,
+                       unnest(sqlc.arg(too_large)::boolean[]) AS too_large, unnest(sqlc.arg(priorities)::smallint[]) AS priority,
+                       unnest(sqlc.arg(publishers)::text[]) AS publisher, generate_subscripts(sqlc.arg(objects)::bytea[], 1) AS ord) AS s
+         ORDER BY s.object_sha256, s.part, s.subject_sha256, NULLIF(s.subject_name, ''), NULLIF(s.publisher, '')::jsonb, s.ord) AS d
+ ORDER BY d.ord
+ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO UPDATE SET role = EXCLUDED.role
+ WHERE signatures.object_sha256 = ANY(sqlc.arg(renamed)::bytea[]);
 
 -- name: SignatureIDs :many
 -- The ids of the signatures of a batch, in the order of the arrays (ordinality).
@@ -187,7 +219,8 @@ SELECT a.repo_id, a.signature_id, a.location, COALESCE(a.item_id, 0)::bigint AS 
 
 -- name: SignatureSetResult :execrows
 -- The read and the integrity check of one signature (R-SIG-005, R-SIG-006) with the evidence the trust step judges it by (Q-SIG-109):
--- the row is no longer due.
+-- the row is no longer due. Written only while the object's scheme is the one the check read (scheme): a batch that renamed the object
+-- since left the row due for a check of the new scheme, which a verdict of the old one does not replace (Q-SIG-497).
 UPDATE signatures
    SET state = sqlc.arg(state)::text, evidence = NULLIF(sqlc.arg(evidence)::bytea, ''::bytea), reason = NULLIF(sqlc.arg(reason)::text, ''), role = sqlc.arg(role)::text,
        predicate_type = NULLIF(sqlc.arg(predicate_type)::text, ''), signer = sqlc.narg(signer)::jsonb,
@@ -195,7 +228,8 @@ UPDATE signatures
        digest_alg = NULLIF(sqlc.arg(digest_alg)::text, ''), claimed_at = NULLIF(sqlc.arg(claimed_at)::text, '')::timestamptz,
        proven_at = NULLIF(sqlc.arg(proven_at)::text, '')::timestamptz, time_proof = NULLIF(sqlc.arg(time_proof)::text, ''),
        checked_at = now(), due = false, attempts = 0
- WHERE id = sqlc.arg(id)::bigint;
+ WHERE id = sqlc.arg(id)::bigint
+   AND EXISTS (SELECT 1 FROM signature_objects o WHERE o.sha256 = signatures.object_sha256 AND o.scheme = sqlc.arg(scheme)::text);
 
 -- name: SignatureDefer :execrows
 -- A check that could not run: one attempt spent, due again at not_before; or, the subject not stored yet, pending with the reason
