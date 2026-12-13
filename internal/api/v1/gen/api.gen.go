@@ -15290,7 +15290,9 @@ type CiIssuerCreate struct {
 
 	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47).
 	MaxTtlSeconds *int64 `json:"maxTtlSeconds,omitempty"`
-	Name          string `json:"name"`
+
+	// Name Unique, never changes. `new` and `provisioning` address pages of the CI settings beside an issuer's own and are refused: `422 validation_failed` with `invalid_name` at `/name` (R-CI-001).
+	Name string `json:"name"`
 
 	// PinClaims Omitted: the immutable ID claims of the kind.
 	PinClaims *[]string `json:"pinClaims,omitempty"`
@@ -15376,7 +15378,9 @@ type CiIssuerInput struct {
 
 	// MaxTtlSeconds Between `ci.token.min_ttl` (30 s by default) and `ci.token.max_ttl`; below the floor answers `422 invalid_max_ttl` (R-CI-016, Q-CI-47).
 	MaxTtlSeconds *int64 `json:"maxTtlSeconds,omitempty"`
-	Name          string `json:"name"`
+
+	// Name Unique, never changes. `new` and `provisioning` address pages of the CI settings beside an issuer's own and are refused: `422 validation_failed` with `invalid_name` at `/name` (R-CI-001).
+	Name string `json:"name"`
 
 	// PinClaims Omitted: the immutable ID claims of the kind.
 	PinClaims *[]string `json:"pinClaims,omitempty"`

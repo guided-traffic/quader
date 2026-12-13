@@ -14571,6 +14571,7 @@ export interface components {
          *     the read-only members of `CiIssuer` are accepted and ignored, so a body obtained by `GET` can be sent back.
          */
         CiIssuerInput: {
+            /** @description Unique, never changes. `new` and `provisioning` address pages of the CI settings beside an issuer's own and are refused: `422 validation_failed` with `invalid_name` at `/name` (R-CI-001). */
             name: string;
             /**
              * @description A named kind (R-CI-025, R-CI-033) or `generic` with a recipe (R-CI-026, R-CI-034).
