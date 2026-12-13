@@ -568,6 +568,7 @@ test run alone from the test binary, its processes included:
 | `TestPublishCoverageRecordFromTheNearestRun`, `TestFetchE2EReportsChoosesByCommit` | 4.3, 1.4 | 3.3, 1.1 | the history by one `git fast-import` |
 | `TestEveryIntegrationPackageRunsInExactlyOneShard` | 9.1, 6.3, 7.1 | 2.8, 2.8, 2.6 | the first shard's `make` lists the packages, as the Makefile does; the others take the list on their command line, so `go list -tags integration` runs once, not five times |
 | `TestAFormatsBrowserJourneysRunInItsOwnLeg` | 2.1, 2.1, 2.0 | 0.6, 0.6, 0.5 | the formats' routes as one expression, read once over a journey, not once per format; only the files that call `runFormatJourney` read for their functions |
+| The 31 tests that read only the workflows (`loadWorkflows`), together | 12.0, 11.6, 12.5 | 2.3, 2.5, 2.5 | the workflows parsed once per test binary, not once per caller (about 0.3 CPU s a parse); each caller gets a deep copy it may change, held by `TestEveryCallerOfLoadWorkflowsGetsACopyOfItsOwn` |
 
 The whole package in that mode, as the unit job runs it: 97, 97 and 101 CPU seconds and 54, 44 and 82 s before; 73, 74 and 74 CPU
 seconds and 31, 33 and 41 s after. What the script answers is unchanged: `--classify`, `--screens`, `--lists` and `--owner` over the
@@ -579,10 +580,12 @@ The malware scanner's blob token (`internal/auth/registrytoken/blob.go`) started
 is shared code now (`shared_inside_format`, so the reference leg) and the leg `vuln`'s, which runs the malware scanning's end-to-end
 case.
 
-The two tests at the end of the table came later (the same mode). The whole package then: 74, 72 and 76 CPU seconds before; 61, 65
+The two tests before the last row came later (the same mode). The whole package then: 74, 72 and 76 CPU seconds before; 61, 65
 and 69 after. Each test still fails on what it names, checked by planting it: a route of Helm and one of PyPI in a journey of
 access-long; a journey's file that a Go test runs and that does not exist; a shard of the matrix the Makefile no longer has; a shard
-the Makefile has beyond the matrix; the Makefile listing only one package.
+the Makefile has beyond the matrix; the Makefile listing only one package. With the last row (2026-12-13, load 16 to 43): 67, 60
+and 67 CPU seconds before, 52, 48 and 53 after; a copy that shares a step's `with`, a job's `needs` or a node's children fails the
+copy's test.
 
 ### Architecture test
 

@@ -6,10 +6,12 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -60,22 +62,43 @@ type calledInput struct {
 
 // loadWorkflows reads every workflow a run starts by an event, by file name. A job that calls a reusable workflow of the
 // repository is expanded into the job it calls (expandCall), so every rule below reads the steps a leg runs; the reusable
-// workflow itself is no entry of the map.
+// workflow itself is no entry of the map. The files are parsed once per test binary (parsedWorkflows), and each caller gets a
+// copy of its own, which it may change without changing another test's.
 func loadWorkflows(t *testing.T) map[string]workflow {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(repoRoot, ".github", "workflows", "*.yml"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no workflow files: %v", err)
+	parsed, err := parsedWorkflows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := make(map[string]workflow, len(parsed))
+	for file, w := range parsed {
+		out[file] = w.clone()
+	}
+	return out
+}
+
+// parsedWorkflows is what loadWorkflows answers, parsed once per test binary: a parse costs about 0.3 CPU seconds under the race
+// detector, and some thirty tests read the workflows (docs/developer/build-and-test.md#the-tests-of-the-ci-scripts).
+var parsedWorkflows = sync.OnceValues(parseWorkflows)
+
+func parseWorkflows() (map[string]workflow, error) {
+	dir := filepath.Join(repoRoot, ".github", "workflows")
+	files, err := filepath.Glob(filepath.Join(dir, "*.yml"))
+	if err != nil {
+		return nil, fmt.Errorf("the workflow files: %w", err)
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no workflow files in %s", dir)
 	}
 	read := map[string]workflow{}
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
 		if err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 		var w workflow
 		if err := yaml.Unmarshal(raw, &w); err != nil {
-			t.Fatalf("%s: %v", f, err)
+			return nil, fmt.Errorf("%s: %w", f, err)
 		}
 		read[filepath.Base(f)] = w
 	}
@@ -85,13 +108,63 @@ func loadWorkflows(t *testing.T) map[string]workflow {
 			continue
 		}
 		for name, j := range w.Jobs {
-			if j.Uses != "" {
-				w.Jobs[name] = expandCall(t, file+" "+name, j, read)
+			if j.Uses == "" {
+				continue
 			}
+			leg, err := expandCall(file+" "+name, j, read)
+			if err != nil {
+				return nil, err
+			}
+			w.Jobs[name] = leg
 		}
 		out[file] = w
 	}
-	return out
+	return out, nil
+}
+
+// clone is a copy of the workflow that shares no map, slice or node with it.
+func (w workflow) clone() workflow {
+	w.On, w.Concurrency = cloneNode(w.On), cloneNode(w.Concurrency)
+	if w.Jobs != nil {
+		jobs := make(map[string]job, len(w.Jobs))
+		for name, j := range w.Jobs {
+			jobs[name] = j.clone()
+		}
+		w.Jobs = jobs
+	}
+	return w
+}
+
+func (j job) clone() job {
+	j.With, j.Outputs, j.Env, j.Permissions = maps.Clone(j.With), maps.Clone(j.Outputs), maps.Clone(j.Env), maps.Clone(j.Permissions)
+	j.Needs, j.Strategy = cloneNode(j.Needs), cloneNode(j.Strategy)
+	j.TimeoutMinutes, j.Concurrency = cloneNode(j.TimeoutMinutes), cloneNode(j.Concurrency)
+	if j.Steps != nil {
+		steps := make([]step, len(j.Steps))
+		for i, s := range j.Steps {
+			s.With, s.Env, s.TimeoutMinutes = maps.Clone(s.With), maps.Clone(s.Env), cloneNode(s.TimeoutMinutes)
+			steps[i] = s
+		}
+		j.Steps = steps
+	}
+	return j
+}
+
+// cloneNode is a copy of the node and of every node below it, an alias's target included.
+func cloneNode(n yaml.Node) yaml.Node {
+	if n.Alias != nil {
+		a := cloneNode(*n.Alias)
+		n.Alias = &a
+	}
+	if n.Content != nil {
+		content := make([]*yaml.Node, len(n.Content))
+		for i, c := range n.Content {
+			copied := cloneNode(*c)
+			content[i] = &copied
+		}
+		n.Content = content
+	}
+	return n
 }
 
 // onlyCalled: the workflow has no trigger but workflow_call.
@@ -103,17 +176,16 @@ func onlyCalled(w workflow) bool {
 }
 
 // calledInputs are the inputs a reusable workflow declares.
-func calledInputs(t *testing.T, where string, w workflow) map[string]calledInput {
-	t.Helper()
+func calledInputs(where string, w workflow) (map[string]calledInput, error) {
 	var on struct {
 		Call struct {
 			Inputs map[string]calledInput `yaml:"inputs"`
 		} `yaml:"workflow_call"`
 	}
 	if err := w.On.Decode(&on); err != nil {
-		t.Fatalf("%s: %v", where, err)
+		return nil, fmt.Errorf("%s: %w", where, err)
 	}
-	return on.Call.Inputs
+	return on.Call.Inputs, nil
 }
 
 var (
@@ -126,23 +198,25 @@ var (
 // under the caller's name, condition, needs, matrix, permissions and concurrency, as GitHub runs it. ${{ inputs.x }} takes the
 // value as it is written in the caller (an expression of the caller's matrix stays one); inputs.x inside an expression or a
 // condition takes it as a literal of the input's type, or the caller's expression in parentheses.
-func expandCall(t *testing.T, where string, caller job, read map[string]workflow) job {
-	t.Helper()
+func expandCall(where string, caller job, read map[string]workflow) (job, error) {
 	file, ok := strings.CutPrefix(caller.Uses, "./.github/workflows/")
 	called, found := read[file]
 	if !ok || !found {
-		t.Fatalf("%s calls %s, which is no workflow of this repository", where, caller.Uses)
+		return job{}, fmt.Errorf("%s calls %s, which is no workflow of this repository", where, caller.Uses)
 	}
 	if len(called.Jobs) != 1 {
-		t.Fatalf("%s calls %s, which has %d jobs; the expansion reads one", where, caller.Uses, len(called.Jobs))
+		return job{}, fmt.Errorf("%s calls %s, which has %d jobs; the expansion reads one", where, caller.Uses, len(called.Jobs))
 	}
-	inputs := calledInputs(t, caller.Uses, called)
+	inputs, err := calledInputs(caller.Uses, called)
+	if err != nil {
+		return job{}, err
+	}
 	raw, literal := map[string]string{}, map[string]string{}
 	for name, in := range inputs {
 		v, given := caller.With[name]
 		if !given {
 			if in.Required {
-				t.Fatalf("%s does not give %s the required input %s", where, caller.Uses, name)
+				return job{}, fmt.Errorf("%s does not give %s the required input %s", where, caller.Uses, name)
 			}
 			v = in.Default
 		}
@@ -158,7 +232,7 @@ func expandCall(t *testing.T, where string, caller job, read map[string]workflow
 	}
 	for name := range caller.With {
 		if _, ok := inputs[name]; !ok {
-			t.Fatalf("%s gives %s the input %s, which it does not declare", where, caller.Uses, name)
+			return job{}, fmt.Errorf("%s gives %s the input %s, which it does not declare", where, caller.Uses, name)
 		}
 	}
 	sub := func(s string) string {
@@ -200,7 +274,7 @@ func expandCall(t *testing.T, where string, caller job, read map[string]workflow
 		s.TimeoutMinutes = subNode(s.TimeoutMinutes)
 		out.Steps[i] = s
 	}
-	return out
+	return out, nil
 }
 
 // minutes is a timeout-minutes value; ok is false when it is absent or an expression.
@@ -259,6 +333,55 @@ func scriptWorstCase(t *testing.T) int {
 	}
 	k := value("kill_after")
 	return 2*(value("update_seconds")+k) + 2*(value("download_seconds")+k) + value("unpack_seconds") + k
+}
+
+// The workflows are parsed once per test binary, and each caller of loadWorkflows gets a copy of its own: a test that changes every
+// value of its copy (every string, number and flag, in every map, slice and node) leaves the next caller's copy as a parse of the
+// files gives it.
+func TestEveryCallerOfLoadWorkflowsGetsACopyOfItsOwn(t *testing.T) {
+	changeEverything(reflect.ValueOf(loadWorkflows(t)))
+	fresh, err := parseWorkflows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(loadWorkflows(t), fresh) {
+		t.Fatal("a change of one caller's workflows reached the next caller's: loadWorkflows shares a map, a slice or a node")
+	}
+}
+
+// changeEverything changes every value v reaches that a test could change: a string, a number, a flag, an entry of a map.
+func changeEverything(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.String:
+		v.SetString(v.String() + " changed")
+	case reflect.Int, reflect.Int64:
+		v.SetInt(v.Int() + 1)
+	case reflect.Uint32:
+		v.SetUint(v.Uint() + 1)
+	case reflect.Bool:
+		v.SetBool(!v.Bool())
+	case reflect.Pointer:
+		if !v.IsNil() {
+			changeEverything(v.Elem())
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if v.Field(i).CanSet() {
+				changeEverything(v.Field(i))
+			}
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			changeEverything(v.Index(i))
+		}
+	case reflect.Map:
+		for _, k := range v.MapKeys() {
+			e := reflect.New(v.Type().Elem()).Elem()
+			e.Set(v.MapIndex(k))
+			changeEverything(e)
+			v.SetMapIndex(k, e)
+		}
+	}
 }
 
 // No file under .github calls apt-get, apt or aptitude itself: only apt-install.sh does, so the next call site cannot bring
