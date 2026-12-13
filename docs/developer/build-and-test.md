@@ -511,7 +511,7 @@ animation was still running, all of it once more. `watchCalls` of [requests.ts](
 the idle callbacks and the calls in the page. It waits as `settle` does when a call began or is open, when a file of the page (a module
 a view loads) is open or began or ended, when the first paint shows or the document loads, when the document changed for 3 s, or on
 a page that does not watch its calls. A load waits as [the next section](#a-screens-loads) says. Each rule is a case of
-`requests.spec.ts` in the three engines (one second each, no stack):
+`requests.spec.ts` in the three engines (one second each, no stack; 3.5 s each where the act's call takes 2.5 s):
 
 | Case | Waits |
 |---|---|
@@ -523,6 +523,15 @@ a page that does not watch its calls. A load waits as [the next section](#a-scre
 | A read in the sixth idle moment | as `settle` |
 | A dialog that loads when its animation of 300 ms has ended | as `settle` |
 | A module that arrives after 300 ms and then begins a call | as `settle` |
+
+The calls of the last five take 2.5 s (`/api/late`), as the call a resize finds open does. With calls of 200 ms, WebKit on a loaded
+runner failed the first and the third (Test and Release 49145918810 and 49148441397, `frames` instead of `calls`). The act's call had
+not begun late: it had begun before the first look, and it was answered with its answer shown before the look ended, which by the rule
+above waits for the frames. Reproduced locally with WebKit at background priority (`taskpolicy -b`) beside spinning processes, its
+first look 1.0 to 1.8 s: 12 of 32 runs of the eight cases failed beside four of them and 16 beside eight (each of the five cases),
+none of 32 with calls of 2.5 s beside six. The fixtures in the three engines
+take about 17 s longer for it (40 s, 57 s after, `requests.spec.ts` alone). A `settleAct` that takes an open call for still frames
+fails the call still open and the dialog in Chromium and WebKit, and the idle read in WebKit.
 
 Three alternating runs of `renders.sh --grep` (instance 7, three workers, load 26 to 64): the slowest screens of the tables above and of
 the parts of Test and Release 49045599019. Seconds of the act waits and of the screen as one test:

@@ -11,7 +11,8 @@ import { resizeAndSettle, settle, settleAct, settleLoad } from './settle';
  * The calls `settle` of the render run waits for (requests.ts), and what a screen's load (`settleLoad`), a resize (`resizeAndSettle`)
  * and a walk's act (`settleAct`) wait for, on pages of a server of this file: no stack, no seed, a second. The server never answers a call of `/api/hold`, as a
  * server still at work on a call does when its document goes, answers `/api/fast` at once, `/api/slow` after 200 ms and `/api/late` after
- * 2.5 s, longer than a resize's still frames may take (at most 2 s), so that a call stays open through the check under load. Each case
+ * 2.5 s, longer than a resize's still frames may take (at most 2 s) and an act's first look took on a starved machine (1.8 s), so that
+ * a call stays open through the check under load. Each case
  * follows the requests and navigations of a page of its own (`context.newPage()`), not the worker's page of the checks
  * (fixture-page.ts).
  */
@@ -72,7 +73,10 @@ const fitting = `<!doctype html><title>fitting</title><body><script>
 
 /**
  * The pages of a walk's acts: a click on `#act` (a fill of `#q` on the search) does what the page's name says, and the answer of a
- * call lands in `#out`.
+ * call lands in `#out`. A call the case waits for takes 2.5 s (`/api/late`): when a loaded machine's frames delay the act's first look
+ * past the moment the call begins, it is still open then. A call of 200 ms was answered before the look and the act waited for the
+ * frames, with the answer shown, not as `settle` does (the cases of the call still open, the search, the idle read, the dialog and the
+ * module in WebKit, 2026-12-13).
  */
 const acts: Record<string, string> = {
   // Changes the document in eight frames in a row and begins no call.
@@ -80,23 +84,23 @@ const acts: Record<string, string> = {
     p.textContent = String(++n.v); document.body.append(p); if (n.v < 8) requestAnimationFrame(step); }; requestAnimationFrame(step); };`,
   // Begins a call answered at once.
   answered: `act.onclick = () => fetch('/api/fast').then((r) => r.text()).then((t) => (out.textContent = t));`,
-  // Begins a call answered after 200 ms: it is open when the act's wait begins.
-  open: `act.onclick = () => fetch('/api/slow').then((r) => r.text()).then((t) => (out.textContent = t));`,
+  // Begins a call: it is open when the act's wait begins.
+  open: `act.onclick = () => fetch('/api/late').then((r) => r.text()).then((t) => (out.textContent = t));`,
   // A search that asks 300 ms after the last key, as the app's searches do.
-  search: `let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => fetch('/api/slow').then((r) => r.text())
+  search: `let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => fetch('/api/late').then((r) => r.text())
     .then((x) => (out.textContent = x)), 300); };`,
   // Reads in the sixth idle moment from now, frames after the act (a deferred view's prefetch waits for one); a browser without idle
   // callbacks runs it after timers.
   idle: `const later = window.requestIdleCallback ?? setTimeout; const read = (n) => later(() => n > 0 ? read(n - 1)
-    : fetch('/api/slow').then((r) => r.text()).then((x) => (out.textContent = x))); act.onclick = () => read(5);`,
+    : fetch('/api/late').then((r) => r.text()).then((x) => (out.textContent = x))); act.onclick = () => read(5);`,
   // Shows its answer and starts a poll whose first read is 5 s away.
   poll: `act.onclick = () => { out.textContent = 'shown'; setInterval(() => fetch('/api/fast'), 5000); };`,
   // Opens a dialog that loads once its animation of 300 ms has ended.
   dialog: `act.onclick = () => { const d = document.createElement('div'); d.className = 'dialog'; d.textContent = 'dialog';
-    d.addEventListener('animationend', () => fetch('/api/slow').then((r) => r.text()).then((x) => (out.textContent = x)));
+    d.addEventListener('animationend', () => fetch('/api/late').then((r) => r.text()).then((x) => (out.textContent = x)));
     document.body.append(d); };`,
   // Loads a module that arrives after 300 ms and begins its call once it has arrived, as a view the router loads lazily does.
-  module: `act.onclick = () => import('/module.js?' + Date.now());`,
+  module: `act.onclick = () => import('/module.js?call=late&t=' + Date.now());`,
 };
 
 const actPage = (script: string): string => `<!doctype html><title>act</title>
@@ -143,7 +147,9 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   const load = path.startsWith('/load/') ? loads[path.slice(6)] : undefined;
   if (load) return html(loadPage(load));
   if (path === '/module.js') {
-    const module = `fetch('/api/fast').then((r) => r.text()).then((t) => (document.querySelector('#out').textContent = t));`;
+    // The call of the act's module is `/api/late`, a load's is `/api/fast`.
+    const call = new URL(req.url ?? '/', base).searchParams.get('call') === 'late' ? '/api/late' : '/api/fast';
+    const module = `fetch('${call}').then((r) => r.text()).then((t) => (document.querySelector('#out').textContent = t));`;
     return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/javascript' }).end(module), 300);
   }
   res.writeHead(404).end();
