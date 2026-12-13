@@ -44,7 +44,7 @@ func (f *Format) handleDocument(ctx context.Context, rq *formats.Request, w http
 	p := rq.Params.Get(paramPath)
 	lp, err := layout.Parse(p)
 	if err != nil || lp.Kind == layout.KindFile {
-		return notFound(p)
+		return notFound()
 	}
 	switch rq.RepoRef().Class {
 	case formats.Remote:
@@ -115,18 +115,22 @@ func renderDocument(ctx context.Context, rq *formats.Request, st Store, d layout
 	body, err := metadata.Render(doc)
 	switch {
 	case errors.Is(err, metadata.ErrEmpty):
-		return nil, notFound(d.Folder + "/" + layout.MetadataName)
+		return nil, notFound()
 	case err != nil:
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "maven: the rows render no document", errs.WithCause(err))
 	}
 	return body, nil
 }
 
-// readableFiles are the live files of an artifact (of one version when v is not empty) the caller may read.
+// readableFiles are the live files of an artifact (of one version when v is not empty) the request may see and the caller may read: the
+// view of its documents (formats.DocumentView: an endpoint's exposure, R-MVN-024) and the read of each file.
 func readableFiles(ctx context.Context, rq *formats.Request, st Store, g, a, v string) ([]rows.File, error) {
 	files, err := st.LiveFiles(ctx, nil, rq.RepoRef().ID, g, a, v)
 	if err != nil || len(files) == 0 {
 		return nil, err
+	}
+	if files = visible(rq, files); len(files) == 0 {
+		return nil, nil
 	}
 	paths := make([]string, len(files))
 	for i, r := range files {
@@ -143,6 +147,18 @@ func readableFiles(ctx context.Context, rq *formats.Request, st Store, g, a, v s
 		}
 	}
 	return out, nil
+}
+
+// visible keeps the files whose version the request's view lets through, all of them where nothing narrows the request.
+func visible(rq *formats.Request, files []rows.File) []rows.File {
+	view := formats.DocumentView(rq)
+	if view == nil {
+		return files
+	}
+	return slices.DeleteFunc(files, func(r rows.File) bool {
+		pkg := r.GroupID + ":" + r.ArtifactID
+		return !view.Package(pkg) || !view.Version(pkg, r.Version)
+	})
 }
 
 // buildFiles are a snapshot version's files as its document reads them: each with its build's stamp and when it was stored.
@@ -167,14 +183,17 @@ func versionsOf(files []rows.File) []metadata.Version {
 	return out
 }
 
-// plugins are a group's plugin prefixes (R-MVN-010, Q-MVN-12): per artifact whose main JAR the caller may read, the newest version that
-// has one, and its goal prefix as the upload read it from the JAR's descriptor, with the POM's name (else the descriptor's). An artifact
-// whose newest version names no prefix is no plugin, so a prefix is always the newest version's (H-3423).
+// plugins are a group's plugin prefixes (R-MVN-010, Q-MVN-12): per artifact whose main JAR the request may see and the caller may read,
+// the newest version that has one, and its goal prefix as the upload read it from the JAR's descriptor, with the POM's name (else the
+// descriptor's). An artifact whose newest version names no prefix is no plugin, so a prefix is always the newest version's (H-3423).
 func plugins(ctx context.Context, rq *formats.Request, st Store, group string) ([]metadata.Plugin, error) {
 	repo := rq.RepoRef()
 	jars, err := st.GroupJARs(ctx, repo.ID, group)
 	if err != nil || len(jars) == 0 {
 		return nil, err
+	}
+	if jars = visible(rq, jars); len(jars) == 0 {
+		return nil, nil
 	}
 	paths := make([]string, len(jars))
 	for i, r := range jars {
@@ -246,14 +265,14 @@ func (f *Format) snapshotName(ctx context.Context, rq *formats.Request, w http.R
 	}
 	newest, ok := metadata.Newest(buildFiles(files), file.Classifier, ext)
 	if !ok {
-		return notFound(p)
+		return notFound()
 	}
 	i := slices.IndexFunc(files, func(r rows.File) bool {
 		return r.Classifier == file.Classifier && r.Extension == ext && r.BuildNumber == newest.Build.Number && r.BuildTime.Equal(newest.Build.Time) &&
 			r.StoredAt.Equal(newest.Updated)
 	})
 	if i < 0 {
-		return notFound(p)
+		return notFound()
 	}
 	// The build's file is what is answered, so its own path is authorized too: a grant's path pattern decides the
 	// file, not only the name it was asked by (R-AUTHZ-005).
@@ -266,7 +285,7 @@ func (f *Format) snapshotName(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	if !found || it.Folder {
-		return notFound(p)
+		return notFound()
 	}
 	if lp.Checksum != "" {
 		writeDigest(rq, w, sidecar.Algorithm(lp.Checksum), it.Digests)

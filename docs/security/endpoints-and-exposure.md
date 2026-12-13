@@ -202,6 +202,7 @@ Dormant for every format today:
 |---|---|
 | npm | local, remote and virtual handlers filter (`exposeRows`, `exposedDocument`; the R-EP-012 fixture of a virtual repository with a remote member) |
 | NuGet | documents and search filter by the endpoint's view ([documents.go](../../internal/formats/nuget/documents.go), [search_virtual.go](../../internal/formats/nuget/search_virtual.go), [R-NUGET-034](../spec/formats/nuget.md#r-nuget-034--nuget-documents-on-an-endpoint-with-exposure-rules)) |
+| Maven | local, remote and virtual documents filter by the request's view (`visible`, `readableVersions`, `remotePlugins`; [R-MVN-024](../spec/formats/maven.md#r-mvn-024--exposure)) |
 | generic, ClamAV | no documents |
 | OCI, Debian, Ansible | no exposure adapter: their repositories are hidden, and a rule that names one is refused (`format_not_exposable`) |
 

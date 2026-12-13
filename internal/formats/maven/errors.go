@@ -92,7 +92,7 @@ func refusal(err error) error {
 	return err
 }
 
-// notFound is the 404 of a path the repository holds no file at.
-func notFound(p string) error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no file at "+p+".")
-}
+// notFound is the 404 of a path the repository holds nothing at, in the decision point's sentence (authz.NotFound): a file or a document
+// the caller may not read, or an endpoint's exposure rules hide, answers the same bytes as a missing one (R-AUTHZ-016, R-EP-013,
+// R-MVN-024).
+func notFound() error { return errs.E(errs.NotFound, errs.CodeNotFound, errs.DetailNotFound) }

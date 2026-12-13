@@ -35,13 +35,13 @@ const (
 )
 
 // env is one installation with a private local Maven repository and two people: alice may read, deploy and delete, carol may
-// only read.
+// only read; ops is the administrator who writes the exposure rules of the endpoint customers (customersEndpoint).
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	tokA, tokC string
+	tokA, tokC, tokAdmin string
 }
 
 func newEnv(t *testing.T) *env {
@@ -53,7 +53,10 @@ func newEnv(t *testing.T) *env {
 	st.Policy("maven-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
 	st.Policy("maven-readers", []string{"read"}, []string{repo}, carol)
 	e.tokA, e.tokC = st.Token(alice, scope.Default()), st.Token(carol, scope.Default())
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	admin := st.User("ops")
+	st.Bind("admin", admin)
+	e.tokAdmin = st.Token(admin, scope.Scope{Inherit: true, Admin: true})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: customersEndpoint})
 	return e
 }
 

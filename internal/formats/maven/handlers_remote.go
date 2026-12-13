@@ -33,7 +33,7 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 		return err
 	}
 	if !settingsOf(rq.Repo.Config).takes(lp.File.Version) {
-		return notFound(p)
+		return notFound()
 	}
 	if lp.Checksum != "" {
 		return remoteChecksum(ctx, rq, w, file, sidecar.Algorithm(lp.Checksum))
@@ -66,7 +66,7 @@ func remoteChecksum(ctx context.Context, rq *formats.Request, w http.ResponseWri
 		return err
 	}
 	if sum == nil {
-		return notFound(file + alg.Suffix())
+		return notFound()
 	}
 	sd := sidecar.Digests{}.With(alg, sum)
 	writeDigest(rq, w, alg, formats.Digests{SHA256: sd.SHA256, SHA512: sd.SHA512, SHA1: sd.SHA1, MD5: sd.MD5})
@@ -109,7 +109,7 @@ func (f *Format) handleRemoteDocument(ctx context.Context, rq *formats.Request, 
 	switch {
 	case up != nil && up.Snapshot != nil:
 		if !settingsOf(rq.Repo.Config).takes(d.Snapshot.Version) {
-			return notFound(docPath)
+			return notFound()
 		}
 		body = raw
 	default:
@@ -151,7 +151,7 @@ func renderRemote(ctx context.Context, rq *formats.Request, d layout.Document, u
 	body, err := metadata.Render(doc)
 	switch {
 	case errors.Is(err, metadata.ErrEmpty):
-		return nil, notFound(d.Folder + "/" + layout.MetadataName)
+		return nil, notFound()
 	case err != nil:
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "maven: the upstream's document renders no document", errs.WithCause(err))
 	}
@@ -235,7 +235,7 @@ func (f *Format) remoteSnapshotName(ctx context.Context, rq *formats.Request, w 
 		return err
 	}
 	if !settingsOf(rq.Repo.Config).takes(file.Version) {
-		return notFound(p)
+		return notFound()
 	}
 	docPath := path.Join(file.Folder(), layout.MetadataName)
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: docPath}, "")
@@ -243,7 +243,7 @@ func (f *Format) remoteSnapshotName(ctx context.Context, rq *formats.Request, w 
 		return err
 	}
 	if doc.Status.Negative {
-		return notFound(p)
+		return notFound()
 	}
 	raw, err := doc.Bytes(ctx)
 	if err != nil {
@@ -259,7 +259,7 @@ func (f *Format) remoteSnapshotName(ctx context.Context, rq *formats.Request, w 
 	}
 	b, ok := up.SnapshotBuild(file.Classifier, ext)
 	if !ok {
-		return notFound(p)
+		return notFound()
 	}
 	built := file
 	built.Build = b

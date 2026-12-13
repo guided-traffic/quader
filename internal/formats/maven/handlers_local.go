@@ -20,7 +20,7 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	p := rq.Params.Get(paramPath)
 	lp, err := layout.Parse(p)
 	if err != nil || lp.Kind != layout.KindFile {
-		return notFound(p)
+		return notFound()
 	}
 	switch rq.RepoRef().Class {
 	case formats.Remote:
@@ -42,7 +42,7 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 		return err
 	}
 	if !found || it.Folder {
-		return notFound(p)
+		return notFound()
 	}
 	if alg != "" {
 		writeDigest(rq, w, alg, it.Digests)

@@ -3,7 +3,7 @@
 Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1), the product Java of the end-of-life data
 (MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
 the class remote with its presets and mirror (MVN-4, MVN-5), the class virtual (MVN-6), the view's facts and the adapters of the
-scanning, the runtime, the dependencies and the cleanup (MVN-7). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+scanning, the runtime, the dependencies and the cleanup (MVN-7), the exposure on an endpoint (MVN-8). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -724,7 +724,10 @@ data port.
 ### R-MVN-024 · Exposure
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Not built** (MVN-8).
+Status: **Built** (MVN-8): the adapter of [exposure.go](../../../internal/formats/maven/exposure.go), the documents' filter (`visible` of
+[documents.go](../../../internal/formats/maven/documents.go); `readableVersions` and `remotePlugins` of the remote and the virtual), a
+missing path's `404` in the decision point's sentence (`notFound` of [errors.go](../../../internal/formats/maven/errors.go)); unit
+`TestR_MVN_024_*`, kit check 29, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its subtest `R-MVN-024`).
 
 Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
 
@@ -732,12 +735,21 @@ Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
 |---|---|
 | `packages` | globs over `groupId:artifactId` (`org.acme:*`, `org.acme.*:*`) |
 | `paths` | the Maven 2 paths of R-MVN-003; a pattern inside a package's folder is refused at the save (Q-AUTHZ-255) |
-| `versions` | globs over the version, and `range` in Maven's syntax (`[2.0,4.0)`), validated by the leaf of R-MVN-004 |
+| `versions` | globs over the version, and `range`: one or more of Maven's ranges joined by commas (`[2.0,4.0)`, `[1.0],[3.0,)`), each bound a version of R-MVN-004, at most 256 bytes, held by Maven's order ([Q-MVN-41](#q-mvn-41--a-rules-range-is-mavens-ranges-a-plain-version-is-none)) |
 | `prereleases` | `true` exposes R-MVN-004's pre-releases, snapshot versions included |
 | `distTags` | none: Maven has no tags |
 
-- An artifact's document lists only the versions a rule admits; a snapshot version's document and a group's document answer `404` when
-  no rule admits the version or the package; a document's checksum files follow its filtered bytes.
+| Read on an endpoint with rules | Decided on | What the rules hide |
+|---|---|---|
+| A file, its `.asc` and checksum files, a base-version name | the package, the version and the path | `404`, the bytes of a missing path |
+| An artifact's document | the package; then each version | the version is left out; nothing left is `404` |
+| A snapshot version's document | the package and the version | `404` |
+| A group's document `<g>/maven-metadata.xml` | the folder's artifact, as for grants ([Q-MVN-42](#q-mvn-42--on-an-endpoint-a-groups-document-is-decided-as-its-folders-artifact)); then each plugin by its main JAR's version | the plugin is left out (H-3470) |
+
+- A document's checksum files and its `ETag` are of its filtered bytes, so they change with what it lists. The same filter serves a
+  remote's rendered document and a virtual's merge.
+- Every missing path answers the one `404` of the decision point (`not_found: The resource does not exist.`), so a hidden file and a
+  missing one answer the same bytes (R-EP-013).
 
 ### R-MVN-025 · Cleanup, quotas and promotion
 Priority: **P1** · Covers: PKG-MAVEN-011
@@ -795,7 +807,7 @@ list of formats that opt in and R-SIG-002's row marked built (MVN-3);
 R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require` (made by MVN-4); R-REPO-062's presets with a
 preset's own probe, R-REPO-065's row and R-REPO-066's preset repositories (made by MVN-5); R-STOR-038's row, R-VULN-056's format list,
 R-API-086's and R-API-087's rows and the lists of R-VULN-003, R-VULN-010, R-VULN-025 and R-VULN-039 (made by MVN-7); R-EP-018's row
-(MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
+(made by MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
 [storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
 needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
 
@@ -1355,6 +1367,40 @@ own `rev_seq`, not the group's.
 
 **Choice:** (a). Debian's indexes and Go's lists plan their members the same way. **Applied in the spec:** R-MVN-016.
 
+### Q-MVN-41 · A rule's range is Maven's ranges; a plain version is none
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-8 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-EP-012 asks one range in the format's native syntax. Maven writes a dependency's range as one range or a union of several
+(`[1.0,2.0),[3.0,)`); a plain version (`1.2`) is no range to Maven but the one version a dependency names (Q-MVN-35). NuGet reads a plain
+version as a minimum.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One or more ranges joined by commas, each bound a version; a plain version refused (chosen) | What a Maven user writes in a POM; one reader (`version.ParseConstraint`) and one holder (`RangeHolds`) with the dependencies' | A minimum is written `[1.2,)` |
+| (b) One range only | Matches R-EP-012's word | A union needs two rules |
+| (c) A plain version as a minimum, as NuGet | Short | Means another thing in a POM |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-024.
+
+### Q-MVN-42 · On an endpoint, a group's document is decided as its folder's artifact
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-8 — selected from the options below; it stands until the
+owner objects.
+
+Context: every folder `<g>/<a>` is both the artifact `g:a` and the group `g.a` (R-MVN-010), and `Classify` names the artifact, so a read
+of `org/acme/maven-metadata.xml` is decided as the package `org:acme`, for grants (Q-AUTHZ-250) and for the exposure ceiling alike. A
+rule that names packages (`org.acme:*`) does not admit `org:acme`; a rule by paths (`org/acme/**`) or without package includes does.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As `Classify` names it; the plugins then filtered one by one (chosen) | One coordinate for grants, scopes and rules; nothing changes outside the format | A rule by package names hides the group's document (H-3470) |
+| (b) The group's document decided at the repository level | Every rule with the repository admits it | A grant's path patterns would no longer decide it, against Q-AUTHZ-250 and kit check 13 |
+| (c) A group's document always `404` on an endpoint with rules | Nothing to decide | Plugin prefixes never resolve there |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-024.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1505,3 +1551,11 @@ Component: the virtual's group document ([Q-MVN-37](#q-mvn-37--a-virtuals-group-
 a remote member's upstream fails and nothing of its document is kept. Live since MVN-6: the plugins of the other members are answered
 `200` without `Cache-Status: quader; detail=partial`, so a client or a cache in front of it takes the list as whole; the next read asks
 again. What makes it real: a plugin prefix only that remote's upstream names, resolved while the upstream is down.
+
+### H-3470 · A rule by package names hides a group's document
+
+Component: the exposure of the documents (R-MVN-024, [Q-MVN-42](#q-mvn-42--on-an-endpoint-a-groups-document-is-decided-as-its-folders-artifact)).
+Subject: `mvn <prefix>:<goal>` through an endpoint whose rule names packages (`org.acme:*`) and no paths. Live since MVN-8: the group's
+document `org/acme/maven-metadata.xml` is decided as the package `org:acme`, which the rule does not name, so it answers `404` and Maven
+finds no prefix; a plugin named by its coordinates resolves. What makes it real: a plugin of the exposed group run by its prefix; a rule
+by paths (`org/acme/**`) serves the group's document with its admitted plugins.

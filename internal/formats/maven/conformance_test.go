@@ -98,6 +98,15 @@ func conformance(t testing.TB) formattest.Fixture {
 			},
 		},
 		Merge: mergeFixture(),
+		// A rule's range is Maven's syntax by Maven's order, a union of ranges included; a plain version is no range (R-MVN-024).
+		Exposure: &formattest.ExposureFixture{
+			Ranges: []formattest.ExposureRange{
+				{Range: "[2.0,4.0)", In: []string{"2.0", "3.9.9", "4.0-rc1", "4.0-SNAPSHOT"}, Out: []string{"4.0", "1.9", "2.0-rc1"}},
+				{Range: "(,1.0]", In: []string{"0.9", "1.0", "1.0-beta-2"}, Out: []string{"1.0.1", "1.0-sp1"}},
+				{Range: "[1.0],[3.0,)", In: []string{"1.0", "1.0.0", "3.0", "10.0"}, Out: []string{"2.0", "1.0.1"}},
+			},
+			Refused: []string{"", "1.0", "[1.0", "[2.0,1.0]", ">=1.0", "[1.0,2.0)x", "[1.0 2.0]", "[1.0,2.0)" + strings.Repeat(",[3.0]", 50)},
+		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
 			Prereleases: []string{"1.0-beta-2", "1.0-rc1", "4.3-SNAPSHOT"},

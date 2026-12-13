@@ -14767,10 +14767,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-36 questions on [spec/formats/maven.md](spec/formats/maven.md).
+38 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 36 questions</summary>
+<summary>Q-MVN: 38 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14810,6 +14810,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-34](spec/formats/maven.md#q-mvn-34--a-versions-download-is-its-pom-its-packagings-main-file-and-gradles-module) | A version's download is its POM, its packaging's main file and Gradle's module | Decided by the development agent on 2026-12-13 while building MVN-5 | (a) The POM, then the main file its packaging names and the `.module` where the POM carries Gradle's marker | — |
 | [Q-MVN-35](spec/formats/maven.md#q-mvn-35--a-dependencys-plain-version-holds-that-version-alone) | A dependency's plain version holds that version alone | Decided by the development agent on 2026-12-13 while building MVN-7 | (a) The version folder of the same text alone; ranges by Maven's order | — |
 | [Q-MVN-37](spec/formats/maven.md#q-mvn-37--a-virtuals-group-document-is-assembled-from-its-members-at-each-read) | A virtual's group document is assembled from its members at each read | Decided by the development agent on 2026-12-13 while building MVN-6 | (a) The members of the plan in their order, at each read: a local's plugins from its rows, a remote's from its upstream's document as the remote keeps it; per prefix the first member's | — |
+| [Q-MVN-41](spec/formats/maven.md#q-mvn-41--a-rules-range-is-mavens-ranges-a-plain-version-is-none) | A rule's range is Maven's ranges; a plain version is none | Decided by the development agent on 2026-12-13 while building MVN-8 | (a) One or more ranges joined by commas, each bound a version; a plain version refused | — |
+| [Q-MVN-42](spec/formats/maven.md#q-mvn-42--on-an-endpoint-a-groups-document-is-decided-as-its-folders-artifact) | On an endpoint, a group's document is decided as its folder's artifact | Decided by the development agent on 2026-12-13 while building MVN-8 | (a) As `Classify` names it; the plugins then filtered one by one | — |
 
 </details>
 

@@ -112,8 +112,8 @@ permission.
 - **Read-only:** every write answers `403 endpoint_read_only`.
 - **Rules add up:** a rule names one repository; content is exposed when any enabled rule admits it. An exclude beats an include; a rule
   without patterns exposes the whole repository. At most 1,000 rules per endpoint.
-- **Formats:** generic repositories by paths; npm by names, versions, a range, pre-releases and dist-tags; NuGet by IDs, versions, a range
-  and pre-releases. OCI and Debian repositories take no rule and serve nothing on such an endpoint.
+- **Formats:** generic repositories by paths; npm by names, versions, a range, pre-releases and dist-tags; NuGet, Go, OCI and Maven by
+  names, versions, a range and pre-releases. Other formats take no rule and serve nothing there.
 
 A change reaches every replica within about 2 seconds, also without Valkey; a replica that cannot confirm its rules are current answers
 `503 authz_stale`. Rules belong to the endpoint's name: a new endpoint under a removed one's name inherits its rules at once.
@@ -139,7 +139,7 @@ endpoint. A name no longer configured but holding rules is marked **Not configur
 Patterns: `*` any characters but `/`, `**` any including `/`, `?` one character. A path pattern names a package or a folder, never a
 version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. A repository whose packages have no
 path (the ClamAV definitions) takes no path pattern: the editor offers none, and a rule exposes the repository whole. Versions are compared in their canonical
-form; a range takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet).
+form; a range takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet and Maven).
 
 ## npm through a customer endpoint
 

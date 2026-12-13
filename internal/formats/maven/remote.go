@@ -155,7 +155,7 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 		return formats.Digests{}, nil
 	}
 	if !settingsOf(rq.Repo.Config).takes(lp.File.Version) {
-		return formats.Digests{}, notFound(p.Path)
+		return formats.Digests{}, notFound()
 	}
 	if rq.CacheView {
 		return formats.Digests{}, nil

@@ -85,14 +85,14 @@ func (f *Format) virtualChecksum(ctx context.Context, rq *formats.Request, w htt
 	}
 	walk, err := walkMembers(ctx, rq, ms, func(m vmember) error {
 		if m.pm.Tier == formats.TierLocal || !m.pm.MayFill || !m.takes(v) {
-			return notFound(file)
+			return notFound()
 		}
 		return remoteChecksum(ctx, m.rq, w, file, alg)
 	})
 	if err != nil || walk.served != nil {
 		return err
 	}
-	return walk.unserved(plan, notFound(file+alg.Suffix()))
+	return walk.unserved(plan, notFound())
 }
 
 // handleVirtualDocument answers a maven-metadata.xml and its checksum files on a virtual repository (R-MVN-016):
@@ -174,7 +174,7 @@ func (f *Format) virtualMerged(ctx context.Context, rq *formats.Request, d layou
 	body, err := metadata.Render(doc)
 	switch {
 	case errors.Is(err, metadata.ErrEmpty):
-		return nil, "", cmp.Or(failure, missing, notFound(docPath))
+		return nil, "", cmp.Or(failure, missing, notFound())
 	case err != nil:
 		return nil, "", errs.E(errs.Internal, errs.CodeInternal, "maven: the members' versions render no document", errs.WithCause(err))
 	}
@@ -339,7 +339,7 @@ func (f *Format) snapshotSource(ctx context.Context, rq *formats.Request, s layo
 	var src snapshot
 	walk, err := walkMembers(ctx, rq, ms, func(m vmember) error {
 		if !m.takes(s.Version) {
-			return notFound(docPath)
+			return notFound()
 		}
 		var upstream error
 		if m.pm.Tier != formats.TierLocal && m.pm.MayFill {
@@ -357,7 +357,7 @@ func (f *Format) snapshotSource(ctx context.Context, rq *formats.Request, s layo
 		}
 		files, err := memberBuilds(ctx, m.rq, st, s)
 		if err != nil || len(files) == 0 {
-			return cmp.Or(err, upstream, notFound(docPath))
+			return cmp.Or(err, upstream, notFound())
 		}
 		src = snapshot{files: files}
 		return nil
@@ -414,7 +414,7 @@ func (f *Format) virtualSnapshotName(ctx context.Context, rq *formats.Request, w
 	}
 	src, found, err := f.snapshotSource(ctx, rq, file.Coordinates)
 	if err != nil || !found {
-		return cmp.Or(err, notFound(p))
+		return cmp.Or(err, notFound())
 	}
 	ext := file.Extension
 	if lp.Signature {
@@ -422,7 +422,7 @@ func (f *Format) virtualSnapshotName(ctx context.Context, rq *formats.Request, w
 	}
 	b, ok := src.build(file.Classifier, ext)
 	if !ok {
-		return notFound(p)
+		return notFound()
 	}
 	built := file
 	built.Build = b

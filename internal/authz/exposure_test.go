@@ -634,7 +634,7 @@ func TestR_EP_012_Validation(t *testing.T) {
 		if got := codes(s.validateForFormat(in, "generic", "")); !slices.Equal(got, want) {
 			t.Fatalf("generic: %v", got)
 		}
-		if got := codes(s.validateForFormat(ExposureRuleInput{Name: "r"}, "maven", "")); !slices.Equal(got, []string{"/repository format_not_exposable"}) {
+		if got := codes(s.validateForFormat(ExposureRuleInput{Name: "r"}, "unregistered", "")); !slices.Equal(got, []string{"/repository format_not_exposable"}) {
 			t.Fatalf("a format without exposure support: %v", got)
 		}
 		if got := codes(s.validateForFormat(ExposureRuleInput{Versions: VersionLists{Range: ptr(">=2.0.0 <")}}, "npm", "")); !slices.Equal(got, []string{"/versions/range invalid_version_range"}) {
