@@ -1,7 +1,7 @@
 # Maven repositories
 
-Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1) and the product Java of the end-of-life data
-(MVN-P1), the format is not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1), the product Java of the end-of-life data
+(MVN-P1) and the deploy and the file reads of the class local (MVN-2); the documents, removal and the other classes are not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -70,7 +70,11 @@ on 2026-12-13; [I] inferred from the clients' documented behaviour and not run h
 ### R-MVN-001 · The Maven format and its descriptor
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Not built** (package MVN-2 for the class local; MVN-4 the class remote; MVN-6 the class virtual).
+Status: **Partly built** (MVN-2): the format is registered with the class local ([format.go](../../../internal/formats/maven/format.go)),
+its descriptor without the rows of the classes remote and virtual (`upstreamPresets`, `probePath`, the TTLs, `priorityMembers`, `clients`,
+`MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`, `NotifyAreas`), its data port
+([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer` and `ScreenPublisher`; kit `TestR_MVN_001_Conformance`.
+The classes remote and virtual and the other interfaces of the list below are not (packages MVN-3 to MVN-8).
 
 The format `maven` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]) after `go` (F6), with this
 descriptor; `GET /api/v1/formats` returns it:
@@ -112,7 +116,11 @@ descriptor; `GET /api/v1/formats` returns it:
 ### R-MVN-002 · Routes
 Priority: **P1** · Covers: PKG-MAVEN-036
 
-Status: **Not built** (MVN-2 the writes and the file reads; MVN-3 the documents and the snapshot name; MVN-4 and MVN-6 the other classes).
+Status: **Partly built** (MVN-2): the `PUT` of a local repository and the read of a file and its checksum files
+([routes.go](../../../internal/formats/maven/routes.go), [handlers_local.go](../../../internal/formats/maven/handlers_local.go));
+kit `TestR_MVN_001_Conformance`, integration `TestR_MVN_006_ADeployByOnePUTPerFile` of `mavenlocal`. The document's route
+`maven.metadata.get` is in the table and answers `404` until MVN-3 renders the documents and the snapshot name; the other classes are
+MVN-4's and MVN-6's.
 
 Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MVN-003):
 
@@ -187,7 +195,9 @@ tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 compar
 ### R-MVN-005 · Releases and snapshots in one repository
 Priority: **P1** · Covers: PKG-MAVEN-003
 
-Status: **Not built** (MVN-2; MVN-4 the remote's half, MVN-6 the virtual's).
+Status: **Partly built** (MVN-2): one repository takes both kinds, and the setting `maven.versionPolicy`
+([settings.go](../../../internal/formats/maven/settings.go)) refuses the other kind on a local's `PUT`; unit
+`TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`. The remote's half is MVN-4's, the virtual's MVN-6's.
 
 - A new repository takes releases and snapshots (Q-MVN-5): the creation flow asks nothing about it, and a `distributionManagement`
   with the same URL for `<repository>` and `<snapshotRepository>` works.
@@ -198,7 +208,9 @@ Status: **Not built** (MVN-2; MVN-4 the remote's half, MVN-6 the virtual's).
 ### R-MVN-006 · Deploy: one `PUT` per file
 Priority: **P1** · Covers: PKG-MAVEN-004, PKG-MAVEN-012
 
-Status: **Not built** (MVN-2).
+Status: **Built** (MVN-2): [upload.go](../../../internal/formats/maven/upload.go), [hooks.go](../../../internal/formats/maven/hooks.go);
+integration `TestR_MVN_006_ADeployByOnePUTPerFile` of `mavenlocal`, unit `TestR_MVN_006_*`. Matrix parameters are not taken (H-3428); a
+checksum file and a `maven-metadata.xml` through `/files/` answer `400 invalid_path` (H-3429). The screen's upload is MVN-10's.
 
 ```mermaid
 flowchart LR
@@ -216,7 +228,8 @@ flowchart LR
 ```
 
 - A `PUT` needs `deploy` on the path (R-AUTHZ-006); a file goes through ingestion (R-STOR-003), the malware gate and the quota of every
-  upload. Matrix parameters on the path (`;build.number=17`) become properties of the file (R-STOR-020).
+  upload. Properties at deploy come in the header `Quader-Properties` (R-STOR-009); matrix parameters on the path (`;build.number=17`)
+  are not read (H-3428).
 - **A release file never changes** (Q-MVN-6): the same bytes again answer `200` and change nothing (a retried deploy passes); other bytes
   answer `409 maven_file_exists` for every caller, the holder of `overwrite` included (R-AUTHZ-006's formats with immutable versions). A
   removed release file can be deployed again only with the same bytes while its tombstone lives (R-MVN-013).
@@ -231,7 +244,9 @@ flowchart LR
 Priority: **P1** · Covers: PKG-MAVEN-005
 
 Status: **Partly built**: the reader is built (MVN-1): `Read`, `Coordinates` and `Resolve` of
-[pom/pom.go](../../../internal/formats/maven/pom/pom.go); unit `TestR_MVN_007_*`. The check and its answers are not (package MVN-2).
+[pom/pom.go](../../../internal/formats/maven/pom/pom.go); unit `TestR_MVN_007_*`. The check and its answers are built (MVN-2):
+`checkPOM` of [upload.go](../../../internal/formats/maven/upload.go), unit `TestR_MVN_007_APOMNamesItsPathsCoordinates`. Only the identity's
+elements are refused when repeated (Q-MVN-28). The facts the version shows are read by the screens of MVN-10.
 
 - A `.pom` of a version (not a build's other files) is read within R-ARCH-028's bounds (1 MiB, XML without DTDs or entities,
   [xml.go](../../../internal/formats/untrusted/xml.go) [V]): `groupId`, `artifactId`, `version`, `packaging`, `parent`'s `groupId` and
@@ -251,7 +266,9 @@ Status: **Partly built**: the reader is built (MVN-1): `Read`, `Coordinates` and
 ### R-MVN-008 · Snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-010, PKG-MAVEN-013, PKG-MAVEN-038
 
-Status: **Not built** (MVN-2 the builds; MVN-3 the read by the base-version name).
+Status: **Partly built** (MVN-2): a build's files, its row of time, number and uploader and the refusal of a base-version name
+([hooks.go](../../../internal/formats/maven/hooks.go)); unit `TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp`. The newest build and
+the read by the base-version name are MVN-3's.
 
 - **A snapshot version** (`4.3-SNAPSHOT`) is one version of its package (R-MVN-004, Q-MVN-14). **A build** is the set of its files that
   share one stamp `<yyyyMMdd.HHmmss>-<n>`; the stamp is the client's, read from the file name. Builds are rows below the version (time,
@@ -324,7 +341,10 @@ Status: **Not built** (MVN-3).
 ### R-MVN-012 · Checksum files
 Priority: **P1** · Covers: PKG-MAVEN-006, PKG-MAVEN-007
 
-Status: **Not built** (MVN-2 the files'; MVN-3 the documents').
+Status: **Partly built** (MVN-2): a file's checksum files, read and deployed before and after their file
+([handlers_local.go](../../../internal/formats/maven/handlers_local.go), the host's pending checksums of Q-MVN-29); kit
+`TestR_MVN_001_Conformance` (check 26), integration `TestR_MVN_006_ADeployByOnePUTPerFile`. A document's checksum files are MVN-3's; a
+`PUT` of them already answers `201` and stores nothing.
 
 - A file's `.sha1`, `.md5`, `.sha256` and `.sha512` are storage.md R-STOR-010's sidecars, answered from Quader's digests through
   [internal/sidecar](../../../internal/sidecar/sidecar.go) [V]: a read answers the lowercase hex; an upload after its file answers `201` or
@@ -414,7 +434,9 @@ Status: **Not built** (MVN-3, MVN-6).
 ### R-MVN-018 · Authentication
 Priority: **P1** · Covers: PKG-MAVEN-025, PKG-MAVEN-027, PKG-MAVEN-028
 
-Status: **Not built** (MVN-2; the challenge is the platform's, R-AUTH-002).
+Status: **Built** (MVN-2): Basic credentials with any user name, and a `401` with the Basic challenge of every Maven route
+([errors.go](../../../internal/formats/maven/errors.go)); integration `TestR_MVN_006_ADeployByOnePUTPerFile`. The setup's snippets are
+MVN-10's.
 
 - Maven and Gradle send Basic credentials: any user name and a token as the password (R-AUTH-001). The setup puts the token in an
   environment variable (`${env.QUADER_TOKEN}`), never in the POM.
@@ -426,7 +448,9 @@ Status: **Not built** (MVN-2; the challenge is the platform's, R-AUTH-002).
 ### R-MVN-019 · Gradle
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Not built** (MVN-2 the files; MVN-11 the client's case).
+Status: **Partly built** (MVN-2): Gradle's files, the `.module` among them, are deployed and served as any version file
+([upload.go](../../../internal/formats/maven/upload.go)); unit `TestR_MVN_019_GradlesModuleFileIsAVersionFile`. The client's case on the
+kind cluster is MVN-11's.
 
 - Gradle reads and publishes through the same URL with `maven { url = … }`; its publications are timestamped snapshots and releases as
   Maven's (R-MVN-006, R-MVN-008). A `.module` file is stored, checksummed and served as a version file; nothing reads its variants yet
@@ -560,8 +584,10 @@ files, loads only its image, and the nightly's `format-maven` goes into the lane
 
 ## Changes to other pages
 
-Made by the packages that build F7 (the plan's checklist): the product Java of R-VULN-056's table (MVN-P1); R-ARCH-005's route row,
-R-API-079's row and R-REPO-006's layout row (MVN-2); R-SIG-002's row, R-MAL-016's row and R-STOR-010's list of formats that opt in (MVN-3);
+Made by the packages that build F7 (the plan's checklist): the product Java of R-VULN-056's table (MVN-P1); R-ARCH-003's tree, R-API-079's
+row, R-REPO-006's layout and R-SIG-002's row, marked not built (MVN-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts
+every format, and the kit's registry test asks for the signature row once the format is registered); R-MAL-016's row and R-STOR-010's
+list of formats that opt in (MVN-3);
 R-REPO-065's probe row and R-OPS-049's row (MVN-4); R-REPO-062's presets and R-REPO-066's preset repositories (MVN-5); R-STOR-038's row and
 R-VULN-056's format list (MVN-7); R-EP-018's row (MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
 [storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
@@ -941,6 +967,62 @@ Context: Q-STOR-643 (the owner, 2026-12-06) made cleanup rules the one bound of 
 **Choice:** (d): `maven.snapshotBuildSweep` off, its window's field holding `7` (the owner's first answer) for when it is turned on.
 **Applied in the spec:** R-MVN-009, the screens' advanced settings, H-3421.
 
+### Q-MVN-28 · A deploy refuses a POM that repeats an element of its identity, not every repeated element
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-2 — selected from the options below; it stands until the
+owner objects.
+
+Context: Maven 3.10.3's reader refuses a duplicated tag, strict or not [V, run on 2026-12-13]. MVN-1's reader refuses a repeated element of
+the identity (`groupId`, `artifactId`, `version`, `packaging`, `parent` and the parent's three) and takes the last value of any other
+element it reads ([pom/pom.go](../../../internal/formats/maven/pom/pom.go) [V]). The POM is stored as sent and served as stored (Q-MVN-17).
+
+```mermaid
+flowchart LR
+  P["PUT …/lib-1.0.pom"] --> I{"an identity element<br/>given twice?"}
+  I -- "yes" --> E["400 invalid_pom"]
+  I -- "no" --> C["the check of R-MVN-007;<br/>another repeated element: its last value is a fact"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Only a repeated identity element is refused (chosen) | The coordinates the check compares and the version is listed under are never ambiguous; the reader needs no table of Maven's model; the facts a screen shows come from the last value | A POM Maven refuses for another repeated element is stored; a client that reads it fails as it would with any registry |
+| (b) Every repeated element Maven's model allows once is refused | The deploy refuses what Maven refuses | A table of every single-valued element of the 4.0.0 model to keep in step with Maven; free-form parts such as a plugin's `<configuration>` repeat elements legitimately [I] and must be told apart |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-007.
+
+### Q-MVN-29 · A checksum file on the format's own route is taken by the format host
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-2 — selected from the options below; it stands until the
+owner objects. The addition to the format contract wants a record in [decisions.md](../../decisions.md), which this page does not number.
+
+Context: storage.md R-STOR-010 answers a checksum file's upload on `/files/` and leaves the format's own route to the format; a deploy by
+`mvn deploy` sends `.sha1` and `.md5` on that route, before or after their file. The pending declarations, their table `pending_sidecars`
+and the commit that binds them live in the platform [V].
+
+```mermaid
+sequenceDiagram
+  participant M as mvn deploy
+  participant F as format maven
+  participant H as format host
+  M->>F: PUT lib-1.0.jar.sha1
+  F->>H: Ingest().DeclareChecksum
+  H-->>F: pending (no file yet)
+  F-->>M: 202
+  M->>F: PUT lib-1.0.jar
+  F->>H: Commit
+  H->>H: the uploader's declarations checked in the commit
+  H-->>F: stored, or 409 checksum_mismatch
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Ingestor.DeclareChecksum` on the contract: the host decides `deploy`, parses the body, checks the live file or keeps the declaration, and its `Commit` takes the uploader's declarations (chosen) | One implementation of R-STOR-010's rules for `/files/` and every format's route; a format adds one call; the contract grows by a method and keeps its version | The contract changes for the first format that needs it |
+| (b) The format keeps its own pending table | No contract change | A second copy of the rules, the expiry, the per-uploader bound and the sweep |
+| (c) A checksum file before its file is taken and dropped | Nothing to keep | A `.sha1` sent first is never checked; Maven sends them after their file, other tools need not |
+
+**Choice:** (a): `202` for a pending declaration, `201` after the file, `409 checksum_mismatch` for other digests.
+**Applied in the spec:** R-MVN-006, R-MVN-012.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1038,3 +1120,17 @@ Component: the JAR's reads (R-MVN-010, R-MVN-023). Subject: a version whose main
 R-ARCH-028, or declares more than 2 GiB in all. Dormant until MVN-3 (the prefix) and MVN-7 (Java) land. The JAR is stored and served; only
 its facts are not read, so such a plugin's prefix is missing from the group's document and such a version declares no Java. What makes it
 real: a fat JAR or a large SDK bundle published to a local repository.
+
+### H-3428 · Matrix parameters at deploy are not read
+
+Component: the deploy (R-MVN-006). Subject: a deploy URL with properties after the repository key, `…/maven-local;build.number=17/…`, on
+`/api/maven/` or on `/files/`. Live since MVN-2: the format's route reads no matrix parameter, and `/files/` refuses one for a repository
+whose format deploys by its own rules (R-STOR-009's acceptance case names a repository `maven-local`; it holds for one of the generic
+format). The header `Quader-Properties` works on every route. What makes it real: a CI that templates its Maven deploy URL with properties.
+
+### H-3429 · A checksum file and a `maven-metadata.xml` through `/files/` answer `400 invalid_path`
+
+Component: the raw deploy (`RawDeployer`, R-MVN-006). Subject: a `curl -T` of `lib-1.0.jar.sha1` or a `maven-metadata.xml` to
+`/files/<p>/<r>/…` of a Maven repository. Live since MVN-2: the answer names the format's own route; there it is answered as R-MVN-012 and
+Q-MVN-9 say, because the files API has no answer to describe a checksum file it keeps for a later file or a document it discards. What
+makes it real: a script that uploads a whole local `~/.m2` folder through `/files/`.

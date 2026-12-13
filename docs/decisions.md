@@ -14672,10 +14672,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-27 questions on [spec/formats/maven.md](spec/formats/maven.md).
+29 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 27 questions</summary>
+<summary>Q-MVN: 29 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14706,6 +14706,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-25](spec/formats/maven.md#q-mvn-25--module-infoclass-does-not-declare-java) | `module-info.class` does not declare Java | Decided by the development agent on 2026-12-13 while building MVN-1 | (a) `module-info.class`, at the root or in a folder, is not read | — |
 | [Q-MVN-26](spec/formats/maven.md#q-mvn-26--a-pom-in-iso-8859-1-or-us-ascii-is-read) | A POM in ISO-8859-1 or US-ASCII is read | Decided by the development agent on 2026-12-13 while building MVN-1 | (a) ISO-8859-1 and US-ASCII converted before the reader; any other encoding refused | — |
 | [Q-MVN-27](spec/formats/maven.md#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on) | A superseded snapshot build is removed only where the repository turns it on | Decided by the owner on 2026-12-13 | (d): `maven.snapshotBuildSweep` off, its window's field holding `7` (the owner's first answer) for when it is turned on. | — |
+| [Q-MVN-28](spec/formats/maven.md#q-mvn-28--a-deploy-refuses-a-pom-that-repeats-an-element-of-its-identity-not-every-repeated-element) | A deploy refuses a POM that repeats an element of its identity, not every repeated element | Decided by the development agent on 2026-12-13 while building MVN-2 | (a) Only a repeated identity element is refused | — |
+| [Q-MVN-29](spec/formats/maven.md#q-mvn-29--a-checksum-file-on-the-formats-own-route-is-taken-by-the-format-host) | A checksum file on the format's own route is taken by the format host | Decided by the development agent on 2026-12-13 while building MVN-2 | (a): `202` for a pending declaration, `201` after the file, `409 checksum_mismatch` for other digests. | — |
 
 </details>
 

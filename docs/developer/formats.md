@@ -137,6 +137,7 @@ names the versions of one package a rule never removes beyond the core's protect
 | PyPI | none yet: PEP 440's line comes with `VersionLiner` (formats/pypi.md R-PYPI-004) | none | every wheel and the sdist, the first stored the lead; a wheel's `.metadata` is linked to no version and goes with its wheel (R-PYPI-008) |
 | Helm | none yet: SemVer's line comes with `VersionLiner` (formats/helm.md R-HELM-022) | none | the chart archive (lead) |
 | Go | none yet: the line `v<major>.<minor>` comes with `VersionLiner` (formats/go.md R-GO-020, GO-7) | none | the module zip (lead) and its `.mod` |
+| Maven | none yet: `formats.NoVersionLine` until `VersionLiner` (MVN-7) | none | every file of the version folder, the POM the lead (the newest build's for a snapshot); checksum files are no items |
 
 The files of a version are the items linked to it (`items.version_id`); removing all of them in one `RemoveIn` keeps each format's
 documents consistent, which `TestR_<FMT>_…_TheRemovalOf…WithoutARequest…` in the format's integration area shows (npm, NuGet, Debian,

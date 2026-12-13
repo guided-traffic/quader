@@ -1,7 +1,7 @@
 # The Maven format
 
-The format `maven` ([formats/maven.md](../spec/formats/maven.md)) will serve Maven repositories in the Maven 2 layout. Built so far are its
-rule libraries (MVN-1): five leaves under `internal/formats/maven/` that read a path, a version, a POM and a JAR, and write the
+The format `maven` ([formats/maven.md](../spec/formats/maven.md)) serves Maven repositories in the Maven 2 layout. Built so far are the
+deploy and the file reads of the class local (MVN-2, [below](#the-local-class)) and the rule libraries (MVN-1): five leaves under `internal/formats/maven/` that read a path, a version, a POM and a JAR, and write the
 `maven-metadata.xml` documents, the way Maven and Maven Resolver do, so that the format, its data port and its adapters read them one way.
 They import `internal/formats/versionkey`, `internal/formats/untrusted`, the standard library and each other, no new module, and declare
 themselves leaves in [layers.go](../../internal/archtest/layers.go).
@@ -34,8 +34,40 @@ strict reader has read them (both run once, on 2026-12-13, outside the tests). Q
 (Q-MVN-11); an element of a POM's identity given twice refused; `module-info.class` not read (Q-MVN-25).
 
 **Errors.** Each leaf returns errors under its own `ErrInvalid` (`layout.ErrInvalidPath` for a path, `metadata.ErrEmpty` for a level with
-nothing to list); a bound of untrusted's readers is in the chain too (`untrusted.IsTooLarge`, `untrusted.IsRefused`). MVN-2 maps them to
-one line of `text/plain` (Q-MVN-22).
+nothing to list); a bound of untrusted's readers is in the chain too (`untrusted.IsTooLarge`, `untrusted.IsRefused`). The format maps them
+to one line of `text/plain` (Q-MVN-22, `refusal` and `writeText` of [errors.go](../../internal/formats/maven/errors.go)).
+
+## The local class
+
+A local repository takes one `PUT` per file as `mvn deploy` and Gradle send them, or through `/files/` (`RawDeploy`), and serves each file
+and its checksum files. A release file is stored once; a snapshot build's files are new by their stamp; a client's `maven-metadata.xml` is
+taken and dropped, because the documents are computed (MVN-3).
+
+```mermaid
+flowchart LR
+  P["PUT g/a/v/file<br/>PUT /files/… (RawDeploy)"] --> D["upload.go deploy: layout.Parse,<br/>versionPolicy, base-version name"]
+  D -->|"maven-metadata.xml(.sha1)"| X["201, drained, nothing stored"]
+  D -->|"file.sha1, .md5, …"| K["Ingest().DeclareChecksum:<br/>202 pending, 201, 409 checksum_mismatch"]
+  D -->|"a file"| S["store: deploy, ownership, Spool,<br/>checkPOM, held (200 / 409), shadowCheck"]
+  S --> C["Commit → hooks.go OnCommit:<br/>package lock, the file row again, claim,<br/>version (the POM its lead), maven_files,<br/>maven_builds, package.published"]
+  G["GET g/a/v/file[.sha1]"] --> R["handlers_local.go: Stat, Serve,<br/>a checksum from the blob's digest, ETag → 304"]
+```
+
+| File | Responsibility |
+|---|---|
+| [format.go](../../internal/formats/maven/format.go) | The descriptor (class local, layout `maven`, `ChecksumSidecars`, `FetchLeadFile`, the data port, `maven.` properties), `Match` (a read no route serves is `404`), `Inspect`, the name rule `groupId:artifactId` |
+| [routes.go](../../internal/formats/maven/routes.go) | The route table: `maven.file.get`, `maven.metadata.get` (answers `404` until MVN-3), `maven.put`; `Classify`, a checksum file the content of its file |
+| [upload.go](../../internal/formats/maven/upload.go) | The deploy: the refusals, `checkPOM` (the path's coordinates, Q-MVN-28), `held` (a file once, its tombstone), the shadowing check of a first version, `RawDeploy`, `ScreenPublish` |
+| [hooks.go](../../internal/formats/maven/hooks.go) | `OnCommit`: the file row again under the package lock, the claim, the version and which POM leads it, the rows of the file and the build, the revision, `package.published` |
+| [handlers_local.go](../../internal/formats/maven/handlers_local.go) | A file and its checksum files; a document's path answers `404` until MVN-3 |
+| [view.go](../../internal/formats/maven/view.go) | The minimal view: the order, the sort key and the pre-release of a version, the stored versions of a package |
+| [settings.go](../../internal/formats/maven/settings.go), [settings.schema.json](../../internal/formats/maven/settings.schema.json) | `maven.versionPolicy` (R-MVN-005) |
+| [errors.go](../../internal/formats/maven/errors.go) | Every error as one line of `text/plain`, the Basic challenge on a `401` |
+| [store.go](../../internal/formats/maven/store.go), [formatdata/maven](../../internal/formatdata/maven/store.go) | The data port over `maven_files` and `maven_builds` ([00256_maven.sql](../../internal/meta/postgres/migrations/00256_maven.sql)); a repository's purge clears both |
+
+**A checksum file on the format's route.** `deploy` hands it to the format host (`Ingest().DeclareChecksum`, Q-MVN-29): the host decides
+`deploy` on the file, parses the digest and either checks the live file or keeps the declaration in `pending_sidecars`, which the commit of
+the same uploader's file then checks. The read answers the hex from the blob's digest through `internal/sidecar`.
 
 ## Tests
 
@@ -46,3 +78,6 @@ one line of `text/plain` (Q-MVN-22).
 | Unit | `maven/pom`: a dozen POMs inline; an entity, 65 levels, a POM past 1 MiB, properties doubling 40 times (`TestR_MVN_007_*`) | POMs of under 2 KiB, one of 1 MiB | 0.1 (1.1) |
 | Unit | `maven/metadata`: three golden documents in `testdata/` (`-update` writes them), the same rows in another order, Maven's model mirrored (`TestR_MVN_010_*`, `TestR_MVN_008_*`) | three documents of 0.5 to 1.2 KiB | 0.1 (1.1) |
 | Unit | `maven/jar`: JARs built in the test, the plugin's 729 bytes; a ZIP bomb's declared 3 GiB, a ratio and a descriptor past their bounds (`TestR_MVN_023_*`, `TestR_MVN_010_*`) | JARs of 0.2 to 8.6 KiB | 0.1 (1.1) |
+| Kit | `maven`: `TestR_MVN_001_Conformance` over the kit's in-memory host, checks 10 and 26 among them | a POM and JARs of a few dozen bytes | 0.01 |
+| Unit | `maven`: a file once and its tombstone, a client's document dropped, the refusals, the POM check, a snapshot's builds, the version policy, Gradle's `.module` (`TestR_MVN_005_*` to `TestR_MVN_008_*`, `TestR_MVN_019_*`) | POMs of a few hundred bytes, files of bytes, one document of 4 MiB | 0.2 for the package with the kit (1.5) |
+| Integration | [mavenlocal](../../test/integration/mavenlocal/): the challenge, the deploy as `mvn deploy` sends it, a file once, `400 invalid_path` on both routes, checksum files before and after their file (`TestR_MVN_006_ADeployByOnePUTPerFile`) | about twenty requests of files below 300 bytes | 3.3 to 5.2 for the test over two runs, 0.6 to 0.8 of it requests, the rest the stack's start; shard a |

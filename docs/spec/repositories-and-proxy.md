@@ -400,8 +400,9 @@ Priority: **MVP** · Covers: REPO-012, REPO-046, REPO-047
 - Module information MUST be recorded on items (the package and version rows of
   [storage.md](storage.md)), because the package view, cleanup and latest-version resolution need
   it.
-- Later formats bring their own built-in layouts (a Maven 2 layout with the Maven family, a flat
-  layout with the generic format). User-defined layouts, pattern tokens, integration-revision
+- Later formats bring their own built-in layouts, named like the format as well: the Maven 2 layout is
+  `maven` ([formats/maven.md](formats/maven.md) R-MVN-001, R-MVN-003), the generic format's flat
+  layout `generic`. User-defined layouts, pattern tokens, integration-revision
   expressions and path translation between layouts are deferred (REPO-048 to REPO-052).
 
 Acceptance criteria:
