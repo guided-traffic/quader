@@ -10,7 +10,8 @@ import { resizeAndSettle, settle, settleAct, settleLoad } from './settle';
 /**
  * The calls `settle` of the render run waits for (requests.ts), and what a screen's load (`settleLoad`), a resize (`resizeAndSettle`)
  * and a walk's act (`settleAct`) wait for, on pages of a server of this file: no stack, no seed, a second. The server never answers a call of `/api/hold`, as a
- * server still at work on a call does when its document goes, answers `/api/fast` at once and `/api/slow` after 200 ms. Each case
+ * server still at work on a call does when its document goes, answers `/api/fast` at once, `/api/slow` after 200 ms and `/api/late` after
+ * 2.5 s, longer than a resize's still frames may take (at most 2 s), so that a call stays open through the check under load. Each case
  * follows the requests and navigations of a page of its own (`context.newPage()`), not the worker's page of the checks
  * (fixture-page.ts).
  */
@@ -124,6 +125,7 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (path === '/api/hold') return; // never answered
   if (path === '/api/fast') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer');
   if (path === '/api/slow') return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer'), 200);
+  if (path === '/api/late') return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer'), 2500);
   const html = (body: string): void => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(body);
@@ -225,8 +227,9 @@ test('a resize waits for a call that was open before it', async ({ context }) =>
   await watchCalls(page);
   await page.goto(`${base}/quiet`);
   await settle(page);
+  // A call of 200 ms answered while a loaded machine took the resize's frames before the check (2026-12-13, load 60 on 20 cores).
   await page.evaluate(() => {
-    void fetch('/api/slow')
+    void fetch('/api/late')
       .then((r) => r.text())
       .then(() => ((window as unknown as { answered?: boolean }).answered = true));
   });
