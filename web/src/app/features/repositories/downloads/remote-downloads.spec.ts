@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { vi } from 'vitest';
 import { ApiError } from '../../../api/problem';
-import { RemoteDownloadsApi } from '../../../api/remote-downloads-api';
+import { DOWNLOAD_FAILURE_CLASSES, RemoteDownloadsApi } from '../../../api/remote-downloads-api';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { SessionApi } from '../../../api/session-api';
 import { FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../../api/testing/fakes-catalog';
@@ -208,6 +208,14 @@ describe('The tab Downloads of a remote repository', () => {
     expect(text(auth)).toContain('HTTP 403');
     expect(root.querySelector('#dl-r-net .upstream-withheld')).toBeNull();
     await expectAccessible(root);
+  });
+
+  it('R-CUR-018 the select Failure is as wide as its longest class, not as the row\'s room', async () => {
+    const { root } = await open({ manage: true, url: '/projects/web/repositories/npmjs/downloads' });
+    const select = root.querySelector<HTMLSelectElement>('#dl-failure')!;
+    expect(select.options).toHaveLength(DOWNLOAD_FAILURE_CLASSES.length + 1);
+    // Its box grows to the select's own width, its longest option and the arrow, and no further (CLAUDE.md, a field's width).
+    expect(getComputedStyle(root.querySelector('.failure-filter')!).maxInlineSize).toBe('max-content');
   });
 
   it('R-CUR-005 R-CUR-012 a holder of manage retries a failed row, cancels a waiting one and retries every failed row of the class the address names', async () => {
