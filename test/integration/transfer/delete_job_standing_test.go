@@ -68,7 +68,7 @@ func runStandingJob(t *testing.T, e *webEnv) (state, failure string) {
 
 // filesLeft counts the files of the subtree.
 func filesLeft(e *webEnv) int64 {
-	return e.number("SELECT count(*) FROM items WHERE path LIKE 'tree/%' AND kind = 'file'")
+	return e.number("SELECT count(*) FROM items WHERE path LIKE 'tree/%' AND kind = 'file' AND trashed_at IS NULL")
 }
 
 // wantStopped asserts that the job failed with a reason that names the change, removed nothing, and recorded artifact.delete_stopped
@@ -152,7 +152,7 @@ func TestR_STOR_018_TheDeleteJobDecidesEveryBatchOnTheStandingOfItsSubject(t *te
 		if state != "succeeded" {
 			t.Fatalf("an expiry is no withdrawal, the job must finish: %s %s", state, failure)
 		}
-		if left := e.number("SELECT count(*) FROM items WHERE path LIKE 'tree%'"); left != 0 {
+		if left := e.number("SELECT count(*) FROM items WHERE path LIKE 'tree%' AND trashed_at IS NULL"); left != 0 {
 			t.Errorf("%d items left", left)
 		}
 	})

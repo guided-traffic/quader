@@ -8240,3 +8240,14 @@ Subject: an auditor who reviews releases after blocking a signer ([H-1223](../se
 Closed by [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself): the section lists every release of the repositories the reader reads, filtered by repository and by a signer or an
 anchor, and a release names its artifact as its pages do. What remains: a release whose repository holds no stored file of its bytes any
 more is named by its digest alone.
+
+### H-3509 · A signature file in the trash can still counts as attached
+
+Component: the attachments of a signature (R-SIG-004) and the readers of `signature_attachments` (a file's and a version's signatures, the
+trust and gate queries, the holders of a signature object). Subject: a signature file of a local repository that a person deleted while the
+trash can is enabled ([storage.md](storage.md) R-STOR-022), and a Maven or Helm signature that went to the trash with its artifact. The
+attachment row keeps the trashed carrier's `item_id`, so the restore brings it back unchanged; but no reader asks whether its carrier is
+trashed, and the file beside it is still shown as signed by it until the purge removes the row (its foreign key cascades). Live today in every
+local repository with the trash can enabled. What closes it: the readers of attachments with a carrier item skip a trashed one, decided together
+with the restore from the trash can, which has to bring the attachment back with its file
+(`TestR_SIG_003_ASignatureIsStoredOncePerObjectAndSubjectAndAttachedPerRepository` checks only that no live carrier is left).

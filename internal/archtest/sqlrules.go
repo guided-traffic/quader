@@ -154,6 +154,54 @@ func sqlRules() []sqlRule {
 	}
 }
 
+// The rule of Q-STOR-750 (storage.md R-STOR-022): a trashed item stays a row of items, invisible to every protocol, listing and
+// document, so every statement that reads or writes that table says whether it means the trash: it names trashed_at, or one of its
+// comments says why it reads trashed rows on purpose ("-- trash: <why>"). Inserts alone are not reads. The sqlc statements are looked
+// at in their query files, where their comments are; a Go literal that is SQL carries its comment in its text.
+var (
+	itemsTable  = regexp.MustCompile(`(?i)\b(?:from|join|update)\s+(?:only\s+)?items\b`)
+	trashMarker = regexp.MustCompile(`(?m)--[^\n]*\btrash:\s*\S`)
+)
+
+// trashRead reports whether the Go literals of a file are held to the rule: the generated statements of sqlc are held in their query
+// files, and the migrations are history.
+func trashRead(rel string) bool {
+	return !under(rel, "internal/meta/postgres/q") && !strings.Contains(rel, "/migrations/")
+}
+
+// trashQueries applies the rule to every statement of one sqlc query file, named by its name tag.
+func trashQueries(rel, file string) []Violation {
+	var out []Violation
+	idx := nameTag.FindAllStringSubmatchIndex(file, -1)
+	for i, m := range idx {
+		end := len(file)
+		if i+1 < len(idx) {
+			end = idx[i+1][0]
+		}
+		out = append(out, trashStatement(rel, file[m[2]:m[3]], file[m[1]:end])...)
+	}
+	return out
+}
+
+// trashStatement applies the rule to one statement with its comments; name is the sqlc name, "" for a Go literal.
+func trashStatement(from, name, text string) []Violation {
+	if !strings.Contains(strings.ToLower(text), "items") {
+		return nil
+	}
+	stripped := stripSQLComments(text)
+	if !itemsTable.MatchString(stripped) || strings.Contains(stripped, "trashed_at") || trashMarker.MatchString(text) {
+		return nil
+	}
+	to := name
+	if to == "" {
+		to = itemsTable.FindString(stripped)
+	}
+	return []Violation{{
+		Rule: "R-STOR-022", From: from, To: to,
+		Detail: "a statement over items names trashed_at, or a comment \"-- trash: <why>\" says it reads trashed rows on purpose (Q-STOR-750)",
+	}}
+}
+
 // clusterSQLFile are the sqlc files of the change log: sqlc generates the typed
 // access that internal/cluster calls, and the generator needs the statements in
 // the meta/postgres tree.
@@ -282,6 +330,7 @@ func checkSQLTrees(root string, withSQL, withFold bool) (sqlOut, foldOut []Viola
 			sqlOut = append(sqlOut, scanSQL(rules, rel, 0, stripped)...)
 			if strings.Contains(rel, "/queries/") {
 				clusterWriters = append(clusterWriters, writerNames(text)...)
+				sqlOut = append(sqlOut, trashQueries(rel, text)...)
 			}
 		}
 		if fold {
@@ -389,6 +438,9 @@ func scanGo(fset *token.FileSet, f *ast.File, rel string, rules []sqlRule) []Vio
 				return true
 			}
 			out = append(out, scanSQL(rules, rel, at(n.Pos()), stripSQLComments(s))...)
+			if trashRead(rel) && looksLikeSQL(s) {
+				out = append(out, trashStatement(fmt.Sprintf("%s:%d", rel, at(n.Pos())), "", s)...)
+			}
 		case *ast.CallExpr:
 			if sel, ok := n.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "WaitForNotification" {
 				out = append(out, Violation{

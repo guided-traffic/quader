@@ -40,10 +40,12 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
 | [read.go](../../internal/items/read.go) | `Live` (PostgreSQL only), `ContentError`, `Open` (the verifying reader or a range), `DownloadStats` |
 | [children.go](../../internal/items/children.go) | `Children`: keyset batches, the cursor, the scan limit; visibility is a callback |
 | [delete.go](../../internal/items/delete.go) | `Delete` (at once or by the job), `RunDeleteJob`, `DeleteJobKind` / `DeleteJobSpec`, `DeleteArgs` |
+| [trash.go](../../internal/items/trash.go) | the trash can: `trashFor` (the decision), `trashOp` (one `trash_operations` row), `trashRows`, `trashReplaced` (the overwrite's entry), `PurgeExpiredTrash`, the storage settings' row (`StorageSettings`, `SetStorageSettings`, `ValidateTrash`) |
 | [stats.go](../../internal/items/stats.go) | `Stats` (the in-memory download counter and its flush), `Served` |
 | [item.go](../../internal/items/item.go) | `Item`, `Root`, `ETag`, the kinds |
 
-The statements are in [queries/files.sql](../../internal/meta/postgres/queries/files.sql); the package writes no SQL.
+The statements are in [queries/files.sql](../../internal/meta/postgres/queries/files.sql) and the trash's in
+[queries/trash.sql](../../internal/meta/postgres/queries/trash.sql); the package writes no SQL.
 
 ## The API
 
@@ -147,8 +149,10 @@ part of the store, so there is none. Writing into a virtual repository is allowe
 class's (T-17 WP8).
 
 A client cannot undo it: `linkFile` answers `GeneratedItem()` (409 `generated_item`) for an upload over a generated item unless the commit is a
-`Companion` marked `Generated`, and `Delete` answers it before queuing or removing when the subtree holds one (`HasGeneratedInSubtree`, and
-`subtreeRow.Generated` in the removing transaction). `EraseCache` and the deletion of a repository do not go through `Delete`'s request path.
+`Companion` marked `Generated`, and `Delete` answers it before queuing or removing when the subtree holds one it may not take
+(`HasGeneratedInSubtree`, and `takesGenerated` over the rows of the removing transaction): a generated item of no version, or of a version
+whose lead item (`package_versions.lead_item_id`) is not in the same subtree. One whose version's lead goes in the same delete goes with it
+(ADR-484: a NuGet version's folder takes the PDBs its symbol index extracted). `EraseCache` and the deletion of a repository do not go through `Delete`'s request path.
 
 ### Removal
 
@@ -192,6 +196,32 @@ included, and above it through the implicit folders. A held folder the holder re
 kept its ancestors only for it (`removedOrGone`). The folder transactions of the job `items-delete` hold nothing else and use the waiting `removeFolderIfEmpty`. A new
 removal inside a caller's transaction uses `removeEmptied` and `sweepAncestors`, never the waiting pair.
 
+### The trash can (R-STOR-022)
+
+```mermaid
+flowchart LR
+  A["Delete (DeleteSpec.Trash)<br/>RemoveIn (RemoveSpec.Trash)<br/>Commit (TrashReplaced)"] --> D{"trashFor: asked, local,<br/>storage_settings.trash_enabled"}
+  D -- "no" --> X["DeleteItemsByID: rows go, reason delete"]
+  D -- "yes" --> T["TrashItemsByID: rows stay with trashed_at<br/>and the operation; reason trash"]
+  T --> O["trash_operations: one row, written<br/>with the first file it takes"]
+  P["collection run: PurgeExpiredTrash"] --> R["per expired operation: PurgeTrashedItems,<br/>reason purge, the operation goes with its last item"]
+```
+
+The caller states whether a removal asks for the trash (Q-STOR-745): `files.Service.Delete`, `PackageWriter.DeleteItems` and a cleanup rule
+ask; the remote cache, the system repositories, a format's own retention and the publication port do not. `trashFor` reads the setting in
+the removing transaction (Q-STOR-758). A trashed file keeps its row and blob, its hooks are told `Reason: "trash"` with the `Operation`, its
+links are revoked as at a delete, its cleanup marks end, and `artifact.deleted` carries `trashed` and `operation`. Folders are removed as
+before (Q-STOR-759). The delete job puts the operation's id into `DeleteArgs.Trash` when it is queued; its first batch writes the row. A
+cascade of a storage hook joins the operation (`RemoveSpec.Operation`, [formathost/hooks.go](../../internal/formathost/hooks.go)), and the
+hooks' scope counts what the operation already holds (`withOperation`), so a later batch does not refuse on the rows an earlier one kept. An
+overwrite through `/files/` copies the live row as a trashed entry of the cause `overwrite` before the content is replaced (Q-STOR-746).
+`PurgeExpiredTrash` is installed into the collector by the composition root (`blob.Collector.SetTrashPurge`, wire_files.go) and runs at the
+start of every collection run: the expired operations oldest first, each in transactions of at most 1,000 items whose hooks see the whole
+operation as their scope (`TrashedPathOfOperation`); a purge's cascade (`RemoveIn` with `Reason: "purge"`) purges what the operation holds at
+the paths and never a live item (Q-STOR-760). Every
+statement over `items` names `trashed_at` or says with `-- trash:` why it reads trashed rows, held by the rule R-STOR-022 of
+[sqlrules.go](../../internal/archtest/sqlrules.go).
+
 ## Tests
 
 | Tier | Where | Proves |
@@ -199,6 +229,8 @@ removal inside a caller's transaction uses `removeEmptied` and `sweepAncestors`,
 | unit | [items_test.go](../../internal/items/items_test.go), [buffers_test.go](../../internal/items/buffers_test.go) | path helpers and subtree bounds, `RepoOf`, the origin names, no credentials in the upstream URL, the statistics buffer keeps what it could not write |
 | architecture | [archtest_test.go](../../internal/archtest/archtest_test.go) `TestModuleBans` | `items` imports no `authz`; `files` imports no `blob` and no `meta/postgres`; `rawfiles` and `edge` import no `api/v1` |
 | integration | [itempublish](../../test/integration/itempublish/publish_test.go) | the publication port: generated items, one transaction with the caller's rows, an identical file changes only `modified_at`, removals and swept folders, `ErrSuperseded` and an injected failure after the items were written roll back everything (the previous generation stays whole, the caller's row is gone), a body that fails while read publishes nothing, refusals, concurrent overlapping publications, 409 `generated_item` for a client's write and delete |
+| unit | [trash_test.go](../../internal/items/trash_test.go) | the trash decision, the retention's bounds, an operation written once with its first file, the version an operation names, the purge's grouping by repository |
+| integration | [trash_test.go](../../test/integration/files/trash_test.go) | `TestR_STOR_022_ADeletionGoesToTheTrash`: a delete, a folder's delete and an overwrite go to the trash in one operation each, no read finds them, the settings under `If-Match` (428, 412, 422), the trash off, the purge (about 2 s, files of bytes) |
 | integration | [commit_test.go](../../test/integration/files/commit_test.go) | `TestR_ARCH_009_ItemStoreRunsTheStorageHooksInItsTransaction` (both origins, the order `Extra` → hook → audit, `Extra` sees the new item id, rollback leaves no item, no folder, no `Extra` row, no event; identical commit; overwrite gate; create-only), `TestR_ARCH_008_DeleteRunsOnItemsRemoved` (the hook is told in the synchronous delete and in every batch of the job; a failing hook leaves the files); [sweep_test.go](../../test/integration/files/sweep_test.go) `TestR_STOR_018_ARemovalDoesNotWaitForAFolderAnotherTransactionHolds` (the removal commits under a held folder, the sweep takes it after the holder) |
 
 ## Extending

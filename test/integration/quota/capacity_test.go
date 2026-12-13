@@ -50,18 +50,23 @@ func TestR_STOR_029_TheCapacityGuard(t *testing.T) {
 		st.Exec(`UPDATE storage_usage_totals SET physical_bytes = $1 WHERE id = 1`, int64(share*float64(gib)))
 	}
 
+	// levels is the whole settings document with a warning level of warn: the write replaces both members (R-STOR-022, R-API-012).
+	levels := func(warn int) map[string]any {
+		return map[string]any{"capacity": map[string]any{"warnPercent": warn, "limitPercent": 95}, "trash": map[string]any{"enabled": true, "retentionDays": 14}}
+	}
+
 	t.Run("R-STOR-029 the levels, 80 and 95 until changed, and their writes", func(t *testing.T) {
 		c := capacity()
 		if c["warnPercent"] != 80.0 || c["limitPercent"] != 95.0 || c["capacityBytes"] != float64(gib) || c["state"] != "ok" {
 			t.Fatalf("capacity = %v", c)
 		}
 		e.must(e.do("PUT", "/api/v1/settings/storage", e.tokDeploy, map[string]any{"capacity": map[string]any{"warnPercent": 70, "limitPercent": 95}}), 403)
-		e.must(e.do("PUT", "/api/v1/settings/storage", e.tokAdm, map[string]any{"capacity": map[string]any{"warnPercent": 96, "limitPercent": 95}}), 422)
-		c = e.must(e.do("PUT", "/api/v1/settings/storage", e.tokAdm, map[string]any{"capacity": map[string]any{"warnPercent": 70, "limitPercent": 95}}), 200)["capacity"].(map[string]any)
+		e.must(e.do("PUT", "/api/v1/settings/storage", e.tokAdm, levels(96), "If-Match", "*"), 422)
+		c = e.must(e.do("PUT", "/api/v1/settings/storage", e.tokAdm, levels(70), "If-Match", "*"), 200)["capacity"].(map[string]any)
 		if c["warnPercent"] != 70.0 || e.audits("storage.capacity.changed") != 1 {
 			t.Fatalf("after the write: %v, %d events", c, e.audits("storage.capacity.changed"))
 		}
-		e.must(e.do("PUT", "/api/v1/settings/storage", e.tokAdm, map[string]any{"capacity": map[string]any{"warnPercent": 70, "limitPercent": 95}}), 200)
+		e.must(e.do("PUT", "/api/v1/settings/storage", e.tokAdm, levels(70), "If-Match", "*"), 200)
 		if n := e.audits("storage.capacity.changed"); n != 1 {
 			t.Fatalf("a repeated write recorded %d events", n)
 		}

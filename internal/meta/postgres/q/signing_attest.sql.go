@@ -437,6 +437,7 @@ SELECT COALESCE(max(id), 0)::bigint FROM items
 `
 
 // The last item id discovery would look at: a step that reaches it starts the next pass at the first.
+// trash: an id bound only; discovery reads the live items below it.
 func (q *Queries) SigningDiscoveryEnd(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, signingDiscoveryEnd)
 	var column_1 int64
@@ -606,6 +607,7 @@ type SigningUnplaceReferrersRow struct {
 // An older cosign signature tag was stored for digests of a repository (Q-SIG-66): the attestations of those digests that stand as
 // referrers are served through the API from now on, in the transaction of the tag's commit, and the referrers to remove are answered with
 // the attested item and the bundle's digest. No identity is needed: nothing is signed.
+// trash: an attestation of a trashed item moves too, so that it comes back served as the others when the item is restored.
 func (q *Queries) SigningUnplaceReferrers(ctx context.Context, arg SigningUnplaceReferrersParams) ([]SigningUnplaceReferrersRow, error) {
 	rows, err := q.db.Query(ctx, signingUnplaceReferrers, arg.RepoID, arg.Subjects)
 	if err != nil {
@@ -662,7 +664,7 @@ WITH remake AS (
 UPDATE signing_work w
    SET not_before = now()
  WHERE w.kind = 'attestation' AND w.not_before > now() AND NOT w.failed
-   AND w.item_id IN (SELECT i.id FROM items i WHERE i.blob_sha256 = $1::bytea)
+   AND w.item_id IN (SELECT i.id FROM items i WHERE i.blob_sha256 = $1::bytea AND i.trashed_at IS NULL)
    AND NOT EXISTS (SELECT 1 FROM remake WHERE remake.item_id = w.item_id)
 `
 

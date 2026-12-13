@@ -296,6 +296,10 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 		if got := e.versions("right"); len(got) != 2 {
 			t.Fatalf("right %v", got)
 		}
+		// R-STOR-022: the rule's removal went to the trash can, one operation per version (Q-STOR-745).
+		if n := e.st.Number(`SELECT count(*) FROM trash_operations WHERE cause = 'cleanup' AND package = 'left' AND version IN ('1.0.0', '1.1.0') AND items > 0`); n != 2 {
+			t.Errorf("%d trash operations of the rule, want one per removed version", n)
+		}
 	})
 
 	t.Run("the dispatch executes a mark whose time came", func(t *testing.T) {
@@ -387,14 +391,17 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 			"spec": map[string]any{"conditions": map[string]any{"olderThanDays": 30}, "paths": map[string]any{"include": []string{"builds/**"}}},
 		}), 201)
 		deadline := time.Now().Add(30 * time.Second)
-		for e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'files' AND i.kind = 'file'`) != 1 {
+		for e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'files' AND i.kind = 'file' AND i.trashed_at IS NULL`) != 1 {
 			if time.Now().After(deadline) {
 				t.Fatal("the one-time rule did not run at its creation")
 			}
 			time.Sleep(200 * time.Millisecond)
 		}
-		if p := e.st.Text(`SELECT i.path FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'files' AND i.kind = 'file'`); p != "releases/1/app.txt" {
+		if p := e.st.Text(`SELECT i.path FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'files' AND i.kind = 'file' AND i.trashed_at IS NULL`); p != "releases/1/app.txt" {
 			t.Fatalf("left %s", p)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM items i JOIN trash_operations o ON o.id = i.trash_operation WHERE i.path = 'builds/1/app.txt' AND o.cause = 'cleanup'`); n != 1 {
+			t.Errorf("the removed file is not in the trash can (R-STOR-022): %d", n)
 		}
 	})
 

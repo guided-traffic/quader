@@ -161,7 +161,7 @@ func TestR_ANS_029_AReplayWithholdsADeletedVersionAgain(t *testing.T) {
 	if a := e.get(e.tokC, "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"); a.Status != 404 {
 		t.Errorf("a withheld archive is served: %d", a.Status)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2`, e.repoID(), archivePath("1.0.0")); n != 1 {
+	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2 AND trashed_at IS NULL`, e.repoID(), archivePath("1.0.0")); n != 1 {
 		t.Errorf("the replay deleted the archive's item: %d", n)
 	}
 	if a := e.publish(e.tokA, archive, true); a.Status != 409 || code(t, a) != "version_tombstoned" {

@@ -13,7 +13,7 @@ const packageRuntimesAnsible = `-- name: PackageRuntimesAnsible :many
 SELECT i.version_id::bigint AS version_id, a.requires_ansible
   FROM items i
   JOIN ansible_collection_versions a ON a.item_id = i.id
- WHERE i.version_id = ANY($1::bigint[])
+ WHERE i.version_id = ANY($1::bigint[]) AND i.trashed_at IS NULL
 `
 
 type PackageRuntimesAnsibleRow struct {

@@ -228,7 +228,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ansible.version.deleted` | with the change | `job`, `name`, `sha256`, `stored`, `unit`, `version` |
 | `artifact.copied` | with the change | `sha256`, `shadowCheck`, `size`, `source`, `target` |
 | `artifact.delete_stopped` | after the request | `job`, `path`, `reason`, `removed` |
-| `artifact.deleted` | with the change | `job`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
+| `artifact.deleted` | with the change | `job`, `operation`, `package`, `path`, `sha256`, `size`, `trashed`, `unit`, `version` |
 | `artifact.deployed` | with the change | `overwritten`, `package`, `path`, `properties`, `propertiesTruncated`, `sha256`, `size`, `unit`, `version` |
 | `artifact.downloaded` | after the request | `bastion`, `connection`, `delivery`, `encrypted`, `linkExpiresAt`, `origin`, `package`, `path`, `replica`, `sha256`, `size`, `unit`, `version` |
 | `artifact.moved` | with the change | `sha256`, `shadowCheck`, `size`, `source`, `target` |
@@ -336,7 +336,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>40 events</summary>
+<summary>41 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -380,6 +380,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `storage.capacity.changed` | with the change | `limitPercent`, `warnPercent` |
 | `storage.download_links.changed` | with the change | `after`, `before` |
 | `storage.quota.changed` | with the change | `after`, `before`, `project` |
+| `storage.trash.changed` | with the change | `enabled`, `retentionDays` |
 
 </details>
 

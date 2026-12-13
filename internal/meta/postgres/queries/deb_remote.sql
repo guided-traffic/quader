@@ -190,7 +190,7 @@ DELETE FROM deb_remote_files
 -- By-hash files of the repository that no release it still remembers names, older than the grace (R-DEB-021, Q-DEB-33).
 SELECT i.path
   FROM items i
- WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.path LIKE 'dists/%/by-hash/SHA256/%'
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL AND i.path LIKE 'dists/%/by-hash/SHA256/%'
    AND i.path > sqlc.arg(after)::text AND i.created_at < sqlc.arg(before)::text::timestamptz
    AND NOT EXISTS (SELECT 1 FROM deb_remote_files f
                     WHERE f.repo_id = i.repo_id AND f.sha256 = decode(substring(i.path FROM '[^/]+$'), 'hex'))
@@ -311,7 +311,7 @@ INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
 SELECT DISTINCT i.id, i.repo_id, substr(e.dir, 7), split_part(e.index_path, '/binary-', 1)
   FROM items i
   JOIN deb_remote_entries e ON e.repo_id = i.repo_id AND e.path = i.path::text AND e.sha256 = i.blob_sha256
- WHERE i.id = sqlc.arg(item_id)::bigint AND i.repo_id = sqlc.arg(repo_id)::bigint
+ WHERE i.id = sqlc.arg(item_id)::bigint AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL
    AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/binary-%/Packages' AND e.architecture <> 'source'
 ON CONFLICT DO NOTHING;
 

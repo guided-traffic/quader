@@ -120,6 +120,7 @@ SELECT d.sha256::bytea AS sha256, i.project_key, i.repo_key, i.path, i.trashed
 
 -- name: DamagedBlobItemCounts :many
 -- How many items reference each blob of one page of the list.
+-- trash: a trashed item references its blob as a live one does (R-STOR-022).
 SELECT blob_sha256::bytea AS sha256, count(*)::bigint AS items
   FROM items
  WHERE blob_sha256 = ANY(sqlc.arg(digests)::bytea[])

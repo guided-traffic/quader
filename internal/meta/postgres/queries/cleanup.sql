@@ -292,6 +292,7 @@ SELECT v.id::bigint AS id,
 
 -- name: CleanupItemsFreed :many
 -- Per file, its logical size when no other item holds its content.
+-- trash: an item in the trash holds its content as a live one does (R-STOR-022).
 SELECT i.id, CASE WHEN EXISTS (SELECT 1 FROM items j WHERE j.blob_sha256 = i.blob_sha256 AND j.id <> i.id) THEN 0
                   ELSE COALESCE(i.size, 0) END::bigint AS freed
   FROM items i
@@ -354,6 +355,7 @@ SELECT DISTINCT repo_id FROM cleanup_marks WHERE rule_id = sqlc.arg(rule_id)::te
 
 -- name: CleanupMarksPage :many
 -- One page of a rule's marks, oldest first, with what a list shows of each.
+-- trash: a marked item is named by its path whether or not it went to the trash since.
 SELECT m.id::text AS id, m.repo_id, COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
        COALESCE(p.name, i.path, '')::text AS package, COALESCE(pv.version, '')::text AS version,
        (extract(epoch FROM m.marked_at) * 1000000)::bigint AS marked_us,
@@ -378,6 +380,7 @@ SELECT count(*)::bigint AS n FROM cleanup_marks;
 
 -- name: CleanupMarkGet :many
 -- One mark with its rule's key and scope and what it marks.
+-- trash: a marked item is named by its path whether or not it went to the trash since.
 SELECT m.id::text AS id, m.rule_id::text AS rule_id, r.key AS rule_key, COALESCE(r.repo_id, 0)::bigint AS rule_repo_id, m.repo_id,
        COALESCE(m.version_id, 0)::bigint AS version_id, COALESCE(m.item_id, 0)::bigint AS item_id,
        COALESCE(p.name, '')::text AS package, COALESCE(pv.version, '')::text AS version,
@@ -412,6 +415,7 @@ ON CONFLICT DO NOTHING;
 
 -- name: CleanupExceptionsPage :many
 -- One page of a rule's exceptions, newest first.
+-- trash: an excepted item is named by its path whether or not it went to the trash since.
 SELECT e.id::text AS id, e.repo_id, COALESCE(e.version_id, 0)::bigint AS version_id, COALESCE(e.item_id, 0)::bigint AS item_id,
        COALESCE(p.name, i.path, '')::text AS package, COALESCE(pv.version, '')::text AS version,
        (extract(epoch FROM e.created_at) * 1000000)::bigint AS created_us, COALESCE(e.created_by::text, '')::text AS created_by

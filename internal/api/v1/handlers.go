@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/legaltext"
 	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/properties/sets"
@@ -212,6 +213,9 @@ type Options struct {
 	Cleanup CleanupServices
 	// Quota is the service of the storage quotas (storage_quota_api.go, storage.md R-STOR-029); nil answers a project's quota with 503.
 	Quota *quota.Service
+	// StorageSettings is the item store that keeps the storage settings' revision and trash member (storage_settings_api.go,
+	// storage.md R-STOR-022); nil answers the storage settings with 503.
+	StorageSettings *items.Store
 	// PropertySets is the service of the administrator's property sets (properties_api.go, storage.md R-STOR-021); nil answers
 	// their operations with 503.
 	PropertySets *sets.Service

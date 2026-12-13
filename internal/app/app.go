@@ -780,7 +780,7 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		DeliveryRules: a.deliveryRulesAPI(),
 		// The cleanup rules (wire_cleanup.go).
 		Cleanup: a.cleanupAPI(),
-		Quota:   a.quotaService(),
+		Quota:   a.quotaService(), StorageSettings: part[filesArea](a.parts).items,
 		// The administrator's property sets (wire_property_sets.go).
 		PropertySets: a.propertySets(),
 		Deb:          a.debAPI(),

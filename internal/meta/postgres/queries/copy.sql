@@ -88,10 +88,10 @@ RETURNING id;
 UPDATE items t
    SET blob_sha256 = s.blob_sha256, size = s.size, media_type = s.media_type,
        declared_sha256 = s.declared_sha256, declared_sha512 = s.declared_sha512, declared_sha1 = s.declared_sha1,
-       declared_md5 = s.declared_md5, declared_mismatch = false, upstream_url = s.upstream_url, version_id = NULL,
+       declared_md5 = s.declared_md5, upstream_url = s.upstream_url, version_id = NULL,
        modified_at = now(), updated_at = now(), modified_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
   FROM items s
- WHERE t.id = sqlc.arg(id)::bigint AND s.id = sqlc.arg(source_id)::bigint;
+ WHERE t.id = sqlc.arg(id)::bigint AND s.id = sqlc.arg(source_id)::bigint AND t.trashed_at IS NULL AND s.trashed_at IS NULL;
 
 -- name: DeleteCopiedProperties :exec
 -- The properties of a replaced target item a copy writes again: those outside the reserved namespaces, and those below the kept ones

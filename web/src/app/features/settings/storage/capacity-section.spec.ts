@@ -20,12 +20,13 @@ function guard(over: Partial<StorageSettings['capacity']>): StorageSettings {
       state: 'ok',
       ...over,
     },
+    trash: { enabled: true, retentionDays: 14 },
   };
 }
 
 describe('The storage settings\' capacity (R-STOR-029)', () => {
-  it('R-STOR-029 shows the stored bytes against the capacity and the two levels as values in their fields, and saves a change', async () => {
-    const { root, fixture, get } = await renderScreen(CapacitySection, { inputs: { settings: guard({}) } });
+  it('R-STOR-029 shows the stored bytes against the capacity and the two levels as values in their fields, and saves a change under the loaded ETag with the trash can as read (R-API-012)', async () => {
+    const { root, fixture, get } = await renderScreen(CapacitySection, { inputs: { settings: guard({}), etag: '"4"' } });
     expect(text(root.querySelector('[data-testid="capacity-use"]')!)).toContain('2.0 TiB of 5.0 TiB');
     const warn = root.querySelector<HTMLInputElement>('input[name="capacity-warn"]')!;
     expect(warn.value).toBe('80');
@@ -33,7 +34,9 @@ describe('The storage settings\' capacity (R-STOR-029)', () => {
     warn.value = '70';
     await answerOf(fixture, () => warn.dispatchEvent(new Event('input')));
     await answerOf(fixture, () => button(root, /Save changes/).click());
-    expect(fake(get).puts).toEqual([[70, 95]]);
+    expect(fake(get).puts).toEqual([
+      { settings: { capacity: { warnPercent: 70, limitPercent: 95 }, trash: { enabled: true, retentionDays: 14 } }, etag: '"4"' },
+    ]);
   });
 
   it('R-STOR-029 says that nothing is guarded without a stated capacity, and refuses a warning level at the refusal level', async () => {

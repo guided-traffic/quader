@@ -539,6 +539,7 @@ const verifyBlobItemCount = `-- name: VerifyBlobItemCount :one
 SELECT count(*)::bigint FROM items WHERE blob_sha256 = $1::bytea
 `
 
+// trash: a trashed item references its blob as a live one does (R-STOR-022).
 func (q *Queries) VerifyBlobItemCount(ctx context.Context, sha256 []byte) (int64, error) {
 	row := q.db.QueryRow(ctx, verifyBlobItemCount, sha256)
 	var column_1 int64

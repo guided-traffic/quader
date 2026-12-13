@@ -722,7 +722,7 @@ func TestRealTree(t *testing.T) {
 		module, pkgs := realTyped(t)
 		wantClean(t, CheckContractAssertions(module, pkgs))
 	})
-	t.Run("R-ARCH-018 no LISTEN or NOTIFY, no change-log write outside internal/cluster, no session-level SQL, no assembled SQL", func(t *testing.T) {
+	t.Run("R-ARCH-018 no LISTEN or NOTIFY, no change-log write outside internal/cluster, no session-level SQL, no assembled SQL; R-STOR-022 every statement over items says whether it reads the trash", func(t *testing.T) {
 		vs, _ := realSQLAndCaseFold(t)
 		wantClean(t, vs)
 	})
@@ -832,6 +832,21 @@ func TestSQLSourceRules(t *testing.T) {
 		must(t, "R-ARCH-019", "internal/meta/postgres/other.go", "fmt.Sprintf")
 		mustNot(t, "internal/meta/postgres/listq/")
 		mustNot(t, "internal/meta/postgres/blobrefs.go")
+	})
+	t.Run("R-STOR-022 a statement over items that neither names trashed_at nor says why it reads the trash is named", func(t *testing.T) {
+		must(t, "R-STOR-022", "internal/meta/postgres/queries/items.sql", "ItemByID")
+		must(t, "R-STOR-022", "internal/proxy/trash.go:3", "UPDATE items")
+		n := 0
+		for _, v := range vs {
+			if v.Rule == "R-STOR-022" {
+				n++
+			}
+		}
+		// LiveItem names trashed_at, BlobReferences and counted carry the marker, an insert and item_properties read no item, the
+		// message is no SQL: two.
+		if n != 2 {
+			t.Errorf("%d violations of the trash rule, want 2:\n%s", n, strings.Join(Strings(vs), "\n"))
+		}
 	})
 	t.Run("R-ARCH-019 constant SQL and ordinary messages are not assembly", func(t *testing.T) {
 		n := 0

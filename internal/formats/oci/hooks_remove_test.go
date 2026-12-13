@@ -128,8 +128,8 @@ func TestABlobAManifestReferencesIsNotRemoved(t *testing.T) {
 	}
 }
 
-// TestATrashedManifestKeepsItsRowsAndItsTags: the rows stay while an item is in the trash (R-OCI-007), and a cascade follows
-// the reason of its event (ItemsEvent.Cascade).
+// TestATrashedManifestKeepsItsRowsAndItsTags: the rows stay while an item is in the trash (R-OCI-007), the trash records the deletion
+// (storage.md Q-STOR-760), and a cascade follows the reason of its event (ItemsEvent.Cascade).
 //
 // Mechanism of R-OCI-018, not a proof of its criteria: it checks one step of the cascade, the hook or the grammar of a reference;
 // the criteria are the index delete with a shared child, the 409 for a child and the conformance content-management category.
@@ -137,7 +137,7 @@ func TestATrashedManifestKeepsItsRowsAndItsTags(t *testing.T) {
 	st := graph()
 	h := listHost(t, st)
 	got, err := runHook(t, h, st, "trash", mpath(7))
-	if err != nil || len(got) != 0 || len(st.l().deleted) != 0 {
+	if err != nil || len(got) != 0 || len(st.l().deleted) != 1 {
 		t.Fatalf("cascade %q, recorded %v, err %v", got, st.l().deleted, err)
 	}
 	if _, ok := st.manifests[manifestKey("app", digestN(7))]; !ok {

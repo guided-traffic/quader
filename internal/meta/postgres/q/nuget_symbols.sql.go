@@ -297,7 +297,7 @@ SELECT sp.item_id,
        sp.indexed_at,
        COALESCE(sp.index_error, '')::text AS index_error
   FROM nuget_symbol_package sp
-  JOIN items i ON i.id = sp.item_id
+  JOIN items i ON i.id = sp.item_id AND i.trashed_at IS NULL
   JOIN package_versions pv ON pv.id = sp.version_id
   JOIN packages p ON p.id = pv.package_id
   JOIN repositories r ON r.id = p.repo_id
@@ -323,8 +323,8 @@ type NuGetSymbolPackageForIndexRow struct {
 // indexing job of a symbol package, the lookup of a symbol key, and the checksum a remote recorded of a cached PDB. The push's
 // own statement, NuGetInsertSymbolPackage, is in nuget_local.sql: it runs in the transaction of the push.
 // What the indexing job of one symbol package reads: the stored .snupkg (its blob and size), the repository and the ID and
-// version of the package it belongs to, and the indexing state. No row: the version (or its symbol package) is gone, and the job
-// has nothing to do.
+// version of the package it belongs to, and the indexing state. No row: the version (or its symbol package) is gone or in the trash,
+// and the job has nothing to do.
 func (q *Queries) NuGetSymbolPackageForIndex(ctx context.Context, versionID int64) ([]NuGetSymbolPackageForIndexRow, error) {
 	rows, err := q.db.Query(ctx, nuGetSymbolPackageForIndex, versionID)
 	if err != nil {

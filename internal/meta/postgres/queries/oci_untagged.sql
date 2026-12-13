@@ -101,4 +101,4 @@ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.name = sqlc.arg(name)::text AN
 SELECT i.path::text AS path
   FROM items i
   JOIN item_download_stats s ON s.item_id = i.id
- WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = ANY(sqlc.arg(paths)::text[]) AND s.downloads > 0;
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = ANY(sqlc.arg(paths)::text[]) AND i.trashed_at IS NULL AND s.downloads > 0;

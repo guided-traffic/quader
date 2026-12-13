@@ -205,6 +205,21 @@ func (e *env) tag(repo, name, tag, body string) {
 		id, name, tag, name+"/_tags/"+tag)
 }
 
+// trashOff switches the trash can off (storage.md R-STOR-022), so that a delete removes for good: the tests of what a permanent removal
+// does to the format's rows; the trash keeps them (R-OCI-007), which the format contract's kit shows.
+func (e *env) trashOff() {
+	e.t.Helper()
+	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false, version = version + 1 WHERE id = 1`)
+}
+
+// trashedIn is the number of trashed items of the repository and the number of trash operations that hold them.
+func (e *env) trashedIn(repo string) (items, operations int64) {
+	e.t.Helper()
+	id := e.repoID(repo)
+	return e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND trashed_at IS NOT NULL`, id),
+		e.st.Number(`SELECT count(DISTINCT trash_operation) FROM items WHERE repo_id = $1 AND trashed_at IS NOT NULL`, id)
+}
+
 // itemCount is the number of live items at the path.
 func (e *env) itemCount(repo, path string) int64 {
 	return e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2 AND trashed_at IS NULL`, e.repoID(repo), path)

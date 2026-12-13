@@ -20,7 +20,7 @@ func (fx *fixture) get(path string) (int, string) {
 
 // TestR_OLL_020_ARemovalJournalsEveryManifestWhoseRowGoes: removing a model's last tag journals ollama.manifest.deleted for the model with
 // the number of items its cascade removed; removing a list's tag journals the list and the child only it named; a removal into the trash
-// takes the model with its tag, drops no row and journals nothing, and its restore brings the model back. Unit tier on the kit's memory
+// takes the model with its tag, drops no row and journals the model (storage.md Q-STOR-760), and its restore brings the model back. Unit tier on the kit's memory
 // host, blobs of a few bytes.
 func TestR_OLL_020_ARemovalJournalsEveryManifestWhoseRowGoes(t *testing.T) {
 	fx := newFixture(t)
@@ -40,9 +40,10 @@ func TestR_OLL_020_ARemovalJournalsEveryManifestWhoseRowGoes(t *testing.T) {
 	if err := fx.h.Remove(t.Context(), rq, "trash", TagPath(name, "1b")); err != nil {
 		t.Fatal(err)
 	}
-	if len(fx.twin.deleted) != 0 {
-		t.Fatalf("a removal into the trash journaled %+v", fx.twin.deleted)
+	if len(fx.twin.deleted) != 1 || fx.twin.deleted[0].Name != name {
+		t.Fatalf("a removal into the trash journaled %+v, want the model", fx.twin.deleted)
 	}
+	fx.twin.deleted = nil
 	cfgM, layersM := model("model")
 	if code, _ := fx.get(name + "/manifests/" + digest(manifestOf(cfgM, layersM))); code != http.StatusNotFound {
 		t.Fatalf("the trashed tag's model answers %d, want 404: it goes to the trash with its last tag", code)
@@ -137,6 +138,7 @@ func TestR_OLL_020_APurgeLeavesAModelAPushStoredAgain(t *testing.T) {
 	if err := push(fx.h); err != nil {
 		t.Fatal(err)
 	}
+	fx.twin.deleted = nil // the trash journaled the model (storage.md Q-STOR-760)
 	if err := fx.h.Purge(t.Context(), nil, ManifestPath(name, d), TagPath(name, "1b"), BlobPath(name, digest(cfg.data))); err != nil {
 		t.Fatal(err)
 	}

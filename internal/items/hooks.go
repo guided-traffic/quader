@@ -88,8 +88,11 @@ type Removed struct {
 type RemovedEvent struct {
 	Repo  RepoRef
 	Items []Removed
-	// Reason is "delete", or "move" for the source's files of a move (storage.md Q-STOR-743).
+	// Reason is "delete" for a permanent removal, "trash" for a move to the trash can (R-STOR-022), "purge" for the removal of trashed
+	// items, "move" for the source's files of a move (Q-STOR-743), or the reason of the removal a cascade follows.
 	Reason string
+	// Operation is the trash operation of a removal with the reason "trash": a cascade of the hook joins it (Q-STOR-744); "" otherwise.
+	Operation string
 	// Actor is the principal id behind the removal, "" for none.
 	Actor string
 	// By is the audit actor of the removal, the zero value for a removal without a request (a retention run, a trash purge, a job).
@@ -109,7 +112,7 @@ type RemovedEvent struct {
 type Hooks interface {
 	// OnCommit runs after the item row and CommitSpec.Extra, before the audit row.
 	OnCommit(ctx context.Context, tx meta.Tx, e CommitEvent) error
-	// OnItemsRemoved runs after the rows were deleted, before their audit rows.
+	// OnItemsRemoved runs after the rows were deleted or trashed, before their audit rows.
 	OnItemsRemoved(ctx context.Context, tx meta.Tx, e RemovedEvent) error
 }
 

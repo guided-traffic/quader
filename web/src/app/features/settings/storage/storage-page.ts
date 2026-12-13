@@ -108,7 +108,8 @@ export class StoragePage {
   protected readonly connectionsResource = resource({ loader: () => this.api.connections() });
   /** The capacity guard (storage.md R-STOR-029): the tile Stored, the section Capacity and the connections' levels read it. */
   protected readonly capacityResource = resource({ loader: () => this.settingsApi.get() });
-  protected readonly capacity = computed(() => valueOf(this.capacityResource) ?? null);
+  protected readonly capacity = computed(() => valueOf(this.capacityResource)?.settings ?? null);
+  protected readonly capacityEtag = computed(() => valueOf(this.capacityResource)?.etag ?? '');
   protected readonly capacityFailure = failureOf(this.capacityResource);
   protected readonly levels = computed(() => levelsOf(this.capacity()?.capacity));
   protected readonly historyResource = resource({ params: () => this.activePeriod(), loader: ({ params }) => this.api.history(params) });

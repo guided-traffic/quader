@@ -155,6 +155,7 @@
   <div id="capacity" class="page-section links-section">
     <quader-storage-capacity
       [settings]="capacity()"
+      [etag]="capacityEtag()"
       [failure]="capacityFailure()"
       [connections]="connections()"
       (saved)="capacityResource.set($event)"

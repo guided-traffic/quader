@@ -232,7 +232,9 @@ func (w *writer) AutoClaim(ctx context.Context, name string) (formats.AutoClaimR
 }
 
 // DeleteItems removes the files at the canonical paths of a repository in this
-// transaction, as the actor of the request this writer is bound to (R-STOR-018).
+// transaction, as the actor of the request this writer is bound to (R-STOR-018): a
+// person's protocol delete, which goes to the trash can of a local repository
+// while it is enabled (storage.md Q-STOR-745).
 func (w *writer) DeleteItems(ctx context.Context, repo formats.RepoRef, paths ...string) error {
 	if w.req == nil || w.d.remove == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "Items are removed for a request through Host.Write; this writer cannot.")
@@ -246,7 +248,7 @@ func (w *writer) DeleteItems(ctx context.Context, repo formats.RepoRef, paths ..
 	return w.d.remove.RemoveIn(ctx, w.tx, items.RemoveSpec{
 		Repo:  items.RepoRef{ID: repo.ID, Name: repo.Name, Class: string(repo.Class), Format: string(repo.Format)},
 		Paths: paths, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: w.req.Subject.Endpoint,
-		Check: w.d.check,
+		Check: w.d.check, Trash: true,
 	})
 }
 

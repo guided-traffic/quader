@@ -79,7 +79,7 @@ SELECT DISTINCT i.id
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256 AND o.scheme = 'npm-registry'
   JOIN signature_attachments a ON a.signature_id = s.id AND a.source = 'issued'
-  JOIN items i ON i.id = a.item_id
+  JOIN items i ON i.id = a.item_id AND i.trashed_at IS NULL
   JOIN package_versions pv ON pv.id = i.version_id AND pv.lead_item_id = i.id
  WHERE s.identity_id = ANY($1::bigint[]) AND pv.package_id = ANY($2::bigint[])
  ORDER BY i.id
@@ -118,7 +118,7 @@ SELECT p.id, p.repo_id, p.name
   JOIN package_versions pv ON pv.id = i.version_id AND pv.lead_item_id = i.id
   JOIN packages p ON p.id = pv.package_id
   JOIN repositories r ON r.id = p.repo_id AND r.format = 'npm' AND r.class = 'local'
- WHERE i.id = $1::bigint
+ WHERE i.id = $1::bigint AND i.trashed_at IS NULL
    FOR UPDATE OF p
 `
 
@@ -198,7 +198,7 @@ SELECT DISTINCT p.id, p.repo_id, p.name
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256 AND o.scheme = 'npm-registry'
   JOIN signature_attachments a ON a.signature_id = s.id AND a.source = 'issued'
-  JOIN items i ON i.id = a.item_id
+  JOIN items i ON i.id = a.item_id AND i.trashed_at IS NULL
   JOIN package_versions pv ON pv.id = i.version_id AND pv.lead_item_id = i.id
   JOIN packages p ON p.id = pv.package_id
   JOIN repositories r ON r.id = p.repo_id AND r.format = 'npm' AND r.class = 'local'
@@ -264,7 +264,7 @@ type SigningNPMProvenancePackagesRow struct {
 // The packages of local npm repositories with a version whose provenance bundle is among the signatures named, locked FOR UPDATE in id
 // order before the signature job writes their verdicts, as a publish locks its package before it records signatures: a local document
 // names dist.attestations by those verdicts (signatures.md R-SIG-028, Q-SIG-103), so the job raises each package's revision in the same
-// transaction.
+// transaction. trash: the package of a version in the trash is locked as well; it changes no document.
 func (q *Queries) SigningNPMProvenancePackages(ctx context.Context, signatureIds []int64) ([]SigningNPMProvenancePackagesRow, error) {
 	rows, err := q.db.Query(ctx, signingNPMProvenancePackages, signatureIds)
 	if err != nil {

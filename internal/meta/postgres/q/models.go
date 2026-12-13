@@ -2135,6 +2135,7 @@ type RepositoryUsage struct {
 	Files        int64
 	Folders      int64
 	UpdatedAt    pgtype.Timestamptz
+	TrashedBytes int64
 }
 
 type RevocationOutbox struct {
@@ -2514,6 +2515,15 @@ type StorageLimitState struct {
 	ReachedAt pgtype.Timestamptz
 }
 
+type StorageSetting struct {
+	ID                 int16
+	Version            int64
+	TrashEnabled       bool
+	TrashRetentionDays int32
+	UpdatedAt          pgtype.Timestamptz
+	UpdatedBy          pgtype.UUID
+}
+
 type StorageSummary struct {
 	ID         int16
 	ComputedAt pgtype.Timestamptz
@@ -2529,6 +2539,7 @@ type StorageUsageDelta struct {
 	Folders       int64
 	PhysicalBytes int64
 	Blobs         int64
+	TrashedBytes  int64
 }
 
 type StorageUsageTotal struct {
@@ -2638,6 +2649,19 @@ type TfVersion struct {
 	SignedBy    pgtype.Text
 	Readme      pgtype.Text
 	ReadmeFile  pgtype.Text
+}
+
+type TrashOperation struct {
+	ID        pgtype.UUID
+	RepoID    int64
+	Path      string
+	Cause     string
+	Package   string
+	Version   string
+	Items     int64
+	Bytes     int64
+	TrashedAt pgtype.Timestamptz
+	TrashedBy pgtype.UUID
 }
 
 type UiAsset struct {

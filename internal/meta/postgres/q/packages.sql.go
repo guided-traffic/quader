@@ -80,7 +80,7 @@ const getItemPackage = `-- name: GetItemPackage :many
 SELECT v.package_id
   FROM items i
   JOIN package_versions v ON v.id = i.version_id
- WHERE i.id = $1::bigint
+ WHERE i.id = $1::bigint AND i.trashed_at IS NULL
 `
 
 // The package an item belongs to through its version; no row for an item that
@@ -614,7 +614,7 @@ func (q *Queries) ReadRestoredAt(ctx context.Context) ([]string, error) {
 const setLeadItem = `-- name: SetLeadItem :many
 UPDATE package_versions
    SET lead_item_id = $1::bigint,
-       document_sha256 = CASE WHEN $2::boolean THEN (SELECT i.blob_sha256 FROM items i WHERE i.id = $1::bigint)
+       document_sha256 = CASE WHEN $2::boolean THEN (SELECT i.blob_sha256 FROM items i WHERE i.id = $1::bigint AND i.trashed_at IS NULL)
                               ELSE document_sha256 END
  WHERE id = $3::bigint
 RETURNING package_id

@@ -8,7 +8,7 @@ the owner's #68). A quota is opt-in: no repository and no project has one until 
 | A repository's quota | `storage.quota` of the repository document (bytes, ≥ 1 MiB), local repositories only | the project's Owner, `repositories:write-config` |
 | A project's quota | `project_storage_quota` (migration `00212_storage_quotas`), `/api/v1/projects/{projectKey}/storage-quota` | `limits:write` (instance administrator) |
 | A scope at its quota | `storage_limit_state`, written by the task `quota-watch` | nobody; transient |
-| The capacity guard's levels | `storage.capacity.warn_percent`, `limit_percent` (declared, read-only), else `system_state` key `storage_capacity`, `/api/v1/settings/storage` | `settings:write`; 80 and 95 until changed |
+| The capacity guard's levels | `storage.capacity.warn_percent`, `limit_percent` (declared, read-only), else `system_state` key `storage_capacity`, `/api/v1/settings/storage` (written by `SetLevelsTx` in the transaction of the document's revision, Q-STOR-758) | `settings:write`; 80 and 95 until changed |
 | The capacity | the smallest `capacity` of the connections without `drain` (`config.Storage.StatedCapacity`) | the chart |
 | The guard's recorded state | `system_state` key `storage_capacity_state` (`warning`, `limit`, `none`), written by `quota-watch` | nobody |
 

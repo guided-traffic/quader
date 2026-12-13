@@ -51,6 +51,9 @@ type DeleteArgs struct {
 	// Subject names the caller for the job's guard (JobGuard): who asked, with which credential, on which endpoint, and none of the
 	// grants the request was decided with, which the guard reads again for every batch. A job without it removes nothing.
 	Subject json.RawMessage `json:"subject"`
+	// Trash is the trash operation the job trashes its files in, decided when the request queued it (Q-STOR-745); "" removes them for
+	// good. The first batch writes the operation's row.
+	Trash string `json:"trash,omitempty"`
 	// all removes every item of the subtree whatever its id, with no guard: EraseCache only, which no request asks for. A job's
 	// arguments never carry it.
 	all bool
@@ -79,6 +82,9 @@ type DeleteSpec struct {
 	// it and asks the format about the files (R-AUTHZ-018: the ownership of the
 	// packages they belong to).
 	Extra func(ctx context.Context, tx meta.Tx, files []string) error
+	// Trash asks for the trash can: the caller is a person's delete (Q-STOR-745). The files go to the trash, in one trash operation
+	// named by Path, when the repository is local and the trash can is enabled; otherwise they are removed for good.
+	Trash bool
 }
 
 // DeleteResult is the outcome of a delete: Done when the subtree was removed,
@@ -93,10 +99,12 @@ type DeleteResult struct {
 // checked (DeleteSpec.Check) before anything is removed. A subtree of at most
 // storage.delete.max_sync_items items is removed at once, with its events and
 // the empty implicit folders above it; a larger one by the job [DeleteJobKind]
-// in batches of storage.delete.batch_size. Items are deleted permanently: the
-// trash can is P1 (R-STOR-022), and the blobs go to the collection through the
-// statement trigger of the items table. The storage hooks learn of the removed
-// files in the removing transaction.
+// in batches of storage.delete.batch_size. With DeleteSpec.Trash the files of a
+// local repository go to the trash can in one trash operation while it is
+// enabled (R-STOR-022); otherwise they are deleted permanently, and the blobs go
+// to the collection through the statement trigger of the items table. Folders are
+// removed either way. The storage hooks learn of the removed files in the
+// removing transaction.
 func (s *Store) Delete(ctx context.Context, spec DeleteSpec) (DeleteResult, error) {
 	if spec.Path == "" {
 		return DeleteResult{}, errs.E(errs.Invalid, errs.CodeInvalidPath,
@@ -106,7 +114,8 @@ func (s *Store) Delete(ctx context.Context, spec DeleteSpec) (DeleteResult, erro
 	lo, hi := subtreeBounds(spec.Path)
 	var count int64
 	if err := s.read(ctx, func(qs *q.Queries) error {
-		// A generated item is never deleted by a client, and a subtree that holds one is refused whole (R-STOR-018).
+		// A generated item is never deleted by a client on its own, and a subtree that holds one is refused whole unless the lead of the
+		// generated item's version goes in the same delete (R-STOR-018, ADR-484).
 		has, err := qs.HasGeneratedInSubtree(ctx, q.HasGeneratedInSubtreeParams{RepoID: repo.ID, Path: spec.Path, Lo: lo, Hi: hi})
 		if err != nil {
 			return err
@@ -131,10 +140,8 @@ func (s *Store) Delete(ctx context.Context, spec DeleteSpec) (DeleteResult, erro
 		if err != nil {
 			return err
 		}
-		for _, r := range rows {
-			if r.Generated {
-				return GeneratedItem()
-			}
+		if err := takesGenerated(ctx, qs, rows); err != nil {
+			return err
 		}
 		// The check and the removal see the same rows, inside one transaction.
 		if err := checkRows(ctx, spec.Check, rows); err != nil {
@@ -145,7 +152,13 @@ func (s *Store) Delete(ctx context.Context, spec DeleteSpec) (DeleteResult, erro
 				return err
 			}
 		}
-		if err := s.removeRows(ctx, tx, qs, who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, root: spec.Path}, repo, rows, scopeOf(rows)); err != nil {
+		w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, root: spec.Path}
+		if trash, err := trashFor(ctx, qs, repo, spec.Trash); err != nil {
+			return err
+		} else if trash {
+			w.trash = newTrashOp(repo, spec.Path, CauseDelete, spec.Actor)
+		}
+		if err := s.removeRows(ctx, tx, qs, w, repo, rows, scopeOf(rows)); err != nil {
 			return err
 		}
 		return s.sweepAncestors(ctx, tx, qs, repo.ID, ParentOf(spec.Path))
@@ -165,17 +178,10 @@ type who struct {
 	// root is the path the person named, a folder or a file; "" where a format named the paths. A file of a format whose unit is a file
 	// names it as its unit when it is a folder (R-OPS-056).
 	root string
-	// reason is the reason the storage hooks learn: "delete", or "move" for the source's half of a move (Q-STOR-743), which records
-	// artifact.moved per file in place of artifact.deleted.
+	// trash is the trash operation the files go to; nil removes them for good (R-STOR-022).
+	trash *trashOp
+	// reason is the reason of a permanent removal's events, "" for "delete" (a cascade's follows its removal, Q-STOR-744).
 	reason string
-}
-
-// removal is the reason the storage hooks learn of a removal by w.
-func (w who) removal() string {
-	if w.reason == "" {
-		return "delete"
-	}
-	return w.reason
 }
 
 type subtreeRow struct {
@@ -186,6 +192,42 @@ type subtreeRow struct {
 	Size   int64
 	// Generated marks an item the publication port wrote (Q-STOR-182).
 	Generated bool
+	// VersionID is the version the item belongs to, 0 for none.
+	VersionID int64
+}
+
+// takesGenerated refuses rows that hold a generated item the removal may not take: one of no version, or of a version whose lead item is
+// not among the rows (R-STOR-018). A generated item of a version whose lead goes with it goes too (ADR-484): the PDBs a NuGet symbol
+// package's index extracted go with their version's folder.
+func takesGenerated(ctx context.Context, qs *q.Queries, rows []subtreeRow) error {
+	in := make(map[int64]bool, len(rows))
+	var versions []int64
+	for _, r := range rows {
+		in[r.ID] = !r.Generated
+		if r.Generated {
+			if r.VersionID == 0 {
+				return GeneratedItem()
+			}
+			versions = append(versions, r.VersionID)
+		}
+	}
+	if len(versions) == 0 {
+		return nil
+	}
+	leads, err := qs.LeadItemsOfVersions(ctx, versions)
+	if err != nil {
+		return err
+	}
+	lead := make(map[int64]int64, len(leads))
+	for _, l := range leads {
+		lead[l.ID] = l.LeadItemID
+	}
+	for _, v := range versions {
+		if !in[lead[v]] {
+			return GeneratedItem()
+		}
+	}
+	return nil
 }
 
 // subtree reads the live items at a path and below it, in path order, in keyset
@@ -202,7 +244,7 @@ func subtree(ctx context.Context, qs *q.Queries, rid int64, path string, filesOn
 			return nil, err
 		}
 		for _, r := range rows {
-			out = append(out, subtreeRow{ID: r.ID, Path: r.Path, Kind: r.Kind, Digest: r.BlobSha256, Size: r.Size.Int64, Generated: r.Generated})
+			out = append(out, subtreeRow{ID: r.ID, Path: r.Path, Kind: r.Kind, Digest: r.BlobSha256, Size: r.Size.Int64, Generated: r.Generated, VersionID: r.VersionID})
 		}
 		if len(rows) < 1000 {
 			return out, nil
@@ -272,11 +314,12 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 				return err
 			}
 		}
-		removed, err := qs.DeleteItemsByID(ctx, q.DeleteItemsByIDParams{Ids: fileIDs[i:min(i+5000, len(fileIDs))], RepoID: repo.ID})
+		removed, ev, err := s.takeFiles(ctx, qs, w, repo, fileIDs[i:min(i+5000, len(fileIDs))])
 		if err != nil {
 			return err
 		}
-		ev := RemovedEvent{Repo: repo, Reason: w.removal(), Actor: actorID(w.actor), By: w.actor, Source: w.source, InScope: scope, Items: make([]Removed, len(removed))}
+		ev.InScope = withOperation(scope, qs, w.trash, repo.ID)
+		ev.Items = make([]Removed, len(removed))
 		for j, r := range removed {
 			ev.Items[j] = Removed{Item: Ref{ID: r.ID, Repo: repo, Path: r.Path}, Size: r.Size.Int64, Version: r.VersionID}
 			copy(ev.Items[j].Digest[:], r.BlobSha256)
@@ -317,9 +360,28 @@ func (s *Store) removeRows(ctx context.Context, tx meta.Tx, qs *q.Queries, w who
 	return nil
 }
 
+// takeFiles moves the files to the trash in the removal's operation, or deletes them for good, and returns what it took with the event
+// the storage hooks get: the reason "trash" with the operation, else the removal's reason.
+func (s *Store) takeFiles(ctx context.Context, qs *q.Queries, w who, repo RepoRef, ids []int64) ([]q.DeleteItemsByIDRow, RemovedEvent, error) {
+	ev := RemovedEvent{Repo: repo, Reason: ReasonDelete, Actor: actorID(w.actor), By: w.actor, Source: w.source}
+	if w.trash.on() {
+		ev.Reason, ev.Operation = ReasonTrash, w.trash.id
+		removed, err := s.trashRows(ctx, qs, repo, w.trash, w.actor, ids)
+		return removed, ev, err
+	}
+	if w.reason != "" {
+		ev.Reason = w.reason
+	}
+	removed, err := qs.DeleteItemsByID(ctx, q.DeleteItemsByIDParams{Ids: ids, RepoID: repo.ID})
+	return removed, ev, err
+}
+
 func (s *Store) recordDeleted(ctx context.Context, tx meta.Tx, w who, repo RepoRef, path string, digest []byte, size int64) error {
 	repoKey := repo.Name
 	details := map[string]any{"path": path, "sha256": hex.EncodeToString(digest), "size": size}
+	if w.trash.on() {
+		details["trashed"], details["operation"] = true, w.trash.id
+	}
 	s.nameChangeUnit(details, repo.Format, path, w.root, true)
 	raw, err := json.Marshal(details)
 	if err != nil {
@@ -409,9 +471,21 @@ func (s *Store) enqueueDelete(ctx context.Context, repo RepoRef, spec DeleteSpec
 				return err
 			}
 		}
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		args := DeleteArgs{RepoID: repo.ID, Key: repo.Name, Class: repo.Class, Format: repo.Format, Path: spec.Path, Actor: spec.Actor, MaxID: maxID, Subject: spec.Subject}
+		if trash, err := trashFor(ctx, qs, repo, spec.Trash); err != nil {
+			return err
+		} else if trash {
+			// The job's batches trash in one operation; its row is written by the first batch, so a delete that a running job of the
+			// same subtree answers leaves none.
+			args.Trash = newTrashOp(repo, spec.Path, CauseDelete, spec.Actor).id
+		}
 		job, err := s.jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
 			Kind: DeleteJobKind, DedupKey: DeleteJobKind + ":" + strconv.FormatInt(repo.ID, 10) + ":" + spec.Path,
-			Args:       DeleteArgs{RepoID: repo.ID, Key: repo.Name, Class: repo.Class, Format: repo.Format, Path: spec.Path, Actor: spec.Actor, MaxID: maxID, Subject: spec.Subject},
+			Args:       args,
 			TargetKind: "item", TargetKey: repo.Name.String() + "/" + spec.Path, CreatedBy: actorID(spec.Actor),
 		})
 		if err != nil {
@@ -565,7 +639,13 @@ func (s *Store) deleteFileBatch(ctx context.Context, a DeleteArgs, st *deleteRun
 			}
 			ctx = WithCascadeGuard(ctx, func(ctx context.Context, paths []string) error { return refusal(guard.Check(ctx, paths)) })
 		}
-		return s.removeRows(ctx, tx, qs, who{actor: a.Actor, root: a.Path}, repo, items, jobScope(qs, a))
+		w := who{actor: a.Actor, root: a.Path}
+		if a.Trash != "" {
+			w.trash = &trashOp{id: a.Trash, pending: &q.InsertTrashOperationParams{
+				ID: a.Trash, RepoID: a.RepoID, Path: a.Path, Cause: CauseDelete, Actor: actorID(a.Actor),
+			}}
+		}
+		return s.removeRows(ctx, tx, qs, w, repo, items, jobScope(qs, a))
 	})
 	return n, err
 }
@@ -668,10 +748,23 @@ type RemoveSpec struct {
 	// any is removed; an error refuses the whole removal. Nil decides nothing: the caller
 	// decided every path before.
 	Check func(ctx context.Context, files []string) error
+	// Trash asks for the trash can (Q-STOR-745): the caller is a person's delete through a format's protocol or a cleanup rule. The files
+	// go to the trash in a new trash operation of Cause, named by the first path, when the repository is local and the trash can is
+	// enabled; otherwise they are removed for good. A format's own retention, a remote's cache and the system never ask.
+	Trash bool
+	// Cause is the cause of the operation Trash creates: CauseDelete ("" too) or CauseCleanup.
+	Cause string
+	// Operation is the trash operation of the removal a storage hook's cascade follows (RemovedEvent.Operation): the files go to the
+	// trash in it, whatever Trash and the settings say (Q-STOR-744). With the reason "purge" it is the operation being purged.
+	Operation string
+	// Reason is the reason of a permanent removal's events, "" for "delete": a cascade passes the reason of the removal it follows. A
+	// purge's cascade ("purge") purges what Operation holds at the paths and never a live item (Q-STOR-760).
+	Reason string
 }
 
-// RemoveIn removes the files at the paths of spec permanently, in the transaction
-// of the caller, as [Store.Delete] removes a subtree: the storage hook learns of
+// RemoveIn removes the files at the paths of spec, in the transaction of the caller,
+// as [Store.Delete] removes a subtree: to the trash in an operation (spec.Trash,
+// spec.Operation) or permanently; the storage hook learns of
 // the removed files in this transaction, their events are written, and the
 // implicit folders that stay empty go. The caller decided the paths it names (a
 // format's route has authorized the action on its package); spec.Check, when set,
@@ -681,6 +774,12 @@ func (s *Store) RemoveIn(ctx context.Context, tx meta.Tx, spec RemoveSpec) error
 	qs, err := queries(tx)
 	if err != nil {
 		return err
+	}
+	if spec.Reason == ReasonPurge {
+		if spec.Operation == "" {
+			return errs.E(errs.Internal, errs.CodeInternal, "A purge's cascade names no trash operation.")
+		}
+		return s.purgeIn(ctx, tx, qs, spec)
 	}
 	var rows []subtreeRow
 	seen := map[int64]bool{}
@@ -713,8 +812,16 @@ func (s *Store) RemoveIn(ctx context.Context, tx meta.Tx, spec RemoveSpec) error
 			return err
 		}
 	}
-	if err := s.removeRows(ctx, tx, qs, who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint}, spec.Repo, rows,
-		joinScope(scopeOf(rows), spec.InScope)); err != nil {
+	w := who{actor: spec.Actor, source: spec.Source, endpoint: spec.Endpoint, reason: spec.Reason}
+	switch trash, err := trashFor(ctx, qs, spec.Repo, spec.Trash); {
+	case spec.Operation != "":
+		w.trash = joinTrashOp(spec.Operation)
+	case err != nil:
+		return err
+	case trash:
+		w.trash = newTrashOp(spec.Repo, spec.Paths[0], spec.Cause, spec.Actor)
+	}
+	if err := s.removeRows(ctx, tx, qs, w, spec.Repo, rows, joinScope(scopeOf(rows), spec.InScope)); err != nil {
 		return err
 	}
 	for _, p := range spec.Paths {

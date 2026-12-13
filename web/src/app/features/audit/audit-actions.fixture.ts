@@ -242,6 +242,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'storage.quota.changed',
   'storage.quota.cleared',
   'storage.quota.reached',
+  'storage.trash.changed',
   'system.backup.completed',
   'system.backup.deleted',
   'system.backup.failed',

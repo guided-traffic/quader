@@ -354,7 +354,7 @@ func TestR_AUTHZ_006_OverwriteNeedsItsOwnAction(t *testing.T) {
 		if got := a.get("reader", p); !bytes.Equal(got.body, second) {
 			t.Fatal("the new content is not served")
 		}
-		if n := te.number("SELECT count(*) FROM items WHERE path = 'app/1.0/app.tgz'"); n != 1 {
+		if n := te.number("SELECT count(*) FROM items WHERE path = 'app/1.0/app.tgz' AND trashed_at IS NULL"); n != 1 {
 			t.Errorf("%d items", n)
 		}
 		deployed := a.rec.ofType("artifact.deployed")

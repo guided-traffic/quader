@@ -20,6 +20,7 @@ import (
 // (R-SIG-024). Integration, about 2 s, bytes.
 func TestR_SIG_025_AnImagesDeletionTakesItsSignatures(t *testing.T) {
 	e := newEnv(t)
+	e.trashOff() // the attachments' rows go with a permanent removal; the trash keeps them for the restore
 	repo := e.repoID(repoLocal)
 	layer := e.put(repoLocal, "app/_blobs/"+dg(sha256Of("layer")), "layer", "application/octet-stream")
 	img := e.manifestOf(repoLocal, "app", `{"schemaVersion":2,"mediaType":"`+manifest+`","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"`+dg(layer)+`","size":5},"layers":[]}`, manifest, nil, "", ref{layer, "blob"})

@@ -6583,8 +6583,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the capacity guard of the installation's storage
-         * @description The capacity guard (storage.md R-STOR-029): the levels in percent of the stated capacity, the smallest `capacity` a
+         * Read the installation's storage settings
+         * @description One document with one revision, answered as its `ETag` (R-API-012): the capacity guard and the trash can. A change of the
+         *     stored bytes moves no revision, so the read answers no `304`.
+         *
+         *     `trash` (storage.md R-STOR-022, Q-STOR-749): whether a deletion, an overwrite and a cleanup rule's removal in a local
+         *     repository go to the repository's trash can, and how many days an entry stays there before a collection run removes it for
+         *     good; enabled and 14 days until an administrator changes them.
+         *
+         *     The capacity guard (R-STOR-029): the levels in percent of the stated capacity, the smallest `capacity` a
          *     connection without `drain` states in the answering replica's configuration (R-STOR-050); none stated is no guard and the
          *     state `none`. From `warnPercent` Quader warns (a log line, `storage.capacity.warning`, a notice to the instance's
          *     administrators) and mirror passes, syncs and bulk downloads add nothing; from `limitPercent` every client upload and every new
@@ -6595,8 +6602,16 @@ export interface paths {
          */
         get: operations["getStorageSettings"];
         /**
-         * Set the levels of the capacity guard
-         * @description Sets the warning and the refusal level in percent, each 1 to 100 and the warning below the refusal (`422 validation_failed`
+         * Replace the installation's storage settings
+         * @description Replaces the document under `If-Match` (R-API-012): `428 precondition_required` without it, `412 precondition_failed` with
+         *     `currentEtag` when another write came first, `If-Match: *` overwrites deliberately. Both members are required; the levels and
+         *     the trash member are written in one transaction, and the revision grows once when either changed.
+         *
+         *     `trash.retentionDays` is 0 to 365 (`422 validation_failed` otherwise); 0 removes every entry at the next collection run.
+         *     Turning the trash can off sends later deletions straight to removal and leaves what the trash can holds to its retention. A
+         *     change writes `storage.trash.changed` with both fields before and after.
+         *
+         *     Sets the warning and the refusal level in percent, each 1 to 100 and the warning below the refusal (`422 validation_failed`
          *     otherwise). A level the configuration declares answers `409 managed_by_config` when the body changes it; sent back unchanged it
          *     passes. A level left out keeps its value. The levels take effect at the next upload of every replica. Writes
          *     `storage.capacity.changed` with each level before and after, only when one changed. `declared`, `capacityBytes`, `usedBytes`
@@ -12468,9 +12483,17 @@ export interface components {
             /** @description Set while the configuration declares `oci.untagged_manifest_retention`; the value is then read-only. */
             readonly declared?: boolean;
         };
-        /** @description The settings of the installation's storage that an administrator changes (storage.md R-STOR-029). */
+        /** @description The settings of the installation's storage that an administrator changes (storage.md R-STOR-029, R-STOR-022). */
         StorageSettings: {
             capacity: components["schemas"]["StorageCapacitySettings"];
+            trash: components["schemas"]["StorageTrashSettings"];
+        };
+        /** @description The repositories' trash can (storage.md R-STOR-022, Q-STOR-749). */
+        StorageTrashSettings: {
+            /** @description Whether a deletion, an overwrite and a cleanup rule's removal in a local repository go to its trash can. On until changed. */
+            enabled: boolean;
+            /** @description The days an entry stays in the trash can before a collection run removes it for good; 0 removes it at the next run. 14 until changed. */
+            retentionDays: number;
         };
         /** @description The capacity guard (storage.md R-STOR-029): the levels in percent of the stated capacity, and the guard's figures now. */
         StorageCapacitySettings: {
@@ -41504,9 +41527,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The guard in force. */
+            /** @description The settings in force. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -41522,6 +41546,10 @@ export interface operations {
                      *         "capacityBytes": 5497558138880,
                      *         "usedBytes": 1893341184512,
                      *         "state": "ok"
+                     *       },
+                     *       "trash": {
+                     *         "enabled": true,
+                     *         "retentionDays": 14
                      *       }
                      *     }
                      */
@@ -41538,7 +41566,10 @@ export interface operations {
     putStorageSettings: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -41548,9 +41579,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The guard after the change. */
+            /** @description The settings after the change. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -41561,9 +41593,11 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

@@ -55,7 +55,7 @@ func TestR_STOR_018_ARemovalDoesNotWaitForAFolderAnotherTransactionHolds(t *test
 			t.Fatalf("the delete answered while the removal had not committed: %d %s", res.status, res.body)
 		default:
 		}
-		return e.number("SELECT count(*) FROM items WHERE path = 'a/b/only.bin'") == 0
+		return e.number("SELECT count(*) FROM items WHERE path = 'a/b/only.bin' AND trashed_at IS NULL") == 0
 	})
 	if n := e.number("SELECT count(*) FROM items WHERE path IN ('a', 'a/b') AND kind = 'folder'"); n != 2 {
 		t.Fatalf("%d of the 2 folders exist while the folder is held", n)

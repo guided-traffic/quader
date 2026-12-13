@@ -814,8 +814,9 @@ The content-management category of the distribution specification is supported (
 - Removed items go to the trash can when it is enabled (R-STOR-022). The format's rows stay while an item is in the trash (R-OCI-007),
   so a restore from it brings the item back with its rows and needs no hook. A hook that cascades follows the reason of its
   event: a manifest that goes to the trash takes its tags to the trash with it and not out of the repository for good
-  (`ItemsEvent.Cascade`, Q-OCI-24, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). The trash writes no `oci.manifest.deleted`; the purge does, and leaves a manifest
-  pushed again alone ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
+  (`ItemsEvent.Cascade`, Q-OCI-24, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). The trash writes `oci.manifest.deleted` with its journal entry
+  ([Q-STOR-760](../storage.md#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)); the purge removes the rows,
+  records nothing more, and leaves a manifest pushed again alone ([Q-STOR-757](../storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again)).
 - A removal that has no request (a retention run, the purge of the trash, `/files/` through a job) runs the same hook with the same
   cascade, recorded as the system actor `removal` (Q-OCI-24).
 - The refusals and the cascade are the hook's (Q-OCI-73): a manifest an index of the name lists, and a blob a manifest references, are

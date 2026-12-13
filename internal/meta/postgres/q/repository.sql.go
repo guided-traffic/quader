@@ -13,6 +13,7 @@ const countRepositoryItems = `-- name: CountRepositoryItems :one
 SELECT count(*)::bigint FROM items WHERE repo_id = $1::bigint
 `
 
+// trash: the deletion of a repository counts and removes its trashed items too (R-REPO-013).
 func (q *Queries) CountRepositoryItems(ctx context.Context, id int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countRepositoryItems, id)
 	var column_1 int64
@@ -31,6 +32,7 @@ type DeleteRepositoryItemsBatchParams struct {
 }
 
 // One batch of the deletion job (R-REPO-013). Items go permanently, bypassing
+// trash: the trashed items go as well.
 // the trash can; the statement trigger of 00002 queues their blobs for garbage
 // collection. Rows that other tables reference by item (properties, statistics)
 // cascade.

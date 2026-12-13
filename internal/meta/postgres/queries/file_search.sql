@@ -184,6 +184,7 @@ SELECT i.id, i.repo_id, (i.path COLLATE "C")::text AS path, COALESCE(i.name_fold
 -- name: SearchFilePosition :many
 -- The keys of a row a cursor names by its sealed id (the last row a page scanned, which the caller may not read): its folded name and
 -- its last change; the caller finds the similar word it holds.
+-- trash: the row a cursor names keeps its place after it went to the trash.
 SELECT COALESCE(i.name_fold, '')::text AS name_fold, i.modified_at
   FROM items i
  WHERE i.id = sqlc.arg(id)::bigint AND i.kind = 'file';
@@ -199,10 +200,12 @@ SELECT pv.id, pv.display_version, (p.name COLLATE "C")::text AS name, p.display_
 -- name: ItemNameFoldsPending :many
 -- The files whose folded name is not written yet (rows a step added the column to or cleared, or a fixture inserted by SQL), at most
 -- max_rows in id order through items_name_fold_pending: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go.
+-- trash: a trashed file gets its folded name too, which it needs when it is restored.
 SELECT id, (path COLLATE "C")::text AS path FROM items WHERE kind = 'file' AND name_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SetItemNameFolds :exec
 -- The folded names of files by id, the arrays side by side.
+-- trash: the files of ItemNameFoldsPending, trashed ones included.
 UPDATE items i
    SET name_fold = f.name_fold
   FROM (SELECT unnest(sqlc.arg(ids)::bigint[]) AS id, unnest(sqlc.arg(name_folds)::text[]) AS name_fold) f

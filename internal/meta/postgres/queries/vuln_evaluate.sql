@@ -24,6 +24,7 @@ SELECT a.name::text AS name, v.id::text AS record_id, v.canonical_id::text AS ca
 
 -- name: VulnAffectedForItem :many
 -- VulnAffectedForNames for the name of an item (the commit hook, Q-VULN-82): the same columns and the same severity rules.
+-- trash: the item is the one the hook commits; VulnItemVersion is the one liveness check.
 SELECT a.name::text AS name, v.id::text AS record_id, v.canonical_id::text AS canonical_id,
        (extract(epoch FROM COALESCE(c.modified, v.modified)) * 1000000)::bigint AS modified_us,
        (v.withdrawn IS NOT NULL)::boolean AS withdrawn,
@@ -129,6 +130,7 @@ SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS p
 -- VulnFindingsOfRepoNames for the name of an item: the commit hook reads it in the round trip that reads the item (Q-VULN-82),
 -- before it knows the name. No row for an item that belongs to no version. The statement does not look at the trash: VulnItemVersion
 -- is the one liveness check, as the statements by name never had one.
+-- trash: as said.
 SELECT f.id::text AS id, f.repo_id::bigint AS repo_id, f.package_name::text AS package_name, f.version::text AS version,
        f.advisory_id::text AS advisory_id, COALESCE(f.package_id, 0)::bigint AS package_id, COALESCE(f.version_id, 0)::bigint AS version_id,
        f.kind::text AS kind, f.severity::text AS severity, COALESCE(f.cvss_score, -1)::float8 AS cvss_score, f.known_exploited::boolean AS known_exploited,
@@ -267,8 +269,9 @@ WITH old AS (
      WHERE f.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND f.status <> 'resolved'  -- vuln_finding_version_id serves the lookup
        AND NOT EXISTS (SELECT 1 FROM package_versions pv
                         WHERE pv.id = f.version_id
-                          AND (EXISTS (SELECT 1 FROM items l WHERE l.id = pv.lead_item_id)
-                               OR (pv.lead_item_id IS NULL AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.kind = 'file'))))
+                          AND (EXISTS (SELECT 1 FROM items l WHERE l.id = pv.lead_item_id AND l.trashed_at IS NULL)
+                               OR (pv.lead_item_id IS NULL AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.kind = 'file'
+                                                                                              AND i.trashed_at IS NULL))))
        FOR UPDATE OF f
 )
 UPDATE vuln_finding f
@@ -411,6 +414,7 @@ SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.co
 
 -- name: VulnClaimHoldersForItem :many
 -- VulnClaimHolders for the name of an item (the commit hook, Q-VULN-82): the same prefilter, with the name read from the item.
+-- trash: the item is the one the hook commits; VulnItemVersion is the one liveness check.
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
        c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source
   FROM namespace_claims c

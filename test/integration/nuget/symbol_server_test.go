@@ -65,7 +65,8 @@ func pdbIn(t testing.TB, snupkg []byte) []byte {
 // TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey: after the push of a package and its symbol package a key
 // answers 404 until a worker indexed the package, then 200 with the PDB's bytes as an octet stream that names SymbolChecksum in Vary,
 // whatever the key's case. The checksum the assembly names picks it, another answers 404; an anonymous caller is challenged as on a
-// download. The extracted PDB is a generated item of the version, and the hard delete of the version takes it and its key.
+// download. The extracted PDB is a generated item of the version, and the hard delete of the version takes it and its key, as a folder
+// delete through /files/ does (R-STOR-018), which refuses the PDB's folder alone.
 func TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey(t *testing.T) {
 	e := newWriteEnv(t)
 	a := e.replica("web-a")
@@ -122,8 +123,26 @@ func TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey(t *test
 	if ans := get("nuget-hard", symKey, e.tokReader); ans.Status != 404 {
 		t.Errorf("the key of a deleted version: %d", ans.Status)
 	}
-	if got := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'nuget-hard' AND i.path LIKE 'acme.symbols/%'`); got != 0 {
+	if got := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'nuget-hard' AND i.path LIKE 'acme.symbols/%' AND i.trashed_at IS NULL`); got != 0 {
 		t.Errorf("%d items of the deleted version stay", got)
+	}
+	// R-STOR-018: a folder delete through /files/ takes the PDB with its version, whose .nupkg goes in the same delete; the PDB's folder
+	// alone, which leaves the version, is refused (ADR-484).
+	files := func(path string) testenv.Answer {
+		return e.st.Do(a, "DELETE", "/files/it/nuget-local/"+path, e.tokDev, nil)
+	}
+	if ans := files("acme.symbols/1.0.0/.symbols"); ans.Status != 409 || !strings.Contains(string(ans.Body), "generated_item") {
+		t.Errorf("the PDB's folder alone: %d %s", ans.Status, ans.Body)
+	}
+	if ans := files("acme.symbols/1.0.0"); ans.Status != 204 {
+		t.Fatalf("the version's folder: %d %s", ans.Status, ans.Body)
+	}
+	if got := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id
+		WHERE r.key = 'nuget-local' AND i.path LIKE 'acme.symbols/1.0.0/%' AND i.trashed_at IS NULL`); got != 0 {
+		t.Errorf("%d live items of the version's folder stay", got)
+	}
+	if ans := get("nuget-local", symKey, e.tokReader); ans.Status != 404 {
+		t.Errorf("the key of a version in the trash can: %d", ans.Status)
 	}
 }
 

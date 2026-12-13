@@ -133,52 +133,60 @@ func (s *Service) Capacity(ctx context.Context) (Capacity, error) {
 	return out, err
 }
 
-// SetLevels stores the administrator's levels and records storage.capacity.changed in the same transaction (settings:write, PUT
-// /api/v1/settings/storage). nil keeps a level. A declared level answers 409 managed_by_config when the body changes it; a level outside
-// 1 to 100, or a warning level not below the refusal level, answers 422. Setting the levels in force changes nothing and records nothing.
+// SetLevels stores the administrator's levels and records storage.capacity.changed in the same transaction (settings:write). nil
+// keeps a level. A declared level answers 409 managed_by_config when the body changes it; a level outside 1 to 100, or a warning level
+// not below the refusal level, answers 422. Setting the levels in force changes nothing and records nothing.
 func (s *Service) SetLevels(ctx context.Context, actor audit.Actor, source audit.Source, warn, limit *int) (Levels, error) {
 	var out Levels
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		qs, err := queries(tx)
-		if err != nil {
-			return err
-		}
-		rows, err := qs.SystemStateRead(ctx, keyCapacity)
-		if err != nil {
-			return err
-		}
-		cur := s.levelsFrom("")
-		if len(rows) == 1 {
-			cur = s.levelsFrom(rows[0])
-		}
-		next, err := s.nextLevels(cur, warn, limit)
-		if err != nil {
-			return err
-		}
-		out = next
-		if next.WarnPercent == cur.WarnPercent && next.LimitPercent == cur.LimitPercent {
-			return nil
-		}
-		raw, err := json.Marshal(levelsValue{WarnPercent: next.WarnPercent, LimitPercent: next.LimitPercent})
-		if err != nil {
-			return err
-		}
-		if err := qs.SystemStateWrite(ctx, q.SystemStateWriteParams{Key: keyCapacity, Value: string(raw), UpdatedBy: actor.ID}); err != nil {
-			return err
-		}
-		details, err := json.Marshal(map[string]any{
-			"warnPercent":  map[string]int{"from": cur.WarnPercent, "to": next.WarnPercent},
-			"limitPercent": map[string]int{"from": cur.LimitPercent, "to": next.LimitPercent},
-		})
-		if err != nil {
-			return err
-		}
-		return s.o.Audit.RecordTx(ctx, tx, audit.Event{
-			Type: audit.EventStorageCapacityChanged, Outcome: audit.Success, Actor: actor, Source: source,
-			Subject: audit.Subject{Kind: "system", Name: "storage"}, Details: details,
-		})
+		var err error
+		out, _, err = s.SetLevelsTx(ctx, tx, actor, source, warn, limit)
+		return err
 	})
 	return out, err
+}
+
+// SetLevelsTx is SetLevels inside the caller's transaction: PUT /api/v1/settings/storage writes the levels and the trash settings of
+// one revision together (R-API-012, Q-STOR-749). changed says whether the levels in force moved.
+func (s *Service) SetLevelsTx(ctx context.Context, tx meta.Tx, actor audit.Actor, source audit.Source, warn, limit *int) (Levels, bool, error) {
+	qs, err := queries(tx)
+	if err != nil {
+		return Levels{}, false, err
+	}
+	rows, err := qs.SystemStateRead(ctx, keyCapacity)
+	if err != nil {
+		return Levels{}, false, err
+	}
+	cur := s.levelsFrom("")
+	if len(rows) == 1 {
+		cur = s.levelsFrom(rows[0])
+	}
+	next, err := s.nextLevels(cur, warn, limit)
+	if err != nil {
+		return Levels{}, false, err
+	}
+	if next.WarnPercent == cur.WarnPercent && next.LimitPercent == cur.LimitPercent {
+		return next, false, nil
+	}
+	raw, err := json.Marshal(levelsValue{WarnPercent: next.WarnPercent, LimitPercent: next.LimitPercent})
+	if err != nil {
+		return Levels{}, false, err
+	}
+	if err := qs.SystemStateWrite(ctx, q.SystemStateWriteParams{Key: keyCapacity, Value: string(raw), UpdatedBy: actor.ID}); err != nil {
+		return Levels{}, false, err
+	}
+	details, err := json.Marshal(map[string]any{
+		"warnPercent":  map[string]int{"from": cur.WarnPercent, "to": next.WarnPercent},
+		"limitPercent": map[string]int{"from": cur.LimitPercent, "to": next.LimitPercent},
+	})
+	if err != nil {
+		return Levels{}, false, err
+	}
+	err = s.o.Audit.RecordTx(ctx, tx, audit.Event{
+		Type: audit.EventStorageCapacityChanged, Outcome: audit.Success, Actor: actor, Source: source,
+		Subject: audit.Subject{Kind: "system", Name: "storage"}, Details: details,
+	})
+	return next, err == nil, err
 }
 
 // nextLevels applies a write to the levels in force, with its checks.

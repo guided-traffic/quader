@@ -190,7 +190,10 @@ func (h *Hooks) attestationOf(ctx context.Context, tx meta.Tx, f formats.Format,
 // systemRemoval is the actor of a cascade of a removal that had no request: a retention run, the purge of the trash, a job.
 var systemRemoval = audit.Actor{Kind: "system", Name: "removal"}
 
-// cascade is [formats.ItemsEvent.Cascade] of a removal event: it removes in tx, as the actor of the removal or as the system.
+// cascade is [formats.ItemsEvent.Cascade] of a removal event: it removes in tx, as the actor of the removal or as the system, and
+// follows the removal's reason (Q-STOR-744, ADR-481): a trash's cascade goes to the trash in the removal's operation, a permanent
+// removal's ("delete", "move") removes for good with that reason. A purge's cascade purges what the purged operation holds at the paths,
+// which the trashed item took along into it, and never the live files at those paths (Q-STOR-760).
 func (h *Hooks) cascade(tx meta.Tx, e items.RemovedEvent) func(context.Context, ...string) error {
 	return func(ctx context.Context, paths ...string) error {
 		var rm ItemRemover
@@ -209,7 +212,11 @@ func (h *Hooks) cascade(tx meta.Tx, e items.RemovedEvent) func(context.Context, 
 		if by == (audit.Actor{}) {
 			by = systemRemoval
 		}
-		return rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: e.Repo, Paths: paths, Actor: by, Source: e.Source, InScope: e.InScope})
+		spec := items.RemoveSpec{Repo: e.Repo, Paths: paths, Actor: by, Source: e.Source, InScope: e.InScope, Operation: e.Operation}
+		if e.Operation == "" || e.Reason == items.ReasonPurge {
+			spec.Reason = e.Reason
+		}
+		return rm.RemoveIn(ctx, tx, spec)
 	}
 }
 

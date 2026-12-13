@@ -71,7 +71,7 @@ offer, used throughout this page:
 |---|---|---|
 | `IngestOptions` | before an upload is spooled | Expected digests from the protocol (npm `integrity`, OCI digest), whether SHA-512 is needed (it is always computed, Q-STOR-2), media type. |
 | `OnCommit` | inside the commit transaction of an upload and of a remote artifact fill (`CommitEvent.Origin`) | Create or update the package and version rows, mark the lead item, write format metadata. The event carries the `PackageWriter` bound to the transaction, which increments `packages.rev_seq` on every write of generic rows (once per package per transaction), and the format's data port (R-STOR-003, architecture.md R-ARCH-009). |
-| `OnItemsRemoved`, and the optional `OnItemsRestored` | inside the delete transaction (milestone M2; reason `delete` only). The trash, move and restore transactions run them from P1: until the trash exists the item store has no restore hook and `OnItemsRestored`, an optional interface found when the format registers (`formats.ItemsRestorer`, Q-ARCH-256), is never called | Keep format indexes consistent (an npm packument no longer lists a removed version); the event names each removed item and the version it belonged to, and carries the `PackageWriter`, which increments `packages.rev_seq`. Formats with version tombstones write them on removal and remove a restored version's tombstone (R-STOR-022, R-STOR-023). The sync delete and every batch of the `items-delete` job raise it, in the removing transaction. |
+| `OnItemsRemoved`, and the optional `OnItemsRestored` | inside the removing transaction: reason `delete`, `trash` (M8-P1) with the trash operation a cascade joins, `purge` for the removal of trashed items, and `move`. Until the restore exists (M8-P2) the item store has no restore hook and `OnItemsRestored`, an optional interface found when the format registers (`formats.ItemsRestorer`, Q-ARCH-256), is never called | Keep format indexes consistent (an npm packument no longer lists a removed version); the event names each removed item and the version it belonged to, and carries the `PackageWriter`, which increments `packages.rev_seq`. Formats with version tombstones write them on removal and remove a restored version's tombstone (R-STOR-022, R-STOR-023). The sync delete and every batch of the `items-delete` job raise it, in the removing transaction. |
 | `VersionLiner`, `CleanupProtector` (optional) | by the cleanup rules (R-STOR-038) | Name a version's release line, and the versions of a package no rule removes (npm dist-tag targets, Debian's newest per suite). A rule removes a version through the item store and `OnItemsRemoved`, so no hook of its own removes anything ([ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)). |
 
 ## Blob store layout
@@ -2520,8 +2520,11 @@ Priority: **MVP** · Covers: ART-034, STOR-002
   removes the rest. A disabled repository stops the job unless the caller holds `content:bypass`, as for
   the request (Q-AUTHZ-162).
 - A **generated item** (the files of a job-built index, written by the publication port, Q-STOR-182) is never written, deleted,
-  copied or moved by a client: a delete whose subtree holds one, and an upload to a path that holds one, answer `409 generated_item`
-  and change nothing (Q-STOR-210). The port itself replaces and removes them.
+  copied or moved by a client on its own: a delete whose subtree holds one, and an upload to a path that holds one, answer
+  `409 generated_item` and change nothing (Q-STOR-210). The port itself replaces and removes them. A generated item that belongs to a
+  version (`items.version_id`, the PDBs a NuGet symbol package's index extracted) goes with a delete whose subtree also holds the
+  lead item of its version, in the same removal and the same trash operation; one of no version, or of a version whose lead stays,
+  refuses the subtree ([ADR-484](../decisions.md#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead)).
 - Remote repositories: a delete removes the cached copy permanently (no trash can); the next
   request refetches it. Virtual repositories answer `405`.
 - Deleting a whole repository (operation of
@@ -2574,8 +2577,9 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
 [queries/copy.sql](../../internal/meta/postgres/queries/copy.sql); above `storage.delete.max_sync_items` items the jobs `items-copy` and
 `items-move` run it. What differs from the text below until later packages land:
 
-- Until the trash can (M8-P1) exists, an overwrite replaces the target item's content in place and nothing goes to the trash; a move's
-  removal deletes the source rows as a deletion does, without an `artifact.deleted` event.
+- An overwrite keeps the replaced content as a trashed entry of the cause `overwrite` when the target is local and its trash can on, then
+  replaces the target item's content in place (Q-STOR-746, built in M8-P1); a move's removal deletes the source rows for good with the
+  reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
 - Only npm and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers
@@ -2885,10 +2889,13 @@ Acceptance criteria:
 ### R-STOR-022 · Trash can
 Priority: **P1** · Covers: ART-036, RET-038
 
-Status: **Not built** (packages M8-P1 and M8-P2 of [m8-plan.md](../projektplan/plans/m8-plan.md)): the columns `trashed_at`, `trashed_by` and
-`trash_operation` and the partial indexes exist [V, [00002_storage_core.sql](../../internal/meta/postgres/migrations/00002_storage_core.sql)];
-a delete removes for good, an overwrite replaces in place, and nothing restores. The formats' half of Q-STOR-744 is built (package M8-1):
-the six formats that cascade do so on every reason, and OCI's sweeps count what the trash holds as live.
+Status: **Partly built** (package M8-P1, 2026-12-13): a person's delete, a format's protocol delete, a person's overwrite and a cleanup
+rule's removal trash in a local repository ([trash.go](../../internal/items/trash.go)); one `trash_operations` row per deletion; the purge in
+every collection run ([gc.go](../../internal/blob/gc.go)); the settings member with the document's revision and `If-Match`
+([storage_settings_api.go](../../internal/api/v1/storage_settings_api.go)); trashed bytes in `repository_usage`; the SQL rule
+([sqlrules.go](../../internal/archtest/sqlrules.go)). Not built: the listing, the restore and the permanent removal (R-STOR-023, package
+M8-P2) and the screens (M8-P5); until then an entry leaves the trash only by its expiry. The formats' half of Q-STOR-744 is built
+(package M8-1): the six formats that cascade do so on every reason, and OCI's sweeps count what the trash holds as live.
 
 ```mermaid
 flowchart LR
@@ -2899,11 +2906,9 @@ flowchart LR
   T -- "retentionDays passed" --> G["purged with the next collection run"]
 ```
 
-- Runtime settings (stored in PostgreSQL, changed through `PUT /api/v1/settings/storage`, cached
-  per replica and invalidated through the change area `cache` of
-  [architecture.md](architecture.md) R-ARCH-018: the PostgreSQL change log, with the Valkey message
-  as the fast path, so a change applies on every replica within `cluster.epoch_poll_interval` even
-  while Valkey is unavailable):
+- Runtime settings (stored in PostgreSQL, changed through `PUT /api/v1/settings/storage`, read in the transaction that removes, so a change
+  applies on every replica with the next removal that commits after it,
+  [Q-STOR-758](#q-stor-758--the-trashs-settings-are-read-where-a-removal-decides-and-the-documents-revision-is-a-row-of-its-own)):
 
   ```json
   { "trash": { "enabled": true, "retentionDays": 14 } }
@@ -2924,7 +2929,8 @@ flowchart LR
   delete (R-STOR-018, a format's protocol delete included), a person's overwrite (R-STOR-005: the replaced content becomes an entry of its
   own, [Q-STOR-746](#q-stor-746--an-overwrite-sends-the-replaced-content-to-the-trash-as-an-entry-of-its-own)) and a cleanup rule's
   removal (R-STOR-037). A remote's cache, generated items, the system repositories, a format's own retention and a repository's deletion
-  bypass it (Q-STOR-745).
+  bypass it (Q-STOR-745). A deletion trashes its files and removes its folders, and the overwrite's entry belongs to no version
+  ([Q-STOR-759](#q-stor-759--a-deletion-trashes-its-files-and-removes-its-folders-the-overwrites-entry-belongs-to-no-version)).
 - A cascade of a storage hook follows the reason: what a trashed item takes along goes to the trash in the same operation, and a format's
   own retention counts a trashed item's references as live
   ([Q-STOR-744](#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
@@ -2932,11 +2938,13 @@ flowchart LR
   metadata; they remain blob references, count toward physical storage, and do not count
   toward the storage quotas (R-STOR-029). Every statement over `items` names `trashed_at` or says why not, held by a rule of the
   SQL check ([Q-STOR-750](#q-stor-750--every-statement-over-items-says-whether-it-reads-the-trash)).
-- Expiry is computed from the current setting: an item expires when
+- Expiry is computed from the current setting: a trash operation, with every item in it, expires when its
   `trashed_at < now() - retentionDays days`. Shortening the retention takes effect on the next purge.
   Disabling the trash can stops new entries; existing entries expire normally.
-- The purge runs with every garbage-collection run (R-STOR-025): it deletes expired trashed
-  items in batches, which queues their blobs for collection.
+- The purge runs with every garbage-collection run (R-STOR-025): it deletes expired trash operations, each as one, its items in
+  batches with the whole operation as the hooks' scope, which queues their blobs for collection. An operation expires by its own
+  `trashed_at`. It removes what the trash holds and nothing else, and journals nothing: the trash is the deletion
+  ([Q-STOR-760](#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)).
 - Format tombstones ([formats/npm.md](formats/npm.md) R-NPM-008,
   [formats/nuget.md](formats/nuget.md) R-NUGET-006) are not trash entries. A format writes them in its removal hook, in the transaction that trashes or
   removes the version.
@@ -2954,12 +2962,14 @@ flowchart LR
 Acceptance criteria:
 
 - With defaults, `curl -X DELETE …/files/web/generic-local/a.bin` makes the file disappear from
-  `/files` and appear in `GET /api/v1/trash-can/items?repository=web/generic-local`.
+  `/files` and appear in `GET /api/v1/trash-can/items?repository=web/generic-local` (the listing is M8-P2's; the trashed row and its
+  operation are tested by `TestR_STOR_022_ADeletionGoesToTheTrash`).
 - After setting `retentionDays` to `0` (a `PUT` with the current `If-Match`) and running garbage
-  collection, the entry is gone, its blob is queued and the run counts it in `trashPurged`.
+  collection, the entry is gone, its blob is queued and the run counts it in `trashPurged`
+  (`TestR_STOR_022_ADeletionGoesToTheTrash`, `TestR_STOR_022_TheCollectionRunCountsWhatItsPurgeRemoved`).
 - `PUT /api/v1/settings/storage` without `If-Match` answers 428 and changes nothing; with the
   `ETag` read before another administrator's `PUT` it answers 412 with the new tag as
-  `currentEtag`.
+  `currentEtag` (`TestR_STOR_022_ADeletionGoesToTheTrash`).
 - With defaults, uploading `a1.bin` and then `a2.bin` to `…/files/web/generic-local/a.bin` (the second
   upload with `overwrite`) serves `a2.bin`'s content, and the trash can lists one entry for the
   path whose restoration (with `overwrite: true`) serves `a1.bin`'s content again (Q-STOR-5).
@@ -7733,8 +7743,8 @@ connections; each message names the keys.
   instance-wide rule the system role `admin`, keeping a marked version `delete` on it; trash purge, garbage collection and the orphan
   sweep are system-administrator operations. A rule marks by default and waits for the button, every rule can be previewed, every
   removal is evaluated again under the package's lock, a run is bounded by `cleanup.max_versions_per_run` and stopped by the deletion
-  pause, and every rule change, run, trigger, mark, keep and removal is audited (INV-16). A rule's removal is permanent while the
-  trash can is not built (H-2579).
+  pause, and every rule change, run, trigger, mark, keep and removal is audited (INV-16). A rule's removal in a local repository goes to
+  the trash can (Q-STOR-745) and is permanent only after the retention.
 - **Download statistics are personal data.** `last_downloader` links a principal to a download;
   it is cleared when the principal is erased (R-STOR-015).
 
@@ -9096,6 +9106,11 @@ bookkeeping at a move, and always equals the repositories' figures (Q-STOR-576).
 
 **Applied in the spec:** R-STOR-049; R-STOR-029 states that a project has no quota; Q-STOR-155 is built.
 
+**Revisited on 2026-12-13 (package M8-P1):** the trash can is built and `repository_usage.trashed_bytes` counts the logical bytes of the
+trashed files of a repository, folded like the other counters (migration 00260). The project's figure and both quotas keep reading the
+untrashed bytes, because Q-STOR-745 makes a trashed file count toward no quota; the trashed bytes are kept beside them for the trash
+screens of M8-P5.
+
 ### Q-STOR-162 · The usage recount is a SQL function, and the collector's hold check is a generated query
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -9547,7 +9562,8 @@ left alone; an identical blob changes only `modified_at`, which the caller sets 
 the transaction's time. `Publish` takes the repository it is given whatever its class: that a virtual repository accepts generated items from
 this port and from nothing else is the virtual class's rule (T-17 WP8), whose seam is this port. A client's upload to a path that holds a
 generated item and a client's delete of a subtree that holds one answer 409 `generated_item` (checked in the link step and in the delete's
-request and removing transaction); a companion committed as `Generated` replaces it as before.
+request and removing transaction), unless the generated item belongs to a version whose lead item the same delete takes (ADR-484); a
+companion committed as `Generated` replaces it as before.
 
 **Rationale:** nothing here needed a second way to store a blob. The development agent would revisit (c) if the audit trail should show index
 publications.
@@ -13423,7 +13439,7 @@ and move. **Applied in the spec:** R-STOR-019, R-STOR-119.
 ### Q-STOR-743 · A move is a copy and a removal with the reason "move" in one transaction
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P3); until the trash can exists (M8-P1) the removal deletes the source rows as a deletion does.
+(package M8-P3); the removal deletes the source rows for good with the reason `move`, and the hooks' cascades follow it (M8-P1).
 
 Context: R-STOR-019 said a move "updates repository and path" and makes no object-store request. But the format's rows, its tombstones, its
 claims, the download statistics, file links (Q-STOR-536) and signature attachments are keyed by repository and item; npm's removal hook
@@ -13441,7 +13457,9 @@ third set that each format keeps in step. **Applied in the spec:** R-STOR-019.
 ### Q-STOR-744 · A cascade follows the reason of its removal
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. The
-formats' part is built (package M8-1); the platform's `Cascade`, which still removes for good, is not (package M8-P1).
+host's part is built (M8-P1): `Cascade` joins the removal's trash operation, and removes for good with a permanent removal's reason
+([formathost/hooks.go](../../internal/formathost/hooks.go)); a purge's cascade purges what the purged operation holds at the paths and
+never a live item (Q-STOR-760). The formats' part is built (package M8-1).
 
 Context: the contract says a cascade follows the reason of its event ([formats/hooks.go](../../internal/formats/hooks.go), `ItemsEvent`),
 but `Cascade` removes permanently through `RemoveIn` [V, [formathost/hooks.go](../../internal/formathost/hooks.go)], and each format
@@ -13471,8 +13489,9 @@ closed.
 | OCI | the tags, the referrers, the attachment tags, the children nothing else names | [oci/hooks_remove.go](../../internal/formats/oci/hooks_remove.go) |
 | Ollama | the tags, the manifests and blobs only the removed ones name | [ollama/hooks_remove.go](../../internal/formats/ollama/hooks_remove.go) |
 
-- A trash keeps the rows of OCI and Ollama and journals nothing; the purge removes them and writes `oci.manifest.deleted` or
-  `ollama.manifest.deleted`. The refusals hold for every reason; a manifest the same chain of cascades took earlier counts as removed.
+- A trash keeps the rows of OCI and Ollama and writes `oci.manifest.deleted` or `ollama.manifest.deleted` with its journal entry, as
+  Debian and Ansible journal at the trash; the purge removes the rows and journals nothing more (Q-STOR-760). The refusals hold for every
+  reason; a manifest the same chain of cascades took earlier counts as removed.
 - OCI's untagged sweep counts a tag in the trash and a manifest in the trash as reachable
   ([queries/oci_untagged.sql](../../internal/meta/postgres/queries/oci_untagged.sql)); its blob sweep reads the references, which the
   trash keeps, and counted a trashed manifest's blobs as referenced already [V].
@@ -13481,8 +13500,9 @@ closed.
 
 ### Q-STOR-745 · A person's removal and a cleanup rule's go to the trash can, in a local repository
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (package M8-P1).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+**Built** (M8-P1): `DeleteSpec.Trash` from `/files/` and the items API, `RemoveSpec.Trash` from `PackageWriter.DeleteItems` and a cleanup
+rule (one operation per unit), decided against the repository's class and the setting in the removing transaction.
 
 Context: R-STOR-022 named "user deletes, overwrites of user-deployed files, retention policies unless they bypass it"; no cleanup rule has
 such a switch (R-STOR-037). The item store removes for many callers [V]: a person's delete through `/files/` and the items API
@@ -13504,8 +13524,9 @@ rule it would only bring back to remove again. **Applied in the spec:** R-STOR-0
 
 ### Q-STOR-746 · An overwrite sends the replaced content to the trash as an entry of its own
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (package M8-P1).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+**Built** (M8-P1): `CommitSpec.TrashReplaced`, set by the deploy of `/files/`, copies the live row as a trashed entry with its properties
+before `ReplaceFileContent` ([commit.go](../../internal/items/commit.go)).
 
 Context: Q-STOR-5 sends the previous content of an overwrite to the trash. The overwrite is built in place: `ReplaceFileContent` changes the
 blob of the live row [V, [items/commit.go](../../internal/items/commit.go)], and a file link follows its item through an overwrite in place
@@ -13543,8 +13564,10 @@ shadowing check where the version would be the repository's first of its name ou
 
 ### Q-STOR-748 · A deletion is one trash operation, listed, restored and removed as one
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (packages M8-P1 and M8-P2).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. The
+operation is built (M8-P1): `trash_operations` with a `cause` (`delete`, `overwrite`, `cleanup`), written with the first file it trashes, so
+a deletion that finds nothing leaves no row; `artifact.deleted` carries `trashed` and `operation`. The listing, the restore and the removal
+are M8-P2's.
 
 Context: R-STOR-023 lists the trash per item with an `operationId`. `items.trash_operation` is a uuid with no row of its own [V,
 [00002_storage_core.sql](../../internal/meta/postgres/migrations/00002_storage_core.sql)]. A person deletes a version or a folder, not the
@@ -13570,8 +13593,9 @@ fourteen items of an image; and a hash is a detail ([api-and-ui.md](api-and-ui.m
 
 ### Q-STOR-749 · The trash's settings are a member of the storage settings, with the retention in days
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (package M8-P1).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+**Built** (M8-P1): the member, the revision of `storage_settings` and the `PUT` under `If-Match`, which writes the capacity levels and the
+trash member in one transaction; `storage.trash.changed` records a change of the member.
 
 Context: R-STOR-022 wrote `{"trash": {"enabled": true, "retention": "336h"}}` into the storage settings, one document with a revision and
 `If-Match` (R-API-012). The built document holds only `capacity`; its `PUT` requires that member and carries no revision [V,
@@ -13588,8 +13612,10 @@ their unit (`untaggedManifestRetentionDays`, `unusedRetentionHours`, `linkLifeSe
 
 ### Q-STOR-750 · Every statement over items says whether it reads the trash
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
-built (package M8-P1).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+**Built** (M8-P1): the rule R-STOR-022 of [sqlrules.go](../../internal/archtest/sqlrules.go) reads every `-- name:` statement of
+`queries/` and every SQL string of Go; of the 48, 27 gained `trashed_at IS NULL` and 21 say with `-- trash:` why they read trashed rows (a
+blob's references, a scan's subject, the cleanup's marks). The Go strings held none.
 
 Context: R-STOR-022 makes a trashed item invisible to every protocol, listing and document. Of the 222 statements of
 `internal/meta/postgres/queries/` that name the table `items`, 48 do not name `trashed_at` [V, a scan on 2026-12-13; SQL in Go strings not
@@ -13728,6 +13754,63 @@ R-STOR-119 named "a virtual's member that serves the version" as a source, but a
 
 **Choice:** (a). **Applied in the spec:** R-STOR-019, R-STOR-119.
 
+### Q-STOR-758 · The trash's settings are read where a removal decides, and the document's revision is a row of its own
+
+Status: **Decided by the development agent** on 2026-12-13 (package M8-P1) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: R-STOR-022 had the settings cached per replica and invalidated through the change area `cache`. A removal runs in a transaction that
+already reads the repository; the capacity levels live in `system_state` (`storage_capacity`) and have no revision [V,
+[quota/capacity.go](../../internal/quota/capacity.go)].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the one-row `storage_settings` in the removing transaction; the row holds the document's revision and the trash member; the `PUT` writes the levels through the quota service in the same transaction (chosen) | A removal that commits after a change follows it, on every replica, with no invalidation path; one primary-key read per removal | One read more per removal |
+| (b) A per-replica cache invalidated through the change area | No read per removal | A removal can follow the old setting until the message arrives; a path to build and test for a setting changed rarely |
+| (c) Move the levels into `storage_settings` | One place for the document | The capacity's hot path (`CapacityAdmission`) changes for nothing a revision needs |
+
+**Choice:** (a). The revision grows once per `PUT` that changes the levels or the member; the `GET` answers the tag but never `304`, because
+the stored bytes and the state move without a revision ([api-and-ui.md](api-and-ui.md) Q-API-531). **Applied in the spec:** R-STOR-022.
+
+### Q-STOR-759 · A deletion trashes its files and removes its folders; the overwrite's entry belongs to no version
+
+Status: **Decided by the development agent** on 2026-12-13 (package M8-P1) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: a folder is a row of `items` that `removeEmptied` removes once nothing is left in it [V, [delete.go](../../internal/items/delete.go)];
+`TrashItemsByID` keeps the files' rows, whose `parent_path` names the folders. The overwrite's entry is a copy of a live row that keeps its
+`version_id` (Q-STOR-746).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Files go to the trash, folders are removed as before; a restore creates the folders a file needs, as an upload does; the copy of an overwrite has no version (chosen) | Folders hold nothing a restore needs; a listing shows no empty folder of trashed files; the version keeps one live row | A restore writes folders |
+| (b) Folders go to the trash too | The restore puts rows back | Every folder read learns a second state; an empty folder lingers for the retention |
+
+**Choice:** (a). The operation's `items` and `bytes` count files only. **Applied in the spec:** R-STOR-022.
+
+### Q-STOR-760 · The trash is the deletion; a purge frees what an operation holds
+
+Status: **Decided by the development agent** on 2026-12-13 (package M8-P1) — selected from the options below; it stands until the owner
+objects. **Built.**
+
+Context: Q-STOR-744 had a purge's cascade remove for good, by path. What a trashed item took along went to the trash in its operation; a
+live file at such a path is a later upload's (Q-STOR-757). A purge in batches of the oldest items splits an operation, and OCI and Ollama
+refuse a removal while a manifest outside the event references it [V, `outside` of
+[oci/hooks_remove.go](../../internal/formats/oci/hooks_remove.go)]. OCI and Ollama journaled a manifest's deletion at the purge, Debian and
+Ansible at the trash [V]; the replay after a restore withholds what the journal names and deletes nothing (R-OCI-033, R-OLL-020). A
+cleanup rule's mark is ended by the foreign key when its unit's row goes [V, `00204_cleanup_rules.sql`]; a trashed row stays.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The purge goes by operation, each by its own `trashed_at`, in batches whose hooks see the whole operation as their scope; a purge's cascade purges what that operation holds at the paths and never a live item; the trash journals the deletion and the purge journals nothing; trashing a unit ends its marks, its exceptions stay (chosen) | A reference inside one operation never refuses; a live file at a cascaded path stays; a restore of a backup from before the trash withholds what the person deleted; a mark never executes on a trashed unit, and a Keep holds again after a restore | Items a delete job trashed minutes after its first batch expire with the operation's time; a restore from the trash meets a journal entry (M8-P2) |
+| (b) Purge the oldest items in batches, cascade by path | — | An operation split across batches is refused by OCI and Ollama; a `.prov` uploaded after the chart was trashed goes with the old chart's purge |
+| (c) Journal at the purge | The journal names only what is gone for good | Until the purge, a restore of an older backup serves again what the person deleted, and nothing purges it later |
+
+**Choice:** (a). A removal into the trash widens its scope the same way: a file an earlier batch or event of the deletion trashed counts as
+the removal's own (`withOperation` of [trash.go](../../internal/items/trash.go)), so a delete job of a whole image name is not refused by
+the rows its first batch kept. The purge records no artifact event: the run counts it (`trashPurged`, Q-STOR-748). **Applied in the
+spec:** R-STOR-022, Q-STOR-744.
+
 ### Q-STOR-761 · A copy's shadowing check is the publish's, run once per name before the transaction
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
@@ -13860,6 +13943,9 @@ repository deleted and created again under that name is cleaned by the rule as t
 such a rule and a repository is re-created under its name; an exclude protects by name, so a protected name stays protected.
 
 ### H-2579 · A cleanup rule's removal is permanent
+
+**Closed on 2026-12-13** by M8-P1: a rule's removal in a local repository goes to the trash can in one operation per unit (Q-STOR-745) and
+is permanent only after the retention; the restore that brings it back is R-STOR-023's (M8-P2).
 
 Stage: R-STOR-038, R-STOR-041. Subject: every version a rule with `action: delete` or an execution of marks removes. The trash can
 (R-STOR-022) is not built: a removal is undone only by a point-in-time restore before `gc` collected the content

@@ -608,7 +608,7 @@ SELECT i.repo_id, $1::text, $2::text, $3::bytea, i.id, i.blob_sha256, COALESCE(i
        || setweight(to_tsvector('simple'::regconfig, $8::text), 'B')
        || setweight(to_tsvector('simple'::regconfig, $9::text), 'C')
   FROM items i
- WHERE i.id = $10::bigint AND i.blob_sha256 IS NOT NULL
+ WHERE i.id = $10::bigint AND i.blob_sha256 IS NOT NULL AND i.trashed_at IS NULL
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET sort_key = EXCLUDED.sort_key, item_id = EXCLUDED.item_id, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info,
@@ -877,7 +877,7 @@ func (q *Queries) AnsibleListVersions(ctx context.Context, arg AnsibleListVersio
 const ansibleLockVersion = `-- name: AnsibleLockVersion :many
 SELECT v.item_id, v.sha256, v.size, i.path::text AS path
   FROM ansible_collection_versions v
-  JOIN items i ON i.id = v.item_id
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
  WHERE v.repo_id = $1::bigint AND v.name = $2::text AND v.version = $3::text
    FOR SHARE OF v
 `

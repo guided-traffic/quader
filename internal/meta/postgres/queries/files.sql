@@ -250,9 +250,8 @@ ON CONFLICT (repo_id, path) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id;
 
 -- name: ReplaceFileContent :one
--- An overwrite in place (R-STOR-005): the old blob is released by the statement
--- trigger and found by the incremental collection. Trash is not enabled in M1
--- (R-STOR-022 is P1), so the replaced content is not kept.
+-- An overwrite in place (R-STOR-005) of the live row: the old blob is released by the statement trigger and found by the incremental
+-- collection, unless the replaced content went to the trash as a copy of its own first (InsertTrashedCopy, Q-STOR-746).
 UPDATE items
    SET blob_sha256 = sqlc.arg(blob_sha256)::bytea, size = sqlc.arg(size)::bigint,
        media_type = NULLIF(sqlc.arg(media_type)::text, ''),
@@ -262,14 +261,14 @@ UPDATE items
        generated = sqlc.arg(generated)::boolean,
        modified_at = COALESCE(NULLIF(sqlc.arg(modified_at)::text, '')::timestamptz, now()), updated_at = now(),
        modified_by = NULLIF(sqlc.arg(actor)::text, '')::uuid
- WHERE id = sqlc.arg(id)::bigint
+ WHERE id = sqlc.arg(id)::bigint AND trashed_at IS NULL
 RETURNING id;
 
 -- name: TouchGeneratedItem :execrows
 -- A generated file published again with the content it has (the publication port, Q-STOR-182): nothing changes but modified_at,
 -- which the caller sets, so that two generations never share a Last-Modified.
 UPDATE items SET modified_at = sqlc.arg(modified_at)::text::timestamptz, updated_at = now(), generated = true
- WHERE id = sqlc.arg(id)::bigint;
+ WHERE id = sqlc.arg(id)::bigint AND trashed_at IS NULL;
 
 -- name: DeleteGeneratedItem :many
 -- A generated file the publication port is told to remove. A path that holds a client's file is not touched. The statement trigger of
@@ -280,7 +279,7 @@ RETURNING id;
 
 -- name: MarkFolderExplicit :execrows
 UPDATE items SET explicit_folder = true, updated_at = now()
- WHERE id = sqlc.arg(id)::bigint AND NOT explicit_folder;
+ WHERE id = sqlc.arg(id)::bigint AND NOT explicit_folder AND trashed_at IS NULL;
 
 -- name: CountSubtree :one
 -- The live items at a path and below it. lo and hi bound the subtree in the
@@ -292,20 +291,29 @@ SELECT count(*)::bigint
    AND (path = sqlc.arg(path)::text OR (path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR path < sqlc.arg(hi)::text)));
 
 -- name: HasGeneratedInSubtree :one
--- Whether a generated item is at a path or below it: a client's delete of it answers 409 generated_item (R-STOR-018). Same bounds as
--- CountSubtree.
+-- Whether a generated item is at a path or below it that the delete of the subtree may not take: one of no version, or of a version whose
+-- lead item stays outside the subtree. A client's delete of such a subtree answers 409 generated_item (R-STOR-018); a generated item of a
+-- version whose lead goes in the same delete goes with it (ADR-484). Same bounds as CountSubtree.
 SELECT EXISTS (
-  SELECT 1 FROM items
-   WHERE repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL AND generated
-     AND (path = sqlc.arg(path)::text OR (path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR path < sqlc.arg(hi)::text)))
+  SELECT 1 FROM items g
+   WHERE g.repo_id = sqlc.arg(repo_id)::bigint AND g.trashed_at IS NULL AND g.generated
+     AND (g.path = sqlc.arg(path)::text OR (g.path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR g.path < sqlc.arg(hi)::text)))
+     AND NOT EXISTS (
+       SELECT 1 FROM package_versions v JOIN items l ON l.id = v.lead_item_id
+        WHERE v.id = g.version_id AND l.repo_id = g.repo_id AND l.trashed_at IS NULL AND NOT l.generated
+          AND (l.path = sqlc.arg(path)::text OR (l.path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR l.path < sqlc.arg(hi)::text))))
 ) AS found;
+
+-- name: LeadItemsOfVersions :many
+-- The lead item of each version named (R-STOR-018): a generated item of a version goes with a delete that takes the version's lead.
+SELECT id, COALESCE(lead_item_id, 0)::bigint AS lead_item_id FROM package_versions WHERE id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: ListSubtreeBatch :many
 -- A keyset batch of the subtree in path order, files and folders. The delete
 -- checks every item of it before anything is removed. With bounded, max_id bounds
 -- the batch to the items that existed when the delete was authorized (Q-STOR-143,
 -- Q-STOR-192); the request's own listing and the erasure of a cache are unbounded.
-SELECT id, path, kind, blob_sha256, size, generated
+SELECT id, path, kind, blob_sha256, size, generated, COALESCE(version_id, 0)::bigint AS version_id
   FROM items
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL
    AND (path = sqlc.arg(path)::text OR (path >= sqlc.arg(lo)::text AND (sqlc.arg(hi)::text = '' OR path < sqlc.arg(hi)::text)))
@@ -327,10 +335,10 @@ SELECT EXISTS (
 )::boolean AS in_scope;
 
 -- name: DeleteItemsByID :many
--- Returns what was removed, so that the event of a file carries its digest and
--- size. The statement trigger of 00002 queues the released blobs for collection.
+-- Removes live items for good and returns what was removed, so that the event of a file carries its digest and size. The statement
+-- trigger of 00002 queues the released blobs for collection.
 DELETE FROM items
- WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint
+ WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL
 RETURNING id, path, kind, blob_sha256, size, COALESCE(version_id, 0)::bigint AS version_id;
 
 -- name: LockFolderExclusive :many
@@ -362,7 +370,7 @@ SELECT EXISTS (
 );
 
 -- name: DeleteItemByIDOne :execrows
-DELETE FROM items WHERE id = sqlc.arg(id)::bigint;
+DELETE FROM items WHERE id = sqlc.arg(id)::bigint AND trashed_at IS NULL;
 
 -- name: ListChildrenDirect :many
 -- The live children of a folder in path order, after a cursor. folders=false
@@ -395,6 +403,7 @@ SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blo
 -- The position behind a listing cursor that ended on an entry the caller may
 -- not read: the cursor holds the item's id, never its path (R-AUTHZ-016). A
 -- trashed item still marks its place; a purged one ends the traversal.
+-- trash: a trashed item marks its place, as said.
 SELECT path FROM items WHERE id = sqlc.arg(id)::bigint AND repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: GetItemStats :many
@@ -409,6 +418,7 @@ SELECT s.downloads, s.last_download_at,
 -- {"id", "n", "at", "who"} objects: the rows go in in item id order
 -- and join items, so the counts of an item removed since its download are dropped
 -- instead of failing the batch on the foreign key.
+-- trash: a download counted before its item went to the trash still counts.
 INSERT INTO item_download_stats (item_id, downloads, last_download_at, last_downloader)
 SELECT i.id, (d ->> 'n')::bigint, (d ->> 'at')::timestamptz, NULLIF(d ->> 'who', '')::uuid
   FROM jsonb_array_elements(sqlc.arg(stats)::text::jsonb) AS d

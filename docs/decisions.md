@@ -7776,8 +7776,8 @@ documents would not list them.
 ### ADR-481 · A storage hook's cascade follows the reason of its removal
 
 **Status:** Decided by the development agent on 2026-12-13 while planning M8
-([Q-STOR-744](spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)) — it stands until the owner objects. The
-formats' part is built (package M8-1 of [m8-plan.md](projektplan/plans/m8-plan.md)); the platform's `Cascade` is not (package M8-P1).
+([Q-STOR-744](spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)) — it stands until the owner objects. Built
+by the packages M8-1 (the formats' cascades) and M8-P1 (the trash can) of [m8-plan.md](projektplan/plans/m8-plan.md).
 
 **Context.** `ItemsEvent.Cascade` removes permanently through the item store's `RemoveIn`, while its own comment says a cascade follows
 the reason. Every format therefore cascades only on a permanent removal, and keeps what a trashed file takes along served: Helm's
@@ -7830,6 +7830,33 @@ format's copier: probes inside the transaction. Ownership decided before the tra
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-019, Q-STOR-753, Q-STOR-761, Q-STOR-762, Q-STOR-763;
 [security/file-transfer.md](security/file-transfer.md).
+
+### ADR-484 · A generated item of a version goes with its version's lead
+
+**Status:** Decided by the development agent on 2026-12-13 while building the trash can (M8-P1) — it stands until the owner objects.
+Built: [delete.go](../internal/items/delete.go) `takesGenerated`, the query `HasGeneratedInSubtree`.
+
+**Context.** A client's delete refused a subtree that held any generated item (R-STOR-018). The PDBs a NuGet symbol package's index
+extracts are generated items written by the publication port and linked to their version (`items.version_id`); a delete of the version's
+folder through `/files/`, the items API or the content browser answered `409 generated_item`, while the protocol's delete removed the
+version with them ([nuget.md](spec/formats/nuget.md) Q-NUGET-185).
+
+**Decision.** A generated item that belongs to a version goes with a delete whose subtree also holds the version's lead item
+(`package_versions.lead_item_id`), in the same removal and, while the trash can is enabled, the same trash operation. A generated item of
+no version, or of a version whose lead stays, still refuses the subtree. Checked in the request and again over the rows of the removing
+transaction.
+
+**Consequences.** A version's and a package's folder of a NuGet repository with indexed symbols are deleted in one request; the PDBs'
+folder alone is still refused. A Debian or Helm index, which belongs to no version, is refused as before. A generated companion of a commit
+(`Companion.Generated`, Terraform's `SHA256SUMS` and its signature) goes with its version's folder when its row carries the version, and
+refuses it otherwise, as before.
+
+**Alternatives considered.** A column naming the item a generated item was derived from: a schema change and a second link beside
+`version_id`, which already says what goes together. Asking the format's hook which generated items may go: a contract change for one
+rule the platform can decide from its own rows. Leaving the refusal: a NuGet version with symbols could be removed only through the
+protocol.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-018, Q-STOR-182; [nuget.md](spec/formats/nuget.md) R-NUGET-007, Q-NUGET-185.
 
 ## Identity and authentication
 
@@ -12294,10 +12321,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-198 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+199 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 198 questions</summary>
+<summary>Q-API: 199 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12499,6 +12526,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-506](spec/api-and-ui.md#q-api-506--every-create-takes-an-idempotency-key-but-the-scim-protocols-and-a-named-list-not-built-yet) | Every create takes an Idempotency-Key, but the SCIM protocol's and a named list not built yet | Decided by the development agent on 2026-12-10 in building R-CI-040 for the Terraform provider, which sends the key on every create (R-TFP-004) | (a) The eleven now, the rest on a named list with its reason, held by a test | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
 | [Q-API-513](spec/api-and-ui.md#q-api-513--the-local-section-of-a-repository-document-is-a-schema-of-its-own) | The `local` section of a repository document is a schema of its own | Decided by the development agent on 2026-12-10 (the Terraform provider's repository resource) | (a) `LocalSettings` with `packageOwnership`, `ownershipDomain`, `autoClaim` and no other member | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 | [Q-API-525](spec/api-and-ui.md#q-api-525--a-verifications-findings-carry-the-blobs-they-name-a-builds-version-its-build-time) | A verification's findings carry the blobs they name; a build's version its build time | Decided by the development agent on 2026-12-11 (UI-HASH2) | (a) `BackupVerification.blobs`: per distinct SHA-256 that a finding's object names, its size, the number of items that hold it and its first item (live before trashed, then by project, repository and path), read in one query for the page; `SystemInfo.version.buildTime` | — |
+| [Q-API-531](spec/api-and-ui.md#q-api-531--the-storage-settings-answer-their-revision-as-the-etag-but-no-304) | The storage settings answer their revision as the ETag but no 304 | Decided by the development agent on 2026-12-13 (package M8-P1) | (a) `GET /api/v1/settings/storage` answers `ETag: "<revision>"` and always `200`; the `PUT` requires `If-Match` | — |
 
 </details>
 
@@ -15360,7 +15388,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-182](spec/formats/nuget.md#q-nuget-182--the-reindex-re-parses-a-local-repositorys-stored-packages-with-the-reader-of-a-push) | The reindex re-parses a local repository's stored packages with the reader of a push | Decided by the development agent on 2026-12-10 | — | — |
 | [Q-NUGET-183](spec/formats/nuget.md#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself) | The reindex section reads the repository's newest reindex by itself | Decided by the development agent on 2026-12-10 | — | — |
 | [Q-NUGET-184](spec/formats/nuget.md#q-nuget-184--a-closed-package-metadata-section-says-in-its-heading-that-a-reindex-runs) | A closed Package metadata section says in its heading that a reindex runs | Decided by the development agent on 2026-12-10 | — | — |
-| [Q-NUGET-185](spec/formats/nuget.md#q-nuget-185--the-nuspec-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | The `.nuspec` is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-13 | (a) An ordinary item; `OnCommit` refuses any write but the push's, `OnItemsRemoved` a removal without its `.nupkg` | — |
+| [Q-NUGET-185](spec/formats/nuget.md#q-nuget-185--the-nuspec-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | The `.nuspec` is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-13 | (a) An ordinary item; `OnCommit` refuses any write but the push's, `OnItemsRemoved` a removal without its `.nupkg` | [ADR-484](#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead) |
 
 </details>
 
@@ -16348,10 +16376,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-324 questions on [spec/storage.md](spec/storage.md).
+327 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 324 questions</summary>
+<summary>Q-STOR: 327 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16406,14 +16434,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-175](spec/storage.md#q-stor-175--a-part-upload-is-sent-under-a-freshly-renewed-claim-and-ends-before-its-lease-does) | A part upload is sent under a freshly renewed claim and ends before its lease does | Decided by the development agent | (b) Renew the claim before the segments are read and right before each `UploadPart`, and give the upload a deadline of three quarters of the lease | [ADR-162](#adr-162--the-upload-session-service-is-a-domain-package-under-the-host-and-a-staged-blob-commits-through-the-commit-protocol-with-a-server-side-copy) |
 | [Q-STOR-176](spec/storage.md#q-stor-176--the-open-sessions-of-a-principal-on-a-repository-are-capped-an-ended-session-leaves-no-row-and-the-session-step-has-a-time-budget) | The open sessions of a principal on a repository are capped, an ended session leaves no row, and the session step has a time budget | Decided by the development agent | (b) A cap on the open sessions of one principal on one repository, at `Start`; the request that ends a session removes its row; a time budget and an index for the run | [ADR-162](#adr-162--the-upload-session-service-is-a-domain-package-under-the-host-and-a-staged-blob-commits-through-the-commit-protocol-with-a-server-side-copy) |
 | [Q-STOR-180](spec/storage.md#q-stor-180--a-virtual-repository-of-a-format-with-a-job-built-index-holds-the-generated-items-of-its-indexes) | A virtual repository of a format with a job-built index holds the generated items of its indexes | Decided by the development agent | (a) The virtual repository holds generated items in its own `items` | [ADR-170](#adr-170--apt-indexes-are-built-by-a-job-and-published-through-the-item-stores-publication-port-as-generated-items-also-in-virtual-repositories) |
-| [Q-STOR-182](spec/storage.md#q-stor-182--generated-items-are-published-through-one-port-blobs-first-then-one-transaction) | Generated items are published through one port: blobs first, then one transaction | Decided by the development agent | (a) `items.Publisher.Publish(repo, files, remove, commit)` | [ADR-170](#adr-170--apt-indexes-are-built-by-a-job-and-published-through-the-item-stores-publication-port-as-generated-items-also-in-virtual-repositories) |
+| [Q-STOR-182](spec/storage.md#q-stor-182--generated-items-are-published-through-one-port-blobs-first-then-one-transaction) | Generated items are published through one port: blobs first, then one transaction | Decided by the development agent | (a) `items.Publisher.Publish(repo, files, remove, commit)` | [ADR-170](#adr-170--apt-indexes-are-built-by-a-job-and-published-through-the-item-stores-publication-port-as-generated-items-also-in-virtual-repositories), [ADR-484](#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead) |
 | [Q-STOR-190](spec/storage.md#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then) | The delete job decides every batch again, on what the subject that asked holds then | Decided by the development agent | (c) Decide every batch again on the subject as it stands then | [ADR-168](#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
 | [Q-STOR-191](spec/storage.md#q-stor-191--the-delete-job-finds-its-repository-by-id-and-a-repository-that-is-gone-ends-it-as-done) | The delete job finds its repository by ID, and a repository that is gone ends it as done | Decided by the development agent | (b) By ID, deciding on the name the repository has now | — |
 | [Q-STOR-192](spec/storage.md#q-stor-192--a-delete-job-always-carries-its-bound-and-its-subject-and-an-empty-subtree-queues-none) | A delete job always carries its bound and its subject, and an empty subtree queues none | Decided by the development agent | (b) No job for an empty listing; a job needs a bound and a subject; the erasure of a cache says so explicitly | — |
 | [Q-STOR-193](spec/storage.md#q-stor-193--a-stopped-delete-job-records-why-and-a-jobs-error-never-carries-a-databases-text) | A stopped delete job records why, and a job's error never carries a database's text | Decided by the development agent | (b) An audit event, the root path in the 403, a generic text for causes | — |
 | [Q-STOR-194](spec/storage.md#q-stor-194--a-credential-whose-row-is-gone-stops-the-job-with-a-reason-of-its-own-and-that-is-the-bound-of-an-expired-credential) | A credential whose row is gone stops the job with a reason of its own, and that is the bound of an expired credential | Decided by the development agent | (a) The purge as the bound, with its own reason | — |
 | [Q-STOR-200](spec/storage.md#q-stor-200--quader-admin-storage-verify-reads-the-live-blob-rows-reports-their-items-changes-nothing-and---since-selects-rows-by-their-creation-or-state-change) | `quader admin storage verify` reads the live blob rows, reports their items, changes nothing, and `--since` selects rows by their creation or state change | Decided by the development agent | (b) A read-only command over the live `blobs` rows, paged by digest, that lists the items per damaged blob | — |
-| [Q-STOR-210](spec/storage.md#q-stor-210--the-publication-port-reuses-the-blob-commit-protocol-writes-no-event-and-no-hook-and-a-client-cannot-touch-what-it-wrote) | The publication port reuses the blob commit protocol, writes no event and no hook, and a client cannot touch what it wrote | Decided by the development agent | (a) `blob.CommitAll` for the blobs, the link function as the publication, no audit event or storage hook per file, a 409 in the item store for a client | — |
+| [Q-STOR-210](spec/storage.md#q-stor-210--the-publication-port-reuses-the-blob-commit-protocol-writes-no-event-and-no-hook-and-a-client-cannot-touch-what-it-wrote) | The publication port reuses the blob commit protocol, writes no event and no hook, and a client cannot touch what it wrote | Decided by the development agent | (a) `blob.CommitAll` for the blobs, the link function as the publication, no audit event or storage hook per file, a 409 in the item store for a client | [ADR-484](#adr-484--a-generated-item-of-a-version-goes-with-its-versions-lead) |
 | [Q-STOR-211](spec/storage.md#q-stor-211--r-stor-046s-drain-criterion-runs-a-real-full-collection-run-on-the-evicted-worker-and-judges-the-retention-half-on-the-probe-jobs-until-retention-runs-exist) | R-STOR-046's drain criterion runs a real full collection run on the evicted worker and judges the retention half on the probe jobs until retention runs exist | Decided by the development agent | (b), with the retention half judged on the `default` queue's probe jobs: the drain test runs six `system.probe` jobs through every drain, and each that moves must resume from its cursor with `attempt` 1 (R-HA-011); that is the claim "a job of the queue `default` finishes on another worker", with the job kind that exists. | — |
 | [Q-STOR-215](spec/storage.md#q-stor-215--the-storage-summary-counts-the-generated-items-of-a-virtual-repository-and-lists-the-repository) | The storage summary counts the generated items of a virtual repository and lists the repository | Decided by the development agent | (a) The summary counts the items of every repository and lists a virtual repository that holds any | — |
 | [Q-STOR-216](spec/storage.md#q-stor-216--the-settle-wait-of-a-collection-run-ends-with-a-pass-that-started-after-its-deadline) | The settle wait of a collection run ends with a pass that started after its deadline | Decided by the development agent | (b), in `settle` ([gc.go](../internal/blob/gc.go)); the fault point `settle:counted` after each pass lets a test hold the run there. | — |
@@ -16676,6 +16704,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-755](spec/storage.md#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member) | A copy job plans again on every attempt, and a virtual source names its member | Decided by the development agent on 2026-12-13 | (a) Every attempt plans and decides again, in batches of `storage.delete.batch_size` items, the credential held per batch; a virtual source answers `405` naming the member | — |
 | [Q-STOR-756](spec/storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex) | A restore whose rows the removal deleted queues the format's reindex | Decided by the development agent on 2026-12-13 | (a) The restore drops the tombstone of the archive's bytes and queues `ansible-reindex`, which writes the row and the documentation from the archive | — |
 | [Q-STOR-757](spec/storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again) | A purge leaves a path that holds a live item again | Decided by the development agent on 2026-12-13 | (a) The purge's hook leaves the rows of a path that holds a live item, and names no live item to its cascade | — |
+| [Q-STOR-758](spec/storage.md#q-stor-758--the-trashs-settings-are-read-where-a-removal-decides-and-the-documents-revision-is-a-row-of-its-own) | The trash's settings are read where a removal decides, and the document's revision is a row of its own | Decided by the development agent on 2026-12-13 (package M8-P1) | (a) Read the one-row `storage_settings` in the removing transaction; the row holds the document's revision and the trash member; the `PUT` writes the levels through the quota service in the same transaction | — |
+| [Q-STOR-759](spec/storage.md#q-stor-759--a-deletion-trashes-its-files-and-removes-its-folders-the-overwrites-entry-belongs-to-no-version) | A deletion trashes its files and removes its folders; the overwrite's entry belongs to no version | Decided by the development agent on 2026-12-13 (package M8-P1) | (a) Files go to the trash, folders are removed as before; a restore creates the folders a file needs, as an upload does; the copy of an overwrite has no version | — |
+| [Q-STOR-760](spec/storage.md#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds) | The trash is the deletion; a purge frees what an operation holds | Decided by the development agent on 2026-12-13 (package M8-P1) | (a) The purge goes by operation, each by its own `trashed_at`, in batches whose hooks see the whole operation as their scope; a purge's cascade purges what that operation holds at the paths and never a live item; the trash journals the deletion and the purge journals nothing; trashing a unit ends its marks, its exceptions stay | — |
 | [Q-STOR-761](spec/storage.md#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction) | A copy's shadowing check is the publish's, run once per name before the transaction | Decided by the development agent on 2026-12-13 | (a) The files layer asks once per target package name through `FilesSeam.CopyShadowCheck`, which runs the publish's engine call with the copy's caller; a refused name refuses its units per item; a passing unit carries the exposures, and `repository.remote_package_shadowed` is written in the unit's savepoint, once per package | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 | [Q-STOR-762](spec/storage.md#q-stor-762--a-copys-target-writer-decides-claims-and-ownership-for-the-copys-caller) | A copy's target writer decides claims and ownership for the copy's caller | Decided by the development agent on 2026-12-13 | (a) The files layer hands a binding (index, subject, actor, source, the check's basis per name) through `CopySpec` and `CopiedEvent` as an opaque value; the host wraps the writer, whose `Claim` runs `Ownership.EnforceTx` on the target's coordinate and whose `AutoClaim` claims as the caller | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 | [Q-STOR-763](spec/storage.md#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint) | A refused unit takes what its hooks registered for the commit with its savepoint | Decided by the development agent on 2026-12-13 | (a) Each unit marks the transaction's hooks and values at its savepoint and a refused unit discards back to the mark (`TxState.Mark`, `Discard`, which now restores the values too) | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |

@@ -515,7 +515,7 @@ func TestConcurrentWritersOnOnePath(t *testing.T) {
 				t.Errorf("upload %d answered %d", i, s)
 			}
 		}
-		if c := te.number("SELECT count(*) FROM items WHERE path = 'race/one.bin'"); c != 1 {
+		if c := te.number("SELECT count(*) FROM items WHERE path = 'race/one.bin' AND trashed_at IS NULL"); c != 1 {
 			t.Fatalf("%d items", c)
 		}
 		got := a.get("reader", "/files/it/generic-local/race/one.bin")
@@ -571,7 +571,8 @@ func TestConcurrentWritersOnOnePath(t *testing.T) {
 			t.Errorf("%d requests failed, the first: %v (request %q); its lines of the replicas' request log:\n%s", fail.Load(),
 				firstFail.Load(), id, strings.Join(lines, "\n"))
 		}
-		orphans := te.number(`SELECT count(*) FROM items i WHERE i.parent_path <> ''
+		// A trashed file keeps its path while its folders go (storage.md Q-STOR-759): only live items need their folder.
+		orphans := te.number(`SELECT count(*) FROM items i WHERE i.parent_path <> '' AND i.trashed_at IS NULL
 			AND NOT EXISTS (SELECT 1 FROM items p WHERE p.repo_id = i.repo_id AND p.path = i.parent_path AND p.kind = 'folder')`)
 		if orphans != 0 {
 			t.Fatalf("%d items without a parent folder", orphans)

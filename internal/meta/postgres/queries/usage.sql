@@ -12,7 +12,7 @@ WITH d AS (
     DELETE FROM storage_usage_deltas
      WHERE id IN (SELECT u.id FROM storage_usage_deltas u ORDER BY u.id LIMIT sqlc.arg(batch)::int
                   FOR UPDATE SKIP LOCKED)
-    RETURNING repo_id, logical_bytes, files, folders, physical_bytes, blobs)
+    RETURNING repo_id, logical_bytes, files, folders, physical_bytes, blobs, trashed_bytes)
 SELECT COALESCE(repo_id, 0)::bigint AS repo,
        (repo_id IS NULL)::bool AS physical,
        sum(logical_bytes)::bigint AS logical_bytes,
@@ -20,6 +20,7 @@ SELECT COALESCE(repo_id, 0)::bigint AS repo,
        sum(folders)::bigint AS folders,
        sum(physical_bytes)::bigint AS physical_bytes,
        sum(blobs)::bigint AS blobs,
+       sum(trashed_bytes)::bigint AS trashed_bytes,
        count(*)::bigint AS taken
   FROM d GROUP BY repo_id ORDER BY repo_id NULLS LAST;
 
@@ -28,8 +29,9 @@ SELECT COALESCE(repo_id, 0)::bigint AS repo,
 -- join drops the deltas of a repository that is gone, and the key share lock
 -- keeps it from going between this statement's snapshot and its insert; rows
 -- are inserted, and so locked, in the order of the array.
-INSERT INTO repository_usage (repo_id, logical_bytes, files, folders, updated_at)
-SELECT r.id, (e.elem->>'logical_bytes')::bigint, (e.elem->>'files')::bigint, (e.elem->>'folders')::bigint, now()
+INSERT INTO repository_usage (repo_id, logical_bytes, files, folders, trashed_bytes, updated_at)
+SELECT r.id, (e.elem->>'logical_bytes')::bigint, (e.elem->>'files')::bigint, (e.elem->>'folders')::bigint,
+       COALESCE((e.elem->>'trashed_bytes')::bigint, 0), now()
   FROM jsonb_array_elements(sqlc.arg(groups)::text::jsonb) WITH ORDINALITY AS e(elem, ord)
   JOIN repositories r ON r.id = (e.elem->>'repo_id')::bigint
  ORDER BY e.ord
@@ -38,6 +40,7 @@ ON CONFLICT (repo_id) DO UPDATE
    SET logical_bytes = repository_usage.logical_bytes + EXCLUDED.logical_bytes,
        files         = repository_usage.files + EXCLUDED.files,
        folders       = repository_usage.folders + EXCLUDED.folders,
+       trashed_bytes = repository_usage.trashed_bytes + EXCLUDED.trashed_bytes,
        updated_at    = now();
 
 -- name: FoldAddPhysicalUsage :exec

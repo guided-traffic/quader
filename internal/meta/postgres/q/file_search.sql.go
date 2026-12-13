@@ -35,6 +35,7 @@ type ItemNameFoldsPendingRow struct {
 
 // The files whose folded name is not written yet (rows a step added the column to or cleared, or a fixture inserted by SQL), at most
 // max_rows in id order through items_name_fold_pending: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go.
+// trash: a trashed file gets its folded name too, which it needs when it is restored.
 func (q *Queries) ItemNameFoldsPending(ctx context.Context, maxRows int32) ([]ItemNameFoldsPendingRow, error) {
 	rows, err := q.db.Query(ctx, itemNameFoldsPending, maxRows)
 	if err != nil {
@@ -68,6 +69,7 @@ type SearchFilePositionRow struct {
 
 // The keys of a row a cursor names by its sealed id (the last row a page scanned, which the caller may not read): its folded name and
 // its last change; the caller finds the similar word it holds.
+// trash: the row a cursor names keeps its place after it went to the trash.
 func (q *Queries) SearchFilePosition(ctx context.Context, id int64) ([]SearchFilePositionRow, error) {
 	rows, err := q.db.Query(ctx, searchFilePosition, id)
 	if err != nil {
@@ -654,6 +656,7 @@ type SetItemNameFoldsParams struct {
 }
 
 // The folded names of files by id, the arrays side by side.
+// trash: the files of ItemNameFoldsPending, trashed ones included.
 func (q *Queries) SetItemNameFolds(ctx context.Context, arg SetItemNameFoldsParams) error {
 	_, err := q.db.Exec(ctx, setItemNameFolds, arg.Ids, arg.NameFolds)
 	return err

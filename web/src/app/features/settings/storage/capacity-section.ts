@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ApiError, isApiError } from '../../../api/problem';
 import { StorageConnection } from '../../../api/storage-api';
-import { StorageSettings, StorageSettingsApi } from '../../../api/storage-settings-api';
+import { LoadedStorageSettings, StorageSettings, StorageSettingsApi } from '../../../api/storage-settings-api';
 import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
 import { TextField } from '../../../shared/access/fields';
@@ -123,14 +123,16 @@ export class CapacitySection {
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
 
-  /** The guard as the page read it; null while it loads. */
+  /** The settings as the page read them; null while they load. */
   readonly settings = input<StorageSettings | null>(null);
+  /** The ETag the page read them with: a save sends it as If-Match (R-API-012). */
+  readonly etag = input('');
   /** The page's failure to read it. */
   readonly failure = input<ApiError | null>(null);
   /** The connections, for each one's statement. */
   readonly connections = input<readonly StorageConnection[] | null>(null);
-  /** The settings after a save: the page keeps them. */
-  readonly saved = output<StorageSettings>();
+  /** The settings after a save with their new ETag: the page keeps them. */
+  readonly saved = output<LoadedStorageSettings>();
   /** The section's Retry of a failed read. */
   readonly retry = output<void>();
 
@@ -183,10 +185,13 @@ export class CapacitySection {
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.localWarn() || this.localLimit()) return;
+    const current = this.settings();
+    if (!current || this.localWarn() || this.localLimit()) return;
     this.busy.set(true);
     try {
-      const s = await this.api.put(Number(this.warn().trim()), Number(this.limit().trim()));
+      // The whole document goes back (R-API-012): the levels as typed, the trash can as it was read.
+      const capacity = { warnPercent: Number(this.warn().trim()), limitPercent: Number(this.limit().trim()) };
+      const s = await this.api.put({ capacity, trash: current.trash }, this.etag());
       this.saved.emit(s);
       this.saveFailure.set(null);
       this.notifier.status($localize`:@@storage.capacity.saved:The levels of the capacity are saved.`);

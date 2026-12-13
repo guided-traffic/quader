@@ -32,7 +32,8 @@ type DeleteRequest struct {
 // format is then asked about the files the delete removes, in the transaction
 // that removes them or queues their job: npm's package ownership (R-AUTHZ-018,
 // Q-AUTHZ-161). The item store removes a small subtree at once and queues the job
-// `items-delete` for a larger one; both are its business ([items.Store.Delete]).
+// `items-delete` for a larger one, to the trash can where it takes the files
+// (R-STOR-022); both are its business ([items.Store.Delete]).
 // The decision on every item of the subtree is the store's callback, so it sees
 // the rows that are removed.
 func (s *Service) Delete(ctx context.Context, c Caller, req DeleteRequest) (items.DeleteResult, error) {
@@ -90,6 +91,8 @@ func (s *Service) Delete(ctx context.Context, c Caller, req DeleteRequest) (item
 	})
 	return s.items.Delete(ctx, items.DeleteSpec{
 		Repo: repo, Path: req.Path, Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint, Subject: subject,
+		// A person's delete goes to the trash can of a local repository (storage.md Q-STOR-745); the store decides on the setting.
+		Trash: true,
 		Check: func(ctx context.Context, paths []string) error {
 			ok, err := c.allowedPaths(ctx, req.Repo, authz.Delete, paths, classify)
 			if err != nil {

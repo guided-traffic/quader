@@ -42,7 +42,7 @@ ON CONFLICT DO NOTHING;
 
 -- name: PackageDependenciesVersionOfItem :many
 -- The version a file belongs to (items.version_id): a Debian package file and an Ansible Galaxy archive name their version by their item.
-SELECT version_id::bigint AS version_id FROM items WHERE id = sqlc.arg(item_id)::bigint AND version_id IS NOT NULL;
+SELECT version_id::bigint AS version_id FROM items WHERE id = sqlc.arg(item_id)::bigint AND version_id IS NOT NULL AND trashed_at IS NULL;
 
 -- name: PackageDependenciesUnread :many
 -- The live versions of the formats after the cursor (by version id) whose dependencies no extractor of version reader or later has read:
@@ -80,4 +80,4 @@ SELECT i.version_id::bigint AS version_id, b.control
 SELECT i.version_id::bigint AS version_id, a.dependencies
   FROM items i
   JOIN ansible_collection_versions a ON a.item_id = i.id
- WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]);
+ WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND i.trashed_at IS NULL;

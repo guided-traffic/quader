@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
 )
@@ -514,7 +515,7 @@ func TestR_ARCH_008_FilesDeleteRunsOnItemsRemoved(t *testing.T) {
 	if len(probeLog.removed) != 1 || len(probeLog.removed[0].Items) != 1 || probeLog.removed[0].Items[0].Version == 0 {
 		t.Fatalf("removed events = %+v", probeLog.removed)
 	}
-	if probeLog.removed[0].Repo.Format != "probe" || probeLog.removed[0].Reason != "delete" {
+	if probeLog.removed[0].Repo.Format != "probe" || probeLog.removed[0].Reason != items.ReasonTrash {
 		t.Fatalf("event = %+v", probeLog.removed[0])
 	}
 	probeLog.mu.Unlock()

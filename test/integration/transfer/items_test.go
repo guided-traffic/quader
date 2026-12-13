@@ -285,7 +285,7 @@ func TestR_GENERIC_006_DeleteAndItems(t *testing.T) {
 		if res := a.get("reader", base+"tools/widget.bin"); res.status != 404 {
 			t.Fatalf("%d", res.status)
 		}
-		if n := te.number("SELECT count(*) FROM items WHERE path IN ('tools', 'tools/widget.bin')"); n != 0 {
+		if n := te.number("SELECT count(*) FROM items WHERE path IN ('tools', 'tools/widget.bin') AND trashed_at IS NULL"); n != 0 {
 			t.Errorf("%d items left (the implicit folder goes with its last child)", n)
 		}
 		problemOf(t, a.do("maint", "DELETE", base+"tools/widget.bin", nil), 404, "not_found")
@@ -319,7 +319,7 @@ func TestR_GENERIC_006_DeleteAndItems(t *testing.T) {
 		if res := a.do("maint", "DELETE", base+"mix", nil); res.status != 204 {
 			t.Fatalf("the folder by a caller who may delete everything: %d", res.status)
 		}
-		if n := te.number("SELECT count(*) FROM items WHERE path LIKE 'mix%'"); n != 0 {
+		if n := te.number("SELECT count(*) FROM items WHERE path LIKE 'mix%' AND trashed_at IS NULL"); n != 0 {
 			t.Errorf("%d items left", n)
 		}
 	})
@@ -355,7 +355,7 @@ func TestR_GENERIC_006_DeleteAndItems(t *testing.T) {
 			t.Fatalf("%d %v\n%s", del.status, del.header, del.body)
 		}
 		waitFor(t, "the job to remove the subtree", 30*time.Second, func() bool {
-			return e.number("SELECT count(*) FROM items WHERE path LIKE 'tree%'") == 0
+			return e.number("SELECT count(*) FROM items WHERE path LIKE 'tree%' AND trashed_at IS NULL") == 0
 		})
 		// The worker settles the job after the transaction of its last batch, so
 		// the items can be gone before the job reads as succeeded.
@@ -424,7 +424,7 @@ func TestR_GENERIC_007_Patterns(t *testing.T) {
 		if res := a.do("admin", "DELETE", "/api/v1/projects/it/repositories/generic-local/items?path=releases/1.0/x.bin", nil); res.status != 204 {
 			t.Errorf("DELETE through the items API with content:bypass: %d", res.status)
 		}
-		if n := te.number("SELECT count(*) FROM items WHERE kind = 'file'"); n != 0 {
+		if n := te.number("SELECT count(*) FROM items WHERE kind = 'file' AND trashed_at IS NULL"); n != 0 {
 			t.Errorf("%d files", n)
 		}
 	})

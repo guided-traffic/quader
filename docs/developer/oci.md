@@ -384,9 +384,9 @@ runs in the same transaction. A raw delete through `/files/`, the items API, a r
 | `<name>/_blobs/<digest>` | Refuses while a manifest of the name references it and is not removed by the same event |
 | any item of a remote repository's `_manifests/` | Removes the manifest rows (Q-OCI-34); no event, no cascade |
 
-An event with the reason `trash` cascades as a delete does and refuses the same, but keeps the rows and records no `oci.manifest.deleted`;
+An event with the reason `trash` cascades as a delete does and refuses the same, but keeps the rows; it records `oci.manifest.deleted` with its journal entry, which the purge does not repeat (storage.md Q-STOR-760);
 a manifest an earlier step of the same chain of cascades took counts as removed (`withRemoved`), since its references stay. A purge leaves
-what a push stored again at the path (`livedAgain`) and records the event ([Q-STOR-744](../spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). A blob removal changes no row of the format and raises no revision;
+what a push stored again at the path (`livedAgain`) ([Q-STOR-744](../spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). A blob removal changes no row of the format and raises no revision;
 everything else raises the package's `rev_seq`.
 
 The sweep ([sweep.go](../../internal/formatdata/oci/sweep.go)) is built by `startOCISweep` in [wire_formats.go](../../internal/app/wire_formats.go) on a

@@ -147,10 +147,10 @@ func TestR_STOR_018_ADeleteJobRemovesOnlyWhatWasAuthorized(t *testing.T) {
 	waitFor(t, "the job to settle", 30*time.Second, func() bool {
 		return e.number("SELECT count(*) FROM job WHERE kind = 'items-delete' AND state IN ('succeeded', 'failed', 'cancelled')") > 0
 	})
-	if n := e.number("SELECT count(*) FROM items WHERE path = 'tree/d0/late.bin'"); n != 1 {
+	if n := e.number("SELECT count(*) FROM items WHERE path = 'tree/d0/late.bin' AND trashed_at IS NULL"); n != 1 {
 		t.Fatalf("the job removed a file that the permission check never saw (%d left)", n)
 	}
-	if n := e.number("SELECT count(*) FROM items WHERE path LIKE 'tree/%' AND kind = 'file'"); n != 1 {
+	if n := e.number("SELECT count(*) FROM items WHERE path LIKE 'tree/%' AND kind = 'file' AND trashed_at IS NULL"); n != 1 {
 		t.Fatalf("%d files left below the folder, want only the late one", n)
 	}
 	if n := e.number("SELECT count(*) FROM items WHERE path IN ('tree', 'tree/d0') AND kind = 'folder'"); n != 2 {
@@ -325,7 +325,7 @@ func TestR_STOR_007_NoDecisionWaitsInsideTheCommitTransaction(t *testing.T) {
 		if n := probe.inside.Load(); n != 0 {
 			t.Errorf("%d decisions inside the commit transaction", n)
 		}
-		if got := e.text("SELECT size::text FROM items WHERE path = 'race/two.bin'"); got != "4" {
+		if got := e.text("SELECT size::text FROM items WHERE path = 'race/two.bin' AND trashed_at IS NULL"); got != "4" {
 			t.Errorf("the content was not replaced (size %s)", got)
 		}
 	})

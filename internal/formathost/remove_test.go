@@ -77,7 +77,7 @@ func TestTheCascadeOfARemovalHookRemovesInTheTransactionAsTheActorOrTheSystem(t 
 	if err := run(func() ItemRemover { return rm }, items.RemovedEvent{Reason: "delete", Actor: "u1", By: user}, "app/_tags/1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(func() ItemRemover { return rm }, items.RemovedEvent{Reason: "purge"}, "app/_tags/2"); err != nil {
+	if err := run(func() ItemRemover { return rm }, items.RemovedEvent{Reason: "delete"}, "app/_tags/2"); err != nil {
 		t.Fatal(err)
 	}
 	if len(rm.got) != 2 || rm.got[0].Actor != user || rm.got[0].Paths[0] != "app/_tags/1" || rm.got[0].Repo.ID != 7 {
@@ -90,5 +90,31 @@ func TestTheCascadeOfARemovalHookRemovesInTheTransactionAsTheActorOrTheSystem(t 
 		if err := run(remover, items.RemovedEvent{}, "x"); errs.KindOf(err) != errs.Internal {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// TestR_STOR_022_TheCascadeFollowsTheRemovalsReason: a trash's cascade joins the removal's trash operation, so what a trashed item took
+// along is restored and purged with it (Q-STOR-744); a permanent removal's cascade removes for good with its reason; a purge's cascade
+// purges in the purged operation, which keeps it off the live files at those paths (Q-STOR-760).
+func TestR_STOR_022_TheCascadeFollowsTheRemovalsReason(t *testing.T) {
+	repo := items.RepoRef{ID: 7, Name: qr("casc-local"), Class: "local", Format: "casc"}
+	run := func(e items.RemovedEvent) []items.RemoveSpec {
+		t.Helper()
+		rm := &recordRemover{}
+		e.Repo = repo
+		if err := NewHooks(Deps{Remover: func() ItemRemover { return rm }}).cascade(nil, e)(t.Context(), "app/_tags/1"); err != nil {
+			t.Fatal(err)
+		}
+		return rm.got
+	}
+	op := "0b5c6f1e-4d1a-4c55-9c39-" + "5e0f3a2b7c11"
+	if got := run(items.RemovedEvent{Reason: items.ReasonTrash, Operation: op}); len(got) != 1 || got[0].Operation != op || got[0].Reason != "" {
+		t.Errorf("a trash's cascade = %+v, want the operation %s", got, op)
+	}
+	if got := run(items.RemovedEvent{Reason: items.ReasonDelete}); len(got) != 1 || got[0].Operation != "" || got[0].Reason != items.ReasonDelete {
+		t.Errorf("a delete's cascade = %+v, want a permanent removal with the reason delete", got)
+	}
+	if got := run(items.RemovedEvent{Reason: items.ReasonPurge, Operation: op}); len(got) != 1 || got[0].Operation != op || got[0].Reason != items.ReasonPurge {
+		t.Errorf("a purge's cascade = %+v, want a purge of the operation %s", got, op)
 	}
 }

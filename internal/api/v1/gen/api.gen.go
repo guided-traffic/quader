@@ -26155,10 +26155,13 @@ type StorageProblemList struct {
 	NextCursor *string          `json:"nextCursor"`
 }
 
-// StorageSettings The settings of the installation's storage that an administrator changes (storage.md R-STOR-029).
+// StorageSettings The settings of the installation's storage that an administrator changes (storage.md R-STOR-029, R-STOR-022).
 type StorageSettings struct {
 	// Capacity The capacity guard (storage.md R-STOR-029): the levels in percent of the stated capacity, and the guard's figures now.
 	Capacity StorageCapacitySettings `json:"capacity"`
+
+	// Trash The repositories' trash can (storage.md R-STOR-022, Q-STOR-749).
+	Trash StorageTrashSettings `json:"trash"`
 }
 
 // StorageSummary The storage summary (storage.md R-STOR-028, operations-and-observability.md R-OPS-023). Sizes are bytes, ratios numbers from 0 to 1 rounded to four decimals.
@@ -26277,6 +26280,15 @@ type StorageSummaryRepository struct {
 
 // StorageSummaryRepositoryClass defines model for StorageSummaryRepository.Class.
 type StorageSummaryRepositoryClass string
+
+// StorageTrashSettings The repositories' trash can (storage.md R-STOR-022, Q-STOR-749).
+type StorageTrashSettings struct {
+	// Enabled Whether a deletion, an overwrite and a cleanup rule's removal in a local repository go to its trash can. On until changed.
+	Enabled bool `json:"enabled"`
+
+	// RetentionDays The days an entry stays in the trash can before a collection run removes it for good; 0 removes it at the next run. 14 until changed.
+	RetentionDays int `json:"retentionDays"`
+}
 
 // StoredBackup defines model for StoredBackup.
 type StoredBackup struct {
@@ -32243,6 +32255,12 @@ type SetRegistryPresetsParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// PutStorageSettingsParams defines parameters for PutStorageSettings.
+type PutStorageSettingsParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // GetVisibilitySettingsParams defines parameters for GetVisibilitySettings.
 type GetVisibilitySettingsParams struct {
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -35917,12 +35935,12 @@ type ServerInterface interface {
 	// SetRegistryPresets Replace the installation's registry presets
 	// (PUT /api/v1/settings/registry-presets)
 	SetRegistryPresets(w http.ResponseWriter, r *http.Request, params SetRegistryPresetsParams)
-	// GetStorageSettings Read the capacity guard of the installation's storage
+	// GetStorageSettings Read the installation's storage settings
 	// (GET /api/v1/settings/storage)
 	GetStorageSettings(w http.ResponseWriter, r *http.Request)
-	// PutStorageSettings Set the levels of the capacity guard
+	// PutStorageSettings Replace the installation's storage settings
 	// (PUT /api/v1/settings/storage)
-	PutStorageSettings(w http.ResponseWriter, r *http.Request)
+	PutStorageSettings(w http.ResponseWriter, r *http.Request, params PutStorageSettingsParams)
 	// GetVisibilitySettings Read the installation's visibility settings
 	// (GET /api/v1/settings/visibility)
 	GetVisibilitySettings(w http.ResponseWriter, r *http.Request, params GetVisibilitySettingsParams)
@@ -58725,8 +58743,39 @@ func (siw *ServerInterfaceWrapper) GetStorageSettings(w http.ResponseWriter, r *
 // PutStorageSettings operation middleware
 func (siw *ServerInterfaceWrapper) PutStorageSettings(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutStorageSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutStorageSettings(w, r)
+		siw.Handler.PutStorageSettings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

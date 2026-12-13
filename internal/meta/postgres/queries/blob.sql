@@ -133,4 +133,5 @@ SELECT p.key AS project_key, r.key AS repo_key, i.path, (i.trashed_at IS NOT NUL
  LIMIT sqlc.arg(max_items)::int;
 
 -- name: VerifyBlobItemCount :one
+-- trash: a trashed item references its blob as a live one does (R-STOR-022).
 SELECT count(*)::bigint FROM items WHERE blob_sha256 = sqlc.arg(sha256)::bytea;

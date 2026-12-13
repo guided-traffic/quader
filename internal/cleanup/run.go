@@ -807,12 +807,18 @@ func (x *executor) removeUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 		if err != nil {
 			return err
 		}
-		paths, err := x.pathsOf(ctx, qs, sel)
-		if err != nil {
-			return err
-		}
-		if len(paths) > 0 {
-			if err := rm.RemoveIn(ctx, tx, items.RemoveSpec{Repo: items.RepoOf(repo), Paths: paths, Actor: SystemActor}); err != nil {
+		// Each unit is one deletion of the trash can, restored as a whole (storage.md Q-STOR-745, Q-STOR-748); a system repository's
+		// files are never the trash's.
+		for _, u := range sel {
+			paths, err := x.pathsOf(ctx, qs, []Unit{u})
+			if err != nil {
+				return err
+			}
+			if len(paths) == 0 {
+				continue
+			}
+			spec := items.RemoveSpec{Repo: items.RepoOf(repo), Paths: paths, Actor: SystemActor, Trash: !repo.Upstream.System(), Cause: items.CauseCleanup}
+			if err := rm.RemoveIn(ctx, tx, spec); err != nil {
 				return err
 			}
 		}

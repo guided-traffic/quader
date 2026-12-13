@@ -220,7 +220,8 @@ func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {
 	}
 	usage("after the reindex")
 
-	// A delete removes the set with the version.
+	// A permanent delete removes the set with the version; the trash keeps both for the restore (storage.md R-STOR-022).
+	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`)
 	if a := e.st.Do(e.r, http.MethodDelete, mgmt+"/items?path="+url.QueryEscape("providers/"+providerName+"/0.3.0/"+providerRel+"linux_amd64.zip"), e.tokAdmin, nil); a.Status != http.StatusNoContent {
 		t.Fatalf("the delete: %d %s", a.Status, a.Body)
 	}

@@ -9,6 +9,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/object"
@@ -38,7 +39,8 @@ type Cursor struct {
 
 // GCResult is the result of a run (R-STOR-025).
 type GCResult struct {
-	DryRun         bool  `json:"dryRun"`
+	DryRun bool `json:"dryRun"`
+	// TrashPurged is the trashed items the run's purge removed because their retention passed (R-STOR-022), or a dry run would.
 	TrashPurged    int   `json:"trashPurged"`
 	Candidates     int   `json:"candidates"`
 	Kept           int   `json:"kept"`
@@ -105,12 +107,24 @@ type Collector struct {
 	// Paused reports the deletion pause of R-HA-025. The default reads the
 	// system_state key deletions_paused_at.
 	Paused func(ctx context.Context) (bool, error)
+	// trashPurge is the purge of the trash can that runs first in every run (R-STOR-022, SetTrashPurge); nil purges nothing.
+	trashPurge atomic.Pointer[TrashPurge]
+
 	// Fault is a test hook called at named points of a run. A non-nil error ends
 	// the run at once as if the process had been killed there: no hand-over, no
 	// bookkeeping. It returns ErrFault wrapped. The settle wait calls it at
 	// "settle:counted", after each pass, so a test can hold the run there.
 	Fault func(point string) error
 }
+
+// TrashPurge removes the trashed items whose retention passed, through the item store with the reason "purge", and returns how many it
+// removed; a dry run counts them and changes nothing. *items.Store's PurgeExpiredTrash is one: this infrastructure package names no
+// domain package.
+type TrashPurge func(ctx context.Context, dryRun bool) (int, error)
+
+// SetTrashPurge installs the purge of the trash can. The composition root sets it once the item store exists, which is built after
+// the collector; a run before that purges nothing.
+func (c *Collector) SetTrashPurge(p TrashPurge) { c.trashPurge.Store(&p) }
 
 // CollectorOption configures a Collector.
 type CollectorOption func(*Collector)
@@ -232,7 +246,16 @@ func (c *Collector) Run(ctx context.Context, o RunOptions) (res GCResult, err er
 	if r.res.Paused, err = r.paused(ctx); err != nil || r.res.Paused {
 		return r.res, err
 	}
-	// The session step comes first: it frees the staging objects, and a failure of it (the store unreachable) is counted and
+	// The purge of the trash can comes first (R-STOR-025): the blobs of what it removes are queued for a later run, after the grace
+	// period. A failure is counted and logged and does not stop the collection.
+	if perr := r.purgeTrash(ctx); perr != nil {
+		if stopsRun(ctx, perr) {
+			return r.res, perr
+		}
+		r.res.Errors++
+		c.log.Warn("the purge of the trash can failed", "error", perr)
+	}
+	// The session step comes next: it frees the staging objects, and a failure of it (the store unreachable) is counted and
 	// logged, never the reason the blob collection below does not run.
 	if serr := r.uploadSessions(ctx); serr != nil {
 		if stopsRun(ctx, serr) {
@@ -266,6 +289,17 @@ func (c *Collector) Run(ctx context.Context, o RunOptions) (res GCResult, err er
 		err = r.settle(ctx)
 	}
 	return r.res, err
+}
+
+// purgeTrash runs the installed purge of the trash can and counts what it removed.
+func (r *run) purgeTrash(ctx context.Context) error {
+	p := r.c.trashPurge.Load()
+	if p == nil || *p == nil {
+		return nil
+	}
+	n, err := (*p)(ctx, r.opts.DryRun)
+	r.res.TrashPurged += n
+	return err
 }
 
 func (r *run) fault(point string) error {

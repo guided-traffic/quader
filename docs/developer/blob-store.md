@@ -379,8 +379,9 @@ in migration 00001 is key-value, not the column the sketch in R-HA-025 shows) an
 points, `claim:before|locked|checked|committed`, `delete:before|after`, `record:after`, `finish:delete`, `drop:before`, `settle:counted`;
 a non-nil error ends the run at once as a process kill would, with `errors.Is(err, blob.ErrFault)`).
 
-Not in this package yet: the trash purge that R-STOR-025 puts at the start of a run (its package does not exist; the job handler calls
-it before `Run` and puts the count in `trashPurged`). The scrub (R-STOR-027) is the package
+The trash purge that R-STOR-025 puts at the start of a run is the item store's `PurgeExpiredTrash`, installed with `SetTrashPurge`
+(`TrashPurge`, a function, because this package names no domain package); `Run` calls it after the pause check and counts what it removed in
+`trashPurged`, a dry run counting what it would remove. A failure is counted in `errors` and logged, and the run goes on. The scrub (R-STOR-027) is the package
 [internal/blob/scrub](../../internal/blob/scrub/) ([below](#the-scrub-r-stor-027)).
 
 ### Job registration
@@ -483,8 +484,8 @@ it, with no bookkeeping. `project.Project.LogicalBytes` carries it and `toProjec
 [projects_api.go](../../internal/api/v1/projects_api.go) serves it as `logicalBytes`; it lags a write like the repository counters do.
 For a caller without `projects:read`, `forCaller` there replaces it and the repository count by the sum over the repositories the
 caller's list shows (`visibleRepositories`, `repository.Service.LogicalBytes`, Q-STOR-545).
-It counts untrashed rows; when the trash can is built, the trashed bytes need a counter of their own in the deltas and in
-`repository_usage` (Q-STOR-158 names the condition). The physical figure of the dashboard is `storage_usage_totals`
+It counts untrashed rows; the trashed files' bytes have a counter of their own, `trashed_bytes` in the deltas and in `repository_usage`
+(migration 00260, Q-STOR-158), which the fold carries and no quota reads. The physical figure of the dashboard is `storage_usage_totals`
 (`OverviewStorage`), unrelated to this sum. The integration test is
 [storage_test.go](../../test/integration/projects/storage_test.go): it seeds blobs and items, folds with `blob.UsageFolder` and reads
 the figure over HTTP.

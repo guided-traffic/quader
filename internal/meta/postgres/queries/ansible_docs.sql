@@ -102,7 +102,7 @@ SELECT file_name, format, body
 -- documentation or changelog is missing or was made by a generator older than the given one.
 SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
   FROM ansible_collection_versions v
-  JOIN items i ON i.id = v.item_id
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
   LEFT JOIN ansible_version_docs d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
   LEFT JOIN ansible_changelogs c ON c.repo_id = v.repo_id AND c.name = v.name AND c.version = v.version
  WHERE v.repo_id = sqlc.arg(repo_id)::bigint
@@ -118,7 +118,7 @@ SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i
 -- read by a generator older than the given one.
 SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
   FROM ansible_collection_versions v
-  JOIN items i ON i.id = v.item_id
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
   LEFT JOIN ansible_changelogs c ON c.repo_id = v.repo_id AND c.name = v.name AND c.version = v.version
  WHERE v.repo_id = sqlc.arg(repo_id)::bigint
    AND v.name || '/' || v.version > sqlc.arg(after)::text
@@ -138,7 +138,7 @@ SELECT r.id
    AND EXISTS (
          SELECT 1
            FROM ansible_collection_versions v
-           JOIN items i ON i.id = v.item_id AND i.blob_sha256 IS NOT NULL
+           JOIN items i ON i.id = v.item_id AND i.blob_sha256 IS NOT NULL AND i.trashed_at IS NULL
            LEFT JOIN ansible_changelogs c ON c.repo_id = v.repo_id AND c.name = v.name AND c.version = v.version
            LEFT JOIN ansible_version_docs d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
           WHERE v.repo_id = r.id

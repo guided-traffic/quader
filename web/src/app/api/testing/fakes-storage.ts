@@ -1,7 +1,7 @@
 import { Injectable, Provider } from '@angular/core';
 import { ApiError } from '../problem';
 import { OciInstanceSettings, OciSettingsApi } from '../oci-settings-api';
-import { StorageSettings, StorageSettingsApi } from '../storage-settings-api';
+import { LoadedStorageSettings, StorageSettings, StorageSettingsApi } from '../storage-settings-api';
 import { Page, PageFetcher } from '../pagination';
 import {
   DamagedBlob,
@@ -355,8 +355,8 @@ export function provideStorageFakes(): Provider[] {
 }
 
 /**
- * The capacity guard in memory (storage.md R-STOR-029): no capacity stated, 80 and 95 %, nothing declared; every write is recorded and
- * keeps the figures.
+ * The storage settings in memory (storage.md R-STOR-029, R-STOR-022): no capacity stated, 80 and 95 %, nothing declared, the trash can
+ * on for 14 days; every write is recorded with its `If-Match`, keeps the figures and raises the revision.
  */
 @Injectable()
 export class FakeStorageSettingsApi extends StorageSettingsApi {
@@ -369,23 +369,26 @@ export class FakeStorageSettingsApi extends StorageSettingsApi {
       usedBytes: 1_893_341_184,
       state: 'none',
     },
+    trash: { enabled: true, retentionDays: 14 },
   };
+  revision = 1;
   failure: ApiError | null = null;
-  readonly puts: [number, number][] = [];
+  readonly puts: { settings: StorageSettings; etag: string }[] = [];
 
-  async get(): Promise<StorageSettings> {
-    return this.current;
+  async get(): Promise<LoadedStorageSettings> {
+    return { settings: this.current, etag: `"${this.revision}"` };
   }
 
-  async put(warnPercent: number, limitPercent: number): Promise<StorageSettings> {
-    this.puts.push([warnPercent, limitPercent]);
+  async put(settings: StorageSettings, etag: string): Promise<LoadedStorageSettings> {
+    this.puts.push({ settings, etag });
     const f = this.failure;
     if (f) {
       this.failure = null;
       throw f;
     }
-    this.current = { capacity: { ...this.current.capacity, warnPercent, limitPercent } };
-    return this.current;
+    this.current = { capacity: { ...this.current.capacity, ...settings.capacity }, trash: settings.trash };
+    this.revision++;
+    return this.get();
   }
 }
 

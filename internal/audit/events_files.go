@@ -1,6 +1,6 @@
 package audit
 
-// The artifact events of the files transfer (R-OPS-016, R-STOR-005, R-STOR-018).
+// The artifact events of the files transfer (R-OPS-016, R-STOR-005, R-STOR-018, R-STOR-022).
 // artifact.deployed and artifact.deleted are transactional: the producer records
 // them in the transaction of the change, one per file. Neither carries the
 // revocation flag (R-OPS-014 lists none for them). artifact.downloaded is
@@ -37,7 +37,10 @@ func init() {
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 			`"size":{"type":"integer","minimum":0},` +
-			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
+			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64},` +
+			// trashed and operation are set for a file that went to the trash can (storage.md R-STOR-022, Q-STOR-748): the id of
+			// the deletion it went in, which restores and removes it; a permanent removal has neither.
+			`"trashed":{"type":"boolean"},"operation":{"type":"string","maxLength":64}},` +
 			`"required":["path","sha256","size"],"additionalProperties":false}`,
 	})
 	Register(EventType{

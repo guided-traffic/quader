@@ -133,6 +133,7 @@ type CleanupExceptionsPageRow struct {
 }
 
 // One page of a rule's exceptions, newest first.
+// trash: an excepted item is named by its path whether or not it went to the trash since.
 func (q *Queries) CleanupExceptionsPage(ctx context.Context, arg CleanupExceptionsPageParams) ([]CleanupExceptionsPageRow, error) {
 	rows, err := q.db.Query(ctx, cleanupExceptionsPage,
 		arg.RuleID,
@@ -251,6 +252,7 @@ type CleanupItemsFreedRow struct {
 }
 
 // Per file, its logical size when no other item holds its content.
+// trash: an item in the trash holds its content as a live one does (R-STOR-022).
 func (q *Queries) CleanupItemsFreed(ctx context.Context, ids []int64) ([]CleanupItemsFreedRow, error) {
 	rows, err := q.db.Query(ctx, cleanupItemsFreed, ids)
 	if err != nil {
@@ -322,6 +324,7 @@ type CleanupMarkGetRow struct {
 }
 
 // One mark with its rule's key and scope and what it marks.
+// trash: a marked item is named by its path whether or not it went to the trash since.
 func (q *Queries) CleanupMarkGet(ctx context.Context, id string) ([]CleanupMarkGetRow, error) {
 	rows, err := q.db.Query(ctx, cleanupMarkGet, id)
 	if err != nil {
@@ -663,6 +666,7 @@ type CleanupMarksPageRow struct {
 }
 
 // One page of a rule's marks, oldest first, with what a list shows of each.
+// trash: a marked item is named by its path whether or not it went to the trash since.
 func (q *Queries) CleanupMarksPage(ctx context.Context, arg CleanupMarksPageParams) ([]CleanupMarksPageRow, error) {
 	rows, err := q.db.Query(ctx, cleanupMarksPage,
 		arg.RuleID,

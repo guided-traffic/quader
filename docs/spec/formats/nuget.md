@@ -824,8 +824,9 @@ API (both are API-key endpoints, R-NUGET-012):
   the version number can never return with other bytes. Management, UI and raw deletes are hard
   deletes whatever `deleteMode` says; they need the same `delete` permission and ownership.
   A delete of a version's or a package's folder through `/files/` or the items API is such a delete of every version in it: the
-  `.nuspec` goes with its `.nupkg`, and a delete of the `.nuspec` alone answers 409 (Q-NUGET-13, Q-NUGET-185); a version whose symbol
-  package was indexed is the exception ([H-3513](#h-3513--a-folder-delete-of-a-version-with-indexed-symbols-answers-409)).
+  `.nuspec` goes with its `.nupkg`, and a delete of the `.nuspec` alone answers 409 (Q-NUGET-13, Q-NUGET-185); the PDBs the index of
+  its symbol package extracted are generated items of the version and go with its `.nupkg`, and their folder alone answers 409
+  `generated_item` ([storage.md](../storage.md) R-STOR-018, ADR-484).
   Relisting a hard-deleted version answers 404. A protocol `DELETE` of a version for which the
   repository holds a tombstone answers 204 without change, in either mode, so a delete that the
   client repeats after its first attempt had committed does not fail (R-NUGET-032). The
@@ -6544,22 +6545,13 @@ every format.
 |---|---|---|
 | (a) An ordinary item; `OnCommit` refuses any write but the push's, `OnItemsRemoved` a removal without its `.nupkg` (chosen) | A version's and a package's folder are deleted in one request, as in PyPI and Go; the format's code alone; both guards existed already (Q-NUGET-13) | The malware gate scans it and a strict repository serves it once scanned; it records the push's origin; the signing job reads it and attests nothing (R-SIG-044) |
 | (b) Generated, as before | The platform's mark of what Quader wrote | A package is deleted only version by version, through the protocol |
-| (c) The platform's folder delete takes a generated item whose version goes with it | Right for the extracted PDBs too (H-3513) | A change of the storage contract and the item store's delete for every format |
+| (c) The platform's folder delete takes a generated item whose version goes with it | Right for the extracted PDBs too (built since for them, ADR-484) | A change of the storage contract and the item store's delete for every format |
 
 **Choice:** (a). **Applied in the spec:** R-NUGET-007, the storage layout of R-NUGET-005. Code: the companion of
 [handlers_publish.go](../../../internal/formats/nuget/handlers_publish.go). Tests: `TestR_NUGET_007_AFolderDeleteTakesTheVersionWithItsNuspec`
 (integration), `TestR_NUGET_006_APushIsStoredAuditedAndJournaled`.
 
 ## What this does not cover
-
-### H-3513 · A folder delete of a version with indexed symbols answers 409
-
-The PDBs the job `nuget-symbol-index` extracts are generated items of their version, published through the item store's publication port
-([symbols.go](../../../internal/formatdata/nuget/symbols.go)), and a folder delete refuses a subtree that holds one (R-STOR-018). A
-version whose symbol package was indexed, and the package's folder above it, are refused by `DELETE /files/` and by the items API and
-the content browser, which share its delete (`/files/` measured in `nuget` on 2026-12-13); the protocol `DELETE` in mode `delete` removes such a version with its PDBs
-(`TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey`). Live today for every local repository with indexed symbols. What
-closes it: Q-NUGET-185's option (c), the folder delete taking a generated item whose version goes with it.
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
 

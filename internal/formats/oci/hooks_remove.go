@@ -113,9 +113,9 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 //
 // Every reason takes the same items (storage.md Q-STOR-744): a manifest that goes to the trash takes its tags, its referrers, its
 // attachments and its children into the same trash operation, and a restore brings them back together. The trash keeps the rows
-// (R-OCI-007), so the sweeps keep what a trashed manifest references, and records no oci.manifest.deleted: that is the purge's, which
-// removes the rows. A purge leaves the rows of a manifest or a blob whose path holds a live item again (the same image pushed while the
-// old item lay in the trash): they are that item's.
+// (R-OCI-007), so the sweeps keep what a trashed manifest references, and records oci.manifest.deleted with its journal entry: the trash
+// is the deletion (storage.md Q-STOR-760). The purge removes the rows and records nothing more. A purge leaves the rows of a manifest or
+// a blob whose path holds a live item again (the same image pushed while the old item lay in the trash): they are that item's.
 //
 // The ownership of the image name was decided before, in the same transaction, by the route and by the generic layer for a raw delete.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
@@ -466,8 +466,8 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 			return err
 		}
 	}
-	if trash {
-		return nil // the rows stay while the item is in the trash (R-OCI-007); the purge records the deletion
+	if e.Reason == "purge" {
+		return nil // the trash recorded and journaled the deletion (storage.md Q-STOR-760)
 	}
 	return st.RecordManifestDeleted(ctx, tx, rows.ManifestDeleted{
 		RepoID: e.Repo.ID, RepoKey: e.Repo.Name.String(), Name: name, Digest: d, Deleted: len(paths), Actor: e.Actor,

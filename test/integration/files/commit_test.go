@@ -374,7 +374,7 @@ func TestR_ARCH_008_DeleteRunsOnItemsRemoved(t *testing.T) {
 		if res.status < 500 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
-		if n := e.number("SELECT count(*) FROM items WHERE path = 'one/x.bin'"); n != 1 {
+		if n := e.number("SELECT count(*) FROM items WHERE path = 'one/x.bin' AND trashed_at IS NULL"); n != 1 {
 			t.Errorf("%d files left, want the file to stay", n)
 		}
 	})
@@ -392,7 +392,7 @@ func TestR_ARCH_008_DeleteRunsOnItemsRemoved(t *testing.T) {
 			t.Fatalf("events = %+v", hooks.removed)
 		}
 		ev := hooks.removed[0]
-		if ev.Items[0].Item.Path != "one/x.bin" || ev.Repo.Name != qr("bulk") || ev.Repo.Format != "generic" || ev.Reason != "delete" {
+		if ev.Items[0].Item.Path != "one/x.bin" || ev.Repo.Name != qr("bulk") || ev.Repo.Format != "generic" || ev.Reason != items.ReasonTrash {
 			t.Errorf("event = %+v", ev)
 		}
 	})
@@ -419,14 +419,14 @@ func TestR_ARCH_008_DeleteRunsOnItemsRemoved(t *testing.T) {
 			if len(ev.Items) > 2 {
 				t.Errorf("a batch of %d files, storage.delete.batch_size is 2", len(ev.Items))
 			}
-			if ev.Repo.Name != qr("bulk") || ev.Repo.Class != "local" || ev.Repo.Format != "generic" || ev.Reason != "delete" {
+			if ev.Repo.Name != qr("bulk") || ev.Repo.Class != "local" || ev.Repo.Format != "generic" || ev.Reason != items.ReasonTrash {
 				t.Errorf("event = %+v", ev)
 			}
 		}
 		if total != 9 {
 			t.Errorf("the hook was told of %d files, want 9", total)
 		}
-		if n := e.number("SELECT count(*) FROM items WHERE path LIKE 'tree/%' AND kind = 'file'"); n != 0 {
+		if n := e.number("SELECT count(*) FROM items WHERE path LIKE 'tree/%' AND kind = 'file' AND trashed_at IS NULL"); n != 0 {
 			t.Errorf("%d files left", n)
 		}
 	})

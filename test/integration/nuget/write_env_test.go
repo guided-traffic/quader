@@ -182,7 +182,7 @@ func (e *wenv) rev(repo, id string) int64 {
 func (e *wenv) listed(repo, id, version string) string {
 	e.t.Helper()
 	return e.st.Text(`SELECT COALESCE((SELECT nv.listed::text FROM nuget_version nv JOIN repositories r ON r.id = nv.repository_id
-		JOIN package_versions pv ON pv.id = nv.version_id WHERE r.key = $1 AND nv.lower_id = $2 AND pv.version = $3), 'none')`, repo, id, version)
+		JOIN package_versions pv ON pv.id = nv.version_id WHERE r.key = $1 AND nv.lower_id = $2 AND pv.version = $3 AND pv.trashed_at IS NULL), 'none')`, repo, id, version)
 }
 
 func (e *wenv) events(typ, repo, path string) int64 {
@@ -201,7 +201,7 @@ func (e *wenv) tombstone(repo, id, version string) (kind, sha512hex string) {
 
 func (e *wenv) files(repo, id, version string) int64 {
 	e.t.Helper()
-	return e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.kind = 'file' AND i.path LIKE $2`,
+	return e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.kind = 'file' AND i.path LIKE $2 AND i.trashed_at IS NULL`,
 		repo, id+"/"+version+"/%")
 }
 

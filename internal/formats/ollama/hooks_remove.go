@@ -100,8 +100,8 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 // removal of the same delete takes as well, or that an event this removal cascaded from took, is no reference that refuses.
 //
 // Every reason takes the same items (storage.md Q-STOR-744): a tag or a model that goes to the trash takes its manifest, its blobs and its
-// children into the same trash operation, and a restore brings them back together. The trash keeps the rows and journals nothing; the
-// purge removes the rows and journals. A purge leaves the rows of a manifest or a blob whose path holds a live item again (the same model
+// children into the same trash operation, and a restore brings them back together. The trash keeps the rows and journals the deletion,
+// which the trash is (storage.md Q-STOR-760); the purge removes the rows and journals nothing more. A purge leaves the rows of a manifest or a blob whose path holds a live item again (the same model
 // pushed while the old item lay in the trash): they are that item's.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
@@ -317,7 +317,7 @@ func (c *cascader) manifestRemoved(d [32]byte) error {
 
 // dropRow removes a manifest's row, cascades to the blobs and the children it named that no kept manifest of the name names, and
 // journals the manifest's deletion (R-OLL-020); before is the number of paths the cascade held before this manifest's removal. A trash
-// cascades the same and keeps the row, which the purge drops and journals.
+// cascades the same, keeps the row and journals; the purge drops the row and journals nothing more (storage.md Q-STOR-760).
 func (c *cascader) dropRow(d [32]byte, before int) error {
 	refs, err := c.st.References(c.ctx, c.tx, c.e.Repo.ID, c.name, d)
 	if err != nil {
@@ -342,7 +342,7 @@ func (c *cascader) dropRow(d [32]byte, before int) error {
 			c.add(BlobPath(c.name, DigestText(r.Target)))
 		}
 	}
-	if trash {
+	if c.e.Reason == "purge" {
 		return nil
 	}
 	return c.recordDeleted(d, len(c.paths)-before)

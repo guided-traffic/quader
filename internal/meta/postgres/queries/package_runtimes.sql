@@ -51,7 +51,7 @@ SELECT pv.id AS version_id, r.format
 SELECT i.version_id::bigint AS version_id, a.requires_ansible
   FROM items i
   JOIN ansible_collection_versions a ON a.item_id = i.id
- WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]);
+ WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND i.trashed_at IS NULL;
 
 -- name: RuntimeEOLLines :many
 -- The release lines of the products (R-VULN-056), in the order of product and line; the days as YYYY-MM-DD, '' for none; the codename

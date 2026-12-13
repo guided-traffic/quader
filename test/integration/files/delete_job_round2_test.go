@@ -75,10 +75,10 @@ func settled(t *testing.T, e *env) string {
 	return e.text("SELECT state::text || ' ' || attempt || ' ' || COALESCE(error::text, '') FROM job WHERE kind = 'items-delete'")
 }
 
-// filesOf counts the files of the repository <projectKey>/bulk.
+// filesOf counts the live files of the repository <projectKey>/bulk (a deleted one is in the trash can, R-STOR-022).
 func filesOf(e *env, projectKey string) int64 {
 	return e.number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN project p ON p.id = r.project_id
-		WHERE p.key = $1 AND r.key = 'bulk' AND i.kind = 'file'`, projectKey)
+		WHERE p.key = $1 AND r.key = 'bulk' AND i.kind = 'file' AND i.trashed_at IS NULL`, projectKey)
 }
 
 // moveBulk moves it/bulk to the project other through the project service, as the operation of R-REPO-060 does, creates a

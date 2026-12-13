@@ -42,7 +42,7 @@ SELECT i.repo_id, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(sort_k
        || setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_b)::text), 'B')
        || setweight(to_tsvector('simple'::regconfig, sqlc.arg(search_c)::text), 'C')
   FROM items i
- WHERE i.id = sqlc.arg(item_id)::bigint AND i.blob_sha256 IS NOT NULL
+ WHERE i.id = sqlc.arg(item_id)::bigint AND i.blob_sha256 IS NOT NULL AND i.trashed_at IS NULL
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET sort_key = EXCLUDED.sort_key, item_id = EXCLUDED.item_id, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        requires_ansible = EXCLUDED.requires_ansible, dependencies = EXCLUDED.dependencies, collection_info = EXCLUDED.collection_info,
@@ -295,7 +295,7 @@ SELECT count(*)::bigint
 -- The row of a version, held against a removal until the transaction ends: a posted signature belongs to a version that is there.
 SELECT v.item_id, v.sha256, v.size, i.path::text AS path
   FROM ansible_collection_versions v
-  JOIN items i ON i.id = v.item_id
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
  WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
    FOR SHARE OF v;
 

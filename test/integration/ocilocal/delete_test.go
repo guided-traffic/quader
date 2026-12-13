@@ -48,6 +48,7 @@ func (e *env) multiPlatform() fixture {
 // and a child a tag points at stay. Every removed manifest writes oci.manifest.deleted with a journal entry (R-OCI-018, R-OCI-033).
 func TestR_OCI_018_ARawDeleteOfAnIndexTakesItsTagsReferrersAndExclusiveChildren(t *testing.T) {
 	e := newEnv(t)
+	e.trashOff()
 	f := e.multiPlatform()
 	repo := e.repoID(repoLocal)
 	rev := e.revSeq(repoLocal, "app")
@@ -135,6 +136,7 @@ func TestR_OCI_018_ARawDeleteOfAnIndexTakesItsTagsReferrersAndExclusiveChildren(
 // (R-OCI-018). The refusal rolls the whole removal back.
 func TestR_OCI_018_ADeleteThatWouldLeaveADanglingReferenceIsRefused(t *testing.T) {
 	e := newEnv(t)
+	e.trashOff()
 	f := e.multiPlatform()
 	for _, p := range []string{f.c1.path(), "app/_blobs/" + dg(f.layer), f.c3.path()} {
 		a := e.st.Do(e.r, "DELETE", "/files/"+project+"/"+repoLocal+"/"+p, e.tokAdmin, nil)
@@ -210,11 +212,12 @@ func TestADeleteOfAWholeNameBeyondOneEventIsOneRemoval(t *testing.T) {
 	if status, body := e.deleteWithin(t, "/files/"+project+"/"+repoLocal+"/big", 5004); status/100 != 2 {
 		t.Fatalf("DELETE: %d %s", status, body)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path LIKE 'big/%'`, repo); n != 0 {
+	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path LIKE 'big/%' AND trashed_at IS NULL`, repo); n != 0 {
 		t.Errorf("%d items stayed", n)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM oci_manifests WHERE repo_id = $1 AND name = 'big'`, repo); n != 0 {
-		t.Errorf("%d manifest rows stayed", n)
+	// The trash keeps the rows (R-OCI-007) and holds the whole name in one operation (storage.md Q-STOR-748).
+	if n, ops := e.trashedIn(repoLocal); n != 5004 || ops != 1 {
+		t.Errorf("%d trashed items in %d operations, want 5004 in one", n, ops)
 	}
 }
 
@@ -243,11 +246,12 @@ func TestTheDeleteJobOfAWholeNameIsOneRemovalToo(t *testing.T) {
 	if e.st.Number(`SELECT count(*) FROM job WHERE kind = 'items-delete' AND state = 'succeeded'`) != 1 {
 		t.Fatalf("the job did not succeed: %s", e.st.Text(`SELECT COALESCE((SELECT error::text FROM job WHERE kind = 'items-delete' ORDER BY created_at DESC LIMIT 1), '')`))
 	}
-	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path LIKE 'app/%'`, repo); n != 0 {
+	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path LIKE 'app/%' AND trashed_at IS NULL`, repo); n != 0 {
 		t.Errorf("%d items stayed", n)
 	}
-	if n := e.st.Number(`SELECT count(*) FROM oci_manifests WHERE repo_id = $1`, repo); n != 0 {
-		t.Errorf("%d manifest rows stayed", n)
+	// Every batch joins the job's trash operation, and a manifest an earlier batch trashed counts as the removal's own (Q-STOR-760).
+	if n, ops := e.trashedIn(repoLocal); n == 0 || ops != 1 {
+		t.Errorf("%d trashed items in %d operations, want them in one", n, ops)
 	}
 }
 

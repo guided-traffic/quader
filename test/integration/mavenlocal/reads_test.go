@@ -178,6 +178,9 @@ func documentsOfTwoBuilds(t *testing.T, e *env) {
 // POM takes the version, and the artifact's document drops it; the path then takes its own bytes again and no others; the delete of the
 // newest build's files makes the snapshot document name the build before it, and the build's row goes. About fifteen requests.
 func aRemoval(t *testing.T, e *env) {
+	// A tombstone and a build row that goes are what a permanent removal leaves; the trash keeps them (storage.md R-STOR-022).
+	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`)
+	defer e.st.Exec(`UPDATE storage_settings SET trash_enabled = true WHERE id = 1`)
 	del := func(p string) {
 		t.Helper()
 		if a := e.send(http.MethodDelete, files+p, e.tokA, nil); a.Status != http.StatusNoContent {

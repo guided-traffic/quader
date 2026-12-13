@@ -199,7 +199,7 @@ func TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound(t *testing
 	if e.indexJobs("queued") != 2 {
 		t.Fatalf("%d queued jobs, want 2", e.indexJobs("queued"))
 	}
-	// The hard repository's version goes before the worker starts: its symbol rows cascade away.
+	// The hard repository's version goes to the trash can before the worker starts: its job finds it gone (R-STOR-022).
 	if ans := e.send(a, "DELETE", "nuget-hard", "acme.widgets/1.0.0", e.tokDev); ans.Status != 204 {
 		t.Fatalf("delete: %d %s", ans.Status, ans.Body)
 	}
@@ -211,10 +211,11 @@ func TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound(t *testing
 	if got := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-symbol-index' AND result->>'state' = 'gone'`); got != 1 {
 		t.Errorf("%d jobs recorded the gone package", got)
 	}
-	if got := e.st.Text(`SELECT (indexed_at IS NOT NULL)::text || '|' || COALESCE(index_error, '') FROM nuget_symbol_package`); got != "true|unparseable" {
+	if got := e.st.Text(`SELECT (s.indexed_at IS NOT NULL)::text || '|' || COALESCE(s.index_error, '') FROM nuget_symbol_package s
+		JOIN package_versions pv ON pv.id = s.version_id WHERE pv.trashed_at IS NULL`); got != "true|unparseable" {
 		t.Errorf("the symbol package: %q", got)
 	}
-	if got := e.st.Number(`SELECT count(*) FROM nuget_symbol_file`) + e.st.Number(`SELECT count(*) FROM items WHERE path LIKE '%/.symbols/%'`); got != 0 {
+	if got := e.st.Number(`SELECT count(*) FROM nuget_symbol_file`) + e.st.Number(`SELECT count(*) FROM items WHERE path LIKE '%/.symbols/%' AND trashed_at IS NULL`); got != 0 {
 		t.Errorf("%d keys and extracted files of a package that cannot be indexed", got)
 	}
 }

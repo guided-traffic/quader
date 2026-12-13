@@ -86,6 +86,6 @@ func TestR_OCI_018_ADeleteJobCascadesToTheTagsOfTheName(t *testing.T) {
 		t.Fatalf("the cleaner: %d %s", res.status, res.body)
 	}
 	waitFor(t, "the tag goes with its manifest", 60*time.Second, func() bool {
-		return f.count(`SELECT count(*) FROM items WHERE path = 'app/_tags/release-1'`) == 0
+		return f.count(`SELECT count(*) FROM items WHERE path = 'app/_tags/release-1' AND trashed_at IS NULL`) == 0
 	})
 }

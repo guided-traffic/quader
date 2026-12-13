@@ -14,7 +14,7 @@ const packageDependenciesAnsible = `-- name: PackageDependenciesAnsible :many
 SELECT i.version_id::bigint AS version_id, a.dependencies
   FROM items i
   JOIN ansible_collection_versions a ON a.item_id = i.id
- WHERE i.version_id = ANY($1::bigint[])
+ WHERE i.version_id = ANY($1::bigint[]) AND i.trashed_at IS NULL
 `
 
 type PackageDependenciesAnsibleRow struct {
@@ -296,7 +296,7 @@ func (q *Queries) PackageDependenciesUnread(ctx context.Context, arg PackageDepe
 }
 
 const packageDependenciesVersionOfItem = `-- name: PackageDependenciesVersionOfItem :many
-SELECT version_id::bigint AS version_id FROM items WHERE id = $1::bigint AND version_id IS NOT NULL
+SELECT version_id::bigint AS version_id FROM items WHERE id = $1::bigint AND version_id IS NOT NULL AND trashed_at IS NULL
 `
 
 // The version a file belongs to (items.version_id): a Debian package file and an Ansible Galaxy archive name their version by their item.

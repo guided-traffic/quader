@@ -68,6 +68,7 @@ type DamagedBlobItemCountsRow struct {
 }
 
 // How many items reference each blob of one page of the list.
+// trash: a trashed item references its blob as a live one does (R-STOR-022).
 func (q *Queries) DamagedBlobItemCounts(ctx context.Context, digests [][]byte) ([]DamagedBlobItemCountsRow, error) {
 	rows, err := q.db.Query(ctx, damagedBlobItemCounts, digests)
 	if err != nil {

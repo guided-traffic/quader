@@ -809,6 +809,8 @@ func (r *replica) serve(o replicaOpts) {
 		PropertySets: sets.New(sets.Options{
 			DB: r.db, Audit: r.rec, Reserved: func() properties.Reserved { return r.files.Reserved() },
 		}),
+		// The storage settings' document: the capacity guard's levels and the trash can (trash_test.go).
+		Quota: quota.New(quota.Options{DB: r.db, Audit: r.rec}), StorageSettings: r.items,
 	})
 	api.Register(router)
 	ro := rawfiles.Options{Service: r.files, Decider: r.engine, Download: r.e.s3.cfg.Download, API: apiConfig()}

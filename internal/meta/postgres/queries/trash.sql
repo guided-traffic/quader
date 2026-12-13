@@ -1,0 +1,136 @@
+-- The trash can (storage.md R-STOR-022, Q-STOR-744 to Q-STOR-750): the storage settings' row, the trash operations, the move of items
+-- to the trash and their purge. Every statement here reads or writes trashed rows on purpose; each says so for the rule of Q-STOR-750.
+
+-- name: StorageSettingsRead :one
+-- The storage settings' row (00260): its revision and the trash can's switch and retention, read by GET /api/v1/settings/storage and
+-- by every removal that decides whether it goes to the trash, in its own transaction.
+SELECT version, trash_enabled, trash_retention_days FROM storage_settings WHERE id = 1;
+
+-- name: StorageSettingsLock :one
+-- The row held until the write of PUT /api/v1/settings/storage commits: two writes of the document run one after the other, and the
+-- second compares its If-Match with the revision the first left.
+SELECT version, trash_enabled, trash_retention_days FROM storage_settings WHERE id = 1 FOR UPDATE;
+
+-- name: StorageSettingsWrite :one
+-- The trash member and the next revision; the caller holds the row (StorageSettingsLock) and writes only when the document changed.
+UPDATE storage_settings
+   SET trash_enabled = sqlc.arg(trash_enabled)::boolean, trash_retention_days = sqlc.arg(trash_retention_days)::integer,
+       version = version + 1, updated_at = now(), updated_by = NULLIF(sqlc.arg(updated_by)::text, '')::uuid
+ WHERE id = 1
+RETURNING version;
+
+-- name: InsertTrashOperation :exec
+-- A deletion of the trash can (Q-STOR-748): its repository, the path the person named, its cause and who; items and bytes grow with
+-- every statement that trashes files in it (AddToTrashOperation). Every batch of the delete job names its operation again: the first
+-- writes the row.
+INSERT INTO trash_operations (id, repo_id, path, cause, trashed_by)
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(cause)::text, NULLIF(sqlc.arg(actor)::text, '')::uuid)
+ON CONFLICT (id) DO NOTHING;
+
+-- name: AddToTrashOperation :exec
+-- Files trashed in an operation: their count and bytes are added, and its package and version stay only while every file is the one
+-- version's (pkg and ver are the batch's one version, '' where the batch's files are not one version's).
+UPDATE trash_operations
+   SET package = CASE WHEN items = 0 THEN sqlc.arg(pkg)::text
+                      WHEN package = sqlc.arg(pkg)::text AND version = sqlc.arg(ver)::text THEN package ELSE '' END,
+       version = CASE WHEN items = 0 THEN sqlc.arg(ver)::text
+                      WHEN package = sqlc.arg(pkg)::text AND version = sqlc.arg(ver)::text THEN version ELSE '' END,
+       items = items + sqlc.arg(n)::bigint, bytes = bytes + sqlc.arg(bytes)::bigint
+ WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: TrashItemsByID :many
+-- Moves live files of one repository to the trash in an operation (R-STOR-022) and returns them as DeleteItemsByID does, so that their
+-- events carry digest and size. The rows stay: they keep their blobs, and the counters move their size to the trashed bytes (00260).
+UPDATE items
+   SET trashed_at = now(), trashed_by = NULLIF(sqlc.arg(actor)::text, '')::uuid, trash_operation = sqlc.arg(operation)::text::uuid,
+       updated_at = now()
+ WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL AND kind = 'file'
+RETURNING id, path, kind, blob_sha256, size, COALESCE(version_id, 0)::bigint AS version_id;
+
+-- name: DropCleanupMarksOfTrashed :exec
+-- A mark of a cleanup rule ends with its unit, as the foreign keys end it at a removal: the marks of trashed files, and of the versions
+-- of which no live file is left. A rule's exceptions stay, so that a Keep holds again after a restore (R-STOR-022).
+DELETE FROM cleanup_marks m
+ WHERE m.item_id = ANY(sqlc.arg(item_ids)::bigint[])
+    OR (m.version_id = ANY(sqlc.arg(version_ids)::bigint[])
+        AND NOT EXISTS (SELECT 1 FROM items i WHERE i.version_id = m.version_id AND i.trashed_at IS NULL));
+
+-- name: InsertTrashedCopy :many
+-- The replaced content of an overwrite as an entry of its own (Q-STOR-746): a trashed copy of the live file before its content is
+-- replaced in place, with its blob and description; it belongs to no version, and the live row keeps its id, links and statistics.
+INSERT INTO items (repo_id, path, parent_path, name_fold, kind, blob_sha256, size, media_type,
+                   declared_sha256, declared_sha512, declared_sha1, declared_md5, upstream_url, generated,
+                   created_at, created_by, modified_at, modified_by, trashed_at, trashed_by, trash_operation)
+SELECT i.repo_id, i.path, i.parent_path, i.name_fold, i.kind, i.blob_sha256, i.size, i.media_type,
+       i.declared_sha256, i.declared_sha512, i.declared_sha1, i.declared_md5, i.upstream_url, i.generated,
+       i.created_at, i.created_by, i.modified_at, i.modified_by,
+       now(), NULLIF(sqlc.arg(actor)::text, '')::uuid, sqlc.arg(operation)::text::uuid
+  FROM items i
+ WHERE i.id = sqlc.arg(id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
+RETURNING id, size;
+
+-- name: CopyPropertiesToTrashedCopy :exec
+-- The properties of a file copied to its trashed copy (Q-STOR-746); trash: the target is the trashed row.
+INSERT INTO item_properties (item_id, key, value)
+SELECT sqlc.arg(to_id)::bigint, p.key, p.value FROM item_properties p WHERE p.item_id = sqlc.arg(from_id)::bigint;
+
+-- name: CountExpiredTrash :one
+-- The trashed files of the operations whose retention has passed (R-STOR-022: the operation's trashed_at before now() less the retention
+-- in days): what a dry run of the collection would purge. trash: counts trashed rows.
+SELECT count(*)::bigint FROM items i
+  JOIN trash_operations o ON o.id = i.trash_operation
+ WHERE i.trashed_at IS NOT NULL AND o.trashed_at < now() - make_interval(days => sqlc.arg(days)::integer);
+
+-- name: ExpiredTrashOperations :many
+-- One step of the purge of the collection run (R-STOR-022, R-STOR-025, Q-STOR-760): the oldest operations whose retention has passed,
+-- with what the storage hooks of their repository need. An operation is purged as one, its time is the deletion's. A repository being
+-- deleted is left to its own deletion.
+SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format
+  FROM trash_operations o
+  JOIN repositories r ON r.id = o.repo_id
+  JOIN project pr ON pr.id = r.project_id
+ WHERE o.trashed_at < now() - make_interval(days => sqlc.arg(days)::integer)
+   AND r.lifecycle <> 'deleting'
+ ORDER BY o.trashed_at, o.id
+ LIMIT sqlc.arg(row_limit)::integer;
+
+-- name: TrashedItemsOfOperation :many
+-- One batch of an operation's purge: its trashed items, in the order of their ids. trash: reads the trashed rows.
+SELECT i.id, (i.path COLLATE "C")::text AS path, i.kind, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size,
+       COALESCE(i.version_id, 0)::bigint AS version_id
+  FROM items i
+ WHERE i.trash_operation = sqlc.arg(operation)::text::uuid AND i.trashed_at IS NOT NULL
+ ORDER BY i.id
+ LIMIT sqlc.arg(row_limit)::integer;
+
+-- name: TrashedItemsOfOperationAt :many
+-- The trashed items of an operation at the paths a purge's cascade names, a path and what lies below it: the cascade purges what the
+-- operation holds there and never a live item (Q-STOR-760, Q-STOR-757). trash: reads the trashed rows.
+SELECT i.id, (i.path COLLATE "C")::text AS path, i.kind, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size,
+       COALESCE(i.version_id, 0)::bigint AS version_id
+  FROM items i
+ WHERE i.trash_operation = sqlc.arg(operation)::text::uuid AND i.trashed_at IS NOT NULL AND i.repo_id = sqlc.arg(repo_id)::bigint
+   AND EXISTS (SELECT 1 FROM unnest(sqlc.arg(paths)::text[]) AS p(path)
+                WHERE i.path = p.path OR starts_with(i.path, p.path || '/'))
+ ORDER BY i.id;
+
+-- name: TrashedPathOfOperation :one
+-- Whether an operation holds a trashed item at a path: the scope of its purge (ItemsEvent.InScope), which a hook asks for a reference
+-- outside the batch it is given. trash: reads the trashed rows.
+SELECT EXISTS (SELECT 1 FROM items i
+                WHERE i.trash_operation = sqlc.arg(operation)::text::uuid AND i.trashed_at IS NOT NULL
+                  AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.path = sqlc.arg(path)::text)::boolean;
+
+-- name: PurgeTrashedItems :many
+-- Removes trashed items of one repository for good (the purge, a permanent removal); the statement trigger of 00002 queues their blobs
+-- for collection. Returns what was removed, with the operations they belonged to.
+DELETE FROM items
+ WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NOT NULL
+RETURNING id, path, kind, blob_sha256, size, COALESCE(version_id, 0)::bigint AS version_id, COALESCE(trash_operation::text, '')::text AS operation;
+
+-- name: DeleteEmptiedTrashOperations :execrows
+-- The operations among the given ones that no item names any more go: the purge took their last item. trash: reads the trashed items
+-- that name an operation.
+DELETE FROM trash_operations o
+ WHERE o.id = ANY(sqlc.arg(ids)::text[]::uuid[])
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.trash_operation = o.id);

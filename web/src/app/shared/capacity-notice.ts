@@ -102,6 +102,6 @@ export class CapacityNotice {
       this.capacity.set(null);
       return;
     }
-    this.capacity.set((await this.api.get()).capacity);
+    this.capacity.set((await this.api.get()).settings.capacity);
   }
 }

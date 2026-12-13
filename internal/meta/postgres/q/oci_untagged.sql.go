@@ -50,7 +50,7 @@ const oCIItemsDownloaded = `-- name: OCIItemsDownloaded :many
 SELECT i.path::text AS path
   FROM items i
   JOIN item_download_stats s ON s.item_id = i.id
- WHERE i.repo_id = $1::bigint AND i.path = ANY($2::text[]) AND s.downloads > 0
+ WHERE i.repo_id = $1::bigint AND i.path = ANY($2::text[]) AND i.trashed_at IS NULL AND s.downloads > 0
 `
 
 type OCIItemsDownloadedParams struct {

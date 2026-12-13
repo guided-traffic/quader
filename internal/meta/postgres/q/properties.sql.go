@@ -152,7 +152,7 @@ func (q *Queries) InsertRepositoryPropertySets(ctx context.Context, arg InsertRe
 
 const itemsOverPropertyValues = `-- name: ItemsOverPropertyValues :many
 SELECT p.item_id, i.path, count(*)::bigint AS n
-  FROM item_properties p JOIN items i ON i.id = p.item_id
+  FROM item_properties p JOIN items i ON i.id = p.item_id AND i.trashed_at IS NULL
  WHERE p.item_id = ANY($1::bigint[])
  GROUP BY p.item_id, i.path
 HAVING count(*) > $2::bigint
@@ -444,7 +444,7 @@ func (q *Queries) RepositoryPropertySets(ctx context.Context, repoID int64) ([]s
 }
 
 const touchItemsUpdated = `-- name: TouchItemsUpdated :exec
-UPDATE items SET updated_at = now() WHERE id = ANY($1::bigint[])
+UPDATE items SET updated_at = now() WHERE id = ANY($1::bigint[]) AND trashed_at IS NULL
 `
 
 // A change of properties moves items.updated_at (R-STOR-020) and nothing else: no package's revision, no document.

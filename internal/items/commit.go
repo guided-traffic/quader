@@ -101,6 +101,11 @@ type CommitSpec struct {
 	// alone, so other content at the path (a concurrent write took it) returns
 	// [ErrOverwriteDenied] as without MayOverwrite. Companions do not take it.
 	MayReplace []byte
+	// TrashReplaced says that the commit is a person's deploy whose replaced content goes to the trash can (Q-STOR-746): when it
+	// replaces other content of a file of a local repository while the trash can is enabled, a trashed copy of the file with its
+	// properties is kept, in a trash operation of its own, before the content is replaced in place. A fill, a format's tag and the
+	// system's writes never set it. Companions do not take it.
+	TrashReplaced bool
 	// Actor, Source and Endpoint are what the audit event records.
 	Actor    audit.Actor
 	Source   audit.Source
@@ -325,7 +330,7 @@ func (spec CommitSpec) files() []CommitSpec {
 	for _, c := range spec.Companions {
 		f := lead
 		f.Path, f.Spooled, f.MediaType, f.Declared, f.Payload = c.Path, c.Spooled, c.MediaType, c.Declared, c.Payload
-		f.Extra, f.BeginCommit, f.generated, f.Properties, f.MayReplace = nil, nil, c.Generated, nil, nil
+		f.Extra, f.BeginCommit, f.generated, f.Properties, f.MayReplace, f.TrashReplaced = nil, nil, c.Generated, nil, nil, false
 		out = append(out, f)
 	}
 	return out
@@ -430,6 +435,9 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 			if !spec.MayOverwrite && (spec.MayReplace == nil || !bytes.Equal(rows[0].BlobSha256, spec.MayReplace)) {
 				return &OverwriteDeniedError{Path: path}
 			}
+			if err := s.keepReplaced(ctx, qs, repo, spec, rows[0].ID); err != nil {
+				return err
+			}
 			if err := replaceFile(ctx, qs, rows[0].ID, p); err != nil {
 				return err
 			}
@@ -470,6 +478,19 @@ func readCommitted(ctx context.Context, qs *q.Queries, repo RepoRef, path string
 	}
 	out.item = it
 	return nil
+}
+
+// keepReplaced sends the content an overwrite replaces to the trash as an entry of its own when the commit asks for it and the trash can
+// takes it (Q-STOR-746).
+func (s *Store) keepReplaced(ctx context.Context, qs *q.Queries, repo RepoRef, spec CommitSpec, id int64) error {
+	if spec.generated || spec.Origin != OriginUpload {
+		return nil
+	}
+	trash, err := trashFor(ctx, qs, repo, spec.TrashReplaced)
+	if err != nil || !trash {
+		return err
+	}
+	return s.trashReplaced(ctx, qs, repo, id, spec.Path.Path, spec.Actor)
 }
 
 func (s *Store) extra(ctx context.Context, tx meta.Tx, spec CommitSpec, ref Ref) error {

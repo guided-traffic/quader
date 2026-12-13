@@ -74,7 +74,7 @@ func (q *Queries) DeleteGeneratedItem(ctx context.Context, arg DeleteGeneratedIt
 }
 
 const deleteItemByIDOne = `-- name: DeleteItemByIDOne :execrows
-DELETE FROM items WHERE id = $1::bigint
+DELETE FROM items WHERE id = $1::bigint AND trashed_at IS NULL
 `
 
 func (q *Queries) DeleteItemByIDOne(ctx context.Context, id int64) (int64, error) {
@@ -87,7 +87,7 @@ func (q *Queries) DeleteItemByIDOne(ctx context.Context, id int64) (int64, error
 
 const deleteItemsByID = `-- name: DeleteItemsByID :many
 DELETE FROM items
- WHERE id = ANY($1::bigint[]) AND repo_id = $2::bigint
+ WHERE id = ANY($1::bigint[]) AND repo_id = $2::bigint AND trashed_at IS NULL
 RETURNING id, path, kind, blob_sha256, size, COALESCE(version_id, 0)::bigint AS version_id
 `
 
@@ -105,8 +105,8 @@ type DeleteItemsByIDRow struct {
 	VersionID  int64
 }
 
-// Returns what was removed, so that the event of a file carries its digest and
-// size. The statement trigger of 00002 queues the released blobs for collection.
+// Removes live items for good and returns what was removed, so that the event of a file carries its digest and size. The statement
+// trigger of 00002 queues the released blobs for collection.
 func (q *Queries) DeleteItemsByID(ctx context.Context, arg DeleteItemsByIDParams) ([]DeleteItemsByIDRow, error) {
 	rows, err := q.db.Query(ctx, deleteItemsByID, arg.Ids, arg.RepoID)
 	if err != nil {
@@ -596,9 +596,13 @@ func (q *Queries) GetLiveItem(ctx context.Context, arg GetLiveItemParams) ([]Get
 
 const hasGeneratedInSubtree = `-- name: HasGeneratedInSubtree :one
 SELECT EXISTS (
-  SELECT 1 FROM items
-   WHERE repo_id = $1::bigint AND trashed_at IS NULL AND generated
-     AND (path = $2::text OR (path >= $3::text AND ($4::text = '' OR path < $4::text)))
+  SELECT 1 FROM items g
+   WHERE g.repo_id = $1::bigint AND g.trashed_at IS NULL AND g.generated
+     AND (g.path = $2::text OR (g.path >= $3::text AND ($4::text = '' OR g.path < $4::text)))
+     AND NOT EXISTS (
+       SELECT 1 FROM package_versions v JOIN items l ON l.id = v.lead_item_id
+        WHERE v.id = g.version_id AND l.repo_id = g.repo_id AND l.trashed_at IS NULL AND NOT l.generated
+          AND (l.path = $2::text OR (l.path >= $3::text AND ($4::text = '' OR l.path < $4::text))))
 ) AS found
 `
 
@@ -609,8 +613,9 @@ type HasGeneratedInSubtreeParams struct {
 	Hi     string
 }
 
-// Whether a generated item is at a path or below it: a client's delete of it answers 409 generated_item (R-STOR-018). Same bounds as
-// CountSubtree.
+// Whether a generated item is at a path or below it that the delete of the subtree may not take: one of no version, or of a version whose
+// lead item stays outside the subtree. A client's delete of such a subtree answers 409 generated_item (R-STOR-018); a generated item of a
+// version whose lead goes in the same delete goes with it (ADR-484). Same bounds as CountSubtree.
 func (q *Queries) HasGeneratedInSubtree(ctx context.Context, arg HasGeneratedInSubtreeParams) (bool, error) {
 	row := q.db.QueryRow(ctx, hasGeneratedInSubtree,
 		arg.RepoID,
@@ -810,6 +815,7 @@ type ItemPathByIDParams struct {
 // The position behind a listing cursor that ended on an entry the caller may
 // not read: the cursor holds the item's id, never its path (R-AUTHZ-016). A
 // trashed item still marks its place; a purged one ends the traversal.
+// trash: a trashed item marks its place, as said.
 func (q *Queries) ItemPathByID(ctx context.Context, arg ItemPathByIDParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, itemPathByID, arg.ID, arg.RepoID)
 	if err != nil {
@@ -823,6 +829,36 @@ func (q *Queries) ItemPathByID(ctx context.Context, arg ItemPathByIDParams) ([]s
 			return nil, err
 		}
 		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const leadItemsOfVersions = `-- name: LeadItemsOfVersions :many
+SELECT id, COALESCE(lead_item_id, 0)::bigint AS lead_item_id FROM package_versions WHERE id = ANY($1::bigint[])
+`
+
+type LeadItemsOfVersionsRow struct {
+	ID         int64
+	LeadItemID int64
+}
+
+// The lead item of each version named (R-STOR-018): a generated item of a version goes with a delete that takes the version's lead.
+func (q *Queries) LeadItemsOfVersions(ctx context.Context, ids []int64) ([]LeadItemsOfVersionsRow, error) {
+	rows, err := q.db.Query(ctx, leadItemsOfVersions, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LeadItemsOfVersionsRow{}
+	for rows.Next() {
+		var i LeadItemsOfVersionsRow
+		if err := rows.Scan(&i.ID, &i.LeadItemID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1008,7 +1044,7 @@ func (q *Queries) ListItemKinds(ctx context.Context, arg ListItemKindsParams) ([
 }
 
 const listSubtreeBatch = `-- name: ListSubtreeBatch :many
-SELECT id, path, kind, blob_sha256, size, generated
+SELECT id, path, kind, blob_sha256, size, generated, COALESCE(version_id, 0)::bigint AS version_id
   FROM items
  WHERE repo_id = $1::bigint AND trashed_at IS NULL
    AND (path = $2::text OR (path >= $3::text AND ($4::text = '' OR path < $4::text)))
@@ -1038,6 +1074,7 @@ type ListSubtreeBatchRow struct {
 	BlobSha256 []byte
 	Size       pgtype.Int8
 	Generated  bool
+	VersionID  int64
 }
 
 // A keyset batch of the subtree in path order, files and folders. The delete
@@ -1070,6 +1107,7 @@ func (q *Queries) ListSubtreeBatch(ctx context.Context, arg ListSubtreeBatchPara
 			&i.BlobSha256,
 			&i.Size,
 			&i.Generated,
+			&i.VersionID,
 		); err != nil {
 			return nil, err
 		}
@@ -1288,7 +1326,7 @@ func (q *Queries) LockLiveItem(ctx context.Context, arg LockLiveItemParams) ([]L
 
 const markFolderExplicit = `-- name: MarkFolderExplicit :execrows
 UPDATE items SET explicit_folder = true, updated_at = now()
- WHERE id = $1::bigint AND NOT explicit_folder
+ WHERE id = $1::bigint AND NOT explicit_folder AND trashed_at IS NULL
 `
 
 func (q *Queries) MarkFolderExplicit(ctx context.Context, id int64) (int64, error) {
@@ -1309,7 +1347,7 @@ UPDATE items
        generated = $9::boolean,
        modified_at = COALESCE(NULLIF($10::text, '')::timestamptz, now()), updated_at = now(),
        modified_by = NULLIF($11::text, '')::uuid
- WHERE id = $12::bigint
+ WHERE id = $12::bigint AND trashed_at IS NULL
 RETURNING id
 `
 
@@ -1328,9 +1366,8 @@ type ReplaceFileContentParams struct {
 	ID             int64
 }
 
-// An overwrite in place (R-STOR-005): the old blob is released by the statement
-// trigger and found by the incremental collection. Trash is not enabled in M1
-// (R-STOR-022 is P1), so the replaced content is not kept.
+// An overwrite in place (R-STOR-005) of the live row: the old blob is released by the statement trigger and found by the incremental
+// collection, unless the replaced content went to the trash as a copy of its own first (InsertTrashedCopy, Q-STOR-746).
 func (q *Queries) ReplaceFileContent(ctx context.Context, arg ReplaceFileContentParams) (int64, error) {
 	row := q.db.QueryRow(ctx, replaceFileContent,
 		arg.BlobSha256,
@@ -1353,7 +1390,7 @@ func (q *Queries) ReplaceFileContent(ctx context.Context, arg ReplaceFileContent
 
 const touchGeneratedItem = `-- name: TouchGeneratedItem :execrows
 UPDATE items SET modified_at = $1::text::timestamptz, updated_at = now(), generated = true
- WHERE id = $2::bigint
+ WHERE id = $2::bigint AND trashed_at IS NULL
 `
 
 type TouchGeneratedItemParams struct {
@@ -1406,6 +1443,7 @@ ON CONFLICT (item_id) DO UPDATE
 // {"id", "n", "at", "who"} objects: the rows go in in item id order
 // and join items, so the counts of an item removed since its download are dropped
 // instead of failing the batch on the foreign key.
+// trash: a download counted before its item went to the trash still counts.
 func (q *Queries) UpsertDownloadStats(ctx context.Context, stats string) (int64, error) {
 	result, err := q.db.Exec(ctx, upsertDownloadStats, stats)
 	if err != nil {

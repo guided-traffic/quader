@@ -73,7 +73,7 @@ func (q *Queries) AnsibleChangelogHead(ctx context.Context, arg AnsibleChangelog
 const ansibleChangelogStaleVersions = `-- name: AnsibleChangelogStaleVersions :many
 SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
   FROM ansible_collection_versions v
-  JOIN items i ON i.id = v.item_id
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
   LEFT JOIN ansible_changelogs c ON c.repo_id = v.repo_id AND c.name = v.name AND c.version = v.version
  WHERE v.repo_id = $1::bigint
    AND v.name || '/' || v.version > $2::text
@@ -837,7 +837,7 @@ SELECT r.id
    AND EXISTS (
          SELECT 1
            FROM ansible_collection_versions v
-           JOIN items i ON i.id = v.item_id AND i.blob_sha256 IS NOT NULL
+           JOIN items i ON i.id = v.item_id AND i.blob_sha256 IS NOT NULL AND i.trashed_at IS NULL
            LEFT JOIN ansible_changelogs c ON c.repo_id = v.repo_id AND c.name = v.name AND c.version = v.version
            LEFT JOIN ansible_version_docs d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
           WHERE v.repo_id = r.id
@@ -880,7 +880,7 @@ func (q *Queries) AnsibleDocsStaleRepositories(ctx context.Context, arg AnsibleD
 const ansibleDocsStaleVersions = `-- name: AnsibleDocsStaleVersions :many
 SELECT v.item_id, v.name, v.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
   FROM ansible_collection_versions v
-  JOIN items i ON i.id = v.item_id
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
   LEFT JOIN ansible_version_docs d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
   LEFT JOIN ansible_changelogs c ON c.repo_id = v.repo_id AND c.name = v.name AND c.version = v.version
  WHERE v.repo_id = $1::bigint

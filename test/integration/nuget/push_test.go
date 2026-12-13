@@ -170,7 +170,7 @@ func sumSeries(text, prefix string) float64 {
 // TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP: the protocol DELETE unlists by default and keeps
 // the files served, a repeat answers 204, a relist answers 200, the revision rises with each
 // change, and the metadata events record them; in a repository of deleteMode delete the same
-// request removes the version for good and leaves a tombstone with the SHA-512 of the package.
+// request removes the version (to the trash can, R-STOR-022) and leaves a tombstone with the SHA-512 of the package.
 func TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP(t *testing.T) {
 	e := newWriteEnv(t)
 	a := e.replica("web-a")
@@ -238,7 +238,7 @@ func TestR_NUGET_007_UnlistRelistAndDeleteOverHTTP(t *testing.T) {
 			}
 		}
 	})
-	t.Run("R-NUGET-007 a delete in delete mode removes the version for good", func(t *testing.T) {
+	t.Run("R-NUGET-007 a delete in delete mode removes the version, to the trash can", func(t *testing.T) {
 		hard := nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.2.4"})
 		e.mustPush(a, "nuget-hard", e.tokDev, hard)
 		e.mustPush(a, "nuget-hard", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.2.5"}))
@@ -412,7 +412,7 @@ func TestR_NUGET_006_APushRacingAHardDeleteSeesTheVersionOrItsTombstone(t *testi
 	if (versions == 1) == (kind != "") {
 		t.Fatalf("%d versions and tombstone %q: want exactly one of them", versions, kind)
 	}
-	if e.st.Number(`SELECT count(*) FROM nuget_version`) != versions {
+	if e.st.Number(`SELECT count(*) FROM nuget_version nv JOIN package_versions pv ON pv.id = nv.version_id WHERE pv.trashed_at IS NULL`) != versions {
 		t.Error("the NuGet rows disagree with the version rows")
 	}
 }

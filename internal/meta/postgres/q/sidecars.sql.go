@@ -120,7 +120,7 @@ UPDATE items
        declared_sha1   = CASE WHEN $1::text = 'sha1'   THEN $2::bytea ELSE declared_sha1 END,
        declared_md5    = CASE WHEN $1::text = 'md5'    THEN $2::bytea ELSE declared_md5 END,
        updated_at = now()
- WHERE id = $3::bigint
+ WHERE id = $3::bigint AND trashed_at IS NULL
 `
 
 type SetDeclaredDigestParams struct {

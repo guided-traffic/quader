@@ -684,7 +684,8 @@ Priority: **P2** · Covers: PKG-DEB-006
   remove a package file; it goes to the trash can (R-STOR-022) unless purged. The removal hook raises `change_seq` of every suite
   the file is listed in and enqueues the build; the rows stay while the item is in the trash can (a build lists files that are not
   trashed) and go with its permanent removal. A restore from the trash can (R-STOR-023, the `ItemsRestorer` hook) raises the
-  suites' `change_seq` again.
+  suites' `change_seq` again. An upload of a package, version and architecture whose file is in the trash can is refused with
+  409 `deb_version_exists` ("is in the trash; restore it, or upload the package under a new version"), as Go and Helm refuse it.
 - The deletion writes the audit event `deb.package.deleted` in its transaction, with an entry in the revocation journal
   (R-DEB-032).
 - Removing the last file of an architecture leaves that architecture's index while the architecture is in `deb.architectures`

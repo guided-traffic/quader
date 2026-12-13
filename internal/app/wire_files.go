@@ -132,6 +132,9 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	a.copyJob.set(svc.CopyJob(func(ctx context.Context, sub authz.Subject, names ...qname.Repo) (files.Access, error) {
 		return edge.Begin(ctx, az.engine, sub, names...)
 	}, standing))
+	if gc, ok := a.gc.get(); ok {
+		gc.SetTrashPurge(store.PurgeExpiredTrash) // every collection run purges the expired trash first (storage.md R-STOR-022)
+	}
 	if err := a.startComponent(ctx, &filesComponent{stats: stats, activity: activity}); err != nil {
 		return filesArea{}, err
 	}

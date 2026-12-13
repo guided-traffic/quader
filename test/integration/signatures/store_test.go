@@ -122,10 +122,13 @@ func TestR_SIG_003_ASignatureIsStoredOncePerObjectAndSubjectAndAttachedPerReposi
 			t.Fatalf("%s attachments against the bytes each repository holds, want 2", n)
 		}
 	})
+	// The signature file goes to the trash can (R-STOR-022) and its attachment stays with its trashed row, for the restore; the purge
+	// removes both. That a reader still lists the attachment of a trashed carrier is H-3509 on signatures.md.
 	t.Run("a deleted signature file takes its attachment", func(t *testing.T) {
 		e.remove("files-other", "tools/tool.tar.gz.asc")
-		if n := e.count(`SELECT count(*) FROM signature_attachments a JOIN repositories r ON r.id = a.repo_id WHERE r.key = 'files-other'`); n != "0" {
-			t.Fatalf("%s attachments left in files-other", n)
+		if n := e.count(`SELECT count(*) FROM signature_attachments a JOIN repositories r ON r.id = a.repo_id JOIN items i ON i.id = a.item_id
+			WHERE r.key = 'files-other' AND i.trashed_at IS NULL`); n != "0" {
+			t.Fatalf("%s attachments of a live file left in files-other", n)
 		}
 	})
 }

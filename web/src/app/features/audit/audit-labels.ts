@@ -489,6 +489,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.storage.capacity.changed:Levels of the storage capacity changed`;
     case 'storage.capacity.warning':
       return $localize`:@@audit.action.storage.capacity.warning:Storage nearly full`;
+    case 'storage.trash.changed':
+      return $localize`:@@audit.action.storage.trash.changed:Trash can settings changed`;
     case 'storage.capacity.limit_reached':
       return $localize`:@@audit.action.storage.capacity.limit_reached:Storage full, uploads refused`;
     case 'storage.capacity.cleared':

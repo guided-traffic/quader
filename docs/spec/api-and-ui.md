@@ -22914,6 +22914,19 @@ Status: **Decided by the development agent** on 2026-12-11 (UI-HASH2); it stands
 Code: `api/openapi.yaml` (`HeldBlob`, `BackupVerification.blobs`, `SystemInfo.version.buildTime`), `VerificationBlobHolders` of
 `internal/meta/postgres/queries/backup_verification.sql`.
 
+### Q-API-531 · The storage settings answer their revision as the ETag but no 304
+
+Status: **Decided by the development agent** on 2026-12-13 (package M8-P1); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `GET /api/v1/settings/storage` answers `ETag: "<revision>"` and always `200`; the `PUT` requires `If-Match` (chosen) | The tag guards the writes of the document; the read carries the stored bytes and the state now | A reader never sees old figures; the writes are guarded as R-API-012 says | A poll of the page reads the body each time |
+| (b) `304` for a matching `If-None-Match` | R-API-012's read in full | The capacity's `usedBytes` and `state` move without a revision, so a `304` would show figures that changed |
+| (c) A revision that also moves with the stored bytes | `304` holds | Every upload would write the settings' row |
+
+**Choice:** (a). **Applied in the spec:** [storage.md](storage.md) R-STOR-022, Q-STOR-758. Code: `api/openapi.yaml`
+(`getStorageSettings`, `putStorageSettings`), [storage_settings_api.go](../../internal/api/v1/storage_settings_api.go).
+
 ### Q-API-513 · The `local` section of a repository document is a schema of its own
 
 Status: **Decided by the development agent** on 2026-12-10 (the Terraform provider's repository resource); it stands until the owner

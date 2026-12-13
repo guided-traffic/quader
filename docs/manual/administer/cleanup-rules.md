@@ -28,6 +28,7 @@ asks with these numbers before it is saved.
 ## What always stays
 
 The newest version of every package, a version an npm tag names, the newest version of each Debian suite, and a version someone kept.
+On a local repository a deleted version goes to the trash can and is removed for good after its retention (14 days by default).
 On a remote repository a deleted version is fetched again on the next request, unless the upstream no longer has it.
 
 ## Scheduled deletions

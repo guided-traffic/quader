@@ -293,7 +293,8 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	if a := f.st.Do(f.web, "DELETE", path, f.admin, nil); a.Status/100 != 2 {
 		t.Fatalf("DELETE: %d %s", a.Status, a.Body)
 	}
-	if f.attestation("files", "tools/a.bin") != nil || f.st.Number(`SELECT count(*) FROM signing_attestations`) != 0 {
+	if f.attestation("files", "tools/a.bin") != nil || f.st.Number(`SELECT count(*) FROM signing_attestations a JOIN items i ON i.id = a.item_id WHERE i.trashed_at IS NULL`) != 0 {
+		// The file went to the trash can (R-STOR-022): its attestation stays with the trashed row for the restore, and the purge removes it.
 		t.Error("the attestation stayed with its file deleted")
 	}
 }

@@ -220,6 +220,8 @@ type usageGroup struct {
 	LogicalBytes int64 `json:"logical_bytes"`
 	Files        int64 `json:"files"`
 	Folders      int64 `json:"folders"`
+	// TrashedBytes is the size of the trashed files (R-STOR-022), counted beside the untrashed figures the quotas read.
+	TrashedBytes int64 `json:"trashed_bytes"`
 }
 
 // Fold runs one iteration (R-STOR-003) and returns the number of delta rows it folded; a caller that
@@ -248,7 +250,7 @@ func (f *UsageFolder) Fold(ctx context.Context) (int, error) {
 				physical, phys = true, q.FoldAddPhysicalUsageParams{PhysicalBytes: r.PhysicalBytes, Blobs: r.Blobs}
 				continue
 			}
-			groups = append(groups, usageGroup{RepoID: r.Repo, LogicalBytes: r.LogicalBytes, Files: r.Files, Folders: r.Folders})
+			groups = append(groups, usageGroup{RepoID: r.Repo, LogicalBytes: r.LogicalBytes, Files: r.Files, Folders: r.Folders, TrashedBytes: r.TrashedBytes})
 		}
 		if len(groups) > 0 {
 			b, err := json.Marshal(groups)

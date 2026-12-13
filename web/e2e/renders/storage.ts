@@ -526,6 +526,7 @@ export function capacityGuard(used: number, declared = false): Change<Schema<'St
     const share = used / (5 * TiB);
     const state = share >= limit / 100 ? 'limit' : share >= warn / 100 ? 'warning' : 'ok';
     return {
+      ...b,
       capacity: {
         warnPercent: warn,
         limitPercent: limit,

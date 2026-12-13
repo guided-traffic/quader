@@ -18,6 +18,7 @@ import (
 // from the trash is the kit's: the platform has no trash yet (storage.md R-STOR-022).
 func TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone(t *testing.T) {
 	e := newEnv(t)
+	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`) // a tombstone is what a permanent removal leaves; the trash keeps the version (storage.md R-STOR-022)
 	const lib = "git.example.com/acme/lib"
 	one := module(t, lib, "v1.0.0", "one")
 	for v, z := range map[string][]byte{"v1.0.0": one, "v1.1.0": module(t, lib, "v1.1.0", "two")} {

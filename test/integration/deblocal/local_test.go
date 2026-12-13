@@ -138,7 +138,8 @@ func TestR_DEB_009_BoundsAnswer422(t *testing.T) {
 
 func suiteName(n int) string { return "s" + string(rune('a'+n/26)) + string(rune('a'+n%26)) }
 
-// R-DEB-013: deleting a file through its route needs delete, removes the rows, raises the suites and writes the journaled event.
+// R-DEB-013: deleting a file through its route needs delete, moves it to the trash can with its rows kept, raises the suites and writes
+// the journaled event; the same file is refused while it is in the trash, and its permanent removal frees it (R-STOR-022).
 func TestR_DEB_013_DeleteRemovesTheFileAndJournalsIt(t *testing.T) {
 	e := newEnv(t)
 	body := build(t, "hello", "2.10-3", nil)
@@ -151,8 +152,9 @@ func TestR_DEB_013_DeleteRemovesTheFileAndJournalsIt(t *testing.T) {
 	if a := e.st.Do(e.r, "DELETE", path, e.tokA, nil); a.Status != 204 {
 		t.Fatalf("delete = %d %s", a.Status, a.Body)
 	}
-	if got := e.st.Number(`SELECT count(*) FROM deb_binaries b JOIN repositories r ON r.id = b.repo_id WHERE r.key = $1`, repo); got != 0 {
-		t.Errorf("rows left = %d", got)
+	if got := e.st.Number(`SELECT count(*) FROM deb_binaries b JOIN repositories r ON r.id = b.repo_id JOIN items i ON i.id = b.item_id
+		WHERE r.key = $1 AND i.trashed_at IS NULL`, repo); got != 0 {
+		t.Errorf("live rows left = %d", got)
 	}
 	if e.changeSeq("stable") <= seq {
 		t.Error("the suite was not raised by the deletion")
@@ -163,7 +165,12 @@ func TestR_DEB_013_DeleteRemovesTheFileAndJournalsIt(t *testing.T) {
 	if a := e.st.Do(e.r, "GET", path, e.tokA, nil); a.Status != 404 {
 		t.Errorf("get after delete = %d", a.Status)
 	}
-	// The bytes can be uploaded again as a new file: only a restore withholds them.
+	// The trash holds the number; once the file is removed for good the bytes can be uploaded again as a new file.
+	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", body, 409, []string{"stable"})
+	e.st.Exec(`UPDATE storage_settings SET trash_retention_days = 0 WHERE id = 1`)
+	if _, err := e.r.App.Items().PurgeExpiredTrash(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
 	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", body, 201, []string{"stable"})
 }
 

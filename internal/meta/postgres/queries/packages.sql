@@ -145,7 +145,7 @@ RETURNING v.package_id;
 -- With document the version names its new lead item's content (Q-API-432); without, a stored digest stays as it is.
 UPDATE package_versions
    SET lead_item_id = sqlc.arg(item_id)::bigint,
-       document_sha256 = CASE WHEN sqlc.arg(document)::boolean THEN (SELECT i.blob_sha256 FROM items i WHERE i.id = sqlc.arg(item_id)::bigint)
+       document_sha256 = CASE WHEN sqlc.arg(document)::boolean THEN (SELECT i.blob_sha256 FROM items i WHERE i.id = sqlc.arg(item_id)::bigint AND i.trashed_at IS NULL)
                               ELSE document_sha256 END
  WHERE id = sqlc.arg(version_id)::bigint
 RETURNING package_id;
@@ -156,7 +156,7 @@ RETURNING package_id;
 SELECT v.package_id
   FROM items i
   JOIN package_versions v ON v.id = i.version_id
- WHERE i.id = sqlc.arg(item_id)::bigint;
+ WHERE i.id = sqlc.arg(item_id)::bigint AND i.trashed_at IS NULL;
 
 -- name: DeleteItemProperties :exec
 -- Removes the properties of an item below a namespace prefix.

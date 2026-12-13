@@ -66,7 +66,7 @@ func TestR_STOR_018_AWithdrawalBetweenTwoBatchesStopsTheJobAtTheNext(t *testing.
 	if !strings.HasPrefix(state, "failed 1 ") || !strings.Contains(state, "no longer active") {
 		t.Errorf("the job must fail at its first attempt naming the withdrawal: %s", state)
 	}
-	if left := e.number("SELECT count(*) FROM items WHERE path LIKE 'tree/%' AND kind = 'file'"); left != 7 {
+	if left := e.number("SELECT count(*) FROM items WHERE path LIKE 'tree/%' AND kind = 'file' AND trashed_at IS NULL"); left != 7 {
 		t.Errorf("%d files left, want the 7 the batches after the withdrawal did not reach", left)
 	}
 }

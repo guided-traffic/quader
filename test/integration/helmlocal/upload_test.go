@@ -70,6 +70,7 @@ func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 // about a dozen requests of archives below 600 bytes.
 func TestR_HELM_010_AVersionIsPublishedOnce(t *testing.T) {
 	e := newEnv(t)
+	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`) // a tombstone is what a permanent removal leaves; the trash keeps the version (storage.md R-STOR-022)
 	one, other := chart(t, "nginx", "1.0.0", "one"), chart(t, "nginx", "1.0.0", "other")
 	wantSaved(t, e.push(e.tokA, "", "nginx-1.0.0.tgz", one))
 	wantError(t, e.push(e.tokAdmin, "?force=true", "nginx-1.0.0.tgz", other), http.StatusConflict, "nginx 1.0.0 is published")

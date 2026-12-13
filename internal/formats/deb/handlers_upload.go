@@ -161,6 +161,10 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	switch {
+	case found && existing.Trashed:
+		// The row stays while the file is in the trash can (R-DEB-013), and a restore brings it back: the number is the trash's until then.
+		return errs.E(errs.Conflict, errs.CodeDebVersionExists,
+			in.name()+" "+in.version()+" "+in.architecture()+" is in the trash; restore it, or upload the package under a new version.")
 	case found && string(existing.SHA256[:]) == string(sum):
 		return f.addCoordinates(ctx, rq, w, st, in, existing, coords)
 	case found:

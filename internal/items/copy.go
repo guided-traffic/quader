@@ -679,6 +679,14 @@ func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f Co
 	case spec.MayOverwrite == nil || !spec.MayOverwrite(f.Target):
 		return refuse(errs.CodeForbidden, "Replacing the target needs overwrite on it.")
 	default:
+		// The replaced content goes to the trash can as an entry of its own, as a person's overwrite through /files/ does (Q-STOR-746).
+		if trash, err := trashFor(ctx, qs, spec.To, true); err != nil {
+			return CopiedItem{}, 0, err
+		} else if trash {
+			if err := s.trashReplaced(ctx, qs, spec.To, rows[0].ID, f.Target, spec.Actor); err != nil {
+				return CopiedItem{}, 0, err
+			}
+		}
 		if _, err := qs.ReplaceWithCopy(ctx, q.ReplaceWithCopyParams{ID: rows[0].ID, SourceID: src.ID, Actor: actor}); err != nil {
 			return CopiedItem{}, 0, err
 		}

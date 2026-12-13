@@ -138,8 +138,8 @@ A remote member fills only where the endpoint has `cache_fill: true` (R-EP-019);
 `LockRemoval` locks the package before the items go. A removed tag removes its version and, when no other tag names it, the manifest
 item; the manifest's removal drops its row unless a kept list names it as a child, and cascades to the blobs and children no other
 manifest of the name names. A blob that a kept manifest names is refused with 409 `DENIED`. A removal into the trash cascades as a delete
-does, keeps every row and journals nothing; a manifest an earlier step of the same chain of cascades took counts as removed (`withRemoved`
-of [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go)). The purge drops the rows and journals, and leaves the manifests and
+does, keeps every row and journals the deletion (storage.md Q-STOR-760); a manifest an earlier step of the same chain of cascades took counts as removed (`withRemoved`
+of [hooks_remove.go](../../internal/formats/ollama/hooks_remove.go)). The purge drops the rows, journals nothing more, and leaves the manifests and
 blobs whose path holds a live item again (`livedAgain`).
 
 Every manifest whose row goes writes `ollama.manifest.deleted` with a journal entry (`dropRow`, Q-OLL-36). After a restore the journal's

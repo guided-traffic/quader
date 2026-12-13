@@ -227,8 +227,9 @@ func TestR_OCI_033_ReinstateLiftsTheMarkOnlyForTheSameBytes(t *testing.T) {
 	})
 }
 
-// TestR_OCI_033_ADeletionReplaysAfterARestore: the whole road. An image is deleted through the item store, which journals the deletion;
-// the restore brings the snapshot's image back; the replay of the journal's entry withholds it (R-OCI-033, Q-OCI-30).
+// TestR_OCI_033_ADeletionReplaysAfterARestore: the whole road. An image is deleted through the item store into the trash, which journals
+// the deletion (storage.md Q-STOR-760); the restore of a backup from before the trash brings the snapshot's image back; the replay of the
+// journal's entry withholds it (R-OCI-033, Q-OCI-30).
 func TestR_OCI_033_ADeletionReplaysAfterARestore(t *testing.T) {
 	e := newEnv(t)
 	body := `{"image":"deleted after the snapshot"}`
@@ -244,9 +245,11 @@ func TestR_OCI_033_ADeletionReplaysAfterARestore(t *testing.T) {
 	if e.itemCount(repoLocal, im.path()) != 0 || e.files("app/_tags/latest") != 404 {
 		t.Fatal("the delete left the image")
 	}
-	// The restore: the snapshot holds the image, its tag and its rows again.
-	e.manifestOf(repoLocal, "app", body, manifest, nil, "")
-	e.tag(repoLocal, "app", "latest", body)
+	// The restore: the snapshot holds the image, its tag and its rows live again; the trash kept the rows (R-OCI-007).
+	repo := e.repoID(repoLocal)
+	e.st.Exec(`UPDATE items SET trashed_at = NULL, trashed_by = NULL, trash_operation = NULL WHERE repo_id = $1 AND trashed_at IS NOT NULL`, repo)
+	e.st.Exec(`UPDATE package_versions pv SET trashed_at = NULL FROM packages p WHERE p.id = pv.package_id AND p.repo_id = $1`, repo)
+	e.st.Exec(`DELETE FROM trash_operations WHERE repo_id = $1`, repo)
 	if e.files(im.path()) != 200 {
 		t.Fatal("the restored image is not served")
 	}

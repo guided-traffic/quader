@@ -99,6 +99,7 @@ func TestR_HELM_006_TheIndexOfALocalRepository(t *testing.T) {
 // 211-byte archive and its 556-byte .prov.
 func TestR_HELM_023_AProvenanceFileIsStoredServedAndVerified(t *testing.T) {
 	e := newEnv(t)
+	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`) // the delete leaves the tombstone of a permanent removal; the trash keeps the version (storage.md R-STOR-022)
 	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-1", Role: "worker", Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}})
 	read := func(name string) []byte {
 		b, err := os.ReadFile("testdata/" + name)

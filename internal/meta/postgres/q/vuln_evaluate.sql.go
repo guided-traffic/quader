@@ -51,6 +51,7 @@ type VulnAffectedForItemRow struct {
 }
 
 // VulnAffectedForNames for the name of an item (the commit hook, Q-VULN-82): the same columns and the same severity rules.
+// trash: the item is the one the hook commits; VulnItemVersion is the one liveness check.
 func (q *Queries) VulnAffectedForItem(ctx context.Context, arg VulnAffectedForItemParams) ([]VulnAffectedForItemRow, error) {
 	rows, err := q.db.Query(ctx, vulnAffectedForItem, arg.Ecosystem, arg.ItemID)
 	if err != nil {
@@ -292,6 +293,7 @@ type VulnClaimHoldersForItemRow struct {
 }
 
 // VulnClaimHolders for the name of an item (the commit hook, Q-VULN-82): the same prefilter, with the name read from the item.
+// trash: the item is the one the hook commits; VulnItemVersion is the one liveness check.
 func (q *Queries) VulnClaimHoldersForItem(ctx context.Context, arg VulnClaimHoldersForItemParams) ([]VulnClaimHoldersForItemRow, error) {
 	rows, err := q.db.Query(ctx, vulnClaimHoldersForItem, arg.ItemID, arg.Format)
 	if err != nil {
@@ -803,6 +805,7 @@ type VulnFindingsOfRepoItemRow struct {
 // VulnFindingsOfRepoNames for the name of an item: the commit hook reads it in the round trip that reads the item (Q-VULN-82),
 // before it knows the name. No row for an item that belongs to no version. The statement does not look at the trash: VulnItemVersion
 // is the one liveness check, as the statements by name never had one.
+// trash: as said.
 func (q *Queries) VulnFindingsOfRepoItem(ctx context.Context, arg VulnFindingsOfRepoItemParams) ([]VulnFindingsOfRepoItemRow, error) {
 	rows, err := q.db.Query(ctx, vulnFindingsOfRepoItem, arg.RepoID, arg.Ecosystem, arg.ItemID)
 	if err != nil {
@@ -1510,8 +1513,9 @@ WITH old AS (
      WHERE f.version_id = ANY($1::bigint[]) AND f.status <> 'resolved'  -- vuln_finding_version_id serves the lookup
        AND NOT EXISTS (SELECT 1 FROM package_versions pv
                         WHERE pv.id = f.version_id
-                          AND (EXISTS (SELECT 1 FROM items l WHERE l.id = pv.lead_item_id)
-                               OR (pv.lead_item_id IS NULL AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.kind = 'file'))))
+                          AND (EXISTS (SELECT 1 FROM items l WHERE l.id = pv.lead_item_id AND l.trashed_at IS NULL)
+                               OR (pv.lead_item_id IS NULL AND EXISTS (SELECT 1 FROM items i WHERE i.version_id = pv.id AND i.kind = 'file'
+                                                                                              AND i.trashed_at IS NULL))))
        FOR UPDATE OF f
 )
 UPDATE vuln_finding f

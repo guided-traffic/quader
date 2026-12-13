@@ -473,10 +473,10 @@ const replaceWithCopy = `-- name: ReplaceWithCopy :execrows
 UPDATE items t
    SET blob_sha256 = s.blob_sha256, size = s.size, media_type = s.media_type,
        declared_sha256 = s.declared_sha256, declared_sha512 = s.declared_sha512, declared_sha1 = s.declared_sha1,
-       declared_md5 = s.declared_md5, declared_mismatch = false, upstream_url = s.upstream_url, version_id = NULL,
+       declared_md5 = s.declared_md5, upstream_url = s.upstream_url, version_id = NULL,
        modified_at = now(), updated_at = now(), modified_by = NULLIF($1::text, '')::uuid
   FROM items s
- WHERE t.id = $2::bigint AND s.id = $3::bigint
+ WHERE t.id = $2::bigint AND s.id = $3::bigint AND t.trashed_at IS NULL AND s.trashed_at IS NULL
 `
 
 type ReplaceWithCopyParams struct {

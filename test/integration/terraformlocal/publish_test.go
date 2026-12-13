@@ -132,6 +132,7 @@ func TestR_TF_004_AModuleIsPublishedAndReadByPath(t *testing.T) {
 // Integration, area terraformlocal: two archives of about 300 bytes; a few seconds with the replica's start.
 func TestR_TF_003_ADeletedVersionLeavesATombstone(t *testing.T) {
 	e := newEnv(t)
+	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`) // a tombstone is what a permanent removal leaves (storage.md R-STOR-022)
 	tgz := fixture(t, "module.tar.gz")
 	e.mustPublish("1.0.0", tgz)
 	e.mustPublish("1.1.0", fixture(t, "module.zip"))

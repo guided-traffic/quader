@@ -18,7 +18,7 @@ UPDATE items
        declared_sha1   = CASE WHEN sqlc.arg(algorithm)::text = 'sha1'   THEN sqlc.arg(digest)::bytea ELSE declared_sha1 END,
        declared_md5    = CASE WHEN sqlc.arg(algorithm)::text = 'md5'    THEN sqlc.arg(digest)::bytea ELSE declared_md5 END,
        updated_at = now()
- WHERE id = sqlc.arg(id)::bigint;
+ WHERE id = sqlc.arg(id)::bigint AND trashed_at IS NULL;
 
 -- name: PendingSidecarsOf :one
 -- The live declarations one uploader holds in a repository, the bound sidecar.MaxPending counts, and when the oldest was made.

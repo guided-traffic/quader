@@ -255,6 +255,22 @@ does: each attempt finds both repositories by ID, plans and decides again on the
 batch's transaction (`Standings.Hold`), so a withdrawal stops the next batch (Q-STOR-755). The job outlives the credential's expiry as the
 delete job does (H-659).
 
+## A delete keeps the content in the trash can
+
+```mermaid
+flowchart LR
+  D["delete, overwrite, cleanup rule<br/>(local repository, trash on)"] --> T["rows trashed: no protocol, listing,<br/>/files/ or link serves them"]
+  T -- "retentionDays (default 14)" --> P["purge in the collection run"] --> G["blob collected after the grace period"]
+```
+
+A person's delete, a format's protocol delete, a person's overwrite and a cleanup rule's removal in a local repository keep the rows as
+trashed entries (storage.md R-STOR-022, Q-STOR-745). The same checks decide them as before, the same `artifact.deleted` records them
+(with `trashed: true`), and the file's links are revoked in the same transaction (R-STOR-112). From then on nothing serves a trashed item:
+every statement over `items` either excludes it or says why it reads it (the SQL rule R-STOR-022), and the cleanup's marks on it end. Its
+blob stays referenced, so its bytes stay in the object store and in every backup until the purge. The trash is the deletion for the
+restore journal: OCI, Ollama, Debian and Ansible journal it when the item is trashed, so a backup restored from before the trash withholds
+what was deleted, possibly because it was malicious, and the purge journals nothing more (storage.md Q-STOR-760).
+
 ## What this does not cover
 
 The gaps of the spec pages whose mechanism this page describes:
@@ -318,3 +334,13 @@ file `409 path_conflict` naming the ancestor; so such a principal learns that a 
 whether the file holds exactly those bytes. Hiding it would make the deploy answer like a new file and lose the status semantics
 that clients rely on. What makes it real: a drop box whose readers keep files the depositors must not confirm, such as a shared
 inbox for reports. The mitigation is a path pattern of its own for every depositor.
+
+### H-3508 · A deleted file stays stored until the trash can's retention passed
+
+Component: the trash can (storage.md R-STOR-022, package M8-P1). Subject: a file deleted because it must not be kept, such as a pushed
+credential or a file pulled for legal reasons. Live from M8-P1 in every local repository while the trash can is on (the default, 14 days):
+the delete hides the file from every read at once, but its row, its blob and its copies in the object store and in the backups stay until
+a collection run purges it after `retentionDays`, and `storage.gc.grace_period` after that the blob. The permanent removal of one entry is
+R-STOR-023's (package M8-P2) and not built: until then the only way to remove a trashed file early is an administrator's `PUT` of
+`trash.retentionDays: 0` followed by a collection run, which purges every entry of the installation. What makes it real: a secret that
+must stop existing in storage, not only stop being served; what it does not open is a read of the file, which no route serves.

@@ -28,7 +28,7 @@ ON CONFLICT DO NOTHING;
 -- The first item of the list that holds more property values than the bound, with its path and its count: the change that made it
 -- so is rolled back (property_values_exceeded).
 SELECT p.item_id, i.path, count(*)::bigint AS n
-  FROM item_properties p JOIN items i ON i.id = p.item_id
+  FROM item_properties p JOIN items i ON i.id = p.item_id AND i.trashed_at IS NULL
  WHERE p.item_id = ANY(sqlc.arg(item_ids)::bigint[])
  GROUP BY p.item_id, i.path
 HAVING count(*) > sqlc.arg(bound)::bigint
@@ -37,7 +37,7 @@ HAVING count(*) > sqlc.arg(bound)::bigint
 
 -- name: TouchItemsUpdated :exec
 -- A change of properties moves items.updated_at (R-STOR-020) and nothing else: no package's revision, no document.
-UPDATE items SET updated_at = now() WHERE id = ANY(sqlc.arg(item_ids)::bigint[]);
+UPDATE items SET updated_at = now() WHERE id = ANY(sqlc.arg(item_ids)::bigint[]) AND trashed_at IS NULL;
 
 -- name: ListPropertySets :many
 -- Every property set with its definitions as a JSON array in the editor's order and its repositories as qualified names.

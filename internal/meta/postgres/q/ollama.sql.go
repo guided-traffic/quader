@@ -575,7 +575,7 @@ WITH v AS (
   SELECT pv.id, p.repo_id, p.name::text AS name, i.blob_sha256 AS digest
     FROM package_versions pv
     JOIN packages p ON p.id = pv.package_id
-    JOIN items i ON i.id = pv.lead_item_id
+    JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
    WHERE pv.id = ANY($1::bigint[])
   UNION ALL
   SELECT -e.id, e.repo_id, e.tag_name::text, e.blob_sha256

@@ -92,10 +92,12 @@ UPDATE repositories
 RETURNING *;
 
 -- name: CountRepositoryItems :one
+-- trash: the deletion of a repository counts and removes its trashed items too (R-REPO-013).
 SELECT count(*)::bigint FROM items WHERE repo_id = sqlc.arg(id)::bigint;
 
 -- name: DeleteRepositoryItemsBatch :execrows
 -- One batch of the deletion job (R-REPO-013). Items go permanently, bypassing
+-- trash: the trashed items go as well.
 -- the trash can; the statement trigger of 00002 queues their blobs for garbage
 -- collection. Rows that other tables reference by item (properties, statistics)
 -- cascade.

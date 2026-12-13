@@ -50,7 +50,7 @@ func newCopyEnv(t *testing.T) *copyEnv {
 	}
 	all := []string{"gen-staging", "gen-release", "gen-small", "probe-local"}
 	e.grant(r, "copy-ci", all, authz.PatternLists{}, map[string][]string{"user:ci": {"read", "deploy"}})
-	e.grant(r, "copy-mover", []string{"gen-staging", "gen-release"}, authz.PatternLists{}, map[string][]string{"user:mover": {"read", "deploy", "delete"}})
+	e.grant(r, "copy-mover", []string{"gen-staging", "gen-release"}, authz.PatternLists{}, map[string][]string{"user:mover": {"read", "deploy", "delete", "overwrite"}})
 	e.grant(r, "copy-viewer", []string{"gen-staging", "gen-release"}, authz.PatternLists{}, map[string][]string{"user:viewer": {"read"}})
 	waitFor(t, "the policies", 10*time.Second, func() bool {
 		return r.get("viewer", "/files/it/gen-release/").status == 200 && r.get("mover", "/files/it/gen-staging/").status == 200 &&
@@ -107,7 +107,8 @@ func codes(out map[string]any) []string {
 
 // TestR_STOR_019_CopyAndMove runs the copy and the move of R-STOR-019 against PostgreSQL and the object store, in process: a copy
 // between generic repositories repeated, a dry run without deploy, a target over its quota, a generic file into a format's repository,
-// a move, and the job of a tree above storage.delete.max_sync_items. About 3 s; six files of at most five bytes.
+// an overwrite whose replaced content goes to the trash can, a move, and the job of a tree above storage.delete.max_sync_items. About
+// 3 s; seven files of at most five bytes.
 func TestR_STOR_019_CopyAndMove(t *testing.T) {
 	c := newCopyEnv(t)
 	r := c.r
@@ -133,6 +134,23 @@ func TestR_STOR_019_CopyAndMove(t *testing.T) {
 		}
 		if n := len(r.rec.ofType(audit.EventArtifactCopied)); n != 2 {
 			t.Errorf("artifact.copied events: %d, want 2 (the repeat records none)", n)
+		}
+	})
+
+	t.Run("R-STOR-022 an overwrite by a copy keeps the replaced content in the trash can", func(t *testing.T) {
+		if res := r.put("ci", "/files/it/gen-release/over/v.bin", "old"); res.status != 201 {
+			t.Fatalf("upload: %d %s", res.status, res.body)
+		}
+		status, out := c.copy(t, "mover", "copy", "gen-staging", "tools/widget/2.3/a.bin", "gen-release", "over/v.bin", map[string]any{"overwrite": true})
+		if status != 200 || out["files"] != 1.0 {
+			t.Fatalf("copy: %d %v", status, out)
+		}
+		if got := r.get("ci", "/files/it/gen-release/over/v.bin"); got.text() != "alpha" {
+			t.Errorf("the target serves %q, want the copy's content", got.body)
+		}
+		if n := c.e.number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN trash_operations o ON o.id = i.trash_operation
+			WHERE r.key = 'gen-release' AND i.path = 'over/v.bin' AND i.trashed_at IS NOT NULL AND i.size = 3 AND o.cause = 'overwrite'`); n != 1 {
+			t.Errorf("%d trashed entries of the replaced content, want one of the cause overwrite (Q-STOR-746)", n)
 		}
 	})
 

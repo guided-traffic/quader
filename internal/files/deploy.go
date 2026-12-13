@@ -258,7 +258,9 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 	res, err := s.items.Commit(ctx, items.CommitSpec{
 		Repo: repo, Path: req.Path, Spooled: sp, MediaType: req.MediaType, Declared: req.Expect,
 		Origin: items.OriginUpload, CreateOnly: req.CreateOnly, MayOverwrite: overwriteOK,
-		Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
+		// A person's overwrite keeps what it replaces in the trash can (storage.md Q-STOR-746).
+		TrashReplaced: true,
+		Actor:         c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
 		Extra: func(ctx context.Context, tx meta.Tx, it items.Ref) error {
 			if err := pending(ctx, tx, it); err != nil {
 				return err
