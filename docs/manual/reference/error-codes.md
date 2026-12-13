@@ -207,7 +207,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 404 Not Found
 
 <details>
-<summary>17 codes</summary>
+<summary>16 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -222,7 +222,6 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `oci_manifest_unknown` | **OCI manifest unknown.** No manifest or tag of this name and reference is stored in the repository. |
 | `oci_name_unknown` | **OCI repository or image name unknown.** The repository does not exist, is not an OCI repository, or the caller may not see it; the answer is the same for all three. |
 | `ollama_blob_unknown` | **Ollama blob unknown.** No blob with this digest is stored under this model, or the digest is not sha256: followed by 64 lower-case hexadecimal digits. |
-| `ollama_blob_upload_unknown` | **Ollama blob upload unknown.** The upload session does not exist, has expired, is finished, or belongs to another principal, repository or model. |
 | `ollama_manifest_unknown` | **Ollama manifest unknown.** No manifest of this model is stored under the tag or the digest, or the tag is outside Ollama's grammar. |
 | `ollama_name_unknown` | **Ollama model unknown.** The path names no model of an Ollama repository: the name is outside Ollama's grammar (a namespace of letters, digits, \_ and -, a model of those and ., each at most 80 characters), the path is none of the registry's routes, or the repository does not exist or is not visible to the caller. |
 | `repository_disabled` | **Repository disabled.** The repository is disabled and takes no part in resolution, download or deploy; the management API still works. |
@@ -406,11 +405,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 416 Requested Range Not Satisfiable
 
 <details>
-<summary>3 codes</summary>
+<summary>2 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
-| `ollama_blob_upload_invalid` | **Ollama blob upload out of order.** The part does not start at the number of bytes the session has received, or its Content-Range is not \<start\>-\<end\> covering the body. |
 | `range_not_satisfiable` | **Range not satisfiable.** The Range header asks for bytes beyond the end of the file; Content-Range: bytes \*/\<size\> says how long it is. |
 | `upload_invalid` | **Upload out of order.** The chunk does not start at the number of bytes the session has received, or another request holds the session; the Range header names the bytes received. A chunk whose range the format cannot read is refused with 400. |
 

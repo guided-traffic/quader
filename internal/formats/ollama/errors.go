@@ -50,10 +50,6 @@ func codeOf(code string) (string, bool) {
 		return codeManifestUnknown, true
 	case errs.CodeOllamaBlobUnknown:
 		return codeBlobUnknown, true
-	case errs.CodeOllamaBlobUploadUnknown:
-		return codeBlobUploadUnknown, true
-	case errs.CodeOllamaBlobUploadInvalid:
-		return codeBlobUploadInvalid, true
 	case errs.CodeOllamaManifestInvalid:
 		return codeManifestInvalid, true
 	case errs.CodeOllamaManifestBlobUnknown:

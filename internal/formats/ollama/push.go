@@ -20,13 +20,16 @@ import (
 // target (writeRequest), while the sessions are called with the request the client addressed (addr), whose session records both, and
 // every Location names the addressed repository.
 
-// uploadGone is the answer for a session id that names no session of this request.
+// uploadGone is the answer for a session id that names no session of this request: the platform's code of a session that does not
+// exist, as the host answers it (BLOB_UPLOAD_UNKNOWN on the wire, codeOf).
 func uploadGone() error {
-	return errs.E(errs.NotFound, errs.CodeOllamaBlobUploadUnknown, "The upload does not exist.")
+	return errs.E(errs.NotFound, errs.CodeUploadUnknown, "The upload does not exist.")
 }
 
+// uploadInvalid refuses a part whose length or range the format cannot read: the platform's code of a part out of order, as 400
+// (BLOB_UPLOAD_INVALID on the wire, codeOf).
 func uploadInvalid(detail string) error {
-	return errs.E(errs.Invalid, errs.CodeOllamaBlobUploadInvalid, detail)
+	return errs.E(errs.Invalid, errs.CodeUploadInvalid, detail)
 }
 
 // sessionRefOf is the session of the path under the name of the path. An id that is no UUID names no session.
