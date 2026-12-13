@@ -1,6 +1,6 @@
 # Maven F7 · Maven repositories in the local, remote and virtual class, with Gradle's basics
 
-> **State (2026-12-13):** MVN-P1 and MVN-1 built (Java in the end-of-life data, the leaves); MVN-2 waits for GO-2. Specified in this change:
+> **State (2026-12-13):** MVN-P1, MVN-1 and MVN-2 built (Java in the end-of-life data, the leaves, the class local); MVN-3 in work. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
 > Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a sweep of a snapshot's superseded builds exists and is off by
@@ -59,7 +59,6 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| MVN-2 | The format with the class local: descriptor, routes, the layout `maven` and R-REPO-006's row, `maven.versionPolicy` and the settings schema (`settings.go`), the deploy's rules (a release once and its tombstone, builds, the base-version refusal, the POM check, a client's metadata discarded), the files' sidecars, the store and its migration (versions, builds, files, the POM's facts, tombstones), the commit hook and the revision, `RawDeployer`, `ScreenPublisher`, `formatPorts`; `maven` among `FormatName` and `LocalFormatName`; R-ARCH-005's and R-API-079's rows; three of the seven tests | R-MVN-001, R-MVN-002, R-MVN-005 to R-MVN-008 (the builds), R-MVN-012 (files), R-MVN-018, R-MVN-019 | `internal/formats/maven/{format,routes,settings,upload,store,hooks}.go`, `internal/formatdata/maven/store.go`, a migration `<n>_maven.sql`, `internal/formats/all/all.go`, `internal/app/wire_formats.go`, `api/openapi.yaml`, `test/integration/mavenlocal/` | kit: the conformance test, checks 10 and 26; integration `mavenlocal` (deploy, `409`, `400`, sidecars before and after), about 2 s | 2.5 | MVN-1 |
 | MVN-3 | The local's reads: the three documents with `ETag` and `304`, their checksum files, the base-version read, plugin prefixes at the upload; removal's cascade, tombstones, restore; the signature declaration and the `.asc` detector; the Bastion's facts; `WriteError` in one line of text; R-SIG-002's, R-MAL-016's and R-STOR-010's rows | R-MVN-008 (the read), R-MVN-010, R-MVN-011, R-MVN-012 (documents), R-MVN-013, R-MVN-017, R-MVN-022, R-MVN-023 (the gate's answer) | `internal/formats/maven/{handlers_local,documents,signatures,bastion,errors,hooks_remove}.go`, `test/integration/mavenlocal/` | kit checks 12, 18, 19, 21, 25; integration `mavenlocal` (two snapshot builds, the documents' bytes and checksums, a removal), about 1 s more | 2 | MVN-2 |
 | MVN-4 | The remote: the adapter (files `Download`, documents and base-version names `Metadata`, the `.sha1` read in `BeforeArtifact`), every descriptor field of the classes remote and virtual (periods, `MaxDocumentBytes`, `NotifyAreas`, `Probes`, `Catalogue` with `Lookup` and `NoLevels`, `VersionCanon`, `DownloadUnit`, `VerifyAnnouncedDigests`), the remote's version rows from fetched documents, the purge of the format's rows, the counting stub; `RemoteFormatName`; R-REPO-065's and R-OPS-049's rows | R-MVN-014 | `internal/formats/maven/{remote,format,handlers_remote}.go`, `internal/formatdata/maven/`, a migration `<n>_maven_remote.sql`, `internal/backup/fixup/maven.go`, `test/mavenstub/` on `test/stubkit`, `test/integration/mavenremote/` | unit: the stub, about 0.3 s; kit remote checks 4, 22, 23, 24, 28; integration `mavenremote` (a file once, a document revalidated, the negative cache, a `.sha1` mismatch, a snapshot upstream), about 3 s | 2.5 | MVN-3 |
 | MVN-5 | The presets (`maven-central`, `google`, `gradle-plugins`), the probe, `ProbeHinter`, the catalogue's `Lookup` and `VersionProbe`, `NameServer`, the mirror's lister; R-REPO-062's and R-REPO-066's rows, the hint `noSearch` | R-MVN-015 | `internal/formats/maven/{presets,probe_hint,catalogue,names_server,mirror}.go`, `test/integration/mavenremote/`, `docs/spec/repositories-and-proxy.md` | unit: the hint, about 0.2 s; kit check 22; integration (a shadowing check, a mirror pass), about 1 s | 2 | MVN-4 |
@@ -95,6 +94,13 @@ What MVN-1 left for the packages after it [V in its tests]: a repeated element o
 where Maven refuses the whole POM, so MVN-2 decides whether a deploy refuses every repeated element; a folder such as
 `org/acme/lib/4.3-SNAPSHOT` reads both as an artifact's and as a snapshot version's level, and MVN-3 picks the snapshot level; the group
 document keeps the first plugin of a prefix, so MVN-6 passes its members in resolution order.
+
+What MVN-2 left [V in its tests, I where marked]: errors are one line of text already, and the document route answers `404` until MVN-3;
+a version's facts live in the platform's version attributes (no versions table of Maven's own), and a minimal view exists for the
+stored sort keys (MVN-7 extends it); `StoredVersions` and the tombstones are reset on removal only by MVN-3's removal hook; the host's
+`DeclareChecksum` (`internal/formathost/sidecars.go`) has no unit test, only `mavenlocal` covers it (MVN-3); matrix parameters are not
+read (H-3428) and a checksum file or `maven-metadata.xml` on `/files/` answers `400` (H-3429); that a plugin's `<configuration>` may
+repeat elements (Q-MVN-28) is inferred, not checked against Maven [I].
 ## The tests and what they cost in CI
 
 | Tier | F7 [I] | Mean of §17 [V] | What every push gains [I] |

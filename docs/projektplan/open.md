@@ -144,7 +144,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      owner's answer of 2026-12-13 (Q-MVN-27, after "(b) 7 Tage" and the case of a build a `pom.xml` pins by its stamp); turned on, its
      window holds 7 days after the last read. MVN-1 landed on 2026-12-13: the leaves `layout`, `version`, `pom`, `metadata` and `jar`
      under `internal/formats/maven/`; the version order is a port of Maven Resolver 2.0.27, 0 differences in 205,984 comparisons against
-     the resolver itself, the golden documents read and written back byte-identical by Maven 3.10.3. MVN-2 (the format with the class local)
+     the resolver itself, the golden documents read and written back byte-identical by Maven 3.10.3. MVN-2 landed on 2026-12-13: a local Maven
+     repository takes one `PUT` per file as Maven and Gradle deploy, keeps a release file once, checks a POM against its path and serves
+     each file with its checksum files; a checksum file on the format's route is taken by the format host (ADR-470, Q-MVN-29; tables
+     `maven_files` and `maven_builds`, migration 00256). MVN-3 (the local's reads: the metadata documents, removal, signatures)
      **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
