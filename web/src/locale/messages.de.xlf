@@ -21890,7 +21890,7 @@
         <note category="location">src/app/views/files/folder-view.ts:232</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:340</note>
         <note category="location">src/app/views/packages/package-table.ts:169</note>
-        <note category="location">src/app/views/repositories/repository-item-versions.ts:272</note>
+        <note category="location">src/app/views/repositories/repository-item-versions.ts:276</note>
         <note category="location">src/app/views/repositories/repository-items.ts:243</note>
       </notes>
       <segment>
