@@ -52,7 +52,8 @@ export interface PolicyDiffData {
       }
     </div>
     <div class="dialog-actions">
-      <button class="btn btn-tertiary" type="button" [quaderDialogClose]="false" i18n="@@policy-diff.cancel">Keep editing</button>
+      <!-- The dialog opens on its first action, not on the pipeline's name in the text, whose card would open with it (Q-UI-2063). -->
+      <button class="btn btn-tertiary" type="button" cdkFocusInitial [quaderDialogClose]="false" i18n="@@policy-diff.cancel">Keep editing</button>
       <button class="btn btn-confirm" type="button" [quaderDialogClose]="true" i18n="@@policy-diff.confirm">Save policy</button>
     </div>
   `,

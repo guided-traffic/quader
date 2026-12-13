@@ -181,7 +181,7 @@ describe('Project members (R-UI-041)', () => {
     await settle(fixture);
     let dialog = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(dialog)).toContain('Lower the role of bob to Reader?');
-    expect(text(dialog)).toContain('This is managed by the pipeline ci:gitlab-main/provisioning:platform. Its next run writes back what its code declares');
+    expect(text(dialog)).toContain('This is managed by the pipeline platform. Its next run writes back what its code declares');
     await answerOf(fixture, () => buttonByText(dialog, 'Cancel').click());
     expect(api.calls).toEqual([]);
     expect(select.value).toBe('maintainer');
@@ -197,7 +197,18 @@ describe('Project members (R-UI-041)', () => {
     await settle(fixture);
     dialog = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(dialog)).toContain('Remove bob?');
-    expect(text(dialog)).toContain('ci:gitlab-main/provisioning:platform');
+    expect(text(dialog)).not.toContain('ci:gitlab-main');
+    // The name opens the whole principal with its copy button.
+    const name = dialog.querySelector<HTMLButtonElement>('button.value-name')!;
+    expect(name.getAttribute('aria-label')).toBe('Provisioning pipeline platform, details');
+    name.focus();
+    await settle(fixture);
+    const card = document.querySelector('quader-detail-popover-panel') as HTMLElement;
+    expect(text(card)).toContain('ci:gitlab-main/provisioning:platform');
+    expect(card.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy the principal');
+    name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(fixture);
+    expect(overlay().querySelector('quader-confirm-dialog')).not.toBeNull();
     await expectAccessible(dialog);
     await answerOf(fixture, () => buttonByText(dialog, 'Remove member').click());
     expect(api.calls).toContain('removeMember web user:bob');

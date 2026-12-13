@@ -38386,7 +38386,7 @@ that ask, on a marked object: a member removed or its role lowered (`roleLowered
 (`visibilityLowered`), a policy deleted, a policy's save (its diff dialog), a mapping deleted (the list of a tier reads the one mapping
 first), a mapping's save that may take access away (`mappingRestricted`: switched off, its conditions changed, a grant lost, its tokens
 shorter), a mapping disabled in the CI view, a grant, a repository or an action of the CI view removed. The sentence: "This is managed by
-the pipeline `<principal>`. Its next run writes back what its code declares, so access taken away here comes back unless its code changes
+the pipeline `<name>` (the principal in the name's card, Q-UI-2063). Its next run writes back what its code declares, so access taken away here comes back unless its code changes
 too." **Applied:** R-TFP-013; [managed-by.ts](../../web/src/app/shared/managed-by.ts),
 [managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts). Tests: `managed-by.spec.ts`, `project-members.spec.ts`
 (`R-TFP-013 a member a pipeline manages …`); the states `confirm-managed` and `policy-diff-managed`.
@@ -39077,9 +39077,12 @@ finding of a check: the region check `sideways` measures from 1,024 px, where a 
 ### Q-UI-2063 · A marked object's notice names the provisioning pipeline, and its principal is the notice's detail
 
 Status: **Decided by the development agent** on 2026-12-13 (FU-2) — selected from the options below; it stands until the owner objects.
-Built: [managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts), `provisioningChoiceName` of
-[managed-by.ts](../../web/src/app/shared/managed-by.ts); web unit `R-TFP-013 the notice is one line with the pipeline's name …` of
-`managed-by.spec.ts`; the renders `repository-settings-npm-local` and `members`.
+Built: [managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts), `pipelineValue` of
+[managed-by.ts](../../web/src/app/shared/managed-by.ts), a `NamedValue` of `<quader-value-text>` in the confirmations
+([value-list.ts](../../web/src/app/shared/value-list.ts)); web unit `R-TFP-013 the notice is one line with the pipeline's name …` and
+`R-TFP-013 the confirmation names the pipeline by its choice …` of `managed-by.spec.ts`, `project-members.spec.ts`; the state
+`R-TFP-013 a confirmation whose only line names the pipeline opens on Cancel …` of `confirm-dialog.states.spec.ts`; the renders
+`repository-settings-npm-local` and `members`.
 
 Context: the notice of Q-UI-1915 put the whole principal, `ci:gitlab-internal/provisioning:platform-infrastructure`, into its line; at
 390 px the line broke it inside a word (TFP-8, 2026-12-11).
@@ -39090,9 +39093,12 @@ Context: the notice of Q-UI-1915 put the whole principal, `ci:gitlab-internal/pr
 | (b) The whole principal, breaking after its slash and colons | Everything in the line | A long line of identifiers in a calm notice |
 | (c) The name alone | Short | The issuer is nowhere on the page |
 
-**Choice:** (a). **Rationale:** the provisioning pipeline is named by its name on its own page; the issuer and the principal are what a
-reader who reports or looks it up needs, and the card gives both to the pointer, the keyboard and a tap. The confirmations of
-`managedConfirmLine` keep the whole principal: a dialog's sentence names what it acts for. **Applied in the spec:** Q-UI-1915.
+**Choice:** (a), in the notice and in the sentence of `managedConfirmLine` that a confirmation adds before access is taken away:
+"This is managed by the pipeline `platform-infrastructure`. …", the name the same button. A confirmation opens on its first
+control after the text (`cdkFocusInitial` of the field of the name, the choice or Cancel; Keep editing in the policy's diff), so the card
+does not open with the dialog. **Rationale:** the provisioning pipeline is named by its name on its own page; the issuer and the
+principal are what a reader who reports or looks it up needs, and the card gives both to the pointer, the keyboard and a tap.
+**Applied in the spec:** Q-UI-1915.
 
 ## What this does not cover
 

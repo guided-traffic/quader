@@ -28626,7 +28626,7 @@
     </unit>
     <unit id="policy-diff.cancel">
       <notes>
-        <note category="location">src/app/features/permissions/policy-diff-dialog.ts:55,56</note>
+        <note category="location">src/app/features/permissions/policy-diff-dialog.ts:56,57</note>
       </notes>
       <segment>
         <source>Keep editing</source>
@@ -28634,7 +28634,7 @@
     </unit>
     <unit id="policy-diff.confirm">
       <notes>
-        <note category="location">src/app/features/permissions/policy-diff-dialog.ts:56,59</note>
+        <note category="location">src/app/features/permissions/policy-diff-dialog.ts:57,60</note>
       </notes>
       <segment>
         <source>Save policy</source>
@@ -44062,7 +44062,7 @@
         <note category="location">src/app/features/upstream/account-again-dialog.ts:59,60</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:113,114</note>
         <note category="location">src/app/features/upstream/upstream-actions.ts:50,51</note>
-        <note category="location">src/app/shared/confirm-dialog.ts:70,71</note>
+        <note category="location">src/app/shared/confirm-dialog.ts:75,76</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -73051,7 +73051,7 @@
     </unit>
     <unit id="confirm.type-name">
       <notes>
-        <note category="location">src/app/shared/confirm-dialog.ts:45,47</note>
+        <note category="location">src/app/shared/confirm-dialog.ts:48,50</note>
       </notes>
       <segment>
         <source> Type the name to confirm </source>
@@ -74482,6 +74482,30 @@
         <source>It compares every artifact with ClamAV&apos;s signatures of known malware, and Quader&apos;s model check reads which code a model file imports. For npm and NuGet, the vulnerability scanning also blocks known malicious packages by name.</source>
       </segment>
     </unit>
+    <unit id="managed.note.principal">
+      <notes>
+        <note category="location">src/app/shared/managed-by.ts:31</note>
+      </notes>
+      <segment>
+        <source>Provisioning pipeline</source>
+      </segment>
+    </unit>
+    <unit id="managed.note.choice">
+      <notes>
+        <note category="location">src/app/shared/managed-by.ts:33</note>
+      </notes>
+      <segment>
+        <source>Provisioning pipeline <ph id="0" equiv="name" disp="name"/>, details</source>
+      </segment>
+    </unit>
+    <unit id="managed.note.copy">
+      <notes>
+        <note category="location">src/app/shared/managed-by.ts:34</note>
+      </notes>
+      <segment>
+        <source>Copy the principal</source>
+      </segment>
+    </unit>
     <unit id="malware.promise.subject">
       <notes>
         <note category="location">src/app/shared/malware/malware-words.ts:193</note>
@@ -74492,7 +74516,7 @@
     </unit>
     <unit id="managed.confirm">
       <notes>
-        <note category="location">src/app/shared/managed-by.ts:79</note>
+        <note category="location">src/app/shared/managed-by.ts:97</note>
       </notes>
       <segment>
         <source>This is managed by the pipeline <ph id="0" equiv="pipeline" disp="pipeline"/>. Its next run writes back what its code declares, so access taken away here comes back unless its code changes too.</source>
@@ -76335,30 +76359,6 @@
       </notes>
       <segment>
         <source>last written</source>
-      </segment>
-    </unit>
-    <unit id="managed.note.principal">
-      <notes>
-        <note category="location">src/app/shared/ui/managed-by-note.ts:41,42</note>
-      </notes>
-      <segment>
-        <source>Provisioning pipeline</source>
-      </segment>
-    </unit>
-    <unit id="managed.note.choice">
-      <notes>
-        <note category="location">src/app/shared/ui/managed-by-note.ts:110</note>
-      </notes>
-      <segment>
-        <source>Provisioning pipeline <ph id="0" equiv="name" disp="name"/>, details</source>
-      </segment>
-    </unit>
-    <unit id="managed.note.copy">
-      <notes>
-        <note category="location">src/app/shared/ui/managed-by-note.ts:112</note>
-      </notes>
-      <segment>
-        <source>Copy the principal</source>
       </segment>
     </unit>
     <unit id="no-value">

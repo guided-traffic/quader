@@ -17,8 +17,8 @@ flowchart LR
 
 A pipeline that provisions the installation runs the Terraform provider with its CI token. What the provider creates or changes with
 that token shows one line on its page: **Managed by** `<name>` · its next run undoes a change made here · last written 3 hours ago.
-The name opens the card with the whole principal `ci:<issuer>/provisioning:<name>` and a copy button. A member's row shows the
-pipeline and the time.
+The name opens the card with the whole principal `ci:<issuer>/provisioning:<name>` and a copy button, here and in a confirmation. A
+member's row shows the pipeline and the time.
 
 Only the provider's writes from such a token set the line. A person, a script with another token or the same token without the
 provider leave it as it is.

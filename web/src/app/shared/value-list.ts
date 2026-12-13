@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input } from '@angular/core';
+import { CopyButton } from './copy-button';
+import { DetailPopover } from './ui/detail-popover';
 
 /**
  * A sentence of the translation split at the place of its value (Q-UI-1213): what stands before and after it, so that a template
@@ -28,10 +30,33 @@ export function aroundValue(sentence: (value: string) => string): AroundValue {
 }
 
 /**
- * A part of a sentence built in code (Q-UI-1213): words, or a value (a host, a key, a repository) with the punctuation mark that follows
- * it, which `<quader-value-text>` keeps on its line (`with-stop`, R-UI-171).
+ * The whole form of a value a sentence names by a shorter name (Q-UI-2063): a provisioning pipeline by its choice's name, its whole
+ * principal the detail. The name is a button that opens a card with `label` and `value` and its copy button.
  */
-export type ValuePart = { readonly text: string; readonly value?: undefined } | { readonly value: string; readonly stop: string };
+export interface ValueDetail {
+  /** What the card calls the value ("Provisioning pipeline"). */
+  readonly label: string;
+  /** The whole value, copied by the card's button. */
+  readonly value: string;
+  /** The name of the button that opens the card, for assistive technology. */
+  readonly opens: string;
+  /** The name of the card's copy button. */
+  readonly copyLabel: string;
+}
+
+/** A slot of `valueText` that a sentence shows by its name, its whole form behind it (ValueDetail). */
+export interface NamedValue {
+  readonly name: string;
+  readonly detail: ValueDetail;
+}
+
+/**
+ * A part of a sentence built in code (Q-UI-1213): words, or a value (a host, a key, a repository) with the punctuation mark that follows
+ * it, which `<quader-value-text>` keeps on its line (`with-stop`, R-UI-171), and its whole form where the sentence names it by a name.
+ */
+export type ValuePart =
+  | { readonly text: string; readonly value?: undefined; readonly detail?: undefined }
+  | { readonly value: string; readonly stop: string; readonly detail?: ValueDetail };
 
 /** A sentence built in code whose values are marked: what `<quader-value-text>` shows. */
 export interface ValueText {
@@ -44,10 +69,11 @@ const SLOTS = /[\ue000-\uefff]/g;
 
 /**
  * Builds a sentence whose slots are values (Q-UI-1213): a string slot is a value, set as `<code translate="no">`; a ValueText slot is a
- * phrase with values of its own (a list of reasons), set in its place. `build` is the translation with one placeholder per slot, so the
- * language decides where each value stands.
+ * phrase with values of its own (a list of reasons), set in its place; a NamedValue is a value shown by its name, its whole form in the
+ * card the name opens (Q-UI-2063). `build` is the translation with one placeholder per slot, so the language decides where each value
+ * stands.
  */
-export function valueText(build: (...slots: string[]) => string, ...slots: readonly (string | ValueText)[]): ValueText {
+export function valueText(build: (...slots: string[]) => string, ...slots: readonly (string | ValueText | NamedValue)[]): ValueText {
   const sentence = build(...slots.map((_, i) => SLOT(i)));
   const parts: ValuePart[] = [];
   let at = 0;
@@ -55,6 +81,7 @@ export function valueText(build: (...slots: string[]) => string, ...slots: reado
     parts.push({ text: sentence.slice(at, m.index) });
     const slot = slots[m[0].charCodeAt(0) - 0xe000];
     if (typeof slot === 'string') parts.push({ value: slot, stop: '' });
+    else if (slot && 'detail' in slot) parts.push({ value: slot.name, stop: '', detail: slot.detail });
     else if (slot) parts.push(...slot.parts);
     at = m.index + m[0].length;
   }
@@ -85,7 +112,7 @@ function tidy(parts: readonly ValuePart[]): ValuePart[] {
     if (p.value === undefined) {
       let text = p.text;
       if (last && last.value !== undefined && last.stop === '' && STOP.test(text)) {
-        out[out.length - 1] = { value: last.value, stop: text[0]! };
+        out[out.length - 1] = { ...last, stop: text[0]! };
         text = text.slice(1);
       }
       if (text === '') continue;
@@ -100,12 +127,43 @@ function tidy(parts: readonly ValuePart[]): ValuePart[] {
 
 /**
  * A sentence built in code with its values marked (Q-UI-1213, R-UI-171): each value is a `<code translate="no">`, which moves to the
- * next line whole while it fits on one, and a value with the punctuation mark after it stands in `with-stop`.
+ * next line whole while it fits on one, and a value with the punctuation mark after it stands in `with-stop`. A value with its whole form
+ * behind it (ValueDetail, Q-UI-2063) is a quiet button with its name that opens a card with the whole value and its copy button.
  */
 @Component({
   selector: 'quader-value-text',
+  imports: [CopyButton, DetailPopover],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `@for (p of text().parts; track $index) {@if (p.value === undefined) {{{ p.text }}} @else if (p.stop) {<span class="with-stop"><code translate="no">{{ p.value }}</code>{{ p.stop }}</span>} @else {<code translate="no">{{ p.value }}</code>}}`,
+  template: `@for (p of text().parts; track $index) {@if (p.value === undefined) {{{ p.text }}} @else if (p.detail; as d) {<ng-template #card><span class="value-card"><span>{{ d.label }}</span><span><code translate="no">{{ d.value }}</code><quader-copy-button class="on-line" [value]="d.value" [label]="d.copyLabel" [quiet]="true" /></span></span></ng-template>@if (p.stop) {<span class="with-stop"><button class="value-name" translate="no" [quaderDetailPopover]="card" [attr.aria-label]="d.opens">{{ p.value }}</button>{{ p.stop }}</span>} @else {<button class="value-name" translate="no" [quaderDetailPopover]="card" [attr.aria-label]="d.opens">{{ p.value }}</button>}} @else if (p.stop) {<span class="with-stop"><code translate="no">{{ p.value }}</code>{{ p.stop }}</span>} @else {<code translate="no">{{ p.value }}</code>}}`,
+  styles: `
+    /* A value's name that opens its whole form: a quiet button in the sentence, dotted as a term with more behind it (Q-UI-2063). */
+    .value-name {
+      display: inline;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-family: var(--quader-font-mono);
+      text-align: start;
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    .value-name:focus-visible {
+      outline: var(--quader-focus-ring);
+      outline-offset: 2px;
+    }
+    .value-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
+    }
+    .value-card code {
+      overflow-wrap: anywhere;
+    }
+  `,
 })
 export class ValueTextView {
   readonly text = input.required<ValueText>();

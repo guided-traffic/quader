@@ -35,11 +35,22 @@ describe('Managed by a pipeline (R-TFP-013)', () => {
     expect(lostAny(undefined, { a: 1 })).toBe(false);
   });
 
-  it('R-TFP-013 the confirmation names the pipeline and says its next run gives the access back; an unmarked object adds nothing', () => {
+  it('R-TFP-013 the confirmation names the pipeline by its choice, the principal its detail, and says its next run gives the access back; an unmarked object adds nothing', () => {
     const line = managedConfirmLine(BY);
     expect(line.parts.map((p) => (p.value === undefined ? p.text : p.value + p.stop)).join('')).toBe(
-      'This is managed by the pipeline ci:gitlab-main/provisioning:platform. Its next run writes back what its code declares, so access taken away here comes back unless its code changes too.',
+      'This is managed by the pipeline platform. Its next run writes back what its code declares, so access taken away here comes back unless its code changes too.',
     );
+    // The whole principal is the name's detail (Q-UI-2063), as on the notice.
+    expect(line.parts.find((p) => p.value !== undefined)).toEqual({
+      value: 'platform',
+      stop: '.',
+      detail: {
+        label: 'Provisioning pipeline',
+        value: 'ci:gitlab-main/provisioning:platform',
+        opens: 'Provisioning pipeline platform, details',
+        copyLabel: 'Copy the principal',
+      },
+    });
     expect(withManagedLine(['Removed at once.'], null)).toEqual(['Removed at once.']);
     expect(withManagedLine(['Removed at once.'], BY)).toEqual(['Removed at once.', line]);
   });

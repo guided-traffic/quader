@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, it } from 'vitest';
-import { app, dialogPanel, expectState } from '../testing/states';
+import { describe, expect, it } from 'vitest';
+import { app, dialogPanel, expectState, until } from '../testing/states';
 import { Confirm, ConfirmData } from './confirm-dialog';
 import { withManagedLine } from './managed-by';
 
@@ -49,5 +49,21 @@ describe('confirm dialog shapes in a browser (R-UI-011, R-UI-173, R-UI-175)', ()
         confirmLabel: 'Lower the visibility',
       }),
     );
+  });
+
+  it('R-TFP-013 a confirmation whose only line names the pipeline opens on Cancel, its card closed', async () => {
+    // The pipeline's name is a button that opens its card on keyboard focus (Q-UI-2063): the dialog's first focus goes past it, to the
+    // first control after the text, as before the name was a button. Measured in a browser: jsdom lays nothing out, so no control there
+    // is focusable for the dialog.
+    await ask({
+      title: 'Remove bob?',
+      lines: withManagedLine([], { principal: 'ci:gitlab-com/provisioning:platform-engineering-infrastructure', lastWrite: '2026-12-10T13:50:00Z' }),
+      confirmLabel: 'Remove member',
+    });
+    await until(() => document.activeElement?.closest('[role="dialog"]') != null && document.activeElement?.tagName === 'BUTTON', 'the first focus');
+    // By its place, not its English label: the German pass runs this case too.
+    expect(document.activeElement?.matches('button.btn-tertiary[quaderDialogClose]')).toBe(true);
+    expect(document.querySelector('quader-detail-popover-panel')).toBeNull();
+    TestBed.resetTestingModule();
   });
 });

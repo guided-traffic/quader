@@ -22,7 +22,10 @@ export interface ConfirmResult {
   readonly checked: boolean;
 }
 
-/** A confirmation that names what is affected and, for large deletes, asks for the name (R-UI-011). */
+/**
+ * A confirmation that names what is affected and, for large deletes, asks for the name (R-UI-011). It opens on its first control after
+ * the text (`cdkFocusInitial`): the field of the name, the choice, or Cancel, never a value of the text that opens a card (Q-UI-2063).
+ */
 @Component({
   selector: 'quader-confirm-dialog',
   imports: [DialogTitle, DialogClose, ValueTextView],
@@ -47,6 +50,7 @@ export interface ConfirmResult {
           <code translate="no">{{ expected }}</code>
           <input
             id="confirm-name"
+            cdkFocusInitial
             class="text-input field-w-name"
             autocomplete="off"
             spellcheck="false"
@@ -59,6 +63,7 @@ export interface ConfirmResult {
         <label class="check-row">
           <input
             type="checkbox"
+            [attr.cdkFocusInitial]="data.typeToConfirm === undefined ? '' : null"
             [checked]="checked()"
             (change)="checked.set($any($event.target).checked)"
           />
@@ -67,7 +72,7 @@ export interface ConfirmResult {
       }
     </div>
     <div class="dialog-actions">
-      <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@confirm.cancel">Cancel</button>
+      <button class="btn btn-tertiary" type="button" quaderDialogClose [attr.cdkFocusInitial]="data.typeToConfirm === undefined && !data.choice ? '' : null" i18n="@@confirm.cancel">Cancel</button>
       <button class="btn btn-confirm" type="button" [disabled]="!ready()" (click)="confirm()">
         {{ data.confirmLabel }}
       </button>

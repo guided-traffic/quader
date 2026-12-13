@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { CopyButton } from '../copy-button';
-import { ManagedBy, provisioningChoiceName } from '../managed-by';
+import { ManagedBy, pipelineValue } from '../managed-by';
 import { DetailPopover } from './detail-popover';
 import { TimeAgo } from './time-ago';
 
@@ -27,8 +27,8 @@ import { TimeAgo } from './time-ago';
               class="choice"
               translate="no"
               [quaderDetailPopover]="principal"
-              [attr.aria-label]="choiceLabel()"
-            >{{ name() }}</button></span
+              [attr.aria-label]="pipeline().detail.opens"
+            >{{ pipeline().name }}</button></span
           >
           @if (!row()) {
             <span i18n="@@managed.note.undo">its next run undoes a change made here</span>
@@ -38,10 +38,10 @@ import { TimeAgo } from './time-ago';
       </p>
       <ng-template #principal>
         <p class="principal">
-          <span i18n="@@managed.note.principal">Provisioning pipeline</span>
+          <span>{{ pipeline().detail.label }}</span>
           <span class="principal-line"
             ><code translate="no">{{ m.principal }}</code
-            ><quader-copy-button class="on-line" [value]="m.principal" [label]="copyLabel" [quiet]="true"
+            ><quader-copy-button class="on-line" [value]="m.principal" [label]="pipeline().detail.copyLabel" [quiet]="true"
           /></span>
         </p>
       </ng-template>
@@ -103,11 +103,6 @@ export class ManagedByNote {
   /** The form of a list's row. */
   readonly row = input(false);
 
-  /** The provisioning choice's name, the last part of its principal (`ci:<issuer>/provisioning:<name>`). */
-  protected readonly name = computed(() => provisioningChoiceName(this.by()?.principal ?? ''));
-  protected readonly choiceLabel = computed(() => {
-    const name = this.name();
-    return $localize`:@@managed.note.choice:Provisioning pipeline ${name}:name:, details`;
-  });
-  protected readonly copyLabel = $localize`:@@managed.note.copy:Copy the principal`;
+  /** The provisioning choice's name, the last part of its principal (`ci:<issuer>/provisioning:<name>`), and its details. */
+  protected readonly pipeline = computed(() => pipelineValue(this.by()?.principal ?? ''));
 }

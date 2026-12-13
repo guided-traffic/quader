@@ -1,7 +1,7 @@
 import { PROJECT_ROLES, ProjectRole, VisibilityLevel } from '../api/projects-api';
 import { Schema } from '../api/types';
 import { isMoreOpen } from './ui/visibility-level';
-import { ValueText, valueText } from './value-list';
+import { NamedValue, ValueText, valueText } from './value-list';
 
 /**
  * The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
@@ -17,6 +17,23 @@ export type ManagedBy = Schema<'ManagedBy'>;
 export function provisioningChoiceName(principal: string): string {
   const at = principal.lastIndexOf('/provisioning:');
   return principal.startsWith('ci:') && at > 0 ? principal.slice(at + '/provisioning:'.length) || principal : principal;
+}
+
+/**
+ * The provisioning pipeline a principal names, as a value of a sentence (Q-UI-2063): its choice's name, the whole principal in the card
+ * the name opens with its copy button. The notice and the confirmation of an act that takes access away show it the same way.
+ */
+export function pipelineValue(principal: string): NamedValue {
+  const name = provisioningChoiceName(principal);
+  return {
+    name,
+    detail: {
+      label: $localize`:@@managed.note.principal:Provisioning pipeline`,
+      value: principal,
+      opens: $localize`:@@managed.note.choice:Provisioning pipeline ${name}:name:, details`,
+      copyLabel: $localize`:@@managed.note.copy:Copy the principal`,
+    },
+  };
 }
 
 /** A member's role goes down: from owner to maintainer, developer or reader, and so on (Q-UI-1915). */
@@ -70,14 +87,15 @@ function isObject(v: unknown): v is Record<string, unknown> {
 }
 
 /**
- * The sentence a confirmation of an act that takes access away from a marked object adds (Q-TFP-12, Q-UI-1915): the pipeline is named,
- * and the access comes back with its next run unless its code changes too.
+ * The sentence a confirmation of an act that takes access away from a marked object adds (Q-TFP-12, Q-UI-1915): the pipeline is named
+ * by its choice's name, the whole principal its detail (Q-UI-2063), and the access comes back with its next run unless its code changes
+ * too.
  */
 export function managedConfirmLine(m: ManagedBy): ValueText {
   return valueText(
     (pipeline) =>
       $localize`:@@managed.confirm:This is managed by the pipeline ${pipeline}:pipeline:. Its next run writes back what its code declares, so access taken away here comes back unless its code changes too.`,
-    m.principal,
+    pipelineValue(m.principal),
   );
 }
 
