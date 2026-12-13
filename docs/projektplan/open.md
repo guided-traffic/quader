@@ -127,7 +127,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
      portal as presets; one client image for Maven and Gradle). One question for the owner: how long a snapshot's earlier builds are
      kept (holds back MVN-9's default only). MVN-1 (the leaves: layout, version order and ranges, POM, metadata, plugin prefix,
-     class-file version) **in work** since 2026-12-13.
+     class-file version) and MVN-P1 (Java as a product of the end-of-life data) **in work** since 2026-12-13.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -292,13 +292,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
-- **`e2e (vuln)` fails since e8d1294e6** (Test and Release 49044184574 and 49045599019, 2026-12-13; green on eff44adf2): the scanner pod's
-  analysis of the image `TestVuln_R_VULN_041_…` pushes is never stored, the scan row reads `failed 1 layer_missing the repository does not
-  hold sha256:…`, an uncompressed `application/vnd.oci.image.layer.v1.tar` layer the test pushed; one of the 21 commits of
-  eff44adf2..e8d1294e6 broke the scanner's read of a stored layer: given to a fix builder.
 - **Integration shard d passes its 45-minute limit** (runs 49027831456, 49044184574 and 49045599019, 2026-12-12 and 13; shard c
   ran 43 minutes in the last): UT-5 cuts it under its limit with room, and with it the two docs shots OC-3 left stale
   (`repository-images`, `setup-oci`: a chart reads "no image", the setup's client list gained wkg) that fail screen parts 2 and 4.
+- **An endpoint's exposure fingerprint is the ceiling's also where its listener does not restrict** (seen by VF-1, 2026-12-13): a
+  configured endpoint in mode `all` gets `fingerprint("all")` and `scan` the fingerprint of an empty rule set, where the doc comment of
+  `EndpointFacts` promises `""`; only cache keys and ETag text, no reader sees more or less. Taking it from the ceiling only where the
+  listener restricts changes the ETag of every document on the default endpoint; to be decided with the next change of exposure.
 - **`TestMemoryAdmission`'s case of far more slow downloads than the memory holds failed once** (shard b of run 49044184574, 5.2 s; passed
   in the next run): watched; a second failure is looked into.
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
