@@ -21,6 +21,25 @@ type RevokedToken struct {
 	// TechnicalTokenID is the technical token of a service-account token (R-AUTH-045), empty for every other token; the event
 	// names it, so the history of a technical token holds the end of each of its secrets.
 	TechnicalTokenID string
+	// Type, Hint and Description are the token row's: the event names the token by them (TokenSubjectName), and an Ollama key's
+	// hint, its fingerprint, is a detail of the event (Q-UI-2066).
+	Type        string
+	Hint        string
+	Description string
+}
+
+// TokenTypeOLK is the type of an Ollama key's row (token.TypeOLK, R-AUTH-049). It is declared here, below the token package, because
+// a principal's revocation of all of its tokens names each of them as the token package does (TokenSubjectName).
+const TokenTypeOLK = "olk"
+
+// TokenSubjectName is the name an audit event gives a token (R-UI-283, Q-UI-2066): its hint, the start of its secret; an Ollama key,
+// whose hint is its fingerprint, by the description its owner wrote and the keys' page names it by, the fingerprint a detail of the
+// event.
+func TokenSubjectName(typ, hint, description string) string {
+	if typ == TokenTypeOLK && description != "" {
+		return description
+	}
+	return hint
 }
 
 // RecordTokensRevoked records token.revoked for every token, in order, each with the journal entry of R-HA-054
@@ -60,7 +79,10 @@ func RevokeAllTokensTx(ctx context.Context, tx meta.Tx, rec audit.Recorder, c Ca
 	toks := make([]RevokedToken, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
-		toks[i] = RevokedToken{ID: r.ID, OwnerID: principalID, Reason: reason, Bastion: bastion, TechnicalTokenID: r.TechnicalTokenID}
+		toks[i] = RevokedToken{
+			ID: r.ID, OwnerID: principalID, Reason: reason, Bastion: bastion, TechnicalTokenID: r.TechnicalTokenID,
+			Type: r.Type, Hint: r.Hint, Description: r.Description,
+		}
 	}
 	return ids, RecordTokensRevoked(ctx, tx, rec, c, toks)
 }
@@ -93,7 +115,10 @@ func readTokenOwner(ctx context.Context, qs *q.Queries, id string) (tokenOwner, 
 
 func tokenRevokedEvent(c Caller, t RevokedToken, o tokenOwner) audit.Event {
 	d := map[string]any{"reason": t.Reason, "cascaded": []string{}}
-	subject := audit.Subject{Kind: "token", ID: t.ID}
+	subject := audit.Subject{Kind: "token", ID: t.ID, Name: TokenSubjectName(t.Type, t.Hint, t.Description)}
+	if t.Type == TokenTypeOLK {
+		d["fingerprint"] = t.Hint
+	}
 	if t.Bastion {
 		// A Bastion token's event has the resource type bastion and the token as the resource; the registration is in
 		// the data.

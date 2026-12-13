@@ -98,6 +98,9 @@ func TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt(t *testing.T) {
 	if rec.State != "revoked" || rec.RevocationReason != token.ReasonParentRevoked {
 		t.Fatalf("the key after its token's revocation: %s %s", rec.State, rec.RevocationReason)
 	}
+	// The revocation names the key by its description, its fingerprint a detail, and the token it came from by its hint.
+	subjectOf(t, a.rec.named(audit.EventTokenRevoked), id, "lab", key.Fingerprint())
+	subjectOf(t, a.rec.named(audit.EventTokenRevoked), parent.Record.ID, parent.Record.Hint, "")
 	if _, err := a.tokens.CheckSecretHash(ctx, key.Hash(), token.TypeOLK, token.Request{}); !errors.Is(err, token.ErrRevoked) {
 		t.Fatalf("the revoked key: %v", err)
 	}

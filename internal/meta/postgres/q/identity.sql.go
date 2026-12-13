@@ -3054,7 +3054,7 @@ const identityRevokeAllOfPrincipal = `-- name: IdentityRevokeAllOfPrincipal :man
 UPDATE api_token SET revoked_at = now(), revoked_by = NULLIF($1::text, '')::uuid,
                      revocation_reason = $2::text
  WHERE principal_id = $3::text::uuid AND revoked_at IS NULL
-RETURNING id::text AS id, coalesce(technical_token_id::text, '')::text AS technical_token_id
+RETURNING id::text AS id, coalesce(technical_token_id::text, '')::text AS technical_token_id, type, hint, description
 `
 
 type IdentityRevokeAllOfPrincipalParams struct {
@@ -3066,6 +3066,9 @@ type IdentityRevokeAllOfPrincipalParams struct {
 type IdentityRevokeAllOfPrincipalRow struct {
 	ID               string
 	TechnicalTokenID string
+	Type             string
+	Hint             string
+	Description      string
 }
 
 func (q *Queries) IdentityRevokeAllOfPrincipal(ctx context.Context, arg IdentityRevokeAllOfPrincipalParams) ([]IdentityRevokeAllOfPrincipalRow, error) {
@@ -3077,7 +3080,13 @@ func (q *Queries) IdentityRevokeAllOfPrincipal(ctx context.Context, arg Identity
 	items := []IdentityRevokeAllOfPrincipalRow{}
 	for rows.Next() {
 		var i IdentityRevokeAllOfPrincipalRow
-		if err := rows.Scan(&i.ID, &i.TechnicalTokenID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.TechnicalTokenID,
+			&i.Type,
+			&i.Hint,
+			&i.Description,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3101,7 +3110,8 @@ UPDATE api_token a
   FROM tree
  WHERE a.id = tree.id AND a.revoked_at IS NULL
 RETURNING a.id::text AS id, encode(a.secret_sha256, 'hex') AS secret_hex, a.principal_id::text AS owner_id,
-          a.type, (a.id = $2::text::uuid) AS is_root, coalesce(a.technical_token_id::text, '')::text AS technical_token_id
+          a.type, (a.id = $2::text::uuid) AS is_root, coalesce(a.technical_token_id::text, '')::text AS technical_token_id,
+          a.hint, a.description
 `
 
 type IdentityRevokeCascadeParams struct {
@@ -3118,6 +3128,8 @@ type IdentityRevokeCascadeRow struct {
 	Type             string
 	IsRoot           bool
 	TechnicalTokenID string
+	Hint             string
+	Description      string
 }
 
 // Revokes a token and, in the same statement, every unrevoked token whose
@@ -3145,6 +3157,8 @@ func (q *Queries) IdentityRevokeCascade(ctx context.Context, arg IdentityRevokeC
 			&i.Type,
 			&i.IsRoot,
 			&i.TechnicalTokenID,
+			&i.Hint,
+			&i.Description,
 		); err != nil {
 			return nil, err
 		}

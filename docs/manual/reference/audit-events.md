@@ -51,7 +51,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `token.created` | with the change | `bastion`, `ciClaims`, `ciIssuer`, `ciMappings`, `createdVia`, `derivedFrom`, `description`, `expiresAt`, `fingerprint`, `owner`, `project`, `rotatedFrom`, `scope`, `technicalToken`, `tokenId`, `type` |
 | `token.expiring` | with the change | `description`, `expiresAt`, `hint`, `owner` |
 | `token.rejected` | after the request | `hint`, `owner`, `reason`, `refusal`, `tokenType` |
-| `token.revoked` | with the change | `bastion`, `cascaded`, `owner`, `project`, `reason`, `technicalToken`, `tokenId` |
+| `token.revoked` | with the change | `bastion`, `cascaded`, `fingerprint`, `owner`, `project`, `reason`, `technicalToken`, `tokenId` |
 | `token.rotated` | with the change | `overlapSeconds`, `predecessor`, `predecessorExpiresAt` |
 
 </details>

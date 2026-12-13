@@ -31,7 +31,7 @@ const (
 	// Ollama's signed request of the registry's token service (R-AUTH-050) and nothing else. It has no secret and no prefix, so
 	// Check never yields it; a registry token issued for it names it by the SHA-256 of the key's wire blob, which
 	// [Service.CheckSecretHash] looks up like a token's hash.
-	TypeOLK Type = "olk"
+	TypeOLK Type = principal.TokenTypeOLK
 )
 
 // Key is what an Ollama key's row holds of the server's public key (R-AUTH-049, Q-AUTH-681): the SHA-256 of its wire blob as the

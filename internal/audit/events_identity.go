@@ -83,7 +83,7 @@ func init() {
 		`"predecessor":{"type":"string"},"overlapSeconds":{"type":"integer"},"predecessorExpiresAt":{"type":["string","null"]}}}`)
 	token(EventTokenRevoked, Transactional, JournalRevocation, `{"type":"object","properties":{`+
 		`"reason":{"type":"string"},"cascaded":`+eventSchemaNames+`,"owner":{"type":"string"},"project":{"type":"string"},"technicalToken":{"type":"string"},`+
-		`"bastion":{"type":"string"},"tokenId":{"type":"string"}}}`)
+		`"bastion":{"type":"string"},"tokenId":{"type":"string"},"fingerprint":{"type":"string"}}}`)
 	token(EventTokenExpiring, Transactional, NoJournal, `{"type":"object","properties":{`+
 		`"owner":{"type":"string"},"hint":{"type":"string"},"description":{"type":"string"},"expiresAt":{"type":"string"}}}`)
 	token(EventTokenRejected, Async, NoJournal, `{"type":"object","properties":{`+

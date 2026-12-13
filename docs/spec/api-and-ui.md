@@ -39205,11 +39205,13 @@ and version stand under **Advanced** only where the format can rename (OCI). **A
 ### Q-UI-2066 · An Ollama key is named in the audit log by its description, its fingerprint a detail
 
 Status: **Decided by the development agent** on 2026-12-13 (FU-7) — selected from the options below; it stands until the owner objects.
-Built: `SubjectName` of [service.go](../../internal/auth/token/service.go) for `token.created` and `token.rejected`, the detail
-`fingerprint` of `token.created`, the fingerprint's button beside the resource of an opened event
-([audit-log.html](../../web/src/app/features/audit/audit-log.html)); integration `TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt` of
-`test/integration/identity`, web unit `R-UI-283 an Ollama key is named by its description …` of `audit-log.spec.ts`; the renders
-`admin-audit*` in English and German after the walk that registers a key.
+Built: `TokenSubjectName` of [token_events.go](../../internal/auth/principal/token_events.go) for `token.created`, `token.rejected` and
+`token.revoked` (a revocation of one token's tree and of all of a principal's tokens both read the row's type, hint and description),
+the detail `fingerprint` of `token.created` and `token.revoked`, the fingerprint's button beside the resource of an opened event
+([audit-log.html](../../web/src/app/features/audit/audit-log.html)); unit `TestR_UI_283_ARevokedTokenIsNamedByWhatItsOwnerKnows` of
+`internal/auth/principal`, integration `TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt` of `test/integration/identity`, web unit
+`R-UI-283 an Ollama key is named by its description …` of `audit-log.spec.ts`; the renders `admin-audit*` in English and German after
+the walk that registers and revokes keys.
 
 Context: an audit event names a token by its hint, the start of its secret. An Ollama key has no secret, and its hint is its fingerprint
 (R-AUTH-049), so registering one wrote `token.created` named `SHA256:…`, the row's subject in the log (the lander's gates, 2026-12-13).
@@ -39222,7 +39224,9 @@ Context: an audit event names a token by its hint, the start of its secret. An O
 
 **Choice:** (a). **Rationale:** the log names a thing as the screen that manages it does. A personal token's event keeps its hint, the
 start of a secret and no hash, although the tokens' page names it by its description too; that is a change of every token event, not of
-this one.
+this one. A revocation names a token as its creation does: `token.revoked` named every token by its ID before, a UUID a person reads
+as little as a fingerprint (FU-7's renders, 2026-12-13); the rule lives in the principal package, because a principal's revocation of all
+of its tokens names them there and the token package sits above it.
 
 ### Q-UI-2067 · A model card the remote does not hold shows its relative images as their alternative text
 

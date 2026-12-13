@@ -225,9 +225,9 @@ func (s *Service) load(ctx context.Context, hash [32]byte, typ Type) (cachedToke
 		ref := Owner{ID: owner.ID, Kind: owner.Kind, Name: owner.Name}.Ref()
 		switch {
 		case r.Revoked:
-			return &rejection{err: ErrRevoked, id: r.ID, hint: r.Hint, name: SubjectName(typ, r.Hint, r.Description), owner: ref, due: r.RejectionDue}
+			return &rejection{err: ErrRevoked, id: r.ID, hint: r.Hint, name: principal.TokenSubjectName(string(typ), r.Hint, r.Description), owner: ref, due: r.RejectionDue}
 		case r.Expired:
-			return &rejection{err: ErrExpired, id: r.ID, hint: r.Hint, name: SubjectName(typ, r.Hint, r.Description), owner: ref, due: r.RejectionDue}
+			return &rejection{err: ErrExpired, id: r.ID, hint: r.Hint, name: principal.TokenSubjectName(string(typ), r.Hint, r.Description), owner: ref, due: r.RejectionDue}
 		case owner.Status != principal.StatusActive && r.OwnerDisabledReason == "dormant":
 			return ErrOwnerDormant
 		case owner.Status != principal.StatusActive:

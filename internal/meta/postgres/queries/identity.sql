@@ -712,7 +712,8 @@ UPDATE api_token a
   FROM tree
  WHERE a.id = tree.id AND a.revoked_at IS NULL
 RETURNING a.id::text AS id, encode(a.secret_sha256, 'hex') AS secret_hex, a.principal_id::text AS owner_id,
-          a.type, (a.id = sqlc.arg(id)::text::uuid) AS is_root, coalesce(a.technical_token_id::text, '')::text AS technical_token_id;
+          a.type, (a.id = sqlc.arg(id)::text::uuid) AS is_root, coalesce(a.technical_token_id::text, '')::text AS technical_token_id,
+          a.hint, a.description;
 
 -- name: IdentityLockTokenTree :many
 -- The first statement of a revocation (R-AUTH-029): it locks the token and the
@@ -780,7 +781,7 @@ SELECT t.id::text AS id, t.principal_id::text AS owner_id, p.name AS owner_name,
 UPDATE api_token SET revoked_at = now(), revoked_by = NULLIF(sqlc.arg(revoked_by)::text, '')::uuid,
                      revocation_reason = sqlc.arg(reason)::text
  WHERE principal_id = sqlc.arg(principal_id)::text::uuid AND revoked_at IS NULL
-RETURNING id::text AS id, coalesce(technical_token_id::text, '')::text AS technical_token_id;
+RETURNING id::text AS id, coalesce(technical_token_id::text, '')::text AS technical_token_id, type, hint, description;
 
 -- name: IdentityCountTokensOfPrincipal :one
 SELECT count(*) FROM api_token WHERE principal_id = sqlc.arg(principal_id)::text::uuid;

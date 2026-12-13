@@ -651,7 +651,7 @@ func (s *Service) insertTx(ctx context.Context, tx meta.Tx, sp insertSpec) (Crea
 	if r.TechnicalTokenID != "" {
 		d["technicalToken"] = r.TechnicalTokenID
 	}
-	subject := audit.Subject{Kind: "token", ID: id, Name: SubjectName(r.Type, rec.Hint, r.Description)}
+	subject := audit.Subject{Kind: "token", ID: id, Name: principal.TokenSubjectName(string(r.Type), rec.Hint, r.Description)}
 	if r.Type == TypeOLK {
 		d["fingerprint"] = rec.Hint
 	}
@@ -668,15 +668,6 @@ func (s *Service) insertTx(ctx context.Context, tx meta.Tx, sp insertSpec) (Crea
 		return Created{}, err
 	}
 	return Created{Record: rec, Secret: secret}, nil
-}
-
-// SubjectName is the name an audit event gives a token (R-UI-283, Q-UI-2066): its hint, the start of its secret; an Ollama key, whose
-// hint is its fingerprint, by the description its owner wrote and the keys' page names it by, the fingerprint a detail of the event.
-func SubjectName(typ Type, hint, description string) string {
-	if typ == TypeOLK && description != "" {
-		return description
-	}
-	return hint
 }
 
 // credential is the secret of the new row and what is stored of it: a generated token for every type but an Ollama key, whose row

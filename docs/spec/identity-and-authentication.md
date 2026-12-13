@@ -3718,7 +3718,7 @@ the type `olk` and its row in [service.go](../../internal/auth/token/service.go)
 - **Its life and scope are a personal access token's:** the scope of R-AUTH-024, the PAT policy of R-AUTH-026, an endpoints binding
   (R-EP-011), revocation with every cause of R-AUTH-029 (a disabled principal and SCIM included), last use (R-AUTH-031), expiry notices
   (R-AUTH-032), the audit events `token.created` and `token.revoked` with the type `olk` (R-AUTH-041; an event names the key by its
-  description and `token.created` keeps the fingerprint in its details, [api-and-ui.md Q-UI-2066](api-and-ui.md#q-ui-2066--an-ollama-key-is-named-in-the-audit-log-by-its-description-its-fingerprint-a-detail)), and the limit of a principal's
+  description and `token.created` and `token.revoked` keep the fingerprint in their details, [api-and-ui.md Q-UI-2066](api-and-ui.md#q-ui-2066--an-ollama-key-is-named-in-the-audit-log-by-its-description-its-fingerprint-a-detail)), and the limit of a principal's
   active tokens (counted per type, as a personal token's). A key is not rotated (403): the server's new key is registered as a key of its
   own. A service account holds no Ollama key yet (Deferred).
 - **Listed with the keys.** The token lists of R-AUTH-028 show a key only when `type=olk` is asked for, so a token screen shows tokens;
