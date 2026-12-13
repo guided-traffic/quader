@@ -257,8 +257,17 @@ flowchart TD
   mark when the unit is refused, so a refused unit's claim, audit record or notification never runs at the commit (Q-STOR-763).
 - `Store.Copy` turns a `unitRefusal` (a conflict, a gone source, a hook's 409/422/403/507) into per-item messages and rolls the unit's
   savepoint back; `dryRun` rolls the whole transaction back with `errDryRun`.
-- The target's rows come from `Hooks.OnItemsCopied` of [formathost/copy.go](../../internal/formathost/copy.go) with a writer on the target;
-  a version's closure from `Hooks.VersionClosure`. `FilesSeam.CopyFacts` gives the files layer what it needs of the format.
+- The target's rows come from `Hooks.OnItemsCopied` of [formathost/copy.go](../../internal/formathost/copy.go) with a writer on the target
+  and the target's configuration document (`CopyEvent.TargetConfig`, Q-NPM-101); a version's closure from `Hooks.VersionClosure`, whose
+  items may carry a refusal (`ClosurePath.Refusal`, reported by `refusedClosure`, Q-OCI-336). `FilesSeam.CopyFacts` gives the files layer
+  what it needs of the format.
+- The hook wrappers judge a copy as the target's (Q-STOR-765): each runs its own `OnItemsCopied` after the format's, the vulnerability
+  evaluation per copied item ([evaluate/hooks.go](../../internal/vuln/evaluate/hooks.go)), the malware row per blob linked anew
+  ([malware/job/hooks.go](../../internal/malware/job/hooks.go)), the image scan's wake-up ([imagescan/hooks.go](../../internal/vuln/imagescan/hooks.go))
+  and the grade's ([wire_vuln_grades.go](../../internal/app/wire_vuln_grades.go)). A wrapper that only forwards would let a copy pass the
+  target unjudged.
+- `copySignatures` of items/copy.go copies a unit's signature attachments onto its target items (`CopySignatureAttachments`), forgets the
+  installation trust rows they may change (`CopyForgetTrust`) and wakes `signature-trust` through `CopySpec.WakeTrust` (Q-STOR-764).
 - Properties: `CopyItemProperties` copies user keys with `copyProperties` and the format's own namespace in a version copy (Q-STOR-754).
 - The job re-plans on every attempt and holds the credential per batch with `Standings.Hold` (Q-STOR-755); copies found unchanged and
   sources already moved make a retry idempotent.
@@ -341,6 +350,7 @@ the request's index (`Decider.Begin(ctx, sub, key)`, R-ARCH-011 step 2, Q-ARCH-4
 | unit | [files/sidecars_test.go](../../internal/files/sidecars_test.go), [sidecar](../../internal/sidecar/sidecar_test.go), kit check 26 ([kit_sidecars_test.go](../../internal/formats/formattest/kit_sidecars_test.go)) | the checksum files: the path rule, the hex answer, the parse, both decisions, pending and recorded declarations; in memory, milliseconds |
 | unit | [files/copy_test.go](../../internal/files/copy_test.go), [items/copy_unit_test.go](../../internal/items/copy_unit_test.go), kit check 31 ([kit_copy_test.go](../../internal/formats/formattest/kit_copy_test.go)) | the copy's mode by the target's format, a refused item refusing its unit, the target paths of a folder's files, a rename only with a closure; the kit copies the test format's version into a second repository; milliseconds |
 | integration | [copy_test.go](../../test/integration/files/copy_test.go) (`TestR_STOR_019_CopyAndMove`) | a repeated copy unchanged without nesting and without an object-store request, dry runs without `deploy` and without `delete`, the quota, generic into a format (`not_a_package`), a move with `artifact.moved`, a move the source's format refuses, the job `items-copy`; under a second of subtests, files of a few bytes |
+| integration | [oci_copy_test.go](../../test/integration/files/oci_copy_test.go) (`TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures`) | a signed index promoted through the version route: the pull through the target, its referrers and tags, its rows, the signature attachments and the trust job's wake-up, no object-store request, a dry run without `deploy`; about 1 s, eleven items of a few hundred bytes |
 | integration | [test/integration/files](../../test/integration/files/) | E1.4 (201 then 200, a range of 100 bytes, digest mismatch, `evil.svg`), the checksum files (`TestR_STOR_010_ChecksumFiles`: the four reads, an upload after and before the file, another uploader, the bound of 10,000 and the sweep; about 4 s, bytes), R-GENERIC-002 to -007, hidden existence byte for byte, the overwrite permission, listings filtered by grants, folder and job deletes, statistics and activity, the 500 MiB upload through the spool (heap and spool file measured), a download cut at the shutdown deadline and resumed on another replica, uploads during a rollout restart, concurrent writers and the folder protocol, the item store's commit order and rollback and the delete hooks ([items.md](items.md)), the repository API (contract suite of E1.6, validation, ETag views, merge patch, delete job, idempotency across replicas) |
 
 Run the area with the shared stack:

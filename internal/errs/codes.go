@@ -873,6 +873,9 @@ const (
 	CodeOCISizeInvalid = "oci_size_invalid"
 	// CodeOCIReferenced: DENIED (409), a removal the storage hook of the format refuses because a manifest still names the item (R-OCI-018).
 	CodeOCIReferenced = "oci_referenced"
+	// CodeOCINotCached: a copy of an image from a remote repository whose cache does not hold an item the image needs (a platform's
+	// manifest or a layer no client pulled), reported per item of the version (R-OCI-059).
+	CodeOCINotCached = "oci_not_cached"
 	// CodeOCIUnsupported: UNSUPPORTED.
 	CodeOCIUnsupported = "oci_unsupported"
 	// CodeOCIInsufficientScope: UNAUTHORIZED with error="insufficient_scope" in the challenge, the refusal of the enforcement
@@ -1527,6 +1530,7 @@ var registry = []CodeInfo{
 	{CodeOCINameUnknown, NotFound, "OCI repository or image name unknown", "The repository does not exist, is not an OCI repository, or the caller may not see it; the answer is the same for all three."},
 	{CodeOCIManifestUnknown, NotFound, "OCI manifest unknown", "No manifest or tag of this name and reference is stored in the repository."},
 	{CodeOCIBlobUnknown, NotFound, "OCI blob unknown", "No blob with this digest is stored under this image name of the repository."},
+	{CodeOCINotCached, Conflict, "OCI image not cached", "The remote repository the image is copied from has not cached every item the image needs: a platform's manifest, a layer or a signature no client pulled through it. Pull the image through the remote first, or copy it from a repository that holds it whole."},
 	{CodeSessionExhausted, Conflict, "Upload session exhausted", "The upload session sealed as many segments under its data key as one key may; it is aborted. Start the upload again."},
 	{CodeOCIManifestInvalid, Invalid, "OCI manifest invalid", "The manifest is not one Quader accepts: it is not valid JSON of a supported media type, it is larger than 4 MiB, it uses a digest algorithm other than sha256, or its references break the rules of the repository."},
 	{CodeOCIManifestBlobUnknown, Invalid, "OCI manifest references an unknown blob", "The manifest names a config, a layer or a manifest that the repository does not hold under this image name."},

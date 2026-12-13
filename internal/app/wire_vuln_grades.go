@@ -165,9 +165,13 @@ func (h *gradeHooks) VersionClosure(ctx context.Context, repo items.RepoRef, v i
 	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
 }
 
-// OnItemsCopied implements [items.CopyHooks] by handing the call to the wrapped hooks.
+// OnItemsCopied implements [items.CopyHooks]: a copy gives the target a version as a commit does, so it wakes vuln-grade too.
 func (h *gradeHooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
-	return items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e)
+	if err := items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e); err != nil {
+		return err
+	}
+	h.w.poke(tx)
+	return nil
 }
 
 // LockRemoval implements [items.RemovalLocker] by handing the call to the wrapped hooks when they implement it.

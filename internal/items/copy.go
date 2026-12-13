@@ -111,8 +111,13 @@ type CopyVersionKey struct {
 	TargetPackage, TargetVersion string
 }
 
-// ClosurePath is one item of a version's closure: the source path and its target path.
-type ClosurePath struct{ Source, Target string }
+// ClosurePath is one item of a version's closure: the source path and its target path. A source path may stand more than once with
+// other targets. Refusal is the format's refusal of an item the source cannot give (formats.ClosureItem.Refusal): the unit is reported
+// refused, per item, and not copied.
+type ClosurePath struct {
+	Source, Target string
+	Refusal        error
+}
 
 // CopyHooks is an optional interface of [Hooks]: the format side of a copy. VersionClosure names the closure of a version when the
 // repository's format names one (formats.VersionCopier), ok false otherwise; OnItemsCopied runs the target's copier
@@ -152,7 +157,7 @@ type CopiedEvent struct {
 	Binding any
 }
 
-// CopiedItem is one file of a copied unit.
+// CopiedItem is one file of a copied unit. Replaced is the SHA-256 the target held at the path before an overwrite replaced it.
 type CopiedItem struct {
 	Source    Ref
 	Target    Ref
@@ -160,6 +165,7 @@ type CopiedItem struct {
 	SHA256    []byte
 	Size      int64
 	Unchanged bool
+	Replaced  []byte
 }
 
 // VersionRow is a live version with its package, as a copy reads it.
@@ -269,12 +275,16 @@ func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []q.ListCo
 			continue
 		}
 		seen[r.VersionID] = true
-		u, err := s.versionUnit(ctx, spec.Repo, CopyVersion{
+		u, refused, err := s.versionUnit(ctx, spec.Repo, CopyVersion{
 			ID: r.VersionID, Package: r.Package, Version: r.Version,
 			TargetPackage: r.Package, TargetVersion: r.Version,
 		})
 		if err != nil {
 			return CopyPlan{}, err
+		}
+		if len(refused) > 0 {
+			p.Messages = append(p.Messages, refused...)
+			continue
 		}
 		p.Units = append(p.Units, u)
 		p.Items += len(u.Files)
@@ -283,7 +293,8 @@ func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []q.ListCo
 }
 
 // PlanVersion reads the unit of one version (R-STOR-119): v names the source's package and version and the target's; a version the
-// repository does not hold is a 404.
+// repository does not hold is a 404. A version the source keeps no row of (an OCI remote's tag) is found by its format's closure; a
+// unit the format refuses an item of comes back as the plan's messages, without the unit.
 func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (CopyPlan, error) {
 	var found []q.FindCopyVersionRow
 	if err := s.read(ctx, func(qs *q.Queries) error {
@@ -293,33 +304,48 @@ func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (C
 	}); err != nil {
 		return CopyPlan{}, err
 	}
-	if len(found) == 0 {
-		return CopyPlan{}, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no version "+v.Version+" of "+v.Package+".")
+	if len(found) > 0 {
+		v.ID = found[0].ID
 	}
-	v.ID = found[0].ID
-	u, err := s.versionUnit(ctx, repo, v)
+	u, refused, err := s.versionUnit(ctx, repo, v)
 	if err != nil {
 		return CopyPlan{}, err
+	}
+	if len(refused) > 0 {
+		return CopyPlan{Messages: refused}, nil
 	}
 	return CopyPlan{Units: []CopyUnit{u}, Items: len(u.Files)}, nil
 }
 
 // versionUnit reads a version's closure: the one its format names (formats.VersionCopier), else the files of its row at their own
-// paths. A format without a closure renames nothing (422 rename_not_supported).
-func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (CopyUnit, error) {
-	u := CopyUnit{Key: "v" + strconv.FormatInt(v.ID, 10), Version: &v}
+// paths. A format without a closure renames nothing (422 rename_not_supported) and copies no version without a row (404). refused are
+// the messages of a unit whose closure the format refused an item of: the refused items with their codes, every other item as not
+// copied.
+func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (CopyUnit, []CopyMessage, error) {
+	key := "v" + strconv.FormatInt(v.ID, 10)
+	if v.ID == 0 {
+		key = "v:" + v.Package + "@" + v.Version
+	}
+	u := CopyUnit{Key: key, Version: &v}
 	var closure []ClosurePath
 	named := false
 	if h, ok := s.hooks.(CopyHooks); ok {
 		var err error
 		closure, named, err = h.VersionClosure(ctx, repo, CopyVersionKey{Package: v.Package, Version: v.Version, TargetPackage: v.TargetPackage, TargetVersion: v.TargetVersion})
 		if err != nil {
-			return CopyUnit{}, err
+			return CopyUnit{}, nil, err
 		}
 	}
-	if !named && (v.TargetPackage != v.Package || v.TargetVersion != v.Version) {
-		return CopyUnit{}, errs.E(errs.Unprocessable, errs.CodeRenameNotSupported,
+	switch {
+	case !named && v.ID == 0:
+		return CopyUnit{}, nil, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no version "+v.Version+" of "+v.Package+".")
+	case !named && (v.TargetPackage != v.Package || v.TargetVersion != v.Version):
+		return CopyUnit{}, nil, errs.E(errs.Unprocessable, errs.CodeRenameNotSupported,
 			"A version of this format is copied under its own name and version; the format cannot rename it.")
+	case named:
+		if refused := refusedClosure(closure); len(refused) > 0 {
+			return CopyUnit{}, refused, nil
+		}
 	}
 	err := s.read(ctx, func(qs *q.Queries) error {
 		if !named {
@@ -329,24 +355,76 @@ func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (C
 			}
 			return err
 		}
-		paths := make([]string, len(closure))
-		target := make(map[string]string, len(closure))
-		for i, c := range closure {
-			paths[i], target[c.Source] = c.Source, c.Target
-		}
-		rows, err := qs.ItemsAtPaths(ctx, q.ItemsAtPathsParams{RepoID: repo.ID, Paths: paths})
-		if err != nil {
-			return err
-		}
-		if len(rows) != len(closure) {
-			return errs.E(errs.Conflict, errs.CodeConflict, "The version "+v.Version+" of "+v.Package+" is not whole in the source: an item its format names is missing.")
-		}
-		for _, r := range rows {
-			u.Files = append(u.Files, CopyFile{ID: r.ID, Source: r.Path, Target: target[r.Path], SHA256: r.BlobSha256, Size: r.Size, Version: r.VersionID, Generated: r.Generated})
-		}
-		return nil
+		files, err := closureFiles(ctx, qs, repo, v, closure)
+		u.Files = files
+		return err
 	})
-	return u, err
+	return u, nil, err
+}
+
+// closureFiles reads the source items a format's closure names, in the closure's order; a source path may stand more than once. An item
+// the closure names that the source does not hold (removed since the format read it) is a 409.
+func closureFiles(ctx context.Context, qs *q.Queries, repo RepoRef, v CopyVersion, closure []ClosurePath) ([]CopyFile, error) {
+	paths := make([]string, 0, len(closure))
+	seen := make(map[string]bool, len(closure))
+	for _, c := range closure {
+		if !seen[c.Source] {
+			seen[c.Source] = true
+			paths = append(paths, c.Source)
+		}
+	}
+	rows, err := qs.ItemsAtPaths(ctx, q.ItemsAtPathsParams{RepoID: repo.ID, Paths: paths})
+	if err != nil {
+		return nil, err
+	}
+	at := make(map[string]q.ItemsAtPathsRow, len(rows))
+	for _, r := range rows {
+		at[r.Path] = r
+	}
+	files := make([]CopyFile, 0, len(closure))
+	for _, c := range closure {
+		r, ok := at[c.Source]
+		if !ok {
+			return nil, errs.E(errs.Conflict, errs.CodeConflict, "The version "+v.Version+" of "+v.Package+" is not whole in the source: "+c.Source+", which its format names, is missing.")
+		}
+		files = append(files, CopyFile{ID: r.ID, Source: r.Path, Target: c.Target, SHA256: r.BlobSha256, Size: r.Size, Version: r.VersionID, Generated: r.Generated})
+	}
+	return files, nil
+}
+
+// refusedClosure reports a closure the format refused items of: each refused item with its code and text, every other item as not
+// copied with the first refusal's code; nil when the format refused none.
+func refusedClosure(closure []ClosurePath) []CopyMessage {
+	var msgs []CopyMessage
+	first := ""
+	code := ""
+	for _, c := range closure {
+		if c.Refusal == nil {
+			continue
+		}
+		cd, text := errs.CodeConflict, c.Refusal.Error()
+		if e, ok := errs.As(c.Refusal); ok {
+			cd, text = e.Code, e.Detail
+		}
+		if first == "" {
+			first, code = c.Source, cd
+		}
+		msgs = append(msgs, CopyMessage{Level: "error", Path: c.Source, Code: cd, Text: text})
+	}
+	if len(msgs) == 0 {
+		return nil
+	}
+	named := map[string]bool{}
+	for _, m := range msgs {
+		named[m.Path] = true
+	}
+	for _, c := range closure {
+		if !named[c.Source] {
+			named[c.Source] = true
+			msgs = append(msgs, CopyMessage{Level: "error", Path: c.Source, Code: code, Text: "Not copied: " + first + " of the same version was refused."})
+		}
+	}
+	return msgs
 }
 
 // CopySpec is one transaction of a copy or a move: the units the generic layer decided.
@@ -375,6 +453,9 @@ type CopySpec struct {
 	// Binding binds the target's writer to the caller (files.CopyBinding, Q-STOR-762): the item store hands it to
 	// CopyHooks.OnItemsCopied untouched, so that the format decides ownership and its auto claim as a publish does.
 	Binding any
+	// WakeTrust wakes the job signature-trust in the copy's transaction once the copy forgot a trust row of the installation that its
+	// attachments in the target may change (Q-STOR-764); nil wakes nothing.
+	WakeTrust func(ctx context.Context, tx meta.Tx) error
 }
 
 // CopyResult counts what a copy did: the files linked in the target, the folders it created, the files the target held with the same
@@ -572,6 +653,9 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 	if err := s.copied(ctx, tx, qs, ev); err != nil {
 		return CopyResult{}, err
 	}
+	if err := copySignatures(ctx, tx, qs, spec, u, ev.Items); err != nil {
+		return CopyResult{}, err
+	}
 	if sh := u.Shadow; len(sh.Shadowed) > 0 && !noted[sh.Package] {
 		if err := s.recordShadowed(ctx, tx, spec, sh); err != nil {
 			return CopyResult{}, err
@@ -583,6 +667,36 @@ func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec Co
 		}
 	}
 	return out, nil
+}
+
+// copySignatures attaches the signatures of a unit's sources to the target items linked to the same blobs (Q-STOR-764): the target reads
+// the signatures and the verdicts of their checks that the content has, as its signature gate reads those of a publish. The trust rows of
+// the installation that the target's project may judge otherwise go first, and the trust step is woken to compute them again.
+func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, copied []CopiedItem) error {
+	if len(copied) == 0 {
+		return nil
+	}
+	p := q.CopySignatureAttachmentsParams{SourceRepoID: spec.From.ID, TargetRepoID: spec.To.ID}
+	if v := u.Version; v != nil {
+		p.SourceName, p.TargetName = v.Package, v.TargetPackage
+	}
+	for _, it := range copied {
+		p.SourceItems = append(p.SourceItems, it.Source.ID)
+		p.SourcePaths = append(p.SourcePaths, it.Source.Path)
+		p.TargetItems = append(p.TargetItems, it.Target.ID)
+		p.TargetPaths = append(p.TargetPaths, it.Target.Path)
+	}
+	forgot, err := qs.CopyForgetTrust(ctx, q.CopyForgetTrustParams{SourceRepoID: spec.From.ID, SourceItems: p.SourceItems, TargetRepoID: spec.To.ID})
+	if err != nil {
+		return err
+	}
+	if _, err := qs.CopySignatureAttachments(ctx, p); err != nil {
+		return err
+	}
+	if forgot > 0 && spec.WakeTrust != nil {
+		return spec.WakeTrust(ctx, tx)
+	}
+	return nil
 }
 
 // copySource is a source file as the copy's transaction holds it.
@@ -690,7 +804,7 @@ func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f Co
 		if _, err := qs.ReplaceWithCopy(ctx, q.ReplaceWithCopyParams{ID: rows[0].ID, SourceID: src.ID, Actor: actor}); err != nil {
 			return CopiedItem{}, 0, err
 		}
-		it.Target.ID = rows[0].ID
+		it.Target.ID, it.Replaced = rows[0].ID, rows[0].BlobSha256
 		if err := qs.DeleteCopiedProperties(ctx, q.DeleteCopiedPropertiesParams{ItemID: it.Target.ID, Reserved: spec.Reserved, Keep: spec.Keep}); err != nil {
 			return CopiedItem{}, 0, err
 		}
@@ -740,7 +854,7 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 	if !ok {
 		return nil
 	}
-	if ev.Version != nil {
+	if ev.Version != nil && ev.Version.ID != 0 {
 		rows, err := qs.CopyVersionByID(ctx, ev.Version.ID)
 		if err != nil {
 			return err
@@ -770,8 +884,13 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 func (s *Store) moveSources(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[int64]copySource) error {
 	rows := make([]subtreeRow, 0, len(u.Files))
 	parents := map[string]bool{}
+	removed := make(map[int64]bool, len(u.Files))
 	for _, f := range u.Files {
 		src := sources[f.ID]
+		if removed[src.ID] {
+			continue // a source a closure names twice is removed once
+		}
+		removed[src.ID] = true
 		rows = append(rows, subtreeRow{ID: src.ID, Path: src.Path, Kind: KindFile, Digest: src.BlobSha256, Size: src.Size})
 		parents[ParentOf(src.Path)] = true
 	}

@@ -121,6 +121,30 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	return nil
 }
 
+// CopyManifests records the rows and references of the manifests a copy linked under the target's repository and name (R-OCI-059).
+func (s *Store) CopyManifests(ctx context.Context, tx meta.Tx, in rows.ManifestCopy) error {
+	if len(in.Digests) == 0 {
+		return nil
+	}
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	digests := make([][]byte, len(in.Digests))
+	for i := range in.Digests {
+		digests[i] = in.Digests[i][:]
+	}
+	if _, err := qs.OCICopyManifests(ctx, q.OCICopyManifestsParams{
+		ToRepoID: in.ToRepoID, ToName: in.ToName, FromRepoID: in.FromRepoID, FromName: in.FromName, Digests: digests,
+	}); err != nil {
+		return err
+	}
+	_, err = qs.OCICopyReferences(ctx, q.OCICopyReferencesParams{
+		ToRepoID: in.ToRepoID, ToName: in.ToName, FromRepoID: in.FromRepoID, FromName: in.FromName, Digests: digests,
+	})
+	return err
+}
+
 // TagSizes reads what the size of the image of each tag with the given version id is made of, in one statement; a version that is
 // not a stored tag of a recorded manifest is absent.
 func (s *Store) TagSizes(ctx context.Context, versionIDs []int64) (map[int64]rows.TagSize, error) {

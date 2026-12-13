@@ -89,6 +89,7 @@ formats.Client: field Versions []string
 formats.ClientDigest: field Against string
 formats.ClientDigest: field Checks bool
 formats.ClientDigest: field Evidence string
+formats.ClosureItem: field Refusal error
 formats.ClosureItem: field Source string
 formats.ClosureItem: field Target string
 formats.CommandLineLogins: method Legacy(context.Context, *Request, string) (string, error)
@@ -128,6 +129,7 @@ formats.Companion: field MediaType string
 formats.Companion: field Path Path
 formats.Companion: field Payload any
 formats.Companion: field Spooled Spooled
+formats.CopiedItem: field Replaced []byte
 formats.CopiedItem: field SHA256 []byte
 formats.CopiedItem: field Size int64
 formats.CopiedItem: field Source ItemRef
@@ -143,6 +145,7 @@ formats.CopyEvent: field Source RepoRef
 formats.CopyEvent: field SourcePackage PackageRow
 formats.CopyEvent: field SourceVersion VersionRow
 formats.CopyEvent: field Target RepoRef
+formats.CopyEvent: field TargetConfig []byte
 formats.CopyEvent: field TargetPackage string
 formats.CopyEvent: field TargetVersion string
 formats.CopyEvent: field Version string

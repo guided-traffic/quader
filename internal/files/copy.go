@@ -288,7 +288,7 @@ func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op cop
 		From: items.RepoOf(op.source), To: items.RepoOf(op.target), Units: allowed, Move: op.req.Move, DryRun: op.req.DryRun,
 		StopOnError: op.req.StopOnError, Overwrite: op.req.Overwrite, MayOverwrite: mayOverwrite, CopyProperties: op.req.CopyProperties,
 		Reserved: s.Reserved().Prefixes(), Keep: s.keptNamespaces(op), Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
-		Binding: binding,
+		Binding: binding, WakeTrust: s.wakeTrust,
 		Extra: func(ctx context.Context, tx meta.Tx) error {
 			if hold != nil {
 				if err := hold(ctx, tx); err != nil {

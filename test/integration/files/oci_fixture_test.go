@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/dispatch"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci"
@@ -67,6 +68,14 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 	return formats.ShadowOutcome{Proceed: true}, nil
 }
 
+// ociSeam is the formats' seam whose shadowing check of a copy proceeds, as proceedResolver lets a first push pass: no virtual
+// repository exists here.
+type ociSeam struct{ *formathost.FilesSeam }
+
+func (ociSeam) CopyShadowCheck(context.Context, repository.Repository, *authz.Index, authz.Subject, string) (files.ShadowResult, error) {
+	return files.ShadowResult{Proceed: true}, nil
+}
+
 type ociFixture struct {
 	e     *env
 	r     *replica
@@ -92,7 +101,7 @@ func newOCIFixture(t *testing.T) *ociFixture {
 		}
 		return nil
 	}}
-	seam := formathost.NewFilesSeam(func() (formats.Host, error) { return f.host, nil }, deps)
+	seam := ociSeam{formathost.NewFilesSeam(func() (formats.Host, error) { return f.host, nil }, deps)}
 	f.r = e.newReplica("a", replicaOpts{
 		hooks: formathost.NewHooks(deps), formats: seam,
 		routes: func(r *replica, router *httpserver.Router) {

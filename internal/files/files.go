@@ -126,7 +126,10 @@ type Options struct {
 	// SidecarTTL is storage.sidecars.pending_ttl: how long a checksum file uploaded before its file waits for it (R-STOR-010); 0 is
 	// the default of an hour.
 	SidecarTTL time.Duration
-	Log        *slog.Logger
+	// WakeTrust wakes the job signature-trust in a copy's transaction that attached a checked signature in a repository that held none
+	// of it (storage.md Q-STOR-764); nil wakes nothing, and the trust rows a copy forgot wait for the next run of the job.
+	WakeTrust func(ctx context.Context, tx meta.Tx) error
+	Log       *slog.Logger
 }
 
 // WriteGate is the question the read-only maintenance mode puts to every write: nil while writes are allowed, the 503 otherwise.
@@ -149,6 +152,7 @@ type Service struct {
 	catalog    *catalog.Registry
 	router     Router
 	sidecarTTL time.Duration
+	wakeTrust  func(ctx context.Context, tx meta.Tx) error
 	log        *slog.Logger
 }
 
@@ -176,7 +180,8 @@ func New(o Options) (*Service, error) {
 	}
 	return &Service{
 		items: o.Items, repos: o.Repos, formats: o.Formats, enforce: o.Enforce, writes: o.Writes, malware: o.Malware, sigs: o.Signatures,
-		refusals: o.Refusals, quota: o.Quota, catalog: catalog.Or(o.Catalog), router: o.Router, sidecarTTL: o.SidecarTTL, log: o.Log,
+		refusals: o.Refusals, quota: o.Quota, catalog: catalog.Or(o.Catalog), router: o.Router, sidecarTTL: o.SidecarTTL,
+		wakeTrust: o.WakeTrust, log: o.Log,
 	}, nil
 }
 

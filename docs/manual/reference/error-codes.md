@@ -245,7 +245,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>110 codes</summary>
+<summary>111 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -318,6 +318,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `nuget_version_deleted` | **NuGet version deleted.** The version was removed from the repository and its number is never accepted again, whatever the bytes. Push the package under a new version. |
 | `nuget_version_exists` | **NuGet version exists.** The version is stored in the repository with other bytes. A version is immutable: push the changed package under a new version. |
 | `nuget_version_reserved` | **NuGet version reserved.** A restore of a backup reserved the number of this version for the package that was published after the backup's snapshot. Only that package, byte for byte, is accepted; any other build needs a new version. |
+| `oci_not_cached` | **OCI image not cached.** The remote repository the image is copied from has not cached every item the image needs: a platform's manifest, a layer or a signature no client pulled through it. Pull the image through the remote first, or copy it from a repository that holds it whole. |
 | `offline` | **Repository offline.** The remote repository is offline (its own mode or the global switch): the upstream catalogue sends no request to its upstream. A document the repository has stored is still shown. |
 | `ollama_referenced` | **Ollama blob or model referenced.** The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first. |
 | `path_conflict` | **Path conflict.** A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists. |

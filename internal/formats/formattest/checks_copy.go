@@ -52,7 +52,7 @@ func (r *run) copyCheck() {
 		r.failf("%s: the seed fails: %v", CheckCopy, err)
 		return
 	}
-	sp, sv, ok := src.versionRows(pkg, version)
+	sp, sv, ok := src.VersionRows(pkg, version)
 	if !ok {
 		r.failf("%s: the seed stored no live version %s of %s", CheckCopy, version, pkg)
 		return
@@ -99,7 +99,7 @@ func (r *run) closure(caps formats.Capabilities, src *Host, pkg, version string)
 	if vc := caps.VersionCopier; vc != nil {
 		return vc.VersionClosure(context.Background(), src, src.ref, formats.CopyVersion{Package: pkg, Version: version, TargetPackage: pkg, TargetVersion: version})
 	}
-	_, sv, _ := src.versionRows(pkg, version)
+	_, sv, _ := src.VersionRows(pkg, version)
 	src.mu.Lock()
 	defer src.mu.Unlock()
 	var out []formats.ClosureItem
@@ -178,7 +178,7 @@ func namespaced(props map[string]string, prefix string) map[string]string {
 
 // judgeCopy holds the target's rows to the source's.
 func (r *run) judgeCopy(dst *Host, pkg, version string, sp formats.PackageRow, sv formats.VersionRow, pairs []copyPair) {
-	dp, dv, ok := dst.versionRows(pkg, version)
+	dp, dv, ok := dst.VersionRows(pkg, version)
 	if !ok {
 		r.failf("%s: after OnItemsCopied the target holds no live version %s of %s", CheckCopy, version, pkg)
 		return
@@ -207,8 +207,8 @@ func (r *run) judgeCopy(dst *Host, pkg, version string, sp formats.PackageRow, s
 	}
 }
 
-// versionRows reads the live version of a package with its package row.
-func (h *Host) versionRows(pkg, version string) (formats.PackageRow, formats.VersionRow, bool) {
+// VersionRows reads the live version of a package with its package row, for check 31 and a format's own test of its copier.
+func (h *Host) VersionRows(pkg, version string) (formats.PackageRow, formats.VersionRow, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	p, ok := h.pkgs[pkg]

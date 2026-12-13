@@ -243,6 +243,12 @@ Into a format with claims (npm), two more steps decide each version as its publi
 
 A refused unit drops what its hooks registered for the commit (a claim, an audit record, a notification) with its savepoint (Q-STOR-763).
 
+The target judges what it receives, for every format, as it judges a publish (Q-STOR-765): its vulnerability policy evaluates each copied
+item and blocks it there whatever the source decided (Q-VULN-369), the malware scan gets the row of each blob linked anew and the target's
+gate decides its downloads (Q-MAL-158), and a copied OCI manifest is scanned as the target's image. A unit's signature attachments follow
+its items, and a checked signature that reaches the target's project for the first time is trusted only once the trust step has computed it
+for that project (Q-STOR-764).
+
 ```mermaid
 flowchart LR
   Q["request"] --> C["read on the source,<br/>deploy on the target"] --> I["per item: read or delete,<br/>deploy, patterns, overwrite, quota"]

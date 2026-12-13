@@ -67,9 +67,27 @@ func (h *hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
 }
 
-// OnItemsCopied implements [items.CopyHooks] by handing the call to the wrapped hooks.
+// OnItemsCopied implements [items.CopyHooks]: after the format's OnItemsCopied gave the copied items their versions in the target, each
+// copied item is evaluated as a commit of it there is, with the target's policy and in the copy's transaction (Q-VULN-369): a copy is a
+// publish into the target, so a version a blocking policy of the target holds is held after the copy whatever the source decided. The
+// evaluation of an item that leads no version returns after its one read, as for a commit.
 func (h *hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
-	return items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e)
+	if err := items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e); err != nil {
+		return err
+	}
+	seen := make(map[int64]bool, len(e.Items))
+	for _, it := range e.Items {
+		if it.Target.ID == 0 || seen[it.Target.ID] {
+			continue
+		}
+		seen[it.Target.ID] = true
+		if err := h.ev.OnVersionCommitted(ctx, tx, vuln.CommittedVersion{
+			RepoID: e.Target.ID, Repo: e.Target.Name, Format: e.Target.Format, ItemID: it.Target.ID, Trigger: vuln.TriggerPublish,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // LockRemoval implements [items.RemovalLocker] by handing the call to the wrapped hooks when they implement it.

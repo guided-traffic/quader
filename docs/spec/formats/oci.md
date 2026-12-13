@@ -1724,7 +1724,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-DOCKER-029 Retention of overwritten tags | The manifest an overwritten tag pointed at is kept for the untagged retention; no count of kept revisions; the tag's earlier images shown on its version page | R-OCI-018, R-OCI-058, [storage.md](../storage.md) Q-STOR-643, Q-OCI-318 |
 | PKG-DOCKER-030 Shared download statistics | F4 | Deferred |
 | PKG-DOCKER-031 Deleting images and tags | Built | R-OCI-018, R-OCI-019 |
-| PKG-DOCKER-032 Promotion | Specified as the copy of a version (not built) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
+| PKG-DOCKER-032 Promotion | Built as the copy of a version, renaming included | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
 | PKG-DOCKER-033 Proxying registries | Built | R-OCI-021 to R-OCI-024 |
 | PKG-DOCKER-034 Docker Hub rate limits | Built | R-OCI-022, R-OCI-025 |
 | PKG-DOCKER-035 `library/` | Built | R-OCI-025 |
@@ -1764,7 +1764,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-OCI-009 Referrers API | Built | R-OCI-016, R-OCI-024 |
 | PKG-OCI-010 Referrer storage | Built (rows, no index item) | R-OCI-007, R-OCI-016 |
 | PKG-OCI-011 Referrers tag schema | Built by not needing it; remotes pass the upstream's 404 | R-OCI-016, R-OCI-024 |
-| PKG-OCI-012 Moving referrers with their subject | A copied image takes its referrers (not built) | R-OCI-059, Q-OCI-323 |
+| PKG-OCI-012 Moving referrers with their subject | Built: a copied image takes its referrers and attachment tags | R-OCI-059, Q-OCI-323 |
 | PKG-OCI-013 Podman | Built | R-OCI-030, R-OCI-035 |
 | PKG-OCI-014 Docker Buildx | Built for multi-platform push and registry build caches of both forms, with the cache's kind and Buildx's commands | R-OCI-014, R-OCI-035, R-OCI-053 |
 | PKG-OCI-015 BuildKit and registry caches | Built: both forms stored and pulled, kind `build-cache`, not scanned, never the latest; Buildx's commands | R-OCI-053, Q-OCI-311 |
@@ -2293,7 +2293,7 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 | Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Not required to be stored, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
 | Endpoints with exposure rules | — | Served: tags by globs and a range over the tag order, digests by what an exposed tag reaches (Q-OCI-319) | R-OCI-057 |
 | A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; the tag's version page lists it with its digest in the details, the guide names `oras tag` and `docker buildx imagetools create` | R-OCI-058 |
-| Promotion | — | Client-side only, through a mount (R-OCI-012); the guide's part "Promote an image" names the two copies (OC-3) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
+| Promotion | — | The copy of a version with its closure, renaming included; the guide's part "Promote an image" names it and the client-side copies through a mount | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
 | Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042) with its images and its verified provenance; login, push and `install --verify` through a virtual repository in the set `oci` | R-OCI-060 |
 | Tag resolution by push time; labels as properties | — | Member order (Q-OCI-18); labels on the version page (R-OCI-040) | not offered: Q-OCI-316, Q-OCI-317 |
 
@@ -2576,24 +2576,44 @@ Acceptance criteria:
 ### R-OCI-059 · An image copied to another repository takes its whole closure along
 Priority: **P1** · Covers: PKG-DOCKER-032, PKG-OCI-012
 
-Status: **Not built** (package OC-8, which is M8-4 of [m8-plan.md](../../projektplan/plans/m8-plan.md)), on the copy of a version of [storage.md](../storage.md) R-STOR-119,
-which the owner placed in M8 (2026-12-12). Until then the guide's part "Promote an image" ([guide/promote.md](../../../internal/formats/oci/guide/promote.md), OC-3) names
-the copies a client makes through a mount (R-OCI-012): `oras cp -r <source> <target>` (with referrers) and
-`docker buildx imagetools create --tag <target> <source>`.
+Status: **Built** (package OC-8, which is M8-4 of [m8-plan.md](../../projektplan/plans/m8-plan.md)), on the copy of a version of
+[storage.md](../storage.md) R-STOR-119: `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/oci/copy.go), the rows
+copied by `OCICopyManifests` and `OCICopyReferences` of [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql), the
+signature attachments by the platform ([storage.md](../storage.md) Q-STOR-764). The guide's part "Promote an image"
+([guide/promote.md](../../../internal/formats/oci/guide/promote.md)) names the copy and, beside it, the copies a client makes through a mount.
+
+```mermaid
+flowchart LR
+  T["app/_tags/1.0"] --> I["index"]
+  I --> A["amd64 manifest"] --> AB["config, layer"]
+  I --> B["arm64 manifest"] --> BB["config, layer"]
+  R["referrer (subject: index)"] --> I
+  S["app/_tags/sha256-….sig"] --> SM["signature manifest"]
+```
 
 - **The closure** of a tag ([Q-OCI-323](#q-oci-323--a-copied-tag-takes-its-manifests-blobs-referrers-and-attachment-tags)): its manifest; an
   index's children at every depth; the config and the layers of each; the referrers of each copied digest with their closures; the attachment
   tags of each copied digest with their manifests. A foreign layer is not copied (none is stored). The format names it through R-STOR-119's
-  `VersionCopier`; the platform links every item, no byte moves.
+  `VersionCopier`; the platform links every item, no byte moves. A closure of more than 4,096 manifests answers `422 oci_unsupported`.
 - **Renaming**: the target name and tag may differ (`docker-staging/app:1.4.0-rc.2` → `docker-release/app:1.4.0`). Digests stay, so every
   signature still holds.
 - **In the target** the copy is decided as a push: `deploy` on each target path, `overwrite` for a tag that names another digest, the
-  shadowing check of a fresh name, the target's patterns. A remote source copies only what it holds: a closure with an item the cache does not
-  hold is refused per item (`oci_not_cached`).
+  shadowing check of a fresh name, the target's patterns, a digest the target withholds since a restore (`409`, R-OCI-033), the claim and the
+  first version's auto claim, `package.published` with `copiedFrom`, and a tag that named another image records it (R-OCI-058). The rows
+  of each manifest are the source's under the target's repository and name ([Q-OCI-337](#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name)).
+  A target name or tag a push would refuse answers `oci_name_invalid` or `oci_tag_invalid`; an attachment tag is no version and is copied
+  only with its subject ([Q-OCI-338](#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them)).
+- **A remote source** copies only what it holds: its tag is the cached document, so the target's tag is linked to the manifest item it names;
+  a closure item the cache does not hold is refused per item with `oci_not_cached`, a manifest the journal replay withheld with
+  `oci_manifest_unknown`, and the rest of the unit with the first refusal's code ([Q-OCI-336](#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item)).
 
-Acceptance criteria: integration (area `oci`, about 2 s): `app:1.0`, an index of two platforms with a Cosign signature by referrer and by
-`.sig` tag, copied from `docker-local` to `docker-release` as `app:1.0`: a pull through the target returns the same digest; both signatures
-are listed; the object store counts no request; a dry run without `deploy` on the target lists `forbidden` per item and changes nothing.
+Acceptance criteria: integration (area `files`, in process, about 1 s, where the object store's requests are counted): `app:1.0`, an index
+of two platforms with a Cosign signature by referrer and by `.sig` tag, copied from `oci-local` to `oci-release` as `app:1.0`: a pull
+through the target returns the same digest; both signatures are listed, with their attachments; the object store counts no request; a dry
+run without `deploy` on the target lists `forbidden` per item and changes nothing
+(`TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` of [oci_copy_test.go](../../../test/integration/files/oci_copy_test.go)). The
+closure, the remote's refusals and the target's rows are unit tests of [copy_test.go](../../../internal/formats/oci/copy_test.go); check 31
+of the format contract's kit copies the view fixture's newest tag.
 
 ### R-OCI-060 · A Helm chart's images and provenance, and Helm's case
 Priority: **P1** · Covers: PKG-OCI-018
@@ -6014,6 +6034,51 @@ the layer of a cosign, Notation or Sigstore signature manifest too, whose commit
 ([Q-SIG-474](../signatures.md#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)), and since
 OC-11 a signature manifest a referrers tag lists before it is stored; the job, not the OpenPGP check, tells an object not stored yet
 ([Q-SIG-496](../signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)).
+
+### Q-OCI-336 · A closure item the source cannot give refuses the version item by item
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-8 — selected from the options below; it stands until the
+owner objects.
+
+Context: a remote's cache holds what clients pulled: a platform nobody pulled, or a layer of a pulled one, is not stored, and a manifest the
+journal replay withheld is stored and not served (R-OCI-033). R-STOR-119 answered `409` for a closure item the source does not hold, for the
+whole request.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ClosureItem.Refusal`: the format names the item with its refusal, the platform reports it per item and the other items of the unit as "not copied" with the first refusal's code (chosen) | The caller reads which platform or layer is missing (`oci_not_cached`) and that the rest waits for it; a request of several versions copies the others | A field of the format contract (ADR-489) |
+| (b) The format answers an error for the version | Nothing to build | One code for the version, without the item; the request's other units are refused with it |
+| (c) Copy what the cache holds | A partial image in the target | A pull of the missing platform fails in the target, which has no upstream to fill it |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-059; [storage.md](../storage.md) R-STOR-119; [architecture.md](../architecture.md) R-ARCH-008.
+
+### Q-OCI-337 · A copied manifest's rows are the source's under the target name
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-8 — selected from the options below; it stands until the
+owner objects.
+
+Context: a push writes a manifest's row and references from the manifest's bytes and, later, its configuration's facts (R-OCI-040). A copy
+links the same bytes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One statement copies each row and its references under the target's repository and name; a row the target holds stays (chosen) | No byte is read (the object store counts no request); the facts, the attachment and image marks and the blobs list are the same bytes' | A copied row repeats a source's decision about bytes the target did not read itself |
+| (b) The target parses every copied manifest again | Each row is the target's own reading | Reads every manifest from the object store; contradicts R-STOR-119's metadata-only copy |
+
+**Choice:** (a). The untagged mark stays the target sweep's to set; a configuration the source has not read is read by the describe task in
+the target as for a push. **Applied in the spec:** R-OCI-059.
+
+### Q-OCI-338 · The target name and tag are checked as a push checks them
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-8 — selected from the options below; it stands until the
+owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A target name or tag a push would refuse answers the push's code (`oci_name_invalid`, `oci_tag_invalid`); an attachment tag is neither a source nor a target version (`404`, `oci_tag_invalid`): it comes with its subject at its own name (chosen) | The target holds only what a client could have pushed; an attachment tag keeps naming its subject's digest | A signature alone is not promoted on its own |
+| (b) Accept any name and tag the item paths can hold | Fewer checks | A tag no client can pull; an attachment tag renamed away from the digest it names |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-059.
 
 ## What this does not cover
 

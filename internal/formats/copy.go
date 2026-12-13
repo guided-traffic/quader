@@ -25,13 +25,16 @@ type CopyEvent struct {
 	Package, Version             string
 	TargetPackage, TargetVersion string
 	// SourceVersion is the source's version row, its package's display name and attributes in SourcePackage; zero for a unit that is
-	// no version.
+	// no version and for a version the source keeps no row of (an OCI remote's tag).
 	SourceVersion VersionRow
 	SourcePackage PackageRow
 	// Actor is the principal id behind the copy, "" for none.
-	Actor    string
-	Packages PackageWriter
-	Data     any
+	Actor string
+	// TargetConfig is the target repository's configuration document, as [Request].Repo.Config holds it for a publish: a copier reads
+	// the settings a publish into the target applies (npm's latestGuard) from it. nil reads as the format's defaults.
+	TargetConfig []byte
+	Packages     PackageWriter
+	Data         any
 }
 
 // CopiedItem is one file of a unit: the source item, the target item linked to the same blob, and whether the target held those bytes
@@ -45,13 +48,18 @@ type CopiedItem struct {
 	Size    int64
 	// Unchanged says the target held the same bytes at the path before the copy.
 	Unchanged bool
+	// Replaced is the SHA-256 of the content an overwrite replaced at the target path, nil when the copy replaced nothing: the commit's
+	// ReplacedSHA256 of a copy (an OCI tag that moved records the image it named, R-OCI-058).
+	Replaced []byte
 }
 
 // VersionCopier is the optional interface of a format whose version is more than the items of its version row (an OCI tag with its
 // manifests and blobs, R-STOR-119, Q-STOR-740): VersionClosure names the source items the version needs to be whole in the target and
 // each one's target path, read through the format's data port, for the version v.Package at v.Version of repo copied as v.TargetPackage
 // at v.TargetVersion. A format without it copies the items of the version's row at their own paths, and refuses another name or version
-// (422 rename_not_supported); a format with it may refuse a rename with the same code. [CapabilitiesOf] finds it.
+// (422 rename_not_supported); a format with it may refuse a rename with the same code. A version the source keeps no row of (an OCI
+// remote's tag, a cached document) is asked of VersionClosure as well, which answers 404 for one the source does not hold.
+// [CapabilitiesOf] finds it.
 type VersionCopier interface {
 	VersionClosure(ctx context.Context, ports DataPorts, repo RepoRef, v CopyVersion) ([]ClosureItem, error)
 }
@@ -62,8 +70,12 @@ type CopyVersion struct {
 	TargetPackage, TargetVersion string
 }
 
-// ClosureItem is one item of a version's closure: the canonical path of the source item and the path it takes in the target.
+// ClosureItem is one item of a version's closure: the canonical path of the source item and the path it takes in the target. A source
+// item may stand in a closure more than once with other targets (an OCI remote's manifest is its tag's content as well). Refusal, when
+// set, is the format's refusal of an item the version needs and the source cannot give (a remote's layer it has not cached:
+// oci_not_cached): the platform reports it for Source with the error's code and text and copies nothing of the unit.
 type ClosureItem struct {
-	Source string
-	Target string
+	Source  string
+	Target  string
+	Refusal error
 }

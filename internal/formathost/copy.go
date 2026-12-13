@@ -39,14 +39,14 @@ func (h *Hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 	}
 	out := make([]items.ClosurePath, len(got))
 	for i, c := range got {
-		out[i] = items.ClosurePath{Source: c.Source, Target: c.Target}
+		out[i] = items.ClosurePath{Source: c.Source, Target: c.Target, Refusal: c.Refusal}
 	}
 	return out, true, nil
 }
 
 // OnItemsCopied implements [items.CopyHooks]: the target format's copier (formats.ItemsCopier, Q-STOR-741) with a package writer bound
 // to the target and, through the copy's binding (files.CopyBinding), to the caller, so that ownership and the auto claim are decided
-// as a publish decides them (Q-STOR-762). A copy without a binding gets the writer bound to no request, whose Claim and AutoClaim fail
+// as a publish decides them (Q-STOR-762), and with the target's configuration, whose settings a publish applies (Q-NPM-101). A copy without a binding gets the writer bound to no request, whose Claim and AutoClaim fail
 // closed. A target without a copier keeps no rows of its own (generic) or was refused before the copy began.
 func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
 	f, ok := h.d.lookup(e.Target.Format)
@@ -62,12 +62,16 @@ func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEve
 		return err
 	}
 	w := pw
+	var config []byte
 	if b, ok := e.Binding.(*files.CopyBinding); ok && b != nil {
 		if bw, ok := pw.(*writer); ok {
 			w = &copyWriter{writer: bw, b: b}
 		}
+		config = b.Target.Config
 	}
-	ev := formats.CopyEvent{Source: refOf(e.Source), Target: refOf(e.Target), Actor: e.Actor, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID)}
+	ev := formats.CopyEvent{
+		Source: refOf(e.Source), Target: refOf(e.Target), Actor: e.Actor, TargetConfig: config, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID),
+	}
 	if v := e.Version; v != nil {
 		ev.Package, ev.Version, ev.TargetPackage, ev.TargetVersion = v.Package, v.Version, v.TargetPackage, v.TargetVersion
 	}
@@ -83,7 +87,7 @@ func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEve
 	for i, it := range e.Items {
 		ev.Items[i] = formats.CopiedItem{
 			Source: itemRef(it.Source), Target: itemRef(it.Target), Version: formats.VersionID(it.Version),
-			SHA256: it.SHA256, Size: it.Size, Unchanged: it.Unchanged,
+			SHA256: it.SHA256, Size: it.Size, Unchanged: it.Unchanged, Replaced: it.Replaced,
 		}
 	}
 	return c.OnItemsCopied(ctx, tx, ev)

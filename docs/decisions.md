@@ -7747,7 +7747,7 @@ client: the private key would leave the data port, which opens it for one signat
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
 owner objects. Built in part: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
-(package M8-P3); npm's copier (package M8-2); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
+(package M8-P3); npm's copier (package M8-2); OCI's copier and closure (package M8-4, ADR-489); `Register`'s requirement (M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)) and the other
 formats' copiers are not built.
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
@@ -7857,6 +7857,47 @@ rule the platform can decide from its own rows. Leaving the refusal: a NuGet ver
 protocol.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-018, Q-STOR-182; [nuget.md](spec/formats/nuget.md) R-NUGET-007, Q-NUGET-185.
+
+### ADR-489 · A copy is judged by the target, and the contract carries what the target needs to judge it
+
+**Status:** Decided by the development agent on 2026-12-13 while building M8-4
+([Q-STOR-764](spec/storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along),
+[Q-STOR-765](spec/storage.md#q-stor-765--a-copy-is-judged-by-the-targets-gates-as-a-publish-there-is),
+[Q-OCI-336](spec/formats/oci.md#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item),
+[Q-NPM-101](spec/formats/npm.md#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)) — it stands until the owner objects. Built
+(package M8-4 of [m8-plan.md](projektplan/plans/m8-plan.md)).
+
+**Context.** ADR-480 and ADR-487 have the target's format decide a copy as its publish decides. Three things a publish has were missing: the
+target's settings (npm tagged every copy with the guard on), the platform's gates of a commit (the vulnerability evaluation, the malware
+row, the image scan, the grade, the signature attachments), which a copy that commits no item did not reach, and a way for a closure to say
+that the source cannot give an item (an OCI remote's layer nobody pulled).
+
+**Decision.**
+- The format contract gains three fields, an addition that keeps `ContractVersion`: `CopyEvent.TargetConfig`, the target's configuration
+  document; `CopiedItem.Replaced`, the SHA-256 an overwrite replaced; `ClosureItem.Refusal`, a closure item's refusal, which the platform
+  reports per item and which refuses the rest of the unit.
+- Every hook wrapper of the item store runs its own work in `OnItemsCopied` after the format's, for every format, as its `OnCommit` does
+  for a commit.
+- The item store copies a unit's signature attachments onto the target items, forgets the installation trust rows they may change and
+  wakes the trust job.
+
+```mermaid
+flowchart LR
+  U["unit linked<br/>in the target"] --> F["format's OnItemsCopied<br/>(TargetConfig, Replaced)"]
+  F --> G["wrappers: evaluation, malware row,<br/>image scan, grade"]
+  G --> S["signature attachments,<br/>trust forgotten, job woken"]
+```
+
+**Consequences.** A copy is served by the target as a publish of the same files would be. A later copier reads its target settings from
+`TargetConfig` and needs no repository read of its own.
+
+**Alternatives considered.** Carrying the source's findings and verdicts over: the source's policy is not the target's. A job that judges
+copies later: the target serves them unjudged meanwhile. Each format reading the target repository's row itself: a second read of what
+the platform holds.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-019, R-STOR-119; [formats/oci.md](spec/formats/oci.md) R-OCI-059;
+[formats/npm.md](spec/formats/npm.md) R-NPM-008; [vulnerability-scanning.md](spec/vulnerability-scanning.md) Q-VULN-369;
+[malware-scanning.md](spec/malware-scanning.md) Q-MAL-158; [architecture.md](spec/architecture.md) R-ARCH-008.
 
 ## Identity and authentication
 
@@ -14964,10 +15005,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-126 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+127 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 126 questions</summary>
+<summary>Q-MAL: 127 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15097,6 +15138,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-151](spec/malware-scanning.md#q-mal-151--a-verdict-the-earlier-list-made-infected-is-corrected-by-its-next-scan) | A verdict the earlier list made infected is corrected by its next scan | Decided by the owner's rule for the stage before the first stable release (CLAUDE.md, "Stage: pre-alpha") | (a) The next scan corrects it: the cycle and the pressure of R-MAL-009 and R-MAL-037, or at once the administrator's **Scan everything again** (`POST /api/v1/malware/rescan`, R-MAL-022) | [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
 | [Q-MAL-152](spec/malware-scanning.md#q-mal-152--a-pickle-that-unpickles-another-from-its-own-bytes-is-unreadable) | A pickle that unpickles another from its own bytes is unreadable | Decided by the development agent on 2026-12-11 | (a) `unreadable` `unsupported`; a malicious import elsewhere in the file still decides | [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious) |
 | [Q-MAL-157](spec/malware-scanning.md#q-mal-157--a-tar-is-split-the-model-check-reads-its-large-entries-clamav-its-small-ones) | A tar is split: the model check reads its large entries, ClamAV its small ones | Decided by the development agent on 2026-12-11 | (a) The model check walks an uncompressed tar's entries and takes those above `max_file_size`; the scanner gets the ranges of the rest | — |
+| [Q-MAL-158](spec/malware-scanning.md#q-mal-158--a-copy-is-scanned-as-the-targets-content-and-served-by-the-targets-gate) | A copy is scanned as the target's content and served by the target's gate | Decided by the development agent on 2026-12-13 in building package M8-4 | (a) The copy hook inserts the row of each blob it linked anew in a scannable target and wakes the job | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 
 </details>
 
@@ -15158,10 +15200,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-96 questions on [spec/formats/npm.md](spec/formats/npm.md).
+97 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 96 questions</summary>
+<summary>Q-NPM: 97 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15258,9 +15300,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-95](spec/formats/npm.md#q-npm-95--npm-deprecate-and-the-management-operation-write-one-npm-deprecation) | `npm deprecate` and the management operation write one npm deprecation | Decided by the development agent on 2026-11-26 | (a), then (b) on 2026-11-28: the protocol write calls the same store write (`Store.SetDeprecated`) per changed version, in one transaction with one revision. | — |
 | [Q-NPM-96](spec/formats/npm.md#q-npm-96--a-tarball-deployed-through-files-is-a-publish-the-format-runs-answered-as-the-files-api-answers) | A tarball deployed through `/files/` is a publish the format runs, answered as the files API answers | Decided by the development agent on 2026-12-10 | (a) The files handler hands the PUT to the format dispatcher, which decides it as a route of npm's (kind Upload, action `deploy`, a local repository's) and calls the format's `RawDeploy`; the publish code is shared with `PUT {name}` and the answer is written by the files handler | [ADR-337](#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself) |
 | [Q-NPM-97](spec/formats/npm.md#q-npm-97--a-copied-version-is-stored-from-the-sources-row-and-recorded-as-a-publish-with-the-reason-copied) | A copied version is stored from the source's row and recorded as a publish with the reason `copied` | Decided by the development agent on 2026-12-13 | (a) The copier reads the source's row (`Store.CopySource`), writes the target's rows as `commitVersion` does, and records `npm.publish` with `reason: copied` and the source repository | — |
-| [Q-NPM-98](spec/formats/npm.md#q-npm-98--a-copy-moves-latest-with-the-latest-guard-on) | A copy moves `latest` with the latest guard on | Decided by the development agent on 2026-12-13 | (a) The copy tags `latest` with the guard on, whatever the target's setting: `latest` moves unless that moves it backwards or puts a pre-release before a release | — |
+| [Q-NPM-98](spec/formats/npm.md#q-npm-98--a-copy-moves-latest-with-the-latest-guard-on) | A copy moves `latest` with the latest guard on | Superseded by [Q-NPM-101](spec/formats/npm.md#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard) | (a) The copy tags `latest` with the guard on, whatever the target's setting: `latest` moves unless that moves it backwards or puts a pre-release before a release | — |
 | [Q-NPM-99](spec/formats/npm.md#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-name-first) | A search matches word prefixes and scores the exact name first | Decided by the development agent on 2026-12-13 | (a) Every free word is a prefix that must occur in the folded name, keywords or description (`'w1':* & 'w2':*`); the exact name or a text of qualifiers only scores 1, every other hit PostgreSQL's `ts_rank` of the weighted vector (name A, keywords B, description C) normalized below 1; ties by name in byte order | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
 | [Q-NPM-100](spec/formats/npm.md#q-npm-100--size-from-and-the-scans-of-a-search-are-bounded) | Size, from and the scans of a search are bounded | Decided by the development agent on 2026-12-13 | (a) `from` up to 5,000 (a later page is empty, with the total); a local repository read whole is counted and paged by the database; every other search reads the matches of its members in resolution order, decides each name, keeps it from the first member that supplies it, orders the kept by score, member and name, and stops at 50,000 matches with a 400 that asks for a narrower text | [ADR-488](#adr-488--npms-search-columns-are-written-with-every-write-of-a-packages-latest) |
+| [Q-NPM-101](spec/formats/npm.md#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard) | A copy moves `latest` by the target's latest guard | Decided by the development agent on 2026-12-13 | (a) The copy event carries the target's configuration document (`CopyEvent.TargetConfig`, as a publish's request carries the repository), and the copier tags `latest` under the target's guard | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 
 </details>
 
@@ -15424,10 +15467,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-165 questions on [spec/formats/oci.md](spec/formats/oci.md).
+168 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 165 questions</summary>
+<summary>Q-OCI: 168 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15596,6 +15639,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-332](spec/formats/oci.md#q-oci-332--the-catalog-names-the-names-a-rule-admits) | The catalog names the names a rule admits | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The names a rule admits by `packages` | — |
 | [Q-OCI-333](spec/formats/oci.md#q-oci-333--a-tags-earlier-image-is-the-content-its-commit-replaced-read-under-the-paths-lock) | A tag's earlier image is the content its commit replaced, read under the path's lock | Decided by the development agent on 2026-12-13 in building package OC-7 | (a), recorded as [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced). | [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced) |
 | [Q-OCI-335](spec/formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run) | A provenance layer not stored yet is a check that could not run | Decided by the development agent on 2026-12-13 in building package OC-9 | (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew, also while its check runs ([Q-SIG-494](spec/signatures.md#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for)) | — |
+| [Q-OCI-336](spec/formats/oci.md#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item) | A closure item the source cannot give refuses the version item by item | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) `ClosureItem.Refusal`: the format names the item with its refusal, the platform reports it per item and the other items of the unit as "not copied" with the first refusal's code | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
+| [Q-OCI-337](spec/formats/oci.md#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name) | A copied manifest's rows are the source's under the target name | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) One statement copies each row and its references under the target's repository and name; a row the target holds stays | — |
+| [Q-OCI-338](spec/formats/oci.md#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them) | The target name and tag are checked as a push checks them | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) A target name or tag a push would refuse answers the push's code (`oci_name_invalid`, `oci_tag_invalid`); an attachment tag is neither a source nor a target version (`404`, `oci_tag_invalid`): it comes with its subject at its own name | — |
 
 </details>
 
@@ -16406,10 +16452,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-327 questions on [spec/storage.md](spec/storage.md).
+329 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 327 questions</summary>
+<summary>Q-STOR: 329 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16740,6 +16786,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-761](spec/storage.md#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction) | A copy's shadowing check is the publish's, run once per name before the transaction | Decided by the development agent on 2026-12-13 | (a) The files layer asks once per target package name through `FilesSeam.CopyShadowCheck`, which runs the publish's engine call with the copy's caller; a refused name refuses its units per item; a passing unit carries the exposures, and `repository.remote_package_shadowed` is written in the unit's savepoint, once per package | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 | [Q-STOR-762](spec/storage.md#q-stor-762--a-copys-target-writer-decides-claims-and-ownership-for-the-copys-caller) | A copy's target writer decides claims and ownership for the copy's caller | Decided by the development agent on 2026-12-13 | (a) The files layer hands a binding (index, subject, actor, source, the check's basis per name) through `CopySpec` and `CopiedEvent` as an opaque value; the host wraps the writer, whose `Claim` runs `Ownership.EnforceTx` on the target's coordinate and whose `AutoClaim` claims as the caller | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
 | [Q-STOR-763](spec/storage.md#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint) | A refused unit takes what its hooks registered for the commit with its savepoint | Decided by the development agent on 2026-12-13 | (a) Each unit marks the transaction's hooks and values at its savepoint and a refused unit discards back to the mark (`TxState.Mark`, `Discard`, which now restores the values too) | [ADR-487](#adr-487--a-copy-decides-as-a-publish-by-its-caller-the-publishs-shadowing-check-and-a-writer-bound-to-the-caller) |
+| [Q-STOR-764](spec/storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along) | A copy takes the signatures of its items along | Decided by the development agent on 2026-12-13 | (a) The platform copies the unit's source attachments onto the target items in the copy's transaction, with the target's path and package name; the installation's trust row of a checked signature the target's repository held no attachment of goes, and the job `signature-trust` is woken to compute it with the projects that reach it then | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
+| [Q-STOR-765](spec/storage.md#q-stor-765--a-copy-is-judged-by-the-targets-gates-as-a-publish-there-is) | A copy is judged by the target's gates as a publish there is | Decided by the development agent on 2026-12-13 | (a) Each wrapper's `OnItemsCopied` runs after the format's, for every format: the vulnerability evaluation of each copied item in the target with its policy, as a publish (Q-VULN-369); the malware row of each blob it linked anew in a scannable target (Q-MAL-158); the image scan's wake-up for a copied manifest; the grade's wake-up | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 
 </details>
 
@@ -17892,10 +17940,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-237 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+238 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 237 questions</summary>
+<summary>Q-VULN: 238 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18136,6 +18184,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-357](spec/vulnerability-scanning.md#q-vuln-357--grypes-identifiers-are-normalized-to-the-cve) | Grype's identifiers are normalized to the CVE | Decided by the development agent | (a) The detection normalizes to the CVE where Grype knows one (its option `--by-cve`) | — |
 | [Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan) | A model and an artifact of the empty config are no image to scan | Decided by the development agent on 2026-12-11 | (a) No image: the state `not_an_image`, **Not an image** | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 | [Q-VULN-367](spec/vulnerability-scanning.md#q-vuln-367--an-image-whose-scan-delay-ends-while-the-run-ends-wakes-the-next-run-at-once) | An image whose scan delay ends while the run ends wakes the next run at once | Decided by the development agent on 2026-12-13 | (a) The second statement reads the rows the first takes once their delay ends: `pending`, no code or `blobs_pending`, of a repository that is active and enabled; a row whose delay ended reports a wait of 0 | — |
+| [Q-VULN-369](spec/vulnerability-scanning.md#q-vuln-369--a-copied-version-is-evaluated-in-the-target-as-a-publish-there-is) | A copied version is evaluated in the target as a publish there is | Decided by the development agent on 2026-12-13 in building package M8-4 | (a) The evaluation's hook `OnItemsCopied` evaluates each copied item in the target, after the format's hook, with the trigger `publish` | [ADR-489](#adr-489--a-copy-is-judged-by-the-target-and-the-contract-carries-what-the-target-needs-to-judge-it) |
 
 </details>
 <!-- coverage-gen:end decisions -->

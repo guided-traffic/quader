@@ -121,3 +121,30 @@ RELEASE SAVEPOINT copy_unit;
 
 -- name: RollbackCopyUnit :exec
 ROLLBACK TO SAVEPOINT copy_unit;
+
+-- name: CopyForgetTrust :execrows
+-- Before a copy attaches its sources' signatures in the target (R-STOR-019, Q-STOR-764): the installation's trust rows of the checked
+-- ones the target holds no attachment of yet, which the trust step computes again with the projects that reach them then, as
+-- SignatureTrustForgetAttached does for a detector's batch.
+DELETE FROM signature_trust t
+ USING signature_attachments a, signatures s
+ WHERE a.repo_id = sqlc.arg(source_repo_id)::bigint AND a.item_id = ANY(sqlc.arg(source_items)::bigint[])
+   AND s.id = a.signature_id AND s.state IN ('valid', 'no_key')
+   AND t.signature_id = s.id AND t.project_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = sqlc.arg(target_repo_id)::bigint);
+
+-- name: CopySignatureAttachments :execrows
+-- The signatures of a unit's source items, attached to the target items the copy linked to the same blobs (signatures.md R-SIG-004,
+-- Q-STOR-764): the location's path is the target's, the name the target's package where it was the source's, none in a repository without
+-- package names. The signatures and their checks are the content's and stay as they are.
+INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
+SELECT sqlc.arg(target_repo_id)::bigint, a.signature_id, m.target_path || substr(a.location, length(m.source_path) + 1), m.target_item,
+       a.source,
+       CASE WHEN sqlc.arg(target_name)::text = '' THEN NULL
+            WHEN a.name = sqlc.arg(source_name)::text THEN sqlc.arg(target_name)::text
+            ELSE a.name END
+  FROM (SELECT unnest(sqlc.arg(source_items)::bigint[]) AS source_item, unnest(sqlc.arg(source_paths)::text[]) AS source_path,
+               unnest(sqlc.arg(target_items)::bigint[]) AS target_item, unnest(sqlc.arg(target_paths)::text[]) AS target_path) AS m
+  JOIN signature_attachments a ON a.repo_id = sqlc.arg(source_repo_id)::bigint AND a.item_id = m.source_item
+                                AND (a.location = m.source_path OR starts_with(a.location, m.source_path || '#'))
+ON CONFLICT (repo_id, signature_id, location) DO NOTHING;

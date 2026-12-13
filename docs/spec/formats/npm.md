@@ -712,8 +712,8 @@ Priority: **MVP** · Covers: PKG-NPM-016
   | the package, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
   | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
 
-  `latest` moves to the copied version unless that moves it backwards
-  ([Q-NPM-98](#q-npm-98--a-copy-moves-latest-with-the-latest-guard-on)).
+  `latest` moves to the copied version under the target's `npm.latestGuard`, as a publish's implicit move does
+  ([Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)).
 
 Acceptance criteria:
 
@@ -5583,8 +5583,8 @@ a byte. A publish stores the normalized manifest, the integrity, the tarball fac
 
 ### Q-NPM-98 · A copy moves `latest` with the latest guard on
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-2).
+Status: **Superseded by [Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)** (package M8-4): option (b) was built
+once the copy event carried the target's settings. Was: decided by the development agent on 2026-12-13, built in M8-2.
 
 Context: a publish applies the tag of its body under the target's `npm.latestGuard` (R-NPM-016). A copy carries no tag and its event names
 no repository settings [V, `formats.CopyEvent`].
@@ -5638,6 +5638,23 @@ exposure, a remote's delivery rules, patterns, claims and pin rules): those name
 **Rationale:** a page of a search is shown once and seldom followed past a few pages; an exact answer with a bound beats an estimate
 without one. The bound is [H-3531](#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches).
 **Applied in the spec:** R-NPM-037. Code: `runSearch` in `internal/formats/npm/search.go`.
+
+### Q-NPM-101 · A copy moves `latest` by the target's latest guard
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-4).
+
+Context: Q-NPM-98 tagged a copy with the guard on, whatever the target's `npm.latestGuard`, because the copy event named no repository
+settings. A target that turned the guard off kept `latest` on a newer version after an older one was promoted into it, which a publish of
+the same tarball would have moved.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copy event carries the target's configuration document (`CopyEvent.TargetConfig`, as a publish's request carries the repository), and the copier tags `latest` under the target's guard (chosen) | A copy decides as a publish into the target decides, for npm's guard and for any setting a later copier reads | A field of the format contract (ADR-489) |
+| (b) Keep the guard on for copies | Nothing to build | The target's setting is ignored for promotions only |
+| (c) The copier reads the repository row by the target's id through its data port | No contract change | A second read of what the platform holds already, and a copier per format reading repository rows |
+
+**Choice:** (a). **Applied in the spec:** R-NPM-008; [storage.md](../storage.md) R-STOR-019.
 
 ## What this does not cover
 

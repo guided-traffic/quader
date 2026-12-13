@@ -46,9 +46,22 @@ func (h *hooks) VersionClosure(ctx context.Context, repo items.RepoRef, v items.
 	return items.CopyHooksOf(h.inner).VersionClosure(ctx, repo, v)
 }
 
-// OnItemsCopied implements [items.CopyHooks] by handing the call to the wrapped hooks.
+// OnItemsCopied implements [items.CopyHooks]: a copy that linked a manifest into an OCI repository wakes the job as its commit would; the
+// format's OnItemsCopied recorded the manifest's row in the target, which the discovery finds and scans with the target's policy
+// (Q-VULN-369). The image's SBOM is shared by digest, so a copy of a scanned image costs no new scan of its bytes.
 func (h *hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEvent) error {
-	return items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e)
+	if err := items.CopyHooksOf(h.inner).OnItemsCopied(ctx, tx, e); err != nil {
+		return err
+	}
+	if e.Target.Format != "oci" {
+		return nil
+	}
+	for _, it := range e.Items {
+		if strings.Contains(it.Target.Path, "/_manifests/") {
+			return h.wake(ctx, tx)
+		}
+	}
+	return nil
 }
 
 // LockRemoval implements [items.RemovalLocker] by handing the call to the wrapped hooks when they implement it.

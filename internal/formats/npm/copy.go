@@ -24,7 +24,8 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //     R-NPM-008);
 //   - the package ownership of R-AUTHZ-018 and, for the first version of the name, the auto claim of R-REPO-023, as the caller of the
 //     copy (Q-STOR-762);
-//   - the dist-tags: latest moves to the version unless that moves it backwards (Q-NPM-98).
+//   - the dist-tags: latest moves to the version, unless the target's npm.latestGuard keeps it from moving backwards (Q-NPM-98,
+//     Q-NPM-101).
 //
 // A copy writes no tombstone in the source: the version stays there. A move's tombstone is the source's removal hook's (R-NPM-008).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
@@ -126,8 +127,8 @@ func (f *Format) storeCopied(ctx context.Context, tx formats.Tx, st Store, e for
 	if err != nil {
 		return err
 	}
-	// A copy carries no tag of a client: it tags as a publish under latest with the latest guard on (Q-NPM-98).
-	tags, out := tagAfterPublish(cur, "latest", c.version, true)
+	// A copy carries no tag of a client: it tags as a publish under latest, with the target's latest guard (Q-NPM-98, Q-NPM-101).
+	tags, out := tagAfterPublish(cur, "latest", c.version, settingsOf(e.TargetConfig).LatestGuard)
 	return st.Publish(ctx, tx, rows.PublishInput{
 		RepoID: e.Target.ID, PackageID: int64(c.pkg.ID), VersionID: int64(vid), ItemID: c.lead.Target.ID,
 		Name: pkgName, NameFold: c.name.Fold(), Version: c.version,

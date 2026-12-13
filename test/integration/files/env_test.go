@@ -70,6 +70,7 @@ import (
 	"github.com/guided-traffic/quader/internal/properties/sets"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/repository"
+	sigjob "github.com/guided-traffic/quader/internal/signatures/job"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -706,7 +707,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fo := files.Options{Items: r.items, Repos: r.reader, Formats: o.formats, Log: quiet}
+	fo := files.Options{Items: r.items, Repos: r.reader, Formats: o.formats, WakeTrust: sigjob.WakeTrust, Log: quiet}
 	if o.quota {
 		fo.Quota = quota.New(quota.Options{DB: r.db})
 	}

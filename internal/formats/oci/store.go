@@ -22,6 +22,10 @@ type Store interface {
 	// reference list that names one target twice (the empty descriptor as the config and as a layer, a layer used by two entries)
 	// yields one row: the store keeps the first occurrence, the caller need not deduplicate.
 	PutManifest(ctx context.Context, tx formats.Tx, in rows.ManifestInput) error
+	// CopyManifests records, in a copy's transaction, the rows and references of the manifests the copy linked under the target's
+	// repository and name, as the source records them (R-OCI-059, Q-OCI-337): a row is a function of the bytes the copy shares. A manifest
+	// the target records already changes nothing.
+	CopyManifests(ctx context.Context, tx formats.Tx, in rows.ManifestCopy) error
 	// RemoveManifest removes the row of a manifest and, with it, the references it names (R-OCI-018). The rows of a remote
 	// repository are tied to the alias item `<name>/_manifests/<digest>` its fill entered (R-OCI-022, Q-OCI-25): the eviction of
 	// a metadata entry reaches no format hook, the removal of that item does, and the hook removes the rows; the rows of a local

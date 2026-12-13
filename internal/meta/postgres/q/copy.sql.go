@@ -12,6 +12,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const copyForgetTrust = `-- name: CopyForgetTrust :execrows
+DELETE FROM signature_trust t
+ USING signature_attachments a, signatures s
+ WHERE a.repo_id = $1::bigint AND a.item_id = ANY($2::bigint[])
+   AND s.id = a.signature_id AND s.state IN ('valid', 'no_key')
+   AND t.signature_id = s.id AND t.project_id IS NULL
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = $3::bigint)
+`
+
+type CopyForgetTrustParams struct {
+	SourceRepoID int64
+	SourceItems  []int64
+	TargetRepoID int64
+}
+
+// Before a copy attaches its sources' signatures in the target (R-STOR-019, Q-STOR-764): the installation's trust rows of the checked
+// ones the target holds no attachment of yet, which the trust step computes again with the projects that reach them then, as
+// SignatureTrustForgetAttached does for a detector's batch.
+func (q *Queries) CopyForgetTrust(ctx context.Context, arg CopyForgetTrustParams) (int64, error) {
+	result, err := q.db.Exec(ctx, copyForgetTrust, arg.SourceRepoID, arg.SourceItems, arg.TargetRepoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const copyItemProperties = `-- name: CopyItemProperties :execrows
 INSERT INTO item_properties (item_id, key, value)
 SELECT $1::bigint, p.key, p.value
@@ -40,6 +66,51 @@ func (q *Queries) CopyItemProperties(ctx context.Context, arg CopyItemProperties
 		arg.UserKeys,
 		arg.Reserved,
 		arg.Keep,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const copySignatureAttachments = `-- name: CopySignatureAttachments :execrows
+INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
+SELECT $1::bigint, a.signature_id, m.target_path || substr(a.location, length(m.source_path) + 1), m.target_item,
+       a.source,
+       CASE WHEN $2::text = '' THEN NULL
+            WHEN a.name = $3::text THEN $2::text
+            ELSE a.name END
+  FROM (SELECT unnest($4::bigint[]) AS source_item, unnest($5::text[]) AS source_path,
+               unnest($6::bigint[]) AS target_item, unnest($7::text[]) AS target_path) AS m
+  JOIN signature_attachments a ON a.repo_id = $8::bigint AND a.item_id = m.source_item
+                                AND (a.location = m.source_path OR starts_with(a.location, m.source_path || '#'))
+ON CONFLICT (repo_id, signature_id, location) DO NOTHING
+`
+
+type CopySignatureAttachmentsParams struct {
+	TargetRepoID int64
+	TargetName   string
+	SourceName   string
+	SourceItems  []int64
+	SourcePaths  []string
+	TargetItems  []int64
+	TargetPaths  []string
+	SourceRepoID int64
+}
+
+// The signatures of a unit's source items, attached to the target items the copy linked to the same blobs (signatures.md R-SIG-004,
+// Q-STOR-764): the location's path is the target's, the name the target's package where it was the source's, none in a repository without
+// package names. The signatures and their checks are the content's and stay as they are.
+func (q *Queries) CopySignatureAttachments(ctx context.Context, arg CopySignatureAttachmentsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, copySignatureAttachments,
+		arg.TargetRepoID,
+		arg.TargetName,
+		arg.SourceName,
+		arg.SourceItems,
+		arg.SourcePaths,
+		arg.TargetItems,
+		arg.TargetPaths,
+		arg.SourceRepoID,
 	)
 	if err != nil {
 		return 0, err

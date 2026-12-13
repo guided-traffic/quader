@@ -172,6 +172,73 @@ func (q *Queries) OCIConfigWaiting(ctx context.Context, arg OCIConfigWaitingPara
 	return items, nil
 }
 
+const oCICopyManifests = `-- name: OCICopyManifests :execrows
+INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
+                           attachment, image, config_digest, blobs, config_facts)
+SELECT $1::bigint, $2::text, m.digest, m.media_type, m.artifact_type, m.subject, m.size, m.content_size,
+       m.annotations, m.annotations_cut, m.attachment, m.image, m.config_digest, m.blobs, m.config_facts
+  FROM oci_manifests m
+ WHERE m.repo_id = $3::bigint AND m.name = $4::text AND m.digest = ANY($5::bytea[])
+ON CONFLICT (repo_id, name, digest) DO NOTHING
+`
+
+type OCICopyManifestsParams struct {
+	ToRepoID   int64
+	ToName     string
+	FromRepoID int64
+	FromName   string
+	Digests    [][]byte
+}
+
+// The rows of the manifests a copy linked into another repository or under another name (formats/oci.md R-OCI-059, Q-OCI-337): each row
+// as the source records it, under the target's repository and name. A row is a function of the manifest's bytes and of the config's
+// the source read, which are the target's bytes too; a manifest the target records already keeps its row, and the untagged mark is the
+// target's sweep's to set.
+func (q *Queries) OCICopyManifests(ctx context.Context, arg OCICopyManifestsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, oCICopyManifests,
+		arg.ToRepoID,
+		arg.ToName,
+		arg.FromRepoID,
+		arg.FromName,
+		arg.Digests,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const oCICopyReferences = `-- name: OCICopyReferences :execrows
+INSERT INTO oci_references (repo_id, name, manifest, target, kind, platform)
+SELECT $1::bigint, $2::text, r.manifest, r.target, r.kind, r.platform
+  FROM oci_references r
+ WHERE r.repo_id = $3::bigint AND r.name = $4::text AND r.manifest = ANY($5::bytea[])
+ON CONFLICT (repo_id, name, manifest, target) DO NOTHING
+`
+
+type OCICopyReferencesParams struct {
+	ToRepoID   int64
+	ToName     string
+	FromRepoID int64
+	FromName   string
+	Digests    [][]byte
+}
+
+// The references of the manifests OCICopyManifests copied, under the target's repository and name.
+func (q *Queries) OCICopyReferences(ctx context.Context, arg OCICopyReferencesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, oCICopyReferences,
+		arg.ToRepoID,
+		arg.ToName,
+		arg.FromRepoID,
+		arg.FromName,
+		arg.Digests,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const oCIDescribeTarget = `-- name: OCIDescribeTarget :many
 SELECT m.config_digest, (m.config_facts IS NULL)::boolean AS facts_unread,
        COALESCE(m.blobs -> 'config' ->> 'mediaType', '')::text AS config_media_type,

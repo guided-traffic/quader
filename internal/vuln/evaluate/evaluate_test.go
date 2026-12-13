@@ -487,6 +487,46 @@ func TestR_VULN_011_HooksOrder(t *testing.T) {
 	}
 }
 
+func (h innerHooks) VersionClosure(context.Context, items.RepoRef, items.CopyVersionKey) ([]items.ClosurePath, bool, error) {
+	return nil, false, nil
+}
+
+func (h innerHooks) OnItemsCopied(context.Context, meta.Tx, items.CopiedEvent) error {
+	h.log.calls = append(h.log.calls, "inner:copied")
+	return h.err
+}
+
+// R-VULN-011, R-STOR-119: a copy is evaluated in the target, with the target's repository, after the format's OnItemsCopied gave the
+// copied items their versions there, once per copied item, as a publish; a copy the format refused is not evaluated.
+func TestR_VULN_011_ACopyIsEvaluatedInTheTargetAfterTheFormatsHook(t *testing.T) {
+	log := &recorder{}
+	h := items.CopyHooksOf(Hooks(innerHooks{log: log}, log))
+	ctx := context.Background()
+	src := items.RepoRef{ID: 7, Name: qr("npm-local"), Format: "npm"}
+	dst := items.RepoRef{ID: 8, Name: qr("npm-release"), Format: "npm"}
+	ev := items.CopiedEvent{Source: src, Target: dst, Items: []items.CopiedItem{
+		{Source: items.Ref{ID: 3}, Target: items.Ref{ID: 30}},
+		{Source: items.Ref{ID: 4}, Target: items.Ref{ID: 31}},
+		{Source: items.Ref{ID: 4}, Target: items.Ref{ID: 31}},
+	}}
+	if err := h.OnItemsCopied(ctx, nil, ev); err != nil {
+		t.Fatal(err)
+	}
+	want := "inner:copied committed:publish:npm-release:30 committed:publish:npm-release:31"
+	if got := strings.Join(log.calls, " "); got != want {
+		t.Errorf("calls\n got %s\nwant %s", got, want)
+	}
+
+	failing := &recorder{}
+	h = items.CopyHooksOf(Hooks(innerHooks{log: failing, err: errors.New("the format refused")}, failing))
+	if err := h.OnItemsCopied(ctx, nil, ev); err == nil {
+		t.Error("the error of the format's hook was swallowed")
+	}
+	if got := strings.Join(failing.calls, " "); got != "inner:copied" {
+		t.Errorf("a refused copy was evaluated: %s", got)
+	}
+}
+
 type enqueuer struct{ specs []jobs.EnqueueSpec }
 
 func (e *enqueuer) Enqueue(_ context.Context, _ meta.Tx, s jobs.EnqueueSpec) (jobs.Result, error) {

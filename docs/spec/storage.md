@@ -2582,7 +2582,7 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- Only npm and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers
+- Only npm, OCI and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers
   `422 copy_not_supported` (M8-3 onward).
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
@@ -2593,6 +2593,14 @@ the copy's caller for claims and package ownership
 transaction values dropped with its savepoint
 ([Q-STOR-763](#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint)); npm's copier
 ([formats/npm.md](formats/npm.md) R-NPM-008).
+
+Built (package M8-4): OCI's copier ([formats/oci.md](formats/oci.md) R-OCI-059); a unit's signature attachments follow its items into the
+target, in `copySignatures` of [items/copy.go](../../internal/items/copy.go)
+([Q-STOR-764](#q-stor-764--a-copy-takes-the-signatures-of-its-items-along)); a copy is judged by the target's gates, the vulnerability
+evaluation, the malware scan's row, the image scan and the grade, in the hook wrappers' `OnItemsCopied`
+([Q-STOR-765](#q-stor-765--a-copy-is-judged-by-the-targets-gates-as-a-publish-there-is)); the target's configuration document reaches the
+copier as `CopyEvent.TargetConfig` ([formats/npm.md](formats/npm.md) Q-NPM-101), and an overwrite's replaced content as
+`CopiedItem.Replaced`.
 
 ```mermaid
 flowchart LR
@@ -2723,14 +2731,16 @@ Acceptance criteria:
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3) and npm's copier (M8-2); OCI's closure (M8-4, OC-8), the
+Status: **Built in part**: the route on R-STOR-019's engine (package M8-P3), npm's copier (M8-2) and OCI's closure (M8-4, OC-8); the
 other formats' copiers (M8-3 to M8-12) and the screen (M8-P4) are not built. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built (package M8-P3): `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
 [files/copy.go](../../internal/files/copy.go); `Store.PlanVersion` of [items/copy.go](../../internal/items/copy.go) takes the format's
 `VersionClosure` where it has one, otherwise the items of the version's `version_id`, and answers `404` for a version the source does not
-hold and `409` for a closure that names an item the source does not hold. A virtual source answers `405`
+hold and `409` for a closure that names an item the source does not hold. Since M8-4 a format's closure may name an item with its refusal
+(`ClosureItem.Refusal`, an OCI remote's `oci_not_cached`), which refuses the version item by item
+([formats/oci.md](formats/oci.md) Q-OCI-336), and a version the source keeps no row of (an OCI remote's tag) is asked of the closure. A virtual source answers `405`
 ([Q-STOR-755](#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member)).
 
 ```http
@@ -13862,6 +13872,41 @@ rollback to the savepoint undoes the rows but not these [V, [meta/txstate.go](..
 | (c) Hooks per unit in a transaction of their own | Clean | Breaks R-STOR-019's one transaction and the dry run |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-764 · A copy takes the signatures of its items along
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-4).
+
+Context: a signature is the content's, and its check's verdict too; its attachment is per repository and item (signatures.md R-SIG-004),
+written by the job whose discovery walks the stored items (R-SIG-011). A copy links new items to the same blobs, so the target's signature gate
+(R-SIG-064) would find nothing until that job ran, and an attachment by referrer or a cosign tag is found only from the image's rows.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform copies the unit's source attachments onto the target items in the copy's transaction, with the target's path and package name; the installation's trust row of a checked signature the target's repository held no attachment of goes, and the job `signature-trust` is woken to compute it with the projects that reach it then (chosen) | Every format at once; a promoted, signed version passes the target's gate at once; no byte is read; a project with its own anchors reads its own trust (R-SIG-008) | One more statement per unit |
+| (b) Leave it to the signature job's discovery | Nothing to build | The target's items wait for the discovery's next pass over every item (R-SIG-011), which reads the carriers from the object store again; the target's gate refuses the copy meanwhile |
+| (c) Each format copies its own | The format knows its carriers | The same statement in every copier |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-019; [signatures.md](signatures.md) R-SIG-004.
+
+### Q-STOR-765 · A copy is judged by the target's gates as a publish there is
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-4).
+
+Context: a publish's commit runs the storage hooks of the vulnerability evaluation, the malware scan, the image scan and the grade in its
+transaction; a copy commits no item, it links them, and the hook wrappers only handed `OnItemsCopied` on (M8-2). A version copied from a
+repository whose policy let it pass into one whose policy blocks it was served by the target unchecked.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each wrapper's `OnItemsCopied` runs after the format's, for every format: the vulnerability evaluation of each copied item in the target with its policy, as a publish (Q-VULN-369); the malware row of each blob it linked anew in a scannable target (Q-MAL-158); the image scan's wake-up for a copied manifest; the grade's wake-up (chosen) | The target decides with its own settings, whatever the source decided; the same work as a publish of the same files | One evaluation per copied item, as a publish has |
+| (b) The copy carries the source's findings over | No evaluation | The source's policy and matching scope are not the target's (a public advisory matched in one repository and not in the other) |
+| (c) A job evaluates copies later | Out of the transaction | The target serves the version unchecked until it runs |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-019; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011;
+[malware-scanning.md](malware-scanning.md) R-MAL-004.
 
 ## What this does not cover
 

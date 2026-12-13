@@ -283,6 +283,11 @@ CREATE INDEX signature_attachments_repo_name ON signature_attachments (repo_id, 
 - **An attachment follows its carrier.** When the item that carries the original goes (a delete, the trash, an eviction of a remote's
   cache), its attachment goes with it (`ON DELETE CASCADE` of `item_id`; the trash keeps the item row and so the attachment, as R-OCI-018
   keeps the format's rows); a format's cascade removes the carriers of a subject it removes (R-SIG-025).
+- **A copy takes its items' attachments along** ([storage.md](storage.md) R-STOR-019,
+  [Q-STOR-764](storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along)): each attachment of a copied source item is
+  recorded on the target item linked to the same blob, at the target's path and under the target's package name, in the copy's
+  transaction; the signature and its check's verdict are the content's and stay. A checked signature that reaches the target's repository
+  for the first time loses its installation trust row, and the job `signature-trust` is woken to compute it again (R-SIG-008).
 - **Embedded signatures** (NuGet's `.signature.p7s`) are part of the subject's bytes: every repository that commits the blob gets an
   attachment with `source` `embedded` at the commit, without a new read when the signature row exists.
 - **A document's signatures** (npm's `dist.signatures`, Ansible's `signatures[]` of a remote) are attached to the repository whose stored

@@ -2,6 +2,7 @@ package items
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -40,10 +41,14 @@ func TestR_STOR_019_AFoldersFilesLandBelowTheTargetPathAsUnitsOfTheirOwn(t *test
 // closureHooks answers a closure for every version, or none.
 type closureHooks struct {
 	NoHooks
-	named bool
+	named   bool
+	closure []ClosurePath
 }
 
 func (h closureHooks) VersionClosure(context.Context, RepoRef, CopyVersionKey) ([]ClosurePath, bool, error) {
+	if h.closure != nil {
+		return h.closure, h.named, nil
+	}
 	return []ClosurePath{{Source: "a", Target: "b"}}, h.named, nil
 }
 
@@ -53,9 +58,37 @@ func (closureHooks) OnItemsCopied(context.Context, meta.Tx, CopiedEvent) error {
 // names a closure (VersionCopier); otherwise 422 rename_not_supported, before a row is read. Microseconds, no data.
 func TestR_STOR_119_OnlyAFormatThatNamesAClosureRenamesAVersion(t *testing.T) {
 	s := &Store{hooks: closureHooks{named: false}}
-	_, err := s.versionUnit(t.Context(), RepoRef{ID: 1}, CopyVersion{ID: 7, Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "2.0"})
+	_, _, err := s.versionUnit(t.Context(), RepoRef{ID: 1}, CopyVersion{ID: 7, Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "2.0"})
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeRenameNotSupported {
 		t.Fatalf("a rename without a closure: %v", err)
+	}
+	// A version the source keeps no row of is found only by a format's closure (an OCI remote's tag): without one it is a 404.
+	_, _, err = s.versionUnit(t.Context(), RepoRef{ID: 1}, CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"})
+	if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound {
+		t.Fatalf("a version without a row and without a closure: %v", err)
+	}
+}
+
+// TestR_OCI_059_AClosureItemTheSourceCannotGiveRefusesTheVersionPerItem: a format's refusal of a closure item (a remote's layer it has
+// not cached, oci_not_cached) comes back as the plan's messages, before a row is read: the refused item with its code and text, every
+// other item once as not copied with the same code, a source the closure names twice once. Microseconds, no data.
+func TestR_OCI_059_AClosureItemTheSourceCannotGiveRefusesTheVersionPerItem(t *testing.T) {
+	notCached := errs.E(errs.Conflict, errs.CodeOCINotCached, "not cached")
+	s := &Store{hooks: closureHooks{named: true, closure: []ClosurePath{
+		{Source: "app/_manifests/sha256:m", Target: "app/_tags/1.0"},
+		{Source: "app/_manifests/sha256:m", Target: "app/_manifests/sha256:m"},
+		{Source: "app/_blobs/sha256:l", Target: "app/_blobs/sha256:l", Refusal: notCached},
+	}}}
+	u, msgs, err := s.versionUnit(t.Context(), RepoRef{ID: 1, Class: "remote"}, CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"})
+	if err != nil || len(u.Files) != 0 {
+		t.Fatalf("a refused closure: unit %+v, err %v", u, err)
+	}
+	want := []CopyMessage{
+		{Level: "error", Path: "app/_blobs/sha256:l", Code: errs.CodeOCINotCached, Text: "not cached"},
+		{Level: "error", Path: "app/_manifests/sha256:m", Code: errs.CodeOCINotCached, Text: "Not copied: app/_blobs/sha256:l of the same version was refused."},
+	}
+	if !slices.Equal(msgs, want) {
+		t.Fatalf("messages %+v, want %+v", msgs, want)
 	}
 }
 

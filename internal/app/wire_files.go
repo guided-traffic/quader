@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/signatures/job"
 )
 
 // The wiring of the files transfer (WP1.5): the item store on the blob store and
@@ -114,6 +115,7 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	fo := files.Options{
 		Items: store, Repos: repo.reader, Formats: fm.seam, Enforce: vz.enforcer, Malware: mw.gate, Signatures: sg.gate, Writes: in.sys, Log: log,
 		Refusals: a.deliveryRecorder(), Quota: a.quotaService(), SidecarTTL: a.cfg.Storage.Sidecars.PendingTTL,
+		WakeTrust: job.WakeTrust,
 	}
 	if va := part[virtualArea](a.parts); va.routing != nil {
 		fo.Router = va.routing // a read of properties through a virtual repository is routed as its read (R-STOR-020)

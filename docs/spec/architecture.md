@@ -2183,26 +2183,33 @@ type CopyEvent struct {
 	SourceVersion                VersionRow
 	SourcePackage                PackageRow
 	Actor                        string
+	TargetConfig                 []byte // the target's configuration document: the settings a publish into it applies (Q-NPM-101)
 	Packages                     PackageWriter
 	Data                         any
 }
 
-// CopiedItem is one file of a unit; Unchanged says the target held the same bytes at the path already.
+// CopiedItem is one file of a unit; Unchanged says the target held the same bytes at the path already, Replaced is the SHA-256 an
+// overwrite replaced there (nil for none).
 type CopiedItem struct {
 	Source, Target ItemRef
 	Version        VersionID
 	SHA256         []byte
 	Size           int64
 	Unchanged      bool
+	Replaced       []byte
 }
 
-// CopyVersion is the version a VersionCopier names the closure of; ClosureItem one item of it with its target path.
+// CopyVersion is the version a VersionCopier names the closure of; ClosureItem one item of it with its target path, and the format's
+// refusal of an item the source cannot give (oci_not_cached), which refuses the unit item by item (Q-OCI-336).
 type CopyVersion struct {
 	Package, Version             string
 	TargetPackage, TargetVersion string
 }
 
-type ClosureItem struct{ Source, Target string }
+type ClosureItem struct {
+	Source, Target string
+	Refusal        error
+}
 
 // Capabilities are the optional behaviours of a format, found once when it registers. A new behaviour is an optional
 // interface and a field here (R-ARCH-025).

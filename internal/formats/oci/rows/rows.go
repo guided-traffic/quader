@@ -67,6 +67,16 @@ type Manifest struct {
 	ConfigFacts json.RawMessage
 }
 
+// ManifestCopy names the manifests a copy linked from an image name of one repository to an image name of another (R-OCI-059): their
+// rows and references are recorded under the target as the source holds them.
+type ManifestCopy struct {
+	FromRepoID int64
+	FromName   string
+	ToRepoID   int64
+	ToName     string
+	Digests    [][32]byte
+}
+
 // ManifestKey names a manifest of an image name.
 type ManifestKey struct {
 	Name   string
@@ -126,6 +136,8 @@ type Published struct {
 	// Shadowed are the virtual repositories and the remote members that serve it, published on the strength of manage.
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository ("<projectKey>/<repoKey>") of a version a copy gave the name (R-OCI-059), "" for a push.
+	CopiedFrom string
 }
 
 // ShadowPair names a virtual repository and its remote member that serves a name.
