@@ -18,6 +18,7 @@ in it, and it has no members, policies or service accounts.
 | OCI | Docker Hub (`upstream/docker-hub`), Quay (`upstream/quay`), GitHub (ghcr.io) (`upstream/ghcr`), GitLab (`upstream/gitlab`) |
 | Debian | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports (`upstream/debian`, `-security`, `ubuntu`, …), each with its archive keys |
 | Ansible Galaxy | Ansible Galaxy (`upstream/galaxy`) |
+| Go | Go module mirror (`upstream/golang`), its modules checked against sum.golang.org |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
 registry switched off, moves a changed address unless you set your own, and keeps a registry it drops as **No longer offered**, its

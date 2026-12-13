@@ -14061,10 +14061,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-32 questions on [spec/formats/go.md](spec/formats/go.md).
+34 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 32 questions</summary>
+<summary>Q-GO: 34 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14100,6 +14100,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-32](spec/formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database) | `require` is the Go format's own; the engine leaves it to the checksum database | Decided by the development agent on 2026-12-13 while building GO-5 | (a), recorded as [ADR-471](#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves). | [ADR-471](#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves) |
 | [Q-GO-35](spec/formats/go.md#q-go-35--a-virtuals-relay-refuses-a-module-any-member-keeps-private-whatever-the-caller-reads) | A virtual's relay refuses a module any member keeps private, whatever the caller reads | Decided by the development agent on 2026-12-13 while building GO-8 | (a) Every active member: a local member that holds a version of the module, or a claim that keeps it from the relaying member, makes it private | — |
 | [Q-GO-36](spec/formats/go.md#q-go-36--a-list-a-remote-member-knows-answers-200-empty-or-not) | A list a remote member knows answers `200`, empty or not | Decided by the development agent on 2026-12-13 while building GO-8 | (a) `200` with an empty body where a remote member's stored list answered, `404` where no member knows the module | — |
+| [Q-GO-37](spec/formats/go.md#q-go-37--the-publish-by-curl-is-a-snippet-of-the-client-go-not-a-client-of-its-own) | The publish by curl is a snippet of the client `go`, not a client of its own | Decided by the development agent on 2026-12-13 while building GO-9 | (a) The publish (`git archive`, `curl`) is the publish snippet of `go` | — |
+| [Q-GO-38](spec/formats/go.md#q-go-38--the-screens-upload-reads-the-module-and-the-version-from-the-zip) | The screen's upload reads the module and the version from the zip | Decided by the development agent on 2026-12-13 while building GO-9 | (a) The browser reads the first entry's folder and puts the zip at its path; a zip it cannot read goes to `module.zip`, whose `400` names the path, once more | — |
 
 </details>
 

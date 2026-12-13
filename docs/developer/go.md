@@ -187,6 +187,31 @@ flowchart LR
 | [handlers_remote.go](../../internal/formats/go/handlers_remote.go) | `remoteLatest`, `remoteInfoDoc`, `remoteQueryInfo` and `remoteListed`: a remote's answers without the authorization, which a virtual's member request reuses |
 | [relay.go](../../internal/formats/go/relay.go) | `virtualSumDB`, `virtualPrivate` and `relays`; the route serves every class, and a local answers `404` |
 
+## Setup, guide and screens
+
+The client `go` (GO-9, R-GO-018, R-GO-019) carries the whole path in one tab: the token in `~/.netrc`, `GOPROXY`, `GONOSUMDB`, the get,
+and the publish by `git archive` and `curl` (Q-GO-37). `GONOSUMDB` names the prefixes of the modules the repository's local members hold:
+the API reads them for any format whose template names `.LocalPrefixes` and that cuts names by `PackagePrefixer`.
+
+```mermaid
+flowchart LR
+  T["setup.go: go.nosumdb.configure<br/>names .LocalPrefixes"] --> A["api/v1 setup_prefixes.go:<br/>local members, package view<br/>with the caller's scope, 200 by name"]
+  A --> C["Format.PackagePrefix:<br/>the first two path elements, at most 5"]
+  C --> S["GONOSUMDB=git.corp.example/payments,…<br/>none read: the marked example"]
+```
+
+| File | Responsibility |
+|---|---|
+| [setup.go](../../internal/formats/go/setup.go) | The client and its six templates; `PackagePrefix` and `MaxPackagePrefixes`; the `.netrc` line keyed by `hostport`, as the go command looks it up |
+| [guide.go](../../internal/formats/go/guide.go), [guide/](../../internal/formats/go/guide/) | The guide's sections, each filtered to the classes the descriptor serves (the virtual's join with GO-8) |
+| [setup_prefixes.go](../../internal/api/v1/setup_prefixes.go) | `LocalPrefixes`: the local members, the read through the view, the prefixes once each |
+| [go-facts.ts](../../web/src/app/views/packages/go-facts.ts) | The version page's block **Module**, the requirements as the block of dependencies, the state against the checksum database, a module's other major versions |
+| [go-api.ts](../../web/src/app/api/go-api.ts), [go-upload-dialog.ts](../../web/src/app/features/repositories/content/go-upload-dialog.ts) | **Upload module**: the module and the version read from the zip's first local header, case-encoded into the `/files/` path; a zip it cannot read goes to `module.zip` and once more to the path the `400` names (Q-GO-38) |
+
+The remote's creation form shows the preset's `checksumDatabase` in its field: the format list serves a preset's `settings`, and
+`withPresetDefaults` makes them the schema's defaults while the preset's URL stands, so the field holds the value and the create omits
+it for the server to store (R-REPO-062). The renders' modules are [go.ts](../../web/e2e/renders/go.ts).
+
 ## Tests
 
 | Tier | Package: what | Data | Package seconds (measured 2026-12-13; with `-race` as `make test` about 1.2 each) |
@@ -205,3 +230,6 @@ flowchart LR
 | Integration | [govirtual](../../test/integration/govirtual/): a local and a remote of the stub with its checksum database in two virtuals (one with a deploy target): the publish through the virtual and `405` without a target, the shadowing check of a first publish to the local, the merged list after a claim, an untagged module, `@latest`, `.info` and files from the first member, a caller who may not fill, the relay and a private lookup refused (`TestR_GO_015_R_GO_016_R_GO_014_*`, one installation) | modules of one `go.mod`, about 200 bytes | 7.1 with the installation's setup |
 | Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the delete through the items API and `/files/`, the tombstone, a `.mod` alone refused (`TestR_GO_009_*`, one installation for its five cases); an endpoint with a rule `>=v1.1.0`, the marks and the dependents through the package API (`TestR_GO_021_*`, one installation) | zips of 200 to 700 bytes | about 13, each test's installation 1.3 to 3.9 of it |
 | e2e | set `go` ([go_test.go](../../test/e2e/go_test.go), [e2e.md](e2e.md#the-go-tests)): the runner's go command through a virtual over a local and a remote of the stub in the kind cluster, verified through the virtual's relay, and its `401` without a `.netrc` (`TestR_GO_017_TheGoCommand`) | two modules of one `go.mod`, zips of about 200 bytes | 2.6 to 2.9; the step 26 to 46 s |
+| Unit | `go`: every snippet of the three classes, no token in a URL or an argument, the `.netrc` host as the URL writes it, the prefix, the guide for every class, its codes (`TestR_GO_018_*`); `api/v1`: the setup with the prefixes of the local members through the view (`TestR_GO_018_*`) | strings | under 0.01 each |
+| Web unit | `clients.spec.ts`, `go-facts.spec.ts`, `go-api.spec.ts`, `go-upload-dialog.spec.ts`, the Go cases of `repository-create.spec.ts`, `repository-content.spec.ts`, `package-detail.spec.ts` and `package-version.spec.ts` (R-GO-006, R-GO-018, R-GO-019) | the fakes' modules, a zip of a few hundred bytes | 1.7 for the 13 cases, 0.44 the slowest |
+| Renders | `new-go-*`, `setup-go-*`, `repository-go-upload`, `repository-settings-go-remote`, `package-go-versions`, `package-version-go*` over [go.ts](../../web/e2e/renders/go.ts)'s five modules; the selection keeps seven pairs on a push | zips of a few hundred bytes | 182 of worker time for the 15 pairs of screen and kind; the push's 8 pairs 84 |

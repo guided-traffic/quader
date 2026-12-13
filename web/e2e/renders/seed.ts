@@ -21,6 +21,7 @@ import { edge, root, stateDir } from './paths';
 import { hubUrl, model, seedModels } from './models';
 import { ollamaRepos, seedOllama } from './ollama';
 import { helmRepos, seedHelm } from './helm';
+import { goRemoteSettings, goRepos, seedGo } from './go';
 import { seedEarlierImages } from './earlier-images';
 import { seedOciKinds } from './oci-kinds';
 import { pypiRepos, seedPypi } from './pypi';
@@ -43,7 +44,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform' | 'huggingface' | 'ollama' | 'pypi' | 'helm' | 'go';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -68,6 +69,8 @@ export interface RepoSeed {
    * installation, whose address is a loopback one.
    */
   readonly privateAddresses?: boolean;
+  /** The format's settings member of the repository document, as its schema names it (`go`: `checksumDatabase`, `privatePaths`). */
+  readonly settings?: Readonly<Record<string, unknown>>;
 }
 
 export const projects = [
@@ -282,6 +285,10 @@ export const repositories: readonly RepoSeed[] = [
   // The Helm charts of the payments team (formats/helm.md R-HELM-021, helm.ts), and a remote of them that reads their index.
   { project: otherProject, key: helmRepos.local, format: 'helm', class: 'local', description: 'Helm charts of the payments team.' },
   { project: mainProject, key: helmRepos.cache, format: 'helm', class: 'remote', description: 'The charts of the payments team, cached.', url: `${edge}/api/helm/${otherProject}/${helmRepos.local}/`, downloadOnProbe: false },
+  // The Go modules of the platform team (formats/go.md R-GO-019, go.ts), and a remote of them that fetched one version: the public
+  // checksum database, and the team's modules kept from it as private paths.
+  { project: otherProject, key: goRepos.local, format: 'go', class: 'local', description: 'Go modules of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
+  { project: mainProject, key: goRepos.cache, format: 'go', class: 'remote', description: 'The modules of go-modules, cached.', url: `${edge}/api/go/${otherProject}/${goRepos.local}/`, downloadOnProbe: false, settings: goRemoteSettings },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
@@ -563,6 +570,7 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
     if (publicRemotes.includes(r)) body['remote'] = { ...(body['remote'] as object | undefined), availability: { mode: 'offline' } };
     if (r.vulnerabilities) body['vulnerabilities'] = r.vulnerabilities;
     if (r.unlisted) body['unlisted'] = true;
+    if (r.settings) body[r.format] = r.settings;
     if (r.class === 'virtual') {
       const target = r.members?.find((m) => repositories.find((x) => x.key === m)?.class === 'local');
       body['virtual'] = { members: r.members ?? [], deployTarget: target ?? null };
@@ -906,6 +914,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await seedOllama(ctx, otherProject, token);
   await seedPypi(ctx, otherProject, mainProject, token);
   await seedHelm(ctx, otherProject, token);
+  await seedGo(ctx, otherProject, mainProject, token);
 }
 
 /**

@@ -82,7 +82,8 @@ schema of the member `go` ([settings.schema.json](../../../internal/formats/go/s
 `ChecksumFormatChecked` (R-GO-012, Q-GO-32). GO-6 added
 `upstreamPresets` ([presets.go](../../../internal/formats/go/presets.go)) and, on the remote adapter, `MirrorLister` and `ProbeHinter`.
 GO-8 added the class virtual with `priorityMembers` and its adapter ([virtual.go](../../../internal/formats/go/virtual.go), kit check 5);
-`clients` and the other interfaces of the list below are not built (package GO-9).
+GO-9 added `clients` and the guide ([setup.go](../../../internal/formats/go/setup.go), [guide.go](../../../internal/formats/go/guide.go))
+and `PackagePrefixer` (R-GO-018).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
 `internal/formats/go` with the package clause `gomod`, its data port `internal/formatdata/go` likewise (Q-GO-1). Its descriptor:
@@ -98,7 +99,7 @@ The format `go` is registered in `internal/formats/all` ([all.go](../../../inter
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the module path as written |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local module keeps remotes away from its path (R-GO-015) |
 | `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the README is in the zip; clients read `@v/list`; the `h1:` hashes are the checksum database's |
-| `clients` | `go`, `curl` | R-GO-017 |
+| `clients` | `go`, whose publish snippet is `git archive` and `curl` | R-GO-018 |
 | `PropertyPrefix` | `go.` | `go.module`, `go.version`, `go.goVersion` on every zip (R-GO-005) |
 | `settingsSchema` | the member `go`: a remote's `checksumDatabase` and `privatePaths` | R-GO-012, R-GO-014 |
 | `ChecksumFormatChecked` | `true` | a remote binds a fill to the checksum database's `h1:` hashes itself, so `require` is the format's (Q-GO-32) |
@@ -116,7 +117,8 @@ The format `go` is registered in `internal/formats/all` ([all.go](../../../inter
   (Q-GO-21). It needs no `NameServer` and no `DocumentNamedArtifacts`: `<module>/@v/list` is a module's package document, and every file
   lies at the path the protocol derives.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/go`, `internal/formatdata/go` and the
-  composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format adds nothing to the platform.
+  composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format adds to the platform only the setup's `LocalPrefixes` and the
+  `PackagePrefixer` that cuts them ([api-and-ui.md](../api-and-ui.md) R-API-030, R-GO-018).
 
 Acceptance criteria:
 
@@ -168,7 +170,9 @@ Priority: **P1** · Covers: PKG-GO-002
 Status: **Partly built**: the rules are built (GO-1): `Check`, `Escape`, `Unescape`, `EscapeVersion`, `UnescapeVersion`, `SplitMajor`,
 `Fold`, `Confused` and `MatchPrefix` of [modpath/modpath.go](../../../internal/formats/go/modpath/modpath.go); unit `TestR_GO_003_*`. The
 path as the identity of patterns and claims, the case-encoded storage path and the `409` of a local repository are built (GO-2,
-[upload.go](../../../internal/formats/go/upload.go), integration `golocal`). The screens (GO-9) and a remote's two spellings (GO-4) are not.
+[upload.go](../../../internal/formats/go/upload.go), integration `golocal`). The screens show the path as written and the screen's upload
+case-encodes it (GO-9, `caseEncode` of [go-api.ts](../../../web/src/app/api/go-api.ts), web unit `go-api.spec.ts`). A remote's two
+spellings (GO-4) are not.
 
 - A module path is what `module.CheckPath` of golang.org/x/mod accepts: a valid import path whose first element is a host name in lower
   case with a dot, a major version suffix `/vN` (N ≥ 2) or gopkg.in's `.vN`, no element that begins with a dot; at most 512 bytes.
@@ -253,7 +257,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-GO-006
 
 Status: **Built** (GO-2): [upload.go](../../../internal/formats/go/upload.go), [hooks.go](../../../internal/formats/go/hooks.go);
-integration `TestR_GO_006_APublishByPUTOfAModuleZip` of `golocal`, unit `TestR_GO_006_*`. The screen's upload is GO-9's.
+integration `TestR_GO_006_APublishByPUTOfAModuleZip` of `golocal`, unit `TestR_GO_006_*`. The screen's upload (GO-9):
+[go-api.ts](../../../web/src/app/api/go-api.ts), [go-upload-dialog.ts](../../../web/src/app/features/repositories/content/go-upload-dialog.ts),
+web unit `go-api.spec.ts`, `go-upload-dialog.spec.ts` and `repository-content.spec.ts`, render `repository-go-upload`.
 
 The go command has no publish. A pipeline publishes a version by `PUT` of its module zip (Q-GO-4):
 
@@ -283,7 +289,10 @@ curl --fail --config - -T lib.zip https://quader.example.com/api/go/acme/go-loca
 - **Answers**: `201` with the line `<module> <version> published`, and `; left out: <folders>` when R-GO-005 left files out; `200` with
   `<module> <version> is published with the same files` for a repeat (R-GO-007); `400`, `403` and `409` with one line naming the reason.
 - **`/files/`**: `PUT /files/<p>/<r>/<emodule>/@v/<version>.zip` (`RawDeployer`, R-STOR-007) runs the same; a `PUT` of any other path
-  answers `400` with the path a zip belongs at. The screen's upload (`ScreenPublisher`) takes a zip and the version and appends the path.
+  answers `400` with the path a zip belongs at. The screen's upload (`ScreenPublisher`, **Upload module** on a local repository's page)
+  takes a zip alone: it reads the module and the version from the zip's first entry, `<module>@<version>/…`, and puts the zip at its
+  path; a zip whose prefix it cannot read goes to `module.zip`, and the `400` that names the path it belongs at sends it there once
+  more. The server reads the zip again and runs every check above.
 
 Acceptance criteria:
 
@@ -679,19 +688,29 @@ Acceptance criteria: R-GO-023's e2e set.
 ### R-GO-018 · Setup snippets and guide
 Priority: **P1** · Covers: PKG-GO-004
 
-Status: **Not built** (package GO-9).
+Status: **Built** (GO-9): [setup.go](../../../internal/formats/go/setup.go), the guide ([guide.go](../../../internal/formats/go/guide.go),
+[guide/](../../../internal/formats/go/guide/)), the prefixes of `GONOSUMDB` ([setup_prefixes.go](../../../internal/api/v1/setup_prefixes.go));
+unit `TestR_GO_018_*` of `formats/go` and `api/v1`, kit `TestR_GO_001_Conformance` (check 8); web unit `clients.spec.ts`; renders
+`setup-go-local`, `setup-go-remote`. The virtual class's snippets follow its adapter (GO-8): the templates name it already.
 
 The client setup (R-API-030) gives each client its snippets; the token is read from the environment, never typed into a command, a URL
 or `GOPROXY` (Q-GO-17):
 
 | Client | Configure | Install | Publish |
 |---|---|---|---|
-| `go` | `printf 'machine quader.example.com login quader password %s\n' "$QUADER_TOKEN" >> ~/.netrc && chmod 600 ~/.netrc`, then `go env -w GOPROXY=<repo>` and `go env -w GONOSUMDB=<prefixes>` | `go get <module>@<version>` | — |
-| `curl` | — | — | R-GO-006's two lines, the credential on standard input |
+| `go` | `touch ~/.netrc && chmod 600 ~/.netrc`, `printf 'machine quader.example.com:8443 login quader password %s\n' … "${QUADER_TOKEN}" >>~/.netrc`, then `go env -w GOPROXY=<repo>` and `go env -w GONOSUMDB=<prefixes>` | `go get <module>@<version>` | R-GO-006's two lines, `git archive` and `curl`, the credential on standard input |
+
+- **The `.netrc` line** names the host with its port where the URL has one: the go command looks a credential up by the URL's host and
+  port (`hostport`): go 1.27.5 sent no credential to `localhost:<port>` for a line `machine localhost` and answered the `401`, and sent
+  it for `machine localhost:<port>` [V]. A URL without a port gets the bare host. The file is made readable by its owner alone before the
+  line is appended.
+- **One client.** `curl` is no client of its own: the publish is a snippet of `go`, as Helm's upload by curl is Helm's.
 
 - **`GONOSUMDB`** names the prefixes of the modules the repository's local members hold (the first two elements of each path, such as
-  `git.example.com/acme`, at most five, comma-joined); a repository whose locals hold none shows the line with `<your module prefix>`
-  and the guide says why it matters. A remote alone gets no such line.
+  `git.example.com/acme`, at most five, comma-joined, R-API-030); a repository whose locals hold none, or none the reader may read,
+  shows the line with the example `git.example.com/acme` marked as the reader's part, and the guide says why it matters. A remote alone
+  gets no such line. The virtual's guide adds that a module a local member holds is private to the virtual's database relay
+  (R-GO-014) also where a remote member serves its path, so the go command verifies the remote's versions only with it in `GONOSUMDB`.
 - **Left out of the plain path**, each with its reason in the guide: credentials in the URL (they stand in `go env` and in logs);
   `GOPRIVATE` (it also sets `GONOPROXY`, which sends those modules past Quader); `,direct` (a module no member holds would come from its
   version control, past Quader's rules and scans); `GOSUMDB=off`; `GOFLAGS=-mod=mod` (it decides whether the go command may change
@@ -710,7 +729,13 @@ Acceptance criteria:
 ### R-GO-019 · The screens of a Go repository
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Not built** (package GO-9).
+Status: **Partly built** (GO-9): New Go repository's local and remote, the preset's checksum database the value in its field
+([repository-create.ts](../../../web/src/app/features/repositories/repository-create.ts) with `presetSettingsOf` and
+`withPresetDefaults`, web unit `repository-create.spec.ts`); the version page's block **Module**, the requirements and the retraction's
+link ([go-facts.ts](../../../web/src/app/views/packages/go-facts.ts), web unit `go-facts.spec.ts`); a module's other major versions
+([package-detail-view.ts](../../../web/src/app/views/packages/package-detail-view.ts), web unit `package-detail.spec.ts`); renders `go-*`
+and `setup-go-*`. The virtual class's creation flow and screens wait for its adapter (GO-8); the version's **Download** is the platform's
+**Files** tab.
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -822,7 +847,7 @@ Acceptance criteria:
 ### R-GO-023 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (GO-1 to GO-8 and GO-10; the snippets' unit cases come with GO-9). Measured on 2026-12-13 [V], each case with its
+Status: **Built** (GO-1 to GO-10). Measured on 2026-12-13 [V], each case with its
 seconds in the Tests table of [go.md](../../developer/go.md#tests):
 
 | Tier | Package | Seconds |
@@ -830,6 +855,9 @@ seconds in the Tests table of [go.md](../../developer/go.md#tests):
 | Unit and kit | `internal/formats/go/...`, `internal/formatdata/go` with `-race -cover`; the kit's `TestR_GO_001_Conformance` alone | 9.7 package seconds; 0.13 |
 | Integration | `golocal`, `goremote`, `govirtual`, each with its installations (under a machine load of 20 to 40 on 20 cores) | about 13, 10 and 7 |
 | e2e | the set `go` on the worktree's kind cluster: its go test, the step with the stub's image built ([e2e.md](../../developer/e2e.md#the-go-tests)) | 2.6 to 2.9; 26 to 46 |
+
+GO-9's unit cases (the snippets, the guide, the prefixes) take under 0.01 s each, its 13 web unit cases 1.7 s together, and its
+render screens 15 pairs of screen and kind, 182 s of worker time, of which the 8 pairs of the push's budget take 84 s (measured 2026-12-13) [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1354,6 +1382,36 @@ of pseudo-versions alone lists nothing at its upstream.
 | (b) `404` whenever nothing is listed | One rule | An untagged module cannot be fetched through the virtual |
 
 **Choice:** (a). **Applied in the spec:** R-GO-015.
+
+### Q-GO-37 · The publish by curl is a snippet of the client `go`, not a client of its own
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-9 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-GO-018's table named `curl` a client beside `go`, with a publish alone. A client of the format list is a tab of **Set up
+client**, and Helm's upload by curl is a snippet of the client Helm (R-HELM-020).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The publish (`git archive`, `curl`) is the publish snippet of `go` (chosen) | One tab with the whole path: the token, `GOPROXY`, `GONOSUMDB`, the get and the publish to the same host; Helm's shape | The tab's name says Go while the publish runs git and curl |
+| (b) A client `curl` with the publish alone | The table as written | A second tab of one command, opened only to publish; a reader of the first tab never learns how a module gets in |
+
+**Choice:** (a). **Applied in the spec:** R-GO-001's descriptor, R-GO-018.
+
+### Q-GO-38 · The screen's upload reads the module and the version from the zip
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-9 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-GO-006 had the screen's upload take a zip and the version. A module zip names both in the folder of every entry,
+`<module>@<version>/`, which the server checks the path against.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The browser reads the first entry's folder and puts the zip at its path; a zip it cannot read goes to `module.zip`, whose `400` names the path, once more (chosen) | No field to fill: the plain path is one file; a version typed apart from the zip cannot disagree with it | The browser reads the zip's first header; a zip whose first entry has another folder costs one refused request |
+| (b) A field for the version | The sentence as written | A field the reader can get wrong, refused by the server with `400`; the module path would still come from the zip |
+
+**Choice:** (a). **Applied in the spec:** R-GO-006.
 
 ## What this does not cover
 

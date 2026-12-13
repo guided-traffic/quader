@@ -28,8 +28,7 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
   clamav: ['clamav-setup', 'clamav-databases', 'clamav-database', 'clamav-version-details'],
   deb: ['new-deb-local', 'setup-deb', 'repository-settings-deb', 'repository-settings-deb-keys', 'package-deb', 'package-version-deb-details'],
   generic: ['setup-generic', 'repository-generic', 'repository-settings-generic', 'repository-settings-generic-advanced'],
-  // No screen of its own until its setup and its package screens exist (formats/go.md R-GO-017, R-GO-019).
-  go: [],
+  go: ['new-go-local', 'new-go-remote', 'setup-go-local', 'repository-settings-go-remote', 'package-go-versions', 'package-version-go', 'package-version-go-details'],
   helm: ['new-helm-local', 'new-helm-remote', 'setup-helm-local', 'package-helm-versions', 'package-version-helm', 'package-version-helm-details'],
   huggingface: ['new-huggingface-remote', 'setup-huggingface', 'package-huggingface-versions', 'package-version-huggingface-files'],
   // No screen of its own until its setup and its package screens exist (formats/maven.md R-MVN-020, R-MVN-023).

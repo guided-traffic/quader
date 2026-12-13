@@ -1,0 +1,66 @@
+- heading "Set up client" [level=1]
+- img "Public": public
+- link "platform/go-modules":
+  - /url: /ui/projects/platform/repositories/go-modules
+- img "Also distributed through the Bastion ui-dev (localhost:<port>)": fort
+- text: Go Local
+- textbox "Client address": https://localhost:<port>/api/go/platform/go-modules/
+- button "Copy client address"
+- text: Install from
+- button "About Install from"
+- combobox "Install from":
+  - option "This installation (localhost:<port>)" [selected]
+  - option "Bastion ui-dev · localhost:<port>"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph: Every module comes through this repository, for every project of your user.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ go env -w GOPROXY=https://localhost:<port>/api/go/platform/go-modules
+  - paragraph:
+    - text: The go command checks your own modules against
+    - code: go.sum
+    - text: alone and never names them to sum.golang.org.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ go env -w GONOSUMDB=git.example-company.com/platform
+- region "Install":
+  - heading "Install" [level=2]
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ go get git.example.com/acme/lib
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph: Zips the tag as the go command does and uploads it with the token from standard input.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: "$ git -c core.autocrlf=input -c core.eol=lf archive --format=zip --prefix=git.example.com/acme/lib@v1.4.0/ -o lib.zip v1.4.0 $ curl --fail-with-body --config - -T lib.zip https://localhost:<port>/api/go/platform/go-modules/git.example.com/acme/lib/@v/v1.4.0.zip <<EOF user = \"quader:${QUADER_TOKEN}\" EOF"
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a local repository is" [level=3]:
+    - button "What a local repository is"
+  - heading "Point the go command at the repository" [level=3]:
+    - button "Point the go command at the repository"
+  - heading "Where the go command reads the token" [level=3]:
+    - button "Where the go command reads the token"
+  - heading "Add modules" [level=3]:
+    - button "Add modules"
+  - heading "Publish a module version" [level=3]:
+    - button "Publish a module version"
+  - heading "Retract, deprecate and delete" [level=3]:
+    - button "Retract, deprecate and delete"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

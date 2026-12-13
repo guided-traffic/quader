@@ -1,0 +1,53 @@
+# Go modules
+
+Fetch modules with the go command, publish a module version from a tag with git and curl or on the page, and cache Go's module mirror.
+
+| Class | What it serves | How a client reaches it |
+|---|---|---|
+| Local | the module zips you upload | `GOPROXY` takes the repository URL; publish to `<repository URL><module>/@v/<version>.zip` |
+| Remote | the modules of a module proxy such as `https://proxy.golang.org/`, fetched when a client first asks | `GOPROXY` takes the repository URL |
+
+A module path is a package, its semantic version a version; a version is its zip, with its `go.mod` beside it.
+
+## Configure the client
+
+**Set up client** has one tab, **Go (go command)**. The token never stands on a command line or in `GOPROXY`: the go command reads it
+from `~/.netrc` for the repository's host, and curl from its configuration on standard input. On a local repository, `GONOSUMDB` names
+the prefixes of the modules it holds (up to five, read from its modules), so the go command checks them against `go.sum` alone and never
+names them to sum.golang.org. The guide below the snippets says what is left out and why.
+
+![Set up client of a local Go repository: the token in ~/.netrc, GOPROXY, GONOSUMDB with the repository's module prefix, go get and the publish by git archive and curl](../shots/setup-go.light.png)
+
+```sh
+# example: the repository web/go-modules
+go env -w GOPROXY=https://quader.example.com/api/go/web/go-modules/
+go env -w GONOSUMDB=git.example.com/acme
+go get git.example.com/acme/lib
+git archive --format=zip --prefix=git.example.com/acme/lib@v1.4.0/ -o lib.zip v1.4.0
+```
+
+A remote offers **Go module mirror** with one click; its **Checksum database** stands at `sum.golang.org` under **Advanced settings**,
+beside **Private module paths**. Its **Test connection** says when the address is a web site and not a module proxy.
+
+## Upload from the page
+
+**Upload module** on a local repository's page takes the zip that `git archive --prefix=<module>@<version>/` writes of a tag. Quader
+reads the module and the version from the zip's folder and runs every check of an upload; a module version is published once.
+
+## A version's page
+
+| Tab | What it shows |
+|---|---|
+| **README** | the module's README, read from its zip |
+| **Details** | the module path, the go and toolchain lines of its `go.mod`, the state against the checksum database (a remote's version), the two `go.sum` lines with a copy button, and its requirements, the indirect ones marked |
+| **Files** | the zip and its `go.mod` |
+
+A module's page names its other major versions the project holds (`…/v2`, `…/v3`). A version a later `go.mod` retracts carries
+**Yanked** and the rationale, with a link to the version that retracts it; a module whose newest `go.mod` deprecates it carries
+**Deprecated** and the comment. Both come from the module's own `go.mod`: Quader has no retraction or deprecation of its own for Go.
+
+| Checksum database | Means |
+|---|---|
+| **Verified** | the zip's and the `go.mod`'s hashes are those the database's signed log records |
+| **Not in the checksum database** | the database does not know the version; the remote stored it as the upstream sent it |
+| **Not checked** | the remote checks no database for this module (**Private module paths**, or no database set) |

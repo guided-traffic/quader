@@ -153,6 +153,7 @@ export interface DocPages {
     | 'configure-the-client'
     | 'upload-from-the-page';
   'formats/helm-charts': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
+  'formats/go-modules': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
   'formats/files':
     | 'browse'
     | 'publish-a-file-only-its-address-opens'

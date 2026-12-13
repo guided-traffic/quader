@@ -110,6 +110,7 @@ import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { pypiProject, pypiRepos } from './pypi';
 import { helmChart, helmRepos, helmSigned } from './helm';
+import { goDeprecated, goModule, goRepos, moduleZip } from './go';
 import {
   capacityConnections,
   capacityGuard,
@@ -651,6 +652,50 @@ async function* helmUpload(page: Page): AsyncGenerator<string> {
   yield 'completed';
   await page.unroute(deploy);
   await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload module on a local Go repository (formats/go.md R-GO-006): the page with the act in the toolbar of its modules, the dialog with the
+ * zip `git archive` writes of a tag chosen, and the result (the walk answers the deploy, so the seed's repository stays as it is).
+ */
+async function* goUpload(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions button');
+  if ((await act.count()) === 0) return;
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-go-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  const version = 'v1.5.0';
+  await dialog.locator('input[type=file]').setInputFiles({ name: `ledger-${version}.zip`, mimeType: 'application/zip', buffer: moduleZip(goModule.name, version) });
+  yield 'upload';
+  const deploy = `**/files/${otherProject}/${goRepos.local}/**`;
+  const path = `${goModule.name}/@v/${version}.zip`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(r, uploadedItem(new URL(`/api/v1/projects/${otherProject}/repositories/${goRepos.local}/content/${path}`, r.request().url())), {
+          status: 201,
+        })
+      : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="go-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * A Go module version the remote checked against the checksum database (formats/go.md R-GO-012, R-GO-019): the seed's remote keeps the
+ * team's modules from the public database, so its version is `Not checked`; the version's read is answered in the browser with the state
+ * `Verified`, as a module of a public path stands.
+ */
+async function* goVerified(page: Page): AsyncGenerator<string> {
+  const details = `**/api/v1/packages/*/versions/${goModule.version}`;
+  await page.route(details, (route) => amend<'PackageVersion'>(route, (body) => ({ ...body, metadata: { ...body.metadata, checksumDatabase: 'verified' } })));
+  await page.reload();
+  await expect(page.locator('main [data-testid="go-sumdb"]')).toBeVisible();
+  yield '';
+  await page.unroute(details);
 }
 
 /** A detached armored signature as `gpg --armor --detach-sign` writes one: the walks answer its post, so its bytes are never checked. */
@@ -2633,6 +2678,11 @@ const terraformCreate: Screen[] = [
   { id: 'new-helm-local', path: `/ui/projects/${mainProject}/repositories/new/helm`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-helm-remote', path: `/ui/projects/${mainProject}/repositories/new/helm`, kinds: ['power'], walk: helmRemoteForm, de: true },
   { id: 'new-helm-virtual', path: `/ui/projects/${mainProject}/repositories/new/helm`, kinds: ['power'], walk: createForm('Virtual') },
+  // A Go repository (formats/go.md R-GO-019): a local one asks nothing else; a remote offers Go's module mirror, its checksum database
+  // the value in the field of Advanced settings, and the connection test's hint for a web site's address. The virtual class waits for
+  // its adapter.
+  { id: 'new-go-local', path: `/ui/projects/${mainProject}/repositories/new/go`, kinds: ['power'], walk: createForm('Local'), de: true },
+  { id: 'new-go-remote', path: `/ui/projects/${mainProject}/repositories/new/go`, kinds: ['power'], walk: goRemoteForm, de: true },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -2751,6 +2801,43 @@ async function* helmRemoteForm(page: Page): AsyncGenerator<string> {
       code: 'helm_index_expected',
       message:
         "https://cert-manager.io/docs/index.yaml is no index.yaml. A chart repository's URL is the folder of its index.yaml, as helm repo add takes it.",
+    },
+  });
+  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
+  yield 'test-hint';
+  await page.unroute('**/upstream-tests');
+}
+
+/**
+ * A new Go remote (formats/go.md R-GO-013, R-GO-019): Go module mirror pressed with its URL in the field; Advanced settings open with the
+ * preset's checksum database in its field; then a web site's address typed, whose test answers `answered` with the format's hint
+ * (answered by the route, so no proxy is contacted). Nothing is created.
+ */
+async function* goRemoteForm(page: Page): AsyncGenerator<string> {
+  await chooseProject(page);
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  await expect(page.locator('#f-remote-url')).toHaveValue('https://proxy.golang.org/');
+  yield 'presets';
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  await expect(page.locator('#f-go-checksumDatabase')).toHaveValue('sum.golang.org');
+  yield 'advanced';
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await page.locator('#f-remote-url').fill('https://pkg.go.dev/');
+  const body = testAnswer({
+    verdict: 'answered',
+    probeUrl: 'https://pkg.go.dev/golang.org/x/mod/@v/list',
+    credential: 'none',
+    httpStatus: 404,
+    authenticated: null,
+    durationMs: 74,
+    tls: { peerSubject: 'CN=pkg.go.dev', notAfter: '2027-02-14T00:00:00Z' },
+    hint: {
+      code: 'go_proxy_expected',
+      message: "https://pkg.go.dev/ answered with a web page. A module proxy's URL is what GOPROXY takes, such as https://proxy.golang.org/.",
     },
   });
   await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
@@ -4746,6 +4833,8 @@ export const screens: readonly Screen[] = [
   },
   // Helm's Upload chart (formats/helm.md R-HELM-011): an archive and its provenance file, the deploys answered by the walk.
   { id: 'repository-helm-upload', path: `${O}/repositories/${helmRepos.local}`, kinds: ['power'], walk: helmUpload, de: true },
+  // Go's Upload module (formats/go.md R-GO-006): the zip of a tag, its module and version read from its prefix; the deploy answered by the walk.
+  { id: 'repository-go-upload', path: `${O}/repositories/${goRepos.local}`, kinds: ['power'], walk: goUpload, de: true },
   // Debian's Upload package (R-DEB-006, Q-DEB-152): the real upload with the upload token, of a version the seed holds there already.
   { id: 'repository-deb-upload', path: `${O}/repositories/${longDebKey}`, kinds: ['power'], walk: debUpload, de: true },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
@@ -4924,6 +5013,17 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-helm-deprecated', path: ver(O, helmChart, helmChart.deprecated), kinds: ['plain', 'power'], de: true },
   { id: 'package-version-helm-signed', path: `${ver(O, helmSigned, helmSigned.version)}?tab=details`, kinds: ['plain'] },
   { id: 'package-helm-versions', path: pkg(O, helmChart), kinds: ['plain'], de: true, tables: versionList },
+  // A Go module's version (formats/go.md R-GO-019, go.ts): the README first, the module block with its go and toolchain lines and the
+  // go.sum lines as a detail, twelve requirements, one held here and linked; the version a later go.mod retracts, with its rationale; a
+  // deprecated module with its banner; the remote's version with its state against the checksum database, as it stands and verified;
+  // the module's versions with the retracted one marked and its other major version named.
+  { id: 'package-version-go', path: ver(O, goModule, goModule.version), kinds: ['plain'], de: true },
+  { id: 'package-version-go-details', path: `${ver(O, goModule, goModule.version)}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-go-retracted', path: ver(O, goModule, goModule.retracted), kinds: ['plain', 'power'], de: true },
+  { id: 'package-version-go-deprecated', path: ver(O, goDeprecated, goDeprecated.version), kinds: ['plain'], de: true },
+  { id: 'package-version-go-cached-details', path: `${ver(P, goModule, goModule.version)}?tab=details`, kinds: ['plain'] },
+  { id: 'package-version-go-verified', path: `${ver(P, goModule, goModule.version)}?tab=details`, kinds: ['plain'], walk: goVerified, de: true },
+  { id: 'package-go-versions', path: pkg(O, goModule), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
@@ -5436,6 +5536,10 @@ export const screens: readonly Screen[] = [
   { id: 'setup-helm-local', path: `${O}/repositories/${helmRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-helm-push', path: `${O}/repositories/${helmRepos.local}/setup?client=helm-push`, kinds: ['power'], de: true },
   { id: 'setup-helm-remote', path: `${P}/repositories/${helmRepos.cache}/setup`, kinds: ['power'] },
+  // Go (formats/go.md R-GO-018): the token in ~/.netrc, GOPROXY, GONOSUMDB with the prefixes of the repository's modules, the get, and the
+  // publish by git archive and curl; a remote's snippets without GONOSUMDB and without a publish.
+  { id: 'setup-go-local', path: `${O}/repositories/${goRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
+  { id: 'setup-go-remote', path: `${P}/repositories/${goRepos.cache}/setup`, kinds: ['power'] },
   { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
   { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).
@@ -5618,6 +5722,8 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-oci-virtual', path: `${O}/repositories/containers/settings`, kinds: admins, walk: allSections },
   { id: 'repository-settings-deb', path: `${O}/repositories/${longDebKey}/settings`, kinds: admins, walk: allSections, de: true },
   { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: storedPasswordAddress, de: true },
+  // A Go remote's settings (formats/go.md R-GO-012, R-GO-014): its checksum database and its private module paths among the format's.
+  { id: 'repository-settings-go-remote', path: `${P}/repositories/${goRepos.cache}/settings`, kinds: admins, walk: remoteSections, de: true },
   { id: 'repository-settings-deb-remote', path: `${O}/repositories/debian/settings`, kinds: admins, walk: remoteSections },
   // The section Mirror of an OCI and a Debian remote switched to the mode mirror, with the format's own mirror settings (G5-65).
   { id: 'repository-settings-oci-mirror', path: `${O}/repositories/docker-hub-remote/settings`, kinds: ['admin'], walk: mirrorMode },
