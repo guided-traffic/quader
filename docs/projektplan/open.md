@@ -190,9 +190,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      upstream still answer different `404` texts (the shared remote engine's, a small platform package). MVN-9 landed the same day: the task
      `maven-sweep` removes, hourly and only where a local turns `maven.snapshotBuildSweep` on (off by default, the window's field holding
      7 days, the owner's Q-MVN-27), a snapshot build superseded and unread for the window, never the newest or a release, holds while a
-     Bastion's download reports are behind, offers a dry run and lists a version's earlier builds (Q-MVN-39, Q-MVN-40). MVN-10 (the
-     screens and the setup) and MVN-11 (the e2e set `maven`) **in work** since 2026-12-13; FU-1 (Maven's group document in one
-     query, H-3442; a remote's hidden and missing files answer alike; the Go guide's code column) **in work** since 2026-12-13.
+     Bastion's download reports are behind, offers a dry run and lists a version's earlier builds (Q-MVN-39, Q-MVN-40). MVN-11 landed
+     the same day: the e2e set `maven` (Maven and Gradle deploy to and resolve from a virtual, a snapshot's two builds, a release's
+     second deploy refused, Gradle's `1.+`; about 9 runner minutes, only on a change of Maven's own files, and in the nightly), the
+     dev edge's certificate for a handshake without SNI (Q-MVN-43). MVN-10 (the screens and the setup) **in work** since 2026-12-13;
+     FU-1 (Maven's group document in one query, H-3442; a remote's hidden and missing files answer alike; the Go guide's code column)
+     **in work** since 2026-12-13.
      `mavenvirtual` was red once MVN-7's fill hook read the main JAR: a version counted as stored by any hooked file; now a format
      names its lead files (`LeadFillInspector`, ADR-474, Q-MVN-38). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a
      product of the end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
@@ -251,9 +254,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A two-platform provider version shows one platform's properties as the version's** (`terraform.os`, `arch` and `h1` of
   darwin/arm64 under "Set by Quader"): TF-4's `zipProperties` and the lead-file rule (Q-UI-1840) put them there; per-platform keys
   belong on the zip files only, so the version shows kind, namespace and type (the builder of TF-5, 2026-12-11).
-- **The armored public key of the key panels scrolls sideways at 1440 px when opened** (16 px in English, 11 in German; Terraform's and
-  Debian's panels have the same structure): one change for both, the armored key at full width below the table (the builder of TF-5,
-  2026-12-11; measured with the disclosure closed, not rendered open).
+- FU-2 **in work** since 2026-12-13: **The armored public key of the key panels scrolls sideways at 1440 px when opened** (16 px in
+  English, 11 in German; Terraform's and Debian's panels have the same structure): one change for both, the armored key at full width
+  below the table (the builder of TF-5, 2026-12-11; measured with the disclosure closed, not rendered open).
 - **A client case with an altered stored object** (Q-TF-38): built when the client-digest declaration of the zip route is built; until
   then an altered `SHA256SUMS.sig` is cut off by Quader's own download check before a client sees it.
 - **A remote's provider version keeps its upstream's signature only as a fingerprint**
@@ -271,20 +274,20 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `CleanupProtector`; one needs the stored refs through the data port and a new kind of protection, a contract change with its ADR. The
   remote fetches such a commit again (the builder of HF-12, 2026-12-11).
 - **The format kit does not tell a probe of one file apart** from a probe of a whole version (the builder of HF-12, 2026-12-11).
-- **Three text areas still scroll inside the page** (R-UI-215; seen in the renders of HF-4, 2026-12-11): "Mirror only these packages"
-  (`mirror-settings.ts`, visibly on `repository-settings-deb-mirror`), the include and exclude patterns (`repository-fields.ts`, three
-  rows fixed) and Debian's `upstreamKeys` (eight rows). One shared helper that sizes a text area to its content height, wrapped lines
-  included, with `area-grow` so the render check `inner-scroll` reports them; the schema form's lists grow by line count since HF-4, and a
-  long entry that wraps at 390 px would still scroll.
-- **The creation form's API request (`pre.code-block`) scrolls sideways by 137 px at 1024 px**, for every format (seen in the renders of
-  HF-4, 2026-12-11): the shared component wraps or contains it.
+- FU-2 **in work** since 2026-12-13: **Three text areas still scroll inside the page** (R-UI-215; seen in the renders of HF-4,
+  2026-12-11): "Mirror only these packages" (`mirror-settings.ts`, visibly on `repository-settings-deb-mirror`), the include and
+  exclude patterns (`repository-fields.ts`, three rows fixed) and Debian's `upstreamKeys` (eight rows). One shared helper that sizes a
+  text area to its content height, wrapped lines included, with `area-grow` so the render check `inner-scroll` reports them; the
+  schema form's lists grow by line count since HF-4, and a long entry that wraps at 390 px would still scroll.
+- FU-2 **in work** since 2026-12-13: **The creation form's API request (`pre.code-block`) scrolls sideways by 137 px at 1024 px**, for
+  every format (seen in the renders of HF-4, 2026-12-11): the shared component wraps or contains it.
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
 - **The model check holds a scanner slot on the call path until its walk ends**: a slow walk of a large pickle holds it; to be measured
   with one real file of several GB, as is the walk's throughput (the builder of HF-6, 2026-12-11).
-- **A long file name breaks the file trail at 390 px** (the copy icon drops below its line; seen in the renders of HF-6, whose seed now
-  uses a shorter name): a fix of the trail component.
+- FU-2 **in work** since 2026-12-13: **A long file name breaks the file trail at 390 px** (the copy icon drops below its line; seen in
+  the renders of HF-6, whose seed now uses a shorter name): a fix of the trail component.
 - **`GET /api/v1/malware/blobs/{sha256}` carries neither `scanner` nor `modelCheck`**: the finds view names the model check's find only
   by its signature `Pickle.Import.…` (the builder of HF-6, 2026-12-11).
 
@@ -305,8 +308,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   keeping the subdirectory in the stored archive's answer would cover the common layout of module monorepos (the builder of TF-7,
   2026-12-11). The translation was tested against the stub only; a real codeload.github.com archive was not fetched.
 
-- **The marker's notice wraps the principal mid-word at 390 px** (`ci:gitlab-internal/provisioning:platform-infrastructure`): the
-  notice should show the choice's name and keep the whole principal for the details (the builder of TFP-8, 2026-12-11).
+- FU-2 **in work** since 2026-12-13: **The marker's notice wraps the principal mid-word at 390 px**
+  (`ci:gitlab-internal/provisioning:platform-infrastructure`): the notice should show the choice's name and keep the whole principal
+  for the details (the builder of TFP-8, 2026-12-11).
 - **An issuer named `new` or `provisioning` has no page of its own**: both addresses below the CI identity's pages are taken by a page
   (`new` already today); the server should refuse both names (the builder of TFP-2, 2026-12-11).
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
@@ -314,8 +318,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   HF-7, 2026-12-11).
 - **Relative images inside a model card are lost**: link such an image to the stored file of the same commit through the renderer's
   linked mode (the builder of HF-7, 2026-12-11).
-- **A module's submodule and example READMEs are not shown**, the inputs and outputs table needs an HCL parser, and a README's code
-  blocks scroll sideways at 390 px (the builder of TF-DOC, 2026-12-11).
+- FU-2 **in work** since 2026-12-13 (the code blocks only): **A module's submodule and example READMEs are not shown**, the inputs and
+  outputs table needs an HCL parser, and a README's code blocks scroll sideways at 390 px (the builder of TF-DOC, 2026-12-11).
 - **The support bundle's grep pattern lacks a token in the Hub's spelling** (`hf_qdr…`, operations-and-observability.md): the log
   scrubber already covers it; add it with the next observability change (the builder of HF-TOK, 2026-12-11).
 - **The pages of a provider's documentation count against no quota**
@@ -325,21 +329,21 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
 - **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
   MAL-MC2, 2026-12-11).
-- **A stacked audit item's fingerprint button drops to its own line at 390 px** under a wrapped name (`quader-parts-text` is
-  inline-block): readable, for a style pass (the builder of UI-HASH2, 2026-12-11).
+- FU-2 **in work** since 2026-12-13: **A stacked audit item's fingerprint button drops to its own line at 390 px** under a wrapped
+  name (`quader-parts-text` is inline-block): readable, for a style pass (the builder of UI-HASH2, 2026-12-11).
 - **`findName` of `malware-find-words.ts` repeats the wording "Part of image"** that `fileWords` of `blob-name.ts` now holds: switch
   it to `fileWords` (the builder of UI-HASH2, 2026-12-11).
 - **A model opened in a repository's list shows only its held size** ("19.3 KiB"), not "held of declared" as the model's page does:
   that list asks without `include=declaredSize` (the builder of HF-SORT, 2026-12-12).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
-- **The system repository `scanner-trivy` is described as "Image scanning database"**, `scanner-grype` as "Image scanning database
-  (Grype)": the tool's name belongs in both (CLAUDE.md, a unit that runs a tool carries its name; seen in the render of the project
-  upstream, 2026-12-12).
-- **`digest_mismatch` of an image scan shows as its raw code** with no sentence on the vulnerability screens (so on `main` before
-  VULN-GRYPE; the builder of VULN-GRYPE, 2026-12-12).
-- **The "no database" banner says the task imports "every six hours"** also when the database comes from a local repository the
-  operator fills (the builder of VULN-GRYPE, 2026-12-12).
+- FU-2 **in work** since 2026-12-13: **The system repository `scanner-trivy` is described as "Image scanning database"**,
+  `scanner-grype` as "Image scanning database (Grype)": the tool's name belongs in both (CLAUDE.md, a unit that runs a tool carries
+  its name; seen in the render of the project upstream, 2026-12-12).
+- FU-2 **in work** since 2026-12-13: **`digest_mismatch` of an image scan shows as its raw code** with no sentence on the
+  vulnerability screens (so on `main` before VULN-GRYPE; the builder of VULN-GRYPE, 2026-12-12).
+- FU-2 **in work** since 2026-12-13: **The "no database" banner says the task imports "every six hours"** also when the database comes
+  from a local repository the operator fills (the builder of VULN-GRYPE, 2026-12-12).
 - **Ollama's own refusals keep `CodeOllamaBlobUploadUnknown` and `CodeOllamaBlobUploadInvalid`** beside the shared session codes
   `CodeUpload*` of LF-1: one set of codes for every format's session, folded in the next change of Ollama's push handler (the builder of
   LF-1, 2026-12-12).
