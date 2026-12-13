@@ -414,18 +414,49 @@ func TestR_SIG_013_HostileShapesAreRefusedWithinTheBounds(t *testing.T) {
 	}
 }
 
-func TestR_SIG_006_AStoredLayerThatIsGoneOrUnreadable(t *testing.T) {
+// TestR_SIG_011_ASignatureLayerNotStoredYetIsACheckThatCouldNotRun: a remote stores a signature manifest before its layer (the background
+// fetch of R-SIG-026, a client that pulls the manifest first), so a check that finds the manifest's signature layer missing could not run
+// (the job's attempts) and never reads it as malformed; once the layer is stored the same check is valid. One case per kind the layer
+// holds: a Sigstore bundle and cosign's simple-signing payload. An object store that is down is a check that could not run as well.
+// Unit, milliseconds, documents of about a kilobyte.
+func TestR_SIG_011_ASignatureLayerNotStoredYetIsACheckThatCouldNotRun(t *testing.T) {
 	f := newFixture(t)
+	pki := newPrivateCA(t)
 	subject := image("app")
 	blobs := newBlobs()
-	doc := bundleJSON(t, f.co.dsseBundle(t, statementOf(predicateCosignSign, "app", "sha256", subject[:]), time.Now()))
-	m := ociManifest(t, blobs, mediaBundleV03, subject, [][]byte{doc}, []string{mediaBundleV03}, nil)
-	delete(blobs.m, sha256.Sum256(doc))
-	in := scheme.Input{ItemBlob: m, Subject: subject, Blobs: blobs, Roots: f.roots}
-	wantState(t, check(t, in), signatures.StateMalformed, signatures.ReasonContentUnreadable)
-	blobs.err = errors.New("the object store is down")
-	if _, err := Check(context.Background(), in); !errors.Is(err, scheme.ErrTransient) {
-		t.Fatalf("error %v, want a transient one", err)
+	bundle := bundleJSON(t, f.co.dsseBundle(t, statementOf(predicateCosignSign, "app", "sha256", subject[:]), time.Now().Add(-3*time.Minute)))
+	payload := simpleSigningPayload(subject)
+	ann := map[string]string{
+		annSignature:   base64.StdEncoding.EncodeToString(sign(t, pki.leafKey, sha256Of(payload))),
+		annCertificate: string(certPEM(pki.leaf)), annChain: string(certPEM(pki.inter)) + string(certPEM(pki.root)),
+	}
+	for _, c := range []struct {
+		name  string
+		layer []byte
+		in    scheme.Input
+	}{
+		{"a Sigstore bundle", bundle, scheme.Input{
+			Scheme: signatures.SchemeSigstoreBundle, ItemBlob: ociManifest(t, blobs, mediaBundleV03, subject, [][]byte{bundle}, []string{mediaBundleV03}, nil),
+		}},
+		{"a cosign signature", payload, scheme.Input{
+			Scheme: signatures.SchemeCosignLegacy, ItemBlob: ociManifest(t, blobs, "", subject, [][]byte{payload}, []string{mediaSimpleSigning}, []map[string]string{ann}),
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			in := c.in
+			in.Role, in.Subject, in.Blobs, in.Roots, in.Limits = signatures.RolePublisher, subject, blobs, f.roots, scheme.DefaultLimits()
+			delete(blobs.m, sha256.Sum256(c.layer))
+			if _, err := Check(context.Background(), in); !errors.Is(err, scheme.ErrTransient) {
+				t.Fatalf("a layer not stored: %v, want a check that could not run", err)
+			}
+			blobs.put(c.layer)
+			wantState(t, check(t, in), signatures.StateValid, "")
+			blobs.err = errors.New("the object store is down")
+			defer func() { blobs.err = nil }()
+			if _, err := Check(context.Background(), in); !errors.Is(err, scheme.ErrTransient) {
+				t.Fatalf("error %v, want a transient one", err)
+			}
+		})
 	}
 }
 

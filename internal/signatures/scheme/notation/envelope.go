@@ -95,7 +95,7 @@ func fromManifest(ctx context.Context, in scheme.Input, obj []byte) (*envelope, 
 	if !ok {
 		return nil, pki.Malformed("the envelope layer's digest is not a SHA-256")
 	}
-	raw, err := pki.Blob(ctx, in, digest, in.Limits.MaxObjectSize)
+	raw, err := pki.Layer(ctx, in, digest, in.Limits.MaxObjectSize)
 	if err != nil {
 		return nil, err
 	}

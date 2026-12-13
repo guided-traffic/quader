@@ -20,7 +20,7 @@ import (
 type SignatureRecorder interface {
 	Resolve(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string]signatures.Stored, error)
 	Record(ctx context.Context, tx meta.Tx, b signatures.Batch) error
-	BlobArrived(ctx context.Context, tx meta.Tx, blob [32]byte) (int64, error)
+	BlobArrived(ctx context.Context, tx meta.Tx, blob [32]byte, carriers [][32]byte) (int64, error)
 	RecordOrigin(ctx context.Context, tx meta.Tx, o signatures.Origin) error
 }
 
@@ -271,7 +271,8 @@ func (a *adapter) DocumentStored(ctx context.Context, tx meta.Tx, d proxy.Stored
 	if err := a.deps.recordSignatures(ctx, tx, a.f, ev, false); err != nil {
 		return err
 	}
-	_, err := a.deps.Signatures.BlobArrived(ctx, tx, d.Digest)
+	// A document is no blob another signature object is read with (formats.SignatureCarriers): it names no carriers.
+	_, err := a.deps.Signatures.BlobArrived(ctx, tx, d.Digest, nil)
 	return err
 }
 

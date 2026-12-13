@@ -575,10 +575,14 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
 - **At commit.** The item store's commit hook ([storage.md](storage.md) R-STOR-005) asks the format's signature adapter (R-SIG-022) what
   the committed item or document carries or points at, and inserts what it names (`ON CONFLICT DO NOTHING` on the object and the
   signature, an attachment per place), in the commit's transaction, then wakes the job (`signature-verify`, queue `signatures`,
-  `coalesce`). An upload, a remote fill, a mirror pass, a background fetch (R-SIG-026) and a link of every format pass through it. A
-  commit of a subject whose signature waits with `subject_missing` makes that signature due, and so does a commit of an object whose check
-  could not run or failed without it, with its attempts anew (an OCI chart's provenance layer the background fetch stores after the
-  manifest, [formats/oci.md](formats/oci.md) R-OCI-060).
+  `coalesce`). An upload, a remote fill, a mirror pass, a background fetch (R-SIG-026) and a link of every format pass through it. What a
+  commit makes due again, at priority 2:
+
+  | The committed blob is the signature's | Waiting as | Attempts |
+  |---|---|---|
+  | subject | `pending`, `subject_missing` | kept |
+  | object (an OCI chart's provenance layer, [formats/oci.md](formats/oci.md) R-OCI-060) | `pending` after an attempt, or `failed` | anew |
+  | blob its object is read with: an OCI signature manifest's layer, which the format names ([Q-SIG-474](#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)) | `pending` after an attempt, or `failed` | anew |
 - **Discovery.** The job's first step and the task `signature-verify` (default `*/5 * * * *`) ask the formats for the signatures of items,
   in batches of 10,000 in item order from a cursor (`signature_settings.discovery_after`): what was stored before stage 1, what a restore
   loaded and a row removed since. A pass that reached the last item starts again from the first once a day
@@ -587,7 +591,9 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
 - **Order.** A row is due while `due` is set; the job takes due rows whose `not_before` has passed by `priority` (0: a client's upload,
   whose publisher looks for the badge; 1: a fill, a pass or a background fetch; 2: a subject that arrived after its signature; 3: discovery
   and the daily retry of `failed`), then `not_before`, with `signatures.concurrency` (default 4) checks in flight.
-- **Attempts.** A check that could not run (the object store, a timeout) spends one of `signatures.max_attempts` (default 5) and is due
+- **Attempts.** A check that could not run (the object store, a timeout, a layer of an OCI signature manifest or an OCI chart's provenance
+  layer not stored yet, [formats/oci.md](formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run)
+  Q-OCI-335) spends one of `signatures.max_attempts` (default 5) and is due
   again after a doubling back-off from one minute; after the last it is `failed`, and the task's discovery makes it due once a day. A read
   of the object store that breaks off inside a package or an archive (NuGet's signature entry and unsigned bytes, an Ansible collection)
   is such a check: the bounded readers tell a store that failed or ended before the blob's recorded size from a damaged archive, which alone
@@ -602,6 +608,12 @@ Acceptance criteria:
 - Integration (area `signatures`, `TestR_SIG_011_…`, about 3 s, bytes): a Notation signature pushed to `docker-local` is `valid` after the
   job; a row removed is found again by discovery; a signature whose image is pushed after it waits `subject_missing` and is checked when
   the image arrives.
+- Unit (`TestR_SIG_011_…` of `internal/signatures/scheme/sigstore`, `…/notation` and `internal/formats/oci`, milliseconds, documents of
+  about a kilobyte): a Sigstore bundle's, a cosign signature's and a Notation envelope's layer not stored is a check that could not run and
+  valid once stored; the commit of a blob names the manifests of its image name that name it. Integration (area `ociremote`,
+  `TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked`, about 3 s, two cosign layers of about 300 bytes, a key made in the
+  test): a `.sig` manifest read through a remote without its layer waits with an attempt spent, never `malformed`; the layer's read makes it
+  `valid` at once; the background fetch's signature is `valid` as soon.
 
 ### R-SIG-012 · Trust recomputed on a change of anchors, blocks or the switch
 Priority: **P1** · Covers: quader-only
@@ -1239,6 +1251,27 @@ signatures along.
     R->>R: detected again: f is stored, attached
     J-->>C: the run ends, the gate judges f
   ```
+- **A signature manifest stored before its layer.** The fetch stores an OCI signature manifest, then its layers, each in a commit of its
+  own, and a client reads them in the same order; the check of a cosign, Notation or Sigstore signature that finds its layer missing could
+  not run (R-SIG-011, [formats/oci.md](formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run)
+  Q-OCI-335), never `malformed`, and the layer's commit makes it due at once with its attempts anew
+  ([Q-SIG-474](#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)). A layer nobody stores leaves
+  it `failed` after the last attempt, retried once a day. A manifest the referrers tag lists is recorded before it is stored, and a check
+  then finds no object
+  ([H-3393](../security/artifact-signatures.md#h-3393--a-remotes-signature-named-by-the-referrers-tag-before-its-manifest-is-stored-reads-as-malformed)).
+
+  ```mermaid
+  sequenceDiagram
+    participant J as job signature-fetch
+    participant R as remote
+    participant V as job signature-verify
+    J->>R: the .sig manifest, stored
+    R->>V: candidate recorded, due
+    V->>V: no layer: could not run, an attempt spent
+    J->>R: its layer, stored
+    R->>V: the manifests that name the layer: due, attempts anew
+    V->>V: valid
+  ```
 - **Built** ([signatures_fetch.go](../../internal/formats/oci/signatures_fetch.go), [npm](../../internal/formats/npm/handlers_signatures.go),
   [internal/signatures/fetch](../../internal/signatures/fetch/fetch.go)): the format's data port queues the job `signature-fetch` in the
   transaction that stored the manifest or the tarball; the worker runs it with the upstream of the repository for one run
@@ -1292,6 +1325,8 @@ Acceptance criteria:
   document its read did not store and not one it stored; without the fetch it detects the stored one, asks nothing and takes no budget.
   Integration (`pypiremote`, a step of R-PYPI-029's case, about 1 s): the provenance read first, then the wheel under the gate is served
   and its attestation attached valid. Built.
+- A signature manifest stored before its layer: R-SIG-011's unit and integration cases (`TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked`,
+  area `ociremote`, about 3 s). Built (OC-10).
 
 ### R-SIG-027 · OCI virtual repositories
 Priority: **P1** · Covers: BEYOND-015
@@ -7757,6 +7792,26 @@ blobs, not the manifest it is held to.
 | (c) The format compares the digests when it detects the layer | No change of the check | A wrong binding would never be shown as invalid, only left out; a re-check skips it |
 
 **Choice:** (a). **Applied in the spec:** [formats/oci.md](formats/oci.md) R-OCI-060.
+
+### Q-SIG-474 · A signature layer's commit finds its signature through the manifests that name it
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-10 — selected from the options below; it stands until
+the owner objects. Built: `Carriers` of [signatures.go](../../internal/formats/oci/signatures.go) (`formats.SignatureCarriers`), the
+commit hook's `BlobArrived` of [hooks.go](../../internal/formathost/hooks.go).
+
+Context: an OCI signature's object is the manifest that carries it, its part the layer (Q-SIG-48); a remote stores the manifest before
+the layer (R-SIG-026), and the check that finds the layer missing could not run
+([formats/oci.md](formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run) Q-OCI-335) [V: the
+integration case read `malformed` before, and stayed `pending` without this step]. No column of a signature names the layer.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names, at a blob's commit, the stored manifests of the image name that name it (one indexed read of `oci_references`), and the commit hook makes due the signatures whose object is one of them (chosen) | No migration; the signatures layer learns no OCI table; a row recorded from the referrers tag, before its manifest was read, is found too | One read per committed OCI blob |
+| (b) A column of the signature row for the layer, indexed | The arrival reads the signatures alone | A migration; the referrers tag's rows do not know their layer |
+| (c) The layer in `content_sha256` | No new column | Not what the column means; no index on it, so every commit scans; the same gap for the referrers tag's rows |
+| (d) No trigger: the back-off alone | Nothing to build | A valid signature waits for the next attempt (a minute, doubling), and a day once its five are spent |
+
+**Choice:** (a), recorded as [ADR-461](../decisions.md#adr-461--a-format-names-the-signature-objects-a-committed-blob-is-read-with). **Applied in the spec:** R-SIG-011, R-SIG-026.
 
 ## What this does not cover
 

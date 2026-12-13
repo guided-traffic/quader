@@ -277,14 +277,19 @@ func (s *Store) Detach(ctx context.Context, tx meta.Tx, repoID int64, locations 
 }
 
 // BlobArrived makes the signatures due that a committed blob lets the job check (R-SIG-011): those that wait for it as their subject,
-// and those whose object it is that could not be checked without it (an OCI chart's provenance layer, formats/oci.md R-OCI-060). It
-// reports how many.
-func (s *Store) BlobArrived(ctx context.Context, tx meta.Tx, blob [32]byte) (int64, error) {
+// and those that could not be checked without it whose object it is (an OCI chart's provenance layer, formats/oci.md R-OCI-060) or is
+// one of carriers, the objects the format reads with it (an OCI signature manifest whose layer it is). It reports how many.
+func (s *Store) BlobArrived(ctx context.Context, tx meta.Tx, blob [32]byte, carriers [][32]byte) (int64, error) {
 	qs, err := queries(tx)
 	if err != nil {
 		return 0, err
 	}
-	n, err := qs.SignatureBlobArrived(ctx, blob[:])
+	objects := make([][]byte, 0, 1+len(carriers))
+	objects = append(objects, blob[:])
+	for i := range carriers {
+		objects = append(objects, carriers[i][:])
+	}
+	n, err := qs.SignatureBlobArrived(ctx, q.SignatureBlobArrivedParams{Blob: blob[:], Objects: objects})
 	if err == nil && n > 0 && s.o.Wake != nil {
 		err = s.o.Wake(ctx, tx)
 	}

@@ -5992,7 +5992,9 @@ the candidate first [V, the integration case failed without the step that makes 
 | (b) Wait without attempts, as `subject_missing` does, until the layer arrives | No retries | A layer nobody stores leaves the row pending for good, and the daily retry, which takes up `failed` only, never sees it |
 | (c) `malformed`, as before | Nothing to build | A valid provenance is refused, and no retry takes it up (H-3374, closed by this decision) |
 
-**Choice:** (a). **Applied in the spec:** R-OCI-060; [signatures.md](../signatures.md) R-SIG-011, R-SIG-026.
+**Choice:** (a). **Applied in the spec:** R-OCI-060; [signatures.md](../signatures.md) R-SIG-011, R-SIG-026, and there, since OC-10,
+the layer of a cosign, Notation or Sigstore signature manifest too, whose commit finds the signature through the manifests that name it
+([Q-SIG-474](../signatures.md#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)).
 
 ## What this does not cover
 

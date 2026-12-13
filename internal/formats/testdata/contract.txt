@@ -60,6 +60,7 @@ formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
 formats.Capabilities: field ScreenPublisher ScreenPublisher
 formats.Capabilities: field ServeFacts ServeFactsKeyer
+formats.Capabilities: field SignatureCarriers SignatureCarriers
 formats.Capabilities: field SignatureCoverage SignatureCoverage
 formats.Capabilities: field SignaturePublishers SignaturePublishers
 formats.Capabilities: field SourceSpeller SourceSpeller
@@ -653,6 +654,7 @@ formats.SignatureCandidate: field Source string
 formats.SignatureCandidate: field Subject [32]byte
 formats.SignatureCandidate: field SubjectName string
 formats.SignatureCandidate: field SubjectPath string
+formats.SignatureCarriers: method Carriers(context.Context, Tx, CommitEvent) ([][32]byte, error)
 formats.SignatureContent: method Bytes(int64) ([]byte, error)
 formats.SignatureContent: method ReaderAt() (io.ReaderAt, error)
 formats.SignatureContent: method Size() int64

@@ -42,8 +42,11 @@ ones build on, and what each format's detector hands over. The security perspect
 (`artifact_origins`: the actor's kind and name and the credential's ID as the audit row has them; the store copies the claims of the
 credential's CI issuance record in the same statement, never `user_email`; Q-SIG-40, Q-SIG-52); for every item that is not `Generated`
 it asks the detector and records the batch; for every item it makes due the signatures that waited for this content (`BlobArrived`, priority
-2): as their subject (`pending` with reason `subject_missing`), or as their object whose check could not run or failed without it, with
-their attempts anew (an OCI chart's provenance layer, R-OCI-060). A remote's metadata document is no item: the
+2): as their subject (`pending` with reason `subject_missing`), or, with their attempts anew, whose check could not run or failed without
+it, as their object (an OCI chart's provenance layer, R-OCI-060) or as a blob their object is read with (an OCI signature manifest's layer:
+the format's optional `formats.SignatureCarriers` names the manifests of the image name that name the blob, Q-SIG-474). A missing layer is
+`scheme.ErrTransient` in the schemes that read one (`pki.Layer` for Notation, `blob` of the Sigstore scheme's `fromManifest`). A remote's
+metadata document is no item: the
 proxy's fill calls `proxy.DocumentHook.DocumentStored` in the fill's transaction after the entry took the document (not when the stored
 one was kept), and the format host's adapter does the same with `Item.ID` 0 and the document's path as the carrier.
 
@@ -438,7 +441,7 @@ added. What each state is decided from:
 |---|---|---|
 | `Resolve(ctx, tx, repoID, paths)` | the hook | What the paths of one repository hold now: a live file's blob, size and item, or a remote's stored document |
 | `Record(ctx, tx, Batch)` | the hook, and package 3's management API (Ansible's posted signatures) | Objects and signatures once, attachments replaced of the batch's own `Sources` only (the hook: the eight a detector names; the API: `upload`; none: nothing replaced, Q-SIG-217); at most `MaxPerSubject` per subject; an object above `MaxObjectSize` is born `malformed`, `limits_exceeded`, not due (Q-SIG-49); calls `Options.Wake` |
-| `BlobArrived(ctx, tx, blob)` | the hook | Makes the signatures waiting for the blob as their subject or their object due |
+| `BlobArrived(ctx, tx, blob, carriers)` | the hook | Makes the signatures waiting for the blob due: as their subject, their object, or the layer of one of `carriers` (the format's `SignatureCarriers`) |
 | `RecordOrigin(ctx, tx, Origin)` | the hook | The origin of an uploaded item, with a CI job's claims |
 | `Due(ctx, tx, limit)` | package 2's job | Locks due rows whose `not_before` passed, by priority and time, `SKIP LOCKED` |
 | `SetResult(ctx, tx, id, Result)` | package 2's job | State, reason, role, predicate, signer, key IDs, signed digest, times; no longer due |

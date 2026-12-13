@@ -321,6 +321,23 @@ func capCandidates(c []formats.SignatureCandidate) []formats.SignatureCandidate 
 	return c
 }
 
+var _ formats.SignatureCarriers = (*Format)(nil)
+
+// Carriers implements formats.SignatureCarriers: a committed blob of an image name is read with the manifests of the name that name it,
+// one of them perhaps a signature manifest whose check found the layer missing (Q-SIG-48; a remote stores the manifest before its layer,
+// signatures.md R-SIG-011, R-SIG-026). One indexed read of the name's references; a commit of anything but a blob names none.
+func (f *Format) Carriers(ctx context.Context, tx formats.Tx, ev formats.CommitEvent) ([][32]byte, error) {
+	name, kind, _, ok := splitLayout(ev.Path.Path)
+	if !ok || kind != dirBlobs || len(ev.Digests.SHA256) != 32 {
+		return nil, nil
+	}
+	st, err := portOf(ev.Data)
+	if err != nil {
+		return nil, nil //nolint:nilerr // a host without the bound data port (the conformance kit's) keeps no references
+	}
+	return st.ReferencedBy(ctx, tx, ev.Repo.ID, name, digest32(ev.Digests.SHA256))
+}
+
 func digest32(b []byte) [32]byte {
 	var d [32]byte
 	copy(d[:], b)

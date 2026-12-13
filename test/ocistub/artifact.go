@@ -16,10 +16,12 @@ func (s *Server) PutArtifact(name, tag, configType string, config []byte, layerT
 	return manifest, layers[0]
 }
 
-// Layer is one layer of [Server.PutLayers]: its media type and its bytes.
+// Layer is one layer of [Server.PutLayers]: its media type, its bytes and the annotations of its descriptor (cosign's older layout keeps
+// a signature there).
 type Layer struct {
-	MediaType string
-	Data      []byte
+	MediaType   string
+	Data        []byte
+	Annotations map[string]string
 }
 
 // PutLayers adds name:tag as an OCI image manifest of the config and the layers in their order, and returns the digests of the manifest
@@ -37,7 +39,7 @@ func (s *Server) PutLayers(name, tag, configType string, config []byte, layers .
 	for _, l := range layers {
 		d := s.c.addBlob(r, l.Data)
 		layerDigests = append(layerDigests, d)
-		descs = append(descs, Descriptor{MediaType: l.MediaType, Digest: d, Size: int64(len(l.Data))})
+		descs = append(descs, Descriptor{MediaType: l.MediaType, Digest: d, Size: int64(len(l.Data)), Annotations: l.Annotations})
 	}
 	o := s.c.addManifest(r, MediaOCIManifest, map[string]any{
 		"schemaVersion": 2, "mediaType": MediaOCIManifest,

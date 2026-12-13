@@ -141,16 +141,23 @@ func (q *Queries) SignatureAttachmentsUnder(ctx context.Context, arg SignatureAt
 
 const signatureBlobArrived = `-- name: SignatureBlobArrived :execrows
 UPDATE signatures
-   SET due = true, priority = 2, not_before = now(), attempts = CASE WHEN object_sha256 = $1::bytea THEN 0 ELSE attempts END
- WHERE (subject_sha256 = $1::bytea AND state = 'pending' AND reason = 'subject_missing')
-    OR (object_sha256 = $1::bytea AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0)))
+   SET due = true, priority = 2, not_before = now(),
+       attempts = CASE WHEN object_sha256 = ANY($1::bytea[]) THEN 0 ELSE attempts END
+ WHERE (subject_sha256 = $2::bytea AND state = 'pending' AND reason = 'subject_missing')
+    OR (object_sha256 = ANY($1::bytea[]) AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0)))
 `
 
+type SignatureBlobArrivedParams struct {
+	Objects [][]byte
+	Blob    []byte
+}
+
 // A commit of a blob makes due, with the priority of a subject that arrived after its signature (R-SIG-011): the signatures that wait
-// for it as their subject, and those whose object it is that could not be checked without it, a check that could not run or failed (an
-// OCI chart's provenance layer a remote's background fetch stores after the manifest, formats/oci.md R-OCI-060), with their attempts anew.
-func (q *Queries) SignatureBlobArrived(ctx context.Context, blob []byte) (int64, error) {
-	result, err := q.db.Exec(ctx, signatureBlobArrived, blob)
+// for it as their subject, and those whose check could not run or failed without it, with their attempts anew: whose object it is (an
+// OCI chart's provenance layer, formats/oci.md R-OCI-060) or whose object is one of objects, which the format names as read with it (an
+// OCI signature manifest's layer). A remote's background fetch stores both after the manifest. objects holds the blob itself too.
+func (q *Queries) SignatureBlobArrived(ctx context.Context, arg SignatureBlobArrivedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureBlobArrived, arg.Objects, arg.Blob)
 	if err != nil {
 		return 0, err
 	}

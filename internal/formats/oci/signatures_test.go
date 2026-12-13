@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/oci/rows"
 )
 
 // sigDesc is a descriptor of a manifest the tests build.
@@ -257,4 +258,37 @@ func deleteManifest(h *formattest.Host, path string) error {
 		return fmt.Errorf("DELETE %s: %d %s", path, resp.Code, resp.Body)
 	}
 	return nil
+}
+
+// TestR_SIG_011_ACommittedLayerNamesTheManifestsReadWithIt: a remote stores a signature manifest before its layer, so the commit of a
+// blob names the manifests of its image name that name it, whose checks the core makes due again (formats.SignatureCarriers); a
+// manifest, a tag and a blob of another name name none, and a host without the data port names none. Unit, milliseconds, no bytes.
+func TestR_SIG_011_ACommittedLayerNamesTheManifestsReadWithIt(t *testing.T) {
+	st := newMemStore()
+	sig, layer, other := hexOf(sha([]byte("the .sig manifest"))), hexOf(sha([]byte("the simple-signing layer"))), hexOf(sha([]byte("an image")))
+	st.putManifest(rows.Manifest{Name: "acme/a", Digest: sig}, rows.Reference{Target: layer, Kind: rows.KindBlob})
+	st.putManifest(rows.Manifest{Name: "acme/a", Digest: other}, rows.Reference{Target: hexOf(seedDigest), Kind: rows.KindBlob})
+	commit := func(path string, data any) [][32]byte {
+		t.Helper()
+		ev := formats.CommitEvent{Path: formats.Path{Path: path}, Digests: formats.Digests{SHA256: layer[:]}, Data: data}
+		got, err := (&Format{}).Carriers(context.Background(), nil, ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	digest := "sha256:" + hex.EncodeToString(layer[:])
+	if got := commit(BlobPath("acme/a", digest), st); len(got) != 1 || got[0] != sig {
+		t.Errorf("the layer names %x, want the .sig manifest", got)
+	}
+	for name, path := range map[string]string{
+		"a manifest": ManifestPath("acme/a", digest), "a tag": TagPath("acme/a", "1.0"), "a blob of another name": BlobPath("acme/b", digest),
+	} {
+		if got := commit(path, st); len(got) != 0 {
+			t.Errorf("%s names %x", name, got)
+		}
+	}
+	if got := commit(BlobPath("acme/a", digest), nil); len(got) != 0 {
+		t.Errorf("a host without the data port names %x", got)
+	}
 }

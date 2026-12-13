@@ -92,7 +92,7 @@ func objectBytes(ctx context.Context, in scheme.Input) ([]byte, error) {
 	data := in.Raw
 	if len(data) == 0 {
 		var err error
-		if data, err = blob(ctx, in, in.ItemBlob, bound); err != nil {
+		if data, err = blob(ctx, in, in.ItemBlob, bound, malformed("the stored content of the signature is gone")); err != nil {
 			return nil, err
 		}
 	}
@@ -115,14 +115,14 @@ func objectBytes(ctx context.Context, in scheme.Input) ([]byte, error) {
 	return part, nil
 }
 
-// blob reads a stored blob, at most bound bytes, and checks that it is the blob of its digest.
-func blob(ctx context.Context, in scheme.Input, digest [32]byte, bound int64) ([]byte, error) {
+// blob reads a stored blob, at most bound bytes, and checks that it is the blob of its digest; missing is the answer when none is stored.
+func blob(ctx context.Context, in scheme.Input, digest [32]byte, bound int64, missing error) ([]byte, error) {
 	if in.Blobs == nil {
 		return nil, transient(errors.New("sigstore: no blob store"))
 	}
 	c, err := in.Blobs.Content(ctx, digest)
 	if errors.Is(err, scheme.ErrBlobMissing) {
-		return nil, malformed("the stored content of the signature is gone")
+		return nil, missing
 	}
 	if err != nil {
 		return nil, transient(err)
@@ -194,7 +194,9 @@ func fromManifest(ctx context.Context, in scheme.Input, data []byte) (*object, e
 	if d.Size > in.Limits.MaxObjectSize {
 		return nil, tooLarge("the signature layer is larger than signatures.max_object_size")
 	}
-	layer, err := blob(ctx, in, digest, in.Limits.MaxObjectSize)
+	// A remote stores the manifest before its layer (signatures.md R-SIG-011, R-SIG-026): a layer not stored yet is a check that could not
+	// run, and the layer's commit makes it due again.
+	layer, err := blob(ctx, in, digest, in.Limits.MaxObjectSize, transient(errors.New("the signature layer is not stored yet")))
 	if err != nil {
 		return nil, err
 	}

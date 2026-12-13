@@ -600,3 +600,14 @@ A block of its signer ends both: the endpoint at its next answer, the document w
 (H-3345 closed on 2026-12-13).
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
+
+### H-3393 · A remote's signature named by the referrers tag before its manifest is stored reads as malformed
+
+Component: the background fetch of a remote image's signatures without the referrers API (R-SIG-026) and the check's read of its object
+(R-SIG-011). Subject: readers of a remote OCI repository whose upstream serves no referrers API, with a signature gate. The fetch stores
+the referrers tag's index first; its detector records each listed manifest as an object by its digest, and the fetch stores the manifest
+after it. A check in between finds no object and answers `malformed`, which neither the manifest's commit nor the daily retry takes up
+[I, by reading `referrersTagCandidates` and `fetchImageSignatures`, not run]; a listed manifest beyond the fetch's four is never stored and
+reads so for good. A missing layer of a stored manifest is a check that could not run (Q-SIG-474); the object itself is not, since a
+signature file that is gone is `malformed` too. What makes it real: a Notation or cosign referrer of an image at an upstream without the
+referrers API, read through a remote with a gate.

@@ -396,6 +396,9 @@ type Capabilities struct {
 	// SignaturePublishers reads the publisher statement of a detector's candidates from the format's own rows (signatures.md R-SIG-084,
 	// ADR-445); nil for a format whose detector hands it, or that keeps none.
 	SignaturePublishers SignaturePublishers
+	// SignatureCarriers names the signature objects a committed blob is read with (an OCI signature manifest's layer, signatures.md
+	// R-SIG-011); nil for a format that reads every signature from its object alone.
+	SignatureCarriers SignatureCarriers
 	// AttestationReferrer stores Quader's receipt attestation among an artifact's referrers on the format's own wire (signatures.md
 	// R-SIG-054); nil for a format whose attestations the API alone serves.
 	AttestationReferrer AttestationReferrer
@@ -473,6 +476,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if sp, ok := f.(SignaturePublishers); ok {
 		c.SignaturePublishers = sp
+	}
+	if sc, ok := f.(SignatureCarriers); ok {
+		c.SignatureCarriers = sc
 	}
 	if ar, ok := f.(AttestationReferrer); ok {
 		c.AttestationReferrer = ar

@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -173,6 +174,24 @@ func TestR_SIG_006_AFlippedByteOfTheSubjectTheSignatureOrThePayloadsDigestIsInva
 			wantState(t, run(t, tc.in), signatures.StateInvalid, tc.reason)
 		})
 	}
+}
+
+// TestR_SIG_011_ANotationLayerNotStoredYetIsACheckThatCouldNotRun: a remote stores a Notation signature manifest before its envelope
+// layer (the background fetch of R-SIG-026, a client that pulls the manifest first), so a check that finds the layer missing could not
+// run (the job's attempts) and never reads it as malformed; once the layer is stored the same check is valid. Unit, milliseconds, an
+// envelope of about two kilobytes.
+func TestR_SIG_011_ANotationLayerNotStoredYetIsACheckThatCouldNotRun(t *testing.T) {
+	ca := pkitest.NewCA(t, "Example GmbH")
+	leaf, key := ca.Issue(t, pkitest.Leaf{})
+	env := envelopeOf(t, mediaJWS, ca.Chain(leaf), key, digestOf(image), len(image), time.Now().Add(-time.Minute), nil)
+	in := referrer(env, mediaJWS, signatures.SchemeNotationJWS)
+	blobs := in.Blobs.(*pkitest.Blobs)
+	delete(blobs.M, sha256.Sum256(env))
+	if _, err := Check(context.Background(), in); !errors.Is(err, scheme.ErrTransient) {
+		t.Fatalf("a layer not stored: %v, want a check that could not run", err)
+	}
+	blobs.Put(env)
+	wantState(t, run(t, in), signatures.StateValid, "")
 }
 
 // mutateJWS changes a JWS envelope's JSON.
