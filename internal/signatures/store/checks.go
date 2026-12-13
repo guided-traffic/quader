@@ -23,10 +23,15 @@ const npmKeysPath = "-/npm/v1/keys"
 // maxKeysDocument bounds an npm remote's stored keys document as the store reads it.
 const maxKeysDocument = 256 << 10
 
-// Check is a due signature with what its check needs (R-SIG-011): the row, its object, and what the blobs table knows of its subject.
+// Check is a due signature with what its check needs (R-SIG-011): the row, its object, and what the blobs table knows of its subject and
+// its object.
 type Check struct {
 	Signature signatures.Signature
 	Object    signatures.Object
+	// ObjectStored is false when the object has no bytes of its own and no blob has its item blob: a format named it by its digest before
+	// it stored it (a manifest a referrers tag lists, a chart's provenance layer, Q-SIG-496). A blob that has a row and whose content is
+	// gone is stored.
+	ObjectStored bool
 	// SubjectStored is false when no blob has the subject's digest: an npm registry signature, whose subject is the digest of its
 	// message (Q-SIG-50), or a subject not stored yet.
 	SubjectStored    bool
@@ -63,7 +68,7 @@ func (s *Store) DueChecks(ctx context.Context, limit int, inFlight []int64) ([]C
 					SHA256: digest(r.ObjectSha256), Scheme: r.Scheme, MediaType: r.MediaType, Raw: r.Raw, ItemBlob: digest(r.ItemBlob),
 					Locator: r.Locator, Size: r.Size, FirstSeenAt: timeOf(r.FirstSeenAt.Valid, r.FirstSeenAt.Time),
 				},
-				SubjectStored: r.SubjectStored, SubjectSHA512: r.SubjectSha512, SubjectSize: r.SubjectSize,
+				ObjectStored: r.ObjectStored, SubjectStored: r.SubjectStored, SubjectSHA512: r.SubjectSha512, SubjectSize: r.SubjectSize,
 				SubjectCreatedAt: timeOf(r.SubjectCreatedAt.Valid, r.SubjectCreatedAt.Time), Arrivals: r.Arrivals,
 			})
 		}

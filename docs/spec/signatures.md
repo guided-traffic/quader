@@ -582,7 +582,7 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   | The committed blob is the signature's | Waiting as | Attempts |
   |---|---|---|
   | subject | `pending`, `subject_missing` | kept |
-  | object (an OCI chart's provenance layer, [formats/oci.md](formats/oci.md) R-OCI-060) | `pending` after an attempt, or `failed` | anew |
+  | object (a manifest a referrers tag lists, an OCI chart's provenance layer, [formats/oci.md](formats/oci.md) R-OCI-060) | `pending` after an attempt, or `failed` | anew |
   | blob its object is read with: an OCI signature manifest's layer, which the format names ([Q-SIG-474](#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)) | `pending` after an attempt, or `failed` | anew |
 
   A check in flight never undoes such a commit ([Q-SIG-494](#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for)):
@@ -610,7 +610,9 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   and the daily retry of `failed`), then `not_before`, with `signatures.concurrency` (default 4) checks in flight.
 - **Attempts.** A check that could not run (the object store, a timeout, a layer of an OCI signature manifest or an OCI chart's provenance
   layer not stored yet, [formats/oci.md](formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run)
-  Q-OCI-335) spends one of `signatures.max_attempts` (default 5) and is due
+  Q-OCI-335; an object a format named before it stored it, which the job finds by the object having no bytes of its own and no blob row,
+  [Q-SIG-496](#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)) spends one of `signatures.max_attempts`
+  (default 5) and is due
   again after a doubling back-off from one minute, unless a blob it waits for committed during the check (above); after the last it is
   `failed`, and the task's discovery makes it due once a day. A read
   of the object store that breaks off inside a package or an archive (NuGet's signature entry and unsigned bytes, an Ansible collection)
@@ -636,6 +638,9 @@ Acceptance criteria:
   `TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked`, about 3 s, two cosign layers of about 300 bytes, a key made in the
   test): a `.sig` manifest read through a remote without its layer waits with an attempt spent, never `malformed`; the layer's read makes it
   `valid` at once; the background fetch's signature is `valid` as soon.
+- Unit (`TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun` of `internal/signatures/job`, milliseconds, no bytes): a cosign
+  manifest and a chart's provenance layer recorded but not stored are a deferral with an attempt spent and the arrivals the read found,
+  never a verdict; with a blob row whose content is gone, `malformed`; an SBOM not stored stays an attachment without a signature.
 
 ### R-SIG-012 · Trust recomputed on a change of anchors, blocks or the switch
 Priority: **P1** · Covers: quader-only
@@ -1128,7 +1133,11 @@ Priority: **P1** · Covers: BEYOND-034
   | an SBOM type (`application/spdx+json`, `text/spdx`, `application/vnd.cyclonedx+json`, `+xml`, `application/vnd.syft+json`) and every other artifact type | an attachment of the role `attestation` without a signature (scheme `unknown`) |
 
 - **The referrers tag** `sha256-<64 hex>` (the OCI distribution specification's fallback, written by Notation 1.x by default): an attachment
-  of its digest's subject (`source` `referrers_tag`); the index it holds lists referrers that are recognised as above.
+  of its digest's subject (`source` `referrers_tag`); the index it holds lists referrers that are recognised as above by their descriptors'
+  artifact types, unread, and recorded before their manifests are stored (R-SIG-026). A Notation referrer is named `notation-jws`, since
+  the descriptor does not tell JWS from COSE and an object's scheme is fixed at its first record; the check reads the envelope by its
+  layer's media type, so a COSE envelope listed first keeps the name `notation-jws` and is checked as COSE
+  ([Q-SIG-496](#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)).
 - **The older cosign tags** `sha256-<64 hex>.sig`, `.att`, `.sbom` (the tag form `<algorithm>-<hex>.<suffix>`, verified in cosign's
   `normalize` of `pkg/oci/remote/remote.go`): each layer of a `.sig` manifest is one signature (`cosign-legacy`, `part` the layer's index)
   whose payload must name the tag's digest; an `.att` layer is a DSSE attestation; an `.sbom` is an attachment.
@@ -1149,7 +1158,9 @@ Acceptance criteria:
 
 - Unit (`internal/formats/oci`, milliseconds, manifests built by the test): `Detect` names a Notation referrer, a cosign 3 bundle referrer,
   an in-toto attestation referrer, an SPDX referrer, a referrers tag, a `.sig` with two layers (two candidates), an `.att` and BuildKit's
-  attestation entry with their roles, subjects and sources.
+  attestation entry with their roles, subjects and sources; a referrers tag names its Notation referrer `notation-jws`. Unit
+  (`TestR_SIG_006_NotationEnvelopesOfAPrivateCAAreValid` of `internal/signatures/scheme/notation`, milliseconds): a COSE envelope named
+  `notation-jws` is `valid`.
 
 ### R-SIG-024 · OCI: attachments in no list and no count, shown at the image
 Priority: **P1** · Covers: quader-only
@@ -1278,20 +1289,29 @@ signatures along.
   not run (R-SIG-011, [formats/oci.md](formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run)
   Q-OCI-335), never `malformed`, and the layer's commit makes it due at once with its attempts anew
   ([Q-SIG-474](#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)). A layer nobody stores leaves
-  it `failed` after the last attempt, retried once a day. A manifest the referrers tag lists is recorded before it is stored, and a check
-  then finds no object
-  ([H-3393](../security/artifact-signatures.md#h-3393--a-remotes-signature-named-by-the-referrers-tag-before-its-manifest-is-stored-reads-as-malformed)).
+  it `failed` after the last attempt, retried once a day.
+- **A signature manifest the referrers tag lists before it is stored**
+  ([Q-SIG-496](#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)): at an upstream without the referrers
+  API the fetch stores the tag's index first, whose commit records each listed manifest as an object by its digest, and the manifest after
+  it. A check that finds the object without bytes and without a blob row could not run, an attempt spent, and the manifest's commit makes
+  it due at once with its attempts anew; a stored manifest whose content is gone is `malformed`. A listed manifest beyond
+  `max_manifests_per_subject` is never fetched: it waits as a check that could not run, `failed` after the last attempt and retried once a
+  day; a client that pulls it through the remote makes it due at once. An SBOM listed so stays an attachment without a
+  signature, never waiting.
 
   ```mermaid
   sequenceDiagram
     participant J as job signature-fetch
     participant R as remote
     participant V as job signature-verify
-    J->>R: the .sig manifest, stored
-    R->>V: candidate recorded, due
-    V->>V: no layer: could not run, an attempt spent
+    J->>R: the referrers tag's index, stored
+    R->>V: each listed manifest recorded by its digest, due
+    V->>V: no object: could not run, an attempt spent
+    J->>R: the listed manifest, stored
+    R->>V: due, attempts anew
+    V->>V: no layer: could not run (above)
     J->>R: its layer, stored
-    R->>V: the manifests that name the layer: due, attempts anew
+    R->>V: due, attempts anew
     V->>V: valid
   ```
 - **Built** ([signatures_fetch.go](../../internal/formats/oci/signatures_fetch.go), [npm](../../internal/formats/npm/handlers_signatures.go),
@@ -1349,6 +1369,12 @@ Acceptance criteria:
   and its attestation attached valid. Built.
 - A signature manifest stored before its layer: R-SIG-011's unit and integration cases (`TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked`,
   area `ociremote`, about 3 s). Built (OC-10).
+- A signature manifest the referrers tag lists before it is stored: integration (area `ociremote`,
+  `TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStored`, about 2 s, the OCI stub without the referrers API, cosign
+  signatures of about 300 bytes, a key made in the test): read through a remote with the fetch off, the tag's index leaves the listed
+  signature `pending` with an attempt spent, never `malformed`, and the manifest's read makes it `valid` at once; with the fetch on and
+  `max_manifests_per_subject` 1, the fetched signature is `valid` and the one beyond waits `pending`, its manifest never asked. Unit:
+  R-SIG-011's `TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun`. Built (OC-11).
 
 ### R-SIG-027 · OCI virtual repositories
 Priority: **P1** · Covers: BEYOND-015
@@ -7860,6 +7886,46 @@ stored was taken up by nothing but another commit of the same blob: the daily re
 **Choice:** (a). **Rationale:** it closes every order of read, commit and deferral by the row's own lock: a commit before the read is
 seen by the check, one between read and deferral fails the deferral's compare, and one after the deferral waits for its lock and judges
 the row it wrote. **Applied in the spec:** R-SIG-011; [formats/oci.md](formats/oci.md) Q-OCI-335.
+
+### Q-SIG-496 · An object recorded before it is stored is a check that could not run
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-11 — selected from the options below; it stands until
+the owner objects. Built: `object_stored` of `SignatureDueRows` in
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `waitsForObject` of
+[job.go](../../internal/signatures/job/job.go), `descriptorKind` of [signatures.go](../../internal/formats/oci/signatures.go).
+
+Context: a referrers tag's index names each referrer by its manifest's digest (Q-SIG-48), and its commit records the object before the
+manifest is stored; at an upstream without the referrers API the background fetch stores the index first and at most
+`max_manifests_per_subject` (default 4) of the listed manifests after it (R-SIG-026). A check in between read no object and answered
+`malformed`, `content_unreadable`, which neither the manifest's commit nor the daily retry takes up [V: the unit and the integration case
+of R-SIG-011 and R-SIG-026 failed so before this decision]. An OCI chart's provenance layer was the same case, answered by the OpenPGP
+check alone (Q-OCI-335). A Notation referrer listed so was recorded with no scheme, so `unknown`, and never checked [V: by a unit run of
+`Detect` and the check before this decision].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The due read tells whether the object is stored (bytes of its own, or a blob row of its item blob); the job defers a signature whose object is not, as a check that could not run, before any scheme reads; a blob row whose content is gone is read and `malformed` (chosen) | One rule for every scheme and format; no migration; the object's commit already makes such a row due with its attempts anew (R-SIG-011's table) and Q-SIG-494 holds it against a check in flight | A join in the due read |
+| (b) Each scheme answers a missing object as could not run | No query change | Every scheme learns it; a signature file that is gone would read `failed` instead of `malformed` |
+| (c) A reason `object_missing`, not due, made due by the commit | Says why it waits | A reason, its words in the API and the UI; the daily retry takes only `failed` rows, so a manifest no one stores waits for good |
+| (d) The detector names nothing from a referrers tag | Nothing waits | The referrer's own commit names it anyway; a listed manifest beyond the fetch's bound would be in no list at all |
+
+**Choice:** (a). **Rationale:** a listed manifest beyond the fetch's bound reads as a check that could not run: `pending`, `failed` after
+the last attempt and retried once a day, as Q-OCI-335 reads a layer no one stores; not `malformed`, which says that bytes Quader holds are
+broken, and none are held. A client's pull of it makes it due at once. An object of the scheme `unknown` (an SBOM) is not deferred: it is
+an attachment without a signature, whatever its bytes. A referrers tag names a Notation referrer `notation-jws`, Notation's default: the
+descriptor does not tell JWS from COSE, an object's scheme is fixed at its first record, and the check reads the envelope by its layer's
+media type, so a COSE envelope listed first is checked as COSE under that name. **Applied in the spec:** R-SIG-011, R-SIG-023, R-SIG-026;
+[formats/oci.md](formats/oci.md) R-OCI-060, Q-OCI-335.
+
+```mermaid
+flowchart LR
+  D[due row] --> S{object stored?}
+  S -- "no, scheme known" --> W[could not run: attempt spent,<br/>due again at the object's commit]
+  S -- "no, scheme unknown" --> U[attachment without a signature]
+  S -- "yes" --> C[the scheme's check]
+  C -- "content gone" --> M[malformed]
+  C --> V[valid, invalid, ...]
+```
 
 ## What this does not cover
 

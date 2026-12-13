@@ -54,7 +54,7 @@ func Check(ctx context.Context, in scheme.Input) (scheme.Output, error) {
 
 func check(ctx context.Context, in scheme.Input, rd *pki.Reading) (scheme.Output, error) {
 	if strings.HasPrefix(in.ContentLocator, locatorProvenance) {
-		if err := provenanceStored(ctx, in); err != nil {
+		if err := provenanceBound(in); err != nil {
 			return scheme.Output{}, err
 		}
 	}

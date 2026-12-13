@@ -2645,9 +2645,12 @@ Acceptance criteria:
   list; a provenance whose digest names another layer is invalid.
 - Integration (area `oci`, about 1 s): a chart pushed with its provenance layer lists the publisher's OpenPGP signature, verified against a
   key the repository trusts.
-- Unit (`TestR_OCI_060_TheFetchStoresAChartsProvenanceLayer` of `internal/formats/oci`, `TestR_OCI_060_AProvenanceLayerNotStoredYetIsACheckThatCouldNotRun`
-  of `internal/signatures/scheme/openpgp`, milliseconds): the fetch stores a chart's provenance layer with one request, not one above 64 KiB,
-  none of an image; a layer not stored is a check that could not run, one above the bound `malformed`, `limits_exceeded`.
+- Unit (`TestR_OCI_060_TheFetchStoresAChartsProvenanceLayer` of `internal/formats/oci`, `TestR_OCI_060_AProvenanceLayerAboveTheBoundIsRefusedUnread`
+  of `internal/signatures/scheme/openpgp`, `TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun` of `internal/signatures/job`,
+  milliseconds): the fetch stores a chart's provenance layer with one request, not one above 64 KiB, none of an image; a layer not stored
+  is a check that could not run, which the job tells before the OpenPGP check reads
+  ([signatures.md](../signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run) Q-SIG-496), one above
+  the bound `malformed`, `limits_exceeded`, stored or not.
 - Integration (area `ociremote`, `TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures`, about 4 s, two charts under 1 KiB): a
   signed chart read through a remote without `--verify` has its provenance layer fetched once, checked `valid` and passed by the gate; at a
   remote whose fetch is off the check waits with an attempt spent, and a client's fetch of the layer makes it valid at once.
@@ -5994,7 +5997,9 @@ the candidate first [V, the integration case failed without the step that makes 
 
 **Choice:** (a). **Applied in the spec:** R-OCI-060; [signatures.md](../signatures.md) R-SIG-011, R-SIG-026, and there, since OC-10,
 the layer of a cosign, Notation or Sigstore signature manifest too, whose commit finds the signature through the manifests that name it
-([Q-SIG-474](../signatures.md#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)).
+([Q-SIG-474](../signatures.md#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)), and since
+OC-11 a signature manifest a referrers tag lists before it is stored; the job, not the OpenPGP check, tells an object not stored yet
+([Q-SIG-496](../signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)).
 
 ## What this does not cover
 

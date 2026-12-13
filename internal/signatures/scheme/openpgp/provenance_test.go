@@ -1,10 +1,8 @@
 package openpgp
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -61,28 +59,27 @@ func TestR_OCI_060_AChartsProvenanceIsHeldToItsChartLayer(t *testing.T) {
 	wantState(t, run(t, input(release, held, kc)), signatures.StateMalformed, signatures.ReasonContentUnreadable)
 }
 
-// TestR_OCI_060_AProvenanceLayerNotStoredYetIsACheckThatCouldNotRun: a remote's background fetch stores a chart's provenance layer after
-// the manifest that names it, so a check that finds no layer could not run (the job's attempts, R-SIG-011) and never reads it as
-// malformed; once the layer is stored the same check is valid. A layer above the bound Helm reads is refused unread (malformed,
-// limits_exceeded). Unit, milliseconds, the committed fixture.
-func TestR_OCI_060_AProvenanceLayerNotStoredYetIsACheckThatCouldNotRun(t *testing.T) {
+// TestR_OCI_060_AProvenanceLayerAboveTheBoundIsRefusedUnread: a chart's stored provenance layer is valid; one above the bound Helm reads
+// is refused before any read (malformed, limits_exceeded), whether or not the object store holds it. A layer not stored yet never reaches
+// the check: the job defers it (TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun of internal/signatures/job). Unit,
+// milliseconds, the committed fixture.
+func TestR_OCI_060_AProvenanceLayerAboveTheBoundIsRefusedUnread(t *testing.T) {
 	archive, prov := helmFixture(t, "signed-0.1.0.tgz"), helmFixture(t, "signed-0.1.0.tgz.prov")
 	cert := anchors.OpenPGPCertificate{Armored: helmFixture(t, "publisher.asc")}
 	sum := sha256.Sum256(archive)
 	layer := sha256.Sum256(prov)
 	blobs := pkitest.NewBlobs()
+	blobs.Put(prov)
 	in := scheme.Input{
 		Scheme: signatures.SchemeOpenPGP, Role: signatures.RolePublisher, ItemBlob: layer, ObjectSize: int64(len(prov)),
 		Subject: sha256.Sum256([]byte("the chart's manifest")), ContentBlob: layer, ContentLocator: locatorProvenance + "sha256:" + hex.EncodeToString(sum[:]),
 		Blobs: blobs, Keys: scheme.Keys{OpenPGP: []anchors.OpenPGPCertificate{cert}}, Limits: scheme.DefaultLimits(), ReceivedAt: time.Now(),
 	}
-	if _, err := Check(context.Background(), in); !errors.Is(err, scheme.ErrTransient) {
-		t.Fatalf("a provenance layer not stored: %v, want a check that could not run", err)
-	}
-	blobs.Put(prov)
 	wantState(t, run(t, in), signatures.StateValid, "")
 
 	big := in
 	big.ObjectSize = chartarchive.MaxProvenanceBytes + 1
+	wantState(t, run(t, big), signatures.StateMalformed, signatures.ReasonLimitsExceeded)
+	big.Blobs = pkitest.NewBlobs()
 	wantState(t, run(t, big), signatures.StateMalformed, signatures.ReasonLimitsExceeded)
 }

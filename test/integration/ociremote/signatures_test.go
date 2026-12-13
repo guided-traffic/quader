@@ -181,6 +181,78 @@ func answeredReferrers(c ocistub.Counts, name string) int {
 	return n
 }
 
+// cosignSigner is a key made by a test and what `cosign sign --key` writes with it: a simple-signing layer of an image, its signature in
+// the layer's annotation.
+type cosignSigner struct{ key *ecdsa.PrivateKey }
+
+func newCosignSigner(t *testing.T) cosignSigner {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cosignSigner{key: key}
+}
+
+// layer is the simple-signing layer of the image name whose manifest is subject, about 300 bytes.
+func (s cosignSigner) layer(t *testing.T, name, subject string) ocistub.Layer {
+	t.Helper()
+	payload := []byte(`{"critical":{"identity":{"docker-reference":"registry.example.com/` + name + `"},"image":{"docker-manifest-digest":"` +
+		subject + `"},"type":"cosign container image signature"},"optional":null}`)
+	sum := sha256.Sum256(payload)
+	sig, err := ecdsa.SignASN1(rand.Reader, s.key, sum[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ocistub.Layer{
+		MediaType: "application/vnd.dev.cosign.simplesigning.v1+json", Data: payload,
+		Annotations: map[string]string{"dev.cosignproject.cosign/signature": base64.StdEncoding.EncodeToString(sig)},
+	}
+}
+
+// trust makes the key an installation anchor.
+func (s cosignSigner) trust(t *testing.T, e *renv, web *testenv.Replica) {
+	t.Helper()
+	der, err := x509.MarshalPKIXPublicKey(&s.key.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+	anchor, _ := json.Marshal(map[string]any{
+		"key": "image-publisher", "title": "Image publisher", "kind": "public-key",
+		"publicKey": map[string]any{"keys": []map[string]string{{"pem": public}}},
+	})
+	if a := e.st.Do(web, http.MethodPost, "/api/v1/signatures/anchors", e.admin, anchor, "Content-Type", "application/json"); a.Status != http.StatusCreated {
+		t.Fatalf("the anchor: %d %s", a.Status, a.Body)
+	}
+}
+
+// noFetchRemote adds the remote oci-nofetch of the stub, whose background fetch of signatures is off: what it stores, a client read.
+func (e *renv) noFetchRemote() {
+	off := map[string]any{"pattern": ocistub.LoopbackRealmHost, "sendCredentials": false}
+	cdn := map[string]any{"pattern": ocistub.LoopbackCDNHost, "sendCredentials": false}
+	e.repo("oci-nofetch", e.run.URL, "none", 300, off, cdn)
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{signatures}', '{"fetch": false}') WHERE key = 'oci-nofetch'`)
+}
+
+// cosignStates is what the cosign signatures of a manifest (signed, the subject) or of one signature manifest (object) read: state, reason
+// and attempts of each, in the order they were recorded.
+func (e *renv) cosignStates(column, digest string) string {
+	return e.st.Text(`SELECT coalesce(string_agg(s.state || ':' || coalesce(s.reason, '') || ':' || s.attempts, ',' ORDER BY s.id), '')
+		FROM signatures s JOIN signature_objects o ON o.sha256 = s.object_sha256
+		WHERE o.scheme = 'cosign-legacy' AND s.`+column+` = decode($1, 'hex')`, strings.TrimPrefix(digest, "sha256:"))
+}
+
+// reads is a client's read of a path through a repository as the administrator, which must answer 200.
+func (e *renv) reads(t *testing.T, web *testenv.Replica) func(repo, path string) {
+	return func(repo, path string) {
+		t.Helper()
+		if a := e.doAs(web, e.admin, "pull", http.MethodGet, repo, path); a.Status != http.StatusOK {
+			t.Fatalf("%s through %s: %d %s", path, repo, a.Status, a.Body)
+		}
+	}
+}
+
 // TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked: a remote stores a cosign signature manifest before its layer (the
 // background fetch, and a client that reads the manifest first). At a remote whose fetch is off a client reads acme/held:1.0 and its .sig
 // manifest, not the layer: the check finds no layer and could not run (pending, an attempt spent, never malformed); the client's read of
@@ -190,68 +262,28 @@ func answeredReferrers(c ocistub.Counts, name string) int {
 func TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked(t *testing.T) {
 	env := []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}
 	e := newEnv(t, options{env: env})
-	off := map[string]any{"pattern": ocistub.LoopbackRealmHost, "sendCredentials": false}
-	cdn := map[string]any{"pattern": ocistub.LoopbackCDNHost, "sendCredentials": false}
-	e.repo("oci-nofetch", e.run.URL, "none", 300, off, cdn)
-	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{signatures}', '{"fetch": false}') WHERE key = 'oci-nofetch'`)
-
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// signed puts name:1.0 behind the upstream with a cosign .sig tag of one simple-signing layer, its signature in the layer's annotation
-	// as `cosign sign --key` writes it.
+	e.noFetchRemote()
+	s := newCosignSigner(t)
+	// signed puts name:1.0 behind the upstream with a cosign .sig tag of one simple-signing layer.
 	signed := func(name string) (subject, sigManifest, sigLayer string) {
 		subject, _ = e.stub.PutArtifact(name, "1.0", "application/vnd.oci.image.config.v1+json", []byte(`{"os":"linux"}`),
 			"application/vnd.oci.image.layer.v1.tar", []byte("the layer of "+name))
-		payload := []byte(`{"critical":{"identity":{"docker-reference":"registry.example.com/` + name + `"},"image":{"docker-manifest-digest":"` +
-			subject + `"},"type":"cosign container image signature"},"optional":null}`)
-		sum := sha256.Sum256(payload)
-		sig, err := ecdsa.SignASN1(rand.Reader, key, sum[:])
-		if err != nil {
-			t.Fatal(err)
-		}
-		layer := ocistub.Layer{
-			MediaType: "application/vnd.dev.cosign.simplesigning.v1+json", Data: payload,
-			Annotations: map[string]string{"dev.cosignproject.cosign/signature": base64.StdEncoding.EncodeToString(sig)},
-		}
-		sigManifest, layers := e.stub.PutLayers(name, ocistub.FallbackTag(subject)+".sig", "application/vnd.oci.image.config.v1+json", []byte(`{}`), layer)
+		sigManifest, layers := e.stub.PutLayers(name, ocistub.FallbackTag(subject)+".sig", "application/vnd.oci.image.config.v1+json", []byte(`{}`),
+			s.layer(t, name, subject))
 		return subject, sigManifest, layers[0]
 	}
 	held, heldSig, heldLayer := signed("acme/held")
 	fetched, _, _ := signed("acme/fetched")
 	web := e.start(1)[0]
 	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-1", Role: "worker", DialOverride: e.dial, Env: env})
-	public := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
-	anchor, _ := json.Marshal(map[string]any{
-		"key": "image-publisher", "title": "Image publisher", "kind": "public-key",
-		"publicKey": map[string]any{"keys": []map[string]string{{"pem": public}}},
-	})
-	if a := e.st.Do(web, http.MethodPost, "/api/v1/signatures/anchors", e.admin, anchor, "Content-Type", "application/json"); a.Status != http.StatusCreated {
-		t.Fatalf("the anchor: %d %s", a.Status, a.Body)
-	}
-
-	// state is the cosign signature of an image's manifest: state, reason and attempts.
-	state := func(subject string) string {
-		return e.st.Text(`SELECT coalesce(string_agg(s.state || ':' || coalesce(s.reason, '') || ':' || s.attempts, ','), '') FROM signatures s
-			JOIN signature_objects o ON o.sha256 = s.object_sha256
-			WHERE o.scheme = 'cosign-legacy' AND s.subject_sha256 = decode($1, 'hex')`, strings.TrimPrefix(subject, "sha256:"))
-	}
+	s.trust(t, e, web)
+	state := func(subject string) string { return e.cosignStates("subject_sha256", subject) }
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Logf("the cosign signatures: held %q, fetched %q", state(held), state(fetched))
 		}
 	})
-	read := func(repo, path string) {
-		t.Helper()
-		if a := e.doAs(web, e.admin, "pull", http.MethodGet, repo, path); a.Status != http.StatusOK {
-			t.Fatalf("%s through %s: %d %s", path, repo, a.Status, a.Body)
-		}
-	}
+	read := e.reads(t, web)
 
 	// A client reads the image and its .sig manifest, not the layer: the check could not run; the layer it reads then makes it valid.
 	read("oci-nofetch", "acme/held/manifests/1.0")
@@ -266,4 +298,60 @@ func TestR_SIG_011_ARemotesSignatureWhoseLayerArrivesLaterIsChecked(t *testing.T
 	// The background fetch stores the .sig manifest before its layer: the signature is valid as soon, whichever of the two the check meets.
 	read(rAnon, "acme/fetched/manifests/1.0")
 	eventually(t, 20*time.Second, "the fetched signature is valid", func() bool { return state(fetched) == "valid::0" })
+}
+
+// TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStored: an upstream without the referrers API lists an image's
+// signatures in the index of its referrers tag, which a remote stores before the signature's manifest (the background fetch reads the
+// index first, and Docker reads the tag after every pull); the detector records each listed manifest as an object by its digest. At a
+// remote whose fetch is off a client reads acme/listed:1.0, the layer of its cosign referrer and the referrers tag, not the referrer's
+// manifest: the check finds no object and could not run (pending, an attempt spent, never malformed); the client's read of the manifest
+// makes it due at once and valid against an anchor of the signing key, long before the back-off of a minute. At a remote whose fetch asks
+// for one manifest per image (signatures.remote.max_manifests_per_subject 1), the fetch stores the first of two listed referrers and its
+// layer, valid as soon; the second, never stored, could not run and is not malformed. Integration, about 2 s, the stub of R-OCI-035
+// without the referrers API, a key made in the test, three signature layers of about 300 bytes.
+func TestR_SIG_026_ASignatureTheReferrersTagListsIsCheckedOnceItsManifestIsStored(t *testing.T) {
+	env := []string{"QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_SIGNATURES_REMOTE_MAX_MANIFESTS_PER_SUBJECT=1"}
+	e := newEnv(t, options{env: env})
+	e.noFetchRemote()
+	s := newCosignSigner(t)
+	// referred puts name:1.0 behind the upstream with n cosign referrers in the layout of cosign's OCI 1.1 mode, which its referrers tag
+	// lists (the stub serves no referrers API).
+	referred := func(name string, n int) (subject string, refs, layers []string) {
+		subject, _ = e.stub.PutArtifact(name, "1.0", "application/vnd.oci.image.config.v1+json", []byte(`{"os":"linux"}`),
+			"application/vnd.oci.image.layer.v1.tar", []byte("the layer of "+name))
+		for range n {
+			ref, ls := e.stub.PutReferrer(name, subject, "application/vnd.dev.cosign.artifact.sig.v1+json", s.layer(t, name, subject))
+			refs, layers = append(refs, ref), append(layers, ls[0])
+		}
+		return subject, refs, layers
+	}
+	listed, listedRefs, listedLayers := referred("acme/listed", 1)
+	fetched, fetchedRefs, _ := referred("acme/fetched", 2)
+	web := e.start(1)[0]
+	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-1", Role: "worker", DialOverride: e.dial, Env: env})
+	s.trust(t, e, web)
+	state := func(ref string) string { return e.cosignStates("object_sha256", ref) }
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the cosign signatures: listed %q, fetched %q", e.cosignStates("subject_sha256", listed), e.cosignStates("subject_sha256", fetched))
+		}
+	})
+	read := e.reads(t, web)
+
+	// The layer first, whose commit names no stored manifest; then the referrers tag, whose index names the referrer: the check could not
+	// run. The referrer's manifest the client reads then makes it valid.
+	read("oci-nofetch", "acme/listed/manifests/1.0")
+	read("oci-nofetch", "acme/listed/blobs/"+listedLayers[0])
+	read("oci-nofetch", "acme/listed/manifests/"+ocistub.FallbackTag(listed))
+	eventually(t, 15*time.Second, "the check without its manifest spends an attempt", func() bool { return state(listedRefs[0]) == "pending::1" })
+	read("oci-nofetch", "acme/listed/manifests/"+listedRefs[0])
+	eventually(t, 20*time.Second, "the stored manifest makes the check due and valid", func() bool { return state(listedRefs[0]) == "valid::0" })
+
+	// The background fetch stores the referrers tag, then the one manifest its bound allows and that manifest's layer.
+	read(rAnon, "acme/fetched/manifests/1.0")
+	eventually(t, 20*time.Second, "the fetched signature is valid", func() bool { return state(fetchedRefs[0]) == "valid::0" })
+	eventually(t, 15*time.Second, "the signature beyond the fetch's bound could not run", func() bool { return state(fetchedRefs[1]) == "pending::1" })
+	if n := e.stub.Counts().ManifestGets("acme/fetched", fetchedRefs[1]); n != 0 {
+		t.Errorf("the manifest beyond the fetch's bound was asked %d times, want 0", n)
+	}
 }

@@ -275,11 +275,14 @@ func referrersTagCandidates(m sigManifest, subject [32]byte, location string) []
 	return out
 }
 
-// descriptorKind recognises a referrer by the artifact type its descriptor in a referrers index names.
+// descriptorKind recognises a referrer by the artifact type its descriptor in a referrers index names. A Notation referrer is named
+// notation-jws, Notation's default: the descriptor does not say JWS or COSE, the check reads the envelope by its layer's media type,
+// and an object's scheme is fixed at its first record, so an empty hint (recorded unknown) would leave it unchecked for good
+// (signatures.md Q-SIG-496).
 func descriptorKind(d sigDescriptor) (scheme, role string) {
 	switch art := d.ArtifactType; {
 	case art == artifactNotation:
-		return "", formats.SignatureRolePublisher // JWS or COSE: the read tells
+		return formats.SignatureSchemeNotationJWS, formats.SignatureRolePublisher
 	case strings.HasPrefix(art, sigstoreBundlePrefix):
 		return formats.SignatureSchemeSigstoreBundle, bundleRole(d.Annotations[annotationBundlePred])
 	case art == artifactCosignSig:

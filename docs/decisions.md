@@ -15716,10 +15716,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-246 questions on [spec/signatures.md](spec/signatures.md).
+247 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 246 questions</summary>
+<summary>Q-SIG: 247 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15969,6 +15969,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-473](spec/signatures.md#q-sig-473--an-oci-charts-provenance-is-held-to-its-chart-layer-by-the-openpgp-checks-locator) | An OCI chart's provenance is held to its chart layer by the OpenPGP check's locator | Decided by the development agent on 2026-12-13 | (a) The format names the chart layer in the content locator `provenance:sha256:<hex>`; the OpenPGP check reads the signed text with `chartarchive.ProvenanceText` and answers `invalid`, `digest_mismatch`, before any key, when it names another digest | — |
 | [Q-SIG-474](spec/signatures.md#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it) | A signature layer's commit finds its signature through the manifests that name it | Decided by the development agent on 2026-12-13 in building package OC-10 | (a), recorded as [ADR-461](#adr-461--a-format-names-the-signature-objects-a-committed-blob-is-read-with). | [ADR-461](#adr-461--a-format-names-the-signature-objects-a-committed-blob-is-read-with) |
 | [Q-SIG-494](spec/signatures.md#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for) | A check in flight never undoes the arrival it waited for | Decided by the development agent on 2026-12-13 in building package OC-12 | (a) A count of arrivals on the row: the commit adds one on every row of the blob that is due or that it makes due; the check carries the count it read, and its deferral is written only while the count is unchanged; a lost compare leaves the row due as the arrival made it | — |
+| [Q-SIG-496](spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run) | An object recorded before it is stored is a check that could not run | Decided by the development agent on 2026-12-13 in building package OC-11 | (a) The due read tells whether the object is stored (bytes of its own, or a blob row of its item blob); the job defers a signature whose object is not, as a check that could not run, before any scheme reads; a blob row whose content is gone is read and `malformed` | — |
 
 </details>
 

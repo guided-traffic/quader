@@ -444,6 +444,16 @@ func waitsForSubject(c store.Check) bool {
 	return c.Signature.SubjectName == "" || len(c.Signature.SignedDigest) == 0
 }
 
+// errObjectNotStored is why a check whose object is not stored yet could not run.
+var errObjectNotStored = errors.New("the signature's object is not stored yet")
+
+// waitsForObject reports whether a check cannot run yet because its object is not stored (Q-SIG-496): a format named it by its digest
+// before it stored it, a manifest a referrers tag lists or a chart's provenance layer (R-SIG-026). A scheme Quader does not read waits
+// for nothing: its check reads no object (an attachment without a signature, an SBOM).
+func waitsForObject(c store.Check) bool {
+	return !c.ObjectStored && c.Object.Scheme != signatures.SchemeUnknown
+}
+
 // receivedAt is the earlier of the object's receipt and the subject blob's (R-SIG-007).
 func receivedAt(c store.Check) time.Time {
 	t := c.Object.FirstSeenAt
@@ -467,6 +477,11 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 				return err
 			})
 		})
+	}
+	if waitsForObject(c) {
+		// A check that could not run, never malformed: the object's commit makes it due at once with its attempts anew (BlobArrived), also
+		// while this deferral is in flight (Q-SIG-494). A blob whose content is gone has a row and is read below: malformed.
+		return w.transient(ctx, c, errObjectNotStored)
 	}
 	in, err := w.input(ctx, c)
 	if err != nil {

@@ -24,6 +24,37 @@ type Layer struct {
 	Annotations map[string]string
 }
 
+// PutReferrer adds a referrer of the manifest subject of name: an OCI image manifest of the artifact type, the empty config and the layers,
+// whose subject is that manifest. It joins the subject's referrers, and the subject's referrers tag sha256-<hex> moves to the index of
+// them, as a registry without the referrers API keeps the tag schema's fallback. It returns the digests of the manifest and of each layer;
+// a subject the stub does not hold is a mistake of the test and panics.
+func (s *Server) PutReferrer(name, subject, artifactType string, layers ...Layer) (manifest string, layerDigests []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, sub := s.c.repos[name], s.c.manifests[subject]
+	if r == nil || sub == nil || !r.members[subject] {
+		panic("ocistub: PutReferrer of " + subject + ", which " + name + " does not hold")
+	}
+	empty := []byte("{}")
+	descs := make([]Descriptor, 0, len(layers))
+	for _, l := range layers {
+		d := s.c.addBlob(r, l.Data)
+		layerDigests = append(layerDigests, d)
+		descs = append(descs, Descriptor{MediaType: l.MediaType, Digest: d, Size: int64(len(l.Data)), Annotations: l.Annotations})
+	}
+	o := s.c.addManifest(r, MediaOCIManifest, imageManifest{
+		SchemaVersion: 2, MediaType: MediaOCIManifest, ArtifactType: artifactType,
+		Config: Descriptor{MediaType: MediaOCIEmpty, Digest: s.c.addBlob(r, empty), Size: int64(len(empty))},
+		Layers: descs, Subject: ptr(sub.descriptor()),
+	})
+	r.referrers[subject] = append(r.referrers[subject], o.digest)
+	fallback := s.c.referrersIndex(r, subject, "")
+	s.c.manifests[fallback.digest] = fallback
+	r.members[fallback.digest] = true
+	r.tags[FallbackTag(subject)] = fallback.digest
+	return o.digest, layerDigests
+}
+
 // PutLayers adds name:tag as an OCI image manifest of the config and the layers in their order, and returns the digests of the manifest
 // and of each layer. A tag added again moves as with PutArtifact.
 func (s *Server) PutLayers(name, tag, configType string, config []byte, layers ...Layer) (manifest string, layerDigests []string) {

@@ -9,6 +9,7 @@ import (
 	"crypto/sha512"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -29,6 +30,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki/pkitest"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore/sigstoretest"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	"github.com/guided-traffic/quader/internal/signatures/store"
@@ -274,9 +276,9 @@ func newJob(t *testing.T, f *fakeStore, o Options) *Job {
 
 func due(id int64, priority int, notBefore time.Time) store.Check {
 	return store.Check{
-		Signature:     signatures.Signature{ID: id, Priority: priority, NotBefore: notBefore, Role: signatures.RolePublisher, State: signatures.StatePending},
-		Object:        signatures.Object{Scheme: signatures.SchemeNotationJWS, Size: 10, Raw: []byte("x")},
-		SubjectStored: true,
+		Signature:    signatures.Signature{ID: id, Priority: priority, NotBefore: notBefore, Role: signatures.RolePublisher, State: signatures.StatePending},
+		Object:       signatures.Object{Scheme: signatures.SchemeNotationJWS, Size: 10, Raw: []byte("x")},
+		ObjectStored: true, SubjectStored: true,
 	}
 }
 
@@ -455,6 +457,57 @@ func TestR_SIG_011_TheDecisionsOfOneRow(t *testing.T) {
 		c.Object.FirstSeenAt, c.SubjectCreatedAt = t0, t0.Add(-time.Hour)
 		if got := receivedAt(c); !got.Equal(t0.Add(-time.Hour)) {
 			t.Fatalf("received %s", got)
+		}
+	})
+}
+
+// TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun: a format names a signature's object by its digest before it stores it (a
+// manifest a referrers tag lists, R-SIG-026; a chart's provenance layer, R-OCI-060), and the job checks the row in between. Such a check
+// could not run: an attempt spent and due again after the back-off, the arrivals of its read handed to the store's compare (Q-SIG-494),
+// never a verdict, so the object's commit takes it up (Q-SIG-496). An object whose blob has a row but whose content is gone is read and
+// malformed; an attachment without a signature (scheme unknown, an SBOM a referrers tag lists) waits for nothing and is unsupported. Unit,
+// milliseconds, the job's real check over an object store in memory that holds none of the objects.
+func TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun(t *testing.T) {
+	manifest := sha256.Sum256([]byte("a cosign referrer's manifest the referrers tag lists"))
+	layer := sha256.Sum256([]byte("a chart's provenance layer"))
+	chart := sha256.Sum256([]byte("the chart layer"))
+	listed := signatures.Object{SHA256: manifest, Scheme: signatures.SchemeCosignLegacy, ItemBlob: manifest, Size: 600}
+	provenance := signatures.Object{SHA256: layer, Scheme: signatures.SchemeOpenPGP, ItemBlob: layer, Size: 600}
+	sbom := signatures.Object{SHA256: manifest, Scheme: signatures.SchemeUnknown, ItemBlob: manifest, Size: 600}
+	run := func(t *testing.T, o signatures.Object, stored bool, role string) *fakeStore {
+		t.Helper()
+		f := newFake()
+		j := newJob(t, f, Options{Blobs: pkitest.NewBlobs()})
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		c := due(1, 1, t0)
+		c.Object, c.ObjectStored, c.Signature.Role, c.Arrivals = o, stored, role, 3
+		if o.Scheme == signatures.SchemeOpenPGP {
+			c.Signature.ContentBlob, c.Signature.ContentLocator = layer, "provenance:sha256:"+hex.EncodeToString(chart[:])
+		}
+		if err := w.one(context.Background(), c); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	for name, o := range map[string]signatures.Object{"a manifest the referrers tag lists": listed, "a chart's provenance layer": provenance} {
+		t.Run(name+" not stored yet could not run", func(t *testing.T) {
+			f := run(t, o, false, signatures.RolePublisher)
+			want := []store.Deferral{{ID: 1, Arrivals: 3, Spend: 1, NotBefore: t0.Add(time.Minute), Due: true, State: signatures.StatePending}}
+			if r, ok := f.results[1]; ok || !slices.Equal(f.defers, want) {
+				t.Fatalf("verdict %+v (written %v), deferred %+v; want no verdict and %+v", r, ok, f.defers, want)
+			}
+		})
+		t.Run(name+" whose content is gone is malformed", func(t *testing.T) {
+			f := run(t, o, true, signatures.RolePublisher)
+			if r := f.results[1]; r.State != signatures.StateMalformed || len(f.defers) != 0 {
+				t.Fatalf("verdict %s %s, deferred %+v; want malformed", r.State, r.Reason, f.defers)
+			}
+		})
+	}
+	t.Run("an SBOM the referrers tag lists waits for nothing", func(t *testing.T) {
+		f := run(t, sbom, false, signatures.RoleAttestation)
+		if r := f.results[1]; r.State != signatures.StateUnsupported || r.Reason != signatures.ReasonSchemeUnknown || len(f.defers) != 0 {
+			t.Fatalf("verdict %s %s, deferred %+v; want unsupported, scheme_unknown", r.State, r.Reason, f.defers)
 		}
 	})
 }
@@ -784,8 +837,8 @@ func TestR_SIG_084_TheJobRecordsThatThePublicRootVerifiedAHeldBundle(t *testing.
 				ID: 5, Role: signatures.RoleProvenance, State: signatures.StatePending, Subject: sha256.Sum256(tarball),
 				Publisher: []byte(`{"kind":"npm","repository":"` + repository + `"}`),
 			},
-			Object:        signatures.Object{Scheme: signatures.SchemeSigstoreBundle, Raw: bundle, Size: int64(len(bundle)), MediaType: "application/json"},
-			SubjectStored: true, SubjectSHA512: sum[:], SubjectSize: int64(len(tarball)),
+			Object:       signatures.Object{Scheme: signatures.SchemeSigstoreBundle, Raw: bundle, Size: int64(len(bundle)), MediaType: "application/json"},
+			ObjectStored: true, SubjectStored: true, SubjectSHA512: sum[:], SubjectSize: int64(len(tarball)),
 		}
 		if err := w.one(context.Background(), c); err != nil {
 			t.Fatal(err)

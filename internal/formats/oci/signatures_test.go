@@ -194,7 +194,7 @@ func TestR_SIG_023_DetectNamesEveryKindOfOCI(t *testing.T) {
 		nd.ArtifactType, sd.ArtifactType = artifactNotation, "application/spdx+json"
 		idx, _ := json.Marshal(map[string]any{"schemaVersion": 2, "mediaType": ctIndex, "manifests": []sigDesc{nd, sd}})
 		got := detectOCI(t, TagPath("app", "sha256-"+hexDigits(seedDigest)), idx)
-		check(t, got, subject, want{0, "", formats.SignatureRolePublisher, formats.SignatureSourceReferrersTag},
+		check(t, got, subject, want{0, formats.SignatureSchemeNotationJWS, formats.SignatureRolePublisher, formats.SignatureSourceReferrersTag},
 			want{0, formats.SignatureSchemeUnknown, formats.SignatureRoleAttestation, formats.SignatureSourceReferrersTag})
 		if got[0].Object.Blob != blobOf(n) || got[1].Object.Blob != blobOf(s) {
 			t.Errorf("the objects are not the listed manifests: %+v", got)

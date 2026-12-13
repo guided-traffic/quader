@@ -584,11 +584,12 @@ SELECT s.id, s.object_sha256, s.part, s.subject_sha256, COALESCE(s.subject_name,
        COALESCE(s.digest_alg, '')::text AS digest_alg, s.priority, s.attempts, s.not_before, s.arrivals,
        COALESCE(s.publisher::text, '')::text AS publisher,
        o.scheme, COALESCE(o.media_type, '')::text AS media_type, o.raw, o.item_blob, COALESCE(o.locator, '')::text AS locator, o.size,
-       o.first_seen_at,
+       o.first_seen_at, (o.raw IS NOT NULL OR ob.sha256 IS NOT NULL)::boolean AS object_stored,
        (b.sha256 IS NOT NULL)::boolean AS subject_stored, b.sha512 AS subject_sha512, COALESCE(b.size, 0)::bigint AS subject_size,
        (b.created_at)::timestamptz AS subject_created_at
   FROM signatures s
   JOIN signature_objects o ON o.sha256 = s.object_sha256
+  LEFT JOIN blobs ob ON ob.sha256 = o.item_blob
   LEFT JOIN blobs b ON b.sha256 = s.subject_sha256
  WHERE s.due AND s.not_before <= now() AND NOT (s.id = ANY($1::bigint[]))
  ORDER BY s.priority, s.not_before, s.id
@@ -624,6 +625,7 @@ type SignatureDueRowsRow struct {
 	Locator          string
 	Size             int64
 	FirstSeenAt      pgtype.Timestamptz
+	ObjectStored     bool
 	SubjectStored    bool
 	SubjectSha512    []byte
 	SubjectSize      int64
@@ -631,8 +633,9 @@ type SignatureDueRowsRow struct {
 }
 
 // The due signatures whose time has come, by priority and then not_before, but those the run has in flight; with their object, what
-// the blobs table knows of their subject (subject_stored false: no blob has the digest) and the arrivals the row has seen, which the
-// check's deferral compares (Q-SIG-494). One job runs at a time (coalesce), so nothing is locked across a check.
+// the blobs table knows of their subject (subject_stored false: no blob has the digest) and of their object (object_stored false: no
+// bytes of its own and no blob has its item blob, Q-SIG-496), and the arrivals the row has seen, which the check's deferral compares
+// (Q-SIG-494). One job runs at a time (coalesce), so nothing is locked across a check.
 func (q *Queries) SignatureDueRows(ctx context.Context, arg SignatureDueRowsParams) ([]SignatureDueRowsRow, error) {
 	rows, err := q.db.Query(ctx, signatureDueRows, arg.InFlight, arg.RowLimit)
 	if err != nil {
@@ -666,6 +669,7 @@ func (q *Queries) SignatureDueRows(ctx context.Context, arg SignatureDueRowsPara
 			&i.Locator,
 			&i.Size,
 			&i.FirstSeenAt,
+			&i.ObjectStored,
 			&i.SubjectStored,
 			&i.SubjectSha512,
 			&i.SubjectSize,

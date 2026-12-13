@@ -89,7 +89,10 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 - **The original is kept** in `signature_objects` (bounded) or as the item that carries it, so a re-judgement needs no upstream.
 - **A read that breaks off is retried, not judged.** A failure of the object store inside a NuGet package or an Ansible collection, or a
   stream that ends before the blob's recorded size, is a check that could not run (R-SIG-006, its attempts); only a damaged archive is
-  `malformed`.
+  `malformed`. So is an object a format names before it stores it, a signature manifest a referrers tag lists: the object's commit makes
+  it due at once, and a signature file Quader holds whose content is gone is `malformed`
+  ([Q-SIG-496](../spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run); H-3393 closed on
+  2026-12-13).
 
 ## Quader's own signature (stage 2)
 
@@ -601,13 +604,16 @@ A block of its signer ends both: the endpoint at its next answer, the document w
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
 
-### H-3393 · A remote's signature named by the referrers tag before its manifest is stored reads as malformed
+### H-3444 · An attestation referrer a referrers tag lists before its manifest is stored is never verified
 
-Component: the background fetch of a remote image's signatures without the referrers API (R-SIG-026) and the check's read of its object
-(R-SIG-011). Subject: readers of a remote OCI repository whose upstream serves no referrers API, with a signature gate. The fetch stores
-the referrers tag's index first; its detector records each listed manifest as an object by its digest, and the fetch stores the manifest
-after it. A check in between finds no object and answers `malformed`, which neither the manifest's commit nor the daily retry takes up
-[I, by reading `referrersTagCandidates` and `fetchImageSignatures`, not run]; a listed manifest beyond the fetch's four is never stored and
-reads so for good. A missing layer of a stored manifest is a check that could not run (Q-SIG-474); the object itself is not, since a
-signature file that is gone is `malformed` too. What makes it real: a Notation or cosign referrer of an image at an upstream without the
-referrers API, read through a remote with a gate.
+Component: the detection of a referrers tag (R-SIG-023) and the first record of a signature's object (R-SIG-011). Subject: readers of a
+remote OCI repository whose upstream serves no referrers API who look at an image's attestations. A referrers tag's descriptor names a
+referrer's artifact type, not its layers, and a DSSE attestation is recognised by its layer: the tag's commit records it as an attachment
+without a signature (scheme `unknown`, role `attestation`), and the referrer's own commit, which names it `cosign-legacy` with the role of
+its predicate, changes neither, since an object's scheme and a signature's row are kept as first recorded (`SignatureInsertObjects`,
+`SignatureInsertRows`). Such an attestation is never verified, so a forged one reads as a genuine one does [I, by reading `descriptorKind`
+and the two statements, not run]. A Notation, cosign or Sigstore bundle referrer is named by its artifact type and checked
+([Q-SIG-496](../spec/signatures.md#q-sig-496--an-object-recorded-before-it-is-stored-is-a-check-that-could-not-run)). A gate counts the
+roles `publisher` and `provenance` (R-SIG-062), so a DSSE SLSA provenance listed so is not counted and the gate refuses what it alone would
+pass: it fails closed. What makes it real: an image whose DSSE attestation is a referrer (not cosign's `.att` tag, not a Sigstore bundle)
+at an upstream without the referrers API, and a reader or a gate that relies on it.

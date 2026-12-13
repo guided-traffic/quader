@@ -45,7 +45,9 @@ it asks the detector and records the batch; for every item it makes due the sign
 2): as their subject (`pending` with reason `subject_missing`), or, with their attempts anew, whose check could not run or failed without
 it, as their object (an OCI chart's provenance layer, R-OCI-060) or as a blob their object is read with (an OCI signature manifest's layer:
 the format's optional `formats.SignatureCarriers` names the manifests of the image name that name the blob, Q-SIG-474). A missing layer is
-`scheme.ErrTransient` in the schemes that read one (`pki.Layer` for Notation, `blob` of the Sigstore scheme's `fromManifest`). A remote's
+`scheme.ErrTransient` in the schemes that read one (`pki.Layer` for Notation, `blob` of the Sigstore scheme's `fromManifest`); a missing
+object (a manifest a referrers tag lists, a chart's provenance layer) is told by the job before any scheme reads (`Check.ObjectStored`,
+`waitsForObject`, Q-SIG-496). A remote's
 metadata document is no item: the
 proxy's fill calls `proxy.DocumentHook.DocumentStored` in the fill's transaction after the entry took the document (not when the stored
 one was kept), and the format host's adapter does the same with `Item.ID` 0 and the document's path as the carrier.
@@ -138,7 +140,8 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
 1. A commit or a fill records candidates (package 1) and wakes `signature-verify` in its transaction.
 2. The job (queue `signatures`, one at a time in the installation) runs discovery from its cursor, removes orphans, makes `failed` rows due
    once a day, then checks the due rows by priority and time with `signatures.concurrency` in flight: a row whose subject is not stored waits
-   `subject_missing`; otherwise the store hands the object, the subject's SHA-512 and size, the content blob, the keys of the installation's
+   `subject_missing`; a row whose object has no bytes of its own and no blob row, of a known scheme, could not run (Q-SIG-496); otherwise
+   the store hands the object, the subject's SHA-512 and size, the content blob, the keys of the installation's
    enabled anchors and the upstream keys of the repositories that attach it (a Debian remote's `deb.upstreamKeys`, an npm remote's stored
    `-/npm/v1/keys`), and the trust roots; `all.Check` runs the scheme's verifier under the deadline. A transient error spends an attempt with a
    doubling back-off from a minute, unless a blob the row waits for committed since the read (the deferral's compare of `arrivals`,
@@ -446,6 +449,7 @@ added. What each state is decided from:
 | `BlobArrived(ctx, tx, blob, carriers)` | the hook | Makes the signatures waiting for the blob due: as their subject, their object, or the layer of one of `carriers` (the format's `SignatureCarriers`); adds one to `arrivals` of each of those and of every due row of the blob (Q-SIG-494) |
 | `RecordOrigin(ctx, tx, Origin)` | the hook | The origin of an uploaded item, with a CI job's claims |
 | `Due(ctx, tx, limit)` | package 2's job | Locks due rows whose `not_before` passed, by priority and time, `SKIP LOCKED` |
+| `DueChecks(ctx, limit, inFlight)` | package 2's job | The due rows not in flight, with their objects, `arrivals`, `SubjectStored` and `ObjectStored` (the object has bytes of its own or its item blob a row; Q-SIG-496) |
 | `SetResult(ctx, tx, id, Result)` | package 2's job | State, reason, role, predicate, signer, key IDs, signed digest, times; no longer due |
 | `Defer(ctx, tx, Deferral)` | package 2's job | An attempt spent, a wait for the subject (`pending`, `subject_missing`, not due), or `failed`; written only while `arrivals` is the `Check.Arrivals` the check read, and reports whether it was |
 | `RemoveOrphans(ctx, tx, limit)` | package 2's job | Signatures without an attachment, then objects without a signature |

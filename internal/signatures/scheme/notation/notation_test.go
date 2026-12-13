@@ -118,6 +118,8 @@ func TestR_SIG_006_NotationEnvelopesOfAPrivateCAAreValid(t *testing.T) {
 	}{
 		{"JWS", mediaJWS, signatures.SchemeNotationJWS},
 		{"COSE", mediaCOSE, signatures.SchemeNotationCOSE},
+		// A referrers tag's descriptor names every Notation referrer notation-jws (R-SIG-023): the layer's media type decides.
+		{"COSE a referrers tag named notation-jws", mediaCOSE, signatures.SchemeNotationJWS},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := envelopeOf(t, tc.mediaType, ca.Chain(leaf), key, digestOf(image), len(image), at, tsa)
