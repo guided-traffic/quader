@@ -127,8 +127,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
      portal as presets; one client image for Maven and Gradle). A sweep of a snapshot's superseded builds exists and is off by default, the
      owner's answer of 2026-12-13 (Q-MVN-27, after "(b) 7 Tage" and the case of a build a `pom.xml` pins by its stamp); turned on, its
-     window holds 7 days after the last read. MVN-1 (the leaves: layout, version order and ranges, POM, metadata, plugin prefix,
-     class-file version) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     window holds 7 days after the last read. MVN-1 landed on 2026-12-13: the leaves `layout`, `version`, `pom`, `metadata` and `jar`
+     under `internal/formats/maven/`; the version order is a port of Maven Resolver 2.0.27, 0 differences in 205,984 comparisons against
+     the resolver itself, the golden documents read and written back byte-identical by Maven 3.10.3. MVN-2 waits until GO-2 lands (both
+     edit `all.go` and `wire_formats.go`). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 (a remote's cosign and Notation signature whose layer is not stored
      yet: a check that could not run, as OC-9 made it for a chart's provenance) **in work** since 2026-12-13.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
@@ -149,7 +151,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    three engines' checks 15/39/35 → 10/8/7 s), a render's resize that begins no call waits for three quiet frames, not for 400 ms of
    quiet (the slow screens 80 → 54 s, 66 → 40 s, 57 → 38 s, every recorded field identical), the CI scripts' tests write their git
    history in one `git fast-import` (97 → 74 CPU-s) and `registrytoken/blob` is the vuln leg's; measured on the development machine,
-   CI's gains derived. UT-5 **in work** since 2026-12-13: shard d over its 45-minute limit and the two stale docs shots. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   CI's gains derived. UT-5 **in work** since 2026-12-13: shard d over its 45-minute limit and the two stale docs shots. UT-6 **in work** since
+   2026-12-13: the renders' waits after a walk's act (47 load waits, about 20 s, on `repository-npm-remote-upstream`), the Firefox flake
+   of `requests.spec.ts` and the two next `ciworkflows` tests. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
    The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
