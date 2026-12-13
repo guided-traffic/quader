@@ -42,8 +42,13 @@ describe('Terraform signing keys panel', () => {
     const [primary, old] = [...r.root.querySelectorAll('tbody tr')];
     expect(text(primary!)).toContain('Primary');
     expect(text(primary!)).toContain(TERRAFORM_PRIMARY.keyId);
-    expect(primary!.querySelector('quader-disclosure')).not.toBeNull();
-    expect(old!.querySelector('quader-disclosure')).toBeNull();
+    expect(old).toBeDefined();
+    // The public key stands below the table at its full width (Q-UI-2062): one fold, the primary's; a retired key offers none.
+    const folds = [...r.root.querySelectorAll<HTMLElement>('quader-public-keys quader-disclosure')];
+    expect(folds).toHaveLength(1);
+    expect(text(folds[0]!.querySelector('button.inline-toggle')!)).toBe('chevron_rightPublic key');
+    expect(folds[0]!.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy public key');
+    expect(r.root.querySelector('tbody quader-disclosure')).toBeNull();
   });
 
   it('R-TF-013 R-UI-216 a failed read shows the error with a retry, which reads the keys again', async () => {

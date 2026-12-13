@@ -16521,10 +16521,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1013 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1014 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1013 questions</summary>
+<summary>Q-UI: 1014 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17541,6 +17541,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2057](spec/api-and-ui.md#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side) | A table of versions with the column Repositories keeps 8 px each side | Decided by the development agent on 2026-12-12 (VT-1) | (a) With the column: cells of 8 px each side, the command without a gap before it, as a list of packages; a repository of another project may break after its project | — |
 | [Q-UI-2060](spec/api-and-ui.md#q-ui-2060--deprecating-a-helm-chart-version-takes-no-message) | Deprecating a Helm chart version takes no message | Decided by the development agent on 2026-12-12 (HELM-8) | (a) The dialog shows what the flag does and no message field; it sends the version alone | — |
 | [Q-UI-2061](spec/api-and-ui.md#q-ui-2061--a-charts-dependency-links-to-its-package-only-when-it-comes-from-a-chart-repository) | A chart's dependency links to its package only when it comes from a chart repository | Decided by the development agent on 2026-12-12 (HELM-8) | (a) A dependency at an `oci://` address or a `file://` folder stands as text with its qualifiers; one of a chart repository links by name | — |
+| [Q-UI-2062](spec/api-and-ui.md#q-ui-2062--a-block-a-reader-copies-whole-wraps-its-lines-where-it-would-scroll-sideways-and-a-key-panels-armored-keys-stand-below-its-table) | A block a reader copies whole wraps its lines where it would scroll sideways, and a key panel's armored keys stand below its table | Decided by the development agent on 2026-12-13 (FU-2) | (a) A document block wraps its long lines everywhere; the armored keys of a key panel stand below its table at its full width, one fold per key named by its state, in a document block with its copy button; a README's code block wraps on a phone and keeps its lines from 40 rem | — |
 
 </details>
 

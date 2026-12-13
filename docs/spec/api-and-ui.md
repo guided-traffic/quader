@@ -28372,7 +28372,9 @@ long one.
 
 **Rationale:** a reader of the document wants its shape and the values a person can read; a value of 77,000 characters is copied, not
 read. The bound of the check keeps the exemption for what it was made for, a long command or URL. The development agent would revisit
-the limit of 200 characters if a value a reader needs (a long URL with its query) is cut.
+the limit of 200 characters if a value a reader needs (a long URL with its query) is cut. Since
+[Q-UI-2062](#q-ui-2062--a-block-a-reader-copies-whole-wraps-its-lines-where-it-would-scroll-sideways-and-a-key-panels-armored-keys-stand-below-its-table)
+the block wraps its lines everywhere, which (b) rejected only for the unshortened keyring.
 
 **Applied in the spec:** R-UI-037, R-UI-087, R-UI-170. Code: [document-block.ts](../../web/src/app/shared/document-block.ts),
 `allowed` and `CODE_BLOCK_SCROLL` of [layout.ts](../../web/e2e/renders/layout.ts).
@@ -39033,6 +39035,38 @@ PyPI table of the render seed (a yanked version, the column **Security**), each 
 
 **Choice:** (a). **Rationale:** the space between the columns gives, not a fact; H-2173 took the first 8 px the same way. A break after a
 project's name is a path's break: the key itself keeps its words whole. **Applied in the spec:** R-UI-110, H-2173.
+
+### Q-UI-2062 · A block a reader copies whole wraps its lines where it would scroll sideways, and a key panel's armored keys stand below its table
+
+Status: **Decided by the development agent** on 2026-12-13 (FU-2) — selected from the options below; it stands until the owner objects.
+Built: [document-block.ts](../../web/src/app/shared/document-block.ts), [public-keys.ts](../../web/src/app/features/repositories/public-keys.ts)
+in the panels of [terraform-signing-keys.ts](../../web/src/app/features/repositories/terraform-signing-keys.ts) and
+[deb-signing-keys.ts](../../web/src/app/features/repositories/deb-signing-keys.ts),
+[package-readme.scss](../../web/src/app/views/packages/package-readme.scss); web units of `deb-signing-keys.spec.ts` and
+`terraform-signing-keys.spec.ts`; the renders `new-terraform-local`, `repository-settings-deb-remote`, `repository-terraform-keys`,
+`repository-settings-deb-keys` and `package-version-terraform-readme`.
+
+Context: the renders of HF-4, TF-5 and TF-DOC (2026-12-11) found code blocks that scroll sideways where the page has room for their text
+once wrapped. Measured on the render seed before the change:
+
+| Block | Where | Scrolled sideways |
+|---|---|---|
+| The creation form's request body and curl command (`<quader-document-block>`) | every format's form, 1,024 px | 137 px (its form's rule to wrap never reached the block: a style of the form does not reach into the block's own template) |
+| A repository's stored document and its requests (the section **API**) | a Debian remote, 1,024 px | 246 px |
+| A file's API description | a long file name, 1,024 px | 528 px |
+| The armored public key, opened in the fingerprint's cell | Terraform's key panel, 1,440 px | 27 px; the cell widened the table past the panel |
+| A README's code block | a module's README at 390 px, a model card at 390 px | 24 px, 89 px |
+
+| Option | For | Against |
+|---|---|---|
+| (a) A document block wraps its long lines everywhere; the armored keys of a key panel stand below its table at its full width, one fold per key named by its state, in a document block with its copy button; a README's code block wraps on a phone and keeps its lines from 40 rem (chosen) | No region of these scrolls sideways where it is read; the copy button and a selection copy the text without the breaks the block shows; a long string of a document is shortened (Q-UI-995), so a wrapped line is never pages of base64 | A JSON line that wraps reads less like JSON; a README's drawing in a code block wraps on a phone |
+| (b) Each block keeps its lines and scrolls in its region, as the layout check allows up to 4,000 px | Lines as written | The findings stand: a region scrolls sideways on a page with room for its text |
+| (c) Wrap only the creation form's request | The one block the finding named | The same block scrolls on the settings, a file's page and a backup's result |
+
+**Choice:** (a). **Rationale:** what Q-UI-995 rejected wrapping for, a keyring of 77,000 characters on one line, the shortening already
+prevents; the copy button is how these blocks are used. A README's code block keeps its lines where there is room, since a README may
+draw with them. **Applied in the spec:** Q-UI-995's rationale, formats/terraform.md R-TF-021. A README's code block at 390 px is no
+finding of a check: the region check `sideways` measures from 1,024 px, where a phone's code block or table may scroll by design.
 
 ## What this does not cover
 

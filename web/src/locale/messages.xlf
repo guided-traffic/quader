@@ -36056,17 +36056,9 @@
         <source>Quader cannot know which clients replaced their key file. A client that holds only the old key fails to update after the promotion.</source>
       </segment>
     </unit>
-    <unit id="deb.keys.certificate">
-      <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:119,120</note>
-      </notes>
-      <segment>
-        <source>Public certificate</source>
-      </segment>
-    </unit>
     <unit id="deb.keys.promote">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:154,155</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:149,150</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -36074,7 +36066,7 @@
     </unit>
     <unit id="deb.keys.remove">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:155,156</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:150,151</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -36082,7 +36074,7 @@
     </unit>
     <unit id="deb.keys.reinstate">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:157,158</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:152,153</note>
       </notes>
       <segment>
         <source>Reinstate</source>
@@ -36090,7 +36082,7 @@
     </unit>
     <unit id="deb.keys.confirm-retirement">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:158,160</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:153,155</note>
       </notes>
       <segment>
         <source>Confirm retirement</source>
@@ -36098,7 +36090,7 @@
     </unit>
     <unit id="deb.keys.next.heading">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:178,180</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:174,176</note>
       </notes>
       <segment>
         <source>Next key</source>
@@ -36106,7 +36098,7 @@
     </unit>
     <unit id="deb.keys.next.exists">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:181,183</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:177,179</note>
       </notes>
       <segment>
         <source> A next key exists. Promote it or remove it before you create another. </source>
@@ -36114,7 +36106,7 @@
     </unit>
     <unit id="deb.keys.next.intro">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:185,187</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:181,183</note>
       </notes>
       <segment>
         <source> Creating a next key starts the overlap: from the next build both keys sign every index. </source>
@@ -36122,7 +36114,7 @@
     </unit>
     <unit id="deb.keys.generate">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:189,190</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:185,186</note>
       </notes>
       <segment>
         <source> Generate a next key </source>
@@ -36130,7 +36122,7 @@
     </unit>
     <unit id="deb.keys.import">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:192,193</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:188,189</note>
       </notes>
       <segment>
         <source> Import a key </source>
@@ -36138,7 +36130,7 @@
     </unit>
     <unit id="deb.keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:199,200</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:195,196</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -36146,7 +36138,7 @@
     </unit>
     <unit id="deb.keys.import.hint">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:211,212</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:207,208</note>
       </notes>
       <segment>
         <source> For an archive whose clients already trust a key. It is sent once over this connection and sealed on the server; it is never shown again. </source>
@@ -36154,7 +36146,7 @@
     </unit>
     <unit id="deb.keys.import.pass">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:216,218</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:212,214</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -36162,7 +36154,7 @@
     </unit>
     <unit id="deb.keys.import.pass-hint">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:227,228</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:223,224</note>
       </notes>
       <segment>
         <source> Only if the key is protected. It is used once and never stored. </source>
@@ -36170,7 +36162,7 @@
     </unit>
     <unit id="deb.keys.import.submit">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:231,232</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:227,228</note>
       </notes>
       <segment>
         <source> Import as next key </source>
@@ -36178,7 +36170,7 @@
     </unit>
     <unit id="deb.keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:239,241</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:235,237</note>
       </notes>
       <segment>
         <source>Loading the keys.</source>
@@ -36186,15 +36178,31 @@
     </unit>
     <unit id="deb.keys.copy-fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:295</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:291</note>
       </notes>
       <segment>
         <source>Copy fingerprint</source>
       </segment>
     </unit>
+    <unit id="deb.keys.certificate">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:292</note>
+      </notes>
+      <segment>
+        <source>Public certificate</source>
+      </segment>
+    </unit>
+    <unit id="deb.keys.copy-certificate">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:293</note>
+      </notes>
+      <segment>
+        <source>Copy public certificate</source>
+      </segment>
+    </unit>
     <unit id="deb.keys.origin.imported">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:296</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:298</note>
       </notes>
       <segment>
         <source>Imported</source>
@@ -36202,7 +36210,7 @@
     </unit>
     <unit id="deb.keys.origin.generated">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:297</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:299</note>
       </notes>
       <segment>
         <source>Generated</source>
@@ -36210,7 +36218,7 @@
     </unit>
     <unit id="deb.keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:298</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:300</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -36218,7 +36226,7 @@
     </unit>
     <unit id="deb.keys.col.fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:302</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:304</note>
       </notes>
       <segment>
         <source>Fingerprint</source>
@@ -36226,7 +36234,7 @@
     </unit>
     <unit id="deb.keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:303</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:305</note>
       </notes>
       <segment>
         <source>State</source>
@@ -36234,7 +36242,7 @@
     </unit>
     <unit id="deb.keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:304</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:306</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -36242,7 +36250,7 @@
     </unit>
     <unit id="deb.keys.col.origin">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:305</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:307</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -36250,7 +36258,7 @@
     </unit>
     <unit id="deb.keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:306</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:308</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -36258,7 +36266,7 @@
     </unit>
     <unit id="deb.keys.col.since">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:307</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:309</note>
       </notes>
       <segment>
         <source>In this state since</source>
@@ -36266,7 +36274,7 @@
     </unit>
     <unit id="deb.keys.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:309</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:311</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -36274,7 +36282,7 @@
     </unit>
     <unit id="deb.keys.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:326</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:328</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/></source>
@@ -36282,7 +36290,7 @@
     </unit>
     <unit id="deb.keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:379</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:381</note>
       </notes>
       <segment>
         <source>The next key was created. Both keys sign from the next build.</source>
@@ -36290,7 +36298,7 @@
     </unit>
     <unit id="deb.keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:389</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:391</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. Both keys sign from the next build.</source>
@@ -36298,7 +36306,7 @@
     </unit>
     <unit id="deb.keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:399</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:401</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -36306,7 +36314,7 @@
     </unit>
     <unit id="deb.keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:401</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:403</note>
       </notes>
       <segment>
         <source>The next key <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
@@ -36314,7 +36322,7 @@
     </unit>
     <unit id="deb.keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:402</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:404</note>
       </notes>
       <segment>
         <source>A client that never replaced its key file fails to update from then on.</source>
@@ -36322,7 +36330,7 @@
     </unit>
     <unit id="deb.keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:404</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:406</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -36330,7 +36338,7 @@
     </unit>
     <unit id="deb.keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:409</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:411</note>
       </notes>
       <segment>
         <source>The key was promoted.</source>
@@ -36338,7 +36346,7 @@
     </unit>
     <unit id="deb.keys.confirm.title">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:418</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:420</note>
       </notes>
       <segment>
         <source>Confirm the retirement of the key</source>
@@ -36346,7 +36354,7 @@
     </unit>
     <unit id="deb.keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:419</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:421</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -36354,7 +36362,7 @@
     </unit>
     <unit id="deb.keys.confirm.line1">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:422</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:424</note>
       </notes>
       <segment>
         <source>The key <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> is retired and its private key is erased. This cannot be undone.</source>
@@ -36362,7 +36370,7 @@
     </unit>
     <unit id="deb.keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:423</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:425</note>
       </notes>
       <segment>
         <source>The next key <ph id="0" equiv="fingerprint" disp="groupedFingerprint(k.fingerprint)"/> stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
@@ -36370,7 +36378,7 @@
     </unit>
     <unit id="deb.keys.confirm.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:426</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:428</note>
       </notes>
       <segment>
         <source>Retire the key</source>
@@ -36378,7 +36386,7 @@
     </unit>
     <unit id="deb.keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:427</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:429</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -36386,7 +36394,7 @@
     </unit>
     <unit id="deb.keys.done.retired">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:432</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:434</note>
       </notes>
       <segment>
         <source>The key was retired.</source>
@@ -36394,7 +36402,7 @@
     </unit>
     <unit id="deb.keys.done.reinstated">
       <notes>
-        <note category="location">src/app/features/repositories/deb-signing-keys.ts:440</note>
+        <note category="location">src/app/features/repositories/deb-signing-keys.ts:442</note>
       </notes>
       <segment>
         <source>The key was reinstated.</source>
@@ -44158,7 +44166,7 @@
     </unit>
     <unit id="terraform.key.state.primary">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:27</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:28</note>
       </notes>
       <segment>
         <source>Primary</source>
@@ -44166,7 +44174,7 @@
     </unit>
     <unit id="terraform.key.state.next">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:29</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:30</note>
       </notes>
       <segment>
         <source>Next</source>
@@ -44174,7 +44182,7 @@
     </unit>
     <unit id="terraform.key.state.retired">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:31</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:32</note>
       </notes>
       <segment>
         <source>Retired</source>
@@ -44182,7 +44190,7 @@
     </unit>
     <unit id="terraform.key.err.in-use">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:39</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:40</note>
       </notes>
       <segment>
         <source>This key is already known to Quader, in this or another Terraform repository. A retired key cannot come back by import.</source>
@@ -44190,7 +44198,7 @@
     </unit>
     <unit id="terraform.key.err.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:41</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:42</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
@@ -44198,7 +44206,7 @@
     </unit>
     <unit id="terraform.key.err.state">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:43</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:44</note>
       </notes>
       <segment>
         <source>The keys are not in a state that allows this. Reload the list and try again.</source>
@@ -44206,7 +44214,7 @@
     </unit>
     <unit id="terraform.key.err.no-next">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:45</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:46</note>
       </notes>
       <segment>
         <source>There is no next key.</source>
@@ -44214,7 +44222,7 @@
     </unit>
     <unit id="terraform.key.err.resign-incomplete">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:47</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:48</note>
       </notes>
       <segment>
         <source>The next key has not signed every provider version yet. Sign them with it, then promote it.</source>
@@ -44222,7 +44230,7 @@
     </unit>
     <unit id="terraform.keys.rotation.unsigned.one">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:61</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:62</note>
       </notes>
       <segment>
         <source>The next key has not signed 1 provider version yet.</source>
@@ -44230,7 +44238,7 @@
     </unit>
     <unit id="terraform.keys.rotation.unsigned.other">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:62</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:63</note>
       </notes>
       <segment>
         <source>The next key has not signed <ph id="0" equiv="count" disp="n"/> provider versions yet.</source>
@@ -44238,7 +44246,7 @@
     </unit>
     <unit id="terraform.keys.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:80,81</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:81,82</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -44246,23 +44254,15 @@
     </unit>
     <unit id="terraform.keys.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:82,85</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:83,86</note>
       </notes>
       <segment>
         <source> Quader signs the checksums of every provider version with this key. Terraform and OpenTofu fetch it from the repository and name its key ID when they installed a provider whose signature they verified. </source>
       </segment>
     </unit>
-    <unit id="terraform.keys.public-key">
-      <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:95,96</note>
-      </notes>
-      <segment>
-        <source>Public key</source>
-      </segment>
-    </unit>
     <unit id="terraform.keys.rotation.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:116,117</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:112,113</note>
       </notes>
       <segment>
         <source>Key rotation</source>
@@ -44270,7 +44270,7 @@
     </unit>
     <unit id="terraform.keys.rotation.hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:118,119</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:114,115</note>
       </notes>
       <segment>
         <source>Replace the signing key without interrupting installs.</source>
@@ -44278,7 +44278,7 @@
     </unit>
     <unit id="terraform.keys.rotation.since">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:124</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:120</note>
       </notes>
       <segment>
         <source>Both keys sign every new provider version since</source>
@@ -44286,7 +44286,7 @@
     </unit>
     <unit id="terraform.keys.rotation.signed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:128,131</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:124,127</note>
       </notes>
       <segment>
         <source>The next key has signed every provider version: it can be promoted.</source>
@@ -44294,7 +44294,7 @@
     </unit>
     <unit id="terraform.keys.rotation.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:134,135</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:130,131</note>
       </notes>
       <segment>
         <source> Sign every version with the next key </source>
@@ -44302,7 +44302,7 @@
     </unit>
     <unit id="terraform.keys.rotation.promote">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:138,140</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:134,136</note>
       </notes>
       <segment>
         <source> Promote the next key </source>
@@ -44310,7 +44310,7 @@
     </unit>
     <unit id="terraform.keys.rotation.remove">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:141,143</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:137,139</note>
       </notes>
       <segment>
         <source> Remove the next key </source>
@@ -44318,7 +44318,7 @@
     </unit>
     <unit id="terraform.keys.rotation.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:146,148</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:142,144</note>
       </notes>
       <segment>
         <source> A next key signs every new provider version beside the primary key, and a job signs the stored ones with it. Once it has signed every version, promote it: the download answers name it from then on, and the old key is retired. Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums. </source>
@@ -44326,7 +44326,7 @@
     </unit>
     <unit id="terraform.keys.rotation.generate">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:152,154</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:148,150</note>
       </notes>
       <segment>
         <source> Generate a next key </source>
@@ -44334,7 +44334,7 @@
     </unit>
     <unit id="terraform.keys.rotation.import">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:155,157</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:151,153</note>
       </notes>
       <segment>
         <source> Import a key </source>
@@ -44342,7 +44342,7 @@
     </unit>
     <unit id="terraform.keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:162,163</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:158,159</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -44350,7 +44350,7 @@
     </unit>
     <unit id="terraform.keys.import.hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:174,175</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:170,171</note>
       </notes>
       <segment>
         <source> An RSA key of at least 3072 bits. It is sent once over this connection and sealed on the server; it is never shown again. </source>
@@ -44358,7 +44358,7 @@
     </unit>
     <unit id="terraform.keys.import.pass">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:179,181</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:175,177</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -44366,7 +44366,7 @@
     </unit>
     <unit id="terraform.keys.import.pass-hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:190,191</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:186,187</note>
       </notes>
       <segment>
         <source> Only if the key is protected. It is used once and never stored. </source>
@@ -44374,7 +44374,7 @@
     </unit>
     <unit id="terraform.keys.import.submit">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:194,195</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:190,191</note>
       </notes>
       <segment>
         <source> Import as next key </source>
@@ -44382,7 +44382,7 @@
     </unit>
     <unit id="terraform.keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:210,212</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:206,208</note>
       </notes>
       <segment>
         <source>Loading the signing keys.</source>
@@ -44412,9 +44412,17 @@
         <source>Copy public key</source>
       </segment>
     </unit>
-    <unit id="terraform.keys.rotation.note">
+    <unit id="terraform.keys.public-key">
       <notes>
         <note category="location">src/app/features/repositories/terraform-signing-keys.ts:282</note>
+      </notes>
+      <segment>
+        <source>Public key</source>
+      </segment>
+    </unit>
+    <unit id="terraform.keys.rotation.note">
+      <notes>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:283</note>
       </notes>
       <segment>
         <source>In progress</source>
@@ -44422,7 +44430,7 @@
     </unit>
     <unit id="terraform.keys.col.fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:285</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:286</note>
       </notes>
       <segment>
         <source>Fingerprint</source>
@@ -44430,7 +44438,7 @@
     </unit>
     <unit id="terraform.keys.col.key-id">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:286</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:287</note>
       </notes>
       <segment>
         <source>Key ID</source>
@@ -44438,7 +44446,7 @@
     </unit>
     <unit id="terraform.keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:287</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:288</note>
       </notes>
       <segment>
         <source>State</source>
@@ -44446,7 +44454,7 @@
     </unit>
     <unit id="terraform.keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:288</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:289</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -44454,7 +44462,7 @@
     </unit>
     <unit id="terraform.keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:289</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:290</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -44462,7 +44470,7 @@
     </unit>
     <unit id="terraform.keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:344</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:345</note>
       </notes>
       <segment>
         <source>The next key was created. It signs every new provider version, and a job signs the stored ones.</source>
@@ -44470,7 +44478,7 @@
     </unit>
     <unit id="terraform.keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:355</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:356</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. It signs every new provider version, and a job signs the stored ones.</source>
@@ -44478,7 +44486,7 @@
     </unit>
     <unit id="terraform.keys.done.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:367</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:368</note>
       </notes>
       <segment>
         <source>The job that signs every provider version with the next key was started.</source>
@@ -44486,7 +44494,7 @@
     </unit>
     <unit id="terraform.keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:373</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:374</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -44494,7 +44502,7 @@
     </unit>
     <unit id="terraform.keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:375</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:376</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.</source>
@@ -44502,7 +44510,7 @@
     </unit>
     <unit id="terraform.keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:376</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:377</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums.</source>
@@ -44510,7 +44518,7 @@
     </unit>
     <unit id="terraform.keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:378</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:379</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -44518,7 +44526,7 @@
     </unit>
     <unit id="terraform.keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:384</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:385</note>
       </notes>
       <segment>
         <source>The next key is the primary key now.</source>
@@ -44526,7 +44534,7 @@
     </unit>
     <unit id="terraform.keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:391</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:392</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -44534,7 +44542,7 @@
     </unit>
     <unit id="terraform.keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:393</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:394</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.</source>
@@ -44542,7 +44550,7 @@
     </unit>
     <unit id="terraform.keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:395</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:396</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -44550,7 +44558,7 @@
     </unit>
     <unit id="terraform.keys.done.removed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:401</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:402</note>
       </notes>
       <segment>
         <source>The next key was removed.</source>
@@ -72727,7 +72735,7 @@
     </unit>
     <unit id="document.shortened-hint">
       <notes>
-        <note category="location">src/app/shared/document-block.ts:57,61</note>
+        <note category="location">src/app/shared/document-block.ts:58,62</note>
       </notes>
       <segment>
         <source>Long values are shortened here. The copy button copies them whole.</source>
@@ -72735,7 +72743,7 @@
     </unit>
     <unit id="document.copy">
       <notes>
-        <note category="location">src/app/shared/document-block.ts:92</note>
+        <note category="location">src/app/shared/document-block.ts:91</note>
       </notes>
       <segment>
         <source>Copy the whole text</source>

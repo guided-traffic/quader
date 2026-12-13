@@ -46,6 +46,16 @@ quader-package-readme {
       background: var(--quader-table-head-bg);
     }
 
+    // On a phone a code block wraps its long lines instead of scrolling sideways (Q-UI-2062): a command is read there, and copied by a
+    // selection that holds no break the block shows. Wider, it keeps its lines as written (a table or a drawing in a code block) and
+    // scrolls a long one in its own region.
+    @media (max-width: 40rem) {
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    }
+
     :not(pre) > code {
       padding: 0 var(--quader-space-1);
       border-radius: var(--quader-radius-s);

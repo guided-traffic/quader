@@ -479,7 +479,7 @@ Acceptance criteria:
   Details tab of a local Terraform repository's page reads `listTerraformSigningKeys` through
   [terraform-api.ts](../../../web/src/app/api/terraform-api.ts) and shows each key's fingerprint in groups, its key ID, its state, the
   algorithm with its bits and its creation time, the fingerprint and the armored public key to copy (the public key behind a
-  disclosure); [terraform-signing-keys.spec.ts](../../../web/src/app/features/repositories/terraform-signing-keys.spec.ts) (unit).
+  disclosure below the table, at its full width, [Q-UI-2062](../api-and-ui.md#q-ui-2062--a-block-a-reader-copies-whole-wraps-its-lines-where-it-would-scroll-sideways-and-a-key-panels-armored-keys-stand-below-its-table)); [terraform-signing-keys.spec.ts](../../../web/src/app/features/repositories/terraform-signing-keys.spec.ts) (unit).
 
 ### R-TF-009 · Client authentication
 Priority: **P2** · Covers: PKG-TF-017

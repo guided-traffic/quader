@@ -9,9 +9,9 @@ import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
-import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { PublicKeyBlock, PublicKeys } from './public-keys';
 
 /** The fingerprint in groups of four, the way an operator compares it with a second channel (R-DEB-018). */
 export function groupedFingerprint(fingerprint: string): string {
@@ -72,7 +72,7 @@ export function keyErrorText(error: ApiError): string | null {
  */
 @Component({
   selector: 'quader-deb-signing-keys',
-  imports: [Busy, Loading, CdkMenu, CdkMenuItem, CdkMenuTrigger, TimePipe, CopyButton, DataTable, Disclosure, ErrorNotice],
+  imports: [Busy, Loading, CdkMenu, CdkMenuItem, CdkMenuTrigger, TimePipe, CopyButton, DataTable, ErrorNotice, PublicKeys],
   template: `
     <section class="keys" aria-labelledby="deb-keys-heading">
       <h2 id="deb-keys-heading" class="visually-hidden" i18n="@@deb.keys.heading">Signing keys</h2>
@@ -115,11 +115,6 @@ export function keyErrorText(error: ApiError): string | null {
               <th scope="row">
                 <code translate="no" [attr.title]="k.fingerprint">{{ grouped(k.fingerprint) }}</code>
                 <quader-copy-button [value]="k.fingerprint" [label]="copyFingerprint" />
-                @if (k.state !== 'retired') {
-                  <quader-disclosure [inline]="true" i18n-heading="@@deb.keys.certificate" heading="Public certificate">
-                    <pre class="code-block" translate="no" tabindex="0">{{ k.publicKey }}</pre>
-                  </quader-disclosure>
-                }
               </th>
               <td>
                 <span class="badge" [class.info]="k.state === 'primary' || k.state === 'next'" [class.warn]="k.state === 'withheld'" [attr.title]="sentence(k.state)">{{ stateText(k.state) }}</span>
@@ -165,6 +160,7 @@ export function keyErrorText(error: ApiError): string | null {
             </tr>
           }
         </quader-data-table>
+        <quader-public-keys [keys]="certificates()" [heading]="certificateHeading" [copyLabel]="copyCertificate" />
 
         @if (actionFailure(); as f) {
           @if (errorText(f); as text) {
@@ -293,12 +289,18 @@ export class DebSigningKeys {
   protected readonly hasWithheld = computed(() => (this.keys() ?? []).some((k) => k.state === 'withheld'));
 
   protected readonly copyFingerprint = $localize`:@@deb.keys.copy-fingerprint:Copy fingerprint`;
+  protected readonly certificateHeading = $localize`:@@deb.keys.certificate:Public certificate`;
+  protected readonly copyCertificate = $localize`:@@deb.keys.copy-certificate:Copy public certificate`;
+  /** The armored certificates below the table, of every key that is not retired (Q-UI-2062). */
+  protected readonly certificates = computed<readonly PublicKeyBlock[]>(() =>
+    (this.keys() ?? []).filter((k) => k.state !== 'retired').map((k) => ({ state: keyStateText(k.state), armored: k.publicKey })),
+  );
   protected readonly importedText = $localize`:@@deb.keys.origin.imported:Imported`;
   protected readonly generatedText = $localize`:@@deb.keys.origin.generated:Generated`;
   protected readonly caption = $localize`:@@deb.keys.caption:Signing keys of this repository`;
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    // The fingerprint wraps by its groups of four and holds **Public certificate** on one line: without a least width it stood in
-    // five lines of two groups beside columns with room (R-UI-171).
+    // The fingerprint wraps by its groups of four: without a least width it stood in five lines of two groups beside columns with room
+    // (R-UI-171).
     { id: 'fingerprint', label: $localize`:@@deb.keys.col.fingerprint:Fingerprint`, width: '10rem' },
     { id: 'state', label: $localize`:@@deb.keys.col.state:State` },
     { id: 'type', label: $localize`:@@deb.keys.col.type:Type` },

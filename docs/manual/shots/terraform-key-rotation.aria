@@ -11,11 +11,10 @@
         - columnheader "Type"
         - columnheader "Key created"
     - rowgroup:
-      - row "<fingerprint> Copy fingerprint Public key Key ID <key id> State Primary Type RSA 3072 Key created <time>":
-        - rowheader "<fingerprint> Copy fingerprint Public key":
+      - row "<fingerprint> Copy fingerprint Key ID <key id> State Primary Type RSA 3072 Key created <time>":
+        - rowheader "<fingerprint> Copy fingerprint":
           - code: <fingerprint>
           - button "Copy fingerprint"
-          - button "Public key"
         - cell "Key ID <key id>":
           - text: Key ID
           - code: <key id>
@@ -24,11 +23,10 @@
         - cell "Key created <time>":
           - text: Key created
           - time: <time>
-      - row "<fingerprint> Copy fingerprint Public key Key ID <key id> State Next Type RSA 4096 Key created <time>":
-        - rowheader "<fingerprint> Copy fingerprint Public key":
+      - row "<fingerprint> Copy fingerprint Key ID <key id> State Next Type RSA 4096 Key created <time>":
+        - rowheader "<fingerprint> Copy fingerprint":
           - code: <fingerprint>
           - button "Copy fingerprint"
-          - button "Public key"
         - cell "Key ID <key id>":
           - text: Key ID
           - code: <key id>
@@ -37,6 +35,10 @@
         - cell "Key created <time>":
           - text: Key created
           - time: <time>
+  - button "Public key Primary"
+  - button "Public key Next" [expanded]
+  - text: "<public key>"
+  - button "Copy public key"
   - heading "Key rotation In progress" [level=3]:
     - button "Key rotation In progress" [expanded]
   - paragraph: Replace the signing key without interrupting installs.

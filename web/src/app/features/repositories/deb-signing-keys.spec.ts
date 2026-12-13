@@ -62,10 +62,18 @@ describe('Debian signing keys panel', () => {
     expect(text(first)).toContain('EdDSA Ed25519');
     expect(text(first)).toContain('Generated');
     expect(first.querySelector('code')?.getAttribute('title')).toBe(DEB_PRIMARY.fingerprint);
-    expect(text(first)).toContain('BEGIN PGP PUBLIC KEY BLOCK');
     expect(r.root.textContent).not.toContain('PRIVATE KEY');
-    // a retired key keeps its record but offers no certificate to install
-    expect(rows(r.root)[3]!.querySelector('quader-disclosure')).toBeNull();
+    // The certificates stand below the table at its full width (Q-UI-2062), one fold per key named by its state; a retired key keeps
+    // its record but offers no certificate to install.
+    const folds = [...r.root.querySelectorAll<HTMLElement>('quader-public-keys quader-disclosure')];
+    expect(folds.map((f) => text(f.querySelector('button.inline-toggle')!))).toEqual([
+      'chevron_rightPublic certificatePrimary',
+      'chevron_rightPublic certificateNext',
+      'chevron_rightPublic certificateWithheld',
+    ]);
+    expect(text(folds[0]!)).toContain('BEGIN PGP PUBLIC KEY BLOCK');
+    expect(folds[0]!.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy public certificate');
+    expect(r.root.querySelector('tbody quader-disclosure')).toBeNull();
     await expectAccessible(r.root);
   });
 

@@ -40,17 +40,18 @@ export function lengthMark(locale: string): (count: number) => string {
 }
 
 /**
- * A stored or an API document, or a request that carries one (Q-UI-995): the text in a code block, every string longer than 200
- * characters shortened to its start and its length, and beside it the copy button, which copies the whole text. A short document
- * shows as it is copied. `text` turns the document into what is shown and copied (JSON by default; a request with curl builds its
- * command around the body), so the shown and the copied text differ only in the shortened strings.
+ * A stored or an API document, or a request that carries one (Q-UI-995): the text in a code block that wraps its long lines
+ * (Q-UI-2062), every string longer than 200 characters shortened to its start and its length, and beside it the copy button, which
+ * copies the whole text. A short document shows as it is copied. `text` turns the document into what is shown and copied (JSON by
+ * default; a request with curl builds its command around the body), so the shown and the copied text differ only in the shortened
+ * strings.
  */
 @Component({
   selector: 'quader-document-block',
   imports: [CopyButton],
   template: `
     <div class="document">
-      <pre class="code-block" [class.wrap]="wrap()" translate="no" tabindex="0">{{ shown() }}</pre>
+      <pre class="code-block" translate="no" tabindex="0">{{ shown() }}</pre>
       <quader-copy-button [value]="whole()" [label]="copyLabel()" />
     </div>
     @if (shortened()) {
@@ -68,14 +69,12 @@ export function lengthMark(locale: string): (count: number) => string {
       align-items: flex-start;
       gap: var(--quader-space-2);
 
+      /* A long line wraps instead of scrolling sideways (Q-UI-2062): a long string is shortened, so a line is never pages of text,
+         and the copy button copies the text as it is, without the breaks the block shows. */
       pre {
         flex: 1;
         min-inline-size: 0;
         margin: 0;
-      }
-
-      /* A narrow place (an opened audit event beside its log) wraps a long line instead of scrolling it sideways. */
-      pre.wrap {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
@@ -90,8 +89,6 @@ export class DocumentBlock {
   /** What the reader copies it as; JSON with two spaces by default. */
   readonly text = input<(document: unknown) => string>(toJson);
   readonly copyLabel = input($localize`:@@document.copy:Copy the whole text`);
-  /** Wrap a long line where the block is narrow, instead of scrolling it sideways (an opened audit event). */
-  readonly wrap = input(false);
 
   protected readonly whole = computed(() => this.text()(this.document()));
   /** Only the strings inside a document are shortened: a text given whole (a command) is shown as it is. */

@@ -157,7 +157,8 @@ async function openRotation(page: Page): Promise<void> {
 
 /**
  * The key rotation of the repository as its administrator sees it (R-TF-021): the section folded, then opened with no next key, the
- * import form, a next key with provider versions left to sign, one that has signed every version, and the promotion's confirmation.
+ * import form, a next key with provider versions left to sign (its public key opened), one that has signed every version, and the
+ * promotion's confirmation.
  * The next key is put into the real answer in the browser; nothing is changed on the server.
  */
 export async function* keyRotation(page: Page): AsyncGenerator<string> {
@@ -174,6 +175,10 @@ export async function* keyRotation(page: Page): AsyncGenerator<string> {
   await page.reload();
   await openRotation(page);
   await expect(section.locator('[data-testid="terraform-resign"]')).toBeVisible();
+  // The next key's armored public key opened, at the table's full width below it (Q-UI-2062).
+  const publicKey = page.locator('main quader-public-keys button.inline-toggle').filter({ hasText: ui('terraform.key.state.next', locale) });
+  await publicKey.click();
+  await expect(publicKey).toHaveAttribute('aria-expanded', 'true');
   yield 'next';
   await withNextKey(page, 0);
   await page.reload();

@@ -121,12 +121,6 @@ quader-visibility-level {
       margin-block-start: 0;
     }
   }
-
-  // The request wraps instead of scrolling: a curl line is longer than the column.
-  pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
 }
 
 .actions {

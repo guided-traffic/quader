@@ -409,8 +409,10 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
   const section = toggle.locator('xpath=ancestor::quader-disclosure[1]');
   const table = section.locator('[data-testid="deb-key-table"]');
   await expect(table.locator('tbody tr')).toHaveCount(3);
-  await table.locator('tr[data-state="next"] button.inline-toggle').click();
-  await expect(table.locator('tr[data-state="next"] button.inline-toggle')).toHaveAttribute('aria-expanded', 'true');
+  // The next key's certificate, at the table's full width below it (Q-UI-2062).
+  const certificate = section.locator('quader-public-keys button.inline-toggle').filter({ hasText: ui('deb.key.state.next', locale) });
+  await certificate.click();
+  await expect(certificate).toHaveAttribute('aria-expanded', 'true');
   await still(page);
   yield 'keys';
   await menuFrom(page, table.locator('tr[data-state="next"] td.actions button'));

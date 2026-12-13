@@ -138,7 +138,8 @@ export const docsShots: readonly DocsShot[] = [
   // A generic remote's upstream whose folder the test was refused with 404: the result offers to try a file (formats/generic.md R-GENERIC-031).
   { id: 'new-generic-remote', screen: 'new-generic-remote', kind: 'power', state: 'test-folder-refused', region: 'main quader-upstream-settings' },
   // Its one more: the key rotation of a Terraform repository with a next key that has three versions left to sign. The seed generates
-  // the primary key per run, so its fingerprint and key ID are masked.
+  // the keys per run, so the opened key's armored block, its fingerprint and its key ID are masked; the block first, so that the key ID's
+  // pattern cannot match inside it.
   {
     id: 'terraform-key-rotation',
     screen: 'repository-terraform-keys',
@@ -146,6 +147,7 @@ export const docsShots: readonly DocsShot[] = [
     state: 'next',
     region: 'main quader-terraform-signing-keys',
     masks: [
+      [/-----BEGIN PGP PUBLIC KEY BLOCK-----[\s\S]*?-----END PGP PUBLIC KEY BLOCK-----/g, '<public key>'],
       [/\b(?:[0-9A-F]{4} ){9}[0-9A-F]{4}\b/g, '<fingerprint>'],
       [/\b[0-9A-F]{16}\b/g, '<key id>'],
     ],

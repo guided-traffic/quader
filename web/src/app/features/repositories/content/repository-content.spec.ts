@@ -841,10 +841,11 @@ describe('Repository content page', () => {
     await waitUntil(bound.fixture, () => !!bound.root.querySelector('[data-testid="terraform-key-table"] tbody tr'), 'the signing keys');
     const row = bound.root.querySelector('[data-testid="terraform-key-table"] tbody tr')!;
     // the fingerprint in groups of four, the key ID the clients print, the algorithm and size, and the public key behind a disclosure
+    // below the table (Q-UI-2062)
     expect(text(row)).toContain('7C1E 0000');
     expect(text(row)).toContain('000000004B2D');
     expect(text(row)).toContain('RSA 3072');
-    expect(row.querySelector('quader-disclosure')).not.toBeNull();
+    expect(bound.root.querySelector('quader-terraform-signing-keys quader-public-keys quader-disclosure')).not.toBeNull();
     await expectAccessible(bound.root);
 
     // Without a bound host the header says so; a repository of another format says nothing of hosts.

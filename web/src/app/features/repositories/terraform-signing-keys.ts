@@ -14,6 +14,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
 import { groupedFingerprint } from './deb-signing-keys';
+import { PublicKeyBlock, PublicKeys } from './public-keys';
 
 const ORDER: Readonly<Record<TerraformSigningKeyState, number>> = { primary: 0, next: 1, retired: 2 };
 
@@ -74,7 +75,7 @@ function unsignedText(n: number): string {
  */
 @Component({
   selector: 'quader-terraform-signing-keys',
-  imports: [Busy, CopyButton, DataTable, Disclosure, ErrorNotice, Loading, TimePipe],
+  imports: [Busy, CopyButton, DataTable, Disclosure, ErrorNotice, Loading, PublicKeys, TimePipe],
   template: `
     <section class="keys" aria-labelledby="terraform-keys-heading" data-testid="terraform-keys">
       <h2 id="terraform-keys-heading" i18n="@@terraform.keys.heading">Signing keys</h2>
@@ -91,12 +92,6 @@ function unsignedText(n: number): string {
               <th scope="row">
                 <code translate="no" [attr.title]="k.fingerprint">{{ grouped(k.fingerprint) }}</code>
                 <quader-copy-button [value]="k.fingerprint" [label]="copyFingerprint" />
-                @if (k.state !== 'retired') {
-                  <quader-disclosure [inline]="true" i18n-heading="@@terraform.keys.public-key" heading="Public key">
-                    <pre class="code-block" translate="no" tabindex="0">{{ k.publicKey }}</pre>
-                    <quader-copy-button [value]="k.publicKey" [label]="copyPublicKey" />
-                  </quader-disclosure>
-                }
               </th>
               <td translate="no"><code>{{ k.keyId }}</code></td>
               <td>
@@ -107,6 +102,7 @@ function unsignedText(n: number): string {
             </tr>
           }
         </quader-data-table>
+        <quader-public-keys [keys]="publicKeys()" [heading]="publicKeyHeading" [copyLabel]="copyPublicKey" />
 
         @if (canManage()) {
           <quader-disclosure
@@ -275,13 +271,18 @@ export class TerraformSigningKeys {
   protected readonly next = computed(() => (this.keys() ?? []).find((k) => k.state === 'next') ?? null);
   protected readonly unsigned = computed(() => this.next()?.unsignedVersions ?? 0);
   protected readonly unsignedSentence = computed(() => unsignedText(this.unsigned()));
+  /** The armored public keys below the table, of every key that is not retired (Q-UI-2062). */
+  protected readonly publicKeys = computed<readonly PublicKeyBlock[]>(() =>
+    (this.keys() ?? []).filter((k) => k.state !== 'retired').map((k) => ({ state: terraformKeyStateText(k.state), armored: k.publicKey })),
+  );
 
   protected readonly caption = $localize`:@@terraform.keys.caption:Signing keys of this repository`;
   protected readonly copyFingerprint = $localize`:@@terraform.keys.copy-fingerprint:Copy fingerprint`;
   protected readonly copyPublicKey = $localize`:@@terraform.keys.copy-public-key:Copy public key`;
+  protected readonly publicKeyHeading = $localize`:@@terraform.keys.public-key:Public key`;
   protected readonly rotationNote = $localize`:@@terraform.keys.rotation.note:In progress`;
   protected readonly columns: readonly TableColumn[] = [
-    // The fingerprint wraps by its groups of four and holds **Public key** on one line beside the narrower columns (R-UI-171).
+    // The fingerprint wraps by its groups of four beside the narrower columns (R-UI-171).
     { id: 'fingerprint', label: $localize`:@@terraform.keys.col.fingerprint:Fingerprint`, width: '10rem' },
     { id: 'key-id', label: $localize`:@@terraform.keys.col.key-id:Key ID` },
     { id: 'state', label: $localize`:@@terraform.keys.col.state:State` },
