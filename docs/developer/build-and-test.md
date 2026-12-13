@@ -562,7 +562,7 @@ second to a second and a half each, no stack):
 | A load whose answer begins a second call 150 ms later | frames, after the second call |
 | A load of a module that arrives after 300 ms and then begins a call | frames, after the call |
 | A first paint that stands for 1.2 s | frames, after it |
-| A load whose eight calls each begin 100 ms after the answer before | as `settle`, after five rounds |
+| A load whose twenty calls each begin 100 ms after the answer before | as `settle`, after five rounds |
 | A call the walk holds | as `settle`, which leaves it out: within 5 s, not 15 s |
 | A page that does not watch its calls | as `settle` |
 
@@ -609,13 +609,35 @@ so `settle` counts there too. Cases of `requests.spec.ts` (no stack, a second or
 | Case | Old `settle` | New |
 |---|---|---|
 | `settle` after a chain of twenty calls | returned after 4 to 8 of them in 30 of 30 runs | after all twenty |
-| `settleLoad` after a chain of eight calls (five rounds, then as `settle`) | after at least 5 (what the case asserted) | after all eight, asserted |
+| `settleLoad` after a chain of eight calls (five rounds, then as `settle`) | after at least 5 (what the case asserted) | after all eight, asserted (a chain of twenty since, below) |
 
 The screens the change reaches (145 pairs of screen and kind of user, 2,667 pictures in both schemes from 390 to 1440 px) were rendered
 with the old and then the new `settle` on the same instance: every recorded field of every picture is the same (the URL, the overflow,
 the regions, the offender, the findings), and the 71 documentation screenshots compare equal to the committed ones. 140 pictures of 12
 screens have another height, each from what the instance held by then and not from the wait: a relative date one character longer
 ("14 minutes ago" wraps), the second run's usage, the first run's replica listed as lost, the storage's 24 hours moved on.
+
+#### Five rounds of a load on a busy host
+
+The case "a load whose calls keep coming waits as settle does" answered `frames`, not `calls`, in 3 of 90 runs beside other tests
+(reproduced here: 1 of 90 in the three engines beside `go test ./internal/...`, 4 of 60 in Chromium with `UI_RENDERS_DEBUG=1`, each
+failure "frames …, 5 rounds"). A round of `settleLoad` ends when the next call begins, after the answer before is shown. On a busy host
+a call began and was answered while the load was between two rounds, so the round after it spanned two calls, and the chain of eight
+ended within the five rounds: the load stood still for its frames. The case loads the chain of twenty now (`/load/twenty`, the page of
+the case of `settle` above), which ends within five rounds only when a round spans four calls on average. What it asserts is the same:
+`calls` after five rounds, and the last answer shown. Afterwards 201 runs in the three engines (two workers, on the busy host,
+the first minutes beside `go test ./internal/...`) all answered `calls`. A `settleLoad` of fifty rounds, not five, fails the case in each engine
+(9 of 9, `frames`).
+
+The longer chain costs time. Seconds of the case, 30 runs in each engine one after the other (a load of 15 and 23 at their starts), mean:
+
+| Engine | Eight calls before | Twenty after |
+|---|---|---|
+| Chromium | 1.30 | 2.55 |
+| Firefox | 2.14 | 3.46 |
+| WebKit | 1.62 | 2.79 |
+
+About 3.7 s of case time more, about 2 s of the job `UI layout checks (fixtures and dialog states)` with its two workers (derived).
 
 #### The tests of the CI scripts
 

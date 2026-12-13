@@ -110,9 +110,6 @@ const loads: Record<string, string> = {
   // Begins a call whose answer begins another 150 ms later, as a screen reads what its first answer names.
   chained: `fetch('/api/fast').then((r) => r.text()).then(() => setTimeout(() => fetch('/api/slow').then((r) => r.text())
     .then((t) => (out.textContent = t)), 150));`,
-  // Begins eight calls, each 100 ms after the answer before it.
-  eight: `const next = (n) => fetch('/api/fast').then((r) => r.text()).then(() => { out.textContent = String(n);
-    if (n < 8) setTimeout(() => next(n + 1), 100); }); next(1);`,
   // Begins twenty calls, each 100 ms after the answer before it: one look of settle in 100 ms finds few of them open.
   twenty: `const next = (n) => fetch('/api/fast').then((r) => r.text()).then(() => { out.textContent = String(n);
     if (n < 20) setTimeout(() => next(n + 1), 100); }); next(1);`,
@@ -394,13 +391,15 @@ test('a load waits until the first paint is gone', async ({ context }) => {
   expect(await page.locator('.quader-boot').count()).toBe(0);
 });
 
-// Five rounds at most: a load whose calls keep coming waits as settle does. Each round ends when the next call begins, after the
-// answer before it is shown.
+// Five rounds at most: a load whose calls keep coming waits as settle does. A round ends when the next call begins, after the
+// answer before it is shown; on a busy runner a call begins and is answered while the load is between two rounds, and the round
+// after it spans two calls. A chain of eight ended within five rounds then, and the load stood still for its frames (3 of 90 runs
+// beside other tests): twenty end within five only when a round spans four on average.
 test('a load whose calls keep coming waits as settle does', async ({ context }) => {
   const page = await watchedPage(context);
-  await page.goto(`${base}/load/eight`);
+  await page.goto(`${base}/load/twenty`);
   expect(await settleLoad(page)).toBe('calls');
-  await expect(page.locator('#out')).toHaveText('8', { timeout: 1 });
+  await expect(page.locator('#out')).toHaveText('20', { timeout: 1 });
 });
 
 // settle looks every 100 ms, and a call answered at once is open at neither of two looks: it counts the calls the page began as well,
