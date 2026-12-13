@@ -82,7 +82,7 @@ type Discoverer interface {
 type Store interface {
 	DueChecks(ctx context.Context, limit int, inFlight []int64) ([]store.Check, error)
 	WriteCheck(ctx context.Context, tx meta.Tx, id int64, r signatures.Result, receivedAt time.Time) (signatures.State, bool, error)
-	Defer(ctx context.Context, tx meta.Tx, id int64, spend int, notBefore time.Time, due bool, state signatures.State, reason string) error
+	Defer(ctx context.Context, tx meta.Tx, d store.Deferral) (bool, error)
 	AddParts(ctx context.Context, tx meta.Tx, id int64, parts int) (int64, error)
 	RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error
 	UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]scheme.Keys, error)
@@ -458,10 +458,13 @@ func (w *work) one(ctx context.Context, c store.Check) error {
 	j := w.j
 	id := c.Signature.ID
 	if waitsForSubject(c) {
-		// Not due until the subject's commit makes it due (R-SIG-011, BlobArrived).
+		// Not due until the subject's commit makes it due (R-SIG-011, BlobArrived); a commit since the read left it due (Q-SIG-494).
 		return j.o.DB.InTx(ctx, func(tx meta.Tx) error {
 			return j.followed(ctx, tx, []int64{id}, func() error {
-				return j.o.Store.Defer(ctx, tx, id, 0, time.Time{}, false, signatures.StatePending, signatures.ReasonSubjectMissing)
+				_, err := j.o.Store.Defer(ctx, tx, store.Deferral{
+					ID: id, Arrivals: c.Arrivals, State: signatures.StatePending, Reason: signatures.ReasonSubjectMissing,
+				})
+				return err
 			})
 		})
 	}
@@ -519,22 +522,31 @@ func (w *work) input(ctx context.Context, c store.Check) (scheme.Input, error) {
 	return in, nil
 }
 
-// transient spends an attempt of a check that could not run: due again after the back-off, failed after the last (R-SIG-011).
+// transient spends an attempt of a check that could not run: due again after the back-off, failed after the last (R-SIG-011). A blob
+// the row waits for that committed since the read left it due at once, and nothing is spent (Q-SIG-494).
 func (w *work) transient(ctx context.Context, c store.Check, cause error) error {
 	j := w.j
 	attempts := c.Signature.Attempts + 1
-	j.o.Log.WarnContext(ctx, "a signature check could not run", "signature", c.Signature.ID, "scheme", c.Object.Scheme,
-		"attempt", attempts, "error", cause)
+	d := store.Deferral{ID: c.Signature.ID, Arrivals: c.Arrivals, Spend: 1, NotBefore: j.o.Now().Add(Backoff(attempts)), Due: true, State: signatures.StatePending}
+	if attempts >= j.o.MaxAttempts {
+		d.NotBefore, d.Due, d.State = time.Time{}, false, signatures.StateFailed
+	}
+	var written bool
 	if err := j.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		return j.followed(ctx, tx, []int64{c.Signature.ID}, func() error {
-			if attempts >= j.o.MaxAttempts {
-				return j.o.Store.Defer(ctx, tx, c.Signature.ID, 1, time.Time{}, false, signatures.StateFailed, "")
-			}
-			return j.o.Store.Defer(ctx, tx, c.Signature.ID, 1, j.o.Now().Add(Backoff(attempts)), true, signatures.StatePending, "")
+		return j.followed(ctx, tx, []int64{c.Signature.ID}, func() (err error) {
+			written, err = j.o.Store.Defer(ctx, tx, d)
+			return err
 		})
 	}); err != nil {
 		return err
 	}
+	if !written {
+		j.o.Log.InfoContext(ctx, "a signature check could not run, and what it waited for arrived meanwhile: it runs again at once",
+			"signature", c.Signature.ID, "scheme", c.Object.Scheme, "error", cause)
+		return nil
+	}
+	j.o.Log.WarnContext(ctx, "a signature check could not run", "signature", c.Signature.ID, "scheme", c.Object.Scheme,
+		"attempt", attempts, "error", cause)
 	if attempts >= j.o.MaxAttempts {
 		j.signal(c.Signature.Subject) // failed: a gate refuses it as not_checked now
 	}

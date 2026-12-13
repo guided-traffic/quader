@@ -90,7 +90,7 @@ func TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures(t *testing.T
 			t.Logf("the provenance signatures: signed %q, held %q", state(signed), state(held))
 		}
 	})
-	eventually(t, time.Minute, "the provenance of the chart read through the remote is valid", func() bool { return state(signed) == "valid::0" })
+	eventually(t, 20*time.Second, "the provenance of the chart read through the remote is valid", func() bool { return state(signed) == "valid::0" })
 	if n := e.stub.Counts().BlobFetches(signedProv); n != 1 {
 		t.Errorf("the provenance layer was fetched %d times, want once", n)
 	}
@@ -104,7 +104,7 @@ func TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures(t *testing.T
 	if a := e.doAs(web, e.admin, "pull", http.MethodGet, "oci-nofetch", "charts/held/blobs/"+heldProv); a.Status != http.StatusOK {
 		t.Fatalf("the client's fetch of the provenance layer: %d %s", a.Status, a.Body)
 	}
-	eventually(t, time.Minute, "the stored layer makes the check due and valid", func() bool { return state(held) == "valid::0" })
+	eventually(t, 20*time.Second, "the stored layer makes the check due and valid", func() bool { return state(held) == "valid::0" })
 
 	// The gate judges the chart's manifest by its provenance: a reader pulls the chart.
 	repoPath := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + rAnon

@@ -581,7 +581,7 @@ func (q *Queries) SignatureDiscovery(ctx context.Context) (SignatureDiscoveryRow
 const signatureDueRows = `-- name: SignatureDueRows :many
 SELECT s.id, s.object_sha256, s.part, s.subject_sha256, COALESCE(s.subject_name, '')::text AS subject_name, s.role,
        s.content_sha256, COALESCE(s.content_locator, '')::text AS content_locator, s.state, s.signed_digest,
-       COALESCE(s.digest_alg, '')::text AS digest_alg, s.priority, s.attempts, s.not_before,
+       COALESCE(s.digest_alg, '')::text AS digest_alg, s.priority, s.attempts, s.not_before, s.arrivals,
        COALESCE(s.publisher::text, '')::text AS publisher,
        o.scheme, COALESCE(o.media_type, '')::text AS media_type, o.raw, o.item_blob, COALESCE(o.locator, '')::text AS locator, o.size,
        o.first_seen_at,
@@ -615,6 +615,7 @@ type SignatureDueRowsRow struct {
 	Priority         int16
 	Attempts         int32
 	NotBefore        pgtype.Timestamptz
+	Arrivals         int64
 	Publisher        string
 	Scheme           string
 	MediaType        string
@@ -629,9 +630,9 @@ type SignatureDueRowsRow struct {
 	SubjectCreatedAt pgtype.Timestamptz
 }
 
-// The due signatures whose time has come, by priority and then not_before, but those the run has in flight; with their object and
-// what the blobs table knows of their subject (subject_stored false: no blob has the digest). One job runs at a time (coalesce), so
-// nothing is locked across a check.
+// The due signatures whose time has come, by priority and then not_before, but those the run has in flight; with their object, what
+// the blobs table knows of their subject (subject_stored false: no blob has the digest) and the arrivals the row has seen, which the
+// check's deferral compares (Q-SIG-494). One job runs at a time (coalesce), so nothing is locked across a check.
 func (q *Queries) SignatureDueRows(ctx context.Context, arg SignatureDueRowsParams) ([]SignatureDueRowsRow, error) {
 	rows, err := q.db.Query(ctx, signatureDueRows, arg.InFlight, arg.RowLimit)
 	if err != nil {
@@ -656,6 +657,7 @@ func (q *Queries) SignatureDueRows(ctx context.Context, arg SignatureDueRowsPara
 			&i.Priority,
 			&i.Attempts,
 			&i.NotBefore,
+			&i.Arrivals,
 			&i.Publisher,
 			&i.Scheme,
 			&i.MediaType,

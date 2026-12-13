@@ -141,7 +141,8 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    `subject_missing`; otherwise the store hands the object, the subject's SHA-512 and size, the content blob, the keys of the installation's
    enabled anchors and the upstream keys of the repositories that attach it (a Debian remote's `deb.upstreamKeys`, an npm remote's stored
    `-/npm/v1/keys`), and the trust roots; `all.Check` runs the scheme's verifier under the deadline. A transient error spends an attempt with a
-   doubling back-off from a minute; a result is written with its evidence, the parts a detector could not name are added (`AddParts`), and the
+   doubling back-off from a minute, unless a blob the row waits for committed since the read (the deferral's compare of `arrivals`,
+   Q-SIG-494: the row stays due and runs again at once); a result is written with its evidence, the parts a detector could not name are added (`AddParts`), and the
    signature's trust rows are judged at once under the current epoch; a state that turned `invalid` records `signature.invalid` once.
 3. A write of an anchor, a block, the switch or a stored public root raises `signature_settings.anchor_epoch`, announces the change area
    `signature_anchors` and wakes `signature-trust`, which judges every `valid` or `no_key` signature whose rows are older than the epoch
@@ -271,6 +272,7 @@ check's deadline is `signatures.check_timeout` for all attestations of one uploa
 | Chart | the three alerts with promtool, a declared anchor's mount | about 1 s | rendered YAML |
 | Integration | area `signatures`, [trust_test.go](../../test/integration/signatures/trust_test.go): the job, the trust following anchors, blocks and discovery, an invalid signature in the findings; project anchors and the switch with their permissions; the anchors of the configuration through `quader migrate` | about 13 s for the three tests (the area about 15 s with package 1's) | files of a kilobyte |
 | Integration | area `signatures`, [epoch_test.go](../../test/integration/signatures/epoch_test.go), in process without a replica: a stored refresh makes the root-decidable `invalid` verdicts due; a block lifted under a trust batch's write fails no run; an orphan removed and a project deleted under a batch's write fail no run, and the removal skips a signature a batch holds; the writers of the epoch and both jobs over six rounds without a deadlock | 1.6 s, 0.4 s, 2.3 s (two batches held 0.4 s each) and 2.1 s (the six rounds about 1.2 s), most of the rest the stack | five signature rows of bytes |
+| Integration | area `signatures`, [arrival_test.go](../../test/integration/signatures/arrival_test.go), in process without a replica: a layer's and a subject's commit between a check's read and its deferral leave the row due at once, and a deferral with no commit since its read is written (Q-SIG-494) | 1.4 s, of it 0.04 s the two cases | two signature rows of bytes |
 | Integration | area `backup`: the journal's replay of what narrowed trust into a restored database; area `npm`: a remote's registry signature matched by its upstream's keys; area `ansiblelocal`: a posted signature wakes the job | about 2 s, 4 s and nothing measurable (an assertion more) | rows, a recorded document |
 
 No end-to-end leg and no client image. The integration shards gain about 13 s (`signatures`), 2 s (`backup`) and 4 s (`npm`); the unit leg
@@ -441,11 +443,11 @@ added. What each state is decided from:
 |---|---|---|
 | `Resolve(ctx, tx, repoID, paths)` | the hook | What the paths of one repository hold now: a live file's blob, size and item, or a remote's stored document |
 | `Record(ctx, tx, Batch)` | the hook, and package 3's management API (Ansible's posted signatures) | Objects and signatures once, attachments replaced of the batch's own `Sources` only (the hook: the eight a detector names; the API: `upload`; none: nothing replaced, Q-SIG-217); at most `MaxPerSubject` per subject; an object above `MaxObjectSize` is born `malformed`, `limits_exceeded`, not due (Q-SIG-49); calls `Options.Wake` |
-| `BlobArrived(ctx, tx, blob, carriers)` | the hook | Makes the signatures waiting for the blob due: as their subject, their object, or the layer of one of `carriers` (the format's `SignatureCarriers`) |
+| `BlobArrived(ctx, tx, blob, carriers)` | the hook | Makes the signatures waiting for the blob due: as their subject, their object, or the layer of one of `carriers` (the format's `SignatureCarriers`); adds one to `arrivals` of each of those and of every due row of the blob (Q-SIG-494) |
 | `RecordOrigin(ctx, tx, Origin)` | the hook | The origin of an uploaded item, with a CI job's claims |
 | `Due(ctx, tx, limit)` | package 2's job | Locks due rows whose `not_before` passed, by priority and time, `SKIP LOCKED` |
 | `SetResult(ctx, tx, id, Result)` | package 2's job | State, reason, role, predicate, signer, key IDs, signed digest, times; no longer due |
-| `Defer(ctx, tx, id, spend, notBefore, due, state, reason)` | package 2's job | An attempt spent, a wait for the subject (`pending`, `subject_missing`, not due), or `failed` |
+| `Defer(ctx, tx, Deferral)` | package 2's job | An attempt spent, a wait for the subject (`pending`, `subject_missing`, not due), or `failed`; written only while `arrivals` is the `Check.Arrivals` the check read, and reports whether it was |
 | `RemoveOrphans(ctx, tx, limit)` | package 2's job | Signatures without an attachment, then objects without a signature |
 | `Object`, `Signature`, `BySubject`, `Attachments`, `AttachmentsUnder`, `Origin` | package 2's API and job | The rows of an object, a signature, a subject, a signature's attachments, a repository's attachments under a package or image name, an item's origin |
 

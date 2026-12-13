@@ -141,23 +141,38 @@ func (q *Queries) SignatureAttachmentsUnder(ctx context.Context, arg SignatureAt
 
 const signatureBlobArrived = `-- name: SignatureBlobArrived :execrows
 UPDATE signatures
-   SET due = true, priority = 2, not_before = now(),
-       attempts = CASE WHEN object_sha256 = ANY($1::bytea[]) THEN 0 ELSE attempts END
- WHERE (subject_sha256 = $2::bytea AND state = 'pending' AND reason = 'subject_missing')
-    OR (object_sha256 = ANY($1::bytea[]) AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0)))
+   SET arrivals = arrivals + 1, due = true,
+       priority = CASE WHEN (subject_sha256 = $1::bytea AND state = 'pending' AND reason = 'subject_missing')
+                         OR (object_sha256 = ANY($2::bytea[])
+                             AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0)))
+                       THEN 2 ELSE priority END,
+       not_before = CASE WHEN (subject_sha256 = $1::bytea AND state = 'pending' AND reason = 'subject_missing')
+                           OR (object_sha256 = ANY($2::bytea[])
+                               AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0)))
+                         THEN now() ELSE not_before END,
+       attempts = CASE WHEN object_sha256 = ANY($2::bytea[])
+                            AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0))
+                       THEN 0 ELSE attempts END
+ WHERE (subject_sha256 = $1::bytea OR object_sha256 = ANY($2::bytea[]))
+   AND (due
+        OR (subject_sha256 = $1::bytea AND state = 'pending' AND reason = 'subject_missing')
+        OR (object_sha256 = ANY($2::bytea[]) AND (state = 'failed' OR (state = 'pending' AND reason IS NULL AND attempts > 0))))
 `
 
 type SignatureBlobArrivedParams struct {
-	Objects [][]byte
 	Blob    []byte
+	Objects [][]byte
 }
 
 // A commit of a blob makes due, with the priority of a subject that arrived after its signature (R-SIG-011): the signatures that wait
 // for it as their subject, and those whose check could not run or failed without it, with their attempts anew: whose object it is (an
 // OCI chart's provenance layer, formats/oci.md R-OCI-060) or whose object is one of objects, which the format names as read with it (an
-// OCI signature manifest's layer). A remote's background fetch stores both after the manifest. objects holds the blob itself too.
+// OCI signature manifest's layer). A remote's background fetch stores both after the manifest. objects holds the blob itself too. Every
+// row the blob concerns that is due, or that it makes due, counts the arrival (Q-SIG-494): a check in flight read the row before, and
+// its deferral (SignatureDefer) is not written over the arrival. The conditions name the updated row's own columns only, so that an
+// arrival that waited for a deferral's row lock judges the row the deferral wrote.
 func (q *Queries) SignatureBlobArrived(ctx context.Context, arg SignatureBlobArrivedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, signatureBlobArrived, arg.Objects, arg.Blob)
+	result, err := q.db.Exec(ctx, signatureBlobArrived, arg.Blob, arg.Objects)
 	if err != nil {
 		return 0, err
 	}
@@ -249,7 +264,7 @@ const signatureDefer = `-- name: SignatureDefer :execrows
 UPDATE signatures
    SET attempts = attempts + $1::int, not_before = COALESCE(NULLIF($2::text, '')::timestamptz, now()), due = $3::boolean,
        state = $4::text, reason = NULLIF($5::text, '')
- WHERE id = $6::bigint
+ WHERE id = $6::bigint AND arrivals = $7::bigint
 `
 
 type SignatureDeferParams struct {
@@ -259,10 +274,12 @@ type SignatureDeferParams struct {
 	State     string
 	Reason    string
 	ID        int64
+	Arrivals  int64
 }
 
 // A check that could not run: one attempt spent, due again at not_before; or, the subject not stored yet, pending with the reason
-// subject_missing and not due until the subject arrives (R-SIG-011).
+// subject_missing and not due until the subject arrives (R-SIG-011). Written only while arrivals is the count the check read with the
+// row (Q-SIG-494): no row when a blob it waits for committed since, which left it due at once.
 func (q *Queries) SignatureDefer(ctx context.Context, arg SignatureDeferParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureDefer,
 		arg.Spend,
@@ -271,6 +288,7 @@ func (q *Queries) SignatureDefer(ctx context.Context, arg SignatureDeferParams) 
 		arg.State,
 		arg.Reason,
 		arg.ID,
+		arg.Arrivals,
 	)
 	if err != nil {
 		return 0, err

@@ -584,6 +584,22 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   | subject | `pending`, `subject_missing` | kept |
   | object (an OCI chart's provenance layer, [formats/oci.md](formats/oci.md) R-OCI-060) | `pending` after an attempt, or `failed` | anew |
   | blob its object is read with: an OCI signature manifest's layer, which the format names ([Q-SIG-474](#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)) | `pending` after an attempt, or `failed` | anew |
+
+  A check in flight never undoes such a commit ([Q-SIG-494](#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for)):
+  the commit counts an arrival (`signatures.arrivals`) on every row of the table's three relations that is due or that it makes due,
+  whatever its state, and a check's deferral is written only while the count is the one its read found. A row whose blob committed during
+  its check stays due and is checked again at once.
+
+  ```mermaid
+  sequenceDiagram
+    participant J as check
+    participant DB as signatures row
+    participant C as commit of the blob
+    J->>DB: read (due, arrivals n)
+    C->>DB: arrival: arrivals n+1, due
+    J->>DB: deferral where arrivals = n: no row
+    J->>DB: read again (n+1): the blob is there
+  ```
 - **Discovery.** The job's first step and the task `signature-verify` (default `*/5 * * * *`) ask the formats for the signatures of items,
   in batches of 10,000 in item order from a cursor (`signature_settings.discovery_after`): what was stored before stage 1, what a restore
   loaded and a row removed since. A pass that reached the last item starts again from the first once a day
@@ -595,7 +611,8 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
 - **Attempts.** A check that could not run (the object store, a timeout, a layer of an OCI signature manifest or an OCI chart's provenance
   layer not stored yet, [formats/oci.md](formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run)
   Q-OCI-335) spends one of `signatures.max_attempts` (default 5) and is due
-  again after a doubling back-off from one minute; after the last it is `failed`, and the task's discovery makes it due once a day. A read
+  again after a doubling back-off from one minute, unless a blob it waits for committed during the check (above); after the last it is
+  `failed`, and the task's discovery makes it due once a day. A read
   of the object store that breaks off inside a package or an archive (NuGet's signature entry and unsigned bytes, an Ansible collection)
   is such a check: the bounded readers tell a store that failed or ended before the blob's recorded size from a damaged archive, which alone
   is `malformed`.
@@ -605,7 +622,11 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
 
 Acceptance criteria:
 
-- Unit (`internal/signatures/job`, under a second): the order by priority and time, the back-off, the attempts.
+- Unit (`internal/signatures/job`, under a second): the order by priority and time, the back-off, the attempts, the arrivals a deferral
+  hands back.
+- Integration (area `signatures`, `TestR_SIG_011_ACheckInFlightNeverUndoesTheArrivalItWaitedFor`, in process, no replica, under a
+  second, rows of bytes): the check's read, the blob's commit and the check's deferral in that order; a layer's or a subject's commit
+  during the check leaves the row due at once with no attempt spent, and a deferral with no commit since its read is written.
 - Integration (area `signatures`, `TestR_SIG_011_…`, about 3 s, bytes): a Notation signature pushed to `docker-local` is `valid` after the
   job; a row removed is found again by discovery; a signature whose image is pushed after it waits `subject_missing` and is checked when
   the image arrives.
@@ -7813,6 +7834,32 @@ integration case read `malformed` before, and stayed `pending` without this step
 | (d) No trigger: the back-off alone | Nothing to build | A valid signature waits for the next attempt (a minute, doubling), and a day once its five are spent |
 
 **Choice:** (a), recorded as [ADR-461](../decisions.md#adr-461--a-format-names-the-signature-objects-a-committed-blob-is-read-with). **Applied in the spec:** R-SIG-011, R-SIG-026.
+
+### Q-SIG-494 · A check in flight never undoes the arrival it waited for
+
+Status: **Decided by the development agent on 2026-12-13** in building package OC-12 — selected from the options below; it stands until
+the owner objects. Built: `signatures.arrivals`, `SignatureBlobArrived` and `SignatureDefer` of
+[signatures.sql](../../internal/meta/postgres/queries/signatures.sql), `transient` and `one` of
+[job.go](../../internal/signatures/job/job.go).
+
+Context: the job reads a due row, runs the check outside a transaction and writes what it ended with. A commit of the blob the check
+waited for between the read and the write was undone [V: `TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures` failed 1 in 3
+runs under load, the provenance `pending` with an attempt spent; `TestR_SIG_011_ACheckInFlightNeverUndoesTheArrivalItWaitedFor` failed
+on both sides before this decision]: the commit made due no row whose first check was in flight (`pending`, no reason, no attempt), and
+the deferral then wrote its back-off, or `subject_missing` and not due, over the arrival. A row left `subject_missing` with its subject
+stored was taken up by nothing but another commit of the same blob: the daily retry takes `failed` rows, discovery inserts with
+`ON CONFLICT DO NOTHING`, and a gate's priority work raises rows that are due.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A count of arrivals on the row: the commit adds one on every row of the blob that is due or that it makes due; the check carries the count it read, and its deferral is written only while the count is unchanged; a lost compare leaves the row due as the arrival made it (chosen) | Both sides, every format, no clock; the commit stays one statement; a verdict is written as before | A column and its migration; a commit also writes its blob's due rows |
+| (b) A time the commit sets, compared by the deferral | The same shape | `now()` is the start of the commit's transaction, so a commit that lands after the read can carry an earlier time: a compare by order misses it, and one by equality is (a) with a weaker key |
+| (c) The deferral reads the cause again: the subject's blob row, the layer | No column | A layer is the object store's and the format's (Q-SIG-474), not a row the statement can read; a commit that lands after the deferral's snapshot and matches nothing still slips through |
+| (d) A row lock held while the check runs | Commit and check are serial | A check reads the object store and the network up to `signatures.check_timeout`; every commit of the blob would wait for it |
+
+**Choice:** (a). **Rationale:** it closes every order of read, commit and deferral by the row's own lock: a commit before the read is
+seen by the check, one between read and deferral fails the deferral's compare, and one after the deferral waits for its lock and judges
+the row it wrote. **Applied in the spec:** R-SIG-011; [formats/oci.md](formats/oci.md) Q-OCI-335.
 
 ## What this does not cover
 

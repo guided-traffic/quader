@@ -2231,6 +2231,7 @@ type Signature struct {
 	Evidence       []byte
 	IdentityID     pgtype.Int8
 	Publisher      json.RawMessage
+	Arrivals       int64
 }
 
 type SignatureAnchor struct {

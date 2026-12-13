@@ -33,6 +33,9 @@ type Check struct {
 	SubjectSHA512    []byte
 	SubjectSize      int64
 	SubjectCreatedAt time.Time
+	// Arrivals is the count of the committed blobs the row waited for (BlobArrived) as the read found it; the check's deferral hands it
+	// back (Deferral.Arrivals, Q-SIG-494).
+	Arrivals int64
 }
 
 // DueChecks reads at most limit due signatures whose time has come, by priority and then not_before, without those in inFlight, in a
@@ -61,7 +64,7 @@ func (s *Store) DueChecks(ctx context.Context, limit int, inFlight []int64) ([]C
 					Locator: r.Locator, Size: r.Size, FirstSeenAt: timeOf(r.FirstSeenAt.Valid, r.FirstSeenAt.Time),
 				},
 				SubjectStored: r.SubjectStored, SubjectSHA512: r.SubjectSha512, SubjectSize: r.SubjectSize,
-				SubjectCreatedAt: timeOf(r.SubjectCreatedAt.Valid, r.SubjectCreatedAt.Time),
+				SubjectCreatedAt: timeOf(r.SubjectCreatedAt.Valid, r.SubjectCreatedAt.Time), Arrivals: r.Arrivals,
 			})
 		}
 		return nil

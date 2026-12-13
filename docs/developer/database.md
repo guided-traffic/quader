@@ -916,6 +916,13 @@ statement is one row as before. Every insert's `ON CONFLICT` and every join on t
 (`SignatureHeld` in [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql)) to the follower of the verdicts.
 `SignatureSetHeldEpoch` writes it as the last statement of that transaction, only while `anchor_epoch` is still the same.
 
+## A signature's arrivals (00257)
+
+[00257_signature_arrivals](../../internal/meta/postgres/migrations/00257_signature_arrivals.sql) is an expand step of R-SIG-011
+(Q-SIG-494): `signatures.arrivals` (bigint, default 0). `SignatureBlobArrived` adds one on every row of the committed blob that is due
+or that it makes due, `SignatureDueRows` reads it with the row, and `SignatureDefer` writes only while it is still that count, so a
+check's deferral never lands over a commit that followed its read.
+
 ## A remote npm version's repository (00252)
 
 [00252_npm_remote_repository](../../internal/meta/postgres/migrations/00252_npm_remote_repository.sql) is an expand step of R-SIG-084:

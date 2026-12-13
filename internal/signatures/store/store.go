@@ -465,18 +465,32 @@ func (s *Store) SetResult(ctx context.Context, tx meta.Tx, id int64, r signature
 	return err
 }
 
-// Defer records a check that did not end in a result: spend attempts and be due again at notBefore, or wait (due false) in state with
-// the reason, as a signature whose subject is not stored waits for it (pending, subject_missing) and one whose attempts ran out is
-// failed (R-SIG-011).
-func (s *Store) Defer(ctx context.Context, tx meta.Tx, id int64, spend int, notBefore time.Time, due bool, state signatures.State, reason string) error {
+// Deferral is what a check that did not end in a result writes (R-SIG-011): Spend attempts and be due again at NotBefore, or wait (Due
+// false) in State with Reason, as a signature whose subject is not stored waits for it (pending, subject_missing) and one whose
+// attempts ran out is failed. Arrivals is Check.Arrivals of the read the check ran on.
+type Deferral struct {
+	ID        int64
+	Arrivals  int64
+	Spend     int
+	NotBefore time.Time
+	Due       bool
+	State     signatures.State
+	Reason    string
+}
+
+// Defer writes d unless a blob the row waits for committed since the check read it (Q-SIG-494): that arrival changed the row's count
+// and left the row due at once, which the deferral would undo. It reports whether it wrote; false also when the row went meanwhile (the
+// orphan removal).
+func (s *Store) Defer(ctx context.Context, tx meta.Tx, d Deferral) (bool, error) {
 	qs, err := queries(tx)
 	if err != nil {
-		return err
+		return false, err
 	}
-	_, err = qs.SignatureDefer(ctx, q.SignatureDeferParams{
-		ID: id, Spend: int32(spend), NotBefore: rfc3339(notBefore), Due: due, State: string(state), Reason: reason, //nolint:gosec // small
+	n, err := qs.SignatureDefer(ctx, q.SignatureDeferParams{
+		ID: d.ID, Arrivals: d.Arrivals, Spend: int32(d.Spend), NotBefore: rfc3339(d.NotBefore), Due: d.Due, State: string(d.State), //nolint:gosec // small
+		Reason: d.Reason,
 	})
-	return err
+	return n > 0, err
 }
 
 // RemoveOrphans removes at most limit signatures without an attachment and then at most limit objects without a signature, and

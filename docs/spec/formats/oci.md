@@ -2648,7 +2648,7 @@ Acceptance criteria:
 - Unit (`TestR_OCI_060_TheFetchStoresAChartsProvenanceLayer` of `internal/formats/oci`, `TestR_OCI_060_AProvenanceLayerNotStoredYetIsACheckThatCouldNotRun`
   of `internal/signatures/scheme/openpgp`, milliseconds): the fetch stores a chart's provenance layer with one request, not one above 64 KiB,
   none of an image; a layer not stored is a check that could not run, one above the bound `malformed`, `limits_exceeded`.
-- Integration (area `ociremote`, `TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures`, about 3 s, two charts under 1 KiB): a
+- Integration (area `ociremote`, `TestR_OCI_060_ARemoteFetchesAChartsProvenanceWithItsSignatures`, about 4 s, two charts under 1 KiB): a
   signed chart read through a remote without `--verify` has its provenance layer fetched once, checked `valid` and passed by the gate; at a
   remote whose fetch is off the check waits with an attempt spent, and a client's fetch of the layer makes it valid at once.
 - e2e (set `oci`, `TestOCI_R_OCI_060_…` of `test/e2e/oci_helm_test.go`, about 2 s, the runner's helm, no client image,
@@ -5988,7 +5988,7 @@ the candidate first [V, the integration case failed without the step that makes 
 
 | Option | For | Against |
 |---|---|---|
-| (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew (chosen) | The badge says "Not checked yet" and the gate refuses it as not checked, never as malformed; a client's `--verify`, a later fetch or the daily retry ends it | A chart whose upstream lacks the layer spends five attempts a day, each a warning in the worker's log |
+| (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew, also while its check runs ([Q-SIG-494](../signatures.md#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for)) (chosen) | The badge says "Not checked yet" and the gate refuses it as not checked, never as malformed; a client's `--verify`, a later fetch or the daily retry ends it | A chart whose upstream lacks the layer spends five attempts a day, each a warning in the worker's log |
 | (b) Wait without attempts, as `subject_missing` does, until the layer arrives | No retries | A layer nobody stores leaves the row pending for good, and the daily retry, which takes up `failed` only, never sees it |
 | (c) `malformed`, as before | Nothing to build | A valid provenance is refused, and no retry takes it up (H-3374, closed by this decision) |
 

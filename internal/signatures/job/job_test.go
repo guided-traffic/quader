@@ -40,15 +40,6 @@ type runner struct{}
 
 func (runner) InTx(_ context.Context, fn func(tx meta.Tx) error) error { return fn(nil) }
 
-type deferred struct {
-	id        int64
-	spend     int
-	notBefore time.Time
-	due       bool
-	state     signatures.State
-	reason    string
-}
-
 // fakeStore records what the job writes; the methods a test does not reach panic through the nil interface.
 type fakeStore struct {
 	Store
@@ -56,7 +47,7 @@ type fakeStore struct {
 	ordered   bool
 	queue     []store.Check
 	before    signatures.State
-	defers    []deferred
+	defers    []store.Deferral
 	results   map[int64]signatures.Result
 	invalids  []int64
 	parts     map[int64]int
@@ -76,6 +67,8 @@ type fakeStore struct {
 	// held is what Held answers, heldEpoch what HeldEpoch answers and SetHeldEpoch records.
 	held      []int64
 	heldEpoch int64
+	// arrived are the rows whose deferral Defer does not write: a blob they wait for committed since the check's read.
+	arrived map[int64]bool
 }
 
 func newFake() *fakeStore {
@@ -113,12 +106,15 @@ func (f *fakeStore) WriteCheck(_ context.Context, _ meta.Tx, id int64, r signatu
 	return f.before, true, nil
 }
 
-func (f *fakeStore) Defer(_ context.Context, _ meta.Tx, id int64, spend int, notBefore time.Time, due bool, state signatures.State, reason string) error {
+func (f *fakeStore) Defer(_ context.Context, _ meta.Tx, d store.Deferral) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.defers = append(f.defers, deferred{id: id, spend: spend, notBefore: notBefore, due: due, state: state, reason: reason})
-	f.take(id)
-	return nil
+	if f.arrived[d.ID] {
+		return false, nil
+	}
+	f.defers = append(f.defers, d)
+	f.take(d.ID)
+	return true, nil
 }
 
 func (f *fakeStore) AddParts(_ context.Context, _ meta.Tx, id int64, parts int) (int64, error) {
@@ -285,7 +281,8 @@ func due(id int64, priority int, notBefore time.Time) store.Check {
 }
 
 // TestR_SIG_011_TheOrderTheBackoffAndTheAttempts: the due rows are worked by priority, then not_before, then id; a check that could not
-// run spends an attempt and is due again after a doubling back-off from one minute; after the last attempt it is failed.
+// run spends an attempt and is due again after a doubling back-off from one minute; after the last attempt it is failed. The deferral
+// carries the arrivals its read found, which the store compares (Q-SIG-494).
 func TestR_SIG_011_TheOrderTheBackoffAndTheAttempts(t *testing.T) {
 	t.Run("order by priority and time", func(t *testing.T) {
 		cs := []store.Check{
@@ -358,17 +355,34 @@ func TestR_SIG_011_TheOrderTheBackoffAndTheAttempts(t *testing.T) {
 		first := due(1, 1, t0)
 		last := due(2, 1, t0)
 		last.Signature.Attempts = 2
+		first.Arrivals, last.Arrivals = 4, 9 // handed back as read: the store writes no deferral over a later arrival
 		for _, c := range []store.Check{first, last} {
 			if err := w.one(context.Background(), c); err != nil {
 				t.Fatal(err)
 			}
 		}
-		want := []deferred{
-			{id: 1, spend: 1, notBefore: t0.Add(time.Minute), due: true, state: signatures.StatePending},
-			{id: 2, spend: 1, due: false, state: signatures.StateFailed},
+		want := []store.Deferral{
+			{ID: 1, Arrivals: 4, Spend: 1, NotBefore: t0.Add(time.Minute), Due: true, State: signatures.StatePending},
+			{ID: 2, Arrivals: 9, Spend: 1, Due: false, State: signatures.StateFailed},
 		}
 		if !slices.Equal(f.defers, want) {
 			t.Fatalf("deferred %+v, want %+v", f.defers, want)
+		}
+	})
+	t.Run("a last attempt the store did not write tells no gate it failed", func(t *testing.T) {
+		f := newFake()
+		f.arrived = map[int64]bool{1: true}
+		var signalled int
+		j := newJob(t, f, Options{MaxAttempts: 1, Signal: func([32]byte) { signalled++ }})
+		j.check = func(context.Context, scheme.Input, time.Duration) (scheme.Output, error) {
+			return scheme.Output{}, scheme.ErrTransient
+		}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		if err := w.one(context.Background(), due(1, 1, t0)); err != nil {
+			t.Fatal(err)
+		}
+		if signalled != 0 || len(f.defers) != 0 {
+			t.Fatalf("signalled %d, deferred %+v", signalled, f.defers)
 		}
 	})
 }
@@ -391,11 +405,11 @@ func TestR_SIG_011_TheDecisionsOfOneRow(t *testing.T) {
 	t.Run("subject missing waits", func(t *testing.T) {
 		f, w := setup(signatures.StateValid, 0)
 		c := due(1, 1, t0)
-		c.SubjectStored = false
+		c.SubjectStored, c.Arrivals = false, 2
 		if err := w.one(context.Background(), c); err != nil {
 			t.Fatal(err)
 		}
-		want := []deferred{{id: 1, due: false, state: signatures.StatePending, reason: signatures.ReasonSubjectMissing}}
+		want := []store.Deferral{{ID: 1, Arrivals: 2, Due: false, State: signatures.StatePending, Reason: signatures.ReasonSubjectMissing}}
 		if !slices.Equal(f.defers, want) || checked != 0 {
 			t.Fatalf("deferred %+v, checked %d", f.defers, checked)
 		}

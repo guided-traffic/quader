@@ -15164,7 +15164,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-331](spec/formats/oci.md#q-oci-331--a-tag-that-is-no-version-is-matched-by-globs-alone) | A tag that is no version is matched by globs alone | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The catalog's versioning calls a string its view adapter does not rank a version without pre-release when the format's `VersionCanon` takes it; it lies in no range | — |
 | [Q-OCI-332](spec/formats/oci.md#q-oci-332--the-catalog-names-the-names-a-rule-admits) | The catalog names the names a rule admits | Decided by the development agent on 2026-12-13 in building package OC-6 | (a) The names a rule admits by `packages` | — |
 | [Q-OCI-333](spec/formats/oci.md#q-oci-333--a-tags-earlier-image-is-the-content-its-commit-replaced-read-under-the-paths-lock) | A tag's earlier image is the content its commit replaced, read under the path's lock | Decided by the development agent on 2026-12-13 in building package OC-7 | (a), recorded as [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced). | [ADR-456](#adr-456--a-commit-event-names-the-content-it-replaced) |
-| [Q-OCI-335](spec/formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run) | A provenance layer not stored yet is a check that could not run | Decided by the development agent on 2026-12-13 in building package OC-9 | (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew | — |
+| [Q-OCI-335](spec/formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run) | A provenance layer not stored yet is a check that could not run | Decided by the development agent on 2026-12-13 in building package OC-9 | (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew, also while its check runs ([Q-SIG-494](spec/signatures.md#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for)) | — |
 
 </details>
 
@@ -15715,10 +15715,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-245 questions on [spec/signatures.md](spec/signatures.md).
+246 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 245 questions</summary>
+<summary>Q-SIG: 246 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15967,6 +15967,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-470](spec/signatures.md#q-sig-470--an-oci-charts-provenance-layer-is-a-publishers-signature-of-its-manifest) | An OCI chart's provenance layer is a publisher's signature of its manifest | Decided by the development agent on 2026-12-12 | (a) An OpenPGP signature, role `publisher`, subject the chart's manifest, valid only when its signed digest is the manifest's chart layer | — |
 | [Q-SIG-473](spec/signatures.md#q-sig-473--an-oci-charts-provenance-is-held-to-its-chart-layer-by-the-openpgp-checks-locator) | An OCI chart's provenance is held to its chart layer by the OpenPGP check's locator | Decided by the development agent on 2026-12-13 | (a) The format names the chart layer in the content locator `provenance:sha256:<hex>`; the OpenPGP check reads the signed text with `chartarchive.ProvenanceText` and answers `invalid`, `digest_mismatch`, before any key, when it names another digest | — |
 | [Q-SIG-474](spec/signatures.md#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it) | A signature layer's commit finds its signature through the manifests that name it | Decided by the development agent on 2026-12-13 in building package OC-10 | (a), recorded as [ADR-461](#adr-461--a-format-names-the-signature-objects-a-committed-blob-is-read-with). | [ADR-461](#adr-461--a-format-names-the-signature-objects-a-committed-blob-is-read-with) |
+| [Q-SIG-494](spec/signatures.md#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for) | A check in flight never undoes the arrival it waited for | Decided by the development agent on 2026-12-13 in building package OC-12 | (a) A count of arrivals on the row: the commit adds one on every row of the blob that is due or that it makes due; the check carries the count it read, and its deferral is written only while the count is unchanged; a lost compare leaves the row due as the arrival made it | — |
 
 </details>
 
