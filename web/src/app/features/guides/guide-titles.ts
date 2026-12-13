@@ -157,9 +157,10 @@ function guideTitles(): Readonly<Record<string, string>> {
     'helm.publish': $localize`:@@guide.title.helm.publish:Publish a chart`,
     'helm.maintain': $localize`:@@guide.title.helm.maintain:Deprecate and delete`,
     'helm.troubleshooting': $localize`:@@guide.title.helm.troubleshooting:Troubleshooting`,
-    // go (the virtual repository's section joins with the class, formats/go.md R-GO-015)
+    // go
     'go.local.what': $localize`:@@guide.title.go.local.what:What a local repository is`,
     'go.remote.what': $localize`:@@guide.title.go.remote.what:What a remote repository is`,
+    'go.virtual.what': $localize`:@@guide.title.go.virtual.what:What a virtual repository is`,
     'go.configure': $localize`:@@guide.title.go.configure:Point the go command at the repository`,
     'go.authenticate': $localize`:@@guide.title.go.authenticate:Where the go command reads the token`,
     'go.install': $localize`:@@guide.title.go.install:Add modules`,

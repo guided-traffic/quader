@@ -25456,9 +25456,18 @@
         <target>Was ein Remote-Repository ist</target>
       </segment>
     </unit>
-    <unit id="guide.title.go.configure">
+    <unit id="guide.title.go.virtual.what">
       <notes>
         <note category="location">src/app/features/guides/guide-titles.ts:163</note>
+      </notes>
+      <segment>
+        <source>What a virtual repository is</source>
+        <target>Was ein virtuelles Repository ist</target>
+      </segment>
+    </unit>
+    <unit id="guide.title.go.configure">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:164</note>
       </notes>
       <segment>
         <source>Point the go command at the repository</source>
@@ -25467,7 +25476,7 @@
     </unit>
     <unit id="guide.title.go.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:164</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:165</note>
       </notes>
       <segment>
         <source>Where the go command reads the token</source>
@@ -25476,7 +25485,7 @@
     </unit>
     <unit id="guide.title.go.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:165</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:166</note>
       </notes>
       <segment>
         <source>Add modules</source>
@@ -25485,7 +25494,7 @@
     </unit>
     <unit id="guide.title.go.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:166</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:167</note>
       </notes>
       <segment>
         <source>Publish a module version</source>
@@ -25494,7 +25503,7 @@
     </unit>
     <unit id="guide.title.go.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:167</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:168</note>
       </notes>
       <segment>
         <source>Retract, deprecate and delete</source>
@@ -25503,7 +25512,7 @@
     </unit>
     <unit id="guide.title.go.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:168</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:169</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
