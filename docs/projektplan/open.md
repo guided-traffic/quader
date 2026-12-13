@@ -341,6 +341,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49145918810** (7a59704cb, 2026-12-13) released nothing and was cancelled for the next push: `unit tests` failed on
+  `TestR_STOR_003_FoldLoopWaitsTheIntervalAfterAPartialBatchAndAfterAFailure` ("iteration 4 began -499218h after the one before": the
+  test waited for the call counter, which rises before the fourth start is stamped; it now waits for the stamp), `Code Linting`'s
+  self-hosted runner lost its connection after 21 minutes, and `UI layout checks (fixtures and dialog states)` failed once in WebKit on
+  `requests.spec.ts:308` ("an act whose call is still open waits for its answer" settled on `frames`, not `calls`): watched in the next
+  runs; a second failure is looked into. The nightly `HA and Performance (all legs)` 49132243707 lost `drain-roles` and `npm-ha` in the
+  runners' name-resolution outage of 16:48 to about 17:20 (a `kubectl exec` stream closed 1006, 503s in the warm-up, artifact uploads
+  refused).
 - **Test and Release 49134807085** (3a2363b30, 2026-12-13) released nothing: the runners lost their name resolution from about 16:48
   (`EAI_AGAIN` for the artifact and results hosts, `go install` against `GOPROXY` stopped after 300 s in `Code Linting`, `chart`'s tests
   waited 5 minutes on IO), so the unit tests passed and their uploads failed, and Semantic Release did not run. Its commits (UT-9, FU-3)
