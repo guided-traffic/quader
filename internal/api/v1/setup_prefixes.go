@@ -77,8 +77,8 @@ func distinctPrefixes(pp formats.PackagePrefixer, names []string) []string {
 func (s *Server) setupLocalPrefixes(r *http.Request, ps PackageServices, f formats.Format, repo repository.Repository,
 	templates []formats.SetupTemplate,
 ) []string {
-	pp, ok := f.(formats.PackagePrefixer)
-	if !ok || !readsLocalPrefixes(templates) {
+	pp := formats.CapabilitiesOf(f).PackagePrefixer
+	if pp == nil || !readsLocalPrefixes(templates) {
 		return nil
 	}
 	locals := localMembers(repo)

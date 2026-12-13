@@ -2174,6 +2174,7 @@ type Capabilities struct {
 	VersionLine   VersionLiner         // nil for a format without a reliable major and minor order (storage.md R-STOR-038, ADR-331)
 	CleanupProtector CleanupProtector  // nil for a format that protects no version from cleanup beyond the core (ADR-331)
 	DependencyRanges DependencyRanges  // nil for a format whose versions name no dependencies on its own packages (api-and-ui.md R-API-086, Q-API-490, ADR-333)
+	PackagePrefixer  PackagePrefixer   // nil for a format whose setup names no prefixes of the local members' packages (api-and-ui.md R-API-030, ADR-473)
 }
 
 // SourceSpeller is the optional interface of a Format whose items have more than one canonical spelling in a repository (OCI on a Docker Hub
@@ -3056,7 +3057,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 47: 25 on the format and 22 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 48: 26 on the format and 22 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3088,6 +3089,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `VersionLiner` | `VersionLine` | a version's major, minor and line for the cleanup rules; a format without it answers `NoVersionLine` | R-STOR-038, [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules) |
 | `CleanupProtector` | `CleanupProtector` | the versions a cleanup rule never removes, each with a `Protection` (`ProtectedDistTag`, `ProtectedSuiteNewest`) | R-STOR-038, ADR-331 |
 | `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
+| `PackagePrefixer` | `PackagePrefixer` | a package name cut to the prefix a client's setup takes, for `SetupData.LocalPrefixes` (Go's `GONOSUMDB`) | R-API-030, [ADR-473](../decisions.md#adr-473--a-formats-setup-can-name-the-prefixes-of-the-packages-a-repositorys-local-members-hold) |
 
 | On the remote adapter | Field of `RemoteCaps` | For | Source |
 |---|---|---|---|

@@ -55,6 +55,7 @@ formats.Capabilities: field ImageScanned ImageScanned
 formats.Capabilities: field ItemsRestorer ItemsRestorer
 formats.Capabilities: field NameSpeller NameSpeller
 formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
+formats.Capabilities: field PackagePrefixer PackagePrefixer
 formats.Capabilities: field RawDeployer RawDeployer
 formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
@@ -374,6 +375,8 @@ formats.Origin: type uint8
 formats.OwnershipWrite: field FirstVersion bool
 formats.OwnershipWrite: field Publish bool
 formats.PackageID: type int64
+formats.PackagePrefixer: method MaxPackagePrefixes() int
+formats.PackagePrefixer: method PackagePrefix(string) string
 formats.PackageRef: field ID PackageID
 formats.PackageRef: field Name string
 formats.PackageRef: field Repo RepoRef
@@ -612,6 +615,7 @@ formats.SetupData: field BoundHostPrivate bool
 formats.SetupData: field Endpoint string
 formats.SetupData: field ImagePrefix string
 formats.SetupData: field Key string
+formats.SetupData: field LocalPrefixes []string
 formats.SetupData: field Project string
 formats.SetupData: field RegistryURL string
 formats.SetupData: field Repository string

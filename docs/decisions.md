@@ -6936,6 +6936,28 @@ Google happens to mirror. The format's probe for every URL: Google's preset woul
 **Spec:** [spec/formats/maven.md](spec/formats/maven.md) R-MVN-015, Q-MVN-33;
 [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-062, R-REPO-065.
 
+### ADR-473 · A format's setup can name the prefixes of the packages a repository's local members hold
+
+**Status:** Decided by the development agent on 2026-12-13, building package GO-9
+([R-GO-018](spec/formats/go.md#r-go-018--setup-snippets-and-guide)). An addition to the frozen contract: `ContractVersion` stays 24.
+
+**Context.** The go command asks the public checksum database about every module `GONOSUMDB` does not name. A setup that leaves out the
+organization's own module paths fails on the first private module and tells sum.golang.org its path. The paths are in Quader: they are
+the packages the repository's local members hold, and only the format knows how to cut a path down to the prefix a client takes.
+
+**Decision.** `SetupData` gains `LocalPrefixes`, and the optional interface `PackagePrefixer` (`PackagePrefix`, `MaxPackagePrefixes`),
+found by `CapabilitiesOf`, cuts a package name to its prefix. The API fills `LocalPrefixes` only for a format that has the capability and
+whose templates name `.LocalPrefixes`. It reads the names through the package view with the caller's scope (one page of 200 by name) and
+keeps each prefix once, up to the format's bound. The surface file is regenerated with `-update-contract`.
+
+**Consequences.** A reader sees only prefixes of packages they may read; a reader who may read none gets the template's example. No other
+format implements the interface. No migration.
+
+**Alternatives considered.** A setting of the repository that lists the prefixes: one more field to keep in step with what is published,
+and the plain path would start wrong. `GOPRIVATE` in the snippet: it also sets `GONOPROXY`, which sends those modules past Quader.
+
+**Spec:** [spec/formats/go.md](spec/formats/go.md) R-GO-018; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030.
+
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
 **Status:** Decided by the development agent — it stands until the owner objects
