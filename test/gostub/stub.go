@@ -1,7 +1,9 @@
 // Package gostub is a counting test upstream of a Go module proxy (formats/go.md R-GO-010, R-GO-011): a proxy host that answers the module
 // proxy protocol for modules built in code, and a second host that serves a zip the proxy host redirects to, as proxy.golang.org sends a
-// large zip to its storage, and a third host with a checksum database (sumdb.go). Every request is counted by host, path and kind (test/stubkit), so a test asserts what the remote asked. It
-// runs on TLS in the test process of the integration area goremote.
+// large zip to its storage, and a third host with a checksum database (sumdb.go). Every request is counted by host, path and kind
+// (test/stubkit), so a test asserts what the remote asked. It runs on TLS in the test process of the integration areas goremote and
+// govirtual, and as a process of its own (cmd/gostub, the image of `make go-stub-image`) in the e2e set go (R-GO-023): there with the host
+// names of its Services, the modules of [Corpus], a database key it makes at its start and the control API of control.go.
 //
 //	GET https://proxy.go.localhost/<emodule>/@v/list        ─▶ the listed versions, one per line
 //	GET https://proxy.go.localhost/<emodule>/@latest        ─▶ the newest listed version's .info, else the newest unlisted one's
@@ -9,6 +11,7 @@
 //	GET https://proxy.go.localhost/<emodule>/@v/<v>.mod     ─▶ the version's go.mod
 //	GET https://proxy.go.localhost/<emodule>/@v/<v>.zip     ─▶ the module zip; Redirect: 302 to the storage host
 //	GET https://storage.go.localhost/<emodule>/@v/<v>.zip   ─▶ the zip a redirect named
+//	GET https://<any host>/-/stub/…                         ─▶ the control API, with the control token; never counted
 //
 // A module with Status answers every path with it (404, 410, 500); a module the stub does not hold answers 404, as a proxy does.
 package gostub
@@ -108,18 +111,44 @@ func Zip(path, v string, folders bool) []byte {
 	return b.Bytes()
 }
 
-// Server is the stub. Its zero value is not usable; call [New].
+// Config names the hosts of a stub that runs as a process of its own (cmd/gostub, the e2e set go). Its zero value is the stub of the
+// integration areas: ProxyHost, StorageHost and SumHost on the listener's port, no control API.
+type Config struct {
+	// ProxyHost, StorageHost and SumHost name the module proxy, the host of the zips it redirects to and the checksum database; empty
+	// is ProxyHost, StorageHost and SumHost.
+	ProxyHost, StorageHost, SumHost string
+	// Port is the port a redirect names the storage host with: empty is the listener's, "443" names none (a Service on 443 in front of
+	// the pod's listener).
+	Port string
+	// ControlToken is the bearer token of the control API below /-/stub/; empty turns the API off.
+	ControlToken string
+}
+
+// Server is the stub. Its zero value is not usable; call [New] or [NewWith].
 type Server struct {
 	mu      sync.Mutex
 	modules map[string]Module
 	port    string
 	counts  stubkit.Counter
-	// sumdb is the checksum database, nil until EnableSumDB.
-	sumdb http.Handler
+	// sumdb is the checksum database, nil until EnableSumDB; verifier is its key's verifier once GenerateSumDB made the key.
+	sumdb    http.Handler
+	verifier string
+
+	proxyHost, storageHost, sumHost string
+	advertise, control              string
 }
 
-// New creates a stub without modules.
-func New() *Server { return &Server{modules: map[string]Module{}} }
+// New creates a stub of the integration areas without modules.
+func New() *Server { return NewWith(Config{}) }
+
+// NewWith creates a stub of the configuration without modules.
+func NewWith(cfg Config) *Server {
+	host := func(h, def string) string { return strings.ToLower(cmp.Or(h, def)) }
+	return &Server{
+		modules: map[string]Module{}, proxyHost: host(cfg.ProxyHost, ProxyHost), storageHost: host(cfg.StorageHost, StorageHost),
+		sumHost: host(cfg.SumHost, SumHost), advertise: cfg.Port, control: cfg.ControlToken,
+	}
+}
 
 // Set adds or replaces modules.
 func (s *Server) Set(ms ...Module) {
@@ -140,6 +169,7 @@ type Running struct {
 	Addr string
 	srv  *http.Server
 	port string
+	s    *Server
 }
 
 // Start listens on addr with the TLS configuration; a client reaches the stub's hosts through DialOverride.
@@ -157,16 +187,17 @@ func (s *Server) Start(addr string, cfg *tls.Config) (*Running, error) {
 	s.mu.Unlock()
 	srv := &http.Server{Handler: s, TLSConfig: cfg.Clone(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	return &Running{Addr: ln.Addr().String(), srv: srv, port: port}, nil
+	return &Running{Addr: ln.Addr().String(), srv: srv, port: port, s: s}, nil
 }
 
 // URL is the upstream URL of a remote of the stub: "https://proxy.go.localhost:<port>/".
-func (r *Running) URL() string { return "https://" + net.JoinHostPort(ProxyHost, r.port) + "/" }
+func (r *Running) URL() string { return "https://" + net.JoinHostPort(r.s.proxyHost, r.port) + "/" }
 
 // DialOverride maps each of the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
 func (r *Running) DialOverride() map[string]string {
 	return map[string]string{
-		net.JoinHostPort(ProxyHost, r.port): r.Addr, net.JoinHostPort(StorageHost, r.port): r.Addr, net.JoinHostPort(SumHost, r.port): r.Addr,
+		net.JoinHostPort(r.s.proxyHost, r.port): r.Addr, net.JoinHostPort(r.s.storageHost, r.port): r.Addr,
+		net.JoinHostPort(r.s.sumHost, r.port): r.Addr,
 	}
 }
 
@@ -206,8 +237,12 @@ func parse(p string) (request, bool) {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, controlPrefix) {
+		s.serveControl(w, r)
+		return
+	}
 	host := stubkit.HostName(r.Host)
-	if host == SumHost {
+	if host == s.sumHost {
 		w, done := s.counts.Record(w, r, sumKind(r.URL.Path))
 		defer done()
 		s.serveSumDB(w, r)
@@ -220,13 +255,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w, done := s.counts.Record(w, r, kind)
 	defer done()
-	if !ok || (host == StorageHost && rq.kind != KindZip) || (host != StorageHost && host != ProxyHost) {
+	if !ok || (host == s.storageHost && rq.kind != KindZip) || (host != s.storageHost && host != s.proxyHost) {
 		text(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	s.mu.Lock()
 	m, found := s.modules[rq.module]
-	port := s.port
+	port := cmp.Or(s.advertise, s.port)
 	s.mu.Unlock()
 	switch {
 	case !found:
@@ -285,8 +320,12 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, host, port string,
 	case KindMod:
 		body(w, r, "text/plain; charset=utf-8", Mod(m.Path))
 	case KindZip:
-		if v.Redirect && host == ProxyHost {
-			http.Redirect(w, r, "https://"+net.JoinHostPort(StorageHost, port)+r.URL.Path, http.StatusFound) //nolint:gosec // G710: the stub's own storage host, as a module mirror redirects to its storage
+		if v.Redirect && host == s.proxyHost {
+			storage := s.storageHost
+			if port != "443" {
+				storage = net.JoinHostPort(storage, port)
+			}
+			http.Redirect(w, r, "https://"+storage+r.URL.Path, http.StatusFound) //nolint:gosec // G710: the stub's own storage host, as a module mirror redirects to its storage
 			return
 		}
 		body(w, r, "application/zip", Zip(m.Path, v.Version, v.Folders))

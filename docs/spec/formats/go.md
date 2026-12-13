@@ -1,7 +1,8 @@
 # Go modules
 
 Status: specified on 2026-12-13 for block B's F6; the leaves (GO-1), the class local (GO-2), its delete with the receipt attestation
-(GO-3), the view data, dependencies, advisories and endpoint exposure (GO-7) and the class virtual (GO-8) are built. Every
+(GO-3), the view data, dependencies, advisories and endpoint exposure (GO-7), the class virtual (GO-8) and the e2e set `go` (GO-10)
+are built. Every
 requirement names the package of [go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of
 the platform, and the plan's table says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
 
@@ -43,8 +44,8 @@ rules the go command applies.
 | `<version>` | A canonical version: `v1.4.0`, `v2.0.0-rc.1`, `v0.0.0-20261213101500-0123456789ab`, `v3.1.0+incompatible` |
 
 Tags: [V] read in this repository's code at `a9524f166`; [V-doc] read on 2026-12-13 in Go 1.27.5's source of the go command
-(`src/cmd/go/internal/…`) or in golang.org/x/mod v0.43.0; [V-live] one request to the upstream named, on 2026-12-13; [I] inferred,
-proven by the test the requirement names.
+(`src/cmd/go/internal/…`) or in golang.org/x/mod v0.43.0; [V-live] one request to the upstream named, on 2026-12-13; [V-e2e] seen
+in runs of the set `go` with the go command 1.27.5 on 2026-12-13; [I] inferred, proven by the test the requirement names.
 
 ## Client behaviour this page relies on
 
@@ -55,6 +56,7 @@ proven by the test the requirement names.
 | An error answer's body is printed as "server response" when it is `text/plain` (charset `utf-8`, `us-ascii` or none), at most 8 lines and 648 bytes | [V-doc] `web/http.go` | Q-GO-8 |
 | `@v/list` lines are `<version> [<time>]`; invalid versions and pseudo-versions are left out of the versions a query picks from; with none listed the go command asks `@latest`, and after its `404` or `410` it takes the newest pseudo-version of the list | [V-doc] `modfetch/proxy.go` | R-GO-004, R-GO-008 |
 | Credentials go only over `https`: a URL's userinfo as Basic, else `GOAUTH` (default `netrc`: the file `NETRC` names, else `~/.netrc`, on Windows `_netrc` first); after a `4xx` the go command runs `GOAUTH` again and retries once | [V-doc] `auth/auth.go`, `auth/netrc.go` | R-GO-017, R-GO-018 |
+| A `.netrc` line is looked up by the URL's host with its port: on a port other than 443 its `machine` is `<host>:<port>`; `machine localhost` was not sent to `https://localhost:52764/…`, `machine localhost:52764` was | [V-e2e] | R-GO-017, R-GO-018 |
 | The go command asks `<proxy>/sumdb/<name>/supported` of the proxies of its list: on `200` it sends every request to that checksum database through that proxy and never directly; on `404` or `410` (or at `direct`, `off`) it connects to the database itself; on another error verification fails | [V-doc] `modfetch/sumdb.go` | R-GO-014 |
 | A module version is checked against the database only when `go.sum` does not list it and `GONOSUMDB` does not match its path; `GONOSUMDB` and `GONOPROXY` both default to `GOPRIVATE`, and a path `GONOPROXY` matches is fetched from its version control, never from `GOPROXY` | [V-doc] `modfetch/fetch.go`, `cfg/cfg.go` | R-GO-018, Q-GO-17 |
 | A zip's `h1:` hash is SHA-256 over the sorted lines `<sha256 hex>  <file name>` of its files (`dirhash.Hash1`); a `.mod`'s the same over the one file `go.mod` | [V-doc] x/mod `sumdb/dirhash` | R-GO-005, R-GO-012 |
@@ -568,7 +570,8 @@ Status: **Built** (GO-5, GO-8): the route `go.sumdb.get` of a remote ([relay.go]
 `TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk`, integration
 `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt` (GO-5); the relay of a virtual repository through
 its first relaying remote member and the refusal of its local members' modules (`virtualSumDB`, Q-GO-35), integration
-`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase` (GO-8). The e2e case is GO-10's.
+`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase` (GO-8); the go command checks a
+module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_TheGoCommand` (GO-10).
 
 A client that reaches no internet verifies a public module only if its proxy relays the database: proxy.golang.org relays none [V-live],
 so a go command behind Quader would need a connection to sum.golang.org of its own (Q-GO-14).
@@ -657,11 +660,13 @@ Acceptance criteria:
 ### R-GO-017 · The go command
 Priority: **P1** · Covers: PKG-GO-004, PKG-GO-005
 
-Status: **Not built** (package GO-10 proves each difference on the kind cluster).
+Status: **Built** (GO-10): the two cases of `TestR_GO_017_TheGoCommand` in [go_test.go](../../../test/e2e/go_test.go), the go command of
+the runner (`actions/setup-go` from `go.mod`), the stub in the cluster from [deploy/dev/gostub.yaml](../../../deploy/dev/gostub.yaml), the
+leg `e2e (go)` and the nightly's `format-go` ([e2e.md](../../developer/e2e.md#the-go-tests)).
 
 | Client | Reads | Writes | Its own difference |
 |---|---|---|---|
-| `go` (tested: the toolchain of [go.mod](../../../go.mod), 1.27.5 [V]) | `@v/list`, `@latest`, `.info`, `.mod`, `.zip`, `sumdb/…` | — | credentials only over `https`, from `.netrc` or `GOAUTH`; the database through the proxy after `supported`; `GONOSUMDB` for private paths; prefix probes; checks `h1:` against `go.sum` |
+| `go` (tested: the toolchain of [go.mod](../../../go.mod), 1.27.5 [V-e2e]) | `@v/list`, `@latest`, `.info`, `.mod`, `.zip`, `sumdb/…` | — | credentials only over `https`, from `.netrc` (its `machine` with the port, [above](#client-behaviour-this-page-relies-on)) or `GOAUTH`; the database through the proxy after `supported`; `GONOSUMDB` for private paths; prefix probes; checks `h1:` against `go.sum`; prints Quader's line of a `401` as `server response` [V-e2e] |
 | `curl` | — | `PUT` of a module zip | — |
 
 - Every Go release since 1.13 speaks this protocol and the database's [I]; `GOAUTH` exists since Go 1.24 [I].
@@ -817,21 +822,14 @@ Acceptance criteria:
 ### R-GO-023 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Partly built** (each package lands its own cases): the unit and kit cases of GO-1 and GO-2 (about 1 s together, measured
-2026-12-13) and the integration area `golocal` of GO-2 (about 10 s measured under a machine load of 20 to 40 on 20 cores, its stack's start
-included; the estimate below assumes a calm runner) [V]; GO-3's delete case adds about 0.9 s of requests and one installation's setup of
-1.3 to 3.9 s to `golocal` (12 s for the area, measured 2026-12-13) [V]; GO-7's unit cases take under 0.1 s, and its one integration case
-adds one installation and twenty requests, 2.7 to 3.3 s, to `golocal` (12.9 s for the area, measured 2026-12-13) [V]; GO-4's unit cases
-(the fill's refusals, the probe, the kit's remote checks) about 0.1 s, the stub's own test 0.3 s, and the area `goremote` 3.8 to 6.4 s
-with its stack's start, 1.9 s of it requests, over zips of one `go.mod` of about 200 bytes (measured 2026-12-13 under a machine load of
-35 on 20 cores) [V]; GO-5's unit cases (the gate's policies, a lookup over x/mod's test log, the relay, the setting) take under 0.01 s each,
-and its one integration case adds one installation, six remotes and about 25 requests of a few hundred bytes each to `goremote`,
-1.9 s with the installation's setup (10.1 s for the area, measured 2026-12-13) [V]; GO-6's unit cases (the hint, the mirror's names) take
-milliseconds, and its two integration cases (a mirror pass, the shadowing check) add about 0.8 s of requests to `goremote` and no
-installation (6.3 s for the area before GO-5, measured 2026-12-13) [V]; GO-8's unit cases (the merge, the probe through a virtual, kit
-check 5) take under 0.01 s each, and the area `govirtual`, one installation, a local and a remote of the stub, about 30 requests of a few
-hundred bytes, takes 7.1 s with the installation's setup (8.1 s for the package, measured 2026-12-13); the shadowing check's case moved
-there from `goremote` [V].
+Status: **Built** (GO-1 to GO-8 and GO-10; the snippets' unit cases come with GO-9). Measured on 2026-12-13 [V], each case with its
+seconds in the Tests table of [go.md](../../developer/go.md#tests):
+
+| Tier | Package | Seconds |
+|---|---|---|
+| Unit and kit | `internal/formats/go/...`, `internal/formatdata/go` with `-race -cover`; the kit's `TestR_GO_001_Conformance` alone | 9.7 package seconds; 0.13 |
+| Integration | `golocal`, `goremote`, `govirtual`, each with its installations (under a machine load of 20 to 40 on 20 cores) | about 13, 10 and 7 |
+| e2e | the set `go` on the worktree's kind cluster: its go test, the step with the stub's image built ([e2e.md](../../developer/e2e.md#the-go-tests)) | 2.6 to 2.9; 26 to 46 |
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -841,7 +839,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Integration `golocal` | R-GO-002, R-GO-005 to R-GO-009, R-GO-021 | zips of 200 to 600 bytes built in the test | about 6 |
 | Integration `goremote` | R-GO-010 to R-GO-014 | the counting stub `test/gostub` with modules of one file and a test checksum database of x/mod's `sumdb.TestServer` | about 8 |
 | Integration `govirtual` | R-GO-013 (the shadowing check), R-GO-014 (the virtual's relay), R-GO-015, R-GO-016 | the same | about 4 |
-| e2e `e2e (go)` | two cases, one per thing the go command does differently (R-GO-017) | the `go` of the runner; two modules of one file; the stub as upstream | the step about 40 s; the leg about 8 runner-minutes |
+| e2e `e2e (go)` | two cases, one per thing the go command does differently (R-GO-017) | the `go` of the runner; two modules of one file; the stub as upstream | the step about 40 s (26 to 46 locally [V]); the leg about 8 runner-minutes |
 
 - **The e2e cases** (Q-GO-22), each with `HOME`, `GOPATH`, `GOMODCACHE` and `GOCACHE` in the test's directory, `GOTOOLCHAIN=local`,
   `GOFLAGS=-modcacherw`, `SSL_CERT_FILE` naming the stack's CA, `GOPROXY` naming the virtual repository over a local and a remote of the

@@ -4996,6 +4996,56 @@ make helm-push                  # only fetch the plugin into .bin
 CI runs `helm` as the job `e2e (helm)` of Test and Release on every change that touches the format's own files, and as `format-helm` in
 lane 2 of the nightly; the leg loads no clients image (the template's `clients` is empty) and does not hold Semantic Release back.
 
+## The Go tests
+
+The Go format ([R-GO-017](../spec/formats/go.md#r-go-017--the-go-command), [R-GO-023](../spec/formats/go.md#r-go-023--test-suites-and-their-cost))
+has a set of its own, `go`, with no client pod and no pin: the client is the go command the runner has for the build (`actions/setup-go`
+from [go.mod](../../go.mod)). One installation holds `go-local`, `go-remote` (a remote of the counting Go module proxy test upstream
+[test/gostub](../../test/gostub) that checks against and relays its checksum database) and `go-all`, a virtual one over both whose deploy
+target is the local one; a service account reads and deploys on `go-*`. `deploy/dev/e2e.sh` (marker `GO-10 go`, switch
+`QUADER_E2E_GOSTUB=1`) builds the stub (`make go-stub-image`) and starts it from [deploy/dev/gostub.yaml](../../deploy/dev/gostub.yaml):
+the module proxy on `gostub.<ns>.svc`, its database on `gostub-sum.<ns>.svc`, one certificate of the dev CA. The database is named
+`sum.gostub.invalid`, signed with a key the stub makes at its start; the control API below `/-/stub/` answers the key's verifier behind the
+token of the Secret `quader-gostub`.
+
+```mermaid
+flowchart LR
+  G["go get, curl -T<br/>(the runner, a home per case)"] -- "GOPROXY https://localhost:&lt;edge port&gt;/api/go/e2e/go-all" --> V["go-all (virtual)"]
+  V -- "member, deploy target" --> L["go-local"]
+  V -- "member; sumdb/sum.gostub.invalid/…" --> R["go-remote"]
+  R -- "modules" --> S["gostub"]
+  R -- "lookups, tiles" --> D["gostub-sum"]
+  G -. "sum.gostub.invalid: no such host" .-> X["nowhere"]
+```
+
+Each case runs the go command in a home of its own: `HOME`, `GOPATH`, `GOMODCACHE`, `GOCACHE` and `TMPDIR` in a directory of the test,
+`GOENV=off`, `GOTOOLCHAIN=local`, `GOFLAGS=-modcacherw`, `SSL_CERT_FILE` the dev CA, `GOPROXY` the virtual repository alone (no
+`,direct`), `GOSUMDB` the stub's verifier key, `GONOSUMDB=gostub.example/acme` and `NETRC` a file of the test. Nothing names
+`proxy.golang.org` or `sum.golang.org`.
+
+| Test | What it proves |
+|---|---|
+| `TestR_GO_017_TheGoCommand`, `R-GO-002 R-GO-014 R-GO-015 R-GO-017 go get through a virtual …` | `curl -T` publishes `gostub.example/acme/lib` v1.0.0 through the virtual; `go get` of it and of the stub's `gostub.example/pub/hello` v1.1.0 with the `.netrc`'s credential succeeds: the go command found `supported`, checked `hello` through the relay (its tree of `sum.gostub.invalid` stands below `GOPATH/pkg/sumdb`), and `go.sum`'s four lines equal the stub's hashes and those the API records; the remote's record of `hello` is `verified` |
+| `…`, `R-GO-002 R-GO-017 without a .netrc …` | the same `go get` without the `.netrc` fails, and the go command prints `401 Unauthorized` and `server response: ` with Quader's one line of the `401` |
+
+Each case failed first [V, 2026-12-13]: a remote without `checksumDatabase` (so `supported` answers `404`) made the go command ask
+`https://sum.gostub.invalid/lookup/…` itself and fail on `no such host`; the second case with the `.netrc` succeeded. A `.netrc` line is
+matched by the URL's host and port: `machine localhost` was not sent to `localhost:<edge port>` (`401`), `machine localhost:<edge port>`
+was.
+
+Measured locally on `linux/arm64` on 2026-12-13 (`make e2e SET=go` on the worktree's own cluster) [V]: the go test of the set 2.6 to 2.9 s
+(the installation about 2 s, the cases 0.6 to 0.7 s and 0.1 s); the driver and the stub's image and start before it 11 to 26 s; the step
+26 to 46 s. A fresh leg: `make dev-up` 3 min 30 s, the step, `make dev-down` 9 s, about 4 min 5 s to 4 min 25 s in all. Data: two modules of one `go.mod` each, zips of about
+200 bytes.
+
+```shell
+make image VERSION=dev && make dev-up
+make e2e SET=go                 # the stub and every TestR_GO_017_...
+```
+
+CI runs `go` as the job `e2e (go)` of Test and Release on every change of Go's own files, and as `format-go` in lane 3 of the nightly; the
+leg loads no clients image and does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

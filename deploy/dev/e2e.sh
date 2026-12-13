@@ -139,7 +139,11 @@
 #                       search, pull --verify, verify and template against a local repository, repo add and template over a remote of the
 #                       stub, cm-push through a virtual repository over both and dependency update from it, and what helm prints on
 #                       Quader's 403 and 503; CI: job e2e-helm
-#   e2e.sh backup     the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
+#   e2e.sh go           the Go acceptance tests (every TestR_GO_017_...): the counting Go module proxy test upstream with its checksum
+#                       database and the go command of go.mod on the host (no client pod); the default profile; go get through a virtual
+#                       repository over a local and a remote of the stub, verified through the virtual's checksum-database relay, and
+#                       what the go command prints on Quader's 401; CI: job e2e-go
+#   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
 #   e2e.sh backup-pitr  the point-in-time restore drill (R-HA-025, E5.1): the platform layer of R-HA-023 (QUADER_PITR=1) recovered into a new PostgreSQL
@@ -166,7 +170,7 @@
 # in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE and PYPI, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI and HELM.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM and GO.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -348,6 +352,11 @@ case "$set_name" in
   # repository test upstream, helm and its push plugin on the host, the default profile. CI runs `helm` as the job e2e-helm.
   helm) run='^TestR_HELM_019_'; export QUADER_E2E_HELMSTUB=1 ;;
   # <<< HELM-9 helm
+  # >>> GO-10 go
+  # The Go acceptance tests (formats/go.md R-GO-017, R-GO-023, docs/developer/e2e.md#the-go-tests): the counting Go module proxy test
+  # upstream, the go command on the host, the default profile. CI runs `go` as the job e2e-go.
+  go) run='^TestR_GO_017_'; export QUADER_E2E_GOSTUB=1 ;;
+  # <<< GO-10 go
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1123,6 +1132,19 @@ if [ "${QUADER_E2E_HELMSTUB:-0}" = "1" ]; then
   export QUADER_E2E_HELM_PLUGINS="$REPO_ROOT/.bin/helm-push-$HELM_PUSH_VERSION"
 fi
 # <<< HELM-9 helm
+
+# >>> GO-10 go
+# ── the counting Go module proxy test upstream ──────────────────────────────
+# QUADER_E2E_GOSTUB=1 builds the image of test/gostub (make go-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/gostub.yaml: Service gostub.<ns>.svc (the module proxy) and Service gostub-sum.<ns>.svc (its checksum database) on 443 in front
+# of one pod, TLS from the dev CA, control token in Secret quader-gostub. The tests read QUADER_E2E_GOSTUB_HOST (the upstream URL of a remote
+# repository is https://$QUADER_E2E_GOSTUB_HOST/) and QUADER_E2E_GOSTUB_SUM_HOST (the remote's database and extra host). The go command is
+# the one of go.mod on the host. Nothing here runs without the switch.
+if [ "${QUADER_E2E_GOSTUB:-0}" = "1" ]; then
+  stub_up gostub "Go module proxy test upstream"
+  export QUADER_E2E_GOSTUB_HOST="gostub.$NS.svc" QUADER_E2E_GOSTUB_SUM_HOST="gostub-sum.$NS.svc"
+fi
+# <<< GO-10 go
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

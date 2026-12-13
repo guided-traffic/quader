@@ -2,7 +2,9 @@ package gostub
 
 import (
 	"bytes"
+	"crypto/rand"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +12,7 @@ import (
 
 	"golang.org/x/mod/sumdb"
 	"golang.org/x/mod/sumdb/dirhash"
+	"golang.org/x/mod/sumdb/note"
 )
 
 // The stub's checksum database (formats/go.md R-GO-012, R-GO-014): a test database of x/mod (sumdb.TestServer) at SumHost, signed with
@@ -46,8 +49,22 @@ func (s *Server) EnableSumDB(signer string) {
 	s.mu.Unlock()
 }
 
+// GenerateSumDB makes a key of the database name, serves the database signed with it (EnableSumDB) and returns its verifier, the value
+// a go command's GOSUMDB names the database with; the control API answers it (control.go).
+func (s *Server) GenerateSumDB(name string) (verifier string, err error) {
+	signer, verifier, err := note.GenerateKey(rand.Reader, name)
+	if err != nil {
+		return "", err
+	}
+	s.EnableSumDB(signer)
+	s.mu.Lock()
+	s.verifier = verifier
+	s.mu.Unlock()
+	return verifier, nil
+}
+
 // SumURL is the URL of the stub's database: "https://sum.go.localhost:<port>/".
-func (r *Running) SumURL() string { return "https://" + SumHost + ":" + r.port + "/" }
+func (r *Running) SumURL() string { return "https://" + net.JoinHostPort(r.s.sumHost, r.port) + "/" }
 
 // TamperedSumURL is the URL of a copy of the database whose notes do not verify.
 func (r *Running) TamperedSumURL() string {

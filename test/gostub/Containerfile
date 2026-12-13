@@ -1,0 +1,10 @@
+# The image of the counting Go module proxy test upstream (test/gostub/cmd/gostub): a static binary on the release image's base, with
+# the modules of its corpus generated in code. It is not the release image and is never pushed; `make go-stub-image` builds it. It serves
+# TLS only: a certificate (or -self-signed) must be given at start.
+ARG RUNTIME_BASE_IMAGE
+FROM ${RUNTIME_BASE_IMAGE}
+ARG TARGETARCH
+COPY gostub-linux-${TARGETARCH} /gostub
+USER 65532:65532
+EXPOSE 8443
+ENTRYPOINT ["/gostub"]
