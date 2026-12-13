@@ -220,21 +220,22 @@ func (e *venv) publish(token, repo, mod, ver string, archive []byte) testenv.Ans
 	return e.st.Do(e.r, http.MethodPut, base(repo)+"upload/modules/"+mod+"/"+ver, token, archive)
 }
 
-func (e *venv) mustPublish(repo, mod, ver string, archive []byte) {
-	e.t.Helper()
+// mustPublish publishes a module archive as alice and fails t on any answer but 201.
+func (e *venv) mustPublish(t *testing.T, repo, mod, ver string, archive []byte) {
+	t.Helper()
 	if a := e.publish(e.alice, repo, mod, ver, archive); a.Status != http.StatusCreated {
-		e.t.Fatalf("publish %s %s to %s: %d %s", mod, ver, repo, a.Status, a.Body)
+		t.Fatalf("publish %s %s to %s: %d %s", mod, ver, repo, a.Status, a.Body)
 	}
 }
 
 // publishProvider uploads acme/inventory 0.3.0 to a repository: the two fixture zips and the manifest, without the publisher's
 // SHA256SUMS.
-func (e *venv) publishProvider(repo string) {
-	e.t.Helper()
+func (e *venv) publishProvider(t *testing.T, repo string) {
+	t.Helper()
 	const rel = "terraform-provider-inventory_0.3.0_"
 	parts := map[string][]byte{rel + "manifest.json": []byte(`{"version":1,"metadata":{"protocol_versions":["6.0"]}}`)}
 	for _, p := range []string{"darwin_arm64", "linux_amd64"} {
-		parts[rel+p+".zip"] = fixture(e.t, filepath.Join("provider", rel+p+".zip"))
+		parts[rel+p+".zip"] = fixture(t, filepath.Join("provider", rel+p+".zip"))
 	}
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
@@ -244,28 +245,28 @@ func (e *venv) publishProvider(repo string) {
 		h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="f%d"; filename=%q`, i, name))
 		pw, err := w.CreatePart(h)
 		if err != nil {
-			e.t.Fatal(err)
+			t.Fatal(err)
 		}
 		if _, err := pw.Write(body); err != nil {
-			e.t.Fatal(err)
+			t.Fatal(err)
 		}
 		i++
 	}
 	if err := w.Close(); err != nil {
-		e.t.Fatal(err)
+		t.Fatal(err)
 	}
 	a := e.st.Do(e.r, http.MethodPut, base(repo)+"upload/providers/"+provider+"/0.3.0", e.alice, buf.Bytes(), "Content-Type", w.FormDataContentType())
 	if a.Status != http.StatusCreated {
-		e.t.Fatalf("publish %s 0.3.0 to %s: %d %s", provider, repo, a.Status, a.Body)
+		t.Fatalf("publish %s 0.3.0 to %s: %d %s", provider, repo, a.Status, a.Body)
 	}
 }
 
 // keyID is the key ID of a local repository's primary signing key: the last 16 digits of its fingerprint.
-func (e *venv) keyID(repo string) string {
-	e.t.Helper()
+func (e *venv) keyID(t *testing.T, repo string) string {
+	t.Helper()
 	fp := e.st.Text(`SELECT k.fingerprint FROM tf_signing_keys k JOIN repositories r ON r.id = k.repo_id WHERE r.key = $1 AND k.state = 'primary'`, repo)
 	if len(fp) != 40 {
-		e.t.Fatalf("the key of %s: %q", repo, fp)
+		t.Fatalf("the key of %s: %q", repo, fp)
 	}
 	return fp[24:]
 }

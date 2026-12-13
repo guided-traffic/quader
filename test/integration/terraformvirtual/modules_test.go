@@ -60,7 +60,7 @@ func (e *venv) shadowsRemote(t *testing.T) {
 		rModules); n != 0 {
 		t.Errorf("the probe stored %d entries of the module", n)
 	}
-	if status, vs := e.moduleVersions(rC, stubModule); status != http.StatusNotFound {
+	if status, vs := e.moduleVersions(t, rC, stubModule); status != http.StatusNotFound {
 		t.Errorf("tf-c after the refusal: %d %v, want 404", status, vs)
 	}
 
@@ -81,7 +81,7 @@ func (e *venv) localAndRemote(t *testing.T) {
 	if a := e.publish(e.mia, rC, stubModule, "1.0.0", tgz); a.Status != http.StatusCreated {
 		t.Fatalf("publish 1.0.0 to tf-c: %d %s", a.Status, a.Body)
 	}
-	if status, vs := e.moduleVersions(rMods, stubModule); status != http.StatusOK || !slices.Equal(vs, []string{"1.1.0", "1.0.0", "0.9.0"}) {
+	if status, vs := e.moduleVersions(t, rMods, stubModule); status != http.StatusOK || !slices.Equal(vs, []string{"1.1.0", "1.0.0", "0.9.0"}) {
 		t.Fatalf("tf-mods' versions: %d %v, want [1.1.0 1.0.0 0.9.0]", status, vs)
 	}
 	d := e.get(e.carol, rMods, "v1/modules/"+stubModule+"/1.0.0/download")
@@ -89,7 +89,7 @@ func (e *venv) localAndRemote(t *testing.T) {
 	if d.Status != http.StatusNoContent || !strings.Contains(loc, base(rMods)+"v1/modules/"+stubModule+"/1.0.0/archive.tar.gz?") {
 		t.Fatalf("the download answer of 1.0.0: %d %q, want tf-mods' archive", d.Status, loc)
 	}
-	if a := e.fetchGranted(loc); a.Status != http.StatusOK || sum(a.Body) != sum(tgz) {
+	if a := e.fetchGranted(t, loc); a.Status != http.StatusOK || sum(a.Body) != sum(tgz) {
 		t.Errorf("the archive of 1.0.0: %d, %d bytes, want tf-c's %d", a.Status, len(a.Body), len(tgz))
 	}
 	if n := e.upstreamAsked("/v1/modules/" + stubModule + "/1.0.0/download"); n != 0 {
@@ -112,7 +112,7 @@ func (e *venv) remoteArchive(t *testing.T) {
 			u.Query().Get("qdr_sig") == "" {
 			t.Fatalf("download answer %d of 1.1.0: %d %q, want tf-mods' archive with a grant", i+1, d.Status, loc)
 		}
-		a := e.fetchGranted(loc)
+		a := e.fetchGranted(t, loc)
 		if a.Status != http.StatusOK || !firstEntry(a.Body, "main.tf") {
 			t.Fatalf("the archive through grant %d: %d %.200s", i+1, a.Status, a.Body)
 		}
@@ -122,7 +122,7 @@ func (e *venv) remoteArchive(t *testing.T) {
 		t.Errorf("the codeload route was asked %d times for two downloads, want once", n)
 	}
 	direct := e.get(e.carol, rModules, "v1/modules/"+stubModule+"/1.1.0/download")
-	if a := e.fetchGranted(direct.Header.Get("X-Terraform-Get")); a.Status != http.StatusOK || !bytes.Equal(a.Body, bodies[0]) ||
+	if a := e.fetchGranted(t, direct.Header.Get("X-Terraform-Get")); a.Status != http.StatusOK || !bytes.Equal(a.Body, bodies[0]) ||
 		!bytes.Equal(bodies[0], bodies[1]) {
 		t.Errorf("tf-modules' own archive: %d, %d bytes; tf-mods served %d and %d bytes", a.Status, len(a.Body), len(bodies[0]), len(bodies[1]))
 	}

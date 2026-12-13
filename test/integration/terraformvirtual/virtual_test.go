@@ -17,8 +17,8 @@ import (
 )
 
 // moduleVersions reads a module's version list from a repository.
-func (e *venv) moduleVersions(repo, mod string) (int, []string) {
-	e.t.Helper()
+func (e *venv) moduleVersions(t *testing.T, repo, mod string) (int, []string) {
+	t.Helper()
 	a := e.get(e.carol, repo, "v1/modules/"+mod+"/versions")
 	var doc struct {
 		Modules []struct {
@@ -35,11 +35,11 @@ func (e *venv) moduleVersions(repo, mod string) (int, []string) {
 }
 
 // fetchGranted fetches an absolute URL of an answer, with its grant and without a credential.
-func (e *venv) fetchGranted(raw string) testenv.Answer {
-	e.t.Helper()
+func (e *venv) fetchGranted(t *testing.T, raw string) testenv.Answer {
+	t.Helper()
 	u, err := url.Parse(raw)
 	if err != nil || !u.IsAbs() || u.Query().Get("qdr_sig") == "" {
-		e.t.Fatalf("%q is no absolute URL with a grant", raw)
+		t.Fatalf("%q is no absolute URL with a grant", raw)
 	}
 	return e.st.Do(e.r, http.MethodGet, u.RequestURI(), "", nil)
 }
@@ -63,11 +63,11 @@ func TestR_TF_020_AVirtualRepository(t *testing.T) {
 // fetches through its grant, and 1.1.0 is tf-b's. Discovery names both protocols at the virtual repository's address.
 func (e *venv) merge(t *testing.T) {
 	tgz, zip := fixture(t, "module.tar.gz"), fixture(t, "module.zip")
-	e.mustPublish(rA, module, "1.0.0", tgz)
-	e.mustPublish(rB, module, "1.0.0", zip)
-	e.mustPublish(rB, module, "1.1.0", zip)
+	e.mustPublish(t, rA, module, "1.0.0", tgz)
+	e.mustPublish(t, rB, module, "1.0.0", zip)
+	e.mustPublish(t, rB, module, "1.1.0", zip)
 
-	if status, vs := e.moduleVersions(rVirtual, module); status != http.StatusOK || !slices.Equal(vs, []string{"1.1.0", "1.0.0"}) {
+	if status, vs := e.moduleVersions(t, rVirtual, module); status != http.StatusOK || !slices.Equal(vs, []string{"1.1.0", "1.0.0"}) {
 		t.Fatalf("the virtual repository's versions: %d %v, want [1.1.0 1.0.0]", status, vs)
 	}
 	for _, c := range []struct {
@@ -80,7 +80,7 @@ func (e *venv) merge(t *testing.T) {
 			t.Errorf("the download of %s: %d %q, want the virtual repository's %s", c.ver, d.Status, loc, c.archive)
 			continue
 		}
-		if a := e.fetchGranted(loc); a.Status != http.StatusOK || sum(a.Body) != sum(c.body) {
+		if a := e.fetchGranted(t, loc); a.Status != http.StatusOK || sum(a.Body) != sum(c.body) {
 			t.Errorf("the archive of %s through the grant: %d, %d bytes, want the member's %d", c.ver, a.Status, len(a.Body), len(c.body))
 		}
 	}
@@ -122,22 +122,22 @@ func (e *venv) providerDownload(t *testing.T) providerDownload {
 // The answer's three URLs name the virtual repository, and SHA256SUMS.sig fetched through them verifies with the key the answer names.
 // The virtual repository holds no key of its own: signing-key.asc is no route of it.
 func (e *venv) winningKey(t *testing.T) {
-	e.publishProvider(rB)
-	if d := e.providerDownload(t); d.SigningKeys.GPGPublicKeys[0].KeyID != e.keyID(rB) {
-		t.Errorf("with tf-b alone the answer names the key %s, want tf-b's %s", d.SigningKeys.GPGPublicKeys[0].KeyID, e.keyID(rB))
+	e.publishProvider(t, rB)
+	if d := e.providerDownload(t); d.SigningKeys.GPGPublicKeys[0].KeyID != e.keyID(t, rB) {
+		t.Errorf("with tf-b alone the answer names the key %s, want tf-b's %s", d.SigningKeys.GPGPublicKeys[0].KeyID, e.keyID(t, rB))
 	}
-	e.publishProvider(rA)
+	e.publishProvider(t, rA)
 	d := e.providerDownload(t)
 	key := d.SigningKeys.GPGPublicKeys[0]
-	if key.KeyID != e.keyID(rA) {
-		t.Fatalf("with both members the answer names the key %s, want tf-a's %s", key.KeyID, e.keyID(rA))
+	if key.KeyID != e.keyID(t, rA) {
+		t.Fatalf("with both members the answer names the key %s, want tf-a's %s", key.KeyID, e.keyID(t, rA))
 	}
 	got := map[string][]byte{}
 	for _, raw := range []string{d.DownloadURL, d.ShasumsURL, d.ShasumsSignatureURL} {
 		if !strings.Contains(raw, base(rVirtual)+"v1/providers/"+provider+"/0.3.0/") {
 			t.Errorf("the URL %q does not name the virtual repository", raw)
 		}
-		a := e.fetchGranted(raw)
+		a := e.fetchGranted(t, raw)
 		if a.Status != http.StatusOK {
 			t.Fatalf("%s through its grant: %d %s", raw, a.Status, a.Body)
 		}
@@ -244,7 +244,7 @@ func (e *venv) upload(t *testing.T) {
 	if a := e.publish(e.alice, rVirtual, "acme/storage/aws", "2.0.0", tgz); a.Status != http.StatusCreated {
 		t.Fatalf("the publish through the virtual repository: %d %s", a.Status, a.Body)
 	}
-	if status, vs := e.moduleVersions(rA, "acme/storage/aws"); status != http.StatusOK || !slices.Equal(vs, []string{"2.0.0"}) {
+	if status, vs := e.moduleVersions(t, rA, "acme/storage/aws"); status != http.StatusOK || !slices.Equal(vs, []string{"2.0.0"}) {
 		t.Errorf("the deploy target after the publish: %d %v", status, vs)
 	}
 	if a := e.publish(e.carol, rVirtual, "acme/storage/aws", "2.1.0", tgz); a.Status != http.StatusForbidden {
@@ -256,14 +256,14 @@ func (e *venv) upload(t *testing.T) {
 		map[string]any{"claims": []any{map[string]any{"pattern": "corp/**", "scope": "members"}}}, "If-Match", "*"); a.Status != http.StatusOK {
 		t.Fatalf("the claim of tf-a: %d %s", a.Status, a.Body)
 	}
-	e.mustPublish(rB, "corp/db/aws", "1.0.0", tgz)
-	if status, _ := e.moduleVersions(rB, "corp/db/aws"); status != http.StatusOK {
+	e.mustPublish(t, rB, "corp/db/aws", "1.0.0", tgz)
+	if status, _ := e.moduleVersions(t, rB, "corp/db/aws"); status != http.StatusOK {
 		t.Errorf("tf-b's corp/db/aws addressed directly: %d", status)
 	}
 	// The claim reaches the replica of the role all through the change feed, within a moment.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		status, vs := e.moduleVersions(rVirtual, "corp/db/aws")
+		status, vs := e.moduleVersions(t, rVirtual, "corp/db/aws")
 		if status == http.StatusNotFound {
 			break
 		}
