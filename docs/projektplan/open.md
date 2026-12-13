@@ -259,14 +259,18 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work
 
-- FU-6 **in work** since 2026-12-13: **What FU-2 left** (FU-2 landed on 2026-12-13: text areas grow with their text, `quaderGrow`;
-  code blocks, signing keys and READMEs wrap; a pipeline's notice names its choice; the scanning databases name their tool): a Debian
-  remote's keyring of 1,170 lines shown as its keys; a render check of a page much taller than its visible content; the confirmation
-  before access is taken away names the choice, not the whole principal.
-- FU-6 **in work** since 2026-12-13: **A two-platform provider version shows one platform's properties as the version's**
-  (`terraform.os`, `arch` and `h1` of darwin/arm64 under "Set by Quader"): TF-4's `zipProperties` and the lead-file rule (Q-UI-1840)
-  put them there; per-platform keys belong on the zip files only, so the version shows kind, namespace and type (the builder of TF-5,
-  2026-12-11).
+- **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
+  the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
+  provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** the refusal of a
+  file property outside the format's prefix is held by `Validate` and a unit test, not by a kit check with a defect of `testformat`
+  (formats.md step 5); removing every upstream key of a Debian remote is a step of the API only (`deb.upstreamKeys: null`), no longer of
+  the screen; the renders of the members screen do not open the remove dialog, so its confirmation is seen only in the states'
+  pictures; H-3488 (the fixture of `tall-page` fails only with the clip removed too, the effect of `contain: paint` alone was not
+  reproduced outside the page) (the builder of FU-6, 2026-12-13).
+- **The audit log names an Ollama key by its fingerprint** (R-UI-283): registering a key on the Ollama keys page writes `token.created`
+  with the token's name `SHA256:…`, and the audit row shows it as its subject; the German renders of `admin-audit` failed on it after
+  the English walk had registered a key on a fresh instance (the lander's gates of 2026-12-13). Name such a token by what a person
+  recognises (the key's comment, its date) and keep the fingerprint in the row's details.
 - **A client case with an altered stored object** (Q-TF-38): built when the client-digest declaration of the zip route is built; until
   then an altered `SHA256SUMS.sig` is cut off by Quader's own download check before a client sees it.
 - **A remote's provider version keeps its upstream's signature only as a fingerprint**
@@ -332,13 +336,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49134807085** (3a2363b30, 2026-12-13) released nothing: the runners lost their name resolution from about 16:48
+  (`EAI_AGAIN` for the artifact and results hosts, `go install` against `GOPROXY` stopped after 300 s in `Code Linting`, `chart`'s tests
+  waited 5 minutes on IO), so the unit tests passed and their uploads failed, and Semantic Release did not run. Its commits (UT-9, FU-3)
+  go out with the release of the next push.
+- **The English renders of the lander's gates count 126 regions that scroll sideways** (2026-12-13, after FU-2: the creation form's
+  request 137 px at 1,024 px of `new-npm-virtual` and the other creation forms, the Debian mirror's blocks 47–593 px, the reference's
+  tables, the tight tab strips), the number FU-2 reported as brought to 0: whether FU-2's rule reaches these blocks is to be checked;
+  the count fails no gate.
 - **Test and Release 49130110255** (c8595d4de, 2026-12-13) released v0.285.0; `integration (shard a)` and `(shard d)` were stopped
   by their 45-minute limit. Every test of both shards turned 10 to 30 times slower from 16:26 on, on two runners at once (`tfprovider`
   61 s of weight, 18.6 min and not ended; `registry` 18 → 427 s; `vulnaudit` 20 → 308 s; read from the shards' `test-integration-*.json`),
   while the kind legs' Quader image built and three layout parts rendered on the small runners beside them, with the runner capacity at
   two thirds until about 2026-12-19. No test hangs: `TestR_TFP_007` passes in 8 s and `TestR_ANS_041` in 2.4 s on the same commit
   locally. The integration log's lines come through `TESTLOG`'s buffered `sed`, so their times are late by minutes; the JSON's times
-  are the ones to read. To watch whether UT-10's parallel seed of the layout legs (eight uploads at once) adds to the neighbours' load.
+  are the ones to read. In the same window `e2e (access-long)` timed out 14 of its 33 journeys waiting for the user menu after the
+  identity provider's sign-in, `e2e (npm)` took 11.6 s for `npm11 org ls` against an 8 s bound, and four layout parts were stopped by
+  their limit; both legs were green on the two runs before. To watch whether UT-10's parallel seed of the layout legs (eight uploads
+  at once) adds to the neighbours' load.
 - **The integration stack `quader-it3` is unhealthy** (its `valkey-replica`; seen by the builder of UT-9, 2026-12-13): `locked.sh`
   skips it, so the runs take the other stacks; whoever started it takes it down and up.
 - **`TestThePodsOfTheIntegrationTierHoldTheBlocksOfItsTextProfiles` of `internal/tools/covermerge` failed once under load** (the
