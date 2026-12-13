@@ -6,15 +6,16 @@ Fetch modules with the go command, publish a tagged version with git and curl or
 |---|---|---|
 | Local | the module zips you upload | `GOPROXY` takes the repository URL; publish to `<repository URL><module>/@v/<version>.zip` |
 | Remote | the modules of a module proxy such as `https://proxy.golang.org/`, fetched when a client first asks | `GOPROXY` takes the repository URL |
+| Virtual | its members' modules behind one URL; a version comes from the first member that holds it, and a module a local member holds is never asked of a remote member | `GOPROXY` takes the repository URL; a publish goes to its deployment target |
 
 A module path is a package, its semantic version a version; a version is its zip, with its `go.mod` beside it.
 
 ## Configure the client
 
 **Set up client** has one tab, **Go (go command)**. The token never stands on a command line or in `GOPROXY`: the go command reads it
-from `~/.netrc` for the repository's host, and curl from its configuration on standard input. On a local repository, `GONOSUMDB` names
-the prefixes of the modules it holds (up to five, read from its modules), so the go command checks them against `go.sum` alone and never
-names them to sum.golang.org. The guide below the snippets says what is left out and why.
+from `~/.netrc` for the repository's host, and curl from its configuration on standard input. On a local or virtual repository,
+`GONOSUMDB` names the prefixes of the modules it or its local members hold (up to five), so the go command checks them against `go.sum`
+alone and never names them to sum.golang.org. The guide below the snippets says what is left out and why.
 
 ![Set up client of a local Go repository: the token in ~/.netrc, GOPROXY, GONOSUMDB with the repository's module prefix, go get and the publish by git archive and curl](../shots/setup-go.light.png)
 
@@ -27,7 +28,8 @@ git archive --format=zip --prefix=git.example.com/acme/lib@v1.4.0/ -o lib.zip v1
 ```
 
 A remote offers **Go module mirror** with one click; its **Checksum database** stands at `sum.golang.org` under **Advanced settings**,
-beside **Private module paths**. Its **Test connection** says when the address is a web site and not a module proxy.
+beside **Private module paths**. Its **Test connection** says when the address is a web site and not a module proxy. A virtual asks its
+**Members** and its **Deployment target**, the local repository that takes its publishes.
 
 ## Upload from the page
 

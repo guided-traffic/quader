@@ -418,6 +418,39 @@ describe('The creation form of a repository', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-GO-019 a Go virtual asks its members and deploy target alone, and the remote\'s checksum database leaves with the class', async () => {
+    const r = await openForm('go', {
+      formats: [GENERIC_FORMAT, GO_FORMAT],
+      setup: (fake) =>
+        fake.repositories.push(
+          { key: 'go-modules', project: 'web', class: 'local', format: 'go' },
+          { key: 'go-proxy', project: 'web', class: 'remote', format: 'go' },
+        ),
+    });
+    stayOnPage();
+    // The remote first: the preset's database stands in its field, then the class changes.
+    await chooseClass(r, 'remote');
+    await openAdvanced(r);
+    expect($(r, '#f-go-checksumDatabase').value).toBe('sum.golang.org');
+    await chooseClass(r, 'virtual');
+    expect(r.root.querySelector('#f-go-checksumDatabase')).toBeNull();
+    expect(r.root.querySelector('#f-go-privatePaths')).toBeNull();
+    const option = (key: string) =>
+      [...r.root.querySelectorAll<HTMLElement>('[data-testid="vm-available"] [role="option"]')].find((o) => text(o).startsWith(key))!;
+    for (const key of ['go-modules', 'go-proxy']) {
+      option(key).click();
+      await settle(r.fixture);
+      button(r.root, 'Add').click();
+      await settle(r.fixture);
+    }
+    expect($<HTMLSelectElement>(r, '#f-deployTarget').value).toBe('go-modules');
+    await create(r);
+    const body = created(r.fake, 'go-virtual');
+    expect(body.virtual).toEqual({ members: ['go-modules', 'go-proxy'], deployTarget: 'go-modules' });
+    expect(body.go).toBeUndefined();
+    expect(body.remote).toBeUndefined();
+  });
+
   it('R-HELM-021 the line that points to OCI stands on Helm\'s form alone', async () => {
     const r = await openForm('pypi', { formats: [GENERIC_FORMAT, PYPI_FORMAT] });
     expect(r.root.querySelector('.oci-pointer')).toBeNull();

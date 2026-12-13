@@ -289,6 +289,9 @@ export const repositories: readonly RepoSeed[] = [
   // checksum database, and the team's modules kept from it as private paths.
   { project: otherProject, key: goRepos.local, format: 'go', class: 'local', description: 'Go modules of the platform team.', visibility: { artifacts: 'public', wiki: 'public' } },
   { project: mainProject, key: goRepos.cache, format: 'go', class: 'remote', description: 'The modules of go-modules, cached.', url: `${edge}/api/go/${otherProject}/${goRepos.local}/`, downloadOnProbe: false, settings: goRemoteSettings },
+  // The team's one GOPROXY (formats/go.md R-GO-015): its modules first, Go's module mirror behind them, which fetches nothing in the profile.
+  { project: otherProject, key: goRepos.mirror, format: 'go', class: 'remote', description: "Go's module mirror, cached." },
+  { project: otherProject, key: goRepos.virtual, format: 'go', class: 'virtual', members: [goRepos.local, goRepos.mirror], description: 'Go modules of the platform team and the public ones in one place.' },
   // The team's one address for both (formats/terraform.md R-TF-020): the modules first, the registry's providers through the mirror.
   { project: otherProject, key: 'terraform', format: 'terraform', class: 'virtual', members: ['modules', 'terraform-registry'], description: 'Modules and providers of the platform team in one place.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },

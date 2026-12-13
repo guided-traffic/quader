@@ -16,8 +16,12 @@ import { expectStatus, patient } from './seed';
  *   legacy-auth v0.4.0  a module whose go.mod deprecates it (R-GO-009)
  */
 
-/** The repositories: the local one the seed uploads to, in the other project, and a remote of it in the main project. */
-export const goRepos = { local: 'go-modules', cache: 'go-cache' } as const;
+/**
+ * The repositories: the local one the seed uploads to, in the other project, and a remote of it in the main project; beside the local one
+ * a remote of Go's module mirror, which fetches nothing in the profile, and the virtual over both, the local one its deploy target
+ * (R-GO-015, R-GO-016).
+ */
+export const goRepos = { local: 'go-modules', cache: 'go-cache', mirror: 'go-proxy', virtual: 'go' } as const;
 
 /** The module paths' common prefix: the organisation's host and group, as GONOSUMDB names it. */
 export const goPrefix = 'git.example-company.com/platform';

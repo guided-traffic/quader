@@ -691,7 +691,7 @@ Priority: **P1** · Covers: PKG-GO-004
 Status: **Built** (GO-9): [setup.go](../../../internal/formats/go/setup.go), the guide ([guide.go](../../../internal/formats/go/guide.go),
 [guide/](../../../internal/formats/go/guide/)), the prefixes of `GONOSUMDB` ([setup_prefixes.go](../../../internal/api/v1/setup_prefixes.go));
 unit `TestR_GO_018_*` of `formats/go` and `api/v1`, kit `TestR_GO_001_Conformance` (check 8); web unit `clients.spec.ts`; renders
-`setup-go-local`, `setup-go-remote`. The virtual class's snippets follow its adapter (GO-8): the templates name it already.
+`setup-go-local`, `setup-go-remote`, `setup-go-virtual` (GO-11).
 
 The client setup (R-API-030) gives each client its snippets; the token is read from the environment, never typed into a command, a URL
 or `GOPROXY` (Q-GO-17):
@@ -729,13 +729,12 @@ Acceptance criteria:
 ### R-GO-019 · The screens of a Go repository
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Partly built** (GO-9): New Go repository's local and remote, the preset's checksum database the value in its field
-([repository-create.ts](../../../web/src/app/features/repositories/repository-create.ts) with `presetSettingsOf` and
+Status: **Built** (GO-9, GO-11): New Go repository's three classes, the preset's checksum database the value in its field and gone with
+the class virtual ([repository-create.ts](../../../web/src/app/features/repositories/repository-create.ts) with `presetSettingsOf` and
 `withPresetDefaults`, web unit `repository-create.spec.ts`); the version page's block **Module**, the requirements and the retraction's
 link ([go-facts.ts](../../../web/src/app/views/packages/go-facts.ts), web unit `go-facts.spec.ts`); a module's other major versions
-([package-detail-view.ts](../../../web/src/app/views/packages/package-detail-view.ts), web unit `package-detail.spec.ts`); renders `go-*`
-and `setup-go-*`. The virtual class's creation flow and screens wait for its adapter (GO-8); the version's **Download** is the platform's
-**Files** tab.
+([package-detail-view.ts](../../../web/src/app/views/packages/package-detail-view.ts), web unit `package-detail.spec.ts`); renders `go-*`,
+`new-go-*` and `setup-go-*`. The version's **Download** is the platform's **Files** tab.
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 

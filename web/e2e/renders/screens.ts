@@ -2679,10 +2679,11 @@ const terraformCreate: Screen[] = [
   { id: 'new-helm-remote', path: `/ui/projects/${mainProject}/repositories/new/helm`, kinds: ['power'], walk: helmRemoteForm, de: true },
   { id: 'new-helm-virtual', path: `/ui/projects/${mainProject}/repositories/new/helm`, kinds: ['power'], walk: createForm('Virtual') },
   // A Go repository (formats/go.md R-GO-019): a local one asks nothing else; a remote offers Go's module mirror, its checksum database
-  // the value in the field of Advanced settings, and the connection test's hint for a web site's address. The virtual class waits for
-  // its adapter.
+  // the value in the field of Advanced settings, and the connection test's hint for a web site's address; a virtual its members and its
+  // deploy target, in the project of the seeded Go repositories, so the members offered are its local repository and the mirror's remote.
   { id: 'new-go-local', path: `/ui/projects/${mainProject}/repositories/new/go`, kinds: ['power'], walk: createForm('Local'), de: true },
   { id: 'new-go-remote', path: `/ui/projects/${mainProject}/repositories/new/go`, kinds: ['power'], walk: goRemoteForm, de: true },
+  { id: 'new-go-virtual', path: `/ui/projects/${otherProject}/repositories/new/go`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
 ];
 
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
@@ -5537,9 +5538,11 @@ export const screens: readonly Screen[] = [
   { id: 'setup-helm-push', path: `${O}/repositories/${helmRepos.local}/setup?client=helm-push`, kinds: ['power'], de: true },
   { id: 'setup-helm-remote', path: `${P}/repositories/${helmRepos.cache}/setup`, kinds: ['power'] },
   // Go (formats/go.md R-GO-018): the token in ~/.netrc, GOPROXY, GONOSUMDB with the prefixes of the repository's modules, the get, and the
-  // publish by git archive and curl; a remote's snippets without GONOSUMDB and without a publish.
+  // publish by git archive and curl; a remote's snippets without GONOSUMDB and without a publish; the virtual's GONOSUMDB with the
+  // prefix of its local member's modules, its publish to the deploy target, and its guide's section on the claim and the relay.
   { id: 'setup-go-local', path: `${O}/repositories/${goRepos.local}/setup`, kinds: ['plain', 'power'], de: true },
   { id: 'setup-go-remote', path: `${P}/repositories/${goRepos.cache}/setup`, kinds: ['power'] },
+  { id: 'setup-go-virtual', path: `${O}/repositories/${goRepos.virtual}/setup`, kinds: ['power'], walk: explained, de: true },
   { id: 'setup-ollama-local', path: `${O}/repositories/${ollamaRepos.local}/setup`, kinds: ['power'], walk: ollamaSetup, de: true },
   { id: 'setup-ollama-remote', path: `${O}/repositories/${ollamaRepos.remote}/setup`, kinds: ['plain'], de: true },
   // The virtual repository over both: the local snippets by its bound host and the network mirror for the registry's providers (R-TF-020).

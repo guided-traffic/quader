@@ -685,13 +685,13 @@ export const GO_SETTINGS_SCHEMA = {
   },
 };
 
-/** Go as the catalog lists it before the virtual class: the go command, the module mirror and its checksum database (R-GO-001, R-GO-018). */
+/** Go as the catalog lists it: the three classes, the go command, the module mirror and its checksum database (R-GO-001, R-GO-018). */
 export const GO_FORMAT: FormatDescriptor = {
   ...PACKAGE_FORMAT,
   name: 'go',
   displayName: 'Go',
   namespaces: null,
-  classes: ['local', 'remote'],
+  classes: ['local', 'remote', 'virtual'],
   clients: [{ id: 'go', displayName: 'Go (go command)' }],
   protocolBasePath: '/api/go/{project}/{key}/',
   upstreamPresets: [...GO_PRESETS],
