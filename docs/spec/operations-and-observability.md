@@ -2136,7 +2136,8 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
      `eyJsaW5rIjoi` (the base64url of `{"link":"`, R-BAS-073);
    - Quader token formats (`qdr_pat_`, `qdr_sat_`, `qdr_cit_` followed by the token body,
      INV-8) become `qdr_<type>_[REDACTED]`; a token's public hint (the prefix and four characters, R-AUTH-022) stays, so
-     `token.rejected` names the token it refused;
+     `token.rejected` names the token it refused; the same token in the Hugging Face Hub's spelling (`hf_qdrpat…`,
+     [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-022) becomes `hf_qdr<type>[REDACTED]` by the same rule;
    - `Bearer <value>` becomes `Bearer [REDACTED]`;
    - user information in URLs becomes `user:[REDACTED]@`;
    - query parameters on the redaction list are redacted;
@@ -2177,7 +2178,7 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
 
 **Acceptance criteria:** a test suite logs in, publishes with `npm publish` and with
 `dotnet nuget push --api-key "$TOKEN"`, creates a templated webhook with a secret, and creates a
-support bundle. Afterwards, `grep -E 'qdr_(pat|sat|cit)_[0-9A-Za-z]{10,}'` over the collected log
+support bundle. Afterwards, `grep -E 'qdr_(pat|sat|cit)_[0-9A-Za-z]{10,}|hf_qdr(pat|sat|cit)[0-9A-Za-z]{10,}'` over the collected log
 output, the audit export, the exported spans, the support bundle and the delivery log finds
 nothing.
 
@@ -3824,7 +3825,8 @@ support:
 - With three `web` and two `worker` replicas, a bundle reaches `ready` and its tar contains
   `MANIFEST.json`, `cluster.tar.gz` and five `replica/<name>.tar.gz` parts, also with Valkey
   stopped.
-- `tar -xOf bundle.tar | grep -aE 'qdr_(pat|sat|cit)_[0-9A-Za-z]{10,}'` finds nothing.
+- `tar -xOf bundle.tar | grep -aE 'qdr_(pat|sat|cit)_[0-9A-Za-z]{10,}|hf_qdr(pat|sat|cit)[0-9A-Za-z]{10,}'` finds nothing: a token in
+  the Hugging Face Hub's spelling (R-AUTH-022) is a token too.
 - Eight days later the bundle is gone, and after the grace period its blobs are gone too.
 
 ## Configuration
