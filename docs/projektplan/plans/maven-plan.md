@@ -1,6 +1,6 @@
 # Maven F7 · Maven repositories in the local, remote and virtual class, with Gradle's basics
 
-> **State (2026-12-13):** MVN-P1, MVN-1 to MVN-9 and MVN-11 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote, the presets and the mirror, the virtual, the view and its extractors, the exposure, the sweep, the e2e set); MVN-10 in work. Specified in this change:
+> **State (2026-12-13):** MVN-P1 and MVN-1 to MVN-11 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote, the presets and the mirror, the virtual, the view and its extractors, the exposure, the sweep, the screens and the setup, the e2e set): F7 is built; promotion and the copy wait for M8. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
 > Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a sweep of a snapshot's superseded builds exists and is off by
@@ -59,7 +59,6 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| MVN-10 | The screens and the setup: the snippets of `maven` and `gradle` for three classes, the guide, the clients in the web's lists, the creation flow with the presets and the advanced settings, the version page (the POM's facts, files, dependencies, **Earlier builds**), the renders; the two web specs' unregistered name | R-MVN-020, R-MVN-021 | `internal/formats/maven/{setup,guide}.go`, `internal/formats/maven/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/`, `web/src/app/views/packages/`, `web/e2e/renders/selection.ts` | kit check 8; web unit specs; the renders of hard rule 11 | 2 | MVN-5, MVN-7, MVN-9 |
 
 F7: 21 builder-days [I]. At most four builders, and no two at once in the same file:
 
@@ -139,6 +138,11 @@ change until someone fills them; the clients' retry on `503 malware_check_pendin
 turns the malware gate on for Maven); the order in which the clients deploy a version's files is inferred, not asserted; the dev edge
 answers a handshake without SNI with its own certificate (Q-MVN-43), which every set shares: the first CI run of the npm leg shows it;
 `format-maven`'s 10 nightly minutes are derived, to be replaced by the first nightly's measured time.
+
+What MVN-10 left: Maven 4's reading of the bare `${QUADER_TOKEN}` is unverified (H-3474; the manual names `${env.QUADER_TOKEN}` for a
+`401`); a file's details carry SHA-256 alone, Maven Central's users check by SHA-1 (H-3475: `sha1` in the API's file list, a small
+platform package); no screen uploads a Maven file (deploys go through `mvn deploy` and `gradle publish`); the class guide without a
+repository shows an XML format's address as the escaped `&lt;project&gt;` (Maven's and NuGet's), correct and marked but hard to read.
 
 | Tier | F7 [I] | Mean of §17 [V] | What every push gains [I] |
 |---|---|---|---|

@@ -16,4 +16,4 @@ record of what was built is in the git history of the former `promt.md` and in t
 | [helm-plan.md](helm-plan.md) | FULL.md F3, Helm chart repositories in the three classes: built whole on 2026-12-12; no package open |
 | [oci-plan.md](oci-plan.md) | FULL.md F4's rest and F5 (build caches, WebAssembly, exposure, a tag's earlier images, Helm charts as OCI artifacts): built; promotion (OC-P2, OC-8) waits for M8's copy and move (the owner, 2026-12-12) |
 | [go-plan.md](go-plan.md) | FULL.md F6, Go modules in the three classes: built whole on 2026-12-13 (GO-1 to GO-11); the owner's question answered (a publish from CI, Q-GO-9) |
-| [maven-plan.md](maven-plan.md) | FULL.md F7, Maven with Gradle's basics in the three classes: MVN-P1, MVN-1 to MVN-9 and MVN-11 (the e2e set) built, MVN-10 (the screens and the setup) in work; the owner's question answered (the sweep off by default, 7 days, Q-MVN-27) |
+| [maven-plan.md](maven-plan.md) | FULL.md F7, Maven with Gradle's basics in the three classes: built whole on 2026-12-13 (MVN-P1, MVN-1 to MVN-11), promotion waits for M8; the owner's question answered (the sweep off by default, 7 days, Q-MVN-27) |

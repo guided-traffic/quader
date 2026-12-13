@@ -196,8 +196,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      dev edge's certificate for a handshake without SNI (Q-MVN-43). FU-1 landed the
      same day: a Maven group's document costs two statements whatever the group's size (`GroupPluginFacts`, H-3442 closed), a remote's
      file missing upstream answers the not-found of a hidden one, the engine's other `404` texts too (`errs.UpstreamMissing`, the
-     cause in the log), and a guide table's error code stays one word (R-UI-125). MVN-10 (the screens and the setup) **in work** since
-     2026-12-13.
+     cause in the log), and a guide table's error code stays one word (R-UI-125). MVN-10 landed the same
+     day: the setup of Maven (`settings.xml` with one credential `quader`, a mirror for a remote and a virtual, a profile with snapshots on)
+     and Gradle (Groovy, the token in `gradle.properties`), the guide, the creation flow with the presets and the advanced settings, the
+     version page with the POM's facts, files by their coordinates, dependencies by scope and **Earlier builds** (Q-MVN-45, Q-MVN-46).
+     F7 is built; what is left is in [maven-plan.md](plans/maven-plan.md)'s "What … left".
      `mavenvirtual` was red once MVN-7's fill hook read the main JAR: a version counted as stored by any hooked file; now a format
      names its lead files (`LeadFillInspector`, ADR-474, Q-MVN-38). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a
      product of the end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).

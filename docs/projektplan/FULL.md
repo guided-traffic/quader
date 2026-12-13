@@ -192,17 +192,21 @@ this block (owner, 2026-11-28). The other orders follow the
 
 ### F6 · Go modules
 - 🟢 Spec page `formats/go.md` (specified on 2026-12-13, [go-plan.md](plans/go-plan.md))
-- ⚪ Module proxy protocol; local upload path; remote (proxy.golang.org); virtual
-- ⚪ Integration tests
-- ⚪ E2E tests: `go mod download` and `go get` through local, remote and virtual repositories
-- ⚪ An explicit path list for the leg in `.github/scripts/e2e-legs.sh`: the ID `go` as a name pattern matches 4,616 of 5,363 files
-  under `internal/` and `cmd/`, which `TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles` fails
+- 🟢 Module proxy protocol (`@v/list`, `@latest`, `.info`, `.mod`, `.zip`); the local upload path (a module zip's `PUT`, `/files/`) and its
+  delete; the remote of proxy.golang.org with the checksum database relayed (R-GO-014); the virtual; the screens and the setup (GO-1 to
+  GO-11)
+- 🟢 Integration tests (the areas `golocal`, `goremote`, `govirtual`)
+- 🟢 E2E tests: the set `go`, the go command through a local, a remote of the Go module proxy test upstream and a virtual over both (GO-10)
+- 🟢 An explicit path list for the leg in `.github/scripts/e2e-legs.sh` (GO-10)
 
 ### F7 · Maven (with Gradle basics)
 - 🟢 Spec page `formats/maven.md` (specified on 2026-12-13, [maven-plan.md](plans/maven-plan.md))
-- ⚪ Releases and timestamped snapshots, `maven-metadata.xml` computed from the stored versions, checksum files; the Maven 2 layout only
-- ⚪ Integration tests
-- ⚪ E2E tests: `mvn deploy` and dependency resolution with Maven and Gradle through local, remote and virtual repositories
+- 🟢 Releases and timestamped snapshots, `maven-metadata.xml` computed from the stored versions, checksum files; the Maven 2 layout only;
+  the remote with Maven Central's presets and a mirror, the virtual, the exposure, the sweep of superseded snapshot builds, the screens
+  and the setup of Maven and Gradle (MVN-P1, MVN-1 to MVN-10); promotion and the copy wait for M8 (R-MVN-025, R-MVN-011)
+- 🟢 Integration tests (the areas `mavenlocal`, `mavenremote`, `mavenvirtual`)
+- 🟢 E2E tests: the set `maven`, `mvn deploy` and resolution with Maven and Gradle through a local, a remote of the Maven repository test
+  upstream and a virtual over both (MVN-11)
 
 ## C · Platform features (P1)
 
