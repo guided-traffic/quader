@@ -6888,6 +6888,31 @@ checked against the live file or kept for the uploader's commit). It answers whe
 **Consequences.** `internal/formats/testdata/contract.txt` records the method; `formattest`'s in-memory host implements it. One
 implementation of the rule serves `/files/` and every format's route; Maven answers `202` for a pending declaration, `201` after the
 file, `409 checksum_mismatch` for other digests. No migration of its own.
+### ADR-471 · The catalog says which formats enforce the checksum policy `require` themselves
+
+**Status:** Decided by the development agent on 2026-12-13, building package GO-5
+([Q-GO-32](spec/formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database)). An addition to the
+frozen contract: `ContractVersion` stays 24.
+
+**Context.** Under `integrity.checksumPolicy: require` the remote engine refuses, before it fetches, every artifact whose upstream
+announces no SHA-256 or stronger (R-REPO-041). A Go upstream announces none: a module's `h1:` hashes come from the checksum database, and
+an `h1:` is no digest of the bytes. A Go remote with `require` refused every module, though Q-GO-12 gives `require` a meaning of its own:
+refuse a module the database lacks.
+
+**Decision.** `catalog.Facts` gains the field `ChecksumFormatChecked`, true for Go: the format's own fill check binds every artifact to
+digests the format records from a source other than the upstream's answers. The engine carries it as `proxy.Request.FormatChecked` and
+does not refuse such an artifact for want of an announced digest; the format refuses what its source does not announce. The zero value
+is the earlier behaviour, no other format sets it, and the surface file is regenerated with `-update-contract`.
+
+**Consequences.** `require` means, per format, what its source of digests can prove. A format that sets the field must refuse in its
+`FillInspector` what it cannot bind, or `require` would pass everything.
+
+**Alternatives considered.** `ChecksumRequireUnsupported`, as Hugging Face (Q-HF-34): no platform change, but a Go remote could not
+refuse modules the public log does not hold, the strict mode the policy exists for.
+
+**Spec:** [spec/formats/go.md](spec/formats/go.md) R-GO-012, Q-GO-32; [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-041.
+
 ### ADR-035 · Virtual resolution in three tiers, decided per member
 
 **Status:** Decided by the development agent — it stands until the owner objects
@@ -14031,7 +14056,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-9](spec/formats/go.md#q-go-9--a-remote-speaks-only-the-module-proxy-protocol) | A remote speaks only the module proxy protocol | Decided by the owner on 2026-12-13 | (a) Upstreams of the module proxy protocol only; the version control kinds deferred to the owner's question | — |
 | [Q-GO-10](spec/formats/go.md#q-go-10--a-list-is-fresh-for-600-s-and-an-absence-is-remembered-600-s) | A list is fresh for 600 s and an absence is remembered 600 s | Decided by the development agent on 2026-12-13 | (a) `600` and `600` | — |
 | [Q-GO-11](spec/formats/go.md#q-go-11--one-preset-proxygolangorg-with-sumgolangorg-as-its-second-host) | One preset, proxy.golang.org, with sum.golang.org as its second host | Decided by the development agent on 2026-12-13 | (a) `golang`, "Go module mirror", `https://proxy.golang.org/`, `extraHosts: sum.golang.org` without credential, `checksumDatabase: sum.golang.org` | — |
-| [Q-GO-12](spec/formats/go.md#q-go-12--quader-checks-a-remotes-zip-and-mod-against-the-checksum-database) | Quader checks a remote's `.zip` and `.mod` against the checksum database | Decided by the development agent on 2026-12-13 | (a) The lookup in `BeforeArtifact`, the comparison in a `FillInspector`, with x/mod's `sumdb.Client` over the remote's client; the tree head in a row, tiles per replica | — |
+| [Q-GO-12](spec/formats/go.md#q-go-12--quader-checks-a-remotes-zip-and-mod-against-the-checksum-database) | Quader checks a remote's `.zip` and `.mod` against the checksum database | Decided by the development agent on 2026-12-13 | (a) The lookup in `BeforeArtifact`, the comparison in a `FillInspector`, with x/mod's `sumdb.Client` over the remote's client; the tree head in a row, tiles per replica | [ADR-471](#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves) |
 | [Q-GO-13](spec/formats/go.md#q-go-13--the-presets-remote-looks-up-sumgolangorg-a-remote-of-another-upstream-looks-up-nothing-until-told) | The preset's remote looks up sum.golang.org; a remote of another upstream looks up nothing until told | Decided by the development agent on 2026-12-13 | (a) `checksumDatabase` comes with the preset; another URL starts with none; `privatePaths` excludes paths | — |
 | [Q-GO-14](spec/formats/go.md#q-go-14--quader-relays-the-checksum-database-to-its-clients) | Quader relays the checksum database to its clients | Decided by the development agent on 2026-12-13 | (a) `supported` `200` where a remote relays the database and the caller may fill it; the other paths as `Volatile` queries through that remote, kept per replica; a private path's lookup refused | — |
 | [Q-GO-15](spec/formats/go.md#q-go-15--a-remote-answers-clients-directly-as-every-formats-remote) | A remote answers clients directly, as every format's remote | Decided by the development agent on 2026-12-13 | (a) Every class answers the protocol; the setup and the guide recommend the virtual repository | — |
@@ -14049,7 +14074,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-28](spec/formats/go.md#q-go-28--a-held-back-versions-files-answer-the-platforms-403-not-404) | A held-back version's files answer the platform's `403`, not `404` | Decided by the development agent on 2026-12-13 while building GO-4 | (a) The platform's `403 not_allowed_in_repository` | — |
 | [Q-GO-29](spec/formats/go.md#q-go-29--a-retraction-is-the-versions-yank-with-its-rationale-a-modules-deprecation-the-packages) | A retraction is the version's yank with its rationale, a module's deprecation the package's | Decided by the development agent on 2026-12-13 while building GO-7 | (a) A retracted version is `yanked` with the rationale; the `Deprecated:` text is the module's deprecation of `scope: package` | — |
 | [Q-GO-31](spec/formats/go.md#q-go-31--supported-is-answered-by-a-query-of-the-databases-head-that-no-cache-answers) | `supported` is answered by a query of the database's head that no cache answers | Decided by the development agent on 2026-12-13 while building GO-5 | (a) A `Query` of `sumdb/<name>/latest` with no cache period: the engine's populate check answers `ErrOffline` to a caller who may not fill, without a request, and sends the request for one who may | — |
-| [Q-GO-32](spec/formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database) | `require` is the Go format's own; the engine leaves it to the checksum database | Decided by the development agent on 2026-12-13 while building GO-5 | (a) A catalog fact `ChecksumFormatChecked`: the engine leaves `require` to a format whose fill check binds every artifact to digests it records; Go refuses a module the database lacks, and every module but a private one where no database is set | — |
+| [Q-GO-32](spec/formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database) | `require` is the Go format's own; the engine leaves it to the checksum database | Decided by the development agent on 2026-12-13 while building GO-5 | (a), recorded as [ADR-471](#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves). | [ADR-471](#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves) |
 
 </details>
 
@@ -14423,7 +14448,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-18](spec/formats/huggingface.md#q-hf-18--a-commits-listing-is-stored-page-by-page-and-kept-merged-in-the-replicas-cache) | A commit's listing is stored page by page and kept merged in the replica's cache | Decided by the development agent on 2026-12-11 | (a) Each page stored as it arrives, its variant the cursor, the next cursor beside its entries; merged on read and kept merged in the replica's registered cache `huggingface_listings` (128 MiB, an hour's safety period), which the data port holds | — |
 | [Q-HF-19](spec/formats/huggingface.md#q-hf-19--a-write-to-a-path-of-no-route-answers-404) | A write to a path of no route answers 404 | Decided by the development agent on 2026-12-11 | (a) for L1; L3 adds the class `local`, whose writes are routes of their own. | — |
 | [Q-HF-33](spec/formats/huggingface.md#q-hf-33--the-test-upstream-generates-its-models-and-answers-as-the-hub-answered-on-2026-12-11) | The test upstream generates its models and answers as the Hub answered on 2026-12-11 | Decided by the development agent | (b) Generated models, answered as the Hub answers | — |
-| [Q-HF-34](spec/formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format) | `checksumPolicy: require` is not applicable to the format | Decided by the development agent | (a) The catalog fact `ChecksumRequireUnsupported`, as NuGet's: creating or updating a remote with `require` answers 422 `not_applicable` | — |
+| [Q-HF-34](spec/formats/huggingface.md#q-hf-34--checksumpolicy-require-is-not-applicable-to-the-format) | `checksumPolicy: require` is not applicable to the format | Decided by the development agent | (a) The catalog fact `ChecksumRequireUnsupported`, as NuGet's: creating or updating a remote with `require` answers 422 `not_applicable` | [ADR-471](#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves) |
 | [Q-HF-39](spec/formats/huggingface.md#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing) | A commit's page lists the first 1,000 files of its listing | Decided by the development agent on 2026-12-11 | (a) The first 1,000 by path, and the count of the listing; the page says "The first 1,000 of n files, by path" | — |
 | [Q-HF-40](spec/formats/huggingface.md#q-hf-40--the-refs-of-a-commit-are-read-from-the-stored-model-infos-and-refs) | The refs of a commit are read from the stored model infos and refs | Decided by the development agent on 2026-12-11 | (a) A name resolves to the commit its newest stored model info names (the default model info is `main`); its kind is the stored refs' (branch, tag), `revision` for a name the refs do not list | — |
 | [Q-HF-41](spec/formats/huggingface.md#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue) | A model's pages learn of its background download from the remote's queue | Decided by the development agent on 2026-12-11 | (a) The page asks each repository that holds the model for one row of its queue filtered by the name, through a place `MODEL_DOWNLOADING` the main installation's pages provide; a waiting or running row reads the page every few seconds, slower the longer it runs; a refusal is none | — |

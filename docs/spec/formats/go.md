@@ -1281,7 +1281,7 @@ so a Go remote with `require` refused every module.
 | (a) A catalog fact `ChecksumFormatChecked`: the engine leaves `require` to a format whose fill check binds every artifact to digests it records; Go refuses a module the database lacks, and every module but a private one where no database is set (chosen) | `require` means what Q-GO-12 says; opt-in per format; the format's gate already refuses | A platform change of one field, one flag and one condition; an addition to the frozen format contract |
 | (b) `ChecksumRequireUnsupported`, as Hugging Face's Q-HF-34: `require` is refused when a remote is written | No platform change | A remote cannot refuse modules the public log does not hold, the strict mode the policy exists for |
 
-**Choice:** (a). The field is an addition to the format contract, as `ChecksumAlwaysVerified` was: its zero value is the earlier
+**Choice:** (a), recorded as [ADR-471](../../decisions.md#adr-471--the-catalog-says-which-formats-enforce-the-checksum-policy-require-themselves). The field is an addition to the format contract, as `ChecksumAlwaysVerified` was: its zero value is the earlier
 behaviour, no other format sets it, `ContractVersion` stays 24 and the surface file
 [contract.txt](../../../internal/formats/testdata/contract.txt) carries the line. **Applied in the spec:** R-GO-012,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041.
