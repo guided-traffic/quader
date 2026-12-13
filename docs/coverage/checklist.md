@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 895 specified, 1,344 open. 1,667 spec requirements:
-938 cover catalog features, 729 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 921 specified, 1,318 open. 1,693 spec requirements:
+963 cover catalog features, 730 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -52,7 +52,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Docker image format](#docker-image-format-pkg-docker) | `PKG-DOCKER` | 52 | – | 36 | 16 |
 | [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 19 | 1 |
 | [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 17 | 8 |
-| [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 0 | 39 |
+| [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 26 | 13 |
 | [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 27 | 2 |
 | [Go modules format](#go-modules-format-pkg-go) | `PKG-GO` | 16 | – | 10 | 6 |
 | [Generic format](#generic-format-pkg-generic) | `PKG-GENERIC` | 11 | – | 11 | 0 |
@@ -2036,51 +2036,51 @@ Catalog page: [formats/helm.md](../features/formats/helm.md) · specified by pri
 
 ## Maven package format (PKG-MAVEN)
 
-Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by priority: P1 0 of 23 · P2 0 of 15 · Later 0 of 1
+Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by priority: P1 23 of 23 · P2 3 of 15 · Later 0 of 1
 
 <details>
-<summary>39 features: 0 specified, 39 open</summary>
+<summary>39 features: 26 specified, 13 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
-| PKG-MAVEN-001 | Maven repositories in all repository classes | P1 | open | – |
-| PKG-MAVEN-002 | Repository URL and Maven 2 path layout | P1 | open | – |
-| PKG-MAVEN-003 | Release and snapshot handling | P1 | open | – |
-| PKG-MAVEN-004 | Deploy through the Maven protocol | P1 | open | – |
-| PKG-MAVEN-005 | POM consistency check | P1 | open | – |
-| PKG-MAVEN-006 | Deployment checksum policy | P1 | open | – |
-| PKG-MAVEN-007 | Checksum files next to artifacts | P1 | open | – |
+| PKG-MAVEN-001 | Maven repositories in all repository classes | P1 | specified | [R-MVN-001](../spec/formats/maven.md), [R-MVN-019](../spec/formats/maven.md), [R-MVN-021](../spec/formats/maven.md), [R-MVN-023](../spec/formats/maven.md), [R-MVN-024](../spec/formats/maven.md) |
+| PKG-MAVEN-002 | Repository URL and Maven 2 path layout | P1 | specified | [R-MVN-003](../spec/formats/maven.md) |
+| PKG-MAVEN-003 | Release and snapshot handling | P1 | specified | [R-MVN-005](../spec/formats/maven.md) |
+| PKG-MAVEN-004 | Deploy through the Maven protocol | P1 | specified | [R-MVN-006](../spec/formats/maven.md) |
+| PKG-MAVEN-005 | POM consistency check | P1 | specified | [R-MVN-007](../spec/formats/maven.md) |
+| PKG-MAVEN-006 | Deployment checksum policy | P1 | specified | [R-MVN-012](../spec/formats/maven.md) |
+| PKG-MAVEN-007 | Checksum files next to artifacts | P1 | specified | [R-MVN-012](../spec/formats/maven.md), [R-MVN-022](../spec/formats/maven.md) |
 | PKG-MAVEN-008 | Deploy dialog for Maven artifacts | P2 | open | – |
 | PKG-MAVEN-009 | Generate a POM for a stored JAR | P2 | open | – |
-| PKG-MAVEN-010 | Snapshot naming behavior | P1 | open | – |
-| PKG-MAVEN-011 | Maximum unique snapshots | P1 | open | – |
-| PKG-MAVEN-012 | Overwrite rules for releases and snapshots | P1 | open | – |
-| PKG-MAVEN-013 | Newest snapshot and release by symbolic version | P2 | open | – |
-| PKG-MAVEN-014 | Metadata calculation for local repositories | P1 | open | – |
-| PKG-MAVEN-015 | Recalculate Maven metadata | P1 | open | – |
-| PKG-MAVEN-016 | Metadata kept consistent on deletion | P1 | open | – |
-| PKG-MAVEN-017 | Proxying a Maven upstream | P1 | open | – |
-| PKG-MAVEN-018 | Upstream checksum policy | P1 | open | – |
+| PKG-MAVEN-010 | Snapshot naming behavior | P1 | specified | [R-MVN-008](../spec/formats/maven.md) |
+| PKG-MAVEN-011 | Maximum unique snapshots | P1 | specified | [R-MVN-009](../spec/formats/maven.md), [R-MVN-025](../spec/formats/maven.md) |
+| PKG-MAVEN-012 | Overwrite rules for releases and snapshots | P1 | specified | [R-MVN-006](../spec/formats/maven.md) |
+| PKG-MAVEN-013 | Newest snapshot and release by symbolic version | P2 | specified | [R-MVN-004](../spec/formats/maven.md), [R-MVN-008](../spec/formats/maven.md) |
+| PKG-MAVEN-014 | Metadata calculation for local repositories | P1 | specified | [R-MVN-010](../spec/formats/maven.md) |
+| PKG-MAVEN-015 | Recalculate Maven metadata | P1 | specified | [R-MVN-011](../spec/formats/maven.md) |
+| PKG-MAVEN-016 | Metadata kept consistent on deletion | P1 | specified | [R-MVN-011](../spec/formats/maven.md), [R-MVN-013](../spec/formats/maven.md) |
+| PKG-MAVEN-017 | Proxying a Maven upstream | P1 | specified | [R-MVN-014](../spec/formats/maven.md), [R-MVN-015](../spec/formats/maven.md) |
+| PKG-MAVEN-018 | Upstream checksum policy | P1 | specified | [R-MVN-014](../spec/formats/maven.md) |
 | PKG-MAVEN-019 | Eager fetching of jars and sources | P2 | open | – |
 | PKG-MAVEN-020 | Browsing upstream content that is not cached | P2 | open | – |
 | PKG-MAVEN-021 | Upstreams that need cookies and cross-host credentials | P2 | open | – |
-| PKG-MAVEN-022 | Aggregated resolution through a virtual repository | P1 | open | – |
-| PKG-MAVEN-023 | Repository references removed from served POMs | P1 | open | – |
-| PKG-MAVEN-024 | Cleanup of cached POMs in virtual repositories | P2 | open | – |
-| PKG-MAVEN-025 | Force authentication on virtual Maven repositories | P1 | open | – |
+| PKG-MAVEN-022 | Aggregated resolution through a virtual repository | P1 | specified | [R-MVN-016](../spec/formats/maven.md) |
+| PKG-MAVEN-023 | Repository references removed from served POMs | P1 | specified | [R-MVN-017](../spec/formats/maven.md) |
+| PKG-MAVEN-024 | Cleanup of cached POMs in virtual repositories | P2 | specified | [R-MVN-017](../spec/formats/maven.md) |
+| PKG-MAVEN-025 | Force authentication on virtual Maven repositories | P1 | specified | [R-MVN-018](../spec/formats/maven.md) |
 | PKG-MAVEN-026 | JAR signing on download through a virtual repository | P2 | open | – |
-| PKG-MAVEN-027 | Credentials in Maven client configuration | P1 | open | – |
-| PKG-MAVEN-028 | Existence check before authentication | P2 | open | – |
-| PKG-MAVEN-029 | Maven settings in the client setup instructions | P1 | open | – |
+| PKG-MAVEN-027 | Credentials in Maven client configuration | P1 | specified | [R-MVN-018](../spec/formats/maven.md) |
+| PKG-MAVEN-028 | Existence check before authentication | P2 | specified | [R-MVN-018](../spec/formats/maven.md) |
+| PKG-MAVEN-029 | Maven settings in the client setup instructions | P1 | specified | [R-MVN-020](../spec/formats/maven.md) |
 | PKG-MAVEN-030 | Personalised settings files | P2 | open | – |
 | PKG-MAVEN-031 | Maven index for IDE integrations | P2 | open | – |
 | PKG-MAVEN-032 | Scheduled index calculation | P2 | open | – |
 | PKG-MAVEN-033 | Calculate the Maven index on demand | P2 | open | – |
 | PKG-MAVEN-034 | Wrapping Maven with the companion CLI | P2 | open | – |
 | PKG-MAVEN-035 | Build-tool plugin for Maven | Later | open | – |
-| PKG-MAVEN-036 | Repository paths and HTTP semantics | P1 | open | – |
-| PKG-MAVEN-037 | `maven-metadata.xml` documents | P1 | open | – |
-| PKG-MAVEN-038 | Snapshot file naming | P1 | open | – |
+| PKG-MAVEN-036 | Repository paths and HTTP semantics | P1 | specified | [R-MVN-002](../spec/formats/maven.md) |
+| PKG-MAVEN-037 | `maven-metadata.xml` documents | P1 | specified | [R-MVN-010](../spec/formats/maven.md) |
+| PKG-MAVEN-038 | Snapshot file naming | P1 | specified | [R-MVN-003](../spec/formats/maven.md), [R-MVN-008](../spec/formats/maven.md) |
 | PKG-MAVEN-039 | Repository-root auxiliary files | P2 | open | – |
 
 </details>
@@ -2969,7 +2969,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>729 requirements</summary>
+<summary>730 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3377,6 +3377,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-HF-017 | Test suites | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-018 | The model card is the README of its commit | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
 | R-HF-019 | The facts of the card on the plain path | P2 | [formats/huggingface.md](../spec/formats/huggingface.md) |
+| R-MVN-026 | Tests and what they cost | P1 | [formats/maven.md](../spec/formats/maven.md) |
 | R-NPM-026 | Versions removed upstream | MVP | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-050 | A version a remote cached is described as a published one | P1 | [formats/npm.md](../spec/formats/npm.md) |
 | R-NPM-051 | The README of a version is read from its tarball when it is not stored | P1 | [formats/npm.md](../spec/formats/npm.md) |

@@ -103,11 +103,12 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	// PKG-HELM-016 and PKG-HELM-023 and the Later entry PKG-HELM-025. PyPI's PEP 740 attestations (R-PYPI-026 to R-PYPI-030) list the
 	// P2 entry BEYOND-022. F4's rest and F5 of formats/oci.md (R-OCI-053 to R-OCI-060) list the P1 entries PKG-DOCKER-029 and
 	// PKG-DOCKER-032 and the P2 entries PKG-DOCKER-036, PKG-OCI-015 and PKG-OCI-016. formats/go.md (R-GO-001 to R-GO-023, block B's
-	// F6) lists nine P1 entries of PKG-GO-* and the P2 entry PKG-GO-005.
+	// F6) lists nine P1 entries of PKG-GO-* and the P2 entry PKG-GO-005. formats/maven.md (R-MVN-001 to R-MVN-026, block B's F7) lists
+	// the 23 P1 entries of PKG-MAVEN-* and the P2 entries PKG-MAVEN-013, PKG-MAVEN-024 and PKG-MAVEN-028.
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
-		prioP1:    {514, 398},
-		prioP2:    {884, 98},
+		prioP1:    {514, 421},
+		prioP2:    {884, 101},
 		prioLater: {374, 4},
 		prioOut:   {72, 0},
 	}
@@ -129,11 +130,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2239 {
 			t.Errorf("catalog entries: got %d, want 2239", got)
 		}
-		if got := m.countSpecified(m.Features); got != 895 {
-			t.Errorf("listed entries: got %d, want 895", got)
+		if got := m.countSpecified(m.Features); got != 921 {
+			t.Errorf("listed entries: got %d, want 921", got)
 		}
-		if got := m.countOpen(m.Features); got != 1344 {
-			t.Errorf("not listed entries: got %d, want 1344", got)
+		if got := m.countOpen(m.Features); got != 1318 {
+			t.Errorf("not listed entries: got %d, want 1318", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -326,8 +327,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 1644 since F4's rest and F5 are specified (R-OCI-053 to R-OCI-060 and the copy of a version R-STOR-119; seven P1 and two
 		// P2 requirements, not built): 1635 + 9.
 		// 1667 since Go modules are specified (F6 of block B: R-GO-001 to R-GO-023, all P1): 1644 + 23.
-		if len(m.Reqs) != 1667 || count[prioMVP] != 753 || count[prioP1] != 790 || count[prioP2] != 123 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1667 (753, 790, 123)",
+		// 1693 since Maven's repositories are specified (F7 of block B: R-MVN-001 to R-MVN-026, all P1, not built): 1667 + 26.
+		if len(m.Reqs) != 1693 || count[prioMVP] != 753 || count[prioP1] != 816 || count[prioP2] != 123 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1693 (753, 816, 123)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

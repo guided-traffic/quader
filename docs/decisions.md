@@ -14647,6 +14647,42 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 </details>
 
+### Q-MVN
+
+24 questions on [spec/formats/maven.md](spec/formats/maven.md).
+
+<details>
+<summary>Q-MVN: 24 questions</summary>
+
+| ID | Question | Status | Choice | ADR |
+|---|---|---|---|---|
+| [Q-MVN-1](spec/formats/maven.md#q-mvn-1--a-format-of-its-own-at-apimaven-the-maven-2-layout-only) | A format of its own at `/api/maven/`, the Maven 2 layout only | Decided by the development agent on 2026-12-13 | (a) The format `maven` at `/api/maven/<p>/<r>/` with the one layout `maven`; Gradle uses it; Ivy and sbt are no F7 clients | — |
+| [Q-MVN-2](spec/formats/maven.md#q-mvn-2--the-package-is-groupidartifactid-case-kept) | The package is `groupId:artifactId`, case kept | Decided by the development agent on 2026-12-13 | (a) `groupId:artifactId` as written | — |
+| [Q-MVN-3](spec/formats/maven.md#q-mvn-3--a-path-outside-the-layout-is-refused-the-roots-auxiliary-files-answer-404) | A path outside the layout is refused; the root's auxiliary files answer `404` | Decided by the development agent on 2026-12-13 | (a) `400 invalid_path` on a `PUT` outside the layout; `404` for `archetype-catalog.xml`, `.index/`, `.meta/` | — |
+| [Q-MVN-4](spec/formats/maven.md#q-mvn-4--versions-in-maven-resolvers-generic-order-equal-strings-by-their-text) | Versions in Maven Resolver's generic order; equal strings by their text | Decided by the development agent on 2026-12-13 | (a) Maven Resolver's generic scheme, which Maven 3 and 4 use for ranges and metadata; a tie broken by the string | — |
+| [Q-MVN-5](spec/formats/maven.md#q-mvn-5--one-repository-takes-releases-and-snapshots) | One repository takes releases and snapshots | Decided by the development agent on 2026-12-13 | (a) Both by default; `maven.versionPolicy` behind the advanced settings | — |
+| [Q-MVN-6](spec/formats/maven.md#q-mvn-6--a-release-file-never-changes) | A release file never changes | Decided by the development agent on 2026-12-13 | (a) The same bytes `200`, other bytes `409 maven_file_exists` for everyone | — |
+| [Q-MVN-7](spec/formats/maven.md#q-mvn-7--snapshots-only-as-timestamped-builds) | Snapshots only as timestamped builds | Decided by the development agent on 2026-12-13 | (a) A deploy of a base-version name answers `400 snapshot_not_timestamped`; a read of it answers the newest build | — |
+| [Q-MVN-8](spec/formats/maven.md#q-mvn-8--the-pom-check-is-always-on-with-the-parent-applied) | The POM check is always on, with the parent applied | Decided by the development agent on 2026-12-13 | (a) Always on, `groupId` and `version` from `<parent>` when the POM has none, `${…}` of its own properties resolved; remotes unchecked | — |
+| [Q-MVN-9](spec/formats/maven.md#q-mvn-9--maven-metadataxml-is-computed-at-each-read-a-clients-is-discarded) | `maven-metadata.xml` is computed at each read; a client's is discarded | Decided by the development agent on 2026-12-13 | (a) Rendered from rows at each read, never stored; a client's `PUT` of it and its checksums answers `201` and stores nothing | — |
+| [Q-MVN-10](spec/formats/maven.md#q-mvn-10--a-snapshots-document-names-per-file-kind-the-newest-build-that-has-it) | A snapshot's document names, per file kind, the newest build that has it | Decided by the development agent on 2026-12-13 | (a) `snapshotVersions` per classifier and extension point at the newest build holding that file; `snapshot` at the newest build | — |
+| [Q-MVN-11](spec/formats/maven.md#q-mvn-11--latest-and-release-are-the-highest-versions-not-the-last-deployed) | `latest` and `release` are the highest versions, not the last deployed | Decided by the development agent on 2026-12-13 | (a) The highest version and the highest release in Maven's order | — |
+| [Q-MVN-12](spec/formats/maven.md#q-mvn-12--a-groups-plugin-prefixes-are-read-from-the-plugins-descriptor) | A group's plugin prefixes are read from the plugin's descriptor | Decided by the development agent on 2026-12-13 | (a) `goalPrefix` of `META-INF/maven/plugin.xml` in the JAR of a version of packaging `maven-plugin`, the newest version's | — |
+| [Q-MVN-13](spec/formats/maven.md#q-mvn-13--checksum-files-are-quaders-with-no-policy-and-no-header) | Checksum files are Quader's, with no policy and no header | Decided by the development agent on 2026-12-13 | (a) R-STOR-010's sidecars: Quader's digests answered, an uploaded one compared; no per-repository policy; no checksum response header | — |
+| [Q-MVN-14](spec/formats/maven.md#q-mvn-14--the-cleanup-engines-unit-is-the-version-a-snapshot-version-is-one) | The cleanup engine's unit is the version; a snapshot version is one | Decided by the development agent on 2026-12-13 | (a) The version: `4.3-SNAPSHOT` with all its builds is one version, a pre-release; its superseded builds go by R-MVN-009 | — |
+| [Q-MVN-15](spec/formats/maven.md#q-mvn-15--a-remotes-presets-periods-and-check) | A remote's presets, periods and check | Decided by the development agent on 2026-12-13 | (a) Maven Central (default), Google's Maven repository, Gradle's plugin portal; documents 600 s, a `404` 300 s; a file checked against the upstream's `.sha1` | — |
+| [Q-MVN-16](spec/formats/maven.md#q-mvn-16--a-virtuals-snapshot-document-comes-whole-from-one-member) | A virtual's snapshot document comes whole from one member | Decided by the development agent on 2026-12-13 | (a) The artifact's and the group's documents merged; a snapshot version's from the member resolution picks for it | — |
+| [Q-MVN-17](spec/formats/maven.md#q-mvn-17--poms-are-served-as-stored) | POMs are served as stored | Decided by the development agent on 2026-12-13 | (a) No rewriting; the setup's `mirrorOf *` routes the repositories a POM names | — |
+| [Q-MVN-18](spec/formats/maven.md#q-mvn-18--no-forced-authentication-and-no-existence-check-before-it) | No forced authentication and no existence check before it | Decided by the development agent on 2026-12-13 | (a) Neither setting: an anonymous caller who may read is served, one who may not gets `401` | — |
+| [Q-MVN-19](spec/formats/maven.md#q-mvn-19--asc-is-the-signature-a-sigstore-bundle-is-a-file) | `.asc` is the signature; a Sigstore bundle is a file | Decided by the development agent on 2026-12-13 | (a) `.asc` declared and detected; `.sigstore.json` stored as a plain file | — |
+| [Q-MVN-20](spec/formats/maven.md#q-mvn-20--java-is-declared-by-the-main-jars-class-file-version) | Java is declared by the main JAR's class-file version | Decided by the development agent on 2026-12-13 | (a) The highest class-file version of the main JAR's first 64 classes, as a target; the product `eclipse-temurin`, shown as "Java" | — |
+| [Q-MVN-21](spec/formats/maven.md#q-mvn-21--maven-is-exposable) | Maven is exposable | Decided by the development agent on 2026-12-13 | (a) `Exposure` with packages, paths, versions with Maven ranges and pre-releases | — |
+| [Q-MVN-22](spec/formats/maven.md#q-mvn-22--an-error-is-one-line-of-plain-text) | An error is one line of plain text | Decided by the development agent on 2026-12-13 | (a) `text/plain`, `<code>: <text>`, as PyPI's (`catalog.ShapeText`) | — |
+| [Q-MVN-23](spec/formats/maven.md#q-mvn-23--one-client-image-for-maven-and-gradle) | One client image for Maven and Gradle | Decided by the development agent on 2026-12-13 | (a) One image: Temurin JDK 21 (213.6 MB) with Maven 3.10.3 (9.3 MB) and Gradle 9.9.4 (135.1 MB), about 365 MB | — |
+| [Q-MVN-24](spec/formats/maven.md#q-mvn-24--the-pom-is-the-versions-lead-file-a-version-is-one-download) | The POM is the version's lead file; a version is one download | Decided by the development agent on 2026-12-13 | (a) `FetchLeadFile` on the POM, `DownloadUnitVersion` | — |
+
+</details>
+
 ### Q-NPM
 
 92 questions on [spec/formats/npm.md](spec/formats/npm.md).

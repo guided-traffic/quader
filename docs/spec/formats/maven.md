@@ -1,0 +1,940 @@
+# Maven repositories
+
+Status: specified on 2026-12-13 for block B's F7; nothing is built. Every requirement names the package of
+[maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked
+[V] were read in the code at `7a79b4191` (2026-12-13).
+
+This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
+Maven 2 layout that Maven, the Maven Wrapper and Gradle read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
+builds; the `maven-metadata.xml` documents Quader computes; checksum files and `.asc` signatures; how a remote reads Maven Central and other
+upstreams; how a virtual repository merges its members; what is read of a POM and a JAR; the screens, the setup and the tests. Mechanisms
+shared by all formats are owned by other pages and only refined here:
+
+| Topic | Owner |
+|---|---|
+| Repository model, classes, keys, layouts, patterns, the virtual resolution and its merged metadata, claims and pins, the deploy target | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-003, R-REPO-006, R-REPO-018 to R-REPO-023) |
+| Remote request path, flights, caches, the negative cache, presets, probes, the shadowing check, mirrors | [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-024 to R-REPO-029, R-REPO-048, R-REPO-062, R-REPO-065, R-REPO-066) |
+| Ingestion, items, checksum files, the trash can, quotas, cleanup rules, copy of a version, conditional requests | [storage.md](../storage.md) (R-STOR-003, R-STOR-010, R-STOR-015, R-STOR-022, R-STOR-037 to R-STOR-039, R-STOR-119) |
+| Basic credentials with any user name, the `401` challenge | [identity-and-authentication.md](../identity-and-authentication.md) (R-AUTH-001, R-AUTH-002) |
+| Actions `deploy`, `overwrite`, `delete`, name and path patterns, hidden existence | [authorization.md](../authorization.md) (R-AUTHZ-005, R-AUTHZ-006, R-AUTHZ-016, R-AUTHZ-017) |
+| Format contract, kit, untrusted input, the route table | [architecture.md](../architecture.md) (R-ARCH-005, R-ARCH-008, R-ARCH-010, R-ARCH-028) |
+| The fetch of a version, its dependencies | [api-and-ui.md](../api-and-ui.md) (R-API-079, R-API-085, R-API-086) |
+| Vulnerability matching, the runtimes' end of life | [vulnerability-scanning.md](../vulnerability-scanning.md) (R-VULN-009, R-VULN-038, R-VULN-056) |
+| The malware gate, signatures, the Bastion, exposure rules | [malware-scanning.md](../malware-scanning.md) (R-MAL-013, R-MAL-016), [signatures.md](../signatures.md) (R-SIG-002), [bastion.md](../bastion.md), [endpoints.md](../endpoints.md) (R-EP-012, R-EP-018) |
+
+Covers: [features/formats/maven.md](../../features/formats/maven.md) (`PKG-MAVEN-*`): every P1 entry and the P2 entries `PKG-MAVEN-013`,
+`PKG-MAVEN-024` and `PKG-MAVEN-028`; the other P2 entries and the Later entry are in the Deferred table.
+
+External references, normative wherever this page does not say otherwise: Maven's [repository layout](https://maven.apache.org/repository/layout.html),
+[repository metadata](https://maven.apache.org/repositories/metadata.html) and its
+[model](https://maven.apache.org/ref/3.9.9/maven-repository-metadata/repository-metadata.html),
+[checksums](https://maven.apache.org/resolver/about-checksums.html), [POM reference](https://maven.apache.org/pom.html),
+[version order](https://maven.apache.org/pom.html#version-order-specification),
+[settings](https://maven.apache.org/settings.html) and [mirrors](https://maven.apache.org/guides/mini/guide-mirror-settings.html);
+Gradle's [Maven Publish plugin](https://docs.gradle.org/current/userguide/publishing_maven.html),
+[declaring repositories](https://docs.gradle.org/current/userguide/declaring_repositories.html) and
+[module metadata](https://docs.gradle.org/current/userguide/publishing_gradle_module_metadata.html).
+
+## Conventions on this page
+
+| Placeholder | Meaning |
+|---|---|
+| `<repo>` | The repository URL, `https://quader.example.com/api/maven/<p>/<r>/` *(example)*: what a `<repository>`, `<mirror>` or `distributionManagement` `<url>` takes |
+| `<p>/<r>` | The project key and the repository key; `maven-local`, `maven-central`, `maven-all` are example keys of the three classes |
+| `<g>` | A group ID as a path, dots turned into slashes: `org.acme.tools` is `org/acme/tools` |
+| `<a>`, `<v>`, `<c>`, `<ext>` | Artifact ID, version, classifier, extension: `http-client`, `4.2.0`, `sources`, `jar` |
+| `<base>` | A snapshot's base version without `-SNAPSHOT`: `4.3` of `4.3-SNAPSHOT` |
+| `<build>` | A snapshot build's stamp `<yyyyMMdd.HHmmss>-<n>`: `20261213.101500-7` |
+
+Tags: [V] read in this repository's code; [V-live] one request to the upstream named, on 2026-12-13; [V-doc] read in the references above
+on 2026-12-13; [I] inferred from the clients' documented behaviour and not run here, proven by the test the requirement names.
+
+## Client behaviour this page relies on
+
+| Fact | Tag | Used by |
+|---|---|---|
+| A repository is plain files under the Maven 2 layout read with `GET` and written with `PUT`; a client never lists a directory | [V-doc] layout | R-MVN-002, Q-MVN-3 |
+| A deploy sends one `PUT` per file, then a `PUT` of each file's `.sha1` and `.md5`, then the `maven-metadata.xml` documents it merged from a `GET` before the deploy, with their checksum files; artifacts before metadata | [V-doc] metadata, [I] the order | R-MVN-006, Q-MVN-9 |
+| Maven 3 and 4 deploy and resolve snapshots only as timestamped builds (`<a>-<base>-<build>.<ext>`); the build number comes from the snapshot version's document read before the deploy | [V-doc] layout, metadata | R-MVN-008, Q-MVN-7 |
+| A resolver finds a snapshot's file through the `<snapshotVersion>` of its classifier and extension, else through `<snapshot>` | [I] | Q-MVN-10 |
+| A download is checked against `<file>.sha1`, then `.md5`, by default with a warning; `--strict-checksums` fails the build | [V-doc] checksums, [I] the default | R-MVN-012 |
+| Credentials are sent on a `GET` only after a `401` with `WWW-Authenticate: Basic`, on a `PUT` at once; a `404` is never retried with credentials | [I] | R-MVN-018, H-3416 |
+| A refusal prints its status and reason phrase, not the body (`status code: 409, reason phrase: Conflict (409)`) | [I] | Q-MVN-22 |
+| Gradle's `maven-publish` writes timestamped snapshots, a `.module` file beside the POM and the metadata documents; Gradle resolves `1.+` and `latest.release` from the artifact's document | [V-doc] Gradle, [I] the details | R-MVN-019 |
+| Maven Central: `maven-metadata.xml` is `text/xml` with an `ETag` and no `Cache-Control`; artifacts are `application/java-archive`, an `.asc` of 228 bytes `text/plain`; `maven-core` 4.0.0-rc-5 has no `.sha256`, no `.sigstore.json` and no `.module` (`404`, `text/html` bodies); `org/apache/maven/apache-maven` names `<release>4.0.0-rc-7</release>` | [V-live] | R-MVN-014, Q-MVN-15, Q-MVN-19 |
+| Maven Central's publishing requirements ask an `.md5`, a `.sha1` and an `.asc` for every file, accept `.sha256` and `.sha512`, and name no Sigstore bundle | [V-live] | R-MVN-012, Q-MVN-19 |
+| Current releases: Maven 3.10.3 and 4.0.0-rc-7, Gradle 9.9.4 | [V-live] | R-MVN-026 |
+
+## The format
+
+### R-MVN-001 · The Maven format and its descriptor
+Priority: **P1** · Covers: PKG-MAVEN-001
+
+Status: **Not built** (package MVN-2 for the class local; MVN-4 the class remote; MVN-6 the class virtual).
+
+The format `maven` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]) after `go` (F6), with this
+descriptor; `GET /api/v1/formats` returns it:
+
+| Field | Value | Why |
+|---|---|---|
+| `name`, display name | `maven`, `Maven` | the name the ecosystem's users know; Gradle reads the same repositories (R-MVN-019) |
+| `classes` | `["local","remote","virtual"]` | FULL.md F7 |
+| `protocolBasePath` | `/api/maven/{project}/{key}/` | the URL a POM, a `settings.xml` and a Gradle build take (Q-MVN-1) |
+| layouts | `maven`, the one built-in layout (R-REPO-006) | Maven 2 only; another answers `422 unsupported_layout` (Q-MVN-1) |
+| `upstreamPresets` | `maven-central` (the default), `google`, `gradle-plugins` | R-MVN-015, Q-MVN-15 |
+| `probePath` | `org/apache/maven/apache-maven/maven-metadata.xml` | R-MVN-015 |
+| `defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds` | `600`, `300` | Q-MVN-15 |
+| `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on `groupId:artifactId` (Q-MVN-2) |
+| `noPackageDocument` | empty: a package's document is `<g>/<a>/maven-metadata.xml` | R-MVN-010 |
+| `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local's group keeps remotes away from it (R-MVN-016) |
+| `checksumSidecars` | `true` | Maven fetches and deploys `.sha1` and `.md5` beside every file (R-MVN-012) |
+| `checksumAlwaysVerified`, `VerifyAnnouncedDigests` | `true` | a remote checks a fetched file against its upstream's `.sha1` (R-MVN-014) |
+| `wiki`, `unlistable`, `namespaces` | `false`, `false`, none | a POM's description is shown; nothing to list |
+| `clients` | `maven`, `gradle` | R-MVN-020 |
+| `PropertyPrefix` | `maven.` | `maven.groupId`, `maven.artifactId`, `maven.version`, `maven.classifier` on every file (R-MVN-003) |
+| `MaxDocumentBytes` | 4 MiB | an upstream's `maven-metadata.xml` (R-MVN-014) |
+| `VersionCanon` | the version as its folder names it (R-MVN-004) | delivery rules and the catalogue |
+| `VersionFetch` | `FetchLeadFile`, the POM | every resolve reads the POM; a version of packaging `pom` has nothing else (Q-MVN-24) |
+| `DownloadUnit` | `DownloadUnitVersion` | a POM, its JAR and its sources one caller fetches are one download (Q-MVN-24) |
+| `Probes` | `maven.metadata.get`, `GET` | R-MVN-015 |
+| `Catalogue` | `Lookup` from the artifact's document; `NoLevels` with its reason | R-MVN-015 |
+| Bastion facts | error shape `catalog.ShapeText`; no route read with a body | R-MVN-022, Q-MVN-22 |
+| `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote's document replaced |
+
+- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `VulnerabilityAdapter`,
+  `VersionLiner`, `DependencyRanges` and `Exposure`; on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister`, `ProbeHinter` and
+  `NameServer`. It implements no `Yanker` and no `Deprecator` (Maven has neither; a relocation is H-3426) and no `VersionCopier`
+  (Q-MVN-14).
+- `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/maven`, `internal/formatdata/maven` and
+  the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The one platform change F7 needs names no
+  format (MVN-P1, R-MVN-023).
+
+### R-MVN-002 · Routes
+Priority: **P1** · Covers: PKG-MAVEN-036
+
+Status: **Not built** (MVN-2 the writes and the file reads; MVN-3 the documents and the snapshot name; MVN-4 and MVN-6 the other classes).
+
+Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MVN-003):
+
+| Method | Path | Kind | Classes | Answer |
+|---|---|---|---|---|
+| `GET`, `HEAD` | `<g>/<a>/<v>/<file>` | `Download` | all | the stored file; a remote fetches and keeps it (R-MVN-014); a virtual resolves it (R-MVN-016) |
+| `GET`, `HEAD` | `<g>/<a>/maven-metadata.xml`, `<g>/<a>/<base>-SNAPSHOT/maven-metadata.xml`, `<g>/maven-metadata.xml` | `Computed` (local, virtual), `Metadata` (remote) | all | the document of R-MVN-010 |
+| `GET`, `HEAD` | `<g>/<a>/<base>-SNAPSHOT/<a>-<base>-SNAPSHOT[-<c>].<ext>` | `Computed` (local, virtual), `Metadata` (remote) | all | the newest build's file (R-MVN-008) |
+| `GET`, `HEAD` | any of the above plus `.sha1`, `.md5`, `.sha256`, `.sha512` | the kind of its file | all | R-MVN-012 |
+| `PUT` | `<g>/<a>/<v>/<file>` and its checksum files | `Upload` | local; virtual with a deploy target | R-MVN-006 |
+| `PUT` | a `maven-metadata.xml` and its checksum files | `Upload` | local; virtual with a deploy target | `201`, nothing stored (Q-MVN-9) |
+| `DELETE` | any | — | all | `405`: removal is the management API's and `/files/`'s (R-MVN-013) |
+
+- A path outside the layout, and the repository-root files `archetype-catalog.xml`, `.index/…` and `.meta/…`, answer `404` on a read and
+  `400 invalid_path` on a `PUT` (Q-MVN-3).
+- Every answer of a document and of a stored file carries a strong `ETag` and answers `If-None-Match` with `304`; a file's `ETag` is its
+  SHA-256, a document's the SHA-256 of its rendered bytes (R-ARCH-005, the Bastion's duties).
+- `/files/<p>/<r>/<path>` reads and writes the same items; a write through it passes the same checks (`RawDeployer`, R-MVN-006).
+
+### R-MVN-003 · Coordinates, names and the Maven 2 layout
+Priority: **P1** · Covers: PKG-MAVEN-002, PKG-MAVEN-038
+
+Status: **Not built** (MVN-1 the parse; MVN-2 the rows and properties).
+
+```text
+<g>/<a>/<v>/<a>-<v>[-<c>].<ext>[.<sha1|md5|sha256|sha512|asc>]          a release or a snapshot build's file
+<g>/<a>/<base>-SNAPSHOT/<a>-<base>-<yyyyMMdd.HHmmss>-<n>[-<c>].<ext>     a snapshot build (Q-MVN-7)
+<g>/<a>/maven-metadata.xml                                               the artifact's document
+<g>/<a>/<base>-SNAPSHOT/maven-metadata.xml                               the snapshot version's document
+<g>/maven-metadata.xml                                                   the group's plugin prefixes
+```
+
+- **The package** is `groupId:artifactId` (`org.acme.tools:http-client`), kept as written, case included (Q-MVN-2). The group is the path
+  up to the artifact's folder with `/` read as `.`; a group or artifact segment is 1 to 255 characters of `A-Za-z0-9._-`, not `.` or `..`.
+- **The version** is the version folder (R-MVN-004). A file belongs to it when its name starts with `<a>-<v>` (a release) or
+  `<a>-<base>-<build>` (a snapshot, `<build>` matching `\d{8}\.\d{6}-\d+`); the rest is `-<c>` and `.<ext>`, where the extension is the
+  longest of the known double extensions (`tar.gz`, `tar.bz2`, `tar.xz`) or the text after the last dot. A file name that fits neither is
+  outside the layout (`400 invalid_path` on a `PUT`).
+- Every stored file gets the properties `maven.groupId`, `maven.artifactId`, `maven.version`, `maven.classifier` (when it has one) and,
+  for a build, `maven.build` (R-STOR-020).
+- A checksum file and an `.asc` are files of the file they name; a Gradle `.module` file is a version file with the extension `module`
+  (R-MVN-019).
+
+### R-MVN-004 · Versions, their order, pre-releases and lines
+Priority: **P1** · Covers: PKG-MAVEN-013
+
+Status: **Not built** (MVN-1 the order; MVN-7 the lines).
+
+- **Order** is Maven Resolver's generic version scheme ([version order](https://maven.apache.org/pom.html#version-order-specification)):
+  numbers compared as numbers, the qualifiers `alpha` < `beta` < `milestone` < `rc` = `cr` < `snapshot` < the release < `sp`, other
+  qualifiers after them in lexical order, `a1`, `b1`, `m1` short forms, trailing zeros ignored (`1.0` = `1`). Two strings the order
+  makes equal are distinct versions ordered by their string (Q-MVN-4). A leaf `internal/formats/maven/version` holds it, with the
+  reference vectors of Maven's own tests as the unit test.
+- **A pre-release** is a version with a qualifier the order places below the release (`alpha`, `beta`, `milestone`, `rc`, `cr`) and every
+  snapshot version (`-SNAPSHOT`). The stored `Prerelease` answer feeds the cleanup's `prereleasesOnly` (R-STOR-038) and the exposure's
+  `prereleases` (R-MVN-024).
+- **A version line** (`VersionLiner`) is the version's leading numbers: major, minor, patch, one line; a version without a leading number
+  has none.
+- A version string is 1 to 128 characters of `A-Za-z0-9._+-`, not ending in `.`; else `400 invalid_version`.
+
+### R-MVN-005 · Releases and snapshots in one repository
+Priority: **P1** · Covers: PKG-MAVEN-003
+
+Status: **Not built** (MVN-2; MVN-4 the remote's half, MVN-6 the virtual's).
+
+- A new repository takes releases and snapshots (Q-MVN-5): the creation flow asks nothing about it, and a `distributionManagement`
+  with the same URL for `<repository>` and `<snapshotRepository>` works.
+- The detail setting `maven.versionPolicy` (`releasesAndSnapshots` by default, `releases`, `snapshots`), behind the advanced-settings
+  disclosure, restricts it: a local refuses a `PUT` of the other kind with `400 version_policy`; a remote answers `404` for a path of the
+  other kind without asking its upstream; a virtual skips a member that does not take the kind of the path.
+
+### R-MVN-006 · Deploy: one `PUT` per file
+Priority: **P1** · Covers: PKG-MAVEN-004, PKG-MAVEN-012
+
+Status: **Not built** (MVN-2).
+
+```mermaid
+flowchart LR
+  P["PUT &lt;g&gt;/&lt;a&gt;/&lt;v&gt;/&lt;file&gt;"] --> L{"in the layout?<br/>kind allowed?"}
+  L -- "no" --> E1["400 invalid_path / version_policy"]
+  L -- "yes" --> R{"release file<br/>already stored?"}
+  R -- "same bytes" --> OK1["200, nothing changes"]
+  R -- "other bytes" --> E2["409 maven_file_exists"]
+  R -- "no" --> POM{"a POM?"}
+  POM -- "yes" --> C{"coordinates = path?<br/>(parent applied)"}
+  C -- "no" --> E3["409 pom_coordinates"]
+  C -- "yes" --> S["store, rows, revision raised: 201"]
+  POM -- "no" --> S
+  M["PUT …/maven-metadata.xml(.sha1)"] --> D["201, nothing stored (Q-MVN-9)"]
+```
+
+- A `PUT` needs `deploy` on the path (R-AUTHZ-006); a file goes through ingestion (R-STOR-003), the malware gate and the quota of every
+  upload. Matrix parameters on the path (`;build.number=17`) become properties of the file (R-STOR-020).
+- **A release file never changes** (Q-MVN-6): the same bytes again answer `200` and change nothing (a retried deploy passes); other bytes
+  answer `409 maven_file_exists` for every caller, the holder of `overwrite` included (R-AUTHZ-006's formats with immutable versions). A
+  removed release file can be deployed again only with the same bytes while its tombstone lives (R-MVN-013).
+- **A snapshot build's file** is new by its stamp; the same stamp and name again is treated as a release file.
+- A `PUT` of a base-version snapshot name (`<a>-<base>-SNAPSHOT.jar`) answers `400 snapshot_not_timestamped` (Q-MVN-7).
+- A `PUT` of a `maven-metadata.xml` at any level, and of its checksum files, answers `201` and stores nothing; Quader's document is
+  computed (R-MVN-010).
+- A file's checksum files are R-STOR-010's: after the file `201` or `409 checksum_mismatch`, before it pending (R-MVN-012).
+- A version row is written with its first file; the POM's facts fill it when the POM arrives (R-MVN-007).
+
+### R-MVN-007 · The POM and its consistency check
+Priority: **P1** · Covers: PKG-MAVEN-005
+
+Status: **Not built** (MVN-1 the reader; MVN-2 the check).
+
+- A `.pom` of a version (not a build's other files) is read within R-ARCH-028's bounds (1 MiB, XML without DTDs or entities,
+  [xml.go](../../../internal/formats/untrusted/xml.go) [V]): `groupId`, `artifactId`, `version`, `packaging`, `parent`'s `groupId` and
+  `version`, `name`, `description`, `url`, `licenses`, `scm`, `dependencies` with `scope` and `optional`, and `distributionManagement/relocation`.
+- **The check** (Q-MVN-8): the POM's `groupId` (else its parent's), `artifactId` and `version` (else its parent's) equal the path's; a
+  snapshot build's POM names `<base>-SNAPSHOT`. A difference answers `409 pom_coordinates` with both triples in the detail; a POM that does
+  not parse answers `400 invalid_pom`. A property in a coordinate (`${revision}`) is compared after the POM's own `<properties>` are
+  applied; one it cannot resolve is `400 invalid_pom`.
+- There is no switch to turn the check off. A remote's POMs are not checked: they are the upstream's (R-MVN-014).
+
+## Snapshots
+
+### R-MVN-008 · Snapshot builds
+Priority: **P1** · Covers: PKG-MAVEN-010, PKG-MAVEN-013, PKG-MAVEN-038
+
+Status: **Not built** (MVN-2 the builds; MVN-3 the read by the base-version name).
+
+- **A snapshot version** (`4.3-SNAPSHOT`) is one version of its package (R-MVN-004, Q-MVN-14). **A build** is the set of its files that
+  share one stamp `<yyyyMMdd.HHmmss>-<n>`; the stamp is the client's, read from the file name. Builds are rows below the version (time,
+  number, uploader), ordered by number, then stamp.
+- **The newest build** of a snapshot version is the one with the highest number. Its files are what the snapshot's document names
+  (R-MVN-010).
+- **A read by the base-version name** `<a>-<base>-SNAPSHOT[-<c>].<ext>` on a local or a virtual answers the bytes of the newest build that
+  holds a file of that classifier and extension, with that file's `ETag`; `404` when no build has one. Maven 3 never asks it; the Maven 2
+  clients, Ivy and sbt do.
+- A deploy refuses a base-version file name (`400 snapshot_not_timestamped`, Q-MVN-7): Quader never names a build for a client.
+
+### R-MVN-009 · Superseded snapshot builds
+Priority: **P1** · Covers: PKG-MAVEN-011
+
+Status: **Not built** (MVN-9). Its default waits for the owner's answer to the plan's question 1; this requirement carries the option the
+plan recommends.
+
+- A build that is no longer its snapshot's newest is **superseded**: it stays downloadable by its stamped name and listed under the
+  version's **Earlier builds**, newest first.
+- A superseded build is removed once it has been superseded **and** was last downloaded (or, never downloaded, stored) at least the
+  window ago, counted from the later of the two, by the task `maven-sweep` of a local repository, hourly, at most 10,000 files a run,
+  through the item store with the system actor `removal`; the snapshot's document then names what is left. The newest build is never
+  removed by it.
+- The window is the repository's detail setting `maven.snapshotBuildRetentionDays` (1 to 3650; the field holds `7`), the mechanism of
+  OCI's untagged manifests (oci.md R-OCI-018) with a default of its own. A build that is still read stays, whatever the window, as long as
+  it is read within it. `POST /api/v1/system/tasks/maven-sweep/run` with `{"dryRun": true}` counts what it would remove.
+- A cleanup rule acts on whole versions, a snapshot version with all its builds (Q-MVN-14).
+
+## Metadata
+
+### R-MVN-010 · The computed `maven-metadata.xml`
+Priority: **P1** · Covers: PKG-MAVEN-014, PKG-MAVEN-037
+
+Status: **Not built** (MVN-1 the writer; MVN-3 the documents of the class local; MVN-6 the virtual's).
+
+Quader computes the three documents of a local repository from its rows at each read and stores none of them (Q-MVN-9):
+
+| Level | Path | Content |
+|---|---|---|
+| Artifact | `<g>/<a>/maven-metadata.xml` | `groupId`, `artifactId`; `versioning`: `latest` (the highest version), `release` (the highest release), `versions` in ascending order, `lastUpdated` (Q-MVN-11) |
+| Snapshot version | `<g>/<a>/<base>-SNAPSHOT/maven-metadata.xml` | `groupId`, `artifactId`, `version`; `versioning`: `snapshot` (`timestamp`, `buildNumber` of the newest build), `lastUpdated`, `snapshotVersions`: per classifier and extension the newest build holding such a file, with its `value` and `updated` (Q-MVN-10) |
+| Group | `<g>/maven-metadata.xml` | `plugins`: per artifact of packaging `maven-plugin` its `prefix`, `artifactId` and `name`, from the newest version's `META-INF/maven/plugin.xml` `goalPrefix` (Q-MVN-12) |
+
+- `modelVersion="1.1.0"`; times are UTC, `lastUpdated` and `updated` as `yyyyMMddHHmmss`, from the newest row the document reads, so the same
+  rows render the same bytes. A document lists a version once a file of it is stored; a level with nothing to list answers `404`.
+- Each answer is `text/xml`, with an `ETag` of its bytes and `304` to `If-None-Match`. Its checksum files are the digests of the same
+  rendered bytes (R-MVN-012).
+- A path that is both an artifact's folder and another group's (`org/acme/maven-metadata.xml` where `org.acme:x` and `org.acme.x:y` exist)
+  carries both levels in one document, as the model allows.
+
+### R-MVN-011 · Metadata follows every change
+Priority: **P1** · Covers: PKG-MAVEN-015, PKG-MAVEN-016
+
+Status: **Not built** (MVN-3).
+
+- A deploy, a removal (a file, a build, a version, a folder through `/files/`), a restore from the trash, a copy and a sweep change rows in
+  their transaction and raise the repository's revision; the next read renders the documents anew. There is no recalculation operation:
+  nothing stored can fall out of step.
+- Concurrent deploys of one artifact from several clients each add their rows; no deploy's version or build is lost, as it would be by the
+  last client's `maven-metadata.xml` winning.
+
+### R-MVN-012 · Checksum files
+Priority: **P1** · Covers: PKG-MAVEN-006, PKG-MAVEN-007
+
+Status: **Not built** (MVN-2 the files'; MVN-3 the documents').
+
+- A file's `.sha1`, `.md5`, `.sha256` and `.sha512` are storage.md R-STOR-010's sidecars, answered from Quader's digests through
+  [internal/sidecar](../../../internal/sidecar/sidecar.go) [V]: a read answers the lowercase hex; an upload after its file answers `201` or
+  `409 checksum_mismatch`; one before it waits as pending and binds the uploader's file. No per-repository policy (Q-MVN-13).
+- A document's checksum files are the digests of its rendered bytes; a `PUT` of them answers `201` and stores nothing.
+- Checksum files are not listed as files and are the file's metadata: no download counts, no gate applies (R-STOR-010).
+- No answer carries a checksum header of its own; clients read the checksum files (Q-MVN-13).
+
+### R-MVN-013 · Removal and restore
+Priority: **P1** · Covers: PKG-MAVEN-016
+
+Status: **Not built** (MVN-3).
+
+- A file, a build, a version or a folder is removed through the management API, the screens and `/files/`, with `delete` (R-AUTHZ-006);
+  the removal's hook cascades a file's `.asc` and drops a version row with its last file, a build row with its last file.
+- A removed release file leaves a tombstone of its SHA-256 for the trash can's retention: a deploy of other bytes at its path answers
+  `409 maven_file_exists`, so a client's cached copy never meets another file of the same name.
+- A restore from the trash brings the rows back with the items (`ItemsRestorer`); the documents follow (R-MVN-011).
+
+## The remote class
+
+### R-MVN-014 · The remote: upstreams, what expires, the check of a fetched file
+Priority: **P1** · Covers: PKG-MAVEN-017, PKG-MAVEN-018
+
+Status: **Not built** (MVN-4).
+
+- A remote proxies one upstream URL in the Maven 2 layout and caches what clients ask (R-REPO-025). **A file** is fetched once and kept:
+  releases and snapshot builds never change (`Download`). **A document** (`maven-metadata.xml` at every level, a base-version snapshot
+  name) is kept for the remote's metadata period, 600 s by default, then revalidated with the upstream's `ETag` or `Last-Modified`; a
+  failure serves the stale copy (R-REPO-027, R-REPO-029). An upstream `404` is remembered for the negative period, 300 s by default
+  (R-REPO-028).
+- **The remote's check** (Q-MVN-15): a fetched file's SHA-1 is compared with the upstream's `<file>.sha1`, fetched with it; a difference
+  stores nothing and answers `502 upstream_checksum_mismatch`; an upstream without a `.sha1` stores the file with Quader's digests
+  (H-3418). Quader's own checksum files then answer for it (R-MVN-012).
+- The upstream's documents are served as the upstream wrote them (bounded by `MaxDocumentBytes`, 4 MiB), with their checksum files from
+  the same bytes; their versions fill the catalogue and the rows of the remote's versions.
+- A remote of a snapshot upstream serves its snapshot documents and builds as above; its `maven.versionPolicy` restricts what it asks
+  (R-MVN-005).
+- A remote's POMs are not checked (R-MVN-007) and are served as fetched (Q-MVN-17).
+
+### R-MVN-015 · The remote's presets, probe, catalogue and mirror
+Priority: **P1** · Covers: PKG-MAVEN-017
+
+Status: **Not built** (MVN-5).
+
+| Preset | Upstream URL | Note |
+|---|---|---|
+| `maven-central` (the default) | `https://repo.maven.apache.org/maven2/` | Maven Central |
+| `google` | `https://maven.google.com/` | Android and Google libraries |
+| `gradle-plugins` | `https://plugins.gradle.org/m2/` | Gradle's plugin portal, plugin marker POMs included |
+
+- The creation flow offers the three as one-click choices, the URL field holding Maven Central's; **Test connection** reads `probePath`
+  (`org/apache/maven/apache-maven/maven-metadata.xml`) before saving (R-REPO-065).
+- The catalogue's `Lookup` reads an artifact's document for its versions. It offers no `Search`, whose hint is `noSearch`
+  ([remote-curation.md](../remote-curation.md) Q-CUR-166): the layout has no search and lists no folders. A mirror pass of named packages fetches each version's POM and the files its document and the POM's
+  packaging name (R-REPO-048).
+
+## The virtual class
+
+### R-MVN-016 · The virtual repository
+Priority: **P1** · Covers: PKG-MAVEN-022
+
+Status: **Not built** (MVN-6).
+
+- A file resolves through the members in the tiers of R-REPO-019 (locals, remote caches, upstreams); a claim of a local's group or
+  package keeps every remote away from it (R-REPO-023).
+- **The artifact's document** merges its members' versions (R-REPO-020): the union, in Maven's order, `latest` and `release` recomputed
+  (Q-MVN-11), `lastUpdated` the newest of the members'. **The group's document** merges the plugins, the first member naming an artifact
+  winning. **The snapshot version's document** is the one member's that resolution picks for that version, whole, so a build's files and
+  the document that names them come from one member (Q-MVN-16).
+- A merged document carries the checksums of its own bytes. A `PUT` through the virtual goes to its deploy target (R-REPO-021), else
+  `405 no_deploy_target`.
+- A member that does not take the kind of the path is skipped (R-MVN-005).
+
+### R-MVN-017 · POMs are served as stored
+Priority: **P1** · Covers: PKG-MAVEN-023, PKG-MAVEN-024
+
+Status: **Not built** (MVN-3, MVN-6).
+
+- No class rewrites a POM: the `<repositories>` and `<pluginRepositories>` a third-party POM names stay, so its bytes keep their checksums
+  and their `.asc` signature (Q-MVN-17). The setup's mirror (`<mirrorOf>*</mirrorOf>`, R-MVN-020) routes every repository a POM names
+  through Quader.
+- A virtual repository keeps no copies of its members' POMs, so there is no cache to clean.
+
+## Clients and screens
+
+### R-MVN-018 · Authentication
+Priority: **P1** · Covers: PKG-MAVEN-025, PKG-MAVEN-027, PKG-MAVEN-028
+
+Status: **Not built** (MVN-2; the challenge is the platform's, R-AUTH-002).
+
+- Maven and Gradle send Basic credentials: any user name and a token as the password (R-AUTH-001). The setup puts the token in an
+  environment variable (`${env.QUADER_TOKEN}`), never in the POM.
+- A read an anonymous caller may not make answers `401` with `WWW-Authenticate: Basic realm="Quader"`, so Maven retries with its
+  credentials; a repository that hides its existence answers `404` and Maven never retries (H-3416).
+- There is no setting to force authentication and no existence check before authentication (Q-MVN-18): a repository an anonymous caller
+  may read serves it what it holds, and a `401` already tells a client to authenticate.
+
+### R-MVN-019 · Gradle
+Priority: **P1** · Covers: PKG-MAVEN-001
+
+Status: **Not built** (MVN-2 the files; MVN-11 the client's case).
+
+- Gradle reads and publishes through the same URL with `maven { url = … }`; its publications are timestamped snapshots and releases as
+  Maven's (R-MVN-006, R-MVN-008). A `.module` file is stored, checksummed and served as a version file; nothing reads its variants yet
+  (H-3424).
+- A Gradle plugin is resolved through a remote of the preset `gradle-plugins`: its marker `<id>:<id>.gradle.plugin` is an ordinary POM.
+- Ivy layouts, sbt's base-version snapshots and Gradle's Ivy repositories are not served (Q-MVN-1, H-3412, H-3413).
+
+### R-MVN-020 · Clients, setup and guide
+Priority: **P1** · Covers: PKG-MAVEN-029
+
+Status: **Not built** (MVN-10).
+
+The setup of a repository offers, for each class, the snippets of `maven` and `gradle`, the URL, the user name and the token variable
+filled in:
+
+| Client | Snippet | Classes |
+|---|---|---|
+| Maven, read | `settings.xml`: a `<server>` with the repository's key as `<id>` and `${env.QUADER_TOKEN}`, a `<mirror>` of `*` to `<repo>` | virtual, remote, local |
+| Maven, deploy | `distributionManagement` with `<repository>` and `<snapshotRepository>` on `<repo>`, and the same `<server>` | local, virtual with a deploy target |
+| Gradle, read | `repositories { maven { url = uri("<repo>"); credentials { … System.getenv("QUADER_TOKEN") } } }` in Kotlin and Groovy | all |
+| Gradle, publish | `plugins { id("maven-publish") }`, `publishing { repositories { maven { … } } }` | local, virtual with a deploy target |
+| Gradle, plugins | `pluginManagement { repositories { maven { … } } }` in `settings.gradle(.kts)` | a remote of `gradle-plugins` or a virtual over one |
+
+- The guide (`Guide`) explains the repository URL, releases and snapshots in one repository, a deploy and a resolve with both clients,
+  and how to bound earlier builds (R-MVN-009).
+- The client list of the web's setup and the repository's page name both clients (`FORMAT_CLIENTS`).
+
+### R-MVN-021 · Screens
+Priority: **P1** · Covers: PKG-MAVEN-001
+
+Status: **Not built** (MVN-10).
+
+- **Creation** follows the plain path: "New Maven repository", the class, the key, for a remote the presets (R-MVN-015), for a virtual its
+  members; `maven.versionPolicy` and `maven.snapshotBuildRetentionDays` are behind **Advanced settings**.
+- **A package** is named `groupId:artifactId`; its versions list releases and snapshot versions in Maven's order, newest first, a
+  snapshot marked as such.
+- **A version** shows the POM's name, description, URL, licenses and SCM; its files grouped by classifier and extension (the POM first,
+  then the main artifact, then the classified ones) with sizes; its dependencies by scope; its signatures; a snapshot version its newest
+  build and **Earlier builds**, each named by its time and number, ten rows, then **Show all** growing the page.
+- A file's SHA-1, SHA-256 and the `.asc`'s fingerprint stand in the file's details with a copy action, never as a name or a column
+  (R-UI-283). The views read again by themselves while a deploy runs (R-UI-213) and load with the spinner (R-UI-217).
+
+## Scanning, signatures and the Bastion
+
+### R-MVN-022 · Signatures and the Bastion
+Priority: **P1** · Covers: PKG-MAVEN-007
+
+Status: **Not built** (MVN-3).
+
+- **Signatures** (R-SIG-002's row): a file's `<file>.asc` is a detached OpenPGP signature of the file, role `publisher`, uploaded beside
+  it, read by `gpg --verify` and Maven's signature-checking plugins; the detector counts its packets with
+  [openpgp.go](../../../internal/formats/untrusted/openpgp.go) [V] and names the file as the subject. Quader's receipt attestation is made
+  of every file that is not a checksum file or an `.asc`. A `.sigstore.json` is stored as a plain file (Q-MVN-19, H-3414).
+- **The Bastion** serves the format through R-BAS-058's rules: files are `Download`, documents and the base-version name `Computed` with an
+  `ETag` of their bytes; the error shape is `catalog.ShapeText` (Q-MVN-22); nothing is declared for `ReplayHeaders`.
+
+### R-MVN-023 · Vulnerabilities, the runtime and malware
+Priority: **P1** · Covers: PKG-MAVEN-001
+
+Status: **Not built** (MVN-7 the adapter and the extractors, MVN-P1 the runtime's product; MVN-3 the gate's answer).
+
+- **Vulnerabilities** (`VulnerabilityAdapter`): the OSV ecosystem `Maven`; an advisory's name `groupId:artifactId` as stored, its versions
+  in R-MVN-004's order. A snapshot version is matched by its place in that order (`4.3-SNAPSHOT` below `4.3`).
+- **The runtime** (Q-MVN-20, R-VULN-056): a version declares Java by the class-file version of its main JAR (the file without a
+  classifier, extension `jar`): the highest `major_version` of the first 64 `.class` entries outside `META-INF/versions/`, read as the
+  line `major_version − 44` (52 is `8`, 65 is `21`). The product is `eclipse-temurin` (`runtimeeol.ProductJava`), whose lines endoflife.date
+  names `8` to `27` [V-live], shown as "Java" and judged as a target: every line from it runs it, as .NET's.
+  A version without a main JAR declares nothing. The row of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` is
+  `{runtimeeol.ProductJava}` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V]).
+- **Dependencies** (`DependencyRanges`, R-API-086): the POM's `dependencies` with their scopes; a version range in Maven's syntax
+  (`[1.0,2.0)`, `(,1.5]`, `[1.2]`) is read by the leaf of R-MVN-004.
+- **Malware**: every stored file passes the gate (R-MAL-013). A refused download answers `403` with one line `malware_found: <text>` of
+  `text/plain`, a pending check `503` with `Retry-After` and `malware_check_pending: <text>` (R-MAL-016's row); Maven prints the status
+  line only (Q-MVN-22).
+
+### R-MVN-024 · Exposure
+Priority: **P1** · Covers: PKG-MAVEN-001
+
+Status: **Not built** (MVN-8).
+
+Maven implements `Exposure` (R-EP-012, R-EP-018, Q-MVN-21):
+
+| Dimension | Maven |
+|---|---|
+| `packages` | globs over `groupId:artifactId` (`org.acme:*`, `org.acme.*:*`) |
+| `paths` | the Maven 2 paths of R-MVN-003; a pattern inside a package's folder is refused at the save (Q-AUTHZ-255) |
+| `versions` | globs over the version, and `range` in Maven's syntax (`[2.0,4.0)`), validated by the leaf of R-MVN-004 |
+| `prereleases` | `true` exposes R-MVN-004's pre-releases, snapshot versions included |
+| `distTags` | none: Maven has no tags |
+
+- An artifact's document lists only the versions a rule admits; a snapshot version's document and a group's document answer `404` when
+  no rule admits the version or the package; a document's checksum files follow its filtered bytes.
+
+### R-MVN-025 · Cleanup, quotas and promotion
+Priority: **P1** · Covers: PKG-MAVEN-011
+
+Status: **Not built** (MVN-7).
+
+- **Cleanup rules** (R-STOR-038) act on versions: a release, or a snapshot version with all its builds (Q-MVN-14). R-STOR-038's table
+  gains the row: Maven, version line major.minor.patch, nothing protected by the format, a removal removes every file of the version and
+  of each build. Superseded builds are R-MVN-009's.
+- **Quotas** count every stored file, superseded builds until they are removed.
+- **Promotion** (R-STOR-119): a version's closure is its files, every build of a snapshot version included; Maven names no
+  `VersionCopier`, and a copy cannot rename (`422 rename_not_supported`): the coordinates are inside the POM.
+
+## Tests
+
+### R-MVN-026 · Tests and what they cost
+Priority: **P1** · Covers: quader-only
+
+Status: **Not built** (each package its own tier; MVN-11 the e2e set).
+
+| Tier | What | Data | Run time [I] |
+|---|---|---|---|
+| Unit | the layout's parse, the version order with Maven's reference vectors, ranges, the POM reader with parents and properties, the metadata writer's golden files, `plugin.xml`, the class-file version | strings and XML of bytes; one JAR of about 600 bytes built in code | about 3 s |
+| Kit (`formattest`) | checks 4, 5, 8, 10, 11, 12, 18, 19, 21 to 26 and 28 over a local, a remote and a virtual fixture; the sidecar cases of check 26 | a POM, a JAR and an `.asc` of a few hundred bytes | about 0.5 s |
+| Integration `mavenlocal` | deploy rules, a snapshot's builds and its document, checksum files, the base-version read, removal, `/files/` | about 20 files of bytes | about 3 s |
+| Integration `mavenremote` | the counting stub `test/mavenstub`: a file fetched once, a document revalidated, the negative cache, the `.sha1` check, a snapshot upstream | the stub's 3 artifacts of bytes | about 3 s |
+| Integration `mavenvirtual` | the merge, the snapshot document of one member, the deploy target | a local and the stub | about 2 s |
+| e2e, set `maven` (`e2e (maven)`) | four cases, one per client difference: Maven's deploy and strict-checksum resolve through a virtual; a snapshot deployed twice and resolved; a release redeployed with other bytes and what Maven prints; Gradle's publish with `.module` and a `1.+` resolve | the stub's artifacts and the test's JARs of about 600 bytes | the step about 2 minutes; the leg about 8 minutes in CI |
+
+The client image `quader-e2e-mavenclients` carries Eclipse Temurin's JDK 21, Maven 3.10.3, Gradle 9.9.4 and the two Maven plugins the cases
+run, about 365 MB compressed (Q-MVN-23). With 25 formats the cost stays a constant of the format's own: the leg starts on the format's own
+files, loads only its image, and the nightly's `format-maven` goes into the lane that ends first.
+
+## Changes to other pages
+
+Made by the packages that build F7 (the plan's checklist): the product Java of R-VULN-056's table (MVN-P1); R-ARCH-005's route row,
+R-API-079's row and R-REPO-006's layout row (MVN-2); R-SIG-002's row, R-MAL-016's row and R-STOR-010's list of formats that opt in (MVN-3);
+R-REPO-065's probe row and R-OPS-049's row (MVN-4); R-REPO-062's presets and R-REPO-066's preset repositories (MVN-5); R-STOR-038's row and
+R-VULN-056's format list (MVN-7); R-EP-018's row (MVN-8); the page's rows in [spec/README.md](../README.md) (made in this change).
+[storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
+needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
+
+## Deferred
+
+| Catalog ID | Priority | Note |
+|---|---|---|
+| PKG-MAVEN-008, PKG-MAVEN-009 | P2 | A deploy dialog that parses coordinates and a generated POM: the screen's upload of F7 takes a POM and its files; a JAR alone is deployed with `mvn deploy:deploy-file`. |
+| PKG-MAVEN-019, PKG-MAVEN-020 | P2 | Fetching a JAR or its sources ahead, and browsing an upstream's folders: a mirror pass (R-MVN-015) fetches named packages ahead. |
+| PKG-MAVEN-021 | P2 | An upstream that needs cookies and credentials on another host (H-3419). |
+| PKG-MAVEN-026 | P2 | Signing JARs on download: it would change bytes whose checksums and `.asc` a client checks. |
+| PKG-MAVEN-030 | P2 | A personalised settings file: the setup already fills the caller's URL and user. |
+| PKG-MAVEN-031 to PKG-MAVEN-033, PKG-MAVEN-039 | P2 | The Maven Indexer's `.index/`, `archetype-catalog.xml` and `.meta/` (H-3415). |
+| PKG-MAVEN-034, PKG-MAVEN-035 | P2, Later | A wrapper of the companion CLI and a build-tool plugin: Quader has neither. |
+
+## Security notes
+
+- **A release never changes** (R-MVN-006): a dependency pinned to a version gets the bytes it was tested with, and a removed release
+  cannot come back with other bytes while its tombstone lives (R-MVN-013).
+- **Dependency confusion.** A virtual repository over a local and Maven Central resolves locals first; a claim of the local's group keeps
+  every remote away from it (R-MVN-016, R-REPO-023), and the first publish of a name a remote serves is a `manage` holder's decision
+  (R-REPO-048).
+- **The repositories a POM names** reach their hosts directly unless the client mirrors `*` through Quader; the setup does (R-MVN-017,
+  H-3425).
+- **Checksums are transport integrity**: Quader computes them; `.asc` signatures are what a publisher's identity rests on (R-MVN-022).
+- **A token stays out of the POM**: the snippets read it from the environment (R-MVN-018).
+
+## Decisions
+
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+
+### Q-MVN-1 · A format of its own at `/api/maven/`, the Maven 2 layout only
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format `maven` at `/api/maven/<p>/<r>/` with the one layout `maven`; Gradle uses it; Ivy and sbt are no F7 clients (chosen) | The dispatcher's mount as for every format [V]; Maven 3, Maven 4 and Gradle speak exactly this layout; R-REPO-006 anticipated one layout per format | An Ivy or sbt user needs another format later (H-3412, H-3413) |
+| (b) The format with configurable layouts (Maven 1, Ivy, custom patterns) | One format for the whole family | Every rule, document and screen depends on the layout; nobody of F7's clients needs it |
+| (c) Maven content as generic files | No format | No metadata, no snapshot builds, no remote that understands documents |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-001, R-MVN-002, R-MVN-019.
+
+### Q-MVN-2 · The package is `groupId:artifactId`, case kept
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `groupId:artifactId` as written (chosen) | The coordinates every Maven user reads; OSV's Maven names have this form; Maven's paths are case-sensitive | Two names differing in case are two packages |
+| (b) The artifact ID alone, the group a namespace | Shorter names | Artifact IDs repeat across groups (`core`, `api`) |
+| (c) Case-folded names | One package per spelling | Maven itself would see two paths |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-003.
+
+### Q-MVN-3 · A path outside the layout is refused; the root's auxiliary files answer `404`
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `400 invalid_path` on a `PUT` outside the layout; `404` for `archetype-catalog.xml`, `.index/`, `.meta/` (chosen) | Every stored file has coordinates, so documents, rules and screens see all of it; F7's clients write nothing else | A hand-made file needs a generic repository |
+| (b) Accept and leave unindexed | Any file fits | Files no document, rule or screen sees |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-002, R-MVN-003.
+
+### Q-MVN-4 · Versions in Maven Resolver's generic order; equal strings by their text
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Maven Resolver's generic scheme, which Maven 3 and 4 use for ranges and metadata; a tie broken by the string (chosen) | The order the clients resolve by; `1.0` and `1` stay two folders | A tie order Maven does not define |
+| (b) `maven-artifact`'s ComparableVersion | The older class | It differs from the resolver's in edge cases of qualifiers [I] |
+| (c) SemVer | Shared code | Most Maven versions are not SemVer |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-004.
+
+### Q-MVN-5 · One repository takes releases and snapshots
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both by default; `maven.versionPolicy` behind the advanced settings (chosen) | The plain path: one repository, one URL in `distributionManagement`; the split stays for those who want it | A team that wants two repositories sets one field twice |
+| (b) Two repositories created together | The classic split | Two repositories for a plain user who asked for one |
+| (c) A required choice at creation | Explicit | A step in the creation flow nobody needs (the plain path of [api-and-ui.md](../api-and-ui.md) R-UI-067) |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-005, R-MVN-021.
+
+### Q-MVN-6 · A release file never changes
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The same bytes `200`, other bytes `409 maven_file_exists` for everyone (chosen) | Maven caches a release in `~/.m2` forever and never fetches it again, so another file under the name splits the world in two; a retried deploy passes; Helm and PyPI refuse alike | A broken release needs a new version |
+| (b) `overwrite` allows it | The catalog's rule | Clients that fetched it keep the old bytes silently |
+| (c) A per-repository switch | Choice | A setting whose one effect is inconsistent caches |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-006, R-MVN-013.
+
+### Q-MVN-7 · Snapshots only as timestamped builds
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A deploy of a base-version name answers `400 snapshot_not_timestamped`; a read of it answers the newest build (chosen) | Maven 3, Maven 4 and Gradle deploy timestamped builds; Quader never invents a stamp; old readers still find the newest file | sbt's and Maven 2's base-version deploys are refused (H-3412) |
+| (b) Quader stamps a base-version deploy itself | sbt deploys | Files of one deploy arrive in separate requests; which belong to one build is a guess |
+| (c) Store base-version files as they come, overwritten | Old clients | A path whose bytes change, outside the documents |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-006, R-MVN-008.
+
+### Q-MVN-8 · The POM check is always on, with the parent applied
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Always on, `groupId` and `version` from `<parent>` when the POM has none, `${…}` of its own properties resolved; remotes unchecked (chosen) | A mismatch would list a version under the wrong coordinates; inheritance is the common case; a remote serves the upstream | A legacy POM with wrong coordinates cannot be deployed (H-3417) |
+| (b) A switch to turn it off | The catalog's switch | A setting whose one effect is inconsistent metadata |
+| (c) Only the POM's own elements | Simple | Refuses valid POMs that inherit |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-007.
+
+### Q-MVN-9 · `maven-metadata.xml` is computed at each read; a client's is discarded
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Rendered from rows at each read, never stored; a client's `PUT` of it and its checksums answers `201` and stores nothing (chosen) | Concurrent deploys lose nothing; removals, copies and sweeps need no recalculation; a virtual merges rows; Helm's index is built alike [V] | The document's checksums and the document can differ across a deploy between two reads (H-3411) |
+| (b) Store the client's document | What a plain file server does | The last deployer wins and versions vanish; removals leave stale documents |
+| (c) Compute and store after each deploy | A file to serve | A second truth to keep in step |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-006, R-MVN-010, R-MVN-011.
+
+### Q-MVN-10 · A snapshot's document names, per file kind, the newest build that has it
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `snapshotVersions` per classifier and extension point at the newest build holding that file; `snapshot` at the newest build (chosen) | A client mid-deploy reads a file that exists, never a `404`: the JAR of build 7 may be named while build 8's POM already is; no timer, no transaction across `PUT`s | For a few seconds a POM and a JAR may come from adjacent builds |
+| (b) A build listed only after the client's metadata `PUT` names it | Exactly what a plain file server shows | A deploy through `curl` or `/files/` sends no document and would never be listed |
+| (c) A build listed at its first file | Simple | A resolve mid-deploy reads a file the build does not have yet |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-010.
+
+### Q-MVN-11 · `latest` and `release` are the highest versions, not the last deployed
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The highest version and the highest release in Maven's order (chosen) | A deterministic answer from rows; the same as Quader's latest version of a package (R-STOR-038); a hotfix of an old line does not become `release` | Differs from a repository that records the last deploy |
+| (b) The last deployed | What Maven's deploy writes | A backport of 1.2.9 after 2.0.0 would make `RELEASE` resolve to 1.2.9 |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-010, R-MVN-016.
+
+### Q-MVN-12 · A group's plugin prefixes are read from the plugin's descriptor
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `goalPrefix` of `META-INF/maven/plugin.xml` in the JAR of a version of packaging `maven-plugin`, the newest version's (chosen) | The prefix Maven's plugin tools write; bounded by R-ARCH-028's zip reader [V] | A JAR read at the upload |
+| (b) Derived from the artifact ID (`foo-maven-plugin` is `foo`) | No read | Wrong for plugins that set their own prefix |
+| (c) No group document | Nothing to build | `mvn foo:goal` fails for an internal plugin |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-010.
+
+### Q-MVN-13 · Checksum files are Quader's, with no policy and no header
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) R-STOR-010's sidecars: Quader's digests answered, an uploaded one compared; no per-repository policy; no checksum response header (chosen) | Quader hashes every byte, so its answer is right; Maven and Gradle read the files; no client of F7 needs its own checksum trusted, which answers Q-STOR-640's revisit with no | A client that never uploads checksums is not refused |
+| (b) A policy "verify against client checksums" | The catalog's default | A file the client sent without a checksum would be unreadable by its checksum |
+| (c) Checksum headers on every file | One request fewer per file | A header no Maven document defines |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-012.
+
+### Q-MVN-14 · The cleanup engine's unit is the version; a snapshot version is one
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+Context: [storage.md](../storage.md) Q-STOR-643 (the owner, 2026-12-06) made a cleanup rule's `keepNewest` the one way to bound versions and
+left the unit of a snapshot to Maven's planner.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version: `4.3-SNAPSHOT` with all its builds is one version, a pre-release; its superseded builds go by R-MVN-009 (chosen) | The engine, its conditions and its screen stay as built; `prereleasesOnly` and `keepNewest` read snapshot versions as a person does; one finding and one grade per snapshot | Builds are bounded by R-MVN-009, not by a rule |
+| (b) A build is a version | `keepNewest` counts builds | A snapshot deployed per commit floods the version list, the findings and the grades; `keepNewest` would then count builds against releases |
+| (c) A second unit, builds, in the engine | One engine for both | A platform change for one format, and a second condition to explain |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-008, R-MVN-009, R-MVN-025.
+
+### Q-MVN-15 · A remote's presets, periods and check
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Maven Central (default), Google's Maven repository, Gradle's plugin portal; documents 600 s, a `404` 300 s; a file checked against the upstream's `.sha1` (chosen) | The three upstreams a JVM build meets; Central sends no `Cache-Control` [V-live], so the period is Quader's, as Debian's, Terraform's and Ansible's 600 s and 300 s [V]; Central's `.sha1` is required of every file [V-live] | A just-published version can wait up to 300 s behind a `404` |
+| (b) npm's 7,200 s for documents | The catalog's period | A new upstream version unseen for two hours |
+| (c) No check of fetched files | One request fewer | A corrupted transfer stored for good |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-001, R-MVN-014, R-MVN-015.
+
+### Q-MVN-16 · A virtual's snapshot document comes whole from one member
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The artifact's and the group's documents merged; a snapshot version's from the member resolution picks for it (chosen) | The files a snapshot document names are in the member that serves them; R-REPO-020 picks per version | A newer build in a later member is not seen while an earlier member has the version |
+| (b) Merge builds across members | The newest build anywhere | A document naming a file another member serves, resolved to a member that lacks it |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-016.
+
+### Q-MVN-17 · POMs are served as stored
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No rewriting; the setup's `mirrorOf *` routes the repositories a POM names (chosen) | A POM keeps its checksums and its `.asc` signature; nothing to cache or clean | A client without the mirror reaches those hosts (H-3425) |
+| (b) Strip `<repositories>` in virtual repositories | The catalog's default | Breaks the POM's signature; needs rewritten checksums and a cache |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-014, R-MVN-017.
+
+### Q-MVN-18 · No forced authentication and no existence check before it
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Neither setting: an anonymous caller who may read is served, one who may not gets `401` (chosen) | Visibility and members decide access (the plain path of [api-and-ui.md](../api-and-ui.md) R-UI-067); a `401` already makes Maven send its credentials | A repository that hides its existence gets no credentials (H-3416) |
+| (b) "Force authentication" per virtual repository | The catalog's switch | A second access concept beside visibility |
+| (c) `404` before `401` for absent paths | Fewer round trips | Tells an anonymous caller which paths exist |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-018.
+
+### Q-MVN-19 · `.asc` is the signature; a Sigstore bundle is a file
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `.asc` declared and detected; `.sigstore.json` stored as a plain file (chosen) | Maven Central requires `.asc` and names no Sigstore bundle [V-live]; the OpenPGP reader exists [V] | A Sigstore bundle is not verified (H-3414) |
+| (b) Both declared | Ready for Sigstore | A kind no Maven tool of F7 writes or reads |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-022.
+
+### Q-MVN-20 · Java is declared by the main JAR's class-file version
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The highest class-file version of the main JAR's first 64 classes, as a target; the product `eclipse-temurin`, shown as "Java" (chosen) | What the JVM itself enforces; read from bytes Quader holds; Temurin is the vendor-neutral free build whose lines endoflife.date lists | One vendor's dates stand for Java's; a JAR without classes declares nothing |
+| (b) `maven.compiler.release` of the POM | No JAR read | Often inherited or absent |
+| (c) Nothing | No work | A Maven version cannot show that its Java has ended |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-023.
+
+### Q-MVN-21 · Maven is exposable
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Exposure` with packages, paths, versions with Maven ranges and pre-releases (chosen) | A public endpoint for an open-source group is a common Maven setup; the documents filter by version | One more adapter |
+| (b) Not exposable (`422 format_not_exposable`), as Helm and PyPI [V] | Nothing to build | A Maven repository cannot be published on a public endpoint |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-024.
+
+### Q-MVN-22 · An error is one line of plain text
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `text/plain`, `<code>: <text>`, as PyPI's (`catalog.ShapeText`) (chosen) | Maven prints the status line only; `curl` and a browser show the text | — |
+| (b) A problem document | Shared shape | Nothing of Maven reads it |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-022, R-MVN-023.
+
+### Q-MVN-23 · One client image for Maven and Gradle
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One image: Temurin JDK 21 (213.6 MB) with Maven 3.10.3 (9.3 MB) and Gradle 9.9.4 (135.1 MB), about 365 MB (chosen) | One pod and one image per format, as PyPI's four clients share 323 MB [V]; the JDK is shared | Gradle's 135 MB are loaded for Maven's cases too |
+| (b) Two images (`maven:3.10.2-eclipse-temurin-21-noble` 245.5 MB, `gradle:9.9.4-jdk21-noble` 412.5 MB) | Upstream images | 658 MB, two pods, the JDK twice |
+
+Sizes are the compressed sizes Docker Hub and the distribution sites list [V-live].
+
+**Choice:** (a). **Applied in the spec:** R-MVN-026.
+
+### Q-MVN-24 · The POM is the version's lead file; a version is one download
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `FetchLeadFile` on the POM, `DownloadUnitVersion` (chosen) | Every resolve reads the POM, a `pom` packaging has nothing else; a build's POM, JAR and sources are one fetch | A JAR fetched without its POM counts nothing |
+| (b) `FetchAnyFile` | Any file counts | A POM and its JAR would count twice |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-001.
+
+## What this does not cover
+
+### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
+
+Component: the artifact's document (R-MVN-010). Subject: a client resolving `[1.0,2.0)` or `latest.release` in the seconds between a new
+release's first and last `PUT`. Dormant until MVN-3 lands. The version is listed at its first file; the client may fetch a file that is not
+there yet and fail. What makes it real: a consumer that resolves ranges while a producer deploys the same artifact.
+
+### H-3411 · A document and its checksum read across a deploy differ
+
+Component: the computed documents (R-MVN-010). Subject: a client that reads `maven-metadata.xml` and then its `.sha1` while a deploy
+changes the rows. Dormant until MVN-3 lands. Maven warns by default and fails under `--strict-checksums`; a retry passes. What makes it
+real: strict checksums on a busy artifact.
+
+### H-3412 · Base-version snapshot deploys of sbt and Maven 2 are refused
+
+Component: the deploy (R-MVN-006). Subject: clients that write `<a>-<base>-SNAPSHOT.jar`. Dormant until MVN-2 lands. What makes it real:
+an sbt project publishing snapshots; a format or a stamping rule for sbt closes it.
+
+### H-3413 · Ivy layouts are not served
+
+Component: the format (Q-MVN-1). Subject: Ivy, sbt with Ivy publishing, Gradle's `ivy { }` repositories. Live as long as no Ivy format
+exists.
+
+### H-3414 · A Sigstore bundle beside a file is not verified
+
+Component: signatures (R-MVN-022). Subject: `<file>.sigstore.json`. Dormant until MVN-3 lands; stored and served as a plain file. What makes
+it real: Maven Central or Maven's tools adopting Sigstore bundles.
+
+### H-3415 · No Maven index and no archetype catalog
+
+Component: the routes (R-MVN-002). Subject: IDEs that search a repository's `.index/`, `mvn archetype:generate` against a repository's
+`archetype-catalog.xml`. Live: both answer `404`. What makes it real: a team that relies on IDE search of internal artifacts or on internal
+archetypes.
+
+### H-3416 · A repository that hides its existence gets no credentials from Maven
+
+Component: authentication (R-MVN-018). Subject: a private repository with hidden existence, which answers `404` to an anonymous read.
+Dormant until MVN-2 lands. Maven sends credentials only after a `401`, so it never reads such a repository. What makes it real: hidden
+existence on a Maven repository; the guide says to leave it off for Maven.
+
+### H-3417 · A legacy POM whose coordinates differ from its path cannot be deployed
+
+Component: the POM check (R-MVN-007). Subject: old artifacts imported with a hand-made path. Dormant until MVN-2 lands. What makes it real:
+a migration of an old repository; the import path of [import.md](../import.md) decides.
+
+### H-3418 · A remote's file without an upstream `.sha1` is stored unchecked
+
+Component: the remote's check (R-MVN-014). Subject: an upstream that serves no checksum files. Dormant until MVN-4 lands. The file is stored
+with Quader's digests; the verified TLS connection to the upstream is the remaining protection.
+
+### H-3419 · An upstream that needs cookies or credentials on another host is not reachable
+
+Component: the remote (R-MVN-014). Subject: upstreams that redirect to a login host and keep a session cookie. Live for every format; the
+Deferred table's PKG-MAVEN-021.
+
+### H-3420 · Java is read from the first 64 classes of the main JAR only
+
+Component: the runtime (R-MVN-023). Subject: a JAR whose later classes need a higher Java, a multi-release JAR, a version whose code is in
+a classified JAR. Dormant until MVN-7 lands; the declaration is then too low.
+
+### H-3421 · Superseded builds count against the quota until the sweep removes them
+
+Component: R-MVN-009. Subject: a CI that deploys a snapshot on every commit. Dormant until MVN-9 lands. A quota can refuse a deploy while
+superseded builds wait for their window.
+
+### H-3422 · An interrupted deploy leaves a partial version
+
+Component: the deploy (R-MVN-006). Subject: a release whose client stopped after some files. Dormant until MVN-2 lands. The version is
+listed with what arrived; its files cannot change, so a new deploy must use a new version or remove this one first.
+
+### H-3423 · A plugin prefix is the newest version's
+
+Component: the group's document (R-MVN-010). Subject: a plugin that changed its `goalPrefix` between versions. Dormant until MVN-3 lands;
+the older prefix stops resolving.
+
+### H-3424 · Gradle module metadata is stored but not read
+
+Component: R-MVN-019. Subject: the variants, capabilities and dependency constraints of a `.module` file. Dormant until MVN-2 lands; the
+screens show the POM's dependencies only.
+
+### H-3425 · The repositories a POM names are reached directly by a client without the mirror
+
+Component: R-MVN-017. Subject: a build whose settings have no `mirrorOf *`. Live for any such client; Quader never sees those requests.
+
+### H-3426 · A relocation is shown but not followed
+
+Component: the screens (R-MVN-021). Subject: a POM with `distributionManagement/relocation`. Dormant until MVN-10 lands; the version page
+names the new coordinates and links nothing.
