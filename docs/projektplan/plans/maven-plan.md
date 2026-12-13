@@ -3,8 +3,8 @@
 > **State (2026-12-13):** MVN-P1 built (Java in the end-of-life data); MVN-1 in work. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
-> Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a snapshot's superseded builds stay 7 days after their last read
-> (Q-MVN-27). A package that lands is deleted here in the same commit.
+> Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a sweep of a snapshot's superseded builds exists and is off by
+> default (Q-MVN-27). A package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-13 against `main` at `7a79b4191`. Marks: **[V]** read in this repository's code or a test's
 record; **[V-live]** one request to the upstream named, on 2026-12-13; **[I]** computed or inferred. Builder-days and the seconds of tests to
@@ -27,7 +27,7 @@ flowchart TB
   ONE --> RENDER["rendered from rows: per classifier and extension<br/>the newest build holding it (MVN-1, MVN-3)"]
   RENDER --> F["GET lib-4.3-20261213.101500-8.jar and .sha1"]
   R --> C["GET junit/junit/4.13.2/…"] --> RM["remote: fetched once with the upstream's .sha1,<br/>documents fresh 600 s, a 404 300 s (MVN-4)"]
-  ROWS -. "hourly" .-> SW["maven-sweep: superseded builds after the window (MVN-9)"]
+  ROWS -. "hourly, where turned on" .-> SW["maven-sweep: superseded builds after the window (MVN-9)"]
 ```
 
 ## The platform, today and what F7 needs
@@ -40,7 +40,7 @@ flowchart TB
 | Untrusted input | `untrusted.DecodeXML` ([xml.go](../../../internal/formats/untrusted/xml.go)), `NewZip` and `ReadEntry` ([zip.go](../../../internal/formats/untrusted/zip.go)), `OpenPGPSignatures` ([openpgp.go](../../../internal/formats/untrusted/openpgp.go)) | a POM, `plugin.xml`, class-file headers, `.asc` | none | R-MVN-007, R-MVN-022, R-MVN-023 (MVN-1, MVN-3) |
 | A fill checked against a checksum | `BeforeArtifact` returns `Digests{SHA256, SHA512, SHA1, MD5}` ([hooks.go](../../../internal/formats/hooks.go)); PyPI reads its page through `h.Remote().Metadata` inside it ([remote.go](../../../internal/formats/pypi/remote.go)) | the upstream's `<file>.sha1` before the fill | none: the `.sha1` is read as a document of the remote | R-MVN-014 (MVN-4) |
 | The Java runtime | `runtimeeol` knows nodejs, dotnet, dotnetfx, ansible-core, kubernetes, debian, ubuntu, python ([runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go)); `targetRule` judges .NET | Java by its line | one product row `ProductJava = "eclipse-temurin"`, label "Java", `targetRule` over the line's number; endoflife.date lists lines `8` to `27` [V-live] | R-MVN-023 (MVN-P1) |
-| Bounding a snapshot's builds | cleanup rules on versions (R-STOR-038); OCI's `oci-sweep` of untagged manifests ([sweep.go](../../../internal/formatdata/oci/sweep.go), `startOCISweep` of [wire_formats.go](../../../internal/app/wire_formats.go)) | superseded builds removed after a window | a format-owned sweep in the same shape; the engine unchanged (Q-MVN-14) | R-MVN-009 (MVN-9) |
+| Bounding a snapshot's builds | cleanup rules on versions (R-STOR-038); OCI's `oci-sweep` of untagged manifests ([sweep.go](../../../internal/formatdata/oci/sweep.go), `startOCISweep` of [wire_formats.go](../../../internal/app/wire_formats.go)) | superseded builds removed after a window where a repository turns it on (off by default) | a format-owned sweep in the same shape; the engine unchanged (Q-MVN-14) | R-MVN-009 (MVN-9) |
 | Exposure | `Exposure()` in npm, NuGet, OCI, generic and ClamAV; not Helm, not PyPI | packages, versions with Maven ranges, pre-releases | the format's adapter | R-MVN-024 (MVN-8) |
 | The format list and the legs | `FORMATS` of [e2e-legs.sh](../../../.github/scripts/e2e-legs.sh) names ten legs; `e2eFormats` of [e2elegs_test.go](../../../internal/tools/ciworkflows/e2elegs_test.go); no path of the repository matches the word `maven` | a leg of its own, its own image | the usual rows; the word `maven` is safe as a name pattern | R-MVN-026 (MVN-11) |
 
@@ -67,7 +67,7 @@ flowchart TB
 | MVN-6 | The virtual: the artifact's and the group's documents merged from rows, the snapshot document of one member, the deploy target, the members skipped by `versionPolicy`; `VirtualFormatName`; kit check 5 | R-MVN-016, R-MVN-017 | `internal/formats/maven/{virtual,handlers_virtual}.go`, `test/integration/mavenvirtual/` | unit: the merge over fakes, 0.2 s; integration `mavenvirtual` (a local and the stub), about 2 s | 1.5 | MVN-4 |
 | MVN-7 | The view and its extractors: the POM's facts, files grouped, dependencies by scope; the Java extractor and its source in `runtimeSources()`; `DependencyRanges`, `VersionLiner`, `VulnerabilityAdapter` (OSV `Maven`); R-STOR-038's row and `TestR_VULN_038_…`'s row | R-MVN-004 (lines), R-MVN-023, R-MVN-025 | `internal/formats/maven/{view,dependencies,cleanup,vulnerability}.go`, `internal/formatdata/maven/facts.go`, `internal/packages/runtimes/runtimes.go`, `internal/formats/all/runtimes_test.go`, `internal/app/wire_remote_describe.go` | unit: the extractor over the JAR of MVN-1, ranges and lines, about 1 s; kit check 11 | 2 | MVN-2, MVN-P1 |
 | MVN-8 | `Exposure`: packages, paths, versions with Maven ranges, pre-releases; the documents filtered by it; R-EP-018's row; `exposure_test.go`'s unregistered name | R-MVN-024 | `internal/formats/maven/exposure.go`, `internal/formats/maven/documents.go` (the filter), `internal/authz/exposure_test.go`, `docs/spec/endpoints.md` | unit: ranges and globs, 0.2 s; integration `mavenlocal` (an endpoint's rule), about 1 s | 1 | MVN-3 |
-| MVN-9 | The sweep of superseded builds: `maven-sweep` hourly, the window `maven.snapshotBuildRetentionDays` with the owner's default, the dry run, the earlier builds in the version's API data | R-MVN-009 | `internal/formatdata/maven/sweep.go`, `internal/formats/maven/settings.go`, `internal/app/wire_formats.go` | unit: the sweep over fakes, 0.3 s; integration `mavenlocal` (a window of one day under a test clock), about 1 s | 1.5 | MVN-3 |
+| MVN-9 | The sweep of superseded builds: `maven-sweep` hourly, the switch `maven.snapshotBuildSweep` (off by default) and its window `maven.snapshotBuildRetentionDays` (the field holding 7), the dry run, the earlier builds in the version's API data | R-MVN-009 | `internal/formatdata/maven/sweep.go`, `internal/formats/maven/settings.go`, `internal/app/wire_formats.go` | unit: the sweep over fakes, 0.3 s; integration `mavenlocal` (a window of one day under a test clock), about 1 s | 1.5 | MVN-3 |
 | MVN-10 | The screens and the setup: the snippets of `maven` and `gradle` for three classes, the guide, the clients in the web's lists, the creation flow with the presets and the advanced settings, the version page (the POM's facts, files, dependencies, **Earlier builds**), the renders; the two web specs' unregistered name | R-MVN-020, R-MVN-021 | `internal/formats/maven/{setup,guide}.go`, `internal/formats/maven/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/`, `web/src/app/views/packages/`, `web/e2e/renders/selection.ts` | kit check 8; web unit specs; the renders of hard rule 11 | 2 | MVN-5, MVN-7, MVN-9 |
 | MVN-11 | The e2e set `maven`: the client image `test/e2e/mavenclients` (Temurin JDK 21, Maven 3.10.3, Gradle 9.9.4, the deploy and dependency plugins prefetched; pins `E2E_MAVENCLIENTS_IMAGE`, `MAVEN_VERSION`, `GRADLE_VERSION` with checksums, kept current by Renovate), the stub in the cluster, the four cases, the leg's paths, `e2e-maven`, the nightly's `format-maven`, test-cost.md's section | R-MVN-019, R-MVN-026 | `test/e2e/maven_test.go`, `test/e2e/mavenclients/`, `deploy/dev/{mavenstub,maven-clients}.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/{e2e-legs,client-images}.sh`, `tools/versions.env`, `renovate.json`, `.github/workflows/{release,performance}.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, four cases with the stub's three artifacts and the test's JARs of about 600 bytes; the step about 2 min | 1.5 | MVN-5, MVN-6 |
 
@@ -122,7 +122,7 @@ three integration areas; the e2e set keeps one case per thing a client does diff
 ## Screens
 
 By "simple by default" (R-UI-067): "New Maven repository" asks the class, the key, for a remote the three presets with Maven Central filled
-in and **Test connection**, for a virtual its members; the release and snapshot policy and the window of earlier builds stand behind
+in and **Test connection**, for a virtual its members; the release and snapshot policy and the sweep of earlier builds (off, its window holding 7 days) stand behind
 **Advanced settings**. A package is named `groupId:artifactId`; a version shows the POM's name, description, licenses and SCM, its files
 grouped by classifier and extension, its dependencies by scope, its `.asc` signatures, and for a snapshot its newest build and **Earlier
 builds** (ten rows, then **Show all**), each named by its time and number; checksums and fingerprints stand in a file's details with a copy
@@ -132,7 +132,7 @@ earlier builds (hard rule 11).
 
 ## Questions for the owner
 
-None open. A snapshot's earlier builds: the owner chose (b) on 2026-12-13, 7 days after the last read, a detail setting per repository
-([Q-MVN-27](../../spec/formats/maven.md#q-mvn-27--a-superseded-snapshot-build-is-kept-7-days-after-its-last-read)); MVN-9 takes it as
-the field's value.
+None open. A snapshot's earlier builds: the owner chose on 2026-12-13 a sweep that is off by default; a repository turns it on in its
+advanced settings, its window then holding 7 days after the last read
+([Q-MVN-27](../../spec/formats/maven.md#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on)).
 

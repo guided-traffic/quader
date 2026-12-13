@@ -125,8 +125,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
-     portal as presets; one client image for Maven and Gradle). A snapshot's superseded builds stay 7 days after their last read, the owner's
-     answer of 2026-12-13 ("(b) 7 Tage", Q-MVN-27). MVN-1 (the leaves: layout, version order and ranges, POM, metadata, plugin prefix,
+     portal as presets; one client image for Maven and Gradle). A sweep of a snapshot's superseded builds exists and is off by default, the
+     owner's answer of 2026-12-13 (Q-MVN-27, after "(b) 7 Tage" and the case of a build a `pom.xml` pins by its stamp); turned on, its
+     window holds 7 days after the last read. MVN-1 (the leaves: layout, version order and ranges, POM, metadata, plugin prefix,
      class-file version) **in work** since 2026-12-13. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 (a remote's cosign and Notation signature whose layer is not stored
      yet: a check that could not run, as OC-9 made it for a chart's provenance) **in work** since 2026-12-13.

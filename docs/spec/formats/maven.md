@@ -250,19 +250,22 @@ Status: **Not built** (MVN-2 the builds; MVN-3 the read by the base-version name
 ### R-MVN-009 · Superseded snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-011
 
-Status: **Not built** (MVN-9). Its default of 7 days is the owner's
-([Q-MVN-27](#q-mvn-27--a-superseded-snapshot-build-is-kept-7-days-after-its-last-read)).
+Status: **Not built** (MVN-9). Off by default, the owner's choice ([Q-MVN-27](#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on)).
 
 - A build that is no longer its snapshot's newest is **superseded**: it stays downloadable by its stamped name and listed under the
   version's **Earlier builds**, newest first.
-- A superseded build is removed once it has been superseded **and** was last downloaded (or, never downloaded, stored) at least the
-  window ago, counted from the later of the two, by the task `maven-sweep` of a local repository, hourly, at most 10,000 files a run,
+- **By default nothing removes a single build**: a superseded build stays as long as its version, so a build a `pom.xml` pins by its stamp
+  (`<version>4.3-20261213.101500-7</version>`) resolves also when every client reads it from its own cache. A cleanup rule or a person
+  removes whole versions, a snapshot version with all its builds (Q-MVN-14).
+- **Where a repository turns the sweep on**, a superseded build is removed once it has been superseded **and** was last downloaded (or,
+  never downloaded, stored) at least the window ago, counted from the later of the two, by the task `maven-sweep` of a local repository, hourly, at most 10,000 files a run,
   through the item store with the system actor `removal`; the snapshot's document then names what is left. The newest build is never
   removed by it.
-- The window is the repository's detail setting `maven.snapshotBuildRetentionDays` (1 to 3650; the field holds `7`), the mechanism of
-  OCI's untagged manifests (oci.md R-OCI-018) with a default of its own. A build that is still read stays, whatever the window, as long as
-  it is read within it. `POST /api/v1/system/tasks/maven-sweep/run` with `{"dryRun": true}` counts what it would remove.
-- A cleanup rule acts on whole versions, a snapshot version with all its builds (Q-MVN-14).
+- The sweep is the repository's detail setting `maven.snapshotBuildSweep` (`false` by default) with its window
+  `maven.snapshotBuildRetentionDays` (1 to 3650; the field holds `7`, used only while the sweep is on), the mechanism of OCI's untagged
+  manifests (oci.md R-OCI-018). A build still read through Quader stays, whatever the window, as long as it is read within it; a read from
+  a client's cache does not count, so a pinned build only caches read can go. `POST /api/v1/system/tasks/maven-sweep/run` with
+  `{"dryRun": true}` counts what it would remove.
 
 ## Metadata
 
@@ -436,7 +439,7 @@ Priority: **P1** · Covers: PKG-MAVEN-001
 Status: **Not built** (MVN-10).
 
 - **Creation** follows the plain path: "New Maven repository", the class, the key, for a remote the presets (R-MVN-015), for a virtual its
-  members; `maven.versionPolicy` and `maven.snapshotBuildRetentionDays` are behind **Advanced settings**.
+  members; `maven.versionPolicy` and the sweep of earlier snapshot builds (off, its window holding `7` days) are behind **Advanced settings**.
 - **A package** is named `groupId:artifactId`; its versions list releases and snapshot versions in Maven's order, newest first, a
   snapshot marked as such.
 - **A version** shows the POM's name, description, URL, licenses and SCM; its files grouped by classifier and extension (the POM first,
@@ -506,7 +509,7 @@ Status: **Not built** (MVN-7).
 - **Cleanup rules** (R-STOR-038) act on versions: a release, or a snapshot version with all its builds (Q-MVN-14). R-STOR-038's table
   gains the row: Maven, version line major.minor.patch, nothing protected by the format, a removal removes every file of the version and
   of each build. Superseded builds are R-MVN-009's.
-- **Quotas** count every stored file, superseded builds until they are removed.
+- **Quotas** count every stored file, superseded builds until their version or, with the sweep on, the sweep removes them.
 - **Promotion** (R-STOR-119): a version's closure is its files, every build of a snapshot version included; Maven names no
   `VersionCopier`, and a copy cannot rename (`422 rename_not_supported`): the coordinates are inside the POM.
 
@@ -851,22 +854,25 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-MVN-001.
 
-### Q-MVN-27 · A superseded snapshot build is kept 7 days after its last read
+### Q-MVN-27 · A superseded snapshot build is removed only where the repository turns it on
 
-Status: **Decided by the owner on 2026-12-13**: "(b) 7 Tage", of the four ways shown for a snapshot's earlier builds, with a CI that
-deploys on every commit as the example (20 deploys a day of 1.5 MB).
+Status: **Decided by the owner on 2026-12-13**: "Es soll schon eine automatisiertere Entfernung geben. Aber der Default dafür ist off".
+He first chose "(b) 7 Tage" of the options below; asked whether a `pom.xml` can pin a concrete snapshot build, he was shown that a pin
+read only from clients' caches never reaches Quader, so any window can remove a build still in use, and chose "Kein automatisches
+Entfernen"; then the sweep with its default off.
 
 Context: Q-STOR-643 (the owner, 2026-12-06) made cleanup rules the one bound of versions, and a snapshot version is one version
-(Q-MVN-14), so its superseded builds need a bound of their own. A tag's earlier images keep 90 days (oci.md R-OCI-018).
+(Q-MVN-14). A tag's earlier images keep 90 days (oci.md R-OCI-018).
 
 | Option | For | Against |
 |---|---|---|
-| (a) OCI's window of 90 days | The same default as a tag's earlier images | About 2.7 GB per artifact at 20 deploys a day |
-| (b) The same window with 7 days (chosen) | A build still read stays whatever the window; a week covers a weekend and a pipeline's re-run; about 210 MB | A build pinned by its stamp and unread for a week goes |
-| (c) The newest N builds, removed on arrival | A fixed count | The per-push cap Q-STOR-643 removed; a build still read can go |
-| (d) No bound | Nothing to build | A per-commit CI grows without end |
+| (a) A window of 90 days after the last read, on | The same default as a tag's earlier images | A build pinned by its stamp and read only from caches goes after 90 days; about 2.7 GB per artifact at 20 deploys a day |
+| (b) A window of 7 days after the last read, on | About 210 MB per artifact | The same gap after a week; the next machine without a cache gets `404` |
+| (c) No removal of single builds | A pinned build resolves as long as its version is stored | A per-commit CI grows the version until a cleanup rule removes it |
+| (d) The sweep of (b), off by default (chosen) | A pinned build is safe unless its repository turns the sweep on; a repository of per-commit builds bounds them with one switch | Off, a per-commit CI grows the version (H-3421) |
 
-**Choice:** (b), a detail setting per repository whose field holds `7`. **Applied in the spec:** R-MVN-009.
+**Choice:** (d): `maven.snapshotBuildSweep` off, its window's field holding `7` (the owner's first answer) for when it is turned on.
+**Applied in the spec:** R-MVN-009, the screens' advanced settings, H-3421.
 
 ## What this does not cover
 
@@ -929,10 +935,11 @@ Deferred table's PKG-MAVEN-021.
 Component: the runtime (R-MVN-023). Subject: a JAR whose later classes need a higher Java, a multi-release JAR, a version whose code is in
 a classified JAR. Dormant until MVN-7 lands; the declaration is then too low.
 
-### H-3421 · Superseded builds count against the quota until the sweep removes them
+### H-3421 · Superseded builds count against the quota until their version or the sweep removes them
 
-Component: R-MVN-009. Subject: a CI that deploys a snapshot on every commit. Dormant until MVN-9 lands. A quota can refuse a deploy while
-superseded builds wait for their window.
+Component: R-MVN-009. Subject: a CI that deploys a snapshot on every commit. Live once MVN-2 lands. The sweep is off by default
+(Q-MVN-27), so the version grows with every deploy until a cleanup rule removes it or the repository turns the sweep on, and a quota can
+refuse a deploy in the meantime; with the sweep on, superseded builds wait for their window.
 
 ### H-3422 · An interrupted deploy leaves a partial version
 

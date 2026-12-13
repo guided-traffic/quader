@@ -14682,7 +14682,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-22](spec/formats/maven.md#q-mvn-22--an-error-is-one-line-of-plain-text) | An error is one line of plain text | Decided by the development agent on 2026-12-13 | (a) `text/plain`, `<code>: <text>`, as PyPI's (`catalog.ShapeText`) | — |
 | [Q-MVN-23](spec/formats/maven.md#q-mvn-23--one-client-image-for-maven-and-gradle) | One client image for Maven and Gradle | Decided by the development agent on 2026-12-13 | (a) One image: Temurin JDK 21 (213.6 MB) with Maven 3.10.3 (9.3 MB) and Gradle 9.9.4 (135.1 MB), about 365 MB | — |
 | [Q-MVN-24](spec/formats/maven.md#q-mvn-24--the-pom-is-the-versions-lead-file-a-version-is-one-download) | The POM is the version's lead file; a version is one download | Decided by the development agent on 2026-12-13 | (a) `FetchLeadFile` on the POM, `DownloadUnitVersion` | — |
-| [Q-MVN-27](spec/formats/maven.md#q-mvn-27--a-superseded-snapshot-build-is-kept-7-days-after-its-last-read) | A superseded snapshot build is kept 7 days after its last read | Decided by the owner on 2026-12-13 | (b), a detail setting per repository whose field holds `7`. | — |
+| [Q-MVN-27](spec/formats/maven.md#q-mvn-27--a-superseded-snapshot-build-is-removed-only-where-the-repository-turns-it-on) | A superseded snapshot build is removed only where the repository turns it on | Decided by the owner on 2026-12-13 | (d): `maven.snapshotBuildSweep` off, its window's field holding `7` (the owner's first answer) for when it is turned on. | — |
 
 </details>
 
