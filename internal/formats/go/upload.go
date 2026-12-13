@@ -294,41 +294,17 @@ func rewrite(ctx context.Context, rq *formats.Request, m *modzip.Module) (format
 	return sp, nil
 }
 
-// facts is what a version keeps of its go.mod (R-GO-005), the version's attributes: the lines the screens, the dependencies and the
-// retractions read, and the two h1: hashes of go.sum.
-type facts struct {
-	Module     string    `json:"module"`
-	Version    string    `json:"version"`
-	Go         string    `json:"go,omitempty"`
-	Toolchain  string    `json:"toolchain,omitempty"`
-	Deprecated string    `json:"deprecated,omitempty"`
-	Requires   []require `json:"requires,omitempty"`
-	Retracts   []retract `json:"retracts,omitempty"`
-	ZipHash    string    `json:"zipHash"`
-	ModHash    string    `json:"modHash"`
-}
-
-type require struct {
-	Path     string `json:"path"`
-	Version  string `json:"version"`
-	Indirect bool   `json:"indirect,omitempty"`
-}
-
-type retract struct {
-	Low       string `json:"low"`
-	High      string `json:"high"`
-	Rationale string `json:"rationale,omitempty"`
-}
-
+// factsOf is what a version keeps of its go.mod (R-GO-005), the version's attributes: the lines the screens, the dependencies and the
+// retractions read, and the two h1: hashes of go.sum (rows.Facts).
 func factsOf(m *modzip.Module) ([]byte, error) {
-	fx := facts{Module: m.Path, Version: m.Version, ZipHash: m.ZipHash, ModHash: m.ModHash}
+	fx := rows.Facts{Module: m.Path, Version: m.Version, ZipHash: m.ZipHash, ModHash: m.ModHash}
 	if g := m.GoMod; g != nil {
 		fx.Go, fx.Toolchain, fx.Deprecated = g.Go, g.Toolchain, g.Deprecated
 		for _, r := range g.Requires {
-			fx.Requires = append(fx.Requires, require{Path: r.Path, Version: r.Version, Indirect: r.Indirect})
+			fx.Requires = append(fx.Requires, rows.Require{Path: r.Path, Version: r.Version, Indirect: r.Indirect})
 		}
 		for _, r := range g.Retracts {
-			fx.Retracts = append(fx.Retracts, retract{Low: r.Low, High: r.High, Rationale: r.Rationale})
+			fx.Retracts = append(fx.Retracts, rows.Retract{Low: r.Low, High: r.High, Rationale: r.Rationale})
 		}
 	}
 	return json.Marshal(fx)

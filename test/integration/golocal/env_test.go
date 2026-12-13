@@ -4,7 +4,8 @@
 // of a module zip as curl sends it, through the authentication stage and the grants (R-GO-006), the routes and their answers with the
 // go command's one line of text (R-GO-002), a version published once by its h1: hashes (R-GO-007), the deploy through /files/, the
 // list, @latest, .info, .mod and .zip a local repository serves with their validators (R-GO-008), and the delete with its tombstone
-// (R-GO-009). The grammars, the zip rules, the hooks and the trash's restore are the unit tests' and the kit's. Module zips of 200 to 600
+// (R-GO-009), and what the package API and an endpoint with exposure rules read of the stored versions (R-GO-009, R-GO-020, R-GO-021).
+// The grammars, the zip rules, the hooks and the trash's restore are the unit tests' and the kit's. Module zips of 200 to 600
 // bytes are built in the test.
 package golocal
 
@@ -46,6 +47,12 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvOn(t, "")
+}
+
+// newEnvOn is newEnv with the endpoints of server.endpoints (QUADER_SERVER_ENDPOINTS) beside the default one, "" for none.
+func newEnvOn(t *testing.T, endpoints string) *env {
+	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "golocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
 	alice, carol := st.User("alice"), st.User("carol")
@@ -56,7 +63,7 @@ func newEnv(t *testing.T) *env {
 	admin := st.User("ops")
 	st.Bind("admin", admin)
 	e.tokAdmin = st.Token(admin, scope.Scope{Inherit: true, Admin: true})
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all"})
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: endpoints})
 	return e
 }
 

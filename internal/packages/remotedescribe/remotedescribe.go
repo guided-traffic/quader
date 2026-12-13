@@ -12,8 +12,8 @@
 // A NuGet entry queues nuget-symbol-index (R-NUGET-021, Q-NUGET-181) for every symbol package that waits for its indexing without a
 // queued or running job: its job failed after its attempts.
 // An entry of internal/packages/dependents (dependents.Fill, api-and-ui.md R-API-086) writes the rows of who depends on what for every
-// version of npm, NuGet, Debian, Ansible Galaxy and PyPI whose dependencies the current extractor has not read, from the formats' stored rows;
-// it queues no job and reports none queued, so the run's bounds are its batches.
+// version of npm, NuGet, Debian, Ansible Galaxy, PyPI, Helm and Go whose dependencies the current extractor has not read, from the
+// formats' stored rows; it queues no job and reports none queued, so the run's bounds are its batches.
 //
 // A worker that starts queues a run when such a package exists (the start-up rule of R-HA-022's background data migrations); the
 // scheduler runs it once a day, and an operator runs it with POST /api/v1/system/tasks/describe/run (R-OPS-019). A run walks the

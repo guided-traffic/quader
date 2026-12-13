@@ -102,6 +102,10 @@ func (f *Format) commitZip(ctx context.Context, tx formats.Tx, c formats.CommitE
 		return err
 	}
 	p.versionID = id
+	// The modules the version requires are who it depends on (R-GO-020, R-API-086).
+	if err := st.PutVersionFacts(ctx, tx, int64(id), in.facts); err != nil {
+		return err
+	}
 	if err := c.Packages.SetProperties(ctx, c.Item, properties(in.m)); err != nil {
 		return err
 	}

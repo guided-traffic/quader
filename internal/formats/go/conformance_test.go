@@ -3,6 +3,7 @@ package gomod
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -99,11 +100,32 @@ func conformance() formattest.Fixture {
 			{Name: "a module zip is attested and judged by no gate", Seed: held, Path: zipPath("v1.0.0"), Want: formats.GateNone, Attested: true},
 			{Name: "a .mod is derived and not attested", Seed: held, Path: modPath("v1.0.0"), Want: formats.GateNone},
 		},
+		Exposure: &formattest.ExposureFixture{
+			Ranges: []formattest.ExposureRange{
+				{Range: ">=v1.0.0 <v2.0.0", In: []string{"v1.0.0", "v1.9.9", "v1.2.0-rc.1", pseudo}, Out: []string{"v2.0.0", "v0.9.0", "v1.0.0-rc.1"}},
+				{Range: "=v1.0.0", In: []string{"v1.0.0"}, Out: []string{"v1.0.1", "1.0.0"}},
+				{Range: ">v2.0.0", In: []string{"v3.1.0+incompatible"}, Out: []string{"v2.0.0"}},
+			},
+			Refused: []string{"", ">=1.2.0", ">=v1.2.0  <v2.0.0", "~v1.2.0", ">=v1.2", ">= v1.2.0", ">=v1.2.0 " + strings.Repeat("<v9.9.9 ", 32)},
+		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
-			Prereleases:    []string{"v1.0.0-rc.1", pseudo},
-			NoVersionLine:  "the version line of the cleanup rules is R-GO-004's VersionLiner, not built yet (package GO-7)",
-			NoDependencies: "a module's requirements are not read for the screens yet (R-GO-019, package GO-7)",
+			Prereleases: []string{"v1.0.0-rc.1", pseudo},
+			// One line: a major version of 2 and up is another module path; a pre-release and a pseudo-version are in their release's numbers.
+			Lines: map[string]formattest.Line{
+				"v0.9.0": {Major: "0", Minor: "9", Patch: "0"}, "v1.0.0-rc.1": {Major: "1", Minor: "0", Patch: "0"},
+				"v1.0.0": {Major: "1", Minor: "0", Patch: "0"}, pseudo: {Major: "1", Minor: "0", Patch: "1"}, "v1.1.0": {Major: "1", Minor: "1", Patch: "0"},
+			},
+			// A requirement is a minimum (R-GO-020): the version and every later one hold, pre-releases included.
+			Ranges: []formattest.RangeCase{
+				{Range: "v1.0.0", Version: "v1.0.0", Want: formats.RangeHolds},
+				{Range: "v1.0.0", Version: "v1.1.0", Want: formats.RangeHolds},
+				{Range: "v1.0.0", Version: pseudo, Want: formats.RangeHolds},
+				{Range: "v1.0.0", Version: "v1.0.0-rc.1", Want: formats.RangeOutside},
+				{Range: "v1.0.0", Version: "v0.9.0", Want: formats.RangeOutside},
+				{Range: "", Version: "v1.0.0", Want: formats.RangeUnknown},
+				{Range: "v1.0", Version: "v1.0.0", Want: formats.RangeUnknown},
+			},
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := publish(lib, v)(h); err != nil {

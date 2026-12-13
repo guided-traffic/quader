@@ -1,7 +1,7 @@
 # Go modules
 
-Status: specified on 2026-12-13 for block B's F6; the leaves (GO-1), the class local (GO-2) and its delete with the receipt attestation
-(GO-3) are built. Every requirement names the package of
+Status: specified on 2026-12-13 for block B's F6; the leaves (GO-1), the class local (GO-2), its delete with the receipt attestation
+(GO-3) and the view data, dependencies, advisories and endpoint exposure (GO-7) are built. Every requirement names the package of
 [go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of the platform, and the plan's table
 says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
 
@@ -73,8 +73,9 @@ Priority: **P1** · Covers: PKG-GO-001
 Status: **Partly built** (GO-2, GO-3): the format is registered with the class local ([format.go](../../../internal/formats/go/format.go)),
 its descriptor without the rows of the classes remote and virtual (`upstreamPresets`, `probePath`, the TTLs, `priorityMembers`, `clients`,
 `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`), its data port ([formatdata/go](../../../internal/formatdata/go/store.go)),
-`RawDeployer`, `ScreenPublisher`, `ItemsRestorer` and `RemovalLocker`; kit `TestR_GO_001_Conformance`. The classes remote and virtual and
-the other interfaces of the list below are not (packages GO-4 to GO-8).
+`RawDeployer`, `ScreenPublisher`, `ItemsRestorer` and `RemovalLocker`; kit `TestR_GO_001_Conformance`. GO-7 added `VersionLiner`,
+`DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). The classes remote and
+virtual and the remote adapter's interfaces of the list below are not (packages GO-4 to GO-6 and GO-8).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
 `internal/formats/go` with the package clause `gomod`, its data port `internal/formatdata/go` likewise (Q-GO-1). Its descriptor:
@@ -100,7 +101,8 @@ The format `go` is registered in `internal/formats/all` ([all.go](../../../inter
 | Bastion facts | error shape `text`; no route read with a body | R-GO-022 |
 
 - The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `VersionLiner`,
-  `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter `FillInspector`, `Catalogue`, `VersionProber`,
+  `DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (the package list's filter `deprecated`, R-API-085); on
+  its remote adapter `FillInspector`, `Catalogue`, `VersionProber`,
   `MirrorLister` and `ProbeHinter`. It implements no `Deprecator` and no `Yanker`: Go's own retractions and deprecations live in `go.mod`
   (Q-GO-21). It needs no `NameServer` and no `DocumentNamedArtifacts`: `<module>/@v/list` is a module's package document, and every file
   lies at the path the protocol derives.
@@ -324,7 +326,11 @@ Priority: **P1** · Covers: PKG-GO-006
 
 Status: **Partly built** (GO-3): the delete, its cascade, the tombstone and the restore's hook
 ([delete.go](../../../internal/formats/go/delete.go)); integration `TestR_GO_009_ADeleteTakesTheVersionAndLeavesItsTombstone`, unit
-`TestR_GO_009_TheTrashKeepsTheModAndItsRestoreBringsTheRowBack`, kit `TestR_GO_001_Conformance` (check 9). Go's own marks are GO-7's.
+`TestR_GO_009_TheTrashKeepsTheModAndItsRestoreBringsTheRowBack`, kit `TestR_GO_001_Conformance` (check 9). Go's own marks are built
+(GO-7): [view.go](../../../internal/formats/go/view.go) reads them with the summary, `DeprecatedVersions` answers the package list's filter
+([queries/gomod_view.sql](../../../internal/meta/postgres/queries/gomod_view.sql)); unit
+`TestR_GO_009_TheNewestVersionMarksRetractedVersionsAndTheDeprecatedModule`, integration
+`TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_009_…`.
 
 | Removal (items API, `/files/`, a cleanup rule, a move) | The `.zip` | The `.mod` | The version's row (`gomod_versions`) |
 |---|---|---|---|
@@ -341,6 +347,12 @@ Status: **Partly built** (GO-3): the delete, its cascade, the tombstone and the 
   with a `// Deprecated:` comment; the go command reads both from the newest version's `.mod`. Quader serves them as stored and shows them:
   a retracted version carries the mark and the rationale, a deprecated module the banner with the comment, both read from the newest
   version the repository holds (H-3389). Quader has no deprecation or yank of its own for Go: a client would never see it.
+- **How they reach the API** (Q-GO-29). The newest version is chosen as `@latest` is (Q-GO-6: the highest release, else the highest
+  pre-release, else the highest pseudo-version) among the versions the caller may read. Its `Deprecated:` text is the deprecation of the
+  whole module (`deprecation` with `scope: package` and the text as `message`, at most 1,024 characters, R-API-085) on every version; a
+  version inside one of its `retract` intervals is `yanked` with the rationale as its `reason` (at most 512 characters), and its details
+  name the retracting version (`retractedBy`). `GET /api/v1/packages?deprecated=true` keeps a module whose latest visible version's own
+  `go.mod` deprecates it. The deprecation and yank operations answer `409 not_applicable`: the format has no `Deprecator` and no `Yanker`.
 
 Acceptance criteria:
 
@@ -635,20 +647,29 @@ Acceptance criteria:
 ### R-GO-020 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package GO-7).
+Status: **Built** (GO-7): the adapter ([vulnerability.go](../../../internal/formats/go/vulnerability.go)) and OSV's `Go` among the
+default ecosystems ([vulnerabilities.go](../../../internal/config/vulnerabilities.go)), the dependency rows written in the publish's
+transaction and read again by the task describe ([formatdata/go/facts.go](../../../internal/formatdata/go/facts.go)), `DependencyRanges`
+([dependencies.go](../../../internal/formats/go/dependencies.go)) and `VersionLiner` ([cleanup.go](../../../internal/formats/go/cleanup.go));
+unit `TestR_GO_020_AnAdvisoryNamesAModuleByItsPathAndItsVersionsWithoutV`, `TestR_GO_020_TheExtractorReadsTheRequirementsOfAGoMod`, kit
+`TestR_GO_001_Conformance` (check 11), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits/R_GO_020_…`.
 
 - **Advisories** (R-VULN-009): `VulnerabilityAdapter` with the OSV ecosystem `Go`; an advisory's package is the module path as written,
-  its versions OSV's without `v`, normalized by adding it; compared by `semver`. `vulnerabilities.matching.public_upstreams` gains
+  its versions OSV's without `v`, normalized by adding it; compared by the order of R-GO-004. A name that is no module path (Go's own
+  records of `stdlib` and `toolchain`) and a version that is then no canonical version are refused. `vulnerabilities.matching.public_upstreams` gains
   `go: [proxy.golang.org]` as its default, so a remote of the preset is matched with `matchPublicAdvisories: auto`.
 - **The runtime** (R-VULN-056): none (Q-GO-19). The `go` line of `go.mod` is the oldest Go that builds the module and every newer Go
   builds it, so no version of a module runs only on a Go whose support ended. The format's row of
   `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go) [V]) is
   `"go": nil` with that reason.
-- **Dependencies** (R-API-086): the `require` lines by module path with their version as a minimum; `DependencyRanges` answers `RangeHolds`
-  for a candidate of the same path at that version or later, as minimal version selection admits it, `RangeOutside` for an earlier one.
+- **Dependencies** (R-API-086): the `require` lines by module path with their version as a minimum, of the kind `indirect` for a line
+  marked `// indirect` and `""` for the others; `DependencyRanges` answers `RangeHolds` for a candidate of the same path at that version or
+  later, as minimal version selection admits it, `RangeOutside` for an earlier one, `RangeUnknown` where either is no canonical version.
   `replace` and `exclude` of a dependency's `go.mod` change nothing: the go command applies them only in the main module [I].
-- **Cleanup rules** read the order of R-GO-004; `VersionLiner` gives major, minor, patch and the line `v<major>.<minor>`; a pseudo-version
-  is a pre-release. No version is protected by the format. Quotas count a module's `.zip` and `.mod` as every stored file.
+- **Cleanup rules** read the order of R-GO-004; `VersionLiner` gives major, minor and patch of the canonical version and the one line `""`
+  of a format whose versions form one line (a major version 2 and up is another module path, `…/v2`, so a rule meets it as another
+  package); a pre-release and a pseudo-version count in the numbers of their release, `+incompatible` in its version's; a string that is
+  no canonical version has no line. No version is protected by the format. Quotas count a module's `.zip` and `.mod` as every stored file.
 - **Malware**: every `.zip` and `.mod` is scanned and gated as every stored file (R-MAL-013; the `.mod` is an ordinary item, Q-GO-25);
   ClamAV reads zip. When the gate holds a file back the answer is `403` in one line of text (R-MAL-016's row, built with GO-3: the
   format's `WriteError`, kit check 17).
@@ -661,7 +682,9 @@ Acceptance criteria:
 ### R-GO-021 · Endpoint exposure
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package GO-7).
+Status: **Built** (GO-7): [exposure.go](../../../internal/formats/go/exposure.go), the filter of every list
+([filter.go](../../../internal/formats/go/filter.go)); unit `TestR_GO_021_TheRangeGrammarIsGosComparisonsJoinedBySpaces`, kit
+`TestR_GO_001_Conformance` (check 29), integration `TestR_GO_021_AnEndpointServesOnlyTheVersionsItsRuleAdmits`.
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-GO-20):
 
@@ -673,12 +696,15 @@ The format implements `Exposure()` (R-EP-018), so its repositories can be served
 | `distTags` | none: Go has no tags |
 
 - Filtered: `@v/list`, `@latest` (chosen among the exposed versions), a canonical `.info`, `.mod` and `.zip` of a hidden version `404`, a
-  non-canonical `.info` whose answer is hidden `404`. The `sumdb/…` routes are repository-level coordinates.
+  non-canonical `.info` whose answer is hidden `404`; a module no rule names is `404` on every route. The `sumdb/…` routes are
+  repository-level coordinates. The list goes through the view of the request's documents (`formats.DocumentView`), which also holds a
+  remote's delivery rules (R-CUR-003), so `@latest` is never a version the same caller could not download there.
 
 Acceptance criteria:
 
 - Unit (`go`): the range grammar's edges (`>=v1.2.0 <v2.0.0`, `>=1.2.0`, two spaces, 257 bytes). Integration (`golocal`): an endpoint
-  whose rule admits `>=v1.1.0` lists `v1.1.0` and not `v1.0.0`, and answers `404` for `v1.0.0.zip`.
+  whose rule admits `>=v1.1.0` lists `v1.1.0` and not `v1.0.0`, answers `@latest` with `v1.1.0` and `404` for `v1.0.0.zip`, `.mod` and
+  `.info`.
 
 ### R-GO-022 · Signatures and the Bastion
 Priority: **P1** · Covers: quader-only
@@ -710,7 +736,8 @@ Priority: **P1** · Covers: quader-only
 Status: **Partly built** (each package lands its own cases): the unit and kit cases of GO-1 and GO-2 (about 1 s together, measured
 2026-12-13) and the integration area `golocal` of GO-2 (about 10 s measured under a machine load of 20 to 40 on 20 cores, its stack's start
 included; the estimate below assumes a calm runner) [V]; GO-3's delete case adds about 0.9 s of requests and one installation's setup of
-1.3 to 3.9 s to `golocal` (12 s for the area, measured 2026-12-13) [V].
+1.3 to 3.9 s to `golocal` (12 s for the area, measured 2026-12-13) [V]; GO-7's unit cases take under 0.1 s, and its one integration case
+adds one installation and twenty requests, 2.7 to 3.3 s, to `golocal` (12.9 s for the area, measured 2026-12-13) [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -739,7 +766,8 @@ Made in this change: the preset's row in R-REPO-062's table ([repositories-and-p
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F6 (the plan's
 checklist): R-ARCH-003's tree and R-API-079's row (GO-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts every
 format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (GO-3, made); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (GO-6); the default of
-`vulnerabilities.matching.public_upstreams` in R-VULN-009 and the formats R-EP-018 names (GO-7).
+`vulnerabilities.matching.public_upstreams` and the default ecosystems in R-VULN-003 and R-VULN-009, the formats R-EP-018 names, Go's
+rows of R-API-085 and R-API-087 and the formats of the task describe (GO-7, made).
 
 ## Deferred
 
@@ -1112,6 +1140,22 @@ format holds for every format.
 
 **Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-020.
 
+### Q-GO-29 · A retraction is the version's yank with its rationale, a module's deprecation the package's
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-7 — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-GO-21 shows Go's own marks and keeps Quader's away; the platform carries two marks every screen and list already shows, a
+deprecation (`scope` `version` or `package`) and a yank with a reason (R-API-085), and the package list filters by the first.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A retracted version is `yanked` with the rationale; the `Deprecated:` text is the module's deprecation of `scope: package` (chosen) | What the go command does with a retracted version is PEP 592's yank: kept, served, chosen only when named; every list, badge and the filter show them without a screen of Go's own | The operations of R-API-085 that set them answer `409` for Go, as for every format without `Deprecator` and `Yanker` |
+| (b) Both only in the version's metadata | No platform member | The lists, the filter and the version switch show nothing; GO-9 would draw marks of its own |
+| (c) A state "retracted" of the platform | Go's own word | A change of the format contract and of every screen for one format, outside F6's packages |
+
+**Choice:** (a). **Applied in the spec:** R-GO-009, [api-and-ui.md](../api-and-ui.md) R-API-085.
+
 ## What this does not cover
 
 ### H-3380 · A module the checksum database lacks is stored unverified
@@ -1173,9 +1217,10 @@ serves an older but consistent tree passes. What makes it real: two remotes read
 ### H-3389 · Retractions and deprecations are read from the newest version a repository holds
 
 Component: the screens (R-GO-009, R-GO-019). Subject: a remote that stored only older versions of a module, or a virtual whose members hold
-different versions. Dormant until GO-7 lands. A retraction published in a version the repository does not hold is not shown, while the go
-command, which reads `@latest`'s `go.mod`, honours it. What makes it real: a retracted version fetched through a remote that never stored
-the retracting one.
+different versions. Live since GO-7, where the newest version the caller may read decides (Q-GO-29). A retraction published in a version
+the repository does not hold, or the caller may not read, is not shown, while the go command, which reads `@latest`'s `go.mod`, honours
+it. What makes it real: a retracted version fetched through a remote that never stored the retracting one, or a reader whose patterns
+leave out the newest version.
 
 ### H-3391 · A module zip in the trash leaves its `.mod` served
 

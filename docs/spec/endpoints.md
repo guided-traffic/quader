@@ -1452,9 +1452,10 @@ type ExposureView interface {
   route answers the `404` of a missing resource and every write the `403` `endpoint_read_only` of
   R-EP-013, the order of Q-EP-21
   ([Q-EP-57](#q-ep-57--a-write-to-a-format-that-cannot-be-exposed)), and rules for its repositories
-  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet and OCI implement it
+  are refused with `422` `format_not_exposable` (fail closed). npm, NuGet, OCI and Go implement it
   ([formats/npm.md](formats/npm.md) R-NPM-048, [formats/nuget.md](formats/nuget.md) R-NUGET-034,
-  [formats/oci.md](formats/oci.md) R-OCI-057: tags by a range over the tag order, digests by what an exposed tag reaches);
+  [formats/oci.md](formats/oci.md) R-OCI-057: tags by a range over the tag order, digests by what an exposed tag reaches;
+  [formats/go.md](formats/go.md) R-GO-021: module paths, versions and a range of Go's comparisons);
   a later format page states its filter before its repositories can be exposed.
 - **What is filtered.** Every document that lists versions, files or tags: package documents,
   version lists, registrations, single-version and tag documents, search and autocomplete results.

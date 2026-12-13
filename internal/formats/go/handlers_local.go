@@ -109,26 +109,40 @@ func (f *Format) versions(ctx context.Context, rq *formats.Request, module, p, v
 // latest picks @latest of versions sorted oldest first (Q-GO-6): the highest release, else the highest pre-release, else the highest
 // pseudo-version.
 func latest(vs []formats.VersionRow) formats.VersionRow {
-	var pre, pseudo *formats.VersionRow
-	for i := len(vs) - 1; i >= 0; i-- {
-		v := &vs[i]
-		switch {
-		case version.IsPseudo(v.Version):
-			if pseudo == nil {
-				pseudo = v
+	return vs[latestIndex(len(vs), func(i int) string { return vs[i].Version })]
+}
+
+// latestOf picks @latest of canonical versions in any order by the rule of latest; ok is false for none.
+func latestOf(vs []string) (string, bool) {
+	if len(vs) == 0 {
+		return "", false
+	}
+	sorted := slices.Clone(vs)
+	slices.SortFunc(sorted, version.Compare)
+	return sorted[latestIndex(len(sorted), func(i int) string { return sorted[i] })], true
+}
+
+// latestIndex is the index of @latest among n versions sorted oldest first, at(i) the i-th (Q-GO-6); n is at least 1.
+func latestIndex(n int, at func(int) string) int {
+	pre, pseudo := -1, -1
+	for i := n - 1; i >= 0; i-- {
+		switch v := at(i); {
+		case version.IsPseudo(v):
+			if pseudo < 0 {
+				pseudo = i
 			}
-		case version.IsPrerelease(v.Version):
-			if pre == nil {
-				pre = v
+		case version.IsPrerelease(v):
+			if pre < 0 {
+				pre = i
 			}
 		default:
-			return *v
+			return i
 		}
 	}
-	if pre != nil {
-		return *pre
+	if pre >= 0 {
+		return pre
 	}
-	return *pseudo
+	return pseudo
 }
 
 func writeInfo(w http.ResponseWriter, rq *formats.Request, v formats.VersionRow) error {

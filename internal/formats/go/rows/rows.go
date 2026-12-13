@@ -66,3 +66,51 @@ type Published struct {
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".
 type ShadowPair struct{ Virtual, Remote string }
+
+// Facts is what a version keeps of its go.mod (formats/go.md R-GO-005): the JSON of gomod_versions.facts and of the version's attributes,
+// which the format writes at a publish and the data port's extractor and the screens read. A member the go.mod does not have is absent.
+type Facts struct {
+	Module     string    `json:"module"`
+	Version    string    `json:"version"`
+	Go         string    `json:"go,omitempty"`
+	Toolchain  string    `json:"toolchain,omitempty"`
+	Deprecated string    `json:"deprecated,omitempty"`
+	Requires   []Require `json:"requires,omitempty"`
+	Retracts   []Retract `json:"retracts,omitempty"`
+	ZipHash    string    `json:"zipHash"`
+	ModHash    string    `json:"modHash"`
+}
+
+// Require is one `require` line of a go.mod: a module path, its minimum version, and whether the line says `// indirect`.
+type Require struct {
+	Path     string `json:"path"`
+	Version  string `json:"version"`
+	Indirect bool   `json:"indirect,omitempty"`
+}
+
+// Retract is one `retract` line of a go.mod: the closed interval of versions it retracts (Low = High for one version) and its rationale.
+type Retract struct {
+	Low       string `json:"low"`
+	High      string `json:"high"`
+	Rationale string `json:"rationale,omitempty"`
+}
+
+// ViewVersion is what the package screens read of one version (R-GO-019): its facts and its module's README.
+type ViewVersion struct {
+	VersionID int64
+	// Facts is the JSON of the version's Facts.
+	Facts []byte
+	// Readme is the module's README: Text only when the caller asked for it, Name and Cut always; zero for a version without a row.
+	Readme Readme
+	// SumDB is the version's state against the checksum database (R-GO-012) as the store keeps it, "" while it keeps none.
+	SumDB string
+}
+
+// Mark is what decides the marks of a module's versions on the screens (R-GO-009, Q-GO-21): a stored version with the retractions and
+// the deprecation its own go.mod declares. The newest version of the module decides for all of them (H-3389).
+type Mark struct {
+	VersionID, PackageID int64
+	Version              string
+	Retracts             []Retract
+	Deprecated           string
+}

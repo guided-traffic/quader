@@ -31,6 +31,8 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, module string, limit int) ([]string, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// Facts are the screens' and the dependencies' reads and writes (view.go).
+	Facts
 }
 
 // portOf asserts the data port a hook or a handler was handed.

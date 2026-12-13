@@ -2784,6 +2784,7 @@ page (W-30, G4). One state, one look, one operation
 | Ansible Galaxy | the whole collection, every version of it | `ansible_collection_deprecations`: a local collection's set below, a remote's from its upstream's collection document ([R-ANS-060](formats/ansible.md#r-ans-060--a-collection-is-deprecated-as-a-whole)) | the operation below | `deprecated: true` of the collection document | no release of `ansible-galaxy` reads it: a deprecated collection installs as any other, without a warning |
 | OCI | an image: none in the format. A Helm chart: that version, without a message, when its `Chart.yaml` says `deprecated: true` | the chart's facts of `oci_manifests.config_facts` (formats/oci.md R-OCI-042), a stored tag's and a remote's cached tag's ([Q-API-444](#q-api-444--a-helm-charts-deprecation-is-one-bit-of-its-configuration-every-reader-of-the-version-sees)) | pushing the chart; the operation below refuses it | `deprecated: true` of the `Chart.yaml` in the chart's config blob | `helm install` and `helm upgrade` print `WARNING: This chart is deprecated`; `helm lint`, `helm search` and `helm pull` say nothing |
 | Helm | one chart version, without a message, when its `Chart.yaml` says `deprecated: true` or it is set below | the flag `deprecated` of the version's facts in `helm_versions.chart` ([formats/helm.md](formats/helm.md#q-helm-32--the-platforms-deprecation-is-the-flag-deprecated-of-the-facts-the-index-writes)) | pushing the chart; the operation below, with `version` and nothing else (a message is refused with `422`); a `Chart.yaml`'s cannot be cleared | `deprecated: true` of the version's entry in `index.yaml` | `helm install` and `helm upgrade` print `WARNING: This chart is deprecated` for a `Chart.yaml` that says it, which they read from the archive; the flag set below is in the index alone, which no install reads (inferred) |
+| Go | the whole module, with the text of its `Deprecated:` comment (at most 1,024 characters) | the `go.mod` facts of the module's newest version the caller may read, kept in the version's attributes ([formats/go.md](formats/go.md) R-GO-009, Q-GO-29) | publishing a version whose `go.mod` says it; the operation below answers `409 not_applicable` | the `// Deprecated:` comment of the `module` line in every version's `.mod` | `go get` and `go list -m -u` name the module deprecated with its text (inferred from the Go Modules Reference); it is built as any other |
 | Debian | none: a transitional package says it in its description, a convention | — | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — | — |
 
@@ -2796,7 +2797,9 @@ A **yanked** version is neither (PEP 592, [Q-UI-2016](#q-ui-2016--a-yanked-versi
 ([yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts)); PyPI's versions are yanked since PY-3 of
 [pypi-plan.md](../projektplan/plans/pypi-plan.md)): it is found and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
 held per version with a reason of at most 512 characters by a format that yanks (`Yanker`, [architecture.md](architecture.md)
-Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo's and RubyGems' when they come.
+Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), and Cargo's and RubyGems' when they come. A Go version retracted
+by the `go.mod` of its module's newest version is shown yanked with the retraction's rationale as its reason; the format has no `Yanker`,
+because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-GO-29).
 
 - `yanked` (`{"reason": "…"}`, the reason possibly empty) is a member of a version's details and of every entry of the version list, read
   with the summary of the format's view (`ViewData.Yanked`).
@@ -3004,6 +3007,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | npm, NuGet, PyPI | graded from advisories, the end of life of the runtime a version declares (**C · runtime end of life**, R-VULN-038) | yes | yes |
 | OCI | an image graded by its scan, its OS's end of life; a chart **N/A · Not an image** | yes | yes |
 | Debian | graded from Debian's advisories by its source package and release ([Q-DEB-149](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)); a version in no release's suite **N/A · Not checked** | yes | always **No signature** (the index is signed, not the package) |
+| Go | graded from advisories by its module path ([formats/go.md](formats/go.md) R-GO-020); a module declares no runtime | yes | yes |
 | Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | yes |
 
 - **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate

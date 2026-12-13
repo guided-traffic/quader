@@ -1,7 +1,8 @@
 # The Go format
 
 The format `go` ([formats/go.md](../spec/formats/go.md)) serves Go modules through the module proxy protocol. Built so far are the class
-local (GO-2, [below](#the-local-class)) with its delete and receipt attestation (GO-3) and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
+local (GO-2, [below](#the-local-class)) with its delete and receipt attestation (GO-3), what the package API, the dependencies, the
+advisories and an endpoint read of a stored version (GO-7, [below](#view-dependencies-advisories-and-exposure)) and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
 the go command does, so that the format, its data port and its jobs read a module one way. They import golang.org/x/mod, never its `zip`
 (which imports `os/exec`, refused by `CheckProcesses`, R-VULN-036), and declare themselves leaves in
 [layers.go](../../internal/archtest/layers.go). The directory is `go`, a keyword: each leaf's package clause is its directory's name, and
@@ -60,13 +61,42 @@ flowchart LR
 | [hooks.go](../../internal/formats/go/hooks.go) | `OnCommit`: the checks again under the module's advisory lock, the claim, the version and its attributes, the row of `gomod_versions`, the event |
 | [delete.go](../../internal/formats/go/delete.go) | `LockRemoval`, `OnItemsRemoved` (the row to the trash or its tombstone, the version, the `.mod` by `Cascade` on a permanent removal, a `.mod` alone refused) and `OnItemsRestored` (R-GO-009) |
 | [signatures.go](../../internal/formats/go/signatures.go) | No signature kind, `GateNone` for every item, the receipt attestation of every zip and never of a `.mod` (R-GO-022) |
-| [handlers_local.go](../../internal/formats/go/handlers_local.go), [filter.go](../../internal/formats/go/filter.go) | The documents and the files; every list goes through `readable`, the caller's read of each version's zip |
+| [handlers_local.go](../../internal/formats/go/handlers_local.go), [filter.go](../../internal/formats/go/filter.go) | The documents and the files; every list goes through `readable`: the request's document view (an endpoint's exposure rules, a remote's delivery rules), then the caller's read of each version's zip |
 | [errors.go](../../internal/formats/go/errors.go) | Every error as one line of `text/plain` |
-| [view.go](../../internal/formats/go/view.go), [bastion.go](../../internal/formats/go/bastion.go) | The package view's order and pre-releases; the Bastion's facts |
+| [bastion.go](../../internal/formats/go/bastion.go) | The Bastion's facts |
 | [formatdata/go/store.go](../../internal/formatdata/go/store.go) | The data port over [00255_gomod.sql](../../internal/meta/postgres/migrations/00255_gomod.sql): the row per version, its move to the trash, its tombstone and back, the advisory lock per folded path, the event `package.published` |
 
 The documents keep no rendition: the list is one statement over the module's live versions, and its ETag is the body's hash, so it moves
 with what the caller may read and drops a deleted version at the next request.
+
+## View, dependencies, advisories and exposure
+
+A publish keeps the facts of the version's `go.mod` as its attributes (`rows.Facts`: module, `go`, `toolchain`, `Deprecated:`, the
+requirements, the retractions, the two `h1:` hashes) and, in the same transaction, the rows of who depends on what. Everything GO-7 reads
+of a version starts from those attributes; nothing opens the zip again.
+
+```mermaid
+flowchart LR
+  P["hooks.go OnCommit"] --> A["package_versions.attributes<br/>(rows.Facts)"]
+  P --> D["PutVersionFacts:<br/>package_dependencies"]
+  A --> V["view.go Describe:<br/>marks of the newest readable version,<br/>module, requires, hashes, README"]
+  A --> F["DeprecatedVersions:<br/>the filter deprecated"]
+  A --> T["DependencySource:<br/>the task describe's backfill"]
+  O["OSV Go records"] --> M["vulnerability.go:<br/>path as written, v added"]
+  E["endpoint rule"] --> X["exposure.go: packages, versions,<br/>range of comparisons"] --> R["filter.go readable"]
+```
+
+| File | Responsibility |
+|---|---|
+| [view.go](../../internal/formats/go/view.go) | The package view: order, pre-releases, the marks (the newest version the caller may read, chosen as `@latest` is, deprecates the module and yanks the versions it retracts, Q-GO-29), the details and the README; `DeprecatedVersions` (R-GO-009, R-API-085) |
+| [dependencies.go](../../internal/formats/go/dependencies.go) | `RangeHolds`: a requirement is a minimum, as minimal version selection reads it (R-GO-020) |
+| [cleanup.go](../../internal/formats/go/cleanup.go) | `VersionLine`: the three numbers of a canonical version, one line (R-GO-020) |
+| [vulnerability.go](../../internal/formats/go/vulnerability.go) | The adapter of OSV's ecosystem `Go`: a module path as written, a version with its `v` added (R-GO-020) |
+| [exposure.go](../../internal/formats/go/exposure.go) | `Exposure()`: module paths, versions and a range of `>`, `>=`, `<`, `<=`, `=` joined by single spaces, at most 256 bytes (R-GO-021) |
+| [formatdata/go/facts.go](../../internal/formatdata/go/facts.go), [queries/gomod_view.sql](../../internal/meta/postgres/queries/gomod_view.sql) | The port's reads and writes of the above: the dependency rows (`// indirect` is the kind `indirect`), the view's statements, the deprecated versions, `DependencySource` for the task describe |
+
+The state against the checksum database (`checksumDatabase` of a version's details) is read where the store keeps one; the remote's check
+(GO-5) writes it, so a local version has none.
 
 ## Tests
 
@@ -76,4 +106,5 @@ with what the caller may read and drops a deleted version at the next request.
 | Unit | `go/modzip`: zips built in the test, each also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`; the hostile cases (a path outside the prefix, case collisions, a file past its bound, more entries than the bound, a link, a file that inflates past its declared size, a ratio past 100:1) (`TestR_GO_005_*`) | zips of a few hundred bytes; 1 MiB of zeros deflated to about 1 KiB for the ratio, 64 KiB for the README's cut | 0.1 |
 | Kit | `go`: `TestR_GO_001_Conformance` over the kit's in-memory host, with the delete, the trash and the restore (check 9) and a zip attested, a `.mod` not (check 18) | zips of a few hundred bytes | 0.1 |
 | Unit | `go`: what the go command leaves out, a version taken by its hashes in every state, `@latest`'s choice (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the recipe of a module in a folder against x/mod's `zip.CreateFromVCS` in a temporary git repository, no network; the trash and its restore over the in-memory host (`TestR_GO_009_*`) | zips of a few hundred bytes; one commit | 0.3 |
-| Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the delete through the items API and `/files/`, the tombstone, a `.mod` alone refused (`TestR_GO_009_*`, one installation for its five cases) | zips of 200 to 600 bytes | about 12, each test's installation 1.3 to 3.9 of it |
+| Unit | `go`: the marks of the newest version (`TestR_GO_009_TheNewestVersionMarks…`), the advisory names and versions (`TestR_GO_020_…`), the range grammar and its 256-byte bound (`TestR_GO_021_…`); the kit's lines and ranges (check 11) and exposure (check 29). `formatdata/go`: the extractor over a `go.mod`'s facts with an `// indirect` line (`TestR_GO_020_…`) | strings, the in-memory host's zips of a few hundred bytes | under 0.1 |
+| Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the delete through the items API and `/files/`, the tombstone, a `.mod` alone refused (`TestR_GO_009_*`, one installation for its five cases); an endpoint with a rule `>=v1.1.0`, the marks and the dependents through the package API (`TestR_GO_021_*`, one installation) | zips of 200 to 700 bytes | about 13, each test's installation 1.3 to 3.9 of it |

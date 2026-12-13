@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -22,6 +23,7 @@ type twin struct {
 	versions  map[[2]string]rows.Version
 	order     [][2]string
 	published []rows.Published
+	facts     map[int64]rows.Facts
 }
 
 var _ Store = (*twin)(nil)
@@ -103,6 +105,82 @@ func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published
 	defer t.mu.Unlock()
 	t.published = append(t.published, p)
 	return nil
+}
+
+// The twin's part of the version's facts (Facts): the facts a commit wrote by the version's id, read back as the data port reads the
+// version's attributes and its row.
+
+func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, id int64, facts []byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var fx rows.Facts
+	if err := json.Unmarshal(facts, &fx); err != nil {
+		return err
+	}
+	if t.facts == nil {
+		t.facts = map[int64]rows.Facts{}
+	}
+	t.facts[id] = fx
+	return nil
+}
+
+func (t *twin) ViewVersions(_ context.Context, ids []int64, readme bool) (map[int64]rows.ViewVersion, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := map[int64]rows.ViewVersion{}
+	for _, id := range ids {
+		fx, ok := t.facts[id]
+		if !ok {
+			continue
+		}
+		raw, err := json.Marshal(fx)
+		if err != nil {
+			return nil, err
+		}
+		r := t.versions[[2]string{fx.Module, fx.Version}].Readme
+		if !readme {
+			r.Text = nil
+		}
+		out[id] = rows.ViewVersion{VersionID: id, Facts: raw, Readme: r}
+	}
+	return out, nil
+}
+
+func (t *twin) ViewMarks(_ context.Context, ids []int64) ([]rows.Mark, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	modules := map[string]bool{}
+	for _, id := range ids {
+		if fx, ok := t.facts[id]; ok {
+			modules[fx.Module] = true
+		}
+	}
+	var out []rows.Mark
+	packages := map[string]int64{}
+	for id, fx := range t.facts {
+		if modules[fx.Module] && t.versions[[2]string{fx.Module, fx.Version}].State == rows.StateLive {
+			if packages[fx.Module] == 0 {
+				packages[fx.Module] = int64(len(packages) + 1)
+			}
+			out = append(out, rows.Mark{
+				VersionID: id, PackageID: packages[fx.Module], Version: fx.Version, Retracts: fx.Retracts, Deprecated: fx.Deprecated,
+			})
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) ViewDeprecated(context.Context, []string, int) ([]int64, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []int64
+	for id, fx := range t.facts {
+		if fx.Deprecated != "" && t.versions[[2]string{fx.Module, fx.Version}].State == rows.StateLive {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
 }
 
 // proceedResolver lets every first version through the shadowing check.

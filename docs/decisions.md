@@ -13996,10 +13996,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-25 questions on [spec/formats/go.md](spec/formats/go.md).
+26 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 25 questions</summary>
+<summary>Q-GO: 26 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14028,6 +14028,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-23](spec/formats/go.md#q-go-23--a-published-zip-is-stored-as-the-go-commands-zip-of-its-files-without-folder-entries) | A published zip is stored as the go command's zip of its files, without folder entries | Decided by the development agent on 2026-12-13 while building GO-1 | (a) The zip is written anew, files only, when it holds a folder entry or a file left out; its `h1:` is that of the kept files | — |
 | [Q-GO-24](spec/formats/go.md#q-go-24--a-module-zip-is-read-within-the-bounds-of-every-untrusted-archive) | A module zip is read within the bounds of every untrusted archive | Decided by the development agent on 2026-12-13 while building GO-1 | (a) The reader's bounds as they stand: at most 10,000 entries, folders counted; a file past the ratio refused before it inflates | — |
 | [Q-GO-25](spec/formats/go.md#q-go-25--a-versions-mod-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | A version's `.mod` is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-13 while building GO-3 | (a) The `.mod` is an ordinary item; `OnCommit` refuses every write of it but the publish's, `OnItemsRemoved` a delete of it without its zip | — |
+| [Q-GO-29](spec/formats/go.md#q-go-29--a-retraction-is-the-versions-yank-with-its-rationale-a-modules-deprecation-the-packages) | A retraction is the version's yank with its rationale, a module's deprecation the package's | Decided by the development agent on 2026-12-13 while building GO-7 | (a) A retracted version is `yanked` with the rationale; the `Deprecated:` text is the module's deprecation of `scope: package` | — |
 
 </details>
 
