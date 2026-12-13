@@ -63,6 +63,46 @@ Everything else is permitted. A refusal is an `EgressDeniedError` that names the
 `quader_outbound_egress_denied_total{kind}`. The proxy engine maps it to `502 egress_denied` ([classify.go](../../internal/proxy/classify.go)),
 without naming the address in the answer.
 
+## Outbound proxies
+
+Built ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-037,
+[ADR-490](../decisions.md#adr-490--the-outbound-factory-picks-a-named-proxy-per-request-from-the-replicas-snapshot)). Every client of
+the factory picks its proxy per request (`selector` of [proxies.go](../../internal/outbound/proxies.go)) from the replica's snapshot of
+the table `outbound_proxies`:
+
+```mermaid
+flowchart LR
+  C["client of a purpose"] --> S{"selector"}
+  S -- "WithDirect" --> T["target, dialed with the address check"]
+  S -- "named / default of the scope" --> K["checkedProxy:<br/>resolve and check the target"]
+  K -- refused --> X["egress_denied, nothing sent"]
+  K -- permitted --> P["proxy, dialed with the address check;<br/>CONNECT + Proxy-Authorization: Basic"]
+  P --> T2["target, connected by the proxy (H-40)"]
+```
+
+- **What a proxy receives.** The proxy's user and password go in `Proxy-Authorization` on the `CONNECT` of an `https` target, or on the
+  request itself for an `http` target, and never to a target: Go's transport sets the header from the proxy URL alone. Through a
+  `CONNECT` the proxy sees the target's host and port, not the request; for an `http://` target it sees the whole request, the
+  repository's credential included.
+- **Which proxy.** A remote's `outboundProxy.mode` (`direct`, `named`, `default`), else the default of the purpose's scope (`remote` →
+  `repositories`, `objectstore` → none, every other purpose → `system`), else `proxy_from_environment`. A remote that names a proxy
+  the replica does not hold fails the request; it is never sent directly. A host that matches a bypass pattern is reached directly.
+- **The checks.** The target is resolved and checked before the proxy is used (`checkedProxy`). The proxy's own address passes the
+  address policy like every dial. A remote whose `remote.privateAddresses` is off still dials a proxy on a private address, because an
+  administrator set it there; only the addresses the client's selector handed out are exempt, and the rest of the policy applies to
+  them (`proxyAddrs` of [proxies.go](../../internal/outbound/proxies.go)).
+- **Where the password lives.** Sealed in `outbound_proxies.password` (R-ARCH-021, re-sealed by `secrets-reencrypt`), or a reference to a
+  file under `config_as_code.secrets_dir` whose folder binds the proxy's host
+  ([data-and-secret-flow.md](data-and-secret-flow.md#a-reference-goes-only-to-its-domain)). A change of the host that keeps a sealed
+  password is refused ([Q-REPO-572](../spec/repositories-and-proxy.md#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-host)).
+  The API reads it as `{"set": true}`; the audit names the members changed, never the value.
+- **Who changes them.** `settings:write`, not a CI provisioning token
+  ([Q-API-538](../spec/api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)); a project
+  administrator without `repositories:write-config` keeps a remote on the installation default or on the proxy an administrator set
+  ([Q-REPO-128](../spec/repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)).
+- **When a change applies.** Every replica reads the table again on the change area `outbound_proxies` (within 2 s) and at least once a
+  minute. A replica does not start without its first read, so it never sends a default's traffic directly for want of the table.
+
 ## The default deny list
 
 `proxy.outbound.address_policy.deny_cidrs` has this default ([config/outbound.go](../../internal/config/outbound.go)):
@@ -246,6 +286,8 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy): the object-store endpoint, and with it the backup target, skips the egress address policy.
 - [H-504](../spec/repositories-and-proxy.md#h-504--npms-replication-host-is-contacted-although-it-is-not-an-extrahosts-entry): npm's replication host is contacted although it is not an `extraHosts` entry.
 - [H-971](#h-971--the-upstream-test-tells-its-caller-whether-a-credential-is-accepted-from-quaders-address): the upstream test tells its caller whether a credential is accepted, from Quader's address.
+- [H-3534](#h-3534--a-password-to-an-http-proxy-crosses-the-network-in-clear): a password to an `http://` proxy crosses the network in clear.
+- [H-3535](#h-3535--a-replica-uses-the-proxies-it-read-until-the-change-reaches-it): a replica uses the proxies it read until the change reaches it.
 
 ### H-1023 · An address override of a well-known repository moves every project's traffic to a host of the administrator's choice
 
@@ -365,3 +407,25 @@ for are names of the public upstream. The include patterns' literal prefixes are
 it that the name exists in that organisation's configuration, though not whether any package is published. The mirror never sends the
 names of the installation's own packages (the engine's held names are not asked of the replication host), and a mirror of any other
 upstream sends nothing to it.
+
+### H-3534 · A password to an `http://` proxy crosses the network in clear
+
+Stage: a named proxy with an `http://` URL and a password ([repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-037).
+Subject: the proxy's credential, and for an `http://` target the whole request, on the path between the pod and the proxy.
+
+- **Live** for every such proxy: `Proxy-Authorization: Basic` is base64, not encryption, and travels on the plain TCP connection to the
+  proxy, as every client that speaks to an HTTP proxy sends it. An `https` target's own traffic stays inside the tunnel's TLS.
+- What makes it real: an observer on the pod network or between the cluster and the proxy. What ends it: an `https://` proxy URL, which
+  Quader supports (the connection to the proxy is TLS, verified against the installation's trust), or a proxy without a password that
+  admits the pods by address.
+
+### H-3535 · A replica uses the proxies it read until the change reaches it
+
+Stage: the snapshot of [snapshot.go](../../internal/outboundproxies/snapshot.go). Subject: the requests a replica sends between a write
+and its next read of the table.
+
+- **Live by design.** A deleted proxy, a removed default or a new password is used by a replica until the change area reaches it, within
+  2 s; a lost change is read at the latest after a minute. A replica that cannot read the database keeps its last snapshot for as long as
+  it cannot, and logs each failed read.
+- What makes it real: an administrator who removes a proxy because it is compromised; requests in that window still go through it.
+  Proxy-side: revoke the account on the proxy itself, which ends it at once.

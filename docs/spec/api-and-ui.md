@@ -4492,6 +4492,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/endpoints`, `/admin/endpoints/{endpoint}`, `/admin/endpoints/{endpoint}/rules/new`, `/admin/endpoints/{endpoint}/rules/{name}` | Endpoints and exposure rules | [endpoints.md](endpoints.md) R-EP-017 |
 | `/admin/system`, `/admin/system/jobs`, `/admin/system/backups` | System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316) | R-UI-038, R-UI-048, R-UI-164 |
 | `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication (Q-UI-326); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
+| `/admin/settings/outbound-proxies`, `/admin/settings/outbound-proxies/new`, `/admin/settings/outbound-proxies/{name}` | Outbound proxies of the group Settings: the list and a proxy's page ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037, Q-UI-2080, Q-UI-2081) | R-REPO-037 |
 | `/admin/settings/property-sets`, `/admin/settings/property-sets/new`, `/admin/settings/property-sets/{name}` | Property sets of the group Settings: the list and a set's page ([storage.md](storage.md) R-STOR-021, Q-UI-1842) | R-STOR-021 |
 | `/admin/cleanup`, `/admin/cleanup/new`, `/admin/cleanup/{rule}`, `/admin/cleanup/{rule}/edit` | Cleanup rules of the group Settings (the role `admin`): the instance-wide rules and every run, the editor, a rule's page | R-UI-282 |
 | `/admin/settings/sign-in` | The group Settings: Sign-in (P1, specified, not built) | R-UI-031 to R-UI-034 |
@@ -22946,6 +22947,51 @@ before. `ownershipDomain` takes at most 64 characters, the length of a repositor
 
 **Applied in the spec:** R-REPO-004 already lists the members; none. Code: `api/openapi.yaml` (`LocalSettings`, `Repository.local`).
 
+### Q-API-536 · An outbound proxy is read alone and changed with `If-Match`
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+objects. Built: `GetOutboundProxy`, `UpdateOutboundProxy`, `outboundProxyRevision` of
+[outbound_proxies_api.go](../../internal/api/v1/outbound_proxies_api.go); the column `outbound_proxies.revision`.
+
+Context: [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037 sketched a list, a create, a merge patch and a delete. The
+editor of the screen opens one proxy, and two administrators may change one at once (R-API-012's revisions).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET …/{name}` with `ETag`; `PATCH` requires `If-Match` (`428` without, `412` stale); `DELETE` honours it when sent (chosen) | The editor reads what it changes and never overwrites a change it did not see; the same rule as every other configuration object | One read more |
+| (b) The list alone and a patch without a precondition | Fewer operations | A later save silently undoes an earlier one, a default or a password included |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-037 (the API table); `api/openapi.yaml`.
+
+### Q-API-537 · A scope another proxy holds is `409 proxy_default_taken`, naming that proxy
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+objects. Built: `checkDefaults` of [store.go](../../internal/outboundproxies/store.go), `errs.CodeProxyDefaultTaken`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `409 proxy_default_taken` with the member `defaults` (scope → the proxy that holds it); the write moves nothing (chosen) | The screen says which proxy to change first; a default never moves by surprise | Moving a default is two writes |
+| (b) The write takes the scope from the other proxy | One write | The other proxy's role changes without its own write and without its audit event |
+| (c) `409 already_exists` | No new code | The same code as a taken name; a client cannot tell them apart |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-037; [error-codes reference](../manual/reference/error-codes.md).
+
+### Q-API-538 · A CI provisioning token reads the outbound proxies and does not write them
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+objects. Built: `x-quader-ci: provisioning` on `listOutboundProxies` and `getOutboundProxy` only; the guard list of
+`internal/api/v1/ci_provisioning_test.go`.
+
+Context: a provisioning token holds `settings:write` ([authorization.md](authorization.md) Q-AUTHZ-445). A named proxy that is the
+default of `repositories` or `system` carries every remote's or every system request, and it holds a password.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Reads admitted, writes listed in Q-AUTHZ-448's guard (chosen) | A pipeline sees which proxy a remote may name; a pipeline that runs by mistake or by a hostile change cannot point the installation's traffic at a host of its choice | A pipeline does not manage proxies |
+| (b) Everything admitted as configuration | One rule | A changed default reaches every remote at once, with no repository write to review |
+
+**Choice:** (a). **Applied in the spec:** [authorization.md](authorization.md) Q-AUTHZ-448.
+
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -39267,6 +39313,37 @@ nothing (FU-5, 2026-12-13).
 | (c) Link the image to the Hub | The picture itself | The reader's browser asks the Hub for every card it opens, the request Q-ARCH-1261 rules out |
 
 **Choice:** (a). **Applied in the spec:** R-UI-008 (the `img` row), [formats/huggingface.md](formats/huggingface.md) R-HF-018.
+
+### Q-UI-2080 · The outbound proxies are a page of Settings, linked from Storage
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+objects. Built: [outbound-proxies-page.ts](../../web/src/app/features/settings/outbound-proxies-page.ts),
+[outbound-proxy-editor.ts](../../web/src/app/features/settings/outbound-proxy-editor.ts), the hint of the storage page.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Outbound proxies** in the group Settings after Storage: a list (name, address, default for, how many repositories name it) and a page per proxy; **New outbound proxy** asks name, address, user, password and **Default for**; the bypass hosts stand under **Details**; the storage page says the object store has its own proxy and links here (chosen) | One place for what reaches the internet; the plain form asks only what a proxy needs to work; the storage page does not mix the object store's proxy with these | The object store's proxy stays in the Helm values, read nowhere on this page |
+| (b) A section of the storage page | Next to the object store's proxy | The storage page grows a form that has nothing to do with storage, and its owner is another package |
+| (c) A field of every remote | Nothing to define | The same address and password typed into every remote; no default |
+
+**Choice:** (a). **Default for** offers the two scopes as **Remote repositories** and **Everything else**, each with what it covers; a
+scope another proxy holds is answered with that proxy's name (Q-API-537). A proxy that repositories name lists them under **Used by**
+and is not deleted before they choose another (`409 proxy_in_use`). The password field asks again when the host changes (Q-REPO-572).
+**Applied in the spec:** R-UI-003's route map; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037.
+
+### Q-UI-2081 · A remote's proxy is a choice under Upstream details, the installation default as its value
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+objects. Built: the field **Outbound proxy** of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A select **Outbound proxy** in the closed region **Upstream details**: **Installation default** (the value), **No proxy**, then the named proxies; read-only with the reason for an Owner without `repositories:write-config` (chosen) | A plain user never meets it; a default is a value in the field; the restricted Owner sees what applies and who may change it | The names are read with `settings:read`; a chooser without it sees the stored name alone |
+| (b) A step of the creation flow | Visible | A setting only an expert needs in the plain path, against the product rule |
+
+**Choice:** (a). The hint links to **Outbound proxies** for whoever may read them. The upstream test reports the proxy it went through
+(**Outbound proxy** of Q-UI-346's facts). **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037.
 
 ## What this does not cover
 

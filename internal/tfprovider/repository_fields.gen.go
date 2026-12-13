@@ -914,7 +914,7 @@ func repositoryFields() []field {
 					name:        "outbound_proxy",
 					json:        "outboundProxy",
 					kind:        kindObject,
-					description: "`named` is refused with `not_applicable` until named proxies are built (R-REPO-037, P1).",
+					description: "The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct` takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).",
 					fields: []field{
 						{
 							name: "mode",
@@ -924,10 +924,11 @@ func repositoryFields() []field {
 							enum: []string{"default", "direct", "named"},
 						},
 						{
-							name:      "name",
-							json:      "name",
-							kind:      kindString,
-							maxLength: 128,
+							name:        "name",
+							json:        "name",
+							kind:        kindString,
+							description: "The outbound proxy of mode `named`; absent for the other modes.",
+							pattern:     "^[a-z0-9][a-z0-9._-]{0,63}$",
 						},
 					},
 				},

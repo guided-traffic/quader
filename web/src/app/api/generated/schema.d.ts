@@ -962,6 +962,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/outbound-proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the outbound proxies
+         * @description Every named outbound proxy of the installation by name (repositories-and-proxy.md R-REPO-037): its URL, the user, the
+         *     password as `{"set": true}` or its reference (never the value), the host patterns that bypass it, the scopes it is the
+         *     default for and the remote repositories that name it. Needs `settings:read`.
+         */
+        get: operations["listOutboundProxies"];
+        put?: never;
+        /**
+         * Create an outbound proxy
+         * @description Stores a named outbound proxy (R-REPO-037): a name of 1 to 64 lower-case letters, digits, dots, hyphens and underscores, an
+         *     `http://` or `https://` URL with host and port and nothing else, an optional username and password, sent as
+         *     `Proxy-Authorization: Basic` to the proxy only and never to a target (the password is sealed at once, or a `secretRef` whose
+         *     folder holds the proxy's host), up to 256 host patterns that bypass it (`*.corp.example`), and the scopes it is the default
+         *     for: `repositories` (the remote repositories in mode `default`) and `system` (every other outbound client but the object
+         *     store's). A name a proxy has answers `409 already_exists`; a scope another proxy is the default for answers
+         *     `409 proxy_default_taken`, whose member `defaults` names that proxy per scope. Every replica uses the proxy within 2 s.
+         *     Writes `outbound_proxy.created`. Needs `settings:write`.
+         */
+        post: operations["createOutboundProxy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/outbound-proxies/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The proxy's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read an outbound proxy
+         * @description The proxy with the remote repositories that name it (R-REPO-037). Needs `settings:read`.
+         */
+        get: operations["getOutboundProxy"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an outbound proxy
+         * @description Deletes the proxy (R-REPO-037). A proxy a remote repository names answers `409 proxy_in_use`, whose member `repositories`
+         *     names them: choose another proxy in their settings first. A default it was is gone with it: the clients of its scopes go
+         *     through `proxy.outbound.proxy_from_environment`'s proxy where that is on, else directly. Honours `If-Match` when sent.
+         *     Writes `outbound_proxy.deleted`. Needs `settings:write`.
+         */
+        delete: operations["deleteOutboundProxy"];
+        options?: never;
+        head?: never;
+        /**
+         * Change an outbound proxy
+         * @description A JSON merge patch of the proxy (R-REPO-037), with the rules of `createOutboundProxy`; the name stays (a `name` in the body is
+         *     ignored). An absent member keeps its value; `password: null` removes the password, `{"set": true}` keeps it. A change of the
+         *     proxy's host that keeps a sealed password answers `422 secret_value_required` at `/password`: the password was given for the
+         *     old host. Taking a scope another proxy is the default for answers `409 proxy_default_taken`. A change of a default takes effect
+         *     on the next request of every client without changing a repository. Writes `outbound_proxy.updated` with the members it
+         *     changed; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
+         */
+        patch: operations["updateOutboundProxy"];
+        trace?: never;
+    };
     "/api/v1/system/encryption": {
         parameters: {
             query?: never;
@@ -18617,6 +18689,53 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description A named outbound proxy (R-REPO-037). */
+        OutboundProxy: {
+            name: string;
+            /** @description The proxy's `http://` or `https://` URL with host and port. */
+            proxyUrl: string;
+            /** @description The user of `Proxy-Authorization: Basic`; empty for none. */
+            username: string;
+            /** @description `{"set": true}` for a sealed value, the `secretRef` as stored, or `null` without one. The value is never returned. */
+            password: components["schemas"]["SecretField"] | null;
+            /** @description The host patterns whose hosts are reached without the proxy, in lower case. */
+            bypassHosts: string[];
+            /** @description The scopes the proxy is the default for, in the order `repositories`, `system`. */
+            defaultScopes: ("repositories" | "system")[];
+            /** @description The remote repositories whose `outboundProxy` names the proxy, `<projectKey>/<repoKey>`, in byte order. */
+            repositories: string[];
+            /**
+             * Format: int64
+             * @description The revision, the ETag's value.
+             */
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OutboundProxyList: {
+            items: components["schemas"]["OutboundProxy"][];
+        };
+        /** @description A new outbound proxy (R-REPO-037). */
+        OutboundProxyInput: {
+            name: string;
+            proxyUrl: string;
+            username?: string;
+            password?: components["schemas"]["SecretField"];
+            bypassHosts?: string[];
+            defaultScopes?: ("repositories" | "system")[];
+        };
+        /** @description A JSON merge patch of an outbound proxy (R-REPO-037); `password` null removes the password. */
+        OutboundProxyPatch: {
+            /** @description Ignored; the name stays. */
+            name?: string;
+            proxyUrl?: string;
+            username?: string;
+            password?: components["schemas"]["SecretField"] | null;
+            bypassHosts?: string[];
+            defaultScopes?: ("repositories" | "system")[];
+        };
         PropertySetList: {
             items: components["schemas"]["PropertySet"][];
         };
@@ -20064,13 +20183,20 @@ export interface components {
              * @default false
              */
             forwardAuthOnRedirect: boolean;
-            /** @description `named` is refused with `not_applicable` until named proxies are built (R-REPO-037, P1). */
+            /**
+             * @description The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the
+             *     default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct`
+             *     takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without
+             *     `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and
+             *     `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).
+             */
             outboundProxy?: {
                 /**
                  * @default default
                  * @enum {string}
                  */
                 mode: "default" | "direct" | "named";
+                /** @description The outbound proxy of mode `named`; absent for the other modes. */
                 name?: string;
             };
             /** @default 10000 */
@@ -20264,7 +20390,7 @@ export interface components {
                 /** Format: date-time */
                 notAfter: string;
             } | null;
-            /** @description The named proxy the request went through; `null` until named proxies exist. */
+            /** @description The named outbound proxy the request went through (R-REPO-037); `null` for none and for the environment's proxy, which has no name. */
             outboundProxy: string | null;
             /** @description The local address the probing replica bound, when the repository has a `sourceNetwork`. */
             sourceAddress: string | null;
@@ -29595,6 +29721,195 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listOutboundProxies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proxies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxyList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createOutboundProxy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "corp-egress",
+                 *       "proxyUrl": "http://egress.corp.example:3128",
+                 *       "username": "quader",
+                 *       "password": {
+                 *         "secretRef": {
+                 *           "file": "egress.corp.example/password"
+                 *         }
+                 *       },
+                 *       "bypassHosts": [
+                 *         "*.corp.example"
+                 *       ],
+                 *       "defaultScopes": [
+                 *         "repositories",
+                 *         "system"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["OutboundProxyInput"];
+            };
+        };
+        responses: {
+            /** @description The proxy. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getOutboundProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The proxy's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proxy. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteOutboundProxy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The proxy's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proxy is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    updateOutboundProxy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The proxy's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["OutboundProxyPatch"];
+            };
+        };
+        responses: {
+            /** @description The proxy after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundProxy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

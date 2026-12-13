@@ -328,6 +328,11 @@ export interface DocPages {
     | 'the-project-upstream'
     | 'where-the-system-repositories-show'
     | 'who-reads-a-registry';
+  'administer/outbound-proxies':
+    | 'a-remote-repositorys-proxy'
+    | 'the-settings-page'
+    | 'what-the-proxy-does-not-change'
+    | 'what-uses-which-proxy';
   'administer/import':
     | 'before-you-start'
     | 'run-it'

@@ -1,5 +1,5 @@
 import { ValueList, aroundValue } from '../../shared/value-list';
-import { Component, LOCALE_ID, computed, inject, input, model, signal } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, input, model, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { upstreamName } from '../../core/upstream-project';
 import { presetTermsText, upstreamTokenWords } from './upstream/upstream-words';
@@ -35,6 +35,8 @@ import { controlIdOf, numberOrText } from './settings-schema';
 import { UpstreamTestResultView } from './upstream-test-result';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { OutboundProxiesApi } from '../../api/outbound-proxies-api';
+import { valueOf } from '../../shared/paged-resource';
 
 /** The id of the section; a server error at a pointer of the upstream settings that has no control lands here. */
 export const UPSTREAM_SECTION_ID = 'f-remote-upstream';
@@ -52,6 +54,7 @@ const MEMBER_POINTERS = [
   '/remote/availability/mode',
   '/remote/downloadOnProbe',
   '/remote/privateAddresses',
+  '/remote/outboundProxy',
 ];
 
 /** The pointers whose controls sit in the region Upstream details: an error at one of them opens it (R-UI-083). */
@@ -62,6 +65,7 @@ const DETAIL_POINTERS = [
   '/remote/availability',
   '/remote/downloadOnProbe',
   '/remote/privateAddresses',
+  '/remote/outboundProxy',
 ];
 
 /**
@@ -100,7 +104,20 @@ export function upstreamPointerLabel(pointer: string): string | null {
     return $localize`:@@upstream.download-on-probe:Start the download when a version is asked for`;
   }
   if (pointer.startsWith('/remote/privateAddresses')) return $localize`:@@upstream.private-addresses:Reach private addresses`;
+  if (pointer.startsWith('/remote/outboundProxy')) return $localize`:@@upstream.proxy:Outbound proxy`;
   return $localize`:@@upstream.heading:Upstream`;
+}
+
+/** What the select **Outbound proxy** shows for a value of `remote.outboundProxy` (R-REPO-037). */
+export function upstreamProxyLabel(v: { readonly mode?: string; readonly name?: string | null } | null | undefined): string {
+  switch (v?.mode) {
+    case 'direct':
+      return $localize`:@@upstream.proxy.direct:No proxy`;
+    case 'named':
+      return v.name ?? '';
+    default:
+      return $localize`:@@upstream.proxy.default:Installation default`;
+  }
 }
 
 /** What the select **Authentication** shows for a value of `remote.authMode`. */
@@ -119,7 +136,7 @@ export function upstreamAuthLabel(mode: string): string {
  * The upstream of a remote repository (R-UI-082, R-UI-084, R-UI-085, R-REPO-024, R-REPO-033, R-REPO-062, R-REPO-064): a button per
  * well-known registry of the format, the URL starting with the default one, the credentials (the password is write-only: sent
  * when typed, never read back into the field) with the hosts that receive them named under it, **Test connection** right there,
- * and the closed region **Upstream details** with the further hosts, the cache periods as values and, on the settings page,
+ * and the closed region **Upstream details** with the further hosts, the cache periods as values, the outbound proxy and, on the settings page,
  * Offline. A test that finds the registry's token service on a host the repository may not reach offers to allow that host.
  * What the section writes is `upstreamOf` of upstream-model.ts: on a create only what differs from the defaults (Q-UI-80).
  */
@@ -654,6 +671,37 @@ export function upstreamAuthLabel(mode: string): string {
             </div>
           }
 
+          <!-- The outbound proxy (R-REPO-037, Q-UI-2081): the installation default as the value in the field, no proxy, or a named proxy
+               of Settings › Outbound proxies; read-only, with who may set it, for an Owner without repositories:write-config (Q-REPO-128). -->
+          <div class="field">
+            <label class="field-label" for="f-remote-outboundProxy" i18n="@@upstream.proxy">Outbound proxy</label>
+            <div class="inline-fields">
+              <select
+                id="f-remote-outboundProxy"
+                class="select-input proxy-choice"
+                [disabled]="proxyRestricted()"
+                [attr.aria-invalid]="invalid('/remote/outboundProxy')"
+                aria-describedby="d-remote-outboundProxy"
+                (change)="chooseProxy($any($event.target).value)"
+              >
+                @for (o of proxyOptions(); track o.value) {
+                  <option [value]="o.value" [selected]="o.value === proxyValue()">{{ o.label }}</option>
+                }
+              </select>
+            </div>
+            <p id="d-remote-outboundProxy" class="hint">
+              <ng-container i18n="@@upstream.proxy.hint">The installation default is the proxy an administrator set for remote repositories, or none.</ng-container>
+              @if (proxyRestricted()) {
+                &ngsp;<ng-container i18n="@@upstream.proxy.restricted">Only an administrator who may change the settings of every repository chooses another.</ng-container>
+              } @else if (canListProxies()) {
+                &ngsp;<a routerLink="/admin/settings/outbound-proxies" i18n="@@upstream.proxy.manage">Outbound proxies</a>
+              }
+            </p>
+            @for (e of problems('/remote/outboundProxy'); track $index) {
+              <p class="field-error">{{ message(e) }}</p>
+            }
+          </div>
+
           @if (edit()) {
             <div class="field">
               <label class="check-row" for="f-remote-availability-mode">
@@ -689,7 +737,8 @@ export function upstreamAuthLabel(mode: string): string {
       align-items: center;
       gap: var(--quader-space-2);
     }
-    .unused-choice {
+    .unused-choice,
+    .proxy-choice {
       inline-size: auto;
       max-inline-size: 100%;
     }
@@ -790,6 +839,7 @@ export function upstreamAuthLabel(mode: string): string {
 })
 export class UpstreamSettings {
   private readonly api = inject(RepositoriesApi);
+  private readonly proxiesApi = inject(OutboundProxiesApi);
   private readonly locale = inject(LOCALE_ID);
   private readonly session = inject(SessionStore);
 
@@ -954,6 +1004,35 @@ export class UpstreamSettings {
    * keeps a stored value while the URL and the further hosts stay.
    */
   protected readonly privateRestricted = computed(() => !this.session.has('repositories:write-config'));
+
+  /** Who may not choose another proxy keeps the installation default, or reads what an administrator chose (Q-REPO-128). */
+  protected readonly proxyRestricted = computed(() => !this.session.has('repositories:write-config'));
+  /** The named proxies are read with settings:read; a chooser without it sees the stored name alone. */
+  protected readonly canListProxies = computed(() => !this.proxyRestricted() && this.session.has('settings:read'));
+  private readonly proxies = resource({
+    params: () => (this.canListProxies() ? true : undefined),
+    loader: () => this.proxiesApi.list(),
+  });
+  /** The select's value: `default`, `direct` or `named:<name>`. */
+  protected readonly proxyValue = computed(() => {
+    const u = this.upstream();
+    return u.proxyMode === 'named' ? `named:${u.proxyName}` : u.proxyMode;
+  });
+  protected readonly proxyOptions = computed(() => {
+    const names = (valueOf(this.proxies) ?? []).map((p) => p.name);
+    const stored = this.upstream().proxyMode === 'named' ? this.upstream().proxyName : '';
+    if (stored !== '' && !names.includes(stored)) names.push(stored);
+    return [
+      { value: 'default', label: upstreamProxyLabel({ mode: 'default' }) },
+      { value: 'direct', label: upstreamProxyLabel({ mode: 'direct' }) },
+      ...names.sort().map((n) => ({ value: `named:${n}`, label: n })),
+    ];
+  });
+
+  protected chooseProxy(value: string): void {
+    if (value.startsWith('named:')) this.set({ proxyMode: 'named', proxyName: value.slice('named:'.length) });
+    else this.set({ proxyMode: value === 'direct' ? 'direct' : 'default', proxyName: '' });
+  }
   /** The file **Try a file** tests; kept while the section's fields change, so the next test can try it again. */
   protected readonly filePath = signal('');
   /** The last test named a file. */

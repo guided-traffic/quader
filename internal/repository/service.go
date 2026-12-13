@@ -359,7 +359,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, err
 	}
 	// <<< M2 virtual
-	if err := checkSignatureAnchors(ctx, qs, v, project, nil, &d); err != nil {
+	if err := checkReferences(ctx, qs, v, project, nil, &d); err != nil {
 		return Stored{}, err
 	}
 	if err := v.err(); err != nil {
@@ -681,7 +681,7 @@ func (s *Service) updatedDocument(ctx context.Context, qs *q.Queries, c Caller, 
 	if err := s.checkDebKeysKept(ctx, qs, v, id, cur, &nd); err != nil {
 		return Document{}, nil, nil, err
 	}
-	if err := checkSignatureAnchors(ctx, qs, v, project, cur, &nd); err != nil {
+	if err := checkReferences(ctx, qs, v, project, cur, &nd); err != nil {
 		return Document{}, nil, nil, err
 	}
 	if err := warnReservationsInert(ctx, qs, v, id, cur, &nd); err != nil {

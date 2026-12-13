@@ -297,6 +297,19 @@ func TestRemoteSettings(t *testing.T) {
 		wantCode(t, err, 400, errs.CodeInvalid)
 	})
 
+	t.Run("R-REPO-037 a remote names an outbound proxy that exists, and only one", func(t *testing.T) {
+		named := `{"key":"npm-named","class":"remote","format":"npmlike","remote":{"url":"https://r.example/","outboundProxy":{"mode":"named","name":"corp"}}}`
+		_, err := r.svc.Create(ctx, caller, "it", []byte(named))
+		wantCode(t, err, 422, errs.CodeValidation)
+		if got := fieldCodes(t, err); got["/remote/outboundProxy/name"] != "unknown_reference" {
+			t.Fatalf("fields = %v", got)
+		}
+		e.exec(`INSERT INTO outbound_proxies (name, proxy_url) VALUES ('corp', 'http://egress.corp.example:3128')`)
+		if _, err := r.svc.Create(ctx, caller, "it", []byte(named)); err != nil {
+			t.Fatal(err)
+		}
+	})
+
 	t.Run("R-REPO-008 the P1 members are refused until they are built", func(t *testing.T) {
 		_, err := r.svc.Create(ctx, caller, "it", []byte(`{"key":"npm-p1","class":"remote","format":"npmlike","remote":{"url":"https://r.example/","headers":[{"name":"X-Api-Key","value":{"value":"k"},"sensitive":true}],"clientCertificate":"mtls"}}`))
 		wantCode(t, err, 422, errs.CodeValidation)

@@ -271,6 +271,8 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format, file string) re
 		}
 	}})
 	ctx = outbound.WithCall(ctx, outbound.Call{Repo: cl.key, FlightRole: probeFlightRole})
+	via := &outbound.ProxyNote{}
+	ctx = outbound.WithProxyNote(ctx, via)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
 		return failed(&repository.UpstreamTestError{Code: CodeRequestFailed, Message: "The probe request cannot be built from the upstream URL."})
@@ -286,6 +288,9 @@ func (c *Clients) probe(ctx context.Context, cl *Client, format, file string) re
 	}
 	if local != "" {
 		res.SourceAddress = &local
+	}
+	if name := via.Name(); name != "" {
+		res.OutboundProxy = &name
 	}
 	if err != nil {
 		res.Error = probeError(err, target)

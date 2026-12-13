@@ -77,7 +77,7 @@ func (noFacts) Facts(context.Context) (v1.Facts, error) { return v1.Facts{}, nil
 // the given repository services, behind the chain with the header authenticator,
 // with every answer validated against the document, and returns the node of the
 // test cluster that reaches it.
-func (e *env) serveComponent(db *postgres.DB, repos v1.RepositoryServices) *node {
+func (e *env) serveComponent(db *postgres.DB, repos v1.RepositoryServices, mutate ...func(*v1.Options)) *node {
 	t := e.t
 	t.Helper()
 	doc, err := v1.LoadDocument(v1.EmbeddedYAML())
@@ -85,11 +85,15 @@ func (e *env) serveComponent(db *postgres.DB, repos v1.RepositoryServices) *node
 		t.Fatal(err)
 	}
 	cfg := apiConfig()
-	api := v1.New(v1.Options{
+	o := v1.Options{
 		Document: doc, Identity: v1.Identity{Replica: "component", Role: "web"}, Ready: func() bool { return true },
 		Access: testAccess{}, Replicas: replicaLister{}, Facts: noFacts{},
 		API: v1.Services{Config: cfg, Store: db}, Repositories: repos,
-	})
+	}
+	for _, m := range mutate {
+		m(&o)
+	}
+	api := v1.New(o)
 	router := httpserver.NewClientRouter()
 	api.Register(router)
 	res, err := httpserver.NewResolver(nil, "http://"+testHost, nil)

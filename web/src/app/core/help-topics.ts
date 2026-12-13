@@ -89,6 +89,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/settings/signatures', 'security/signatures'],
   // >>> download-links
   ['/admin/settings/storage', 'operate/storage'],
+  ['/admin/settings/outbound-proxies', 'administer/outbound-proxies'],
   ['/admin/settings/property-sets', 'use/properties'],
   // <<< download-links
   ['/security/signatures', 'security/signatures'],

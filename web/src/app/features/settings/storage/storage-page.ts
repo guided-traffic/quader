@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, resource, signal, untracked, viewChild } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../../api/client';
 import { DownloadLinkSettings } from '../../../api/download-links-api';
 import { JobsApi, jobActive } from '../../../api/jobs-api';
@@ -62,6 +62,7 @@ export function periodOf(value: string | undefined): StoragePeriod {
 @Component({
   selector: 'quader-storage-page',
   imports: [
+    RouterLink,
     AvailabilitySection,
     CapacitySection,
     UntaggedImagesSection,

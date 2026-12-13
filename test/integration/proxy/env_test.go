@@ -419,6 +419,9 @@ type replicaOpts struct {
 	storage func(*config.Storage)
 	// stager gives the engine the replica's upload sessions, which stage a fill above one part (R-STOR-118).
 	stager bool
+	// outbound is called with the replica and its outbound factory before the clients are built, for a source of named
+	// proxies (R-REPO-037).
+	outbound func(*replica, *outbound.Factory)
 }
 
 // ringOf is the key ring a secret source seals under: a bearerSource's, nil for any other.
@@ -525,6 +528,9 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 	factory := proxytest.FactoryWith(t, slog.New(slog.NewJSONHandler(upLog, nil)), []outbound.Option{outbound.WithHopMark(o.hop)},
 		append(append([]*proxytest.Upstream(nil), e.ups...), o.ups...)...)
+	if o.outbound != nil {
+		o.outbound(r, factory)
+	}
 	pcfg := proxyConfig(t)
 	if o.proxy != nil {
 		o.proxy(&pcfg)

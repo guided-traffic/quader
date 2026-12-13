@@ -23,7 +23,7 @@ import (
 //
 //   - a secret it gives is a value; a secretRef is refused, except the reference the repository holds, sent back
 //     unchanged, and that reference does not follow a change of where the credential goes either;
-//   - outboundProxy.mode direct, a sourceNetwork and privateAddresses true (formats/generic.md R-GENERIC-033) are an
+//   - outboundProxy.mode direct or named (with its name), a sourceNetwork and privateAddresses true (formats/generic.md R-GENERIC-033) are an
 //     administrator's: a project administrator sets the defaults, or keeps the stored values while the url and the
 //     extra hosts stay;
 //   - the mirror mode is an administrator's: an Owner keeps remote.mode
@@ -92,9 +92,9 @@ func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending [
 		}
 	}
 	pathMoves := stored == nil || pathHostsWiden(*stored, *next)
-	if m := next.OutboundProxy.Mode; m != ProxyDefault && (pathMoves || stored.OutboundProxy.Mode != m) {
+	if m := next.OutboundProxy.Mode; m != ProxyDefault && (pathMoves || stored.OutboundProxy.Mode != m || !sameProxyName(stored.OutboundProxy, next.OutboundProxy)) {
 		v.add("/remote/outboundProxy/mode", errs.CodeOutboundPathRestricted,
-			"a repository of a project takes the installation's outbound proxy (mode default); a mode an administrator of Quader set stays only while url and extraHosts stay")
+			"a repository of a project takes the installation's outbound proxy (mode default); a mode or a named proxy an administrator of Quader set stays only while url and extraHosts stay")
 	}
 	if sn := next.SourceNetwork; sn != nil && (pathMoves || stored.SourceNetwork == nil || *stored.SourceNetwork != *sn) {
 		v.add("/remote/sourceNetwork", errs.CodeOutboundPathRestricted,
@@ -186,4 +186,9 @@ func weakenedSignatures(cur, nd *Document) bool {
 // R-VULN-002 defines one, which a project Owner may not make. An absent member is off.
 func weakenedMalware(cur, nd *Document) bool {
 	return malwareOnlyChecked(cur.Malware) && !malwareOnlyChecked(nd.Malware)
+}
+
+// sameProxyName reports whether two outbound proxy settings name the same proxy, or none.
+func sameProxyName(a, b OutboundProxy) bool {
+	return (a.Name == nil) == (b.Name == nil) && (a.Name == nil || *a.Name == *b.Name)
 }

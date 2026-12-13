@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/legaltext"
 	"github.com/guided-traffic/quader/internal/managed"
+	"github.com/guided-traffic/quader/internal/outboundproxies"
 	"github.com/guided-traffic/quader/internal/properties/sets"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/quota"
@@ -219,6 +220,9 @@ type Options struct {
 	// PropertySets is the service of the administrator's property sets (properties_api.go, storage.md R-STOR-021); nil answers
 	// their operations with 503.
 	PropertySets *sets.Service
+	// OutboundProxies is the store of the named outbound proxies (outbound_proxies_api.go, repositories-and-proxy.md R-REPO-037);
+	// nil answers their operations with 503.
+	OutboundProxies *outboundproxies.Store
 	// <<< T-24 rules
 	// >>> T-24 requests
 	// DeliveryRequests holds the services of the requests for an allow and of the discard of what was fetched for examination

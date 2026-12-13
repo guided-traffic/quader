@@ -784,9 +784,10 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		Cleanup: a.cleanupAPI(),
 		Quota:   a.quotaService(), StorageSettings: part[filesArea](a.parts).items,
 		// The administrator's property sets (wire_property_sets.go).
-		PropertySets: a.propertySets(),
-		Deb:          a.debAPI(),
-		Resolution:   a.resolutionExplainer(),
+		PropertySets:    a.propertySets(),
+		OutboundProxies: a.outboundProxiesStore(),
+		Deb:             a.debAPI(),
+		Resolution:      a.resolutionExplainer(),
 		// The imprint and the privacy notice of ui.legal, rendered once above (R-UI-225).
 		Legal: legal,
 		// The operations of the Bastion work answer 501 until their packages are built (wire_bastion.go).

@@ -138,6 +138,8 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
     downloadOnProbe: r.downloadOnProbe ?? true,
     maxArtifactBytes: r.limits?.maxArtifactBytes ?? null,
     privateAddresses: r.privateAddresses ?? null,
+    proxyMode: (r.outboundProxy?.mode as UpstreamForm['proxyMode'] | undefined) ?? 'default',
+    proxyName: r.outboundProxy?.name ?? '',
   };
 }
 

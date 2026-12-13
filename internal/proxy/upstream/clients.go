@@ -434,8 +434,13 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 		if s.SourceNetwork != nil {
 			o = append(o, outbound.WithLocalPrefix(*s.SourceNetwork, c.o.Interfaces))
 		}
-		if s.OutboundProxy.Mode == repository.ProxyDirect {
+		// The proxy is picked per request (R-REPO-037): direct takes none, named that definition, default the default of the scope
+		// repositories, which the factory reads from its source, so a changed default needs no new client.
+		switch {
+		case s.OutboundProxy.Mode == repository.ProxyDirect:
 			o = append(o, outbound.WithDirect())
+		case s.OutboundProxy.Mode == repository.ProxyNamed && s.OutboundProxy.Name != nil:
+			o = append(o, outbound.WithNamedProxy(*s.OutboundProxy.Name))
 		}
 		if s.PrivateAddressesDenied() {
 			o = append(o, outbound.WithoutPrivateAddresses())

@@ -35,3 +35,8 @@
   - checkbox "Start the download when a version is asked for" [checked]
   - text: Start the download when a version is asked for
   - paragraph: A client that asks for one version without downloading it, such as for an image's manifest, starts its download in the background while it is within its limits; the download does not count against the client's limits.
+  - text: Outbound proxy
+  - combobox "Outbound proxy" [disabled]:
+    - option "Installation default" [selected]
+    - option "No proxy"
+  - paragraph: The installation default is the proxy an administrator set for remote repositories, or none. Only an administrator who may change the settings of every repository chooses another.

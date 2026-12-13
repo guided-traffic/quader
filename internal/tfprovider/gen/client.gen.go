@@ -2589,10 +2589,16 @@ type RemoteSettings struct {
 	// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).
 	Mode *RemoteSettingsMode `json:"mode,omitempty"`
 
-	// OutboundProxy `named` is refused with `not_applicable` until named proxies are built (R-REPO-037, P1).
+	// OutboundProxy The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the
+	// default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct`
+	// takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without
+	// `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and
+	// `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).
 	OutboundProxy *struct {
 		Mode *RemoteSettingsOutboundProxyMode `json:"mode,omitempty"`
-		Name *string                          `json:"name,omitempty"`
+
+		// Name The outbound proxy of mode `named`; absent for the other modes.
+		Name *string `json:"name,omitempty"`
 	} `json:"outboundProxy,omitempty"`
 
 	// Password The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password. `{"set": true}`

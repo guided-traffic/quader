@@ -2,8 +2,8 @@
 
 Status: built, except R-REPO-014 (batch operations), R-REPO-015 (quick setup), R-REPO-018 (nested virtual
 repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
-entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031,
-R-REPO-036 (custom upstream headers) and the named proxies of R-REPO-037, all P1.
+entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031
+and R-REPO-036 (custom upstream headers), all P1.
 
 This page specifies Quader's repository model and the management API around it: the configuration
 document of a repository, keys and addresses, validation, create, read, update, list and delete. It
@@ -2723,11 +2723,11 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   request omitted it, and a read returns exactly that. `password` reads `null`, `{"set": true}` or its
   reference (R-REPO-033); `sourceNetwork` reads as the network (`10.99.0.77/24` is stored as
   `10.99.0.0/24`).
-- Until their requirements are built, `clientCertificate` (R-REPO-034), `headers` (R-REPO-036),
-  `outboundProxy.mode: named` (R-REPO-037) and `cache.storeArtifacts: false` (R-REPO-044) are refused
+- Until their requirements are built, `clientCertificate` (R-REPO-034), `headers` (R-REPO-036)
+  and `cache.storeArtifacts: false` (R-REPO-044) are refused
   with 422 `not_applicable`: a setting that is accepted and not enforced would leave the operator believing it is in effect.
   `cache.unusedRetentionHours` above 0 is built (R-REPO-046) and saved with the warning `unused_cache_removed`.
-  `outboundProxy.mode: direct` is built and means no proxy (Q-REPO-91).
+  `outboundProxy.mode: direct` is built and means no proxy (Q-REPO-91); `named` takes a proxy of R-REPO-037.
 - `sourceNetwork` names a prefix, never a single address: replicas are interchangeable, and every
   pod has its own address ([Kubernetes network model](https://kubernetes.io/docs/concepts/services-networking/):
   "Each pod in a cluster gets its own unique cluster-wide IP address"), so one stored address could
@@ -4171,50 +4171,94 @@ Acceptance criteria:
 ### R-REPO-037 · Outbound HTTP proxies
 Priority: **P1** · Covers: RMT-016, RMT-048, RMT-049
 
-- The system keeps named outbound proxy definitions: proxy URL (`http://` or `https://`, host and
-  port), optional username and password (a secret field, sent as `Proxy-Authorization: Basic` to the
-  proxy only, never to targets), host patterns that bypass the proxy, and the scopes it is the
-  default for: `repositories` (remote repositories) and `system` (every other service that uses the
-  system outbound proxy, such as webhooks in [R-OPS-042](operations-and-observability.md) or GitLab
-  discovery in [ci-federation.md](ci-federation.md)). At most one definition is the default per
-  scope.
-- The remote repository of an Owner without `repositories:write-config` takes `default`; `direct`, and a `named` proxy once it
-  exists, stay an administrator's choice ([Q-REPO-128](#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)).
-- A remote repository's `outboundProxy.mode` is resolved per request: `direct` → no proxy, whatever
-  the defaults; `named` → that definition; `default` → the definition that is default for
-  `repositories`, else, with `proxy.outbound.proxy_from_environment: true`, the `HTTPS_PROXY`,
-  `HTTP_PROXY` and `NO_PROXY` variables ([ProxyFromEnvironment](https://pkg.go.dev/net/http#ProxyFromEnvironment)),
-  else direct. Because the default is resolved per request, changing it affects every repository in
-  `default` mode at once and never rewrites stored configurations.
+Built: the table, the API, the per-request choice in the outbound factory and the screen **Outbound proxies** (package RS-1). Code:
+[internal/outboundproxies](../../internal/outboundproxies/), `selector` of
+[internal/outbound/proxies.go](../../internal/outbound/proxies.go),
+[outbound_proxies_api.go](../../internal/api/v1/outbound_proxies_api.go), `checkOutboundProxy` of
+[internal/repository/outbound_proxy.go](../../internal/repository/outbound_proxy.go).
+
+- The system keeps named outbound proxy definitions: proxy URL (`http://` or `https://`, host and a port, nothing else), optional
+  username and password (a secret field, sent as `Proxy-Authorization: Basic` to the proxy only, never to targets), up to 256 host
+  patterns that bypass the proxy (`*.corp.example`, `path.Match` syntax, compared in lower case), and the scopes it is the default
+  for: `repositories` (remote repositories in mode `default`) and `system` (every other outbound client but the object store's,
+  which has its own proxy, [storage.md](storage.md) R-STOR-034; webhooks of [R-OPS-042](operations-and-observability.md), the
+  advisory sources' sync of [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-004, the key fetches of
+  [ci-federation.md](ci-federation.md) with `useOutboundProxy`)
+  ([Q-REPO-573](#q-repo-573--the-scope-system-is-every-outbound-client-but-the-remotes-and-the-object-stores)). At most one
+  definition is the default per scope: a write that takes a scope another definition holds answers `409 proxy_default_taken`.
+- The remote repository of an Owner without `repositories:write-config` takes `default`; `direct` and a `named` proxy stay an
+  administrator's choice, and such an Owner keeps the one an administrator set but does not exchange it for another
+  ([Q-REPO-128](#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)).
+- The proxy is chosen per request ([ADR-490](../decisions.md#adr-490--the-outbound-factory-picks-a-named-proxy-per-request-from-the-replicas-snapshot)):
+  a remote repository's `outboundProxy.mode` `direct` → no proxy, whatever the defaults; `named` → that definition; `default` →
+  the definition that is default for `repositories`, else, with `proxy.outbound.proxy_from_environment: true`, the `HTTPS_PROXY`,
+  `HTTP_PROXY` and `NO_PROXY` variables ([ProxyFromEnvironment](https://pkg.go.dev/net/http#ProxyFromEnvironment)), else direct.
+  Every other client takes the default of `system` the same way. A bypass pattern that matches the target's host sends that
+  request directly. Because the default is resolved per request, changing it affects every repository in `default` mode at once
+  and never rewrites stored configurations; every replica reads the table again within the 2 s of a change area
+  (`outbound_proxies`).
+- A remote's `named` proxy must exist: the repository's write answers `422 unknown_reference` at `/remote/outboundProxy/name`
+  otherwise, and holds the proxy's row until it commits. The upstream test answers the proxy it went through (`outboundProxy`).
+- The target is checked by the address rules of R-REPO-038 before the request goes to the proxy, and the proxy's own address
+  is checked like every other; a remote that refuses private addresses still reaches a proxy an administrator set on one.
+- A sealed password is bound to the proxy's host: a change of the host that keeps it answers `422 secret_value_required`
+  ([Q-REPO-572](#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-host)); a reference's folder binds the host
+  as for every secret field (Q-REPO-493).
 - NTLM proxy authentication is not supported; such proxies are used through an authenticating helper
   proxy (CNTLM, for example) configured as a plain HTTP proxy.
-- Deleting a definition that a repository names answers 409 `proxy_in_use`.
+- Deleting a definition that a repository names answers `409 proxy_in_use` with the repositories; the references are read from
+  the repository documents, not kept in a table of their own
+  ([Q-REPO-571](#q-repo-571--a-proxys-references-are-read-from-the-repository-documents)).
 
-Data model:
+```mermaid
+flowchart LR
+  R["request of a client"] --> D{"WithDirect?"}
+  D -- yes --> N["no proxy"]
+  D -- no --> M{"named proxy?"}
+  M -- yes --> P["that definition"]
+  M -- no --> S{"default of the scope<br/>(remote: repositories,<br/>object store: none,<br/>else: system)"}
+  S -- set --> P
+  S -- none --> E{"proxy_from_environment?"}
+  E -- yes --> V["HTTPS_PROXY / NO_PROXY"]
+  E -- no --> N
+  P --> B{"bypass pattern<br/>matches the host?"}
+  B -- yes --> N
+  B -- no --> C["address rules on the target,<br/>then CONNECT with<br/>Proxy-Authorization"]
+```
+
+Data model (migration 00262):
 
 ```sql
 CREATE TABLE outbound_proxies (
   name           text PRIMARY KEY CHECK (name ~ '^[a-z0-9][a-z0-9._-]{0,63}$'),
-  proxy_url      text NOT NULL,
-  username       text NOT NULL DEFAULT '',
-  password       text,                 -- sealed (R-ARCH-021 format), or NULL with a reference in password_ref
-  password_ref   jsonb,
-  bypass_hosts   text[] NOT NULL DEFAULT '{}',
-  default_scopes text[] NOT NULL DEFAULT '{}',   -- 'repositories', 'system'
+  proxy_url      text NOT NULL,                -- 1 to 2048 characters
+  username       text NOT NULL DEFAULT '',     -- at most 1024
+  password       text,                         -- sealed (R-ARCH-021 format, row key the name), or NULL
+  password_ref   jsonb,                        -- {"file": "<domain>/<name>"}; at most one of password and password_ref
+  bypass_hosts   text[] NOT NULL DEFAULT '{}', -- at most 256
+  default_scopes text[] NOT NULL DEFAULT '{}', -- 'repositories', 'system'
+  revision       bigint NOT NULL DEFAULT 1,
   created_at     timestamptz NOT NULL DEFAULT now(),
-  created_by     uuid
+  created_by     uuid REFERENCES principal (id) ON DELETE SET NULL,
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  updated_by     uuid REFERENCES principal (id) ON DELETE SET NULL
 );
--- one default per scope: enforced in the writing transaction
+-- one default per scope: every write locks the table in SHARE ROW EXCLUSIVE mode and checks it
 ```
 
 API:
 
 | Method and path | Response | Permission |
 |---|---|---|
-| `GET /api/v1/system/outbound-proxies` | 200, list with `password: {"set": true}` or the reference, and referencing repositories | `settings:read` |
-| `POST /api/v1/system/outbound-proxies` | 201; 409 name exists or scope already has a default; 422 | `settings:write` |
-| `PATCH /api/v1/system/outbound-proxies/{name}` | 200 (merge patch) | `settings:write` |
-| `DELETE /api/v1/system/outbound-proxies/{name}` | 204; 409 `proxy_in_use` | `settings:write` |
+| `GET /api/v1/system/outbound-proxies` | 200, list with `password: {"set": true}` or the reference, and the repositories that name each | `settings:read` |
+| `GET /api/v1/system/outbound-proxies/{name}` | 200 with `ETag` | `settings:read` |
+| `POST /api/v1/system/outbound-proxies` | 201 (idempotent with `Idempotency-Key`); 409 `already_exists`, 409 `proxy_default_taken`; 422 | `settings:write` |
+| `PATCH /api/v1/system/outbound-proxies/{name}` | 200 (merge patch, `If-Match` required, 412 stale); 409 `proxy_default_taken`; 422 | `settings:write` |
+| `DELETE /api/v1/system/outbound-proxies/{name}` | 204 (`If-Match` honoured); 409 `proxy_in_use` | `settings:write` |
+
+A CI provisioning token reads them and does not write them
+([Q-API-538](api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)). The writes are
+audited as `outbound_proxy.created`, `.updated` (with the members changed) and `.deleted`.
 
 ```json
 {
@@ -4232,7 +4276,7 @@ Configuration:
 ```yaml
 proxy:
   outbound:
-    proxy_from_environment: false # default (proposed)
+    proxy_from_environment: false # default
 ```
 
 Acceptance criteria:
@@ -7424,8 +7468,12 @@ the network, and a partner that trusts a source address grants on it. Open: may 
 metadata to it from the same source address and path.
 
 **Rationale:** the path to the network is installation configuration, like the address rules; the delegate's upstream gets the
-path every other delegate's gets. The development agent revisits it when named proxies (R-REPO-037) give a project a proxy of its
-own to choose.
+path every other delegate's gets.
+
+**Amended 2026-12-14** (RS-1, R-REPO-037 built): a named proxy is an administrator's choice like `direct`. A project administrator
+keeps the named proxy an administrator set while `url` and the `extraHosts` stay, and does not exchange it for another name: each
+proxy is its own path to the network (`sameProxyName` of `internal/repository/delegated.go`). Named proxies stay installation-wide;
+a proxy of a project's own is not specified.
 
 **Applied in the spec:** R-REPO-008 (code), R-REPO-024 (the unsaved test), R-REPO-037 (the mode). Code:
 `internal/repository/delegated.go`.
@@ -12201,6 +12249,57 @@ each entry says, on github.com's release assets for two of the four presets [V-l
 The engine fills the document under the package the format classifies it under (none for a repository's document), as a client's read of
 it carries. **Applied in the spec:** R-REPO-043; [architecture.md](architecture.md) R-ARCH-008 (the row, with HELM-P1);
 [formats/helm.md](formats/helm.md) R-HELM-013, Q-HELM-15.
+
+### Q-REPO-571 · A proxy's references are read from the repository documents
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+objects. Built: `checkOutboundProxy` of [outbound_proxy.go](../../internal/repository/outbound_proxy.go), `Delete` of
+[store.go](../../internal/outboundproxies/store.go).
+
+Context: R-REPO-037 answers `409 proxy_in_use` for a proxy a repository names, and the early sketches kept a table
+`remote_references` for it (Q-ARCH-191). A remote's proxy is one member of its document (`remote.outboundProxy.name`), which the
+repository's write already validates in a transaction.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The delete locks the proxy's row (`FOR UPDATE`) and reads the remote documents that name it; a repository's write holds the row `FOR KEY SHARE` while it names the proxy (chosen) | One source of truth, the document; no second write per repository write; the two locks order a concurrent delete and save, so neither misses the other | The delete reads the remote documents with a JSONB filter, which is rare and bounded by the number of remotes |
+| (b) A table `remote_references` with a foreign key | The database refuses the delete | Every write of a remote writes a second table that must match its document, and an import or restore writes it again |
+
+**Choice:** (a). A save that names a proxy which the delete removed answers `422 unknown_reference`; a delete that finds a name
+answers `409 proxy_in_use` with the repositories. **Applied in the spec:** R-REPO-037; [architecture.md](architecture.md)
+Q-ARCH-191.
+
+### Q-REPO-572 · A proxy's kept password does not follow a change of its host
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+objects. Built: `checkPassword` of [proxies.go](../../internal/outboundproxies/proxies.go).
+
+Context: a proxy's password goes to the proxy only. A merge patch that changes `proxyUrl` and leaves `password` out keeps the stored
+value, which would then go to another host than the one it was given for. Q-REPO-503 rules the same for an upstream's secret.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A change of the host that keeps a sealed password answers `422 secret_value_required` at `/password`; a reference stays when its folder binds the new host (chosen) | The administrator gives the password again for the new host, as for every secret field; a port or scheme change keeps it | One field more on a host change |
+| (b) Keep it | No extra step | A typo in the host sends the proxy's credential to whoever answers there |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-037. The screen asks for the password again as soon as the host changes.
+
+### Q-REPO-573 · The scope `system` is every outbound client but the remotes' and the object store's
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+objects. Built: `scopeOf` of [proxies.go](../../internal/outbound/proxies.go).
+
+Context: R-REPO-037 names `system` "every other service that uses the system outbound proxy". The factory's clients are named by a
+purpose (`remote`, `webhook`, `oidc_discovery`, `jwks`, `objectstore`, `signature_trust_root`, `ci_provider`, `vuln_source`, the
+Bastion's two), and a purpose is declared where the client is built.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `remote` takes `repositories`, `objectstore` none, every other purpose `system`; a client that must go direct says so with `WithDirect` (chosen) | A new purpose is covered without a list to keep; the Bastion's links and a CI issuer without `use_outbound_proxy` already go direct | A new client goes through the system proxy unless its code says otherwise |
+| (b) A list of the purposes that take `system` | Explicit | A purpose missing from the list goes direct unnoticed, past the proxy an organisation requires |
+
+**Choice:** (a). The object store keeps its own proxy of [storage.md](storage.md) R-STOR-034. **Applied in the spec:** R-REPO-037;
+[vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-32; [ci-federation.md](ci-federation.md) (`use_outbound_proxy`).
 
 ## What this does not cover
 

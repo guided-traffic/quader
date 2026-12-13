@@ -340,7 +340,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>41 events</summary>
+<summary>44 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -362,6 +362,9 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `limits.settings.changed` | with the change | `after`, `before`, `project`, `repository` |
 | `malware.settings.changed` | with the change | `after`, `before` |
 | `oci.settings.changed` | with the change | `untaggedManifestRetentionDays` |
+| `outbound_proxy.created` | with the change | `name` |
+| `outbound_proxy.deleted` | with the change | `name` |
+| `outbound_proxy.updated` | with the change | `changes`, `name` |
 | `property_set.created` | with the change | `name` |
 | `property_set.deleted` | with the change | `name` |
 | `property_set.repositories_changed` | with the change | `added`, `name`, `removed` |

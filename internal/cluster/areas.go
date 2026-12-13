@@ -178,6 +178,15 @@ func init() {
 	// <<< status badges
 }
 
+// AreaOutboundProxies carries a write of the named outbound proxies (repositories-and-proxy.md R-REPO-037): every replica reads the
+// table into its snapshot again, which the outbound factory asks per request, so a changed default or password takes effect on the
+// next request of every client within the propagation bound of R-ARCH-018.
+const AreaOutboundProxies = "outbound_proxies"
+
+func init() {
+	RegisterArea(Area{Name: AreaOutboundProxies, Owner: "R-REPO-037", Class: ChangeArea, PayloadVersion: 1})
+}
+
 // AreaOCITombstones carries a write or a removal of a withheld mark of an OCI manifest (formats/oci.md R-OCI-033, Q-OCI-278): the
 // journal replay that withholds a manifest and the reinstate command. Every replica reads its set of image names with a mark again,
 // which decides whether a blob read names its references to the item lookup. The payload is {"repository": <id>, "name": "<image name>"}.

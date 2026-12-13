@@ -40,6 +40,7 @@ import { seedOllamaKeys } from './ollama';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
 import { seedProperties } from './properties';
+import { seedOutboundProxies } from './outbound-proxies';
 import { clearStorageQuotas, seedStorageQuotas } from './quotas';
 import { seedNames } from './names';
 import { seedOwners } from './owners';
@@ -126,6 +127,8 @@ export default async function setup(): Promise<void> {
     await seedExplain(admin, browser);
     // The property sets and the properties of a file, a folder and a version's file, after the content they annotate (R-STOR-020, R-STOR-021).
     await seedProperties(admin);
+    // Two named outbound proxies, the default of nothing and named by no remote, so nothing the profile fetches uses them (R-REPO-037).
+    await seedOutboundProxies(admin);
     // The remotes of public registries were offline through the seed, which so reached no public registry.
     await publicRemotesOnline(admin);
     // The profile's Bastion mirrors the public catalogue of the seed (R-UI-230): after everything the catalogue shows.

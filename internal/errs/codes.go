@@ -945,6 +945,10 @@ const (
 	CodePropertySubtreeTooLarge = "property_subtree_too_large"
 	// CodePropertySetInUse: property_set_in_use (Conflict), a property set still assigned to a repository (R-STOR-021).
 	CodePropertySetInUse = "property_set_in_use"
+	// CodeProxyInUse: proxy_in_use (Conflict), an outbound proxy that a remote repository names (repositories-and-proxy.md R-REPO-037).
+	CodeProxyInUse = "proxy_in_use"
+	// CodeProxyDefaultTaken: proxy_default_taken (Conflict), a scope another outbound proxy is the default for (R-REPO-037).
+	CodeProxyDefaultTaken = "proxy_default_taken"
 	// CodeSignatureInvalid: signature_invalid (Unprocessable), a posted signature that does not match what it signs (R-SIG-031).
 	CodeSignatureInvalid = "signature_invalid"
 	// CodeSignatureLimitReached: signature_limit_reached (Conflict), a version that holds the most signatures it takes (R-SIG-031).
@@ -1565,6 +1569,8 @@ var registry = []CodeInfo{
 	{CodePropertyValuesExceeded, Unprocessable, "Too many property values", "After the change an item would hold more property values than storage.properties.max_values_per_item allows; nothing changed. The members path and limit name the item and the bound."},
 	{CodePropertySubtreeTooLarge, Unprocessable, "Too many items below the path", "A recursive change of properties covers more items than storage.properties.max_recursive_items allows; nothing changed. The members items and limit give the count and the bound: change a smaller folder, or ask the administrator to raise the bound."},
 	{CodePropertySetInUse, Conflict, "Property set in use", "The property set is assigned to repositories; the member repositories names them. Remove it from them first."},
+	{CodeProxyInUse, Conflict, "Outbound proxy in use", "Remote repositories name the outbound proxy; the member repositories names them. Choose another proxy in their settings first."},
+	{CodeProxyDefaultTaken, Conflict, "Default already taken", "Another outbound proxy is the default for a scope the request names; the member defaults names it per scope. Take the default from it first."},
 	{CodeSignatureInvalid, Unprocessable, "Signature invalid", "The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs."},
 	{CodeSignatureLimitReached, Conflict, "Signature limit reached", "The version holds 16 signatures, the most it takes; remove one first."},
 	{CodeReindexRunning, Conflict, "Reindex running", "A rebuild of the repository's derived metadata is queued or running; the detail names the job."},

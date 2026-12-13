@@ -2593,6 +2593,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `artifact.properties_changed` | T | yes | The properties of a file or folder changed through the API, once per request whatever the number of items ([storage.md](storage.md) R-STOR-020, Q-STOR-623), or a deploy carried properties to a file whose content did not change (R-STOR-009) | `path`, `recursive`, `items`, `set` (each key with its values), `removed`; `deploy` for a deploy; `truncated` when the data hold less than the change wrote |
 | `property_set.created`, `property_set.updated`, `property_set.deleted` | T | — | An administrator created, replaced or deleted a property set (R-STOR-021) | `name` |
 | `property_set.repositories_changed` | T | — | The repositories a property set is assigned to changed, through the set or through a repository's settings (R-STOR-021, Q-STOR-625) | `name`, `added`, `removed` (qualified names) |
+| `outbound_proxy.created`, `outbound_proxy.updated`, `outbound_proxy.deleted` | T | — | An administrator created, changed or deleted a named outbound proxy ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037); never a value of its password | `name`; `changes` on `updated` (`proxyUrl`, `username`, `password`, `bypassHosts`, `defaultScopes`) |
 | `file.link.created`, `file.link.revoked` | T | — | A link to a stored file was created, or revoked by its publisher (`reason` `revoked`) or by the delete of its file (`file_deleted`, written in the removing transaction for the links of the removed files) ([storage.md](storage.md) R-STOR-112); `resource_type` `link`; `file.link.revoked` carries the journal flag with the links' IDs; no event names the link itself | `linkId`, `hint`, `path`; `linkIds`, `reason` |
 | `system.config_applied` | T | — | Configuration document applied (R-OPS-030, R-OPS-031) | `document`, `digest`, `summary`, `source` |
 | `system.config_exported` | A | — | R-OPS-032 | `kinds` |
@@ -8314,10 +8315,11 @@ not apply to the exporter.
 ### H-40 · Outbound address checks are weaker through an outbound proxy
 
 When an outbound client sends through an HTTP proxy, the proxy resolves and connects to the target.
-With `proxy.outbound.proxy_from_environment` on, that is every client of the outbound factory that does not
-go direct: the remote repositories, the advisory sources of the vulnerability scanning, the CI issuers'
+With a named proxy that is the default of the scope `repositories` or `system`
+([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037), or with `proxy.outbound.proxy_from_environment` on, that is
+every client of the outbound factory that does not go direct and whose scope has one: the remote repositories, the advisory sources of the vulnerability scanning, the CI issuers'
 discovery and keys and the login's identity providers (a Bastion's link to its main installation goes
-direct). A webhook handler that names an outbound proxy (R-OPS-042) would add its own; webhooks are not
+direct); a remote repository that names a proxy adds that one. A webhook handler that names an outbound proxy (R-OPS-042) would add its own; webhooks are not
 built. Quader can only check its own resolution of the name before sending (`checkedProxy` in
 [factory.go](../../internal/outbound/factory.go)), so a name that resolves differently for the proxy, or
 changes in between, reaches whatever address the proxy chooses. Proxy-side egress rules are the only full

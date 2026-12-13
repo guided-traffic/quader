@@ -40,12 +40,15 @@ const (
 	codeInvalidUpstreamURL   = "invalid_upstream_url"
 	codeInvalidSourceNetwork = "invalid_source_network"
 	codeInvalidSecret        = "invalid_secret"
+	codeUnknownReference     = "unknown_reference"
 	fieldRemotePassword      = "/remote/password"
 )
 
 var (
 	hostPattern = regexp.MustCompile(`^[a-z0-9*?.\-_]{1,253}$`)
-	mediaType   = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$`)
+	// proxyName is the name of an outbound proxy (R-REPO-037, the CHECK of outbound_proxies.name).
+	proxyName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+	mediaType = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$`)
 )
 
 // secretOp is what a request wants done to a secret field.
@@ -356,8 +359,8 @@ func (r *remoteResolver) sealValue(s *RemoteSettings, v observability.Secret) {
 	}
 }
 
-// proxy resolves outboundProxy: default and direct are built, named proxies are
-// R-REPO-037 (P1).
+// proxy resolves outboundProxy (R-REPO-037): default and direct take no name, named takes the name of a definition, which the
+// write's transaction checks (checkOutboundProxy).
 func (r *remoteResolver) proxy(s *RemoteSettings, in remoteInput) {
 	p := in.OutboundProxy
 	if p == nil {
@@ -366,8 +369,13 @@ func (r *remoteResolver) proxy(s *RemoteSettings, in remoteInput) {
 	s.OutboundProxy.Mode = stringOr(p.Mode, ProxyDefault)
 	r.oneOf("/remote/outboundProxy/mode", s.OutboundProxy.Mode, ProxyDefault, ProxyDirect, ProxyNamed)
 	switch {
+	case s.OutboundProxy.Mode == ProxyNamed && (p.Name == nil || *p.Name == ""):
+		r.v.add("/remote/outboundProxy/name", codeInvalidValue, "the mode named takes the name of an outbound proxy")
+	case s.OutboundProxy.Mode == ProxyNamed && !proxyName.MatchString(*p.Name):
+		r.v.add("/remote/outboundProxy/name", codeUnknownReference, "no outbound proxy is named "+quoteName(*p.Name))
 	case s.OutboundProxy.Mode == ProxyNamed:
-		r.notApplicable("/remote/outboundProxy", "named outbound proxies are not available yet (R-REPO-037)")
+		name := *p.Name
+		s.OutboundProxy.Name = &name
 	case p.Name != nil:
 		r.v.add("/remote/outboundProxy/name", codeInvalidValue, "only the mode named takes a name")
 	}

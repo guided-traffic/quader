@@ -377,6 +377,12 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.remote.rule.deleted:Delivery rule of a remote repository removed`;
     case 'remote.rule.updated':
       return $localize`:@@audit.action.remote.rule.updated:Delivery rule of a remote repository changed`;
+    case 'outbound_proxy.created':
+      return $localize`:@@audit.action.outbound_proxy.created:Outbound proxy created`;
+    case 'outbound_proxy.deleted':
+      return $localize`:@@audit.action.outbound_proxy.deleted:Outbound proxy deleted`;
+    case 'outbound_proxy.updated':
+      return $localize`:@@audit.action.outbound_proxy.updated:Outbound proxy changed`;
     case 'property_set.created':
       return $localize`:@@audit.action.property_set.created:Property set created`;
     case 'property_set.deleted':

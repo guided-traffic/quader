@@ -5098,6 +5098,60 @@ func (e OllamaKeyState) Valid() bool {
 	}
 }
 
+// Defines values for OutboundProxyDefaultScopes.
+const (
+	OutboundProxyDefaultScopesRepositories OutboundProxyDefaultScopes = "repositories"
+	OutboundProxyDefaultScopesSystem       OutboundProxyDefaultScopes = "system"
+)
+
+// Valid indicates whether the value is a known member of the OutboundProxyDefaultScopes enum.
+func (e OutboundProxyDefaultScopes) Valid() bool {
+	switch e {
+	case OutboundProxyDefaultScopesRepositories:
+		return true
+	case OutboundProxyDefaultScopesSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OutboundProxyInputDefaultScopes.
+const (
+	OutboundProxyInputDefaultScopesRepositories OutboundProxyInputDefaultScopes = "repositories"
+	OutboundProxyInputDefaultScopesSystem       OutboundProxyInputDefaultScopes = "system"
+)
+
+// Valid indicates whether the value is a known member of the OutboundProxyInputDefaultScopes enum.
+func (e OutboundProxyInputDefaultScopes) Valid() bool {
+	switch e {
+	case OutboundProxyInputDefaultScopesRepositories:
+		return true
+	case OutboundProxyInputDefaultScopesSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OutboundProxyPatchDefaultScopes.
+const (
+	OutboundProxyPatchDefaultScopesRepositories OutboundProxyPatchDefaultScopes = "repositories"
+	OutboundProxyPatchDefaultScopesSystem       OutboundProxyPatchDefaultScopes = "system"
+)
+
+// Valid indicates whether the value is a known member of the OutboundProxyPatchDefaultScopes enum.
+func (e OutboundProxyPatchDefaultScopes) Valid() bool {
+	switch e {
+	case OutboundProxyPatchDefaultScopesRepositories:
+		return true
+	case OutboundProxyPatchDefaultScopesSystem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OwnedPackageReason.
 const (
 	OwnedPackageReasonAdded        OwnedPackageReason = "added"
@@ -20979,6 +21033,78 @@ type OllamaRemoteKey struct {
 	PublicKey string `json:"publicKey"`
 }
 
+// OutboundProxy A named outbound proxy (R-REPO-037).
+type OutboundProxy struct {
+	// BypassHosts The host patterns whose hosts are reached without the proxy, in lower case.
+	BypassHosts []string  `json:"bypassHosts"`
+	CreatedAt   time.Time `json:"createdAt"`
+
+	// DefaultScopes The scopes the proxy is the default for, in the order `repositories`, `system`.
+	DefaultScopes []OutboundProxyDefaultScopes `json:"defaultScopes"`
+	Name          string                       `json:"name"`
+
+	// Password `{"set": true}` for a sealed value, the `secretRef` as stored, or `null` without one. The value is never returned.
+	Password *SecretField `json:"password"`
+
+	// ProxyUrl The proxy's `http://` or `https://` URL with host and port.
+	ProxyUrl string `json:"proxyUrl"`
+
+	// Repositories The remote repositories whose `outboundProxy` names the proxy, `<projectKey>/<repoKey>`, in byte order.
+	Repositories []string `json:"repositories"`
+
+	// Revision The revision, the ETag's value.
+	Revision  int64     `json:"revision"`
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Username The user of `Proxy-Authorization: Basic`; empty for none.
+	Username string `json:"username"`
+}
+
+// OutboundProxyDefaultScopes defines model for OutboundProxy.DefaultScopes.
+type OutboundProxyDefaultScopes string
+
+// OutboundProxyInput A new outbound proxy (R-REPO-037).
+type OutboundProxyInput struct {
+	BypassHosts   *[]string                          `json:"bypassHosts,omitempty"`
+	DefaultScopes *[]OutboundProxyInputDefaultScopes `json:"defaultScopes,omitempty"`
+	Name          string                             `json:"name"`
+
+	// Password A secret member of a document (R-REPO-033). A request sends `value`, which is sealed at once, or
+	// `secretRef`, or `set: true`, which keeps the stored value; a document that was read can therefore
+	// be sent back without blanking or leaking the secret. A read shows `{"set": true}` for a sealed
+	// value and the reference itself for a reference. The value is never returned. `value` and
+	// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
+	// `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
+	// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
+	// `422 invalid_secret`.
+	Password *SecretField `json:"password,omitempty"`
+	ProxyUrl string       `json:"proxyUrl"`
+	Username *string      `json:"username,omitempty"`
+}
+
+// OutboundProxyInputDefaultScopes defines model for OutboundProxyInput.DefaultScopes.
+type OutboundProxyInputDefaultScopes string
+
+// OutboundProxyList defines model for OutboundProxyList.
+type OutboundProxyList struct {
+	Items []OutboundProxy `json:"items"`
+}
+
+// OutboundProxyPatch A JSON merge patch of an outbound proxy (R-REPO-037); `password` null removes the password.
+type OutboundProxyPatch struct {
+	BypassHosts   *[]string                          `json:"bypassHosts,omitempty"`
+	DefaultScopes *[]OutboundProxyPatchDefaultScopes `json:"defaultScopes,omitempty"`
+
+	// Name Ignored; the name stays.
+	Name     *string      `json:"name,omitempty"`
+	Password *SecretField `json:"password,omitempty"`
+	ProxyUrl *string      `json:"proxyUrl,omitempty"`
+	Username *string      `json:"username,omitempty"`
+}
+
+// OutboundProxyPatchDefaultScopes defines model for OutboundProxyPatch.DefaultScopes.
+type OutboundProxyPatchDefaultScopes string
+
 // OwnedPackage One name an identity owns.
 type OwnedPackage struct {
 	AddedAt    time.Time          `json:"addedAt"`
@@ -23277,10 +23403,16 @@ type RemoteSettings struct {
 	// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).
 	Mode *RemoteSettingsMode `json:"mode,omitempty"`
 
-	// OutboundProxy `named` is refused with `not_applicable` until named proxies are built (R-REPO-037, P1).
+	// OutboundProxy The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the
+	// default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct`
+	// takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without
+	// `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and
+	// `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).
 	OutboundProxy *struct {
 		Mode *RemoteSettingsOutboundProxyMode `json:"mode,omitempty"`
-		Name *string                          `json:"name,omitempty"`
+
+		// Name The outbound proxy of mode `named`; absent for the other modes.
+		Name *string `json:"name,omitempty"`
 	} `json:"outboundProxy,omitempty"`
 
 	// Password The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password. `{"set": true}`
@@ -27956,7 +28088,7 @@ type UpstreamTestResult struct {
 	} `json:"hint"`
 	HttpStatus *int `json:"httpStatus"`
 
-	// OutboundProxy The named proxy the request went through; `null` until named proxies exist.
+	// OutboundProxy The named outbound proxy the request went through (R-REPO-037); `null` for none and for the environment's proxy, which has no name.
 	OutboundProxy *string `json:"outboundProxy"`
 
 	// ProbeUrl The address the probe asked: scheme, host, port and path, without the query and the user information, which may carry a credential (Q-REPO-489). `null` when no probe was built: the repository or the installation is offline, or the credential cannot be read on this replica.
@@ -32623,6 +32755,24 @@ type ListJobsParams struct {
 // ListJobsParamsSort defines parameters for ListJobs.
 type ListJobsParamsSort string
 
+// CreateOutboundProxyParams defines parameters for CreateOutboundProxy.
+type CreateOutboundProxyParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteOutboundProxyParams defines parameters for DeleteOutboundProxy.
+type DeleteOutboundProxyParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// UpdateOutboundProxyParams defines parameters for UpdateOutboundProxy.
+type UpdateOutboundProxyParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
@@ -33672,6 +33822,12 @@ type PutSystemBannerJSONRequestBody = BannerInput
 
 // PutSystemMaintenanceJSONRequestBody defines body for PutSystemMaintenance for application/json ContentType.
 type PutSystemMaintenanceJSONRequestBody = MaintenanceInput
+
+// CreateOutboundProxyJSONRequestBody defines body for CreateOutboundProxy for application/json ContentType.
+type CreateOutboundProxyJSONRequestBody = OutboundProxyInput
+
+// UpdateOutboundProxyApplicationMergePatchPlusJSONRequestBody defines body for UpdateOutboundProxy for application/merge-patch+json ContentType.
+type UpdateOutboundProxyApplicationMergePatchPlusJSONRequestBody = OutboundProxyPatch
 
 // RunTaskJSONRequestBody defines body for RunTask for application/json ContentType.
 type RunTaskJSONRequestBody = TaskRunRequest
@@ -36268,6 +36424,21 @@ type ServerInterface interface {
 	// GetMigrationStatus The schema migrations and the background data migrations
 	// (GET /api/v1/system/migrations)
 	GetMigrationStatus(w http.ResponseWriter, r *http.Request)
+	// ListOutboundProxies List the outbound proxies
+	// (GET /api/v1/system/outbound-proxies)
+	ListOutboundProxies(w http.ResponseWriter, r *http.Request)
+	// CreateOutboundProxy Create an outbound proxy
+	// (POST /api/v1/system/outbound-proxies)
+	CreateOutboundProxy(w http.ResponseWriter, r *http.Request, params CreateOutboundProxyParams)
+	// DeleteOutboundProxy Delete an outbound proxy
+	// (DELETE /api/v1/system/outbound-proxies/{name})
+	DeleteOutboundProxy(w http.ResponseWriter, r *http.Request, name string, params DeleteOutboundProxyParams)
+	// GetOutboundProxy Read an outbound proxy
+	// (GET /api/v1/system/outbound-proxies/{name})
+	GetOutboundProxy(w http.ResponseWriter, r *http.Request, name string)
+	// UpdateOutboundProxy Change an outbound proxy
+	// (PATCH /api/v1/system/outbound-proxies/{name})
+	UpdateOutboundProxy(w http.ResponseWriter, r *http.Request, name string, params UpdateOutboundProxyParams)
 	// GetSystemOverview The counts and the stored content of the installation
 	// (GET /api/v1/system/overview)
 	GetSystemOverview(w http.ResponseWriter, r *http.Request)
@@ -60687,6 +60858,191 @@ func (siw *ServerInterfaceWrapper) GetMigrationStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListOutboundProxies operation middleware
+func (siw *ServerInterfaceWrapper) ListOutboundProxies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOutboundProxies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOutboundProxy operation middleware
+func (siw *ServerInterfaceWrapper) CreateOutboundProxy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateOutboundProxyParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOutboundProxy(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteOutboundProxy operation middleware
+func (siw *ServerInterfaceWrapper) DeleteOutboundProxy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteOutboundProxyParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteOutboundProxy(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOutboundProxy operation middleware
+func (siw *ServerInterfaceWrapper) GetOutboundProxy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOutboundProxy(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOutboundProxy operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOutboundProxy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateOutboundProxyParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOutboundProxy(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSystemOverview operation middleware
 func (siw *ServerInterfaceWrapper) GetSystemOverview(w http.ResponseWriter, r *http.Request) {
 
@@ -64631,6 +64987,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/storage/summary", wrapper.GetStorageSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/storage-connections", wrapper.ListStorageConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/storage-connections/{id}", wrapper.GetStorageConnection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/outbound-proxies", wrapper.ListOutboundProxies)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/system/outbound-proxies", wrapper.CreateOutboundProxy)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/system/outbound-proxies/{name}", wrapper.DeleteOutboundProxy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/outbound-proxies/{name}", wrapper.GetOutboundProxy)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/system/outbound-proxies/{name}", wrapper.UpdateOutboundProxy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/encryption", wrapper.GetEncryptionStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users", wrapper.ListUsers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/users", wrapper.CreateUser)

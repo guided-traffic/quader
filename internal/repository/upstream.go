@@ -49,8 +49,8 @@ type UpstreamTestResult struct {
 	DurationMs    int64 `json:"durationMs"`
 	// TLS describes the certificate the upstream presented; nil over plain http.
 	TLS *UpstreamTLS `json:"tls"`
-	// OutboundProxy names the proxy the request went through; always nil until
-	// named proxies exist (R-REPO-037).
+	// OutboundProxy names the named outbound proxy the request went through (R-REPO-037); nil for none and for the proxy of
+	// proxy_from_environment, which has no name.
 	OutboundProxy *string `json:"outboundProxy"`
 	// SourceAddress is the local address the probing replica bound (R-REPO-024,
 	// sourceNetwork); nil when the kernel chose.

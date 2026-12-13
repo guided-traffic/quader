@@ -2413,6 +2413,226 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
   # <<< storage connections and summary
+  /api/v1/system/outbound-proxies:
+    get:
+      operationId: listOutboundProxies
+      tags: [system]
+      summary: List the outbound proxies
+      description: |
+        Every named outbound proxy of the installation by name (repositories-and-proxy.md R-REPO-037): its URL, the user, the
+        password as `{"set": true}` or its reference (never the value), the host patterns that bypass it, the scopes it is the
+        default for and the remote repositories that name it. Needs `settings:read`.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The proxies.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutboundProxyList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createOutboundProxy
+      tags: [system]
+      summary: Create an outbound proxy
+      description: |
+        Stores a named outbound proxy (R-REPO-037): a name of 1 to 64 lower-case letters, digits, dots, hyphens and underscores, an
+        `http://` or `https://` URL with host and port and nothing else, an optional username and password, sent as
+        `Proxy-Authorization: Basic` to the proxy only and never to a target (the password is sealed at once, or a `secretRef` whose
+        folder holds the proxy's host), up to 256 host patterns that bypass it (`*.corp.example`), and the scopes it is the default
+        for: `repositories` (the remote repositories in mode `default`) and `system` (every other outbound client but the object
+        store's). A name a proxy has answers `409 already_exists`; a scope another proxy is the default for answers
+        `409 proxy_default_taken`, whose member `defaults` names that proxy per scope. Every replica uses the proxy within 2 s.
+        Writes `outbound_proxy.created`. Needs `settings:write`.
+      x-quader-permission:
+        permission: settings:write
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutboundProxyInput"
+            example:
+              name: corp-egress
+              proxyUrl: http://egress.corp.example:3128
+              username: quader
+              password: {secretRef: {file: egress.corp.example/password}}
+              bypassHosts: ["*.corp.example"]
+              defaultScopes: [repositories, system]
+      responses:
+        "201":
+          description: The proxy.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutboundProxy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/outbound-proxies/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The proxy's name.
+        schema:
+          type: string
+    get:
+      operationId: getOutboundProxy
+      tags: [system]
+      summary: Read an outbound proxy
+      description: The proxy with the remote repositories that name it (R-REPO-037). Needs `settings:read`.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The proxy.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutboundProxy"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    patch:
+      operationId: updateOutboundProxy
+      tags: [system]
+      summary: Change an outbound proxy
+      description: |
+        A JSON merge patch of the proxy (R-REPO-037), with the rules of `createOutboundProxy`; the name stays (a `name` in the body is
+        ignored). An absent member keeps its value; `password: null` removes the password, `{"set": true}` keeps it. A change of the
+        proxy's host that keeps a sealed password answers `422 secret_value_required` at `/password`: the password was given for the
+        old host. Taking a scope another proxy is the default for answers `409 proxy_default_taken`. A change of a default takes effect
+        on the next request of every client without changing a repository. Writes `outbound_proxy.updated` with the members it
+        changed; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
+      x-quader-permission:
+        permission: settings:write
+      x-quader-if-match: required
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/OutboundProxyPatch"
+      responses:
+        "200":
+          description: The proxy after the change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutboundProxy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteOutboundProxy
+      tags: [system]
+      summary: Delete an outbound proxy
+      description: |
+        Deletes the proxy (R-REPO-037). A proxy a remote repository names answers `409 proxy_in_use`, whose member `repositories`
+        names them: choose another proxy in their settings first. A default it was is gone with it: the clients of its scopes go
+        through `proxy.outbound.proxy_from_environment`'s proxy where that is on, else directly. Honours `If-Match` when sent.
+        Writes `outbound_proxy.deleted`. Needs `settings:write`.
+      x-quader-permission:
+        permission: settings:write
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: The proxy is deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/system/encryption:
     get:
       operationId: getEncryptionStatus
@@ -40352,6 +40572,118 @@ components:
         updatedAt:
           type: string
           format: date-time
+    OutboundProxy:
+      type: object
+      description: A named outbound proxy (R-REPO-037).
+      required: [name, proxyUrl, username, password, bypassHosts, defaultScopes, repositories, revision, createdAt, updatedAt]
+      properties:
+        name:
+          type: string
+        proxyUrl:
+          type: string
+          description: The proxy's `http://` or `https://` URL with host and port.
+        username:
+          type: string
+          description: "The user of `Proxy-Authorization: Basic`; empty for none."
+        password:
+          oneOf:
+            - $ref: "#/components/schemas/SecretField"
+            - type: "null"
+          description: '`{"set": true}` for a sealed value, the `secretRef` as stored, or `null` without one. The value is never returned.'
+        bypassHosts:
+          type: array
+          description: The host patterns whose hosts are reached without the proxy, in lower case.
+          items:
+            type: string
+        defaultScopes:
+          type: array
+          description: The scopes the proxy is the default for, in the order `repositories`, `system`.
+          items:
+            type: string
+            enum: [repositories, system]
+        repositories:
+          type: array
+          description: The remote repositories whose `outboundProxy` names the proxy, `<projectKey>/<repoKey>`, in byte order.
+          items:
+            type: string
+        revision:
+          type: integer
+          format: int64
+          description: The revision, the ETag's value.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    OutboundProxyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutboundProxy"
+    OutboundProxyInput:
+      type: object
+      additionalProperties: false
+      description: A new outbound proxy (R-REPO-037).
+      required: [name, proxyUrl]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{0,63}$"
+        proxyUrl:
+          type: string
+          maxLength: 2048
+        username:
+          type: string
+          maxLength: 1024
+        password:
+          $ref: "#/components/schemas/SecretField"
+        bypassHosts:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            maxLength: 253
+        defaultScopes:
+          type: array
+          maxItems: 2
+          items:
+            type: string
+            enum: [repositories, system]
+    OutboundProxyPatch:
+      type: object
+      additionalProperties: false
+      description: A JSON merge patch of an outbound proxy (R-REPO-037); `password` null removes the password.
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: Ignored; the name stays.
+        proxyUrl:
+          type: string
+          maxLength: 2048
+        username:
+          type: string
+          maxLength: 1024
+        password:
+          oneOf:
+            - $ref: "#/components/schemas/SecretField"
+            - type: "null"
+        bypassHosts:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            maxLength: 253
+        defaultScopes:
+          type: array
+          maxItems: 2
+          items:
+            type: string
+            enum: [repositories, system]
     PropertySetList:
       type: object
       required: [items]
@@ -42606,7 +42938,12 @@ components:
         outboundProxy:
           type: object
           additionalProperties: false
-          description: "`named` is refused with `not_applicable` until named proxies are built (R-REPO-037, P1)."
+          description: |
+            The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the
+            default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct`
+            takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without
+            `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and
+            `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128).
           properties:
             mode:
               type: string
@@ -42614,7 +42951,8 @@ components:
               default: default
             name:
               type: string
-              maxLength: 128
+              pattern: "^[a-z0-9][a-z0-9._-]{0,63}$"
+              description: The outbound proxy of mode `named`; absent for the other modes.
         connectTimeoutMs:
           type: integer
           minimum: 1000
@@ -42908,7 +43246,7 @@ components:
               format: date-time
         outboundProxy:
           type: [string, "null"]
-          description: The named proxy the request went through; `null` until named proxies exist.
+          description: The named outbound proxy the request went through (R-REPO-037); `null` for none and for the environment's proxy, which has no name.
         sourceAddress:
           type: [string, "null"]
           description: The local address the probing replica bound, when the repository has a `sourceNetwork`.

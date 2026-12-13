@@ -1699,6 +1699,21 @@ type OllamaTombstone struct {
 	DeletedBy  pgtype.UUID
 }
 
+type OutboundProxy struct {
+	Name          string
+	ProxyUrl      string
+	Username      string
+	Password      pgtype.Text
+	PasswordRef   json.RawMessage
+	BypassHosts   []string
+	DefaultScopes []string
+	Revision      int64
+	CreatedAt     pgtype.Timestamptz
+	CreatedBy     pgtype.UUID
+	UpdatedAt     pgtype.Timestamptz
+	UpdatedBy     pgtype.UUID
+}
+
 type Package struct {
 	ID           int64
 	RepoID       int64

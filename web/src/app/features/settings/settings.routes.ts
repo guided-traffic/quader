@@ -5,7 +5,8 @@ import { unsavedChangesGuard } from '../../shared/unsaved-guard';
  * The group Settings of the admin area (Q-UI-326): General (R-UI-033) first, where `/admin/settings` leads, then Authentication
  * (R-UI-031), then Malware scanning (R-MAL-023, Q-UI-870), whose entry the side bar shows while the scanning is on, Vulnerability
  * scanning (R-VULN-053), Signatures
- * (R-SIG-036), Storage (R-UI-262, with its section Download links of R-UI-200) and Property sets (Q-UI-1842). The other P1 pages join the
+ * (R-SIG-036), Storage (R-UI-262, with its section Download links of R-UI-200), Outbound proxies (Q-UI-2080) and Property sets
+ * (Q-UI-1842). The other P1 pages join the
  * group when they are built.
  */
 export const SETTINGS_ROUTES: Routes = [
@@ -42,6 +43,31 @@ export const SETTINGS_ROUTES: Routes = [
     path: 'storage',
     title: $localize`:@@route.settings.storage.title:Storage settings`,
     loadComponent: () => import('./storage/storage-page').then((m) => m.StoragePage),
+  },
+  {
+    // After Storage (repositories-and-proxy.md R-REPO-037, Q-UI-2080): the named outbound proxies, and a proxy's editor (Q-UI-2081).
+    // A route without a component of its own, so that the trail of the editor reads Settings / Outbound proxies / <name>.
+    path: 'outbound-proxies',
+    title: $localize`:@@route.settings.outbound-proxies.title:Outbound proxies`,
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./outbound-proxies-page').then((m) => m.OutboundProxiesPage),
+      },
+      {
+        path: 'new',
+        title: $localize`:@@route.settings.outbound-proxies.new.title:New outbound proxy`,
+        loadComponent: () => import('./outbound-proxy-editor').then((m) => m.OutboundProxyEditor),
+        canDeactivate: [unsavedChangesGuard],
+      },
+      {
+        path: ':name',
+        title: (route) => route.paramMap.get('name') ?? '',
+        loadComponent: () => import('./outbound-proxy-editor').then((m) => m.OutboundProxyEditor),
+        canDeactivate: [unsavedChangesGuard],
+      },
+    ],
   },
   {
     // After Storage (storage.md R-STOR-021, Q-UI-1842): the property sets the editor of a file's properties offers, and a set's editor.

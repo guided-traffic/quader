@@ -105,6 +105,7 @@ import {
   versionProperties,
   virtualProperties,
 } from './properties';
+import { gatewayProxy, proxyEditor, proxyList } from './outbound-proxies';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
@@ -6053,6 +6054,12 @@ export const screens: readonly Screen[] = [
   { id: 'admin-property-sets', path: '/ui/admin/settings/property-sets', kinds: admins, de: true },
   { id: 'admin-property-set-editor', path: `/ui/admin/settings/property-sets/${buildSet}`, kinds: admins, walk: setEditor, de: true },
   { id: 'repository-settings-property-sets', path: `${P}/repositories/assets/settings`, kinds: owners, walk: repositorySets, de: true },
+  // Settings › Outbound proxies (repositories-and-proxy.md R-REPO-037, Q-UI-2080, Q-UI-2081): the list as seeded and with defaults and
+  // remotes that name a proxy, a proxy's editor, the new form, and the auditor's read.
+  { id: 'admin-outbound-proxies', path: '/ui/admin/settings/outbound-proxies', kinds: admins, walk: proxyList, de: true },
+  { id: 'admin-outbound-proxy-editor', path: `/ui/admin/settings/outbound-proxies/${gatewayProxy}`, kinds: admins, walk: proxyEditor, de: true },
+  { id: 'admin-outbound-proxy-new', path: '/ui/admin/settings/outbound-proxies/new', kinds: admins, de: true },
+  { id: 'admin-outbound-proxies-read', path: '/ui/admin/settings/outbound-proxies', kinds: ['auditor'] },
   { id: 'admin-settings-storage', path: '/ui/admin/settings/storage', kinds: admins, walk: storagePage, de: true },
   { id: 'admin-settings-storage-links', path: '/ui/admin/settings/storage', kinds: admins, de: true, walk: storageSettings },
   { id: 'admin-settings-storage-read', path: '/ui/admin/settings/storage', kinds: ['auditor'], de: true },

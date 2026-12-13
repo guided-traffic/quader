@@ -87,6 +87,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         availability: {},
         downloadOnProbe: true,
         limits: { maxArtifactBytes: null },
+        outboundProxy: { mode: 'default', name: null },
       });
     });
 
@@ -148,6 +149,8 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         downloadOnProbe: true,
         maxArtifactBytes: null,
         privateAddresses: null,
+        proxyMode: 'default',
+        proxyName: '',
       });
       const reference = { ...repo, remote: { ...repo.remote, password: { secretRef: { file: 'registry.npmjs.org/npm-token' } } } } as unknown as Repository;
       expect(formOf(reference).upstream.passwordStored).toBe('reference');
@@ -647,6 +650,29 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       // Another format has no such setting.
       const npm = await section(NPM);
       expect(npm.root.querySelector('#f-remote-privateAddresses')).toBeNull();
+    });
+
+    it('R-REPO-037 Upstream details holds the outbound proxy at the installation default; an administrator names a proxy, an Owner reads it', async () => {
+      const open = (capabilities: readonly string[], upstream = initialUpstream(NPM)) =>
+        renderScreen(UpstreamSettings, { inputs: { form: { ...EMPTY_FORM, upstream }, format: NPM, project: 'web' }, capabilities });
+      const admin = await open(['repositories:write-config', 'settings:read']);
+      const select = control(admin.root, 'f-remote-outboundProxy') as unknown as HTMLSelectElement;
+      expect(admin.root.querySelector('.upstream-details #f-remote-outboundProxy')).not.toBeNull();
+      expect([...select.options].map((o) => o.text.trim())).toEqual(['Installation default', 'No proxy', 'corp-egress']);
+      expect(select.value).toBe('default');
+      expect(created(admin, NPM)).not.toHaveProperty('outboundProxy');
+      select.value = 'named:corp-egress';
+      select.dispatchEvent(new Event('change'));
+      await settle(admin.fixture);
+      expect(created(admin, NPM)['outboundProxy']).toEqual({ mode: 'named', name: 'corp-egress' });
+      // The settings page always names the proxy, the name null outside the mode named, so that the merge patch removes a stored one.
+      expect(upstreamOf(up({ proxyMode: 'direct', proxyName: '' }), defaults, 'structural')['outboundProxy']).toEqual({ mode: 'direct', name: null });
+
+      const owner = await open([], { ...initialUpstream(NPM), proxyMode: 'named', proxyName: 'partner' });
+      const read = control(owner.root, 'f-remote-outboundProxy') as unknown as HTMLSelectElement;
+      expect(read.disabled).toBe(true);
+      expect(read.value).toBe('named:partner');
+      expect(text(owner.root.querySelector('#d-remote-outboundProxy')!)).toContain('Only an administrator who may change the settings of every repository chooses another.');
     });
 
     it('R-UI-082 R-REPO-065 Upstream details holds the background download, checked; unchecked it is written as off, a stored off reads back', async () => {

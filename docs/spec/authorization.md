@@ -8670,7 +8670,9 @@ declared. What the bundle's capabilities would open is the rest.
 `deleteUser`, `disableUser`, `enableUser`, `patchUserGroups`, `removeUserAvatar`, `endUserSessions`, `disconnectUserCiAccount`), the CI
 issuers (`createCiIssuer`, `testCiIssuer`, `replaceCiIssuer`, `deleteCiIssuer`, `refreshCiIssuerKeys`), the provisioning choices
 (`putCiProvisioning`, `deleteCiProvisioning`), the authorization and malware settings (`updateAuthSettings`,
-`updateMalwareSettings`), and the operator's levers, which run or start work on the installation instead of changing its
+`updateMalwareSettings`), the named outbound proxies (`createOutboundProxy`, `updateOutboundProxy`, `deleteOutboundProxy`, which
+pick the path of every remote's and every system request,
+[Q-API-538](api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)), and the operator's levers, which run or start work on the installation instead of changing its
 configuration: a maintenance task (`runTask`, every task: garbage collection, `gc-full`, `secrets-reencrypt` and the rest), the
 maintenance mode (`putSystemMaintenance`), a malware rescan (`rescanMalware`), a blob's recheck (`recheckDamagedBlob`) and a storage
 finding's acknowledgement (`acknowledgeStorageFinding`). The banner, the time format and the storage, OCI and download-link settings

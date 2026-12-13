@@ -20,7 +20,7 @@ The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The O
 Liveness of the API, build facts, installation facts and the replica registry.
 
 <details>
-<summary>25 operations</summary>
+<summary>30 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -43,6 +43,11 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | How many downloads from upstreams run now | `GET` `/api/v1/system/upstream-downloads/summary` | `content:metadata-read` |
 | The object-store connections | `GET` `/api/v1/system/storage-connections` | `settings:read` |
 | One object-store connection | `GET` `/api/v1/system/storage-connections/{id}` | `settings:read` |
+| List the outbound proxies | `GET` `/api/v1/system/outbound-proxies` | `settings:read` |
+| Create an outbound proxy | `POST` `/api/v1/system/outbound-proxies` | `settings:write` |
+| Read an outbound proxy | `GET` `/api/v1/system/outbound-proxies/{name}` | `settings:read` |
+| Change an outbound proxy | `PATCH` `/api/v1/system/outbound-proxies/{name}` | `settings:write` |
+| Delete an outbound proxy | `DELETE` `/api/v1/system/outbound-proxies/{name}` | `settings:write` |
 | Status of the stored-secret key ring | `GET` `/api/v1/system/encryption` | `settings:read` |
 | Read the imprint and the privacy notice | `GET` `/api/v1/legal` | Anyone |
 | List backup runs | `GET` `/api/v1/system/backups` | `settings:read` |

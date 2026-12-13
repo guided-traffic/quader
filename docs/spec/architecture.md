@@ -146,7 +146,8 @@ registry row, no job loop, no client listener of an endpoint. It has a listener 
 [internal/app/roles.go](../../internal/app/roles.go)), and `planSteps` refuses a role whose steps cannot be satisfied. The role
 `scanner` builds none of the areas below, the infrastructure areas included (R-ARCH-036). Every other
 serving role (`api`, `packages`, `worker`, `web`, `all`) builds the infrastructure areas `keys`, `postgres`, `audit`, `blob`,
-`valkey`, `coordination`, `infra` and the domain areas `keyring`, `formatports`, `exposure`, `repository`, `virtual`,
+`valkey`, `coordination`, `infra` and the domain areas `keyring`, `outbound_proxies` (the snapshot the outbound factory picks a named
+proxy from, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037), `formatports`, `exposure`, `repository`, `virtual`,
 `invalidation`, `proxy`, `identity`, `authz`, `ownership`, `ci`, `vuln`, `formats` and `files`, because its jobs, its caches or its
 routes read them. The areas of the client listener are split by route family:
 
@@ -438,6 +439,7 @@ flowchart LR
 | filelinks | `internal/filelinks` (domain) | The links to one stored file: the table `file_link` with the hash and the sealed link, the lookup the authentication stage asks on the link route, the downloads' count, the replay of `file.link.revoked`; the item store revokes a removed file's links through it | [storage.md](storage.md) R-STOR-112, R-STOR-113 |
 | observability | `internal/observability` | Logs, metrics, traces, health checks | [operations-and-observability.md](operations-and-observability.md) |
 | outbound | `internal/outbound` | Every outbound HTTP client | R-ARCH-022; settings in [repositories-and-proxy.md](repositories-and-proxy.md) |
+| outboundproxies | `internal/outboundproxies` (domain) | The named outbound proxies: the store of the table `outbound_proxies` with its sealed password and one default per scope, and the replica's snapshot the outbound factory picks a proxy from per request | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037 |
 | secrets | `internal/secrets` | Stored-secret encryption, sealed-column registry, key-ring status | R-ARCH-021 |
 | config | `internal/config` | Configuration schema and loading | R-ARCH-020; [operations-and-observability.md](operations-and-observability.md) |
 | errs | `internal/errs` | Error kinds and rendering | R-ARCH-023 |
@@ -5741,7 +5743,8 @@ files too (`file_link.sealed_secret`), so that their creator is shown them again
 declared accounts' fingerprints (`upstream_account_fingerprint_key.sealed_key`, [repositories-and-proxy.md](repositories-and-proxy.md)
 Q-REPO-495), which a rotation of the ring reseals without changing a fingerprint. It seals the private halves of the keys a format
 holds for a repository: a Debian and a Terraform repository's signing key (`deb_signing_keys.private_key`, `tf_signing_keys.private_key`)
-and an Ollama remote's own key (`ollama_remote_keys.private_key`, [formats/ollama.md](formats/ollama.md) R-OLL-011).
+and an Ollama remote's own key (`ollama_remote_keys.private_key`, [formats/ollama.md](formats/ollama.md) R-OLL-011). It seals the password
+of a named outbound proxy (`outbound_proxies.password`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037).
 [identity-and-authentication.md](identity-and-authentication.md) and
 [repositories-and-proxy.md](repositories-and-proxy.md) hand this key to this page.
 
@@ -8373,7 +8376,7 @@ Context: milestone M2 adds the remote cache, the virtual repositories with claim
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: three sketches reach beyond M2. `package_owner.ci_issuer_id` ([authorization.md](authorization.md) R-AUTHZ-018) references `ci_issuers`, a table of M4 (R-CI-002). `npm_packages.search_vector` (R-NPM-006, R-NPM-024) serves the search of R-NPM-037, which is P1. The tables `remote_references`, `client_certificates`, `outbound_proxies` and `proxy_offline_switch` belong to P1 requirements (R-REPO-031, R-REPO-034, R-REPO-037).
+Context: three sketches reach beyond M2. `package_owner.ci_issuer_id` ([authorization.md](authorization.md) R-AUTHZ-018) references `ci_issuers`, a table of M4 (R-CI-002). `npm_packages.search_vector` (R-NPM-006, R-NPM-024) serves the search of R-NPM-037, which is P1. The tables `remote_references`, `client_certificates`, `outbound_proxies` and `proxy_offline_switch` belong to P1 requirements (R-REPO-031, R-REPO-034, R-REPO-037); `outbound_proxies` came with R-REPO-037 (migration 00262), without `remote_references` ([Q-REPO-571](repositories-and-proxy.md#q-repo-571--a-proxys-references-are-read-from-the-repository-documents)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|

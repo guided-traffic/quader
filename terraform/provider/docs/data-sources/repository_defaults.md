@@ -245,7 +245,7 @@ Read-Only:
 - `limits` (Attributes) (see [below for nested schema](#nestedatt--repository--remote--limits))
 - `mirror` (Attributes) The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may change `paused` only (Q-REPO-142, `422 mirror_restricted`). (see [below for nested schema](#nestedatt--repository--remote--mirror))
 - `mode` (String) `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).
-- `outbound_proxy` (Attributes) `named` is refused with `not_applicable` until named proxies are built (R-REPO-037, P1). (see [below for nested schema](#nestedatt--repository--remote--outbound_proxy))
+- `outbound_proxy` (Attributes) The outbound proxy of the upstream requests, resolved per request (R-REPO-037): `default` takes the proxy that is the default for `repositories`, else the environment's proxy with `proxy.outbound.proxy_from_environment`, else none; `direct` takes none; `named` takes the proxy `name` (`422 unknown_reference` for a name no proxy has). An Owner without `repositories:write-config` chooses `default` only and keeps another mode or proxy an administrator set while `url` and `extraHosts` stay, otherwise `422 outbound_path_restricted` (Q-REPO-128). (see [below for nested schema](#nestedatt--repository--remote--outbound_proxy))
 - `password_secret_ref` (String) The reference of password, if it is one.
 - `password_set` (Boolean) Whether the server holds a sealed value of password.
 - `private_addresses` (Boolean) Whether a remote of a format without package names (generic) may connect to the private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`, their IPv4-mapped and NAT64 forms), checked on every connection; `allow_cidrs` does not lift it, and a refused address is 502 `egress_denied` (R-GENERIC-033). Such a format stores `false` by default. Only a holder of `repositories:write-config` sets `true`; a project's Owner keeps a stored `true` only while `url` and `extraHosts` stay, otherwise 422 `outbound_path_restricted`. `null` for every other format, whose remote reaches them as R-REPO-038 says; a value there is 422 `not_applicable`.
@@ -339,7 +339,7 @@ Read-Only:
 Read-Only:
 
 - `mode` (String)
-- `name` (String)
+- `name` (String) The outbound proxy of mode `named`; absent for the other modes.
 
 
 <a id="nestedatt--repository--remote--syncs"></a>

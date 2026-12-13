@@ -7462,6 +7462,43 @@ a new switch for any other format (the owner's rule names none).
 **Spec:** R-REPO-025, R-REPO-029, R-REPO-032, R-REPO-048, R-NPM-025, R-NPM-026, R-OCI-036, R-DEB-025,
 [Q-REPO-494](spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted).
 
+### ADR-490 · The outbound factory picks a named proxy per request from the replica's snapshot
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-037 (package RS-1) — it stands until the owner objects.
+Built: [internal/outbound/proxies.go](../internal/outbound/proxies.go), [internal/outboundproxies](../internal/outboundproxies/).
+
+**Context.** Every outbound request of the process goes through a client of `outbound.Factory`, built once per purpose and per remote
+and kept. R-REPO-037 asks that a change of a default reaches every client at once and never rewrites a repository, that a remote can
+name a proxy, and that no caller changes. The proxies live in a table that every replica must see within the bound of a change area.
+
+**Decision.**
+
+- **A source, asked per request.** The factory holds a `ProxySource` (`Named`, `Default`), set once by the composition root
+  (`UseProxies`) after the snapshot of `internal/outboundproxies` is loaded. Each client's `Transport.Proxy` is a selector that asks it
+  on every request: `WithDirect` → none; `WithNamedProxy(name)` → that proxy (an unknown name fails the request with
+  `ErrUnknownProxy`, never sends it directly); else the default of the purpose's scope (`remote` → `repositories`, `objectstore` → none,
+  every other → `system`); else `proxy_from_environment`; a bypass pattern that matches the host sends that request directly.
+- **The snapshot.** Every replica reads the table into memory at start and again on the change area `outbound_proxies`; a write bumps the
+  area in its transaction. The password is opened from its sealed form when a request needs it.
+- **The credential and the checks.** The proxy URL the transport receives carries the user and the password, so Go's transport sends
+  `Proxy-Authorization: Basic` on the `CONNECT` (and on a plain `http://` request to the proxy) and never to the target. `checkedProxy`
+  resolves and checks the target by the address rules before the proxy is used. The connection pool is keyed by the proxy URL, so two
+  proxies never share a connection.
+
+**Consequences.** No caller changes: a remote's client gains one option, every other client takes the `system` default by its purpose.
+A changed default applies to the next request of every client without building one again. A client that refuses private addresses
+dials the proxy addresses its selector handed out under the address policy alone, since an administrator set them. A request made in
+the window between a write and the replica's reload goes through the proxy of the previous snapshot
+([security/egress.md](security/egress.md#h-3535--a-replica-uses-the-proxies-it-read-until-the-change-reaches-it)).
+
+**Alternatives considered.** A client per proxy, rebuilt on every change: every holder of a client (the remote clients' cache, the
+signature and CI clients) would have to learn of the change. Reading the table per request: a query on the hot path of every upstream
+fetch. A proxy setting per caller: every caller changes, and a new client would forget it.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-037, R-REPO-038,
+[Q-REPO-573](spec/repositories-and-proxy.md#q-repo-573--the-scope-system-is-every-outbound-client-but-the-remotes-and-the-object-stores);
+[vulnerability-scanning.md](spec/vulnerability-scanning.md) Q-VULN-32.
+
 ## Storage
 
 ### ADR-041 · The database row decides whether a blob exists
@@ -12391,10 +12428,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-199 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+202 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 199 questions</summary>
+<summary>Q-API: 202 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12597,6 +12634,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-513](spec/api-and-ui.md#q-api-513--the-local-section-of-a-repository-document-is-a-schema-of-its-own) | The `local` section of a repository document is a schema of its own | Decided by the development agent on 2026-12-10 (the Terraform provider's repository resource) | (a) `LocalSettings` with `packageOwnership`, `ownershipDomain`, `autoClaim` and no other member | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 | [Q-API-525](spec/api-and-ui.md#q-api-525--a-verifications-findings-carry-the-blobs-they-name-a-builds-version-its-build-time) | A verification's findings carry the blobs they name; a build's version its build time | Decided by the development agent on 2026-12-11 (UI-HASH2) | (a) `BackupVerification.blobs`: per distinct SHA-256 that a finding's object names, its size, the number of items that hold it and its first item (live before trashed, then by project, repository and path), read in one query for the page; `SystemInfo.version.buildTime` | — |
 | [Q-API-531](spec/api-and-ui.md#q-api-531--the-storage-settings-answer-their-revision-as-the-etag-but-no-304) | The storage settings answer their revision as the ETag but no 304 | Decided by the development agent on 2026-12-13 (package M8-P1) | (a) `GET /api/v1/settings/storage` answers `ETag: "<revision>"` and always `200`; the `PUT` requires `If-Match` | — |
+| [Q-API-536](spec/api-and-ui.md#q-api-536--an-outbound-proxy-is-read-alone-and-changed-with-if-match) | An outbound proxy is read alone and changed with `If-Match` | Decided by the development agent on 2026-12-14 (RS-1) | (a) `GET …/{name}` with `ETag`; `PATCH` requires `If-Match` (`428` without, `412` stale); `DELETE` honours it when sent | — |
+| [Q-API-537](spec/api-and-ui.md#q-api-537--a-scope-another-proxy-holds-is-409-proxy_default_taken-naming-that-proxy) | A scope another proxy holds is `409 proxy_default_taken`, naming that proxy | Decided by the development agent on 2026-12-14 (RS-1) | (a) `409 proxy_default_taken` with the member `defaults` (scope → the proxy that holds it); the write moves nothing | — |
+| [Q-API-538](spec/api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them) | A CI provisioning token reads the outbound proxies and does not write them | Decided by the development agent on 2026-12-14 (RS-1) | (a) Reads admitted, writes listed in Q-AUTHZ-448's guard | — |
 
 </details>
 
@@ -15891,10 +15931,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-275 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+278 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 275 questions</summary>
+<summary>Q-REPO: 278 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16173,6 +16213,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-549](spec/repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405) | Every format's write to a virtual repository without a deploy target answers 405 | Decided by the development agent on 2026-12-12 | (a) Every format answers 405 `no_deploy_target` | — |
 | [Q-REPO-552](spec/repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document) | An artifact whose upstream address only its package's document names is fetched after that document | Decided by the development agent on 2026-12-12 | (a) The format names such paths; with no map row the engine fills the package's document first, then reads the map | [ADR-416](#adr-416--the-format-contract-gains-a-yank-and-artifacts-named-by-their-packages-document) |
 | [Q-REPO-570](spec/repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document) | The document that names an artifact may be the repository's one document | Decided by the development agent on 2026-12-12 | (a) `DocumentNamedArtifacts` names the document for a path (`NamingDocument(path) (doc, ok)` in place of `NamedByDocument(path) bool`); the engine fills that document first; a document records the rows of the paths it names; a row is kept where it equals the derived address | [ADR-447](#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
+| [Q-REPO-571](spec/repositories-and-proxy.md#q-repo-571--a-proxys-references-are-read-from-the-repository-documents) | A proxy's references are read from the repository documents | Decided by the development agent on 2026-12-14 (RS-1) | (a) The delete locks the proxy's row (`FOR UPDATE`) and reads the remote documents that name it; a repository's write holds the row `FOR KEY SHARE` while it names the proxy | — |
+| [Q-REPO-572](spec/repositories-and-proxy.md#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-host) | A proxy's kept password does not follow a change of its host | Decided by the development agent on 2026-12-14 (RS-1) | (a) A change of the host that keeps a sealed password answers `422 secret_value_required` at `/password`; a reference stays when its folder binds the new host | — |
+| [Q-REPO-573](spec/repositories-and-proxy.md#q-repo-573--the-scope-system-is-every-outbound-client-but-the-remotes-and-the-object-stores) | The scope `system` is every outbound client but the remotes' and the object store's | Decided by the development agent on 2026-12-14 (RS-1) | (a) `remote` takes `repositories`, `objectstore` none, every other purpose `system`; a client that must go direct says so with `WithDirect` | [ADR-490](#adr-490--the-outbound-factory-picks-a-named-proxy-per-request-from-the-replicas-snapshot) |
 
 </details>
 
@@ -16919,10 +16962,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1021 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1023 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1021 questions</summary>
+<summary>Q-UI: 1023 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17947,6 +17990,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2067](spec/api-and-ui.md#q-ui-2067--a-model-card-the-remote-does-not-hold-shows-its-relative-images-as-their-alternative-text) | A model card the remote does not hold shows its relative images as their alternative text | Decided by the development agent on 2026-12-13 (FU-7) | (a) The upstream's README says that its relative images are files beside it; the host renders it through the stored card's resolver over an empty set of stored files | [ADR-478](#adr-478--an-upstreams-readme-says-that-its-relative-images-are-files-beside-it) |
 | [Q-UI-2076](spec/api-and-ui.md#q-ui-2076--the-trash-can-lists-one-row-per-deletion-named-by-what-was-deleted) | The trash can lists one row per deletion, named by what was deleted | Decided by the development agent on 2026-12-13 | (a) One row per deletion: what was deleted (the version, "lib 4.3", or the path the person named), the repository, who and when, the size, the days until it is purged; its files, with their hashes, in the row's details; **Restore** and **Delete permanently** per row | — |
 | [Q-UI-2077](spec/api-and-ui.md#q-ui-2077--a-copy-in-a-format-with-package-names-asks-only-for-the-target-repository) | A copy in a format with package names asks only for the target repository | Decided by the development agent on 2026-12-13 | (a) In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3 to…"); the folder browse and the preview stay for generic | — |
+| [Q-UI-2080](spec/api-and-ui.md#q-ui-2080--the-outbound-proxies-are-a-page-of-settings-linked-from-storage) | The outbound proxies are a page of Settings, linked from Storage | Decided by the development agent on 2026-12-14 (RS-1) | (a) **Outbound proxies** in the group Settings after Storage: a list (name, address, default for, how many repositories name it) and a page per proxy; **New outbound proxy** asks name, address, user, password and **Default for**; the bypass hosts stand under **Details**; the storage page says the object store has its own proxy and links here | — |
+| [Q-UI-2081](spec/api-and-ui.md#q-ui-2081--a-remotes-proxy-is-a-choice-under-upstream-details-the-installation-default-as-its-value) | A remote's proxy is a choice under Upstream details, the installation default as its value | Decided by the development agent on 2026-12-14 (RS-1) | (a) A select **Outbound proxy** in the closed region **Upstream details**: **Installation default** (the value), **No proxy**, then the named proxies; read-only with the reason for an Owner without `repositories:write-config` | — |
 
 </details>
 
@@ -17988,7 +18033,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-27](spec/vulnerability-scanning.md#q-vuln-27--the-capability-vulnerabilitiestriage-belongs-to-admin-auditor-and-security-admin-and-what-reads-and-what-rescans) | The capability `vulnerabilities:triage` belongs to `admin`, `auditor` and `security-admin`, and what reads and what rescans | Decided by the development agent | (b) All three roles; reads and the rescan declared as in (a) | — |
 | [Q-VULN-30](spec/vulnerability-scanning.md#q-vuln-30--a-full-sync-validates-before-it-writes-in-two-passes) | A full sync validates before it writes, in two passes | Decided by the development agent | (c) Two passes: validate, then write | — |
 | [Q-VULN-31](spec/vulnerability-scanning.md#q-vuln-31--the-severity-of-an-alias-group-is-decided-at-the-end-of-the-run-from-the-stored-rows) | The severity of an alias group is decided at the end of the run, from the stored rows | Decided by the development agent | (b) At the end of a run, for every group a record of the run belongs to | — |
-| [Q-VULN-32](spec/vulnerability-scanning.md#q-vuln-32--the-outbound-client-of-the-advisory-sources) | The outbound client of the advisory sources | Decided by the development agent | (b) A purpose `vuln_source` declared by the sync, the factory unchanged | — |
+| [Q-VULN-32](spec/vulnerability-scanning.md#q-vuln-32--the-outbound-client-of-the-advisory-sources) | The outbound client of the advisory sources | Decided by the development agent | (b) A purpose `vuln_source` declared by the sync, the factory unchanged | [ADR-490](#adr-490--the-outbound-factory-picks-a-named-proxy-per-request-from-the-replicas-snapshot) |
 | [Q-VULN-33](spec/vulnerability-scanning.md#q-vuln-33--an-import-with-the-shrink-override-is-an-audit-event-in-either-mode) | An import with the shrink override is an audit event in either mode | Decided by the development agent | (b) The event also for an online full sync that applied the override | — |
 | [Q-VULN-34](spec/vulnerability-scanning.md#q-vuln-34--the-ecosystem-list-the-format-registry-decides-the-configuration-keeps-its-fixed-list-as-the-first-check) | The ecosystem list: the format registry decides, the configuration keeps its fixed list as the first check | Decided by the development agent | (b) The registry decides at start; the configuration keeps a fixed list | — |
 | [Q-VULN-35](spec/vulnerability-scanning.md#q-vuln-35--the-facts-of-a-finding-come-from-the-canonical-record-of-its-alias-group) | The facts of a finding come from the canonical record of its alias group | Decided by the development agent | (b) The canonical record, else the matching one | — |

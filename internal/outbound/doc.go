@@ -7,7 +7,9 @@
 // again without a restart through internal/tlsfiles; TLS 1.2 minimum; no switch
 // to turn verification off), the egress address policy in the dialer's Control hook (so DNS answers
 // that change between check and use cannot get around it), connect, TLS and
-// response-header timeouts, a redirect policy, outbound proxies, the
+// response-header timeouts, a redirect policy, outbound proxies (picked per
+// request from the named proxies of UseProxies: a client's WithNamedProxy, else
+// the default of its purpose's scope, else proxy_from_environment, R-REPO-037), the
 // User-Agent quader/<version>, W3C trace context propagation (only with
 // tracing.propagate_to_upstreams), the upstream request log (R-OPS-011) and
 // the outbound metrics. A remote repository's client adds WithLocalPrefix (the

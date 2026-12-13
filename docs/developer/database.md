@@ -923,6 +923,18 @@ statement is one row as before. Every insert's `ON CONFLICT` and every join on t
 or that it makes due, `SignatureDueRows` reads it with the row, and `SignatureDefer` writes only while it is still that count, so a
 check's deferral never lands over a commit that followed its read.
 
+
+## Named outbound proxies (00260)
+
+[00262_outbound_proxies](../../internal/meta/postgres/migrations/00262_outbound_proxies.sql) is an expand step of R-REPO-037: the table
+`outbound_proxies` (name, URL, user, `password` sealed or `password_ref`, `bypass_hosts`, `default_scopes`, `revision`, who and when) of
+export class `data` ([tables_outbound_proxies.go](../../internal/meta/postgres/tables_outbound_proxies.go)), and the `cluster_epoch` row
+of the change area `outbound_proxies`, which reloads every replica's snapshot. [internal/outboundproxies](../../internal/outboundproxies/store.go)
+is the one door to it. Every write takes `LOCK TABLE outbound_proxies IN SHARE ROW EXCLUSIVE MODE` before it checks that a scope has one
+default (the lock conflicts with itself and with row writes, not with reads, `FOR KEY SHARE` or the backup's `ACCESS SHARE`). A
+repository write that names a proxy holds its row `FOR KEY SHARE` (`ShareOutboundProxy`); a delete locks the row `FOR UPDATE` and then
+reads the remote documents that name it, so neither misses the other (Q-REPO-571). Tested by `TestR_REPO_037_TheOutboundProxyOperations`
+([outbound_proxies_test.go](../../test/integration/api/outbound_proxies_test.go)).
 ## A remote npm version's repository (00252)
 
 [00252_npm_remote_repository](../../internal/meta/postgres/migrations/00252_npm_remote_repository.sql) is an expand step of R-SIG-084:

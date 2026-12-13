@@ -66,7 +66,16 @@ export interface UpstreamForm {
    * the private ranges, `false` by default; null for every other format, which has no such member.
    */
   readonly privateAddresses: boolean | null;
+  /**
+   * `remote.outboundProxy` (R-REPO-037): `default`, the installation default of remote repositories; `direct`, no proxy; `named`, the
+   * administrator's proxy `proxyName`. Only a holder of `repositories:write-config` chooses anything but the default (Q-REPO-128).
+   */
+  readonly proxyMode: UpstreamProxyMode;
+  readonly proxyName: string;
 }
+
+/** The modes of `remote.outboundProxy.mode`. */
+export type UpstreamProxyMode = 'default' | 'direct' | 'named';
 
 export const EMPTY_UPSTREAM: UpstreamForm = {
   url: '',
@@ -84,6 +93,8 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
   downloadOnProbe: true,
   maxArtifactBytes: null,
   privateAddresses: null,
+  proxyMode: 'default',
+  proxyName: '',
 };
 
 /**
@@ -303,6 +314,11 @@ export function upstreamOf(
   else if (limit !== null && limit !== defaults.maxArtifactBytes) out['limits'] = { maxArtifactBytes: limit };
   // Off by default for a format that has the member (R-GENERIC-033): a create writes it only when on, the settings page always.
   if (form.privateAddresses !== null && (form.privateAddresses || write === 'structural')) out['privateAddresses'] = form.privateAddresses;
+  // The installation default (R-REPO-037): a create writes the proxy only when it is another, the settings page always, with the name
+  // null outside the mode named, so that the merge patch removes a stored name.
+  if (form.proxyMode !== 'default' || write === 'structural') {
+    out['outboundProxy'] = { mode: form.proxyMode, name: form.proxyMode === 'named' ? form.proxyName : null };
+  }
   return out;
 }
 
@@ -322,6 +338,10 @@ export function upstreamTestBody(
   const url = effectiveUrl(form, defaults);
   if (url !== null) remote['url'] = url;
   if (remote['password'] === null) delete remote['password'];
+  // The installation default goes unnamed, as a create sends it; another mode without its null name.
+  const proxy = remote['outboundProxy'] as JsonObject | undefined;
+  if (proxy?.['mode'] === 'default') delete remote['outboundProxy'];
+  else if (proxy && proxy['name'] === null) delete proxy['name'];
   // What a probe starts and how large a file may be are no part of the connection the test checks.
   delete remote['downloadOnProbe'];
   delete remote['limits'];

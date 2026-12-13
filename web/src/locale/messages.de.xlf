@@ -98541,5 +98541,593 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="nav.settings.outbound-proxies">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:275</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+        <target>Ausgehende Proxys</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.outbound_proxy.created">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:373</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy created</source>
+        <target>Ausgehender Proxy angelegt</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.outbound_proxy.deleted">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:375</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy deleted</source>
+        <target>Ausgehender Proxy gelöscht</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.outbound_proxy.updated">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:377</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy changed</source>
+        <target>Ausgehender Proxy geändert</target>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy">
+      <notes>
+        <note category="location">src/app/features/repositories/conflict-fields.ts:118</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:107</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:677,678</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy</source>
+        <target>Ausgehender Proxy</target>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy.direct">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:115</note>
+      </notes>
+      <segment>
+        <source>No proxy</source>
+        <target>Kein Proxy</target>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy.default">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:119</note>
+      </notes>
+      <segment>
+        <source>Installation default</source>
+        <target>Standard der Installation</target>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:693,694</note>
+      </notes>
+      <segment>
+        <source>The installation default is the proxy an administrator set for remote repositories, or none.</source>
+        <target>Der Standard der Installation ist der Proxy, den ein Administrator für Remote-Repositories festgelegt hat, oder keiner.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy.restricted">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:695,696</note>
+      </notes>
+      <segment>
+        <source>Only an administrator who may change the settings of every repository chooses another.</source>
+        <target>Nur ein Administrator, der die Einstellungen jedes Repositorys ändern darf, wählt einen anderen.</target>
+      </segment>
+    </unit>
+    <unit id="upstream.proxy.manage">
+      <notes>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:697,699</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+        <target>Ausgehende Proxys</target>
+      </segment>
+    </unit>
+    <unit id="proxies.scope.repositories">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:16</note>
+      </notes>
+      <segment>
+        <source>Remote repositories</source>
+        <target>Remote-Repositories</target>
+      </segment>
+    </unit>
+    <unit id="proxies.scope.system">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:17</note>
+      </notes>
+      <segment>
+        <source>Everything else</source>
+        <target>Alles andere</target>
+      </segment>
+    </unit>
+    <unit id="proxies.heading">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:30</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+        <target>Ausgehende Proxys</target>
+      </segment>
+    </unit>
+    <unit id="proxies.new">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:33,34</note>
+      </notes>
+      <segment>
+        <source>New outbound proxy</source>
+        <target>Neuer ausgehender Proxy</target>
+      </segment>
+    </unit>
+    <unit id="proxies.default-none">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:56,58</note>
+      </notes>
+      <segment>
+        <source>None</source>
+        <target>Keiner</target>
+      </segment>
+    </unit>
+    <unit id="proxies.loading">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:65,68</note>
+      </notes>
+      <segment>
+        <source>Loading the outbound proxies.</source>
+        <target>Die ausgehenden Proxys werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="proxies.description">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:78</note>
+      </notes>
+      <segment>
+        <source>The HTTP proxies Quader reaches the internet through. Without one, Quader connects directly.</source>
+        <target>Die HTTP-Proxys, über die Quader das Internet erreicht. Ohne einen verbindet sich Quader direkt.</target>
+      </segment>
+    </unit>
+    <unit id="proxies.caption">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:79</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+        <target>Ausgehende Proxys</target>
+      </segment>
+    </unit>
+    <unit id="proxies.empty">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:80</note>
+      </notes>
+      <segment>
+        <source>No outbound proxy yet: Quader connects directly.</source>
+        <target>Noch kein ausgehender Proxy: Quader verbindet sich direkt.</target>
+      </segment>
+    </unit>
+    <unit id="proxies.col.name">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:82</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+        <target>Name</target>
+      </segment>
+    </unit>
+    <unit id="proxies.col.address">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:84</note>
+      </notes>
+      <segment>
+        <source>Address</source>
+        <target>Adresse</target>
+      </segment>
+    </unit>
+    <unit id="proxies.col.defaults">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:87</note>
+      </notes>
+      <segment>
+        <source>Default for</source>
+        <target>Standard für</target>
+      </segment>
+    </unit>
+    <unit id="proxies.col.defaults-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:88</note>
+      </notes>
+      <segment>
+        <source>What uses the proxy without naming it: remote repositories that keep the installation default, or everything else Quader fetches, such as vulnerability data and sign-in keys.</source>
+        <target>Was den Proxy nutzt, ohne ihn zu nennen: Remote-Repositories, die beim Standard der Installation bleiben, oder alles andere, was Quader abruft, etwa Schwachstellendaten und Anmeldeschlüssel.</target>
+      </segment>
+    </unit>
+    <unit id="proxies.col.repositories">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:92</note>
+      </notes>
+      <segment>
+        <source>Repositories</source>
+        <target>Repositories</target>
+      </segment>
+    </unit>
+    <unit id="proxies.col.repositories-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxies-page.ts:94</note>
+      </notes>
+      <segment>
+        <source>How many remote repositories name this proxy in their upstream details.</source>
+        <target>Wie viele Remote-Repositories diesen Proxy in ihren Upstream-Details nennen.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.delete">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:48,49</note>
+      </notes>
+      <segment>
+        <source> Delete </source>
+        <target> Löschen </target>
+      </segment>
+    </unit>
+    <unit id="proxy.loading">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:56,57</note>
+      </notes>
+      <segment>
+        <source>Loading the outbound proxy.</source>
+        <target>Der ausgehende Proxy wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.password.again">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:123,125</note>
+      </notes>
+      <segment>
+        <source>The stored password was given for another host: type it again, or remove it.</source>
+        <target>Das gespeicherte Passwort wurde für einen anderen Host angegeben: Geben Sie es erneut ein, oder entfernen Sie es.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.password.clear">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:129,131</note>
+      </notes>
+      <segment>
+        <source>Remove the stored password</source>
+        <target>Gespeichertes Passwort entfernen</target>
+      </segment>
+    </unit>
+    <unit id="proxy.defaults">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:136</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:331</note>
+      </notes>
+      <segment>
+        <source>Default for</source>
+        <target>Standard für</target>
+      </segment>
+    </unit>
+    <unit id="proxy.details">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:150</note>
+      </notes>
+      <segment>
+        <source>Details</source>
+        <target>Details</target>
+      </segment>
+    </unit>
+    <unit id="proxy.used-by">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:171,172</note>
+      </notes>
+      <segment>
+        <source>Used by</source>
+        <target>Verwendet von</target>
+      </segment>
+    </unit>
+    <unit id="proxy.used-by.none">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:173,175</note>
+      </notes>
+      <segment>
+        <source>No remote repository names this proxy.</source>
+        <target>Kein Remote-Repository nennt diesen Proxy.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.create">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:188,189</note>
+      </notes>
+      <segment>
+        <source>Create outbound proxy</source>
+        <target>Ausgehenden Proxy anlegen</target>
+      </segment>
+    </unit>
+    <unit id="proxy.save">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:190,191</note>
+      </notes>
+      <segment>
+        <source>Save changes</source>
+        <target>Änderungen speichern</target>
+      </segment>
+    </unit>
+    <unit id="proxy.cancel">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:193,195</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="proxy.new-title">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:266</note>
+      </notes>
+      <segment>
+        <source>New outbound proxy</source>
+        <target>Neuer ausgehender Proxy</target>
+      </segment>
+    </unit>
+    <unit id="proxy.name">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:324</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+        <target>Name</target>
+      </segment>
+    </unit>
+    <unit id="proxy.name-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:325</note>
+      </notes>
+      <segment>
+        <source>Lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
+        <target>Kleinbuchstaben, Ziffern, Punkte, Bindestriche und Unterstriche, höchstens 64.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.url">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:326</note>
+      </notes>
+      <segment>
+        <source>Address</source>
+        <target>Adresse</target>
+      </segment>
+    </unit>
+    <unit id="proxy.url-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:327</note>
+      </notes>
+      <segment>
+        <source>The proxy&apos;s scheme, host and port, such as http://egress.example.com:3128.</source>
+        <target>Schema, Host und Port des Proxys, etwa http://egress.example.com:3128.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.username">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:328</note>
+      </notes>
+      <segment>
+        <source>Username</source>
+        <target>Benutzername</target>
+      </segment>
+    </unit>
+    <unit id="proxy.username-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:329</note>
+      </notes>
+      <segment>
+        <source>Sent to the proxy alone, with the password, as Proxy-Authorization; an upstream never sees it. Empty for a proxy that asks for none.</source>
+        <target>Geht mit dem Passwort allein an den Proxy, als Proxy-Authorization; ein Upstream sieht ihn nie. Leer für einen Proxy, der keinen verlangt.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.password">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:330</note>
+      </notes>
+      <segment>
+        <source>Password</source>
+        <target>Passwort</target>
+      </segment>
+    </unit>
+    <unit id="proxy.defaults-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:332</note>
+      </notes>
+      <segment>
+        <source>What uses this proxy without naming it. Each can have one default; a remote repository can name another proxy, or none, in its upstream details.</source>
+        <target>Was diesen Proxy nutzt, ohne ihn zu nennen. Jedes hat höchstens einen Standard; ein Remote-Repository kann in seinen Upstream-Details einen anderen Proxy nennen oder keinen.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.bypass">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:333</note>
+      </notes>
+      <segment>
+        <source>Hosts reached without the proxy</source>
+        <target>Hosts ohne den Proxy</target>
+      </segment>
+    </unit>
+    <unit id="proxy.bypass-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:334</note>
+      </notes>
+      <segment>
+        <source>One host or pattern per line, such as *.internal.example.com.</source>
+        <target>Ein Host oder Muster pro Zeile, etwa *.internal.example.com.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.bypass-help">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:335</note>
+      </notes>
+      <segment>
+        <source>A host that matches is connected to directly. Quader&apos;s rules of which addresses it may reach apply either way.</source>
+        <target>Ein passender Host wird direkt verbunden. Die Regeln, welche Adressen Quader erreichen darf, gelten so oder so.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.password.stored">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:340</note>
+      </notes>
+      <segment>
+        <source>A password is stored. Type a new one to replace it.</source>
+        <target>Ein Passwort ist gespeichert. Geben Sie ein neues ein, um es zu ersetzen.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.password.reference">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:342</note>
+      </notes>
+      <segment>
+        <source>The password is read from a file of the installation. Type one to store it instead.</source>
+        <target>Das Passwort wird aus einer Datei der Installation gelesen. Geben Sie eines ein, um es stattdessen zu speichern.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.scope.repositories-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:354</note>
+      </notes>
+      <segment>
+        <source>Remote repositories whose outbound proxy is the installation default.</source>
+        <target>Remote-Repositories, deren ausgehender Proxy der Standard der Installation ist.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.scope.system-hint">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:355</note>
+      </notes>
+      <segment>
+        <source>What else Quader fetches from the internet: vulnerability data, sign-in keys of identity providers and CI systems.</source>
+        <target>Was Quader sonst aus dem Internet abruft: Schwachstellendaten, Anmeldeschlüssel von Identitätsanbietern und CI-Systemen.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.saved">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:415</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy <ph id="0" equiv="name" disp="saved.proxy.name"/> saved.</source>
+        <target>Ausgehender Proxy <ph id="0" equiv="name" disp="saved.proxy.name"/> gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.delete.title">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:428</note>
+      </notes>
+      <segment>
+        <source>Delete the outbound proxy <ph id="0" equiv="name" disp="name"/>?</source>
+        <target>Ausgehenden Proxy <ph id="0" equiv="name" disp="name"/> löschen?</target>
+      </segment>
+    </unit>
+    <unit id="proxy.delete.text">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:429</note>
+      </notes>
+      <segment>
+        <source>What used it as its default connects directly, or through the proxy of the environment where one is configured.</source>
+        <target>Was ihn als Standard genutzt hat, verbindet sich direkt, oder über den Proxy der Umgebung, wo einer konfiguriert ist.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.delete.action">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:430</note>
+      </notes>
+      <segment>
+        <source>Delete outbound proxy</source>
+        <target>Ausgehenden Proxy löschen</target>
+      </segment>
+    </unit>
+    <unit id="proxy.deleted">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:438</note>
+      </notes>
+      <segment>
+        <source>Outbound proxy <ph id="0" equiv="name" disp="name"/> deleted.</source>
+        <target>Ausgehender Proxy <ph id="0" equiv="name" disp="name"/> gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.name">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:464</note>
+      </notes>
+      <segment>
+        <source>Enter a name of lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
+        <target>Geben Sie einen Namen aus Kleinbuchstaben, Ziffern, Punkten, Bindestrichen und Unterstrichen ein, höchstens 64.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.url">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:466</note>
+      </notes>
+      <segment>
+        <source>Enter an http:// or https:// address with a host and a port.</source>
+        <target>Geben Sie eine http://- oder https://-Adresse mit Host und Port ein.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.url-port">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:468</note>
+      </notes>
+      <segment>
+        <source>Enter the proxy&apos;s port, such as :3128.</source>
+        <target>Geben Sie den Port des Proxys an, etwa :3128.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.username">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:470</note>
+      </notes>
+      <segment>
+        <source>A username has no colon and no line break.</source>
+        <target>Ein Benutzername enthält keinen Doppelpunkt und keinen Zeilenumbruch.</target>
+      </segment>
+    </unit>
+    <unit id="proxy.problem.bypass-many">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:472</note>
+      </notes>
+      <segment>
+        <source>At most 256 hosts.</source>
+        <target>Höchstens 256 Hosts.</target>
+      </segment>
+    </unit>
+    <unit id="route.settings.outbound-proxies.title">
+      <notes>
+        <note category="location">src/app/features/settings/settings.routes.ts:51</note>
+      </notes>
+      <segment>
+        <source>Outbound proxies</source>
+        <target>Ausgehende Proxys</target>
+      </segment>
+    </unit>
+    <unit id="route.settings.outbound-proxies.new.title">
+      <notes>
+        <note category="location">src/app/features/settings/settings.routes.ts:60</note>
+      </notes>
+      <segment>
+        <source>New outbound proxy</source>
+        <target>Neuer ausgehender Proxy</target>
+      </segment>
+    </unit>
+    <unit id="storage.connections.proxies">
+      <notes>
+        <note category="location">src/app/features/settings/storage/storage-page.html:75,78</note>
+      </notes>
+      <segment>
+        <source> The object store is reached through the proxy of the Helm configuration. Remote repositories and everything else Quader fetches use the <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/settings/outbound-proxies&quot;&gt;" dispEnd="&lt;/a&gt;">outbound proxies</pc>. </source>
+        <target> Der Objektspeicher wird über den Proxy der Helm-Konfiguration erreicht. Remote-Repositories und alles andere, was Quader abruft, nutzen die <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/settings/outbound-proxies&quot;&gt;" dispEnd="&lt;/a&gt;">ausgehenden Proxys</pc>.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

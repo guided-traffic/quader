@@ -127,6 +127,7 @@ type Factory struct {
 	log         *slog.Logger
 	tlsMetrics  *tlsfiles.Metrics
 	version     string
+	proxies     proxySourceHolder // UseProxies
 	scrub       *observability.Scrubber
 
 	requests *prometheus.CounterVec
@@ -212,6 +213,7 @@ type clientSettings struct {
 	maxRedirects   int
 	redirectCheck  func(req *http.Request, via []*http.Request) error
 	proxy          func(*http.Request) (*url.URL, error)
+	named          string // WithNamedProxy
 	direct         bool
 	clientCert     []tls.Certificate
 	egress         bool
@@ -284,7 +286,7 @@ func WithStreamReceiveWindow(n int) ClientOption {
 // without package names whose remote.privateAddresses is off (formats/generic.md R-GENERIC-033).
 func WithoutPrivateAddresses() ClientOption { return func(s *clientSettings) { s.noPrivate = true } }
 
-// WithDirect forbids any proxy for this client, also proxy_from_environment.
+// WithDirect forbids any proxy for this client: a named proxy, the default of its scope and proxy_from_environment.
 func WithDirect() ClientOption { return func(s *clientSettings) { s.direct = true } }
 
 // WithClientCertificate presents a client certificate to upstreams.
@@ -375,18 +377,27 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 	if s.egress {
 		dialer.Control = control(check, onDeny)
 	}
-	dial := dialer.DialContext
-	if s.local != nil {
-		dial = s.local.dialFunc(dialer)
+	base := s.dialFor(dialer)
+	// A client that refuses private addresses still reaches a proxy the administrator configured on one: the refusal is about the
+	// targets a repository's document names, and the target behind the proxy is checked with it (checkedProxy). The address policy
+	// applies to the proxy's address as to every other.
+	var seen *proxyAddrs
+	var toProxy func(ctx context.Context, network, addr string) (net.Conn, error)
+	if s.noPrivate && s.egress {
+		seen = &proxyAddrs{}
+		pd := &net.Dialer{Timeout: s.connect, KeepAlive: 30 * time.Second, Control: control(f.policy.checker(false), onDeny)}
+		toProxy = s.dialFor(pd)
 	}
-	if len(f.dialAs) > 0 {
-		inner, as := dial, f.dialAs
-		dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			if to, ok := as[addr]; ok {
-				addr = to
-			}
-			return inner(ctx, network, addr)
+	as := f.dialAs
+	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		d := base
+		if seen.has(addr) {
+			d = toProxy
 		}
+		if to, ok := as[addr]; ok {
+			addr = to
+		}
+		return d(ctx, network, addr)
 	}
 	tr := &http.Transport{
 		DialContext:           dial,
@@ -411,14 +422,25 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 		tr.TLSClientConfig.Certificates = nil
 		tr.TLSClientConfig.GetClientCertificate = certGetter(s.clientCert)
 	}
-	proxy := s.proxy
-	if proxy == nil && !s.direct && f.cfg.ProxyFromEnvironment {
-		proxy = http.ProxyFromEnvironment
+	var proxy func(*http.Request) (*url.URL, error)
+	switch {
+	case s.proxy != nil:
+		proxy = s.proxy
+	case !s.direct:
+		proxy = f.selector(purpose, s.named, seen)
 	}
 	if proxy != nil {
 		tr.Proxy = f.checkedProxy(proxy, s.egress, check, onDeny)
 	}
 	return tr
+}
+
+// dialFor is the dial of d, bound to the client's source network where it has one (WithLocalPrefix).
+func (s clientSettings) dialFor(d *net.Dialer) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	if s.local != nil {
+		return s.local.dialFunc(d)
+	}
+	return d.DialContext
 }
 
 // checkedProxy wraps a proxy selector so that the target behind a proxy is

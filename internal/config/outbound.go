@@ -78,7 +78,9 @@ type ProxyClaims struct {
 // to R-REPO-038). Every outbound request of the process is made by a client
 // built from these settings.
 type Outbound struct {
-	TLS                  OutboundTLS           `yaml:"tls"`
+	TLS OutboundTLS `yaml:"tls"`
+	// ProxyFromEnvironment makes a client without a named proxy and without a default of its scope (R-REPO-037) use HTTPS_PROXY,
+	// HTTP_PROXY and NO_PROXY of the process.
 	ProxyFromEnvironment bool                  `yaml:"proxy_from_environment" default:"false"`
 	AddressPolicy        OutboundAddressPolicy `yaml:"address_policy"`
 }

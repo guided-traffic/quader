@@ -2,7 +2,7 @@ import { ConflictField } from '../../shared/conflict-dialog';
 import { levelName, VisibilityLevel } from '../../shared/ui/visibility-level';
 import { discoveryLabel, mirrorMemberLabel, remoteModeLabel } from './mirror-settings';
 import { SettingNode } from './settings-schema';
-import { upstreamAuthLabel } from './upstream-settings';
+import { upstreamAuthLabel, upstreamProxyLabel } from './upstream-settings';
 
 /** What the select **Hide existence from callers without access** shows for a value of `hideExistence`. */
 function hideExistenceLabel(v: unknown): string {
@@ -114,6 +114,8 @@ export function repositoryConflictFields(nodes: readonly SettingNode[]): (pointe
           label: $localize`:@@upstream.private-addresses:Reach private addresses`,
           show: (v) => (v === true ? $localize`:@@switch.on:On` : $localize`:@@switch.off:Off`),
         };
+      case '/remote/outboundProxy':
+        return { label: $localize`:@@upstream.proxy:Outbound proxy`, show: (v) => upstreamProxyLabel(v as { mode?: string; name?: string | null } | null) };
       case '/remote/mode':
         return { label: $localize`:@@mirror.field.mode:Mode`, show: (v) => remoteModeLabel(String(v)) };
       case '/remote/mirror/discovery':

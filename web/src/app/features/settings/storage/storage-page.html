@@ -69,6 +69,12 @@
     } @else {
       <quader-loading i18n="@@storage.connections.loading">Loading the connections.</quader-loading>
     }
+    <!-- The object store has a proxy of its own in the configuration (R-STOR-034); everything else Quader fetches goes through the
+         named outbound proxies (R-REPO-037), which have their page. -->
+    <p class="hint" data-testid="storage-outbound-proxies" i18n="@@storage.connections.proxies">
+      The object store is reached through the proxy of the Helm configuration. Remote repositories and everything else Quader fetches use the
+      <a routerLink="/admin/settings/outbound-proxies">outbound proxies</a>.
+    </p>
   </section>
 
   <section id="availability" class="page-section" aria-labelledby="storage-availability-heading">

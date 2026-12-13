@@ -368,7 +368,6 @@ func TestRemoteNotApplicable(t *testing.T) {
 	for _, c := range []struct{ pointer, remote string }{
 		{"/remote/headers", `{"headers":[{"name":"X-Api-Key","value":{"value":"k"},"sensitive":true}]}`},
 		{"/remote/clientCertificate", `{"clientCertificate":"partner-mtls"}`},
-		{"/remote/outboundProxy", `{"outboundProxy":{"mode":"named","name":"corp"}}`},
 		{"/remote/cache/storeArtifacts", `{"cache":{"storeArtifacts":false}}`},
 	} {
 		t.Run("R-REPO-008 "+c.pointer+" is refused until it is built", func(t *testing.T) {
@@ -393,7 +392,26 @@ func TestRemoteNotApplicable(t *testing.T) {
 			t.Fatalf("a remote that keeps everything warns: %+v", v.warnings)
 		}
 	})
-	t.Run("R-REPO-024 R-REPO-037-unbuilt the direct proxy mode is built", func(t *testing.T) {
+	t.Run("R-REPO-037 the named mode stores the name of a proxy and refuses a missing or malformed one", func(t *testing.T) {
+		d, v := validateRemoteDoc(t, `{"outboundProxy":{"mode":"named","name":"corp-egress"}}`)
+		if err := v.err(); err != nil {
+			t.Fatal(err)
+		}
+		if got := settingsOf(t, d).OutboundProxy; got.Mode != ProxyNamed || got.Name == nil || *got.Name != "corp-egress" {
+			t.Fatalf("outboundProxy = %+v", got)
+		}
+		for remote, want := range map[string]string{
+			`{"outboundProxy":{"mode":"named"}}`:                      codeInvalidValue,
+			`{"outboundProxy":{"mode":"named","name":"Corp Egress"}}`: codeUnknownReference,
+			`{"outboundProxy":{"mode":"default","name":"corp"}}`:      codeInvalidValue,
+		} {
+			_, v := validateRemoteDoc(t, remote)
+			if got := fieldsOf(v.err())["/remote/outboundProxy/name"]; got != want {
+				t.Errorf("%s: code = %q, want %q", remote, got, want)
+			}
+		}
+	})
+	t.Run("R-REPO-024 R-REPO-037 the direct proxy mode is built", func(t *testing.T) {
 		d, v := validateRemoteDoc(t, `{"outboundProxy":{"mode":"direct"}}`)
 		if err := v.err(); err != nil {
 			t.Fatal(err)

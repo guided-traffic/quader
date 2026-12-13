@@ -268,6 +268,13 @@ export const NAV_AREAS: readonly NavArea[] = [
               // The fifth page of the group (R-UI-200, Q-UI-950): the storage settings, with the switch of the signed links.
               { route: '/admin/settings/storage', icon: 'cloud_download', label: $localize`:@@nav.settings.storage:Storage`, capability: 'settings:read' },
               // <<< download-links
+              // After Storage (repositories-and-proxy.md R-REPO-037, Q-UI-2080): the named outbound proxies, read with settings:read.
+              {
+                route: '/admin/settings/outbound-proxies',
+                icon: 'alt_route',
+                label: $localize`:@@nav.settings.outbound-proxies:Outbound proxies`,
+                capability: 'settings:read',
+              },
               // After Storage (storage.md R-STOR-021, Q-UI-1842): the property sets, read with repositories:read-config.
               {
                 route: '/admin/settings/property-sets',

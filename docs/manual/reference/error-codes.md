@@ -245,7 +245,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>111 codes</summary>
+<summary>113 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -326,6 +326,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `priority_taken` | **Priority taken.** Another mapping of the same tier has this priority; priorities are unique per tier. |
 | `project_not_empty` | **Project not empty.** The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first. |
 | `property_set_in_use` | **Property set in use.** The property set is assigned to repositories; the member repositories names them. Remove it from them first. |
+| `proxy_default_taken` | **Default already taken.** Another outbound proxy is the default for a scope the request names; the member defaults names it per scope. Take the default from it first. |
+| `proxy_in_use` | **Outbound proxy in use.** Remote repositories name the outbound proxy; the member repositories names them. Choose another proxy in their settings first. |
 | `public_not_allowed` | **Public level not allowed.** The default endpoint admits no request without a credential (endpoints.default.auth.anonymous is false), so no visibility level can be set to public. |
 | `pypi_file_exists` | **PyPI file exists.** A file of this name is stored, or was stored and deleted, with other bytes. A file never changes: publish a new version, or a new build number of a wheel, to replace it. |
 | `reindex_running` | **Reindex running.** A rebuild of the repository's derived metadata is queued or running; the detail names the job. |
