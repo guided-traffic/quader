@@ -52,7 +52,7 @@ export class FakePropertiesApi extends PropertiesApi {
     this.fail();
     const member = this.virtual.get(repository);
     const at = member ?? repository;
-    if (this.missing.has(`${at}\n${path}`)) throw new ApiError(404, { code: 'not_found', detail: 'The item does not exist.' }, null);
+    if (this.missing.has(`${at}\n${path}`)) throw new ApiError(404, { code: 'not_found', detail: 'The resource does not exist.' }, null);
     const properties = this.items.get(`${at}\n${path}`) ?? {};
     return { path, properties, reservedPrefixes: FAKE_RESERVED, ...(member ? { resolvedFrom: member } : {}) };
   }

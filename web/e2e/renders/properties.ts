@@ -121,7 +121,7 @@ export async function* versionProperties(page: Page): AsyncGenerator<string> {
 export async function* virtualProperties(page: Page): AsyncGenerator<string> {
   const holder = `**/api/v1/projects/${mainProject}/repositories/npm-internal/properties?**`;
   await page.route(holder, (r) =>
-    problem(r, { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'The item does not exist.' }),
+    problem(r, { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'The resource does not exist.' }),
   );
   await page.reload();
   await expect(page.locator('main [data-testid="props-from"]')).toBeVisible();
