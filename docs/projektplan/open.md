@@ -120,9 +120,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      stuck as `subject_missing` had been taken up only by another commit of the same blob); the row counts its arrivals and a deferral
      writes only if none came since its read (Q-SIG-494, migration 00257). OC-11 landed the same day: an object recorded
      before it is stored is a check that could not run for every scheme, made due by its commit (Q-SIG-496, H-3393 closed), and a
-     Notation referrer of a referrers tag is checked, no longer recorded as `unknown`. OC-13 (H-3444: a DSSE attestation a referrers
-     tag lists first stays `unknown` and is never verified, since an object's scheme is kept as first recorded) **in work** since
-     2026-12-13. OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     Notation referrer of a referrers tag is checked, no longer recorded as `unknown`. OC-13 landed the same day: a scheme only becomes
+     more exact (a known one over `unknown`, `notation-cose` over `notation-jws`), and an object renamed so is checked anew at once, a check
+     in flight of the old scheme writing nothing (Q-SIG-497, H-3444 closed). OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
    - **F6 · Go modules:** specified on 2026-12-13 ([go-plan.md](plans/go-plan.md), ten packages GO-1 to GO-10, 20 builder-days, no
      platform package; a format of its own at `/api/go/`, its Go package `gomod`; a version published by `PUT` of its zip and published
      once; a remote speaks the module proxy protocol only, checks `.zip` and `.mod` against sum.golang.org and relays the checksum
@@ -144,8 +144,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      read as `GOSUMDB` and `GONOSUMDB`, a record per version, migration 00258) and relays the database to clients; `require` is the
      format's own (ADR-471, Q-GO-32). GO-6 landed the same day: the preset `golang`
      (proxy.golang.org, `sum.golang.org` its second host and checksum database) with its repository in the project `upstream`, a
-     connection test that tells a web site from a module proxy, and a mirror pass of the modules its include names. GO-8 (the virtual)
-     **in work** since 2026-12-13; the others as slots free, in the plan's order.
+     connection test that tells a web site from a module proxy, and a mirror pass of the modules its include names. GO-8 (the virtual) and GO-9 (the
+     screens and the setup) **in work** since 2026-12-13; the others as slots free, in the plan's order.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin

@@ -1,6 +1,6 @@
 # Go F6 · modules in the local, remote and virtual class
 
-> **State (2026-12-13):** GO-1 to GO-7 built (the leaves, the class local, the delete, the remote, the checksum database, the preset and catalogue, the view data and advisories); GO-8 in work. Specified in this change:
+> **State (2026-12-13):** GO-1 to GO-7 built (the leaves, the class local, the delete, the remote, the checksum database, the preset and catalogue, the view data and advisories); GO-8 and GO-9 in work. Specified in this change:
 > [formats/go.md](../../spec/formats/go.md) (R-GO-001 to R-GO-023, Q-GO-1 to Q-GO-22, H-3380 to H-3389) and on the owning pages the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and R-SIG-002's row
 > ([signatures.md](../../spec/signatures.md)). Ten packages, none of the platform. The owner chose on 2026-12-13 that modules in GitLab reach Quader by
