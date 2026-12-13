@@ -187,9 +187,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      a deploy to its target. MVN-8 landed the same day: an endpoint's exposure rules narrow a Maven
      repository's packages, paths, versions (Maven's ranges, Q-MVN-41) and pre-releases, a group's document is decided as its folder's
      artifact (Q-MVN-42, H-3470), and a hidden file answers as a missing one; on a remote of every format a hidden file and one missing
-     upstream still answer different `404` texts (the shared remote engine's, a small platform package). MVN-9 (the sweep of superseded
-     snapshot builds) and MVN-11 (the e2e set `maven`) **in work** since 2026-12-13; MVN-6's builder fixes `mavenvirtual`, red since
-     MVN-7's fill of a main JAR records the version. MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
+     upstream still answer different `404` texts (the shared remote engine's, a small platform package). MVN-9 landed the same day: the task
+     `maven-sweep` removes, hourly and only where a local turns `maven.snapshotBuildSweep` on (off by default, the window's field holding
+     7 days, the owner's Q-MVN-27), a snapshot build superseded and unread for the window, never the newest or a release, holds while a
+     Bastion's download reports are behind, offers a dry run and lists a version's earlier builds (Q-MVN-39, Q-MVN-40). MVN-10 (the
+     screens and the setup) and MVN-11 (the e2e set `maven`) **in work** since 2026-12-13. `mavenvirtual` was red once MVN-7's fill hook read the main JAR:
+     a version counted as stored by any hooked file; now a format names its lead files (`LeadFillInspector`, ADR-474, Q-MVN-38). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a product of the
      end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
