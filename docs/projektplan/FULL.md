@@ -1,7 +1,7 @@
 # Quader · Full product plan after the beta
 
 **Status:** ⚪ not started · 🟡 in progress or partly done · 🟢 done
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-13
 
 Everything that goes beyond the beta release in [the roadmap](../coverage/roadmap.md): the beta phase, the remaining
 registry types, and platform features. Releases after the beta are cut by Semantic Release from the
@@ -182,7 +182,7 @@ this block (owner, 2026-11-28). The other orders follow the
   2026-11-22); foreign layers by media type only (Q-OCI-315, OC-1)
 - 🟢 A tag's earlier images (R-OCI-058, OC-7: listed on the tag's version page, pullable by digest while kept)
 - ⚪ Promotion as the platform's copy of a version (R-STOR-119, OC-P2, OC-8: with M8's
-  copy and move, the owner's answer of 2026-12-12); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
+  copy and move, the owner's answer of 2026-12-12; M8-P3 and M8-4 of [m8-plan.md](plans/m8-plan.md)); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
 
 ### F5 · Helm charts stored as OCI artifacts
 - 🟢 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042), its readers shared with Helm (OC-P1); its **Images** and
@@ -203,7 +203,7 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 Spec page `formats/maven.md` (specified on 2026-12-13, [maven-plan.md](plans/maven-plan.md))
 - 🟢 Releases and timestamped snapshots, `maven-metadata.xml` computed from the stored versions, checksum files; the Maven 2 layout only;
   the remote with Maven Central's presets and a mirror, the virtual, the exposure, the sweep of superseded snapshot builds, the screens
-  and the setup of Maven and Gradle (MVN-P1, MVN-1 to MVN-10); promotion and the copy wait for M8 (R-MVN-025, R-MVN-011)
+  and the setup of Maven and Gradle (MVN-P1, MVN-1 to MVN-10); promotion and the copy wait for M8 (R-MVN-025, R-MVN-011; M8-5 of [m8-plan.md](plans/m8-plan.md))
 - 🟢 Integration tests (the areas `mavenlocal`, `mavenremote`, `mavenvirtual`)
 - 🟢 E2E tests: the set `maven`, `mvn deploy` and resolution with Maven and Gradle through a local, a remote of the Maven repository test
   upstream and a virtual over both (MVN-11)
@@ -225,10 +225,10 @@ parallel.
 ### M7 · Storage lifecycle and retention
 - 🟢 Cleanup and retention policies with dry run
 - 🟢 Storage accounting and quotas
-- 🟡 Cleanup of unused cached remote content; trash can — open: the trash can (R-STOR-022, R-STOR-023)
+- 🟡 Cleanup of unused cached remote content; trash can — open: the trash can (R-STOR-022, R-STOR-023), planned in [m8-plan.md](plans/m8-plan.md) (M8-1, M8-P1, M8-P2, M8-P5)
 
 ### M8 · Content operations and search
-- 🟡 Copy, move and properties on files and packages — open: copy and move (R-STOR-019, R-API-027, R-UI-013)
+- 🟡 Copy, move and properties on files and packages — open: copy and move (R-STOR-019, R-API-027, R-UI-013), planned in [m8-plan.md](plans/m8-plan.md) (M8-P3, M8-P4, a copier per format M8-2 to M8-12, M8-P6)
 - 🟢 Checksum files, folder listings, chunked upload sessions
 - 🟡 Search API and search in the UI (R-API-028, R-UI-015) — open: the `property` filter
 

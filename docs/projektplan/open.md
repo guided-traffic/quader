@@ -259,8 +259,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    UT-11 **in work** since 2026-12-13: the first three of what UT-10 left, the shards' weights from the next green run, and what the
    next run's legs show of the layout seed's load.
 4. **M8 · copy, move, the trash can and promotion** (the owner's choice of 2026-12-12, [decisions.md](decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)):
-   planned since 2026-12-13 against `main` (R-STOR-019, R-STOR-022, R-STOR-023, R-API-027, R-UI-013, Q-STOR-740; OCI's OC-P2 and OC-8,
-   Maven's R-MVN-025 and R-MVN-011, H-3045's fix); its builders take the slots FU-7 and UT-11 free.
+   planned on 2026-12-13 ([m8-plan.md](plans/m8-plan.md): eighteen packages, 39 builder-days, no question for the owner; Q-STOR-741 to
+   Q-STOR-750, Q-UI-2076, Q-UI-2077, ADR-480, ADR-481). Two lanes: A M8-1 (the formats cascade on every reason, before the trash), M8-P1
+   (the trash engine), M8-P2 (restore), M8-P5 (the screens); B M8-P3 (the copy and move engine), M8-2 (npm), M8-4 (OCI's promotion, OC-8),
+   M8-P4 (the dialog); then the copiers of the other formats and M8-P6. The slot FU-7 frees takes lane B's M8-P3, the one UT-11 frees
+   lane A's M8-1.
 
 ## 2 · Open work
 
