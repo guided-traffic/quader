@@ -1452,7 +1452,7 @@ Component: the local class (R-HELM-012). Subject: an archive moved to the trash 
 since HELM-3. The cascade of `ItemsEvent` removes permanently, so `OnItemsRemoved` takes the `.prov` only on a permanent removal, as PyPI
 keeps a wheel's metadata; the trashed version leaves the index, and its `.prov` is still served to a reader of its path. What makes it
 real: a caller who reads the `.prov` of a version in the trash, which holds a signed text and the archive's digest and no chart. The
-trash's own cascade (R-STOR-022) closes it.
+trash's own cascade (R-STOR-022, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)) closes it: package M8-1 of [m8-plan.md](../../projektplan/plans/m8-plan.md).
 
 ### H-3321 · A reader whose grant depends on the chart renders the whole index on every request
 

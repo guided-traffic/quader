@@ -7684,6 +7684,58 @@ client: the private key would leave the data port, which opens it for one signat
 
 **Spec:** [formats/ollama.md](spec/formats/ollama.md) R-OLL-011; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-480 · The format contract gains the copy of a version: its closure, its rows in the target, or a reason
+
+**Status:** Decided by the development agent on 2026-12-13 while planning M8
+([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
+[Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
+owner objects. Not built (packages M8-P3 and M8-P6 of [m8-plan.md](projektplan/plans/m8-plan.md)).
+
+**Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
+`OnItemsRemoved`, and Maven's `OnCommit` refuses anything but its deploy. A format with package names describes a version by rows of its
+own and stores it as several items, some of which belong to no version (an OCI image's manifests and blobs).
+
+**Decision.**
+- Two optional interfaces: `VersionCopier` names a version's closure, the source items and each one's target path (R-STOR-119); without
+  it the closure is the items of the version's `version_id`. `ItemsCopier.OnItemsCopied` writes the target's rows of one unit from the
+  source's rows in the copy's transaction, deciding as the format's publish decides.
+- `Descriptor.NoCopy` holds a format's reason for having no copier; a format with package names and a local class without either
+  answers `422 copy_not_supported`. Once every such format has its copier, `Register` requires the hook or a reason, as for `NoProbe`.
+- A move is the copy and the source's removal with the reason `move`; no hook of its own.
+- A kit check copies the seeded version into a second repository of the kit's host and compares the target's reads with the source's.
+- `internal/formats/testdata/contract.txt` and the optional-interface tables of R-ARCH-008 change in the same change that adds them.
+
+**Consequences.** Each format with package names writes one copier; the platform moves no byte. A format added later declares a copier
+or its reason at registration.
+
+**Alternatives considered.** The target's `OnCommit` per item with a payload rebuilt from rows: one item at a time, and each format would
+rebuild what an inspection of the bytes produced. A publish of the stored bytes: reads every byte. Item rows alone: the target's
+documents would not list them.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-019, R-STOR-119, Q-STOR-741, Q-STOR-742, Q-STOR-743.
+
+### ADR-481 · A storage hook's cascade follows the reason of its removal
+
+**Status:** Decided by the development agent on 2026-12-13 while planning M8
+([Q-STOR-744](spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)) — it stands until the owner objects. Not built
+(packages M8-P1 and M8-1 of [m8-plan.md](projektplan/plans/m8-plan.md)).
+
+**Context.** `ItemsEvent.Cascade` removes permanently through the item store's `RemoveIn`, while its own comment says a cascade follows
+the reason. Every format therefore cascades only on a permanent removal, and keeps what a trashed file takes along served: Helm's
+`.prov`, Go's `.mod`, PyPI's companions, OCI's tags of a trashed manifest.
+
+**Decision.** A cascade of an event with the reason `trash` goes to the trash in the same trash operation; `delete`, `purge` and `move`
+remove for good. Every format cascades on every reason. A format's own retention counts a trashed item's references as live until the
+item leaves the trash.
+
+**Consequences.** A restore brings a whole version back. The format contract's kit, whose host already passes the reason to the
+cascade, holds each format's behaviour; no new interface.
+
+**Alternatives considered.** Cascading permanently on every reason: a trashed manifest loses its tags for good. Cascading nothing on a
+trash: the companions stay served.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-022, Q-STOR-744.
+
 ## Identity and authentication
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
@@ -16175,10 +16227,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-304 questions on [spec/storage.md](spec/storage.md).
+314 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 304 questions</summary>
+<summary>Q-STOR: 314 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16486,6 +16538,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-716](spec/storage.md#q-stor-716--a-replicas-staged-fills-are-bounded-by-their-bytes-in-total-and-per-caller) | A replica's staged fills are bounded by their bytes, in total and per caller | Decided by the development agent on 2026-12-12 | (a) Announced bytes per replica, a share per caller, reserved before the first byte, in memory | — |
 | [Q-STOR-719](spec/storage.md#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged) | A folder of a virtual repository of a format whose protocol is `/files/` lists its members' folders merged | Decided by the development agent on 2026-12-12 | (a) The merged view for a virtual repository of a format whose protocol is `/files/` | — |
 | [Q-STOR-740](spec/storage.md#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names) | A promotion is the copy of a version, whose closure the format names | Decided by the development agent on 2026-12-12 | (a) The platform copies a version; the format names its closure (`VersionCopier`); copy only | — |
+| [Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish) | A copied item's format rows are written by the target's format from the source's rows, decided there as a publish | Decided by the development agent on 2026-12-13 | (a) An optional interface `ItemsCopier` (`OnItemsCopied`) | [ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason) |
+| [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions) | A copy or a move in a format with package names takes whole versions | Decided by the development agent on 2026-12-13 | (a) The version is the unit | [ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason) |
+| [Q-STOR-743](spec/storage.md#q-stor-743--a-move-is-a-copy-and-a-removal-with-the-reason-move-in-one-transaction) | A move is a copy and a removal with the reason "move" in one transaction | Decided by the development agent on 2026-12-13 | (a) A copy, then the source's removal with the reason `move`, in one transaction | [ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason) |
+| [Q-STOR-744](spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal) | A cascade follows the reason of its removal | Decided by the development agent on 2026-12-13 | (a) A trash's cascade goes to the trash in the same trash operation; `delete`, `purge` and `move` remove for good; every format cascades on every reason | [ADR-481](#adr-481--a-storage-hooks-cascade-follows-the-reason-of-its-removal) |
+| [Q-STOR-745](spec/storage.md#q-stor-745--a-persons-removal-and-a-cleanup-rules-go-to-the-trash-can-in-a-local-repository) | A person's removal and a cleanup rule's go to the trash can, in a local repository | Decided by the development agent on 2026-12-13 | (a) A person's removal and a cleanup rule's, in a local repository of a format that is not system-only, while the trash can is enabled | — |
+| [Q-STOR-746](spec/storage.md#q-stor-746--an-overwrite-sends-the-replaced-content-to-the-trash-as-an-entry-of-its-own) | An overwrite sends the replaced content to the trash as an entry of its own | Decided by the development agent on 2026-12-13 | (a), for a person's deploy with `overwrite` in a local repository only. | — |
+| [Q-STOR-747](spec/storage.md#q-stor-747--a-restore-brings-an-entry-back-where-it-was) | A restore brings an entry back where it was | Decided by the development agent on 2026-12-13 | (a) Back where it was; elsewhere is a restore and then a move | — |
+| [Q-STOR-748](spec/storage.md#q-stor-748--a-deletion-is-one-trash-operation-listed-restored-and-removed-as-one) | A deletion is one trash operation, listed, restored and removed as one | Decided by the development agent on 2026-12-13 | (a) A row per deletion in `trash_operations` (repository, the path the person named, package and version where the items are one version's, time, actor, count, bytes), listed by `GET /api/v1/trash-can/operations`, restored and removed by its id | — |
+| [Q-STOR-749](spec/storage.md#q-stor-749--the-trashs-settings-are-a-member-of-the-storage-settings-with-the-retention-in-days) | The trash's settings are a member of the storage settings, with the retention in days | Decided by the development agent on 2026-12-13 | (a) `trash: {enabled: true, retentionDays: 14}` in the document, which gains its revision and `If-Match` as R-API-012 requires | — |
+| [Q-STOR-750](spec/storage.md#q-stor-750--every-statement-over-items-says-whether-it-reads-the-trash) | Every statement over items says whether it reads the trash | Decided by the development agent on 2026-12-13 | (a) A rule of [sqlrules.go](../internal/archtest/sqlrules.go): a statement over `items` names `trashed_at`, or a comment says it reads trashed rows on purpose | — |
 
 </details>
 
@@ -16605,10 +16667,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1017 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1019 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1017 questions</summary>
+<summary>Q-UI: 1019 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17629,6 +17691,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2063](spec/api-and-ui.md#q-ui-2063--a-marked-objects-notice-names-the-provisioning-pipeline-and-its-principal-is-the-notices-detail) | A marked object's notice names the provisioning pipeline, and its principal is the notice's detail | Decided by the development agent on 2026-12-13 (FU-2) | (a), in the notice and in the sentence of `managedConfirmLine` that a confirmation adds before access is taken away: "This is managed by the pipeline `platform-infrastructure`. …", the name the same button. | — |
 | [Q-UI-2064](spec/api-and-ui.md#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced) | A Debian remote's upstream keys are shown as keys, the armored block only replaced | Decided by the development agent on 2026-12-13 (FU-6) | (a) One row per key, named by its user ID and its creation date, the fingerprint behind its button with a copy action; **Replace the keys** opens an empty field for a new block; the stored value stays the block | — |
 | [Q-UI-2065](spec/api-and-ui.md#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone) | A version's properties leave out the keys that describe its lead file alone | Decided by the development agent on 2026-12-13 (FU-6) | (a) A format declares the keys of its namespace that describe one file; the read names them in `fileKeys`; a version's block leaves them out | [ADR-477](#adr-477--a-format-names-the-properties-that-describe-one-file-of-a-version) |
+| [Q-UI-2076](spec/api-and-ui.md#q-ui-2076--the-trash-can-lists-one-row-per-deletion-named-by-what-was-deleted) | The trash can lists one row per deletion, named by what was deleted | Decided by the development agent on 2026-12-13 | (a) One row per deletion: what was deleted (the version, "lib 4.3", or the path the person named), the repository, who and when, the size, the days until it is purged; its files, with their hashes, in the row's details; **Restore** and **Delete permanently** per row | — |
+| [Q-UI-2077](spec/api-and-ui.md#q-ui-2077--a-copy-in-a-format-with-package-names-asks-only-for-the-target-repository) | A copy in a format with package names asks only for the target repository | Decided by the development agent on 2026-12-13 | (a) In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3 to…"); the folder browse and the preview stay for generic | — |
 
 </details>
 

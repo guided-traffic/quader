@@ -1495,4 +1495,4 @@ Component: the local class (R-GO-009). Subject: a version's `.zip` moved to the 
 trash can (storage.md R-STOR-022) lands. `ItemsEvent.Cascade` removes permanently, so `OnItemsRemoved` takes the `.mod` only on a permanent
 removal, as Helm keeps a provenance file ([H-3320](helm.md#h-3320--a-chart-archive-in-the-trash-leaves-its-provenance-file-served)); the trashed version leaves the list, `@latest` and `.info`, and its
 `.mod` is still served to a reader of its path. What makes it real: a build whose `go.sum` pins the trashed version reads its `.mod` for the
-module graph and fails only at the `.zip`'s `404`. The trash's own cascade closes it.
+module graph and fails only at the `.zip`'s `404`. The trash's own cascade closes it ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal), package M8-1 of [m8-plan.md](../../projektplan/plans/m8-plan.md)).

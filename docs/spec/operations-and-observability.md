@@ -4542,7 +4542,8 @@ selects them.
 | `package.deleted` | A version is deleted or unpublished | package name | `package{name,version}` | P1 |
 | `package.metadata_changed` | Deprecate or undeprecate, unlist or relist, yank or unyank, dist-tag set or removed | package name | `package{name,version}`, `change{kind,…}` (`deprecated`, `undeprecated`, `unlisted`, `relisted`, `yanked`, `unyanked`, `tag_set`, `tag_removed`) | P1 |
 | `artifact.deployed` | A file is stored in a local repository by any upload path; one event per file | path | `path`, `name`, `sha256`, `size`, `overwritten` | P1 |
-| `artifact.deleted` | A file is removed | path | `path`, `name`, `sha256`, `size` | P1 |
+| `artifact.deleted` | A file is removed, or goes to the trash can | path | `path`, `name`, `sha256`, `size`; `trashed` and `operationId` for a file that went to the trash can ([storage.md](storage.md) Q-STOR-748) | P1; `trashed` with the trash can |
+| `artifact.restored`, `artifact.purged` | A file comes back from the trash can, or a person removes it from there for good | path | `path`, `name`, `sha256`, `size`, `operationId` | with the trash can |
 | `artifact.cached` | A remote repository stores a file fetched from its upstream | path | `path`, `name`, `sha256`, `size`, `upstreamUrl` (without credentials) | P1 |
 | `artifact.copied`, `artifact.moved` | A file is copied or moved (ART-032, ART-033) | source path | `source{repository,path}`, `target{repository,path}`, `sha256`, `size` | with copy and move |
 | `artifact.properties_changed` | Properties are set or removed (ART-021 to ART-025); one per request ([storage.md](storage.md) Q-STOR-623) | path | `path`, `recursive`, `items`, `set{key:[values]}`, `removed[keys]` | built |

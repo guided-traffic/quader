@@ -2570,8 +2570,8 @@ Acceptance criteria:
 ### R-OCI-059 · An image copied to another repository takes its whole closure along
 Priority: **P1** · Covers: PKG-DOCKER-032, PKG-OCI-012
 
-Status: **Not built** (package OC-8), on the copy of a version of [storage.md](../storage.md) R-STOR-119, which the owner placed in M8
-(2026-12-12). Until then the guide's part "Promote an image" ([guide/promote.md](../../../internal/formats/oci/guide/promote.md), OC-3) names
+Status: **Not built** (package OC-8, which is M8-4 of [m8-plan.md](../../projektplan/plans/m8-plan.md)), on the copy of a version of [storage.md](../storage.md) R-STOR-119,
+which the owner placed in M8 (2026-12-12). Until then the guide's part "Promote an image" ([guide/promote.md](../../../internal/formats/oci/guide/promote.md), OC-3) names
 the copies a client makes through a mount (R-OCI-012): `oras cp -r <source> <target>` (with referrers) and
 `docker buildx imagetools create --tag <target> <source>`.
 

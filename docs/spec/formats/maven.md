@@ -420,7 +420,8 @@ Priority: **P1** · Covers: PKG-MAVEN-015, PKG-MAVEN-016
 Status: **Built** (MVN-3) for the deploy, the removal and the restore of the class local: the documents read the live rows at each
 request, and the hooks change those rows in the item's transaction and raise the revision ([hooks.go](../../../internal/formats/maven/hooks.go),
 [hooks_remove.go](../../../internal/formats/maven/hooks_remove.go)); kit check 9, unit `TestR_MVN_013_ARemovalLeavesTombstonesAndRestoreLiftsThem`,
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The copy waits for [storage.md](../storage.md) R-STOR-019, which is not built; the sweep is MVN-9's.
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The copy waits for [storage.md](../storage.md) R-STOR-019, which is not built
+(package M8-P3, Maven's copier M8-5 of [m8-plan.md](../../projektplan/plans/m8-plan.md)); the sweep is MVN-9's.
 
 - A deploy, a removal (a file, a build, a version, a folder through `/files/`), a restore from the trash, a copy and a sweep change rows in
   their transaction and raise the repository's revision; the next read renders the documents anew. There is no recalculation operation:
@@ -813,7 +814,8 @@ Priority: **P1** · Covers: PKG-MAVEN-011
 Status: **Partly built** (MVN-7): the cleanup's row, `VersionLine` of [cleanup.go](../../../internal/formats/maven/cleanup.go) (kit check
 11, unit `TestR_MVN_004_AVersionLineIsItsLeadingNumbers`); a rule removes a version's linked items, every file of every build linked to
 its version at its deploy or fill ([hooks.go](../../../internal/formats/maven/hooks.go)). Quotas count stored items with nothing of the
-format's. Promotion is not built: it waits for [storage.md](../storage.md) R-STOR-119, which is not built.
+format's. Promotion is not built: it waits for [storage.md](../storage.md) R-STOR-119, which is not built (packages M8-P3 and M8-5 of
+[m8-plan.md](../../projektplan/plans/m8-plan.md)).
 
 - **Cleanup rules** (R-STOR-038) act on versions: a release, or a snapshot version with all its builds (Q-MVN-14). R-STOR-038's table
   gains the row: Maven, version line major.minor.patch, nothing protected by the format, a removal removes every file of the version and

@@ -1780,7 +1780,7 @@ those kinds. What makes it real: a team that signs in one job and uploads from a
 Component: the local class's companions (R-PYPI-027, `OnItemsRemoved` of [hooks.go](../../../internal/formats/pypi/hooks.go)), live
 since PY-10. A wheel or sdist moved to the trash on its own leaves the page, but its `.provenance` stays in place and is served to a reader
 of its path, as its `.metadata` is: the mechanism of Helm's [H-3320](helm.md#h-3320--a-chart-archive-in-the-trash-leaves-its-provenance-file-served),
-closed by the trash's own cascade (R-STOR-022).
+closed by the trash's own cascade (R-STOR-022, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal), package M8-1 of [m8-plan.md](../../projektplan/plans/m8-plan.md)).
 
 ### H-3252 · A project no claim covers is merged from every member
 
@@ -1803,7 +1803,9 @@ Subject: a yanked version all of whose files were trashed. Dormant while the pla
 trashes the version row, and the yank hangs on that row; a restore makes the files' rows live again, but the format's writer has no way to
 bring a trashed version back, so the page lists the restored files unyanked and without their version's facts. A restore of some of the
 files keeps the yank (`TestR_PYPI_012_AYankIsShownOnThePagesAndInTheView`). What makes it real: the trash being built without a restore of
-the version row.
+the version row. The platform's restore clears the version row's `trashed_at`
+([Q-STOR-748](../storage.md#q-stor-748--a-deletion-is-one-trash-operation-listed-restored-and-removed-as-one), package M8-P2 of
+[m8-plan.md](../../projektplan/plans/m8-plan.md)), which closes it.
 
 ### H-3261 · The project list of a local repository reads every live file's row
 

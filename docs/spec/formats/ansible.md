@@ -4639,7 +4639,8 @@ page (checked on 2026-11-23).
 
 The item store's trash can and its restore do not exist yet (R-STOR-022); the format has no `OnItemsRestored`. A version removed with the
 reason "trash" is tombstoned and its row is dropped like a deletion, and nothing brings it back until the restore and its hook are built.
-Dormant today; real when the trash can is built.
+Dormant today; real when the trash can is built. The hook is package M8-1 of [m8-plan.md](../../projektplan/plans/m8-plan.md), which lands before the platform's restore
+(M8-P2).
 
 ### H-853 · A version without a stored README row is read by streaming the archive
 

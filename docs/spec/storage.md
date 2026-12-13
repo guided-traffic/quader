@@ -2481,8 +2481,9 @@ Priority: **MVP** · Covers: ART-034, STOR-002
 
 - `DELETE /files/{projectKey}/{repoKey}/{path}` (or `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/items?path=…`)
   removes a file, or a folder with its whole subtree, and answers `204`.
-- Deletion touches only PostgreSQL: items are moved to the trash can (local repositories with the
-  trash can enabled, R-STOR-022) or deleted; blobs stay until garbage collection (R-STOR-024).
+- Deletion touches only PostgreSQL: items are moved to the trash can (a person's delete in a local
+  repository with the trash can enabled, R-STOR-022, [Q-STOR-745](#q-stor-745--a-persons-removal-and-a-cleanup-rules-go-to-the-trash-can-in-a-local-repository))
+  or deleted; blobs stay until garbage collection (R-STOR-024).
 - The format plug-in's `OnItemsRemoved` hook runs in the same transaction, so format indexes
   never list removed content.
 - Permission: `delete` on every item of the subtree, each on the coordinate its format gives it
@@ -2562,6 +2563,18 @@ Acceptance criteria:
 ### R-STOR-019 · Copy and move
 Priority: **P1** · Covers: ART-032, ART-033, STOR-002
 
+Status: **Not built** (package M8-P3 of [m8-plan.md](../projektplan/plans/m8-plan.md); each format's copier M8-2 to M8-12).
+
+```mermaid
+flowchart LR
+  R["copy or move: source path, target"] --> U["units: a version with its closure;<br/>a file where the format has no versions"]
+  U --> C{"per unit: read, deploy, overwrite,<br/>patterns, shadowing, quota"}
+  C -- "refused" --> M["per-item code; savepoint rolled back"]
+  C -- "allowed" --> I["item rows on the same blobs"] --> H["target's OnItemsCopied:<br/>its rows, decided as a publish"]
+  H --> MV{"move?"}
+  MV -- "yes" --> RM["source's OnItemsRemoved, reason move"]
+```
+
 ```http
 POST /api/v1/content/copy
 POST /api/v1/content/move
@@ -2580,7 +2593,15 @@ Content-Type: application/json
 - `repository` is the qualified name `<projectKey>/<repoKey>`; source and target may be repositories of different
   projects, each decided by its own grants.
 - Both operations are metadata-only: copy inserts item rows that reference the same blobs (via
-  the guard trigger), move updates repository and path. No S3 request is made.
+  the guard trigger), and the target's format writes its rows from the source's
+  ([Q-STOR-741](#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish));
+  a move is a copy and the source's removal with the reason `move` in one transaction
+  ([Q-STOR-743](#q-stor-743--a-move-is-a-copy-and-a-removal-with-the-reason-move-in-one-transaction)). No S3 request is made,
+  except that a copy from a generic repository into a format's repository is decided from the stored bytes by that format's raw deploy.
+- In a format with package names the unit is the version
+  ([Q-STOR-742](#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)): a path stands for the
+  versions with a file under it, each copied or moved whole with its closure, each unit in a savepoint of its own. In a target of the
+  same format `target.path` is the source's path (`422 target_path_fixed`).
 - `target.path` names the exact destination (Q-STOR-8). If a folder already exists there, the
   source content is merged into it; it is never nested inside. Repeating a request therefore yields
   the same tree.
@@ -2619,22 +2640,25 @@ Content-Type: application/json
     one.
 - Permissions: copy needs `read` on each source item and `deploy` on each target path; move
   needs `delete` on each source item and `deploy` on each target path; replacing an existing
-  target item needs `overwrite` (the replaced item goes to the trash can).
+  target item needs `overwrite` (the replaced content goes to the trash can, Q-STOR-746).
 - Properties are copied when `copyProperties` is true (default); download statistics are not.
   Copied items get the caller and the current time as creator.
-- Format plug-in hooks run for both repositories in the same transaction. Each increments the
-  `rev_seq` of every package it changes: in the target repository for a copy, in both repositories
-  for a move (R-STOR-003).
+- The target format's `OnItemsCopied` (`formats.ItemsCopier`) runs in the same transaction and decides each unit as a publish of the
+  same bytes in the target: its tombstones, claims, ownership and quota (Q-STOR-741). A format with package names without it answers
+  `422 copy_not_supported`. A move then runs the source format's `OnItemsRemoved` with the reason `move`. Each hook increments the
+  `rev_seq` of every package it changes: in the target repository for a copy, in both repositories for a move (R-STOR-003).
 - A move out of a local npm or NuGet repository runs the source format's removal hook
   (`OnItemsRemoved`), which writes the version's tombstone in the source repository
   ([formats/npm.md](formats/npm.md) R-NPM-008, [formats/nuget.md](formats/nuget.md) R-NUGET-006).
   Clients of the source repository may have cached the version, so its number must not return
   there with other bytes.
-- `dryRun: true` evaluates permissions, conflicts, format rules and the shadowing check, and
-  changes nothing. It reports the same per-item codes as a real run would.
+- `dryRun: true` runs the operation's transaction and rolls it back, so it reports exactly the per-item codes a real run would, the
+  target format's included, and changes nothing.
 - Per-item codes: `exists`, `type_conflict`, `not_admitted`, `forbidden`, `shadows_remote_package`,
-  `shadow_check_unavailable`, and the target format's own codes (NuGet: `nuget_version_exists`,
-  `nuget_version_deleted`).
+  `shadow_check_unavailable`, `quota_exceeded`, and the target format's own codes (NuGet: `nuget_version_exists`,
+  `nuget_version_deleted`); at level `info`, `not_in_a_version` for an item no copied version takes.
+- The audit records `artifact.copied` or `artifact.moved` per file in the operation's transaction
+  ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`.
 - Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}]}`.
   Above `storage.delete.max_sync_items` items the operation runs as a background job (`202`).
 
@@ -2659,12 +2683,13 @@ Acceptance criteria:
   the version stays in `nuget-release`.
 - After a copy of `@acme/ui@1.4.0` into `npm-release`, the next
   `npm view @acme/ui versions --registry …/api/npm/web/npm-release/` lists 1.4.0 on every replica.
+- The same copy with `target.path` `other/ui-1.4.0.tgz` answers `422 target_path_fixed` and changes nothing.
 
 ### R-STOR-119 · Copy a version to another repository
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (package OC-P2 of [oci-plan.md](../projektplan/plans/oci-plan.md), on R-STOR-019's copy); when it is built waits for the
-owner's answer (the plan's open question 1). The plain path of a promotion, for every format
+Status: **Not built**: packages M8-P3 (the route, on R-STOR-019's engine) and M8-4 (OCI's closure, OC-8) of
+[m8-plan.md](../projektplan/plans/m8-plan.md); the owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 ```http
@@ -2689,10 +2714,11 @@ Content-Type: application/json
 - The audit records what R-STOR-019's copy records. The route replaces the one [api-and-ui.md](api-and-ui.md) R-API-036 reserved for
   images.
 
-Acceptance criteria (when built): integration (generic, about 1 s): a version of two files copied to another repository is listed and
-downloadable there with the same SHA-256, and the object store counts no request; a dry run without `deploy` on the target lists `forbidden`
-per item and changes nothing. The format contract's kit: a format with `VersionCopier` names a closure of its seeded version that the target
-then serves (milliseconds per format). OCI's case is R-OCI-059's.
+Acceptance criteria (when built): integration (area `npm`, about 1 s; generic has no versions): `@acme/ui@1.4.0` copied from `npm-local`
+to `npm-release` is listed by the target's packument and downloads there with the same SHA-256, and the object store counts no request; a
+dry run without `deploy` on the target lists `forbidden` per item and changes nothing. The format contract's kit: for every format with
+`ItemsCopier`, its seeded version copied into a second repository reads there as the publish reads in the source, and a format with
+`VersionCopier` names a closure the target then serves (milliseconds per format). OCI's case is R-OCI-059's.
 
 ### R-STOR-020 · Item properties
 Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
@@ -2821,6 +2847,19 @@ Acceptance criteria:
 ### R-STOR-022 · Trash can
 Priority: **P1** · Covers: ART-036, RET-038
 
+Status: **Not built** (packages M8-P1 and M8-P2 of [m8-plan.md](../projektplan/plans/m8-plan.md)): the columns `trashed_at`, `trashed_by` and
+`trash_operation` and the partial indexes exist [V, [00002_storage_core.sql](../../internal/meta/postgres/migrations/00002_storage_core.sql)];
+a delete removes for good, an overwrite replaces in place, and nothing restores.
+
+```mermaid
+flowchart LR
+  D["a person's delete or overwrite;<br/>a cleanup rule's removal"] --> T["trash operation: items and version rows<br/>trashed, cascade into the same operation"]
+  T --> L["Trash can: one row per deletion"]
+  L -- "Restore" --> B["back where it was; OnItemsRestored"]
+  L -- "Delete permanently" --> P["removed; blobs to the collection"]
+  T -- "retentionDays passed" --> G["purged with the next collection run"]
+```
+
 - Runtime settings (stored in PostgreSQL, changed through `PUT /api/v1/settings/storage`, cached
   per replica and invalidated through the change area `cache` of
   [architecture.md](architecture.md) R-ARCH-018: the PostgreSQL change log, with the Valkey message
@@ -2828,25 +2867,34 @@ Priority: **P1** · Covers: ART-036, RET-038
   while Valkey is unavailable):
 
   ```json
-  { "trash": { "enabled": true, "retention": "336h" } }
+  { "trash": { "enabled": true, "retentionDays": 14 } }
   ```
 
-  `enabled: true` and `retention: 336h` (14 days) are the defaults (proposed).
-- The storage settings are one document with a revision (`trash` here, `quota` in R-STOR-029).
+  `enabled: true` and `retentionDays: 14` are the defaults; `retentionDays` is 0 to 365
+  ([Q-STOR-749](#q-stor-749--the-trashs-settings-are-a-member-of-the-storage-settings-with-the-retention-in-days)).
+- The storage settings are one document with a revision (`trash` here, `capacity` in R-STOR-029).
   `GET /api/v1/settings/storage` returns `ETag: "<revision>"`; `PUT` replaces the whole document
   and requires `If-Match` ([api-and-ui.md](api-and-ui.md) R-API-012, Q-API-2): 428
   `precondition_required` without it, 412 `precondition_failed` when stale, `If-Match: *` for a
   deliberate blind write. Without the guard, a stale `PUT` that changes the trash retention would
-  silently reset a quota another administrator had just set, and the reverse.
+  silently reset a capacity level another administrator had just set, and the reverse.
 - With the trash can enabled, deletions of items in **local** repositories set `trashed_at`,
   `trashed_by` and a `trash_operation` id on every affected item (and version row) instead of
-  removing them. This applies to user deletes (R-STOR-018), overwrites of user-deployed files
-  (R-STOR-005), retention policies unless they bypass it (R-STOR-037). Remote-cache deletes, generated items and repository deletion bypass it.
+  removing them, and record the deletion as one row of `trash_operations`
+  ([Q-STOR-748](#q-stor-748--a-deletion-is-one-trash-operation-listed-restored-and-removed-as-one)). This applies to a person's
+  delete (R-STOR-018, a format's protocol delete included), a person's overwrite (R-STOR-005: the replaced content becomes an entry of its
+  own, [Q-STOR-746](#q-stor-746--an-overwrite-sends-the-replaced-content-to-the-trash-as-an-entry-of-its-own)) and a cleanup rule's
+  removal (R-STOR-037). A remote's cache, generated items, the system repositories, a format's own retention and a repository's deletion
+  bypass it (Q-STOR-745).
+- A cascade of a storage hook follows the reason: what a trashed item takes along goes to the trash in the same operation, and a format's
+  own retention counts a trashed item's references as live
+  ([Q-STOR-744](#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
 - Trashed items are invisible to every protocol endpoint, `/files`, listings and package
   metadata; they remain blob references, count toward physical storage, and do not count
-  toward the storage quotas (R-STOR-029).
+  toward the storage quotas (R-STOR-029). Every statement over `items` names `trashed_at` or says why not, held by a rule of the
+  SQL check ([Q-STOR-750](#q-stor-750--every-statement-over-items-says-whether-it-reads-the-trash)).
 - Expiry is computed from the current setting: an item expires when
-  `trashed_at < now() - retention`. Shortening the retention takes effect on the next purge.
+  `trashed_at < now() - retentionDays days`. Shortening the retention takes effect on the next purge.
   Disabling the trash can stops new entries; existing entries expire normally.
 - The purge runs with every garbage-collection run (R-STOR-025): it deletes expired trashed
   items in batches, which queues their blobs for collection.
@@ -2868,50 +2916,57 @@ Acceptance criteria:
 
 - With defaults, `curl -X DELETE …/files/web/generic-local/a.bin` makes the file disappear from
   `/files` and appear in `GET /api/v1/trash-can/items?repository=web/generic-local`.
-- After setting `retention` to `0s` (a `PUT` with the current `If-Match`) and running garbage
-  collection, the entry is gone and its blob is queued.
+- After setting `retentionDays` to `0` (a `PUT` with the current `If-Match`) and running garbage
+  collection, the entry is gone, its blob is queued and the run counts it in `trashPurged`.
 - `PUT /api/v1/settings/storage` without `If-Match` answers 428 and changes nothing; with the
   `ETag` read before another administrator's `PUT` it answers 412 with the new tag as
   `currentEtag`.
 - With defaults, uploading `a1.bin` and then `a2.bin` to `…/files/web/generic-local/a.bin` (the second
   upload with `overwrite`) serves `a2.bin`'s content, and the trash can lists one entry for the
   path whose restoration (with `overwrite: true`) serves `a1.bin`'s content again (Q-STOR-5).
+- A cleanup rule's removal of a Helm chart version puts the archive and its `.prov` into the trash in one operation; neither is served
+  until the restore, which serves both again (Q-STOR-744).
 
 ### R-STOR-023 · Restore and permanent removal from the trash can
 Priority: **P1** · Covers: ART-037, ART-038
 
+Status: **Not built** (package M8-P2 of [m8-plan.md](../projektplan/plans/m8-plan.md)). `OnItemsRestored` is built in eight formats (npm, NuGet, Debian,
+Terraform, PyPI, Helm, Go, Maven) and called only by the format contract's kit [V].
+
 | Method | Path | Body / parameters | Result | Permission |
 |---|---|---|---|---|
-| `GET` | `/api/v1/trash-can/items` | `repository`, `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
-| `POST` | `/api/v1/trash-can/restorations` | `{"ids": [..]}` or `{"operationId": "…"}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; optional `"target": {"repository": "…", "path": "…"}` (qualified names `<projectKey>/<repoKey>`); `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items` | `deploy` and `delete` on the original path; `deploy` (and `overwrite` if replacing) on a different target |
-| `DELETE` | `/api/v1/trash-can/items` | `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
+| `GET` | `/api/v1/trash-can/operations` | `repository`, `path` (prefix), `cursor`, `limit` | deletions `{id, repository, path, package, version, items, bytes, trashedAt, trashedBy, expiresAt}`; `package` and `version` where the items are one version's | visibility rule of R-STOR-022, on at least one item |
+| `GET` | `/api/v1/trash-can/items` | `operationId` or `repository` + `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
+| `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items` | `deploy` and `delete` on each item's original path |
+| `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
 | `POST` | `/api/v1/trash-can/purge` | — | `202` | system administrator |
 
-- Restore clears the trash fields, re-links the version row and runs the format plug-in's
-  optional `OnItemsRestored` hook (`formats.ItemsRestorer`, found when the format registers). When an untrashed item already occupies the target path, that entry is
-  skipped with a message unless `overwrite` is true (the occupant then goes to the trash can).
-  When the version was re-published meanwhile, the version's entries are skipped.
+- A restore brings each entry back where it was, never elsewhere
+  ([Q-STOR-747](#q-stor-747--a-restore-brings-an-entry-back-where-it-was)): a restore to another place is a restore and then a move
+  (R-STOR-019).
+- Restore clears the trash fields, clears the version row's `trashed_at` and runs the format plug-in's
+  optional `OnItemsRestored` hook (`formats.ItemsRestorer`, found when the format registers). When an untrashed item already occupies the original
+  path, that entry is skipped with a message unless `overwrite` is true (the occupant then goes to the trash can). When the version was
+  re-published meanwhile, or the format's restore hook refuses it with a code, the version's entries are skipped with that code. A
+  version is restored whole or skipped whole.
 - `OnItemsRestored` lets the format remove the restored version's tombstone in the restore
   transaction, because the original bytes come back ([formats/npm.md](formats/npm.md) R-NPM-008,
   [formats/nuget.md](formats/nuget.md) R-NUGET-006). Permanent removal and purge leave tombstones in place
   (R-STOR-022).
-  - A restore with a different `target` repository leaves the original repository's tombstone in
-    place, because the version does not return there.
-  - The target format may refuse such an entry with its own codes, as for a copy (R-STOR-019).
-- **Shadowing check.** An entry may give a local repository L, whose format supports claims
-  (`pinsAndClaims`), its first version of a package name n outside L's claims. L is the original
-  repository or the given `target`. For each such entry, the shadowing check of
+- **Shadowing check.** An entry may give its local repository L, whose format supports claims
+  (`pinsAndClaims`), its first version of a package name n outside L's claims (a claim removed while
+  the version was in the trash). For each such entry, the shadowing check of
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048 runs after the permission
   checks and before the restore transaction, with the caller in the publisher's place.
   - A refused entry is reported in `messages` with `shadows_remote_package` or
     `shadow_check_unavailable`, counted as `skipped`, and stays in the trash can.
   - A caller holding `manage` on the coordinate in L, or `content:bypass`, proceeds as R-REPO-048
     says, with the audit event in the restore transaction.
-  - Without this check, a caller could publish and delete a version in a repository that no
-    virtual repository contains, and then restore it with `target` into a shared one where it
-    holds only `deploy`.
+  - Without this check, a restore would bring back a name that a claim no longer covers, past the
+    check its publish would meet now.
 - Restoring a trash operation restores exactly the items one delete call removed, so a folder
-  comes back as it was.
+  comes back as it was. The audit records `artifact.restored` per file, and a permanent removal
+  `artifact.purged` per file (Q-STOR-748).
 - Denied permissions answer `403`.
 
 Acceptance criteria:
@@ -2924,10 +2979,11 @@ Acceptance criteria:
 - After a hard delete of NuGet `Acme.Widgets` 1.2.3 and `POST /api/v1/trash-can/purge`, a push of
   1.2.3 still answers 409 `nuget_version_deleted`. Restoring a deleted 1.2.4 before the purge
   removes its tombstone and serves the original `.nupkg`.
-- Set-up as in the shadowing criterion of R-STOR-019. `ci-bot` holds `deploy` and `delete` on `npm-sandbox` and only `deploy`
-  on `npm-local`. It publishes `lodash@4.17.22` to `npm-sandbox`, deletes it, and restores the
-  entry with `target` `npm-local`. The response counts the entry as `skipped` with
-  `shadows_remote_package`, the entry stays in the trash can, and `npm-local` holds no `lodash`.
+- Set-up as in the shadowing criterion of R-STOR-019. `lead` publishes `lodash@4.17.22` to `npm-local` with a claim, deletes it,
+  and the claim is removed; `ci-bot`, who holds `deploy` and `delete` but not `manage`, restores the operation. The response counts
+  the entry as `skipped` with `shadows_remote_package`, the entry stays in the trash can, and `npm-local` holds no `lodash`.
+- Deleting `@acme/widget@1.4.0` lists one deletion named `@acme/widget 1.4.0` in `GET /api/v1/trash-can/operations`; its items are
+  listed by `operationId`.
 
 ## Garbage collection and integrity
 
@@ -7818,7 +7874,7 @@ repository that overwrites large files routinely makes the trash volume a measur
 
 **Applied in the spec:** No change to the normative text; R-STOR-005 and R-STOR-022 already follow
 this option. R-STOR-022 gains an acceptance criterion that restores overwritten content from the
-trash can.
+trash can. How the entry is kept, and which overwrites are a person's: [Q-STOR-746](#q-stor-746--an-overwrite-sends-the-replaced-content-to-the-trash-as-an-entry-of-its-own).
 
 ### Q-STOR-6 · Download verification on by default
 
@@ -13236,8 +13292,9 @@ Q-GENERIC-31. Code: `mergedChildren`, `mergePages` and `openMergedCursor` of [ch
 
 ### Q-STOR-740 · A promotion is the copy of a version, whose closure the format names
 
-Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. When it is
-built is the owner's ([oci-plan.md](../projektplan/plans/oci-plan.md), open question 1).
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. The owner
+placed it in M8 on 2026-12-12 ([decisions.md](../projektplan/decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)): packages
+M8-P3 and M8-4 of [m8-plan.md](../projektplan/plans/m8-plan.md).
 
 Context: the catalog's promotion (PKG-DOCKER-032) copies an image with its tags between repositories; [api-and-ui.md](api-and-ui.md)
 R-API-036 reserved an OCI route for it. R-STOR-019 copies paths and is not built. An OCI tag's only item is its tag item [V,
@@ -13252,6 +13309,242 @@ decision at one format holds for every format (rules.md §5).
 | (d) Copy and move | The catalog's move | A move deletes what was tested from where it was tested; a copy and a removal are two acts already |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-119; [api-and-ui.md](api-and-ui.md) R-API-036; [formats/oci.md](formats/oci.md) R-OCI-059.
+
+### Q-STOR-741 · A copied item's format rows are written by the target's format from the source's rows, decided there as a publish
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (packages M8-P3 and M8-2 to M8-12 of [m8-plan.md](../projektplan/plans/m8-plan.md)).
+
+Context: R-STOR-019 says "format plug-in hooks run for both repositories in the same transaction", but the format contract has no hook for
+a copy: the item store's `Hooks` carry `OnCommit` and `OnItemsRemoved` [V, [items/hooks.go](../../internal/items/hooks.go)]. Every format
+with package names keeps rows of its own beside the items (npm's `npm_versions`, Maven's `maven_files`, OCI's `oci_manifests`), which its
+documents read; an item without them is a file no client of the format sees. Maven's `OnCommit` refuses any commit that is not its deploy:
+"a copy, a move or a write of a derived file is not accepted" [V, [maven/hooks.go](../../internal/formats/maven/hooks.go)].
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An optional interface `ItemsCopier` (`OnItemsCopied`) (chosen) | The target's format receives each unit's source and target items in the copy's transaction and writes its rows from the source's rows, deciding as its publish decides | One call per unit; rows copied by SQL; no byte read | A second write path beside the publish, which must decide alike: the kit's copy check holds it |
+| (b) The target's `OnCommit` per item, with a payload the format rebuilds from the source's rows | Each copied item is committed as a publish | The publish's own path decides | `OnCommit` takes one item, and its payload is what an inspection of the bytes produced: every format rebuilds that per file; generated companions do not pass `Ingestor.Link` |
+| (c) The platform reads the stored bytes and publishes them | A publish in every respect | Nothing new per format | Every byte read from the object store: R-STOR-019 is metadata only, and a 2 GiB image would take minutes |
+| (d) Item rows only | The platform copies items, the format nothing | Nothing per format | The target holds files its documents do not list: npm's packument, Maven's metadata and OCI's manifests miss them |
+
+**Choice:** (a). The copy is decided in the target as a publish of the same bytes there would be: the target's tombstones and immutability
+(NuGet's `nuget_version_exists` and `nuget_version_deleted`), its claims and package ownership, its quota (`quota_exceeded` per unit), and
+what only the target can write the target's format writes itself (Terraform signs the copied `SHA256SUMS` with the target's keys; Debian
+queues the target's index build). What a publish queues for the target is queued for the copy: the checks held per repository and item
+(signature attachments, vulnerability findings) become due there; a verdict held by content (the malware scan's, by SHA-256) holds at once.
+
+- A format with package names and a local class but without the hook refuses a copy into it with `422 copy_not_supported` and declares
+  `NoCopy` with its reason, as `NoProbe` is declared. When the last format has its copier, `Register` requires the hook or a reason
+  (Hugging Face: no local class; ClamAV: system repositories only).
+- Generic needs no hook: it keeps no rows of its own, and it takes a copy of any format's items as plain files (R-GENERIC-011).
+- A copy from a generic repository into a format's repository has no source rows: the target's raw deploy (`RawDeployer`, a deploy through
+  `/files/`) decides it from the stored bytes, which are read once; a format without a raw deploy refuses it (`not_a_package`).
+- Where the source's rows lack what the target needs (a remote's cache of a format that keeps no rows per file), the copier may read the
+  stored file through the host. The platform reads no byte.
+
+**Rationale:** (a) keeps R-STOR-019's promise that a copy moves no byte, at one call per version. The drift between the copy and the
+publish that (b) would rule out is a test's to catch, not a reason to read every byte (c). **Applied in the spec:** R-STOR-019,
+R-STOR-119; [formats/generic.md](formats/generic.md) R-GENERIC-011 reads unchanged.
+
+### Q-STOR-742 · A copy or a move in a format with package names takes whole versions
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P3).
+
+Context: R-STOR-019 copies paths. A format with package names stores a version as several items (an npm tarball; a Maven version's JAR,
+POM and builds; an OCI tag with its manifests and blobs; a NuGet package with its generated `.nuspec`), and its rows describe the version.
+R-STOR-039 made the version the unit of a cleanup rule. A part of a version copied alone is one the target cannot describe: a POM without
+its JAR, an OCI tag without its blobs (Q-STOR-740).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The version is the unit (chosen) | A path expands to the versions with a file under it; each goes with its closure (`VersionCopier` of R-STOR-119, otherwise the items of its `version_id`), whole or not at all | The target gets versions its clients read; the cleanup's unit | A copy of one file brings the other files of its version along |
+| (b) Items; the target's format refuses a part | Literal paths | Nothing expands | A person learns the layout from refusals; an OCI image cannot be copied by path at all |
+| (c) Items; the format adds the rest silently | — | — | Copies what the request did not name, without saying so |
+
+**Choice:** (a).
+
+- In a target of the same format the target path is the source path; another `target.path` answers `422 target_path_fixed`. The format's
+  layout names the place; a rename is R-STOR-119's, where the format can rename.
+- An item under the path that belongs to no version is copied by a format without package names only; elsewhere it is skipped with the
+  message `not_in_a_version` at level `info` (an OCI blob no copied tag uses).
+- A generated companion travels with its version (NuGet's `.nuspec`, PyPI's `.metadata`). An item the publication port writes (a job-built
+  index) is never copied; the target builds its own.
+- Each unit is a savepoint: a refused unit leaves nothing in the target, and the next unit continues, or the operation stops under
+  `stopOnError`.
+- `dryRun` runs the same transaction and rolls it back, so it reports exactly the codes a real run would, the target format's included.
+  Above `storage.delete.max_sync_items` it is a job like the real run and rolls back each batch.
+- A generic target takes each unit's items at the paths the request names, as plain files (R-GENERIC-011).
+
+**Rationale:** the person copies what the version page shows, a version, and never learns the storage layout; one unit for cleanup, copy
+and move. **Applied in the spec:** R-STOR-019, R-STOR-119.
+
+### Q-STOR-743 · A move is a copy and a removal with the reason "move" in one transaction
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P3).
+
+Context: R-STOR-019 said a move "updates repository and path" and makes no object-store request. But the format's rows, its tombstones, its
+claims, the download statistics, file links (Q-STOR-536) and signature attachments are keyed by repository and item; npm's removal hook
+writes a tombstone of the source `move` [V, [npm/hooks_remove.go](../../internal/formats/npm/hooks_remove.go)], which only a removal reaches.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A copy, then the source's removal with the reason `move`, in one transaction (chosen) | The target decides as for a copy (Q-STOR-741); the source's hook decides what stays (npm's and NuGet's tombstones) | One engine; every rule of the copy and of a removal applies | New item ids in the target: file links and download statistics stay with the source and end |
+| (b) Change the rows' repository and path | The item keeps its id | Statistics and links travel | Every format's rows, tombstones and per-repository keys re-keyed by a hook of their own; the source's removal hook never runs |
+
+**Choice:** (a). Properties travel with `copyProperties` (the default). A move is not a deletion: nothing goes to the trash can, and the
+audit records `artifact.moved` per file, no `artifact.deleted`. **Rationale:** a move's two halves already have their rules; (b) needs a
+third set that each format keeps in step. **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-744 · A cascade follows the reason of its removal
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (packages M8-P1 and M8-1).
+
+Context: the contract says a cascade follows the reason of its event ([formats/hooks.go](../../internal/formats/hooks.go), `ItemsEvent`),
+but `Cascade` removes permanently through `RemoveIn` [V, [formathost/hooks.go](../../internal/formathost/hooks.go)], and each format
+cascades only on a permanent removal (`e.Reason != "trash"`) [V]. So Helm's `.prov`, Go's `.mod` and PyPI's companions stay served while
+their file is in the trash ([H-3320](formats/helm.md#h-3320--a-chart-archive-in-the-trash-leaves-its-provenance-file-served),
+[H-3391](formats/go.md#h-3391--a-module-zip-in-the-trash-leaves-its-mod-served),
+[H-3324](formats/pypi.md#h-3324--a-file-in-the-trash-leaves-its-provenance-served)), and OCI keeps a trashed manifest's tags live,
+whose items hold the manifest's bytes [V, [oci/hooks_remove.go](../../internal/formats/oci/hooks_remove.go)].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A trash's cascade goes to the trash in the same trash operation; `delete`, `purge` and `move` remove for good; every format cascades on every reason (chosen) | A trashed file takes along what is served only with it, and the restore brings both back | Every format's cascade changes |
+| (b) Cascade permanently on every reason | `Cascade` stays | A trashed manifest loses its tags for good; a restore brings back half |
+| (c) Cascade nothing on a trash (today) | Nothing to build | The companions stay served |
+
+**Choice:** (a). What a trashed item references stays until it leaves the trash: a format's own retention (OCI's sweeps of unreferenced
+blobs and untagged manifests, [formatdata/oci/sweep.go](../../internal/formatdata/oci/sweep.go)) counts a trashed item's references as
+live, so a restored manifest finds its blobs. **Rationale:** a restore
+is only worth having if it brings back a whole version. **Applied in the spec:** R-STOR-022; the three gaps above.
+
+### Q-STOR-745 · A person's removal and a cleanup rule's go to the trash can, in a local repository
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P1).
+
+Context: R-STOR-022 named "user deletes, overwrites of user-deployed files, retention policies unless they bypass it"; no cleanup rule has
+such a switch (R-STOR-037). The item store removes for many callers [V]: a person's delete through `/files/` and the items API
+([files/delete.go](../../internal/files/delete.go)); a format's protocol delete (`PackageWriter.DeleteItems`: npm, NuGet, OCI, Debian,
+Helm); a cleanup rule ([cleanup/run.go](../../internal/cleanup/run.go)); the remote cache's cleanup; the system repositories' updates; a
+format's own retention (OCI's sweeps, Maven's superseded builds, Debian's housekeeping); attestations; the deletion of a repository.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A person's removal and a cleanup rule's, in a local repository of a format that is not system-only, while the trash can is enabled (chosen) | The two accidents it is for: a wrong delete and a rule wider than meant (H-2579) | A rule's removal frees physical storage only after the retention |
+| (b) Every removal in a local repository | One rule | A format's own sweep fills the trash with what it removes by design; restoring it restores garbage |
+| (c) A person's removal only | A rule frees storage at once | A rule's mistake is the one that removes many versions at once |
+
+**Choice:** (a). Not to the trash: a remote's cache (the upstream holds the file), generated items, the system repositories (ClamAV's, the
+vulnerability and malware databases), a format's own retention, attestations the platform replaces, and a repository's deletion. The item
+store's `DeleteSpec` and `RemoveSpec` carry the decision, which the caller states. A trashed file counts toward no quota (R-STOR-029),
+so a rule frees quota at once. **Rationale:** the trash is for what a person or a person's rule did; what the system removes by its own
+rule it would only bring back to remove again. **Applied in the spec:** R-STOR-018, R-STOR-022, H-2579.
+
+### Q-STOR-746 · An overwrite sends the replaced content to the trash as an entry of its own
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P1).
+
+Context: Q-STOR-5 sends the previous content of an overwrite to the trash. The overwrite is built in place: `ReplaceFileContent` changes the
+blob of the live row [V, [items/commit.go](../../internal/items/commit.go)], and a file link follows its item through an overwrite in place
+(Q-STOR-536). The overwrites that happen [V, `MayOverwrite`]: a person's deploy with `overwrite` through `/files/` (generic, and a raw
+deploy whose format accepts the replace; Maven refuses it, Q-MVN-6), an OCI or Ollama tag moved by a push, a remote's fill, the system
+databases.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replaced content becomes a new trashed row (its blob, its properties copied); the live row keeps its id (chosen) | Links, statistics and properties stay with the file the person sees; the old bytes are restorable | One row more per overwrite |
+| (b) The live row goes to the trash and a new row takes the path | The entry is the old item | A file link and the download statistics follow the old content into the trash (Q-STOR-536 breaks) |
+
+**Choice:** (a), for a person's deploy with `overwrite` in a local repository only. A tag moved by a push is not an entry (the manifest is
+an item of its own and R-OCI-058's history records the move), nor is a fill or a system database's update. Restoring such an entry onto
+its path, which the file holds, is skipped unless `overwrite`, and then is an overwrite itself: the content there goes to the trash.
+**Rationale:** what stays at the path is the file the person knows; the trash holds what was there before. **Applied in the spec:**
+R-STOR-022, Q-STOR-5.
+
+### Q-STOR-747 · A restore brings an entry back where it was
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P2).
+
+Context: R-STOR-023's restore took an optional `target` repository and path, with its own permissions, the target format's refusals and a
+shadowing check of its own; R-STOR-019's move does the same with the same checks.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Back where it was; elsewhere is a restore and then a move (chosen) | One engine places content in another repository; the restore stays the inverse of the delete | Two acts for a rare case |
+| (b) `target` as specified | One call | A second copy engine inside the restore; the source's tombstone stays and the target's refusals repeat |
+
+**Choice:** (a). `target` is dropped from `POST /api/v1/trash-can/restorations`. A restore into the original repository still runs the
+shadowing check where the version would be the repository's first of its name outside its claims. **Applied in the spec:** R-STOR-023;
+[api-and-ui.md](api-and-ui.md) R-API-027, R-UI-014.
+
+### Q-STOR-748 · A deletion is one trash operation, listed, restored and removed as one
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (packages M8-P1 and M8-P2).
+
+Context: R-STOR-023 lists the trash per item with an `operationId`. `items.trash_operation` is a uuid with no row of its own [V,
+[00002_storage_core.sql](../../internal/meta/postgres/migrations/00002_storage_core.sql)]. A person deletes a version or a folder, not the
+fourteen items of an image; and a hash is a detail ([api-and-ui.md](api-and-ui.md) R-UI-283).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A row per deletion in `trash_operations` (repository, the path the person named, package and version where the items are one version's, time, actor, count, bytes), listed by `GET /api/v1/trash-can/operations`, restored and removed by its id (chosen) | The list shows what the person did; a restore is whole | A table |
+| (b) Items only, grouped by `operationId` in each query | No table | Every page groups over items; what was deleted is guessed from paths |
+
+**Choice:** (a).
+
+- `GET /api/v1/trash-can/items?operationId=` lists an operation's items: its details.
+- A restore re-links each version: the version row's `trashed_at` is cleared where no live row of the version exists, and the format's
+  `OnItemsRestored` runs ([formats/pypi.md](formats/pypi.md) H-3260). A unit whose version was published again meanwhile, or whose format's
+  restore hook refuses with a code, is skipped with that code.
+- Audit: `artifact.deleted` with `trashed: true` and the operation's id; `artifact.restored` per file; `artifact.purged` per file for a
+  person's permanent removal; the expiry's purge is counted by the collection run (`trashPurged`, R-STOR-025).
+- A file link ends when its item goes to the trash and does not come back with the restore (Q-STOR-536).
+
+**Applied in the spec:** R-STOR-022, R-STOR-023; [api-and-ui.md](api-and-ui.md) R-API-027, Q-UI-2076;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-037.
+
+### Q-STOR-749 · The trash's settings are a member of the storage settings, with the retention in days
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P1).
+
+Context: R-STOR-022 wrote `{"trash": {"enabled": true, "retention": "336h"}}` into the storage settings, one document with a revision and
+`If-Match` (R-API-012). The built document holds only `capacity`; its `PUT` requires that member and carries no revision [V,
+[storage_settings_api.go](../../internal/api/v1/storage_settings_api.go)], against R-API-012. The API's durations are integers named by
+their unit (`untaggedManifestRetentionDays`, `unusedRetentionHours`, `linkLifeSeconds`) [V, `api/openapi.yaml`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `trash: {enabled: true, retentionDays: 14}` in the document, which gains its revision and `If-Match` as R-API-012 requires (chosen) | The API's convention; R-API-012 without exception | The built capacity's `PUT` changes too |
+| (b) `retention: "336h"` as written | — | The one duration string of the API |
+| (c) A document of its own, `/api/v1/settings/trash` | A revision of its own | Two documents for one settings page |
+
+**Choice:** (a). `retentionDays` is 0 to 365; 0 purges at the next collection run. **Applied in the spec:** R-STOR-022.
+
+### Q-STOR-750 · Every statement over items says whether it reads the trash
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P1).
+
+Context: R-STOR-022 makes a trashed item invisible to every protocol, listing and document. Of the 222 statements of
+`internal/meta/postgres/queries/` that name the table `items`, 48 do not name `trashed_at` [V, a scan on 2026-12-13; SQL in Go strings not
+scanned]: most look an item up by its id (a link, a scan's subject, a property write). With no trashed row in the table none is wrong yet.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A rule of [sqlrules.go](../../internal/archtest/sqlrules.go): a statement over `items` names `trashed_at`, or a comment says it reads trashed rows on purpose (chosen) | The 48 are found once and no new one slips in; milliseconds | 48 statements to change or mark |
+| (b) A view `live_items` for every reader | One place | 222 statements change; the trash's own statements read the table |
+| (c) A review by hand when the trash lands | Nothing to build | The next statement added misses it |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-022.
 
 ## What this does not cover
 
@@ -13338,7 +13631,8 @@ Stage: R-STOR-038, R-STOR-041. Subject: every version a rule with `action: delet
 (R-STOR-022) is not built: a removal is undone only by a point-in-time restore before `gc` collected the content
 (`storage.gc.grace_period`, 24h). Live from the first rule that deletes; what makes it real is a pattern or a condition wider than meant.
 What bounds it: the plain path marks and waits for the button (Q-STOR-546), the preview's numbers, `cleanup.max_versions_per_run`, the
-re-check at every execution, and the deletion pause, which stops every run before its next batch.
+re-check at every execution, and the deletion pause, which stops every run before its next batch. What ends it: a rule's removal goes to
+the trash can ([Q-STOR-745](#q-stor-745--a-persons-removal-and-a-cleanup-rules-go-to-the-trash-can-in-a-local-repository), package M8-P1).
 
 ### H-2580 · A version's read shows the mark of one of its rows
 

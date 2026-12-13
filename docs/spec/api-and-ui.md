@@ -1619,11 +1619,13 @@ Owned by [storage.md](storage.md):
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| POST | `/api/v1/content/copy` | Copy a file or folder to another path or repository; dry run | `read` on the source, `deploy` on the target (`overwrite` when replacing) |
+| POST | `/api/v1/content/copy` | Copy a file or folder to another path or repository, whole versions in a format with package names; dry run | `read` on the source, `deploy` on the target (`overwrite` when replacing) |
 | POST | `/api/v1/content/move` | Move a file or folder; dry run | as copy, plus `delete` on the source |
-| GET | `/api/v1/trash-can/items` | Trash entries the caller may see | visibility rule of [storage.md](storage.md) |
-| POST | `/api/v1/trash-can/restorations` | Restore by IDs, by deletion job or by source path, optionally to another target | as [storage.md](storage.md) |
-| DELETE | `/api/v1/trash-can/items` | Purge entries | `delete` or `manage` on the original path |
+| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{name}/versions/{version}/copy` | Copy a version with its closure (promotion, R-STOR-119); dry run | as copy |
+| GET | `/api/v1/trash-can/operations` | Deletions the caller may see, one row each | visibility rule of [storage.md](storage.md) |
+| GET | `/api/v1/trash-can/items` | Trash entries the caller may see, or one deletion's | visibility rule of [storage.md](storage.md) |
+| POST | `/api/v1/trash-can/restorations` | Restore a deletion, entries or a source path, where they were | as [storage.md](storage.md) |
+| DELETE | `/api/v1/trash-can/items` | Purge a deletion or entries | `delete` or `manage` on the original path |
 | POST | `/api/v1/trash-can/purge` | Empty the trash can; 202 | `admin` |
 
 Acceptance criteria:
@@ -5235,8 +5237,10 @@ Acceptance criteria:
 ### R-UI-013 · Copy and move dialog
 Priority: **P1** · Covers: UI-014
 
-Not built: the operations of R-API-027 and R-STOR-019 do not exist yet, so the pages offer no **Copy** and no **Move**. When they are
-built, the dialog is this ([Q-UI-515](#q-ui-515--a-copy-or-a-move-chooses-its-target-repository-from-a-list-and-its-folder-by-browsing-it)):
+Not built (package M8-P4 of [m8-plan.md](../projektplan/plans/m8-plan.md)): the operations of R-API-027 and R-STOR-019 do not exist yet,
+so the pages offer no **Copy** and no **Move**. When they are built, the dialog is this
+([Q-UI-515](#q-ui-515--a-copy-or-a-move-chooses-its-target-repository-from-a-list-and-its-folder-by-browsing-it),
+[Q-UI-2077](#q-ui-2077--a-copy-in-a-format-with-package-names-asks-only-for-the-target-repository)):
 
 - Opened by **Copy** or **Move** of a file's page or of a folder's toolbar, for a holder of `read` (copy) or `delete` (move) on the
   source.
@@ -5245,6 +5249,8 @@ built, the dialog is this ([Q-UI-515](#q-ui-515--a-copy-or-a-move-chooses-its-ta
 - Target folder: the folders of the chosen repository, browsed in the dialog one level at a time from its root (the children of
   R-API-025, folders only), and a path field that takes a typed path too; default: the source's folder. A live preview names the
   resulting full path (`<project>/<repo>/<path>`).
+- In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3 to…"): the
+  target path is the source's, so no folder is chosen; a version's page offers **Copy to…** (R-STOR-119) and no move.
 - Conflict handling (overwrite, with `overwrite`), **Dry run** showing the report of `/api/v1/content/copy` or `/move`, then **Copy**
   or **Move**. Large operations show job progress (R-UI-042).
 
@@ -5255,15 +5261,20 @@ Acceptance criteria:
 ### R-UI-014 · Trash can
 Priority: **P1** · Covers: UI-018
 
-Not built: the trash can of R-STOR-022 and R-STOR-023 does not exist yet; a delete is final, and the delete dialog says so. When it
-is built, it lives here ([Q-UI-516](#q-ui-516--the-trash-can-of-a-repository-is-a-page-of-the-repository-the-installations-is-the-administrators)):
+Not built (package M8-P5 of [m8-plan.md](../projektplan/plans/m8-plan.md)): the trash can of R-STOR-022 and R-STOR-023 does not exist yet; a
+delete is final, and the delete dialog says so. When it is built, it lives here
+([Q-UI-516](#q-ui-516--the-trash-can-of-a-repository-is-a-page-of-the-repository-the-installations-is-the-administrators),
+[Q-UI-2076](#q-ui-2076--the-trash-can-lists-one-row-per-deletion-named-by-what-was-deleted)):
 
 - Each repository has its trash can as a page of the repository, `/projects/{project}/repositories/{key}/trash`, reached from **Trash
   can** in the header's menu, which is shown only to a caller who sees entries there (the visibility rule of R-STOR-022: `deploy` or
   `manage` on the original path). A plain reader never sees it.
-- Table: path, deletion time and actor, time until purge; a filter by path. Restore dialog: the original location by default, or
-  another repository and folder chosen as in R-UI-013, conflict handling (`/api/v1/trash-can/restorations`). Purge of selected
-  entries with confirmation.
+- Table: one row per deletion, named by what was deleted (a version, "lib 4.3", or the path the person named), deletion time and
+  actor, size, time until purge; a filter by path; the files, with their hashes, in the row's details. **Restore** brings the deletion
+  back where it was ([storage.md](storage.md) Q-STOR-747) and offers **Restore and replace** for a path another file holds
+  (`/api/v1/trash-can/restorations`); **Delete permanently** with confirmation.
+- The delete dialog says "goes to the trash can, restorable for N days" where the trash applies, and "is deleted for good" where it
+  does not.
 - The installation's trash can across every repository is a page of the admin area, `/admin/trash`, for administrators, with
   **Empty trash can**, which requires typing `empty`.
 
@@ -39151,6 +39162,45 @@ version's (TF-5, 2026-12-11). Each zip needs them: the stored `terraform.h1` is 
 **Choice:** (a). **Rationale:** what a key describes is the format's to say, as its namespace is; the screen needs no list of its own, and
 a format whose files differ by more than their platform declares its keys the same way. **Applied in the spec:**
 [storage.md](storage.md) R-STOR-020, Q-UI-1840.
+
+### Q-UI-2076 · The trash can lists one row per deletion, named by what was deleted
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P5 of [m8-plan.md](../projektplan/plans/m8-plan.md)).
+
+Context: R-UI-014's table listed paths with the deletion's time and actor. One deletion of a version is many items (an OCI image's
+manifests and blobs are named `_blobs/sha256:<hex>`), so a table of paths names rows by hashes, against R-UI-283, and a restore of one
+row would bring back part of a version ([storage.md](storage.md) Q-STOR-742, Q-STOR-748).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One row per deletion: what was deleted (the version, "lib 4.3", or the path the person named), the repository, who and when, the size, the days until it is purged; its files, with their hashes, in the row's details; **Restore** and **Delete permanently** per row (chosen) | A row is what the person did; nothing is named by a hash; a restore is whole | A deletion of a folder of many versions is one row |
+| (b) One row per item (R-UI-014) | Fine-grained | Hashes as names; a part of a version restored |
+| (c) One row per version, a folder's deletion split | Rows name versions | A folder's deletion becomes rows the person never made |
+
+**Choice:** (a). **Restore** brings the deletion back where it was ([storage.md](storage.md) Q-STOR-747) and asks nothing more; a path
+another file holds is reported with the reason, and **Restore and replace** is offered for those. The list grows the page (R-UI-215), its
+load shows the spinner (R-UI-217), and it reads itself again while a restore or a purge runs (R-UI-213). The delete dialog says "goes to
+the trash can, restorable for N days" where the trash applies, and "is deleted for good" where it does not (a remote's cache, the trash
+disabled). **Applied in the spec:** R-UI-014.
+
+### Q-UI-2077 · A copy in a format with package names asks only for the target repository
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Not
+built (package M8-P4 of [m8-plan.md](../projektplan/plans/m8-plan.md)).
+
+Context: R-UI-013's dialog chooses the target repository, browses its folders and previews the full path (Q-UI-515). In a format with
+package names the target path is the source's ([storage.md](storage.md) Q-STOR-742), so a folder and a path field would offer what the
+server refuses (`target_path_fixed`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3 to…"); the folder browse and the preview stay for generic (chosen) | No field the server refuses | Two forms of one dialog |
+| (b) One dialog with a folder for every format | One form | A field that is always refused |
+
+**Choice:** (a). A version's page offers **Copy to…** (R-STOR-119) and no move: a promotion copies ([storage.md](storage.md) Q-STOR-740). **Copy** and **Move** on a
+file's or a folder's toolbar in such a format copy the versions under it, and the dry run's report names versions, not items. Another name
+and version stand under **Advanced** only where the format can rename (OCI). **Applied in the spec:** R-UI-013.
 
 ## What this does not cover
 
