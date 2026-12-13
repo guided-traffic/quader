@@ -11,9 +11,9 @@ record of what was built is in the git history of the former `promt.md` and in t
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |
 | [decisions-54-plus.md](decisions-54-plus.md) | The screen of positions #54 to #131: eight parked features |
 | [full-c-audit.md](full-c-audit.md) | FULL.md block C against `main` of 2026-12-06: the global features kept for later |
-| [generic-plan.md](generic-plan.md) | FULL.md F1, the generic format's remote and virtual class: specified, nine packages: GN-P2 landed, GN-P1 in work; no owner question open |
-| [pypi-plan.md](pypi-plan.md) | FULL.md F2, PyPI in the three classes: specified, twelve packages, building; PEP 740 attestations kept and verified (the owner, 2026-12-12), their packages to be specified |
-| [helm-plan.md](helm-plan.md) | FULL.md F3, Helm chart repositories in the three classes: specified, eleven packages, none in work; no owner question (the index's bound is the development agent's choice, Q-HELM-14) |
-| [oci-plan.md](oci-plan.md) | FULL.md F4's rest and F5 (build caches, WebAssembly, exposure, a tag's earlier images, promotion, Helm charts as OCI artifacts): specified, eleven packages, none in work; one owner question (when promotion is built) |
-| [go-plan.md](go-plan.md) | FULL.md F6, Go modules in the three classes: specified, ten packages, none in work; one owner question (modules that live in GitLab: a remote of the forge, or a publish from CI) |
-| [maven-plan.md](maven-plan.md) | FULL.md F7, Maven with Gradle's basics in the three classes: specified, twelve packages, none in work; one owner question (how long a snapshot's earlier builds are kept) |
+| [generic-plan.md](generic-plan.md) | FULL.md F1, the generic format's remote and virtual class: built whole on 2026-12-12; no package open |
+| [pypi-plan.md](pypi-plan.md) | FULL.md F2, PyPI in the three classes, with PEP 740 attestations: built whole on 2026-12-13; no package open |
+| [helm-plan.md](helm-plan.md) | FULL.md F3, Helm chart repositories in the three classes: built whole on 2026-12-12; no package open |
+| [oci-plan.md](oci-plan.md) | FULL.md F4's rest and F5 (build caches, WebAssembly, exposure, a tag's earlier images, Helm charts as OCI artifacts): built; promotion (OC-P2, OC-8) waits for M8's copy and move (the owner, 2026-12-12) |
+| [go-plan.md](go-plan.md) | FULL.md F6, Go modules in the three classes: built whole on 2026-12-13 (GO-1 to GO-11); the owner's question answered (a publish from CI, Q-GO-9) |
+| [maven-plan.md](maven-plan.md) | FULL.md F7, Maven with Gradle's basics in the three classes: MVN-P1 and MVN-1 to MVN-9 built, MVN-10 (the screens and the setup) and MVN-11 (the e2e set) in work; the owner's question answered (the sweep off by default, 7 days, Q-MVN-27) |
