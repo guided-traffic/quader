@@ -91,6 +91,26 @@ describe('Audit log', () => {
     expect(actor.firstElementChild).not.toBe(kind);
   });
 
+  it('R-UI-283 an Ollama key is named by its description, its fingerprint behind the resource\'s button', async () => {
+    const fp = 'SHA256:' + 'uHy3pGkqXo0nRzcH1d2u8mQe5wP9vT4sL7aB6fN0jK8';
+    const event = sampleEvent({
+      id: 'olk',
+      action: 'token.created',
+      category: 'token',
+      resource: { type: 'token', id: '0199f1c4-7e2b-7a10-9c3d-1b2e3f4a5b70', name: 'GPU server in the lab' },
+      details: { type: 'olk', description: 'GPU server in the lab', fingerprint: fp },
+    });
+    const { root, fixture } = await open({ event: event.id }, (audit) => (audit.eventList = [event]));
+    expect(subjectName(root.querySelector('tbody tr')!)).toBe('GPU server in the lab');
+    const facts = [...root.querySelectorAll('section.detail dl.facts dt')];
+    const resource = facts.find((dt) => dt.textContent?.trim() === 'Resource')!.nextElementSibling as HTMLElement;
+    const details = resource.querySelector<HTMLButtonElement>('quader-hash-details button')!;
+    expect(details.getAttribute('aria-label')).toBe('Fingerprints of GPU server in the lab');
+    details.click();
+    await settle(fixture);
+    expect(text(document.body)).toContain(fp);
+  });
+
   it('R-UI-037 a resource the event names by name is its name linking to its page in a new tab, its kind under it; one without a name is its identifier', async () => {
     const named = sampleEvent({
       id: 'named',

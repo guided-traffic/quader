@@ -48,7 +48,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | Event | Recorded | Details |
 |---|---|---|
 | `ci.token.revoked` | with the change | `cause`, `filter`, `issuer`, `mapping`, `tokenIds` |
-| `token.created` | with the change | `bastion`, `ciClaims`, `ciIssuer`, `ciMappings`, `createdVia`, `derivedFrom`, `description`, `expiresAt`, `owner`, `project`, `rotatedFrom`, `scope`, `technicalToken`, `tokenId`, `type` |
+| `token.created` | with the change | `bastion`, `ciClaims`, `ciIssuer`, `ciMappings`, `createdVia`, `derivedFrom`, `description`, `expiresAt`, `fingerprint`, `owner`, `project`, `rotatedFrom`, `scope`, `technicalToken`, `tokenId`, `type` |
 | `token.expiring` | with the change | `description`, `expiresAt`, `hint`, `owner` |
 | `token.rejected` | after the request | `hint`, `owner`, `reason`, `refusal`, `tokenType` |
 | `token.revoked` | with the change | `bastion`, `cascaded`, `owner`, `project`, `reason`, `technicalToken`, `tokenId` |

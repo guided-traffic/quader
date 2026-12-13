@@ -74,10 +74,11 @@ func init() {
 	}
 
 	token(EventTokenCreated, Transactional, NoJournal, `{"type":"object","properties":{`+
-		`"type":{"type":"string","enum":["pat","sat","cit","bst"]},"owner":{"type":"string"},"scope":`+eventSchemaScope+`,`+
+		`"type":{"type":"string","enum":["pat","sat","cit","bst","olk"]},"owner":{"type":"string"},"scope":`+eventSchemaScope+`,`+
 		`"expiresAt":{"type":["string","null"]},"createdVia":{"type":"string"},"description":{"type":"string"},"derivedFrom":{"type":"string"},`+
 		`"technicalToken":{"type":"string"},"rotatedFrom":{"type":"string"},`+
-		`"project":{"type":"string"},"bastion":{"type":"string"},"tokenId":{"type":"string"},"ciIssuer":{"type":"string"},"ciMappings":`+eventSchemaNames+`,"ciClaims":{"type":"object"}}}`)
+		`"project":{"type":"string"},"bastion":{"type":"string"},"tokenId":{"type":"string"},"ciIssuer":{"type":"string"},"ciMappings":`+eventSchemaNames+`,"ciClaims":{"type":"object"},`+
+		`"fingerprint":{"type":"string"}}}`)
 	token(EventTokenRotated, Transactional, JournalRevocation, `{"type":"object","properties":{`+
 		`"predecessor":{"type":"string"},"overlapSeconds":{"type":"integer"},"predecessorExpiresAt":{"type":["string","null"]}}}`)
 	token(EventTokenRevoked, Transactional, JournalRevocation, `{"type":"object","properties":{`+

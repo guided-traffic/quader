@@ -449,6 +449,9 @@
                   <quader-copy-button class="on-line" [value]="id" [label]="copyResource" />
                 }
               }
+              @if (fingerprint(); as f) {
+                <quader-hash-details [hashes]="[fingerprintFact(f)]" [label]="fingerprintsOf(e.resource.name || kind)" />
+              }
             </dd>
           }
           <dt i18n="@@audit.col.source">Source address</dt>

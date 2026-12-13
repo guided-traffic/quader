@@ -16668,10 +16668,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1019 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1020 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1019 questions</summary>
+<summary>Q-UI: 1020 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17692,6 +17692,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2063](spec/api-and-ui.md#q-ui-2063--a-marked-objects-notice-names-the-provisioning-pipeline-and-its-principal-is-the-notices-detail) | A marked object's notice names the provisioning pipeline, and its principal is the notice's detail | Decided by the development agent on 2026-12-13 (FU-2) | (a), in the notice and in the sentence of `managedConfirmLine` that a confirmation adds before access is taken away: "This is managed by the pipeline `platform-infrastructure`. …", the name the same button. | — |
 | [Q-UI-2064](spec/api-and-ui.md#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced) | A Debian remote's upstream keys are shown as keys, the armored block only replaced | Decided by the development agent on 2026-12-13 (FU-6) | (a) One row per key, named by its user ID and its creation date, the fingerprint behind its button with a copy action; **Replace the keys** opens an empty field for a new block; the stored value stays the block | — |
 | [Q-UI-2065](spec/api-and-ui.md#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone) | A version's properties leave out the keys that describe its lead file alone | Decided by the development agent on 2026-12-13 (FU-6) | (a) A format declares the keys of its namespace that describe one file; the read names them in `fileKeys`; a version's block leaves them out | [ADR-477](#adr-477--a-format-names-the-properties-that-describe-one-file-of-a-version) |
+| [Q-UI-2066](spec/api-and-ui.md#q-ui-2066--an-ollama-key-is-named-in-the-audit-log-by-its-description-its-fingerprint-a-detail) | An Ollama key is named in the audit log by its description, its fingerprint a detail | Decided by the development agent on 2026-12-13 (FU-7) | (a) The description its owner wrote, which the keys' page names its row by and the form fills from the key's comment; the fingerprint in the event's details, behind a button with its copy action | — |
 | [Q-UI-2076](spec/api-and-ui.md#q-ui-2076--the-trash-can-lists-one-row-per-deletion-named-by-what-was-deleted) | The trash can lists one row per deletion, named by what was deleted | Decided by the development agent on 2026-12-13 | (a) One row per deletion: what was deleted (the version, "lib 4.3", or the path the person named), the repository, who and when, the size, the days until it is purged; its files, with their hashes, in the row's details; **Restore** and **Delete permanently** per row | — |
 | [Q-UI-2077](spec/api-and-ui.md#q-ui-2077--a-copy-in-a-format-with-package-names-asks-only-for-the-target-repository) | A copy in a format with package names asks only for the target repository | Decided by the development agent on 2026-12-13 | (a) In a format with package names the dialog asks only for the target repository and names what it copies ("Copy lib 4.3 to…"); the folder browse and the preview stay for generic | — |
 

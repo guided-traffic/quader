@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/ollamakey"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -74,6 +76,8 @@ func TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt(t *testing.T) {
 	if err != nil || info.ID != id || info.Owner.ID != alice.ID {
 		t.Fatalf("the key by its hash: %+v %v", info, err)
 	}
+	// The audit log names the key by its description, never by its fingerprint, which the event's details keep (R-UI-283).
+	subjectOf(t, a.rec.named(audit.EventTokenCreated), id, "lab", key.Fingerprint())
 
 	// Another user is refused the active key, without learning whose it is; an RSA key is no Ollama key.
 	bobPAT := a.pat(bob)
@@ -97,6 +101,7 @@ func TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt(t *testing.T) {
 	if _, err := a.tokens.CheckSecretHash(ctx, key.Hash(), token.TypeOLK, token.Request{}); !errors.Is(err, token.ErrRevoked) {
 		t.Fatalf("the revoked key: %v", err)
 	}
+	subjectOf(t, a.rec.named(audit.EventTokenRejected), id, "lab", "")
 
 	// A revoked key's row gives way to a new registration of the same key.
 	rp = s.call(post, "/api/v1/ollama-keys", bobPAT.Secret, map[string]any{"publicKey": line, "description": "mine now"})
@@ -105,4 +110,24 @@ func TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt(t *testing.T) {
 		t.Fatalf("the replaced row: %v", err)
 	}
 	want(t, s.call(del, "/api/v1/ollama-keys/"+str(rp.json(t), "id"), bobPAT.Secret, nil), 204, "")
+}
+
+// subjectOf fails unless the one event of the token id among events names it name and carries the fingerprint in its details ("" for an
+// event without one).
+func subjectOf(t *testing.T, events []audit.Event, id, name, fingerprint string) {
+	t.Helper()
+	for _, ev := range events {
+		if ev.Subject.ID != id {
+			continue
+		}
+		var d struct{ Fingerprint string }
+		if err := json.Unmarshal(ev.Details, &d); err != nil {
+			t.Fatal(err)
+		}
+		if ev.Subject.Name != name || d.Fingerprint != fingerprint {
+			t.Fatalf("%s names the key %q with the fingerprint %q in its details, want %q and %q", ev.Type, ev.Subject.Name, d.Fingerprint, name, fingerprint)
+		}
+		return
+	}
+	t.Fatalf("no event of the key %s among %d", id, len(events))
 }

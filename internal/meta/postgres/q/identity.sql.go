@@ -3441,7 +3441,7 @@ SELECT t.id::text AS id, t.type, t.scope, t.principal_id::text AS owner_id,
        p.kind AS owner_kind, p.name AS owner_name, p.status AS owner_status, coalesce(u.is_break_glass, false) AS owner_break_glass,
        coalesce(u.disabled_reason, '')::text AS owner_disabled_reason,
        t.expires_at, coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired,
-       (t.revoked_at IS NOT NULL)::boolean AS revoked, t.hint, t.ci_context,
+       (t.revoked_at IS NOT NULL)::boolean AS revoked, t.hint, t.description, t.ci_context,
        coalesce(t.technical_token_id::text, '')::text AS technical_token_id,
        coalesce(t.rejection_logged_at IS NULL OR t.rejection_logged_at < now() - interval '1 hour', true)::boolean AS rejection_due,
        coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external
@@ -3463,6 +3463,7 @@ type IdentityTokenBySecretRow struct {
 	Expired             bool
 	Revoked             bool
 	Hint                string
+	Description         string
 	CiContext           json.RawMessage
 	TechnicalTokenID    string
 	RejectionDue        bool
@@ -3495,6 +3496,7 @@ func (q *Queries) IdentityTokenBySecret(ctx context.Context, secretSha256 []byte
 			&i.Expired,
 			&i.Revoked,
 			&i.Hint,
+			&i.Description,
 			&i.CiContext,
 			&i.TechnicalTokenID,
 			&i.RejectionDue,

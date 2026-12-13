@@ -43,7 +43,7 @@ import { actLabel, groupSize, groupSubject, groupTook, isFileItem } from './audi
 import { AuditSearch, SearchChoice, SearchKind, tokenStateWord } from './audit-search';
 import { AuditStrip } from './audit-strip';
 import { Target, eventTarget, groupTarget, pathWords, serviceAccountCommands } from './audit-target';
-import { HashDetails, checksumsOf, digestFact, sha256Fact } from '../../shared/ui/hash-details';
+import { HashDetails, checksumsOf, digestFact, fingerprintFact, fingerprintsOf, sha256Fact } from '../../shared/ui/hash-details';
 
 /**
  * The kinds of resource the events name most (the `resource.type` of an event), offered by the filter's field; any other kind can be
@@ -297,6 +297,11 @@ export class AuditLog {
   });
   protected readonly selectedFailure = failureOf(this.selected);
   protected readonly details = computed(() => valueOf(this.selected)?.details ?? {});
+  /** The fingerprint an event keeps in its details (an Ollama key's, R-UI-283): a detail of its resource, behind its button. */
+  protected readonly fingerprint = computed(() => {
+    const f = (this.details() as Record<string, unknown>)['fingerprint'];
+    return typeof f === 'string' && f !== '' ? f : null;
+  });
 
   constructor() {
     effect(() => {
@@ -388,6 +393,8 @@ export class AuditLog {
   protected readonly checksumsOf = checksumsOf;
   protected readonly sha256Fact = sha256Fact;
   protected readonly digestFact = digestFact;
+  protected readonly fingerprintFact = fingerprintFact;
+  protected readonly fingerprintsOf = fingerprintsOf;
   protected readonly itemsCaption = $localize`:@@audit.group.items-caption:The first items of the row, in the order they were written`;
   protected readonly itemColumns: readonly TableColumn[] = [
     { id: 'time', label: $localize`:@@audit.col.time:Time` },

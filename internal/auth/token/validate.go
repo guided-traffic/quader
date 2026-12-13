@@ -67,6 +67,7 @@ type rejection struct {
 	err   error
 	id    string
 	hint  string
+	name  string
 	owner string
 	due   bool
 }
@@ -224,9 +225,9 @@ func (s *Service) load(ctx context.Context, hash [32]byte, typ Type) (cachedToke
 		ref := Owner{ID: owner.ID, Kind: owner.Kind, Name: owner.Name}.Ref()
 		switch {
 		case r.Revoked:
-			return &rejection{err: ErrRevoked, id: r.ID, hint: r.Hint, owner: ref, due: r.RejectionDue}
+			return &rejection{err: ErrRevoked, id: r.ID, hint: r.Hint, name: SubjectName(typ, r.Hint, r.Description), owner: ref, due: r.RejectionDue}
 		case r.Expired:
-			return &rejection{err: ErrExpired, id: r.ID, hint: r.Hint, owner: ref, due: r.RejectionDue}
+			return &rejection{err: ErrExpired, id: r.ID, hint: r.Hint, name: SubjectName(typ, r.Hint, r.Description), owner: ref, due: r.RejectionDue}
 		case owner.Status != principal.StatusActive && r.OwnerDisabledReason == "dormant":
 			return ErrOwnerDormant
 		case owner.Status != principal.StatusActive:
@@ -291,7 +292,7 @@ func (s *Service) logRejection(ctx context.Context, rej *rejection, src audit.So
 	}
 	s.o.Recorder.Record(ctx, audit.Event{
 		Type: audit.EventTokenRejected, Outcome: audit.Failure, Reason: reason, Actor: audit.Actor{Kind: "anonymous"}, Source: src,
-		Subject: audit.Subject{Kind: "token", ID: rej.id, Name: rej.hint},
+		Subject: audit.Subject{Kind: "token", ID: rej.id, Name: rej.name},
 		Details: mustJSON(map[string]string{"reason": reason, "hint": rej.hint, "owner": rej.owner}),
 	})
 }

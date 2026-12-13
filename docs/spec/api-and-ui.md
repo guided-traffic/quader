@@ -39202,6 +39202,28 @@ server refuses (`target_path_fixed`).
 file's or a folder's toolbar in such a format copy the versions under it, and the dry run's report names versions, not items. Another name
 and version stand under **Advanced** only where the format can rename (OCI). **Applied in the spec:** R-UI-013.
 
+### Q-UI-2066 · An Ollama key is named in the audit log by its description, its fingerprint a detail
+
+Status: **Decided by the development agent** on 2026-12-13 (FU-7) — selected from the options below; it stands until the owner objects.
+Built: `SubjectName` of [service.go](../../internal/auth/token/service.go) for `token.created` and `token.rejected`, the detail
+`fingerprint` of `token.created`, the fingerprint's button beside the resource of an opened event
+([audit-log.html](../../web/src/app/features/audit/audit-log.html)); integration `TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt` of
+`test/integration/identity`, web unit `R-UI-283 an Ollama key is named by its description …` of `audit-log.spec.ts`; the renders
+`admin-audit*` in English and German after the walk that registers a key.
+
+Context: an audit event names a token by its hint, the start of its secret. An Ollama key has no secret, and its hint is its fingerprint
+(R-AUTH-049), so registering one wrote `token.created` named `SHA256:…`, the row's subject in the log (the lander's gates, 2026-12-13).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The description its owner wrote, which the keys' page names its row by and the form fills from the key's comment; the fingerprint in the event's details, behind a button with its copy action (chosen) | The name a person gave it and finds on the keys' page; it is never empty (the API requires it) | A description can be changed nowhere yet, so a later rename would not reach the log (nor does any other event's name) |
+| (b) The key's comment, else its type and date | The words in the key's own line | Ollama writes no comment into the keys it makes, so most keys would be "ssh-ed25519 key of 13 December 2026", which tells two keys of a day apart by nothing |
+| (c) The owner's name and "Ollama key" | Short | Two keys of one user read alike |
+
+**Choice:** (a). **Rationale:** the log names a thing as the screen that manages it does. A personal token's event keeps its hint, the
+start of a secret and no hash, although the tokens' page names it by its description too; that is a change of every token event, not of
+this one.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
