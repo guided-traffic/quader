@@ -28742,13 +28742,13 @@ type VulnerabilityResolvedReason string
 
 // VulnerabilityRuntime A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340).
 type VulnerabilityRuntime struct {
-	// Declared The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`) or a target framework (`net6.0`, `net462`); for a suite its name (`bookworm-security`).
+	// Declared The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`).
 	Declared string `json:"declared"`
 
-	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes; for a suite the release it names (Debian 12, Ubuntu 22.04).
+	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java; for a suite the release it names (Debian 12, Ubuntu 22.04).
 	Name string `json:"name"`
 
-	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes; debian or ubuntu for a suite.
+	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin; debian or ubuntu for a suite.
 	Product string `json:"product"`
 
 	// Since `end_of_life`: the day the last line that runs the version ended; null otherwise.
@@ -28757,7 +28757,7 @@ type VulnerabilityRuntime struct {
 	// State `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended; `unknown`: no line of the data runs it (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
 	State VulnerabilityRuntimeState `json:"state"`
 
-	// TargetEndOfLife A target framework that names one release line (NuGet's `net6.0`): the day that line ended, also when a newer supported release runs the version (state `supported`). Absent for a range and for a line that has not ended.
+	// TargetEndOfLife A declaration that names one release line (NuGet's `net6.0`, a Java line): the day that line ended, also when a newer supported release runs the version (state `supported`). Absent for a range and for a line that has not ended.
 	TargetEndOfLife *openapi_types.Date `json:"targetEndOfLife,omitempty"`
 }
 

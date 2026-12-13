@@ -47413,11 +47413,11 @@ components:
       properties:
         product:
           type: string
-          description: "The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes; debian or ubuntu for a suite."
-        name: {type: string, description: "The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes; for a suite the release it names (Debian 12, Ubuntu 22.04)."}
+          description: "The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes, python, eclipse-temurin; debian or ubuntu for a suite."
+        name: {type: string, description: "The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes, Python, Java; for a suite the release it names (Debian 12, Ubuntu 22.04)."}
         declared:
           type: string
-          description: "The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`) or a target framework (`net6.0`, `net462`); for a suite its name (`bookworm-security`)."
+          description: "The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`), a target framework (`net6.0`, `net462`) or a Java line (`21`); for a suite its name (`bookworm-security`)."
         state:
           type: string
           enum: [supported, end_of_life, unknown]
@@ -47429,7 +47429,7 @@ components:
         targetEndOfLife:
           type: string
           format: date
-          description: "A target framework that names one release line (NuGet's `net6.0`): the day that line ended, also when a newer supported release runs the version (state `supported`). Absent for a range and for a line that has not ended."
+          description: "A declaration that names one release line (NuGet's `net6.0`, a Java line): the day that line ended, also when a newer supported release runs the version (state `supported`). Absent for a range and for a line that has not ended."
     VulnerabilityDatabase:
       type: object
       additionalProperties: false

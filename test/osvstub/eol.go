@@ -14,8 +14,8 @@ type EOLRelease struct {
 }
 
 // DefaultEOL is the stub's end-of-life data: the products the formats and Debian's suites name with a few lines each, dated as
-// endoflife.date dated them on 2026-12-06, and one product nobody keeps. Node.js 14, ansible-core 2.9 and 2.10, Kubernetes 1.19 and Debian
-// 10 have ended long ago, so a version or a suite that names only them is at its end of life whatever the day of the run. About 2.5 KB.
+// endoflife.date dated them on 2026-12-06 (eclipse-temurin on 2026-12-13), and one product nobody keeps. Node.js 14, ansible-core 2.9 and 2.10, Kubernetes 1.19 and Debian
+// 10 have ended long ago, so a version or a suite that names only them is at its end of life whatever the day of the run. About 3 KB.
 func DefaultEOL() map[string][]EOLRelease {
 	return map[string][]EOLRelease{
 		"nodejs": {
@@ -33,7 +33,10 @@ func DefaultEOL() map[string][]EOLRelease {
 		"debian":     {{"12", "2023-06-10", "2028-06-30", "12.15", "Bookworm"}, {"10", "2019-07-06", "2024-06-30", "10.13", "Buster"}},
 		"ubuntu":     {{"24.04", "2024-04-25", "2029-05-31", "24.04.5", "Noble Numbat"}, {"20.04", "2020-04-23", "2025-05-31", "20.04.6", "Focal Fossa"}},
 		"python":     {{"3.14", "2025-10-07", "2030-10-31", "3.14.2", ""}},
-		"go":         {{"1.25", "2025-08-12", "", "1.25.5", ""}},
+		"eclipse-temurin": {
+			{"25", "2025-09-22", "2033-09-30", "25.0.5.1+2", ""}, {"22", "2024-03-20", "2024-09-17", "22.0.2+9", ""},
+		},
+		"go": {{"1.25", "2025-08-12", "", "1.25.5", ""}},
 	}
 }
 
@@ -55,7 +58,7 @@ func eolBody(products map[string][]EOLRelease, at time.Time) []byte {
 		Releases []release `json:"releases"`
 	}
 	var result []product
-	for _, name := range []string{"ansible-core", "debian", "dotnet", "dotnetfx", "go", "kubernetes", "nodejs", "python", "ubuntu"} {
+	for _, name := range []string{"ansible-core", "debian", "dotnet", "dotnetfx", "eclipse-temurin", "go", "kubernetes", "nodejs", "python", "ubuntu"} {
 		rs, ok := products[name]
 		if !ok {
 			continue

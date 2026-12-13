@@ -3326,7 +3326,7 @@ the same code; it reaches no network, and `Stub.Start` and the container answer 
 | File | Responsibility |
 |---|---|
 | [stub.go](../../test/osvstub/stub.go) | `Config`, `Stub`: the dataset under one mutex (records per ecosystem, the catalog, toggles, faults), `Upsert`, `UpsertAt`, `UpsertAdvisory`, `Withdraw`, `Remove`, `Toggle`, `SetFiller`, `AddKEV`, `RemoveKEV`, `SetFault`, `ResetAll`, `Archive`, `ChangeFile`, `IDs`, `Record`, `Info`; the archive and the change file are rebuilt when records changed |
-| [eol.go](../../test/osvstub/eol.go) | The runtimes' end-of-life data at `EOLPath` (`/api/v1/products/full`, R-VULN-056): `DefaultEOL` (four products, a few lines each, Node.js 14 and ansible-core 2.9 and 2.10 long ended, and `python`, which nobody keeps; 1.5 KB), `SetEOL`, `EOLBody` for a mirror test |
+| [eol.go](../../test/osvstub/eol.go) | The runtimes' end-of-life data at `EOLPath` (`/api/v1/products/full`, R-VULN-056): `DefaultEOL` (the kept products, a few lines each, Node.js 14 and ansible-core 2.9 and 2.10 long ended, and `go`, which nobody keeps; 3 KB), `SetEOL`, `EOLBody` for a mirror test |
 | [fixture.go](../../test/osvstub/fixture.go) | `DefaultFixture`: the synthetic records, the toggle groups, the catalog; the constants with the names, ids and versions the tests use |
 | [advisory.go](../../test/osvstub/advisory.go) | `Advisory`, the builder of an OSV record, and the range events |
 | [serve.go](../../test/osvstub/serve.go) | the request path: resolve the object, apply the faults, headers (`ETag`, `x-goog-hash`, `Cache-Control`), then `http.ServeContent` for `304`, `206`, `416` and `HEAD` |

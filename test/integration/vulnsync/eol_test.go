@@ -10,13 +10,13 @@ import (
 )
 
 // eolLines is the number of release lines of the products the source keeps in the stub's data (osvstub.DefaultEOL without go).
-const eolLines = 20
+const eolLines = 22
 
 // TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses: vuln-sync-eol imports the lines of the products the source keeps and
 // leaves the others; the next run asks with If-None-Match and changes nothing; a line whose day has come (the stored date moved to today,
 // as the clock would move past it) makes the graded formats' packages due on the next run, a 304 included; a document that lacks a product
 // is refused and the stored lines stay; a stored set that lacks a kept product is read again whole (Q-VULN-340). The stub's data of
-// 2.5 KB, about 4 s with the stack.
+// 3 KB, about 4 s with the stack.
 func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 	e := newEnv(t, options{})
 	e.st.Repository("npm-local", "local", "npm", "{}")
@@ -85,7 +85,7 @@ func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 }
 
 // TestR_VULN_056_TheEndOfLifeDataIsReadFromTheMirrorRepository: in mode repository the run reads eol/products-full.json of the mirror
-// repository, makes no request, records the import, and reads the same bytes once (R-VULN-005). About 3 s with the stack, 2.5 KB.
+// repository, makes no request, records the import, and reads the same bytes once (R-VULN-005). About 3 s with the stack, 3 KB.
 func TestR_VULN_056_TheEndOfLifeDataIsReadFromTheMirrorRepository(t *testing.T) {
 	e := newEnv(t, options{Env: []string{
 		"QUADER_VULNERABILITIES_SOURCES_EOL_MODE=repository", "QUADER_VULNERABILITIES_SOURCES_EOL_REPOSITORY=" + mirrorName,

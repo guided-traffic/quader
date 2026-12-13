@@ -1,8 +1,8 @@
 # Maven repositories
 
-Status: specified on 2026-12-13 for block B's F7; nothing is built. Every requirement names the package of
-[maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked
-[V] were read in the code at `7a79b4191` (2026-12-13).
+Status: specified on 2026-12-13 for block B's F7; built is only the product Java of the end-of-life data (MVN-P1). Every
+requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it (`MVN-<n>` the format's, `MVN-P<n>`
+the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
 Maven 2 layout that Maven, the Maven Wrapper and Gradle read and deploy to with plain `GET` and `PUT`; releases and timestamped snapshot
@@ -462,7 +462,9 @@ Status: **Not built** (MVN-3).
 ### R-MVN-023 · Vulnerabilities, the runtime and malware
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Not built** (MVN-7 the adapter and the extractors, MVN-P1 the runtime's product; MVN-3 the gate's answer).
+Status: **Partly built**: the runtime's product is built (MVN-P1): `runtimeeol.ProductJava`, shown as "Java", judged by `targetRule` in
+[runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_VULN_038_TheVerdictOnARuntime`. The adapter, the extractor
+and the dependencies are not (MVN-7), nor the gate's answer (MVN-3).
 
 - **Vulnerabilities** (`VulnerabilityAdapter`): the OSV ecosystem `Maven`; an advisory's name `groupId:artifactId` as stored, its versions
   in R-MVN-004's order. A snapshot version is matched by its place in that order (`4.3-SNAPSHOT` below `4.3`).

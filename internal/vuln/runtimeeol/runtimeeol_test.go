@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06 (3 KB), with go as a product nobody keeps.
+// fixture reads testdata/products-full.json: a cut of endoflife.date's document of 2026-12-06 and of eclipse-temurin's of 2026-12-13 (5 KB), with go as a product nobody keeps.
 func fixture(t *testing.T) map[string][]Line {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/products-full.json")
@@ -33,7 +33,7 @@ func on(s string) time.Time {
 
 // TestR_VULN_038_TheVerdictOnARuntime: the rule of Q-VULN-304, option (a): a need is at its end of life when lines of its product run the
 // version and none of them is supported today; a declaration no line runs has no verdict. A new format whose runtime is a new product
-// adds its row here. Literals and the 3 KB fixture, microseconds.
+// adds its row here. Literals and the 5 KB fixture, microseconds.
 func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 	lines := fixture(t)
 	for _, tc := range []struct {
@@ -58,6 +58,11 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductDotNetFx, "net45"}, StateSupported, "", "2016-01-12"},
 		{Need{ProductDotNetFx, "net35"}, StateSupported, "", ""},
 		{Need{ProductDotNetFx, "net481"}, StateSupported, "", ""},
+		// A Java line, judged as a target (R-MVN-023): 22 ended, 25 runs it; the cut's lines are 25, 22 and 8.
+		{Need{ProductJava, "8"}, StateSupported, "", ""},
+		{Need{ProductJava, "22"}, StateSupported, "", "2024-09-17"},
+		{Need{ProductJava, "26"}, StateUnknown, "", ""},
+		{Need{ProductJava, "1.8"}, StateUnknown, "", ""},
 		// Ansible requires_ansible (PEP 440).
 		{Need{ProductAnsibleCore, ">=2.9,<2.11"}, StateEndOfLife, "2022-05-23", ""},
 		{Need{ProductAnsibleCore, ">=2.15.0"}, StateSupported, "", ""},
@@ -81,6 +86,9 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		if v.State != tc.state || fmtDay(v.Since) != tc.since || fmtDay(v.TargetEndOfLife) != tc.target {
 			t.Errorf("%+v: %s since %q target %q, want %s since %q target %q", tc.need, v.State, fmtDay(v.Since), fmtDay(v.TargetEndOfLife), tc.state, tc.since, tc.target)
 		}
+	}
+	if l := Label(ProductJava); l != "Java" {
+		t.Errorf("eclipse-temurin is shown as %q", l)
 	}
 }
 
@@ -147,7 +155,7 @@ func TestR_VULN_038_TheTargetFrameworksOfNuGet(t *testing.T) {
 // refuse the document as a whole; a product nobody keeps is not read. The fixture and a few hundred bytes, milliseconds.
 func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 	lines := fixture(t)
-	if len(lines) != 8 || len(lines[ProductNodeJS]) != 9 || len(lines[ProductPython]) != 3 || lines["go"] != nil {
+	if len(lines) != 9 || len(lines[ProductNodeJS]) != 9 || len(lines[ProductPython]) != 3 || len(lines[ProductJava]) != 3 || lines["go"] != nil {
 		t.Fatalf("the products: %d, nodejs %d", len(lines), len(lines[ProductNodeJS]))
 	}
 	if u := lines[ProductUbuntu][2]; u.Line != "22.04" || u.Codename != "Jammy Jellyfish" || lines[ProductKubernetes][0].Codename != "" {

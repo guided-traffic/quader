@@ -34,6 +34,7 @@ const (
 	ProductDebian        = "debian"
 	ProductUbuntu        = "ubuntu"
 	ProductPython        = "python"
+	ProductJava          = "eclipse-temurin"
 	maxCodename          = 32
 	maxDeclared          = 256
 	maxNeedsPerVersion   = 20
@@ -77,7 +78,7 @@ type Verdict struct {
 	State                    State
 	// Since is, for StateEndOfLife, the day the last line that runs the version ended; zero otherwise.
 	Since time.Time
-	// TargetEndOfLife is, for a declaration that names one release line (a NuGet target framework), the day that line ended, also when
+	// TargetEndOfLife is, for a declaration that names one release line (a NuGet target framework, a Java line), the day that line ended, also when
 	// a newer supported line runs the version; zero for a range and for a line that has not ended.
 	TargetEndOfLife time.Time
 	// Release is, for a suite ([SuiteVerdict]), the release line its codename names ("12", "22.04"); "" otherwise.
@@ -155,6 +156,9 @@ func products() []product {
 				return err == nil && set.Match(pv)
 			}, true
 		})},
+		// A Java line, the number a Maven version's class files name (major_version − 44: 52 is 8, 65 is 21): every line from it on
+		// runs it, as a newer .NET runs an older target. endoflife.date's eclipse-temurin names its lines by that number.
+		{ProductJava, "Java", targetRule(javaMinimum)},
 		// A Debian or an Ubuntu suite ("bookworm", "jammy-security"): the one line whose codename's first word is the suite's codename.
 		{ProductDebian, "Debian", suiteRule},
 		{ProductUbuntu, "Ubuntu", suiteRule},
@@ -256,7 +260,7 @@ func rangeRule(parse func(string) (func(string) bool, bool)) func(string) (rule,
 	}
 }
 
-// targetRule is the rule of a target framework: the lines from its minimum on run it, and the line equal to its minimum is the one it
+// targetRule is the rule of a target framework or a Java line: the lines from its minimum on run it, and the line equal to its minimum is the one it
 // names.
 func targetRule(minimum func(string) ([]int, bool)) func(string) (rule, bool) {
 	return func(declared string) (rule, bool) {
@@ -334,6 +338,18 @@ func dotNetFxMinimum(t string) ([]int, bool) {
 		return nil, false
 	}
 	return v, true
+}
+
+// javaMinimum reads a Java line's number, digits only: "8", "21"; "0", "1.8" and "17-ea" name no line.
+func javaMinimum(declared string) ([]int, bool) {
+	if declared == "" || strings.TrimLeft(declared, "0123456789") != "" {
+		return nil, false
+	}
+	n, err := strconv.Atoi(declared)
+	if err != nil || n < 1 {
+		return nil, false
+	}
+	return []int{n}, true
 }
 
 // lineVersion reads the leading numeric segments of a line's name: "24" is [24], "3.1" [3 1], "3.5-sp1" [3 5].
