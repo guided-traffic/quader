@@ -220,6 +220,9 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'upstream-registries', screen: 'admin-upstream', kind: 'admin', state: '', region: 'main quader-upstream-registries' },
   { id: 'download-limits-rules', screen: 'admin-limits', kind: 'admin', state: '', region: 'main quader-limits-frame' },
   { id: 'download-links', screen: 'admin-settings-storage-links', kind: 'admin', state: '', region: 'main quader-storage-download-links' },
+  // Outbound proxies (docs/manual/administer/outbound-proxies.md): the list with both defaults set, and the editor of a proxy with its details open.
+  { id: 'outbound-proxies', screen: 'admin-outbound-proxies', kind: 'admin', state: 'defaults', region: 'main quader-outbound-proxies-page' },
+  { id: 'outbound-proxy-editor', screen: 'admin-outbound-proxy-editor', kind: 'admin', state: '', region: 'main form.proxy-editor' },
   // Cleanup rules (docs/manual/administer/cleanup-rules.md): a repository's tab Cleanup with its rules, scheduled versions and runs, and the
   // editor of a new rule.
   { id: 'cleanup-tab', screen: 'cleanup-tab-npm', kind: 'power', state: '', region: 'main quader-repository-cleanup' },

@@ -1,0 +1,33 @@
+- group:
+  - text: Address
+  - textbox "Address": https://gateway.partner.example:8443
+  - paragraph: The proxy's scheme, host and port, such as http://egress.example.com:3128.
+  - text: Username
+  - button "About Username"
+  - textbox "Username": artifacts
+  - text: Password
+  - textbox "Password"
+  - paragraph: A password is stored. Type a new one to replace it.
+  - checkbox "Remove the stored password"
+  - text: Remove the stored password
+  - group "Default for About Default for":
+    - text: Default for
+    - button "About Default for"
+    - checkbox "Remote repositories"
+    - text: Remote repositories
+    - paragraph: Remote repositories whose outbound proxy is the installation default.
+    - checkbox "Everything else"
+    - text: Everything else
+    - paragraph: "What else Quader fetches from the internet: vulnerability data, sign-in keys of identity providers and CI systems."
+  - heading "Details" [level=2]:
+    - button "Details" [expanded]
+  - text: Hosts reached without the proxy
+  - button "About Hosts reached without the proxy"
+  - textbox "Hosts reached without the proxy": "*.internal.example registry.partner.example"
+  - paragraph: One host or pattern per line, such as *.internal.example.com.
+- region "Used by":
+  - heading "Used by" [level=2]
+  - paragraph: No remote repository names this proxy.
+- button "Save changes"
+- link "Cancel":
+  - /url: /ui/admin/settings/outbound-proxies

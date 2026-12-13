@@ -1,0 +1,33 @@
+- heading "Outbound proxies" [level=1]
+- paragraph: The HTTP proxies Quader reaches the internet through. Without one, Quader connects directly.
+- link "New outbound proxy":
+  - /url: /ui/admin/settings/outbound-proxies/new
+- table "Outbound proxies":
+  - caption: Outbound proxies
+  - rowgroup:
+    - row "Name Address Default for About the column Default for Repositories About the column Repositories":
+      - columnheader "Name"
+      - columnheader "Address"
+      - columnheader "Default for About the column Default for":
+        - text: Default for
+        - button "About the column Default for"
+      - columnheader "Repositories About the column Repositories":
+        - text: Repositories
+        - button "About the column Repositories"
+  - rowgroup:
+    - row "corp-egress http://egress.corp.example:3128 Remote repositories 0":
+      - rowheader "corp-egress":
+        - link "corp-egress":
+          - /url: /ui/admin/settings/outbound-proxies/corp-egress
+      - cell "http://egress.corp.example:3128":
+        - code: http://egress.corp.example:3128
+      - cell "Remote repositories"
+      - cell "0"
+    - row "partner-gateway https://gateway.partner.example:8443 Everything else 2":
+      - rowheader "partner-gateway":
+        - link "partner-gateway":
+          - /url: /ui/admin/settings/outbound-proxies/partner-gateway
+      - cell "https://gateway.partner.example:8443":
+        - code: https://gateway.partner.example:8443
+      - cell "Everything else"
+      - cell "2"

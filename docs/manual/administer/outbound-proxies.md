@@ -1,7 +1,7 @@
 # Outbound proxies
 
-Send what Quader fetches from the internet through your HTTP proxies: one default for remote repositories, one for everything else, and
-a named proxy a remote repository picks for itself.
+Send what Quader fetches from the internet through your HTTP proxies: a default for remote repositories, one for everything else, and
+named proxies per repository.
 
 ## What uses which proxy
 
@@ -21,8 +21,11 @@ Where a scope has no default, Quader connects directly, or through `HTTPS_PROXY`
 **Who:** holders of `settings:read` see the page; `settings:write` creates, changes and deletes proxies
 **Where:** **Admin area › Settings › Outbound proxies**, linked from **Settings › Storage**
 
-The list shows each proxy's name, address, what it is the default for and how many remote repositories name it. **New outbound proxy**
-opens the form:
+The list shows each proxy's name, address, what it is the default for and how many remote repositories name it.
+
+![The list of outbound proxies: corp-egress is the default for remote repositories, partner-gateway for everything else and named by two repositories](../shots/outbound-proxies.light.png)
+
+**New outbound proxy** opens the form, and a proxy's name opens the same form with its values:
 
 | Field | Value of a new proxy | What it does |
 |---|---|---|
@@ -31,6 +34,8 @@ opens the form:
 | **Username**, **Password** | empty | Sent to the proxy alone as `Proxy-Authorization: Basic`; an upstream never sees them. The password is sealed and never shown again |
 | **Default for** | neither | **Remote repositories**, **Everything else**, or both; each has at most one proxy |
 | **Details › Hosts reached without the proxy** | none | One host or pattern per line (`*.internal.example.com`), at most 256 |
+
+![The form of the proxy partner-gateway: address, username, a stored password, Default for and the details with two hosts reached without the proxy](../shots/outbound-proxy-editor.light.png)
 
 A changed address to another host asks for the password again: Quader does not send a password given for one proxy to another.
 Give a proxy that takes a password an `https://` address where it offers one: to an `http://` proxy the password travels unencrypted.
