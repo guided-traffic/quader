@@ -113,3 +113,57 @@ func relative(t *testing.T, u string) string {
 	path, _, _ = strings.Cut(path, "?")
 	return path
 }
+
+// TestR_TF_021_AVersionRestoredAfterAPromotionIsServedUnderTheNewKey: a provider version in the trash during a promotion keeps only its
+// publish's signature; its restore queues the reindex, whose run signs it with the new primary key, so its download answer names that
+// key and its signature verifies under it (R-TF-021, Q-TF-59, R-TF-011). Milliseconds; the two fixture zips and the two fixture keys.
+func TestR_TF_021_AVersionRestoredAfterAPromotionIsServedUnderTheNewKey(t *testing.T) {
+	ctx := context.Background()
+	m := newMem()
+	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: m, RepoKey: "tf-local", Resolver: noShadow{}, Grants: grantOf{}})
+	served := func() string {
+		t.Helper()
+		r, err := h.Serve(ctx, http.MethodGet, "v1/providers/acme/inventory/0.3.0/download/linux/amd64", nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var a providerDownloadJSON
+		if err := json.Unmarshal(r.Body.Bytes(), &a); err != nil || r.Code != http.StatusOK || len(a.SigningKeys.GPGPublicKeys) != 1 {
+			t.Fatalf("download: %d %s", r.Code, r.Body.String())
+		}
+		id := a.SigningKeys.GPGPublicKeys[0].KeyID
+		if !strings.Contains(a.ShasumsSignatureURL, "_SHA256SUMS.sig?") {
+			sig, err := h.Serve(ctx, http.MethodGet, relative(t, a.ShasumsSignatureURL), nil, false)
+			if err != nil || sig.Code != http.StatusOK {
+				t.Fatalf("the stored signature of %s: %v", id, err)
+			}
+		}
+		return id
+	}
+
+	if err := publishProvider("0.3.0", false)(h); err != nil {
+		t.Fatal(err)
+	}
+	zip := ProviderFilePath(providerPkg, "0.3.0", "terraform-provider-inventory_0.3.0_linux_amd64.zip")
+	rq, err := h.NewRequest(ctx, http.MethodGet, "v1/providers/acme/inventory/versions", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Remove(ctx, rq, "trash", zip); err != nil {
+		t.Fatal(err)
+	}
+	m.addNext()
+	m.promote()
+	if err := h.Restore(ctx, nil, zip); err != nil {
+		t.Fatal(err)
+	}
+	if id := served(); id != memKeyFingerprint[24:] {
+		t.Fatalf("before the reindex the restored version is served under %s, want its publish's key %s", id, memKeyFingerprint[24:])
+	}
+	if err := m.reindex(); err != nil {
+		t.Fatal(err)
+	}
+	if id := served(); id != memNextFingerprint[24:] {
+		t.Errorf("after the reindex the restored version is served under %s, want the primary key %s: the restore queued no reindex", id, memNextFingerprint[24:])
+	}
+}

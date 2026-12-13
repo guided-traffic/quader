@@ -47,6 +47,9 @@ type Store interface {
 	Keys(ctx context.Context, repoID int64) ([]rows.SigningKey, error)
 	// RecordPublished records package.published of a publish in tx (R-TF-004, R-TF-006).
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
+	// QueueReindex queues the reindex of a repository in tx (R-TF-011), whose run adds the signatures of the keys that sign now to a
+	// version that lacks them (R-TF-021): a reindex that waits takes the change with it, one that runs gets one queued behind it.
+	QueueReindex(ctx context.Context, tx formats.Tx, repoID int64) error
 
 	RemoteStore
 }

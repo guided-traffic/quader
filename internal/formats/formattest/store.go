@@ -989,6 +989,11 @@ func (h *Host) Restore(ctx context.Context, rq *formats.Request, paths ...string
 			}
 			rec.removed = false
 			tx.(*memTx).undo = append(tx.(*memTx).undo, func() { rec.removed = true })
+			// The restore re-links the version row the trash took with the item (storage.md R-STOR-023).
+			if v, ok := h.vers[rec.version]; ok && v.trashed {
+				v.trashed = false
+				tx.(*memTx).undo = append(tx.(*memTx).undo, func() { v.trashed = true })
+			}
 			ev.Items = append(ev.Items, formats.RemovedItem{Item: rec.ref, Version: rec.version, SHA256: rec.digests.SHA256})
 		}
 		h.mu.Unlock()

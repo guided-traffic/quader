@@ -569,7 +569,8 @@ provider version (TF-9).
 
 - A deleted module or provider version goes to the trash with its items; its row leaves a tombstone (R-TF-003); the version lists stop
   naming it at the commit.
-- A restore from the trash brings the version back with its stored signature.
+- A restore from the trash brings the version back with its stored signature. A restored provider version queues the reindex, which
+  adds the signature of each key that signs now (R-TF-021).
 - The reindex (R-REPO-016) rebuilds the version rows from the stored items: digests, `h1:` hashes, platforms and protocols, and a
   module's README, read from its stored archive (R-TF-022, [Q-TF-72](#q-tf-72--a-version-stored-before-gets-its-readme-from-the-reindex)). A provider
   version is rebuilt only when its files prove it: its stored `SHA256SUMS` is what the zips' digests render, and its signature verifies
@@ -1025,7 +1026,9 @@ stateDiagram-v2
 
 - The download answer names the primary key when `tf_signatures` holds its signature of the version, with `shasums_signature_url` at the
   keyed name `<SHA256SUMS name>.<KEY ID>.sig`; otherwise the key of the publish with the canonical `.sig`. During the overlap that is
-  the old primary key; after the promotion it is the new one for every version the job signed.
+  the old primary key; after the promotion it is the new one for every version the job signed. A version in the trash during the
+  promotion keeps only its publish's signature; its restore queues `terraform-reindex`, which adds the primary key's, and until that
+  job ran the answer names the publish's key (Q-TF-59).
 - **A client after the promotion.** Terraform and OpenTofu pin no key: they verify the signature with the key of the download answer, so
   the next `init` installs as before and prints the new key ID (`(self-signed, key ID …)`, `(signed, key ID …)`). A lock file pins only
   the zips' hashes, which a rotation does not change, so `init` with a lock file and `providers lock` pass. A script or a policy that
@@ -1047,7 +1050,9 @@ Acceptance criteria:
   [terraform_keys.go](../../../internal/api/v1/terraform_keys.go); the panel's section in
   [terraform-signing-keys.ts](../../../web/src/app/features/repositories/terraform-signing-keys.ts). Unit:
   `TestR_TF_021_TheStatesOfTheKeys`, `TestR_TF_021_TheResigningSignsOnlyWhatItChecked` (`internal/formatdata/terraform`),
-  `TestR_TF_021_TheDocumentsDuringARotation` (`internal/formats/terraform`), the panel's spec; integration:
+  `TestR_TF_021_TheDocumentsDuringARotation`, `TestR_TF_021_AVersionRestoredAfterAPromotionIsServedUnderTheNewKey`
+  (`internal/formats/terraform`), `TestR_TF_021_ARestoreQueuesTheReindexBehindARunningOne` (`internal/formatdata/terraform`), the
+  panel's spec; integration:
   `TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider` of `terraformlocal` (on a replica of role `api`: an imported next
   key, the job, the promotion, the answers and signatures before and after, the refusals `terraform_key_unsupported`,
   `terraform_key_state` and `terraform_key_in_use`). The publish during the overlap is shown at the unit tier
@@ -1799,8 +1804,8 @@ Status: **Decided by the development agent** (TF-9) — selected from the option
 | (a) `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (chosen) | The count is a query of the promotion's transaction; the panel shows it and offers the job | None | After the promotion every answer names the new key; the retired key's private half can be erased at once | A promotion waits for the job |
 | (b) Promote at once; versions without the new signature keep naming the old key | The old key stays `primary`-like for some versions | None | No wait | Two keys in the answers for an unbounded time; the old private key cannot be erased |
 
-**Choice:** (a). A version in the trash is not counted; restored after the promotion it is served under its publish's key until a
-reindex adds the primary key's signature (H-3045, [security page](../../security/terraform.md#what-this-does-not-cover)).
+**Choice:** (a). A version in the trash is not counted; its restore after the promotion queues the reindex, which adds the primary
+key's signature, and until that job ran it is served under its publish's key.
 **Applied in the spec:** R-TF-021.
 
 ### Q-TF-42 · A remote's documents live 600 s and a missing version 300 s

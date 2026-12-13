@@ -61,6 +61,18 @@ func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string
 	return res.Job, !res.Created, nil
 }
 
+// QueueReindex queues the reindex of a repository in tx (R-TF-011): a restore from the trash queues it for the signatures a promotion
+// took from the restored version (R-TF-021). The kind coalesces, so a reindex that waits takes it with it and one that runs gets one
+// queued behind it; unlike Reindex, a running job is no conflict.
+func (s *Store) QueueReindex(ctx context.Context, tx meta.Tx, repoID int64) error {
+	if s.o.Jobs == nil {
+		return errNotBuilt("the reindex queue")
+	}
+	id := strconv.FormatInt(repoID, 10)
+	_, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: ReindexJobKind, DedupKey: ReindexDedupKey(repoID), TargetKind: "repository", TargetKey: id})
+	return err
+}
+
 func errNotBuilt(what string) error {
 	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "terraform: "+what+" is not built yet.")
 }

@@ -304,7 +304,9 @@ func (f Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.Ite
 }
 
 // OnItemsRestored runs in the transaction that restored items from the trash (R-TF-011, storage.md R-STOR-022): the restored archive
-// brings its version back, so its tombstone goes and the version list names it again.
+// brings its version back, so its tombstone goes and the version list names it again. A restored provider version queues the
+// repository's reindex: a promotion while it lay in the trash took every signature but its publish's (Q-TF-59), and the reindex adds
+// the primary key's, so the download answer names the key that signs now again (R-TF-021).
 func (f Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local {
 		return nil
@@ -317,6 +319,7 @@ func (f Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.It
 	if err != nil {
 		return err
 	}
+	provider := false
 	for _, name := range sortedKeys(groups) {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
 		if err != nil {
@@ -326,10 +329,14 @@ func (f Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.It
 			if err := st.ClearTombstone(ctx, tx, e.Repo.ID, name, r.version); err != nil {
 				return err
 			}
+			provider = provider || r.kind == rows.KindProvider
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
 	}
-	return nil
+	if !provider {
+		return nil
+	}
+	return st.QueueReindex(ctx, tx, e.Repo.ID)
 }

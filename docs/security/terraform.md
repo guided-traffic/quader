@@ -331,12 +331,6 @@ sealed, as `primary`; a restore of that backup serves and signs with it again, a
 promotion. Real for an installation that restores an older backup after a rotation made because a key leaked: the leaked key signs again
 until the rotation is repeated. The sealing still needs the key ring (H-3014).
 
-### H-3045 · A version restored from the trash after a promotion is served under the retired key until a reindex
-
-Live with R-TF-021 (TF-9). The job and the promotion count only live versions; a version in the trash keeps the signature of its publish
-and loses every other at the promotion. Restored afterwards, its download answer names the retired key with its public half, and the
-client installs it under that key ID. A reindex adds the primary key's signature (Q-TF-57); nothing queues one at the restore.
-
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 
 Live with TF-5, for a bound host with a port only, and with TF-6 for every remote: its snippet `<client>.configure.mirror` writes the

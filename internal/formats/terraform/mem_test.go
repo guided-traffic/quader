@@ -31,6 +31,8 @@ type memStore struct {
 	signatures map[string]map[string][]byte
 	// docs are the documentation sets by version (R-TF-023).
 	docs map[string]rows.DocSet
+	// queued are the repositories whose reindex is queued.
+	queued map[int64]bool
 }
 
 var _ Store = (*memStore)(nil)
@@ -38,7 +40,7 @@ var _ Store = (*memStore)(nil)
 func newMem() *memStore {
 	return &memStore{
 		versions: map[string]rows.Version{}, tombstones: map[string]rows.Tombstone{}, primary: memKeyFingerprint,
-		signatures: map[string]map[string][]byte{}, docs: map[string]rows.DocSet{},
+		signatures: map[string]map[string][]byte{}, docs: map[string]rows.DocSet{}, queued: map[int64]bool{},
 	}
 }
 
@@ -340,6 +342,47 @@ func (m *memStore) promote() {
 }
 
 func (m *memStore) RecordPublished(context.Context, formats.Tx, rows.Published) error { return nil }
+
+func (m *memStore) QueueReindex(_ context.Context, _ formats.Tx, repoID int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.queued[repoID] = true
+	return nil
+}
+
+// reindex runs the queued reindexes as the job terraform-reindex signs: every live provider version of a queued repository gets the
+// signature of each key that signs now and has not signed it.
+func (m *memStore) reindex() error {
+	signers := m.signers()
+	m.mu.Lock()
+	var todo []rows.Version
+	for k, v := range m.versions {
+		if _, dead := m.tombstones[k]; !dead && m.queued[v.RepoID] && v.Kind == rows.KindProvider {
+			todo = append(todo, v)
+		}
+	}
+	m.queued = map[int64]bool{}
+	m.mu.Unlock()
+	for _, v := range todo {
+		zips := map[string][]byte{}
+		for _, f := range v.Files {
+			if strings.HasSuffix(f.Name, ".zip") {
+				zips[f.Name] = f.SHA256[:]
+			}
+		}
+		for _, fp := range signers {
+			if fp == v.SignedBy {
+				continue
+			}
+			sig, err := memSign(fp, rows.RenderSHA256SUMS(zips))
+			if err != nil {
+				return err
+			}
+			m.putSignature(memKey(v.RepoID, v.Name, v.Version), sig)
+		}
+	}
+	return nil
+}
 
 func (m *memStore) RecordVerified(_ context.Context, v rows.Version) error {
 	m.mu.Lock()

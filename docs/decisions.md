@@ -4413,8 +4413,8 @@ immutable, and the reindex had to rebuild a provider version's rows without sign
   the repository, and adds the signatures of the keys that sign now.
 
 **Consequences.** A client sees the new key ID at its next `init`; lock files keep working. A backup older than a promotion brings the
-retired key back as primary (H-3044); a version restored from the trash after a promotion is served under its publish's key until a
-reindex (H-3045). An imported key cannot be a repository's first key.
+retired key back as primary (H-3044); a version restored from the trash after a promotion is served under its publish's key until the
+reindex its restore queues has run. An imported key cannot be a repository's first key.
 
 **Alternatives considered.** Overwriting the canonical `.sig` at the promotion: a stored file changes and a client between answer and
 fetch gets the other key's signature. A promotion that does not wait: two keys in the answers without end, and the old private key
