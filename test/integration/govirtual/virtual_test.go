@@ -151,4 +151,19 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 			t.Errorf("the database was asked %d times for the local member's modules", n)
 		}
 	})
+
+	// The hint reaches a caller who may read the module; erin, who reads the remote member and not the local one, reads the answer of a
+	// module no member has, and the database still never sees the path (Q-GO-39).
+	t.Run("R_GO_014 a caller who may not read the local member learns nothing of its module", func(t *testing.T) {
+		want(t, e.do(http.MethodGet, all, sumdb+"lookup/"+lib+"@v1.0.0", e.carol, nil), http.StatusNotFound, lib+" is private to this repository")
+		missing := e.do(http.MethodGet, all, sumdb+"lookup/gostub.example/pub/none@v1.0.0", e.erin, nil)
+		hidden := e.do(http.MethodGet, all, sumdb+"lookup/"+lib+"@v1.0.0", e.erin, nil)
+		want(t, hidden, http.StatusNotFound, "")
+		if missing.Status != hidden.Status || string(missing.Body) != string(hidden.Body) {
+			t.Errorf("a hidden module answers %d %q, a missing one %d %q", hidden.Status, hidden.Body, missing.Status, missing.Body)
+		}
+		if n := e.requests(gostub.KindSumLookup, "/lookup/"+lib+"@v1.0.0"); n != 0 {
+			t.Errorf("the database was asked %d times for the local member's module", n)
+		}
+	})
 }

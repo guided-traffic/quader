@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/go/modpath"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
@@ -149,7 +150,8 @@ func (f *Format) handleSumDB(ctx context.Context, rq *formats.Request, w http.Re
 
 // virtualSumDB answers `sumdb/<name>/<path>` of a virtual repository (R-GO-014): through its first remote member in the resolution
 // order whose go.checksumDatabase names <name>, as that member answers it. A lookup of a module a local member holds, or one a claim or a
-// pattern keeps from a member that relays <name>, is refused without a request, whatever the caller may read in that member (Q-GO-35).
+// pattern keeps from a member that relays <name>, is refused without a request, whatever the caller may read in that member (Q-GO-35);
+// how it is refused is privateLookup's.
 func (f *Format) virtualSumDB(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, sub, _ := strings.Cut(rq.Params.Get(paramSumPath), "/")
 	target := formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
@@ -169,7 +171,7 @@ func (f *Format) virtualSumDB(ctx context.Context, rq *formats.Request, w http.R
 			return err
 		}
 		if private {
-			return errs.E(errs.NotFound, errs.CodeNotFound, target.Package+" is private to this repository: add its prefix to GONOSUMDB")
+			return privateLookup(ctx, rq, target.Package)
 		}
 	}
 	ms, _, err := f.planMembers(ctx, rq, rq.Path.Path)
@@ -265,4 +267,44 @@ func sumdbRequest(ctx context.Context, rc formats.RemoteContext, q formats.Query
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
 	return req, nil
+}
+
+// privateLookup is the 404 of a lookup virtualPrivate refused (Q-GO-39): with the hint to GONOSUMDB for a caller who may read the module
+// in a local member that holds it, or, where no local member holds it (a claim or a pattern alone), in any local member; for every other
+// caller the one answer of a missing module (errs.NotFoundBecause), so that the refusal tells nobody that a member hides a module.
+func privateLookup(ctx context.Context, rq *formats.Request, module string) error {
+	var locals []formats.RepoRef
+	for _, m := range rq.Repo.Members() {
+		if m.Disabled || string(m.Lifecycle) != "active" || m.Class != formats.Local {
+			continue
+		}
+		mrq, err := rq.Member(&m)
+		if err != nil {
+			return err
+		}
+		locals = append(locals, mrq.RepoRef())
+	}
+	keys := make([]qname.Repo, len(locals))
+	for i, l := range locals {
+		keys[i] = l.Name
+	}
+	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, keys)
+	if err != nil {
+		return err
+	}
+	var held, readable, readableHeld bool
+	for _, l := range locals {
+		vs, _, err := rq.Host.Packages().Versions(ctx, l, module)
+		if err != nil {
+			return err
+		}
+		reads := scope.MayRead(l.Name, module, "")
+		held = held || len(vs) > 0
+		readable = readable || reads
+		readableHeld = readableHeld || (reads && len(vs) > 0)
+	}
+	if readableHeld || (!held && readable) {
+		return errs.E(errs.NotFound, errs.CodeNotFound, module+" is private to this repository: add its prefix to GONOSUMDB")
+	}
+	return errs.NotFoundBecause("the virtual repository keeps " + module + " from the checksum database for a member the caller may not read")
 }

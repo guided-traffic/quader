@@ -52,7 +52,7 @@ const (
 
 // tenv is one installation with one replica, the stub with its checksum database, an administrator's token, carol's, who reads every
 // repository and may not fill the remote (its cacheFillAction is deploy), and dave's, who reads and deploys to the local member and may
-// not manage it.
+// not manage it, and erin's, who reads the virtual repository and reads and fills its remote member and may not read the local one.
 type tenv struct {
 	t     *testing.T
 	st    *testenv.Stack
@@ -61,6 +61,7 @@ type tenv struct {
 	admin string
 	carol string
 	dave  string
+	erin  string
 }
 
 // newEnv makes the installation. Its one replica starts after the members joined; the local member holds nothing yet: the test publishes
@@ -98,7 +99,7 @@ func newEnv(t *testing.T) *tenv {
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'gostub.example/acme/**', 'manual', 'members'
 		FROM repositories WHERE key = $1`, local)
 	e.st.Repository(remote, "remote", "go", remoteConfig(t, run.URL(), vkey+" "+run.SumURL()))
-	ops, carol, dave := e.st.User("ops"), e.st.User("carol"), e.st.User("dave")
+	ops, carol, dave, erin := e.st.User("ops"), e.st.User("carol"), e.st.User("dave"), e.st.User("erin")
 	e.st.Bind("admin", ops)
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	for _, v := range []string{all, readOnly} {
@@ -114,6 +115,9 @@ func newEnv(t *testing.T) *tenv {
 	e.carol = e.st.Token(carol, scope.Default())
 	e.st.Policy("go-deployers", []string{"read", "deploy"}, []string{local}, dave)
 	e.dave = e.st.Token(dave, scope.Default())
+	e.st.Policy("go-fillers", []string{"read", "deploy"}, []string{remote}, erin)
+	e.st.Policy("go-virtual-readers", []string{"read"}, []string{all}, erin)
+	e.erin = e.st.Token(erin, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e
 }

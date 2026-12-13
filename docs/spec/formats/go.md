@@ -580,7 +580,8 @@ Status: **Built** (GO-5, GO-8): the route `go.sumdb.get` of a remote ([relay.go]
 `TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk`, integration
 `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt` (GO-5); the relay of a virtual repository through
 its first relaying remote member and the refusal of its local members' modules (`virtualSumDB`, Q-GO-35), integration
-`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase` (GO-8); the go command checks a
+`TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPublishesAndRelaysTheDatabase` (GO-8), its hint only to a caller
+who may read the module (`privateLookup`, Q-GO-39, FU-7); the go command checks a
 module through a virtual's relay, its database's own name unreachable, e2e `TestR_GO_017_TheGoCommand` (GO-10).
 
 A client that reaches no internet verifies a public module only if its proxy relays the database: proxy.golang.org relays none [V-live],
@@ -596,16 +597,19 @@ so a go command behind Quader would need a connection to sum.golang.org of its o
   engine's bound); the database's `404` and `410` answer `404`, a failure answers `502`. Nothing is stored. A virtual sends them
   through its first member in the resolution order that relays the database.
 - **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, a module a local member of the virtual holds,
-  or one a claim keeps from the relaying member, answers `404` with the line `<module> is private to this repository: add its prefix to
-  GONOSUMDB`, and the database never sees it. The check covers every member, whatever the caller may read in it (Q-GO-35); a module that
-  a local member holds is private for every version, the remote member's included.
+  or one a claim keeps from the relaying member, answers `404`, and the database never sees it. The check covers every member, whatever
+  the caller may read in it (Q-GO-35); a module that a local member holds is private for every version, the remote member's included.
+  The `404` carries the line `<module> is private to this repository: add its prefix to GONOSUMDB` only for a caller who may read the
+  module in a local member that holds it (or in any local member, where none holds it); every other caller reads the answer of a missing
+  module (Q-GO-39).
 - The client checks every signature and proof itself; the relay changes no byte and can withhold an answer, never forge one.
 
 Acceptance criteria:
 
 - Integration (`goremote`, `govirtual`): `supported` `200` on a remote with the database and on a virtual over it, `404` on a local, on a
   remote without one and for a caller who may not fill; a lookup and a tile relayed once and then from the replica's cache; a lookup of a
-  module the virtual's local member holds answered `404` with no request to the stub's database.
+  module the virtual's local member holds answered `404` with no request to the stub's database, with the hint for a reader of the local
+  member and as a missing module for a caller who reads only the remote member.
 - e2e (`go`): R-GO-023's case verifies a remote module through the virtual with `GOSUMDB` naming the stub's database at an address the
   runner cannot reach.
 
@@ -1412,6 +1416,23 @@ Context: R-GO-006 had the screen's upload take a zip and the version. A module z
 | (b) A field for the version | The sentence as written | A field the reader can get wrong, refused by the server with `400`; the module path would still come from the zip |
 
 **Choice:** (a). **Applied in the spec:** R-GO-006.
+
+### Q-GO-39 · The hint to GONOSUMDB reaches only a caller who may read the module
+
+Status: **Decided by the development agent** on 2026-12-13 while building FU-7 — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-GO-35 refuses a lookup of a module any member keeps private, whoever asks, and the refusal's line named the module as private.
+A caller who reads the remote member and not the local one learned that the local member holds the path, against the one answer of a
+missing or hidden resource (R-AUTHZ-016).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The hint for a caller who may read the module in a local member that holds it, or in any local member where none holds it (a claim or a pattern alone); every other caller reads `errs.NotFoundBecause` (chosen) | A refusal tells a reader what to do and nobody else that a module exists; a claim of the virtual's own namespace still helps its readers | One read of the version rows and of the read scope per local member, on a refusal only |
+| (b) No hint for anyone | One answer | A reader of the module gets no reason why the go command reports it missing |
+| (c) The hint for a caller who may read every member | Simple | A caller who reads the holding member alone loses the hint; the rule is about the module, not the repository |
+
+**Choice:** (a). **Applied in the spec:** R-GO-014.
 
 ## What this does not cover
 
