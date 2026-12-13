@@ -144,8 +144,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      read as `GOSUMDB` and `GONOSUMDB`, a record per version, migration 00258) and relays the database to clients; `require` is the
      format's own (ADR-471, Q-GO-32). GO-6 landed the same day: the preset `golang`
      (proxy.golang.org, `sum.golang.org` its second host and checksum database) with its repository in the project `upstream`, a
-     connection test that tells a web site from a module proxy, and a mirror pass of the modules its include names. GO-8 (the virtual) and GO-9 (the
-     screens and the setup) **in work** since 2026-12-13; the others as slots free, in the plan's order.
+     connection test that tells a web site from a module proxy, and a mirror pass of the modules its include names. GO-8 landed the same
+     day: the virtual merges its members' lists after claims, takes a version from the first member that has it, takes publishes for
+     its deploy target and relays the checksum database through its first remote member, refusing a module a member keeps private
+     (Q-GO-35, Q-GO-36). GO-9 (the screens and the setup) and GO-10 (the e2e set `go`) **in work** since 2026-12-13.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
