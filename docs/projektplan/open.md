@@ -204,7 +204,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `mavenvirtual` was red once MVN-7's fill hook read the main JAR: a version counted as stored by any hooked file; now a format
      names its lead files (`LeadFillInspector`, ADR-474, Q-MVN-38). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a
      product of the end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
-3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
+3. **A remote without a search says where to search and how to enter a name**
+   ([decisions.md](decisions.md#2026-12-13--a-remote-without-a-search-links-to-the-upstreams-search-and-explains-how-a-name-is-found)):
+   CUR-HELP **in work** since 2026-12-13 (R-CUR-029: the link to the upstream's search, the disclosure, Terraform's short provider
+   address and its modules, the shape's validation error). FU-4 (H-3475 a file's SHA-1, the malware blob's scanner, a model's declared
+   size in a list, Ollama's upload codes, the support bundle's pattern, H-3084, proxy.md's table) was stopped for it on 2026-12-13 and
+   resumes in the next free slot from its worktree.
+4. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
    by its runner's CPUs, so the order of its packages changed nothing and only less work shortens it. UT-1 landed on 2026-12-12: nine of the heaviest unit tests and packages cost about 1,067 → 274 CPU-s on the development
