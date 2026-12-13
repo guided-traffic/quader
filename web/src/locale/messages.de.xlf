@@ -77177,7 +77177,7 @@
     </unit>
     <unit id="malware.find.in-repository">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-find-words.ts:12</note>
+        <note category="location">src/app/features/vulnerabilities/malware-find-words.ts:13</note>
       </notes>
       <segment>
         <source>A file in <ph id="0" equiv="repository" disp="f.firstRepository"/></source>
@@ -77186,8 +77186,7 @@
     </unit>
     <unit id="malware.find.file">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-find-words.ts:13</note>
-        <note category="location">src/app/features/vulnerabilities/malware-find-words.ts:20</note>
+        <note category="location">src/app/features/vulnerabilities/malware-find-words.ts:14</note>
       </notes>
       <segment>
         <source>A file</source>
