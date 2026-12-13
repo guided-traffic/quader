@@ -171,7 +171,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `maven_files` and `maven_builds`, migration 00256). MVN-3 landed on 2026-12-13: the three metadata
      documents are computed at each read from the files the caller may read (strong `ETag`, `304`, their checksum files, byte for byte
      MVN-1's golden files), a base-version name reads the newest build, a removed file keeps its tombstone and comes back by restore, and
-     `.asc` is a publisher's OpenPGP signature (Q-MVN-30, H-3442, H-3443). MVN-4 landed the same day: a remote fetches a file once and keeps
+     `.asc` is a publisher's OpenPGP signature (Q-MVN-30, H-3443). MVN-4 landed the same day: a remote fetches a file once and keeps
      it, revalidates documents and checksum files after 600 s, remembers an upstream's `404` for 300 s, checks every fetched file
      against the upstream's `.sha1` before storing (`502 upstream_integrity_mismatch`), renders an artifact's document from the
      upstream's versions and the ones it holds, and records what it fetches as a deploy does (Q-MVN-31, Q-MVN-32, H-3454, H-3455).
@@ -193,9 +193,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      Bastion's download reports are behind, offers a dry run and lists a version's earlier builds (Q-MVN-39, Q-MVN-40). MVN-11 landed
      the same day: the e2e set `maven` (Maven and Gradle deploy to and resolve from a virtual, a snapshot's two builds, a release's
      second deploy refused, Gradle's `1.+`; about 9 runner minutes, only on a change of Maven's own files, and in the nightly), the
-     dev edge's certificate for a handshake without SNI (Q-MVN-43). MVN-10 (the screens and the setup) **in work** since 2026-12-13;
-     FU-1 (Maven's group document in one query, H-3442; a remote's hidden and missing files answer alike; the Go guide's code column)
-     **in work** since 2026-12-13.
+     dev edge's certificate for a handshake without SNI (Q-MVN-43). FU-1 landed the
+     same day: a Maven group's document costs two statements whatever the group's size (`GroupPluginFacts`, H-3442 closed), a remote's
+     file missing upstream answers the not-found of a hidden one, the engine's other `404` texts too (`errs.UpstreamMissing`, the
+     cause in the log), and a guide table's error code stays one word (R-UI-125). MVN-10 (the screens and the setup) **in work** since
+     2026-12-13.
      `mavenvirtual` was red once MVN-7's fill hook read the main JAR: a version counted as stored by any hooked file; now a format
      names its lead files (`LeadFillInspector`, ADR-474, Q-MVN-38). MVN-P1 landed on 2026-12-13: Java (`eclipse-temurin`) is a
      product of the end-of-life data, a line judged as a .NET target is. OC-10 landed on 2026-12-13 (in F4's bullet).
@@ -263,7 +265,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ([H-3041](../security/terraform.md#h-3041--the-upstreams-signature-of-a-remotes-version-is-not-kept-as-a-signature-of-the-role-registry)):
   attaching it as a signature of the role `registry` (signatures.md R-SIG-002) would show it in the panel and let the signature gate
   judge it (the builder of TF-6, 2026-12-11).
-- **A version restored from the trash after a key promotion is served under the retired key**
+- FU-3 **in work** since 2026-12-13: **A version restored from the trash after a key promotion is served under the retired key**
   ([H-3045](../security/terraform.md#h-3045--a-version-restored-from-the-trash-after-a-promotion-is-served-under-the-retired-key-until-a-reindex)):
   the restore should queue the version's reindex, which adds the primary key's signature (the builder of TF-9, 2026-12-11).
 - **A restore of a backup older than a promotion brings the retired key back as primary**
@@ -299,10 +301,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   ([H-3049](../security/terraform.md#h-3049--over-two-remote-members-a-module-versions-archive-can-come-from-the-later-members-cache)):
   serve the archive from the member whose download answer named it, by the plan or by the member in the archive URL; a Q-TF decision
   (the builder of TF-8b, 2026-12-11).
-- **A remote's module version list is filtered twice**: `remoteEntries` of `virtual.go` repeats the delivery rules of
-  `remoteModuleVersions`; one shared function (the builder of TF-8b, 2026-12-11).
-- **The helpers of the area `terraformvirtual` fail the parent test** (`mustPublish` calls the parent's `Fatalf` inside subtests): the
-  helpers take the subtest's `t` (the builder of TF-8b, 2026-12-11).
+- FU-3 **in work** since 2026-12-13: **A remote's module version list is filtered twice**: `remoteEntries` of `virtual.go` repeats the
+  delivery rules of `remoteModuleVersions`; one shared function (the builder of TF-8b, 2026-12-11).
+- FU-3 **in work** since 2026-12-13: **The helpers of the area `terraformvirtual` fail the parent test** (`mustPublish` calls the
+  parent's `Fatalf` inside subtests): the helpers take the subtest's `t` (the builder of TF-8b, 2026-12-11).
 - **A GitHub source with a subdirectory** (`git::https://github.com/<o>/<r>//<dir>?ref=…`) is passed through, not stored
   ([Q-TF-60](../spec/formats/terraform.md#q-tf-60--only-a-github-repository-at-one-ref-with-nothing-else-in-its-address-is-translated)):
   keeping the subdirectory in the stored archive's answer would cover the common layout of module monorepos (the builder of TF-7,
@@ -311,8 +313,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - FU-2 **in work** since 2026-12-13: **The marker's notice wraps the principal mid-word at 390 px**
   (`ci:gitlab-internal/provisioning:platform-infrastructure`): the notice should show the choice's name and keep the whole principal
   for the details (the builder of TFP-8, 2026-12-11).
-- **An issuer named `new` or `provisioning` has no page of its own**: both addresses below the CI identity's pages are taken by a page
-  (`new` already today); the server should refuse both names (the builder of TFP-2, 2026-12-11).
+- FU-3 **in work** since 2026-12-13: **An issuer named `new` or `provisioning` has no page of its own**: both addresses below the CI
+  identity's pages are taken by a page (`new` already today); the server should refuse both names (the builder of TFP-2, 2026-12-11).
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
   client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
   HF-7, 2026-12-11).
@@ -352,10 +354,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The engine's table of the remote's optional interfaces in [proxy.md](../developer/proxy.md)** lists fewer than the tables of
   [architecture.md](../spec/architecture.md) R-ARCH-008: read once against them, so it says which the engine does not consult (the
   builder of LF-4, 2026-12-12).
-- **The auto-claim queries count a virtual repository of the files protocol as a shared virtual** (`ListOtherClaims`'s
-  `shares_virtual`/`in_virtual`, `AutoClaimState`'s `is_member`, `MembershipsOfMember`): an auto claim is skipped where it need not be,
-  nothing is exposed; filter them by the virtual's format, with a case in the integration area `virtual` (the builder of GN-P2,
-  2026-12-12).
+- FU-3 **in work** since 2026-12-13: **The auto-claim queries count a virtual repository of the files protocol as a shared virtual**
+  (`ListOtherClaims`'s `shares_virtual`/`in_virtual`, `AutoClaimState`'s `is_member`, `MembershipsOfMember`): an auto claim is skipped
+  where it need not be, nothing is exposed; filter them by the virtual's format, with a case in the integration area `virtual` (the
+  builder of GN-P2, 2026-12-12).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -366,6 +368,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **`TestThePodsOfTheIntegrationTierHoldTheBlocksOfItsTextProfiles` of `internal/tools/covermerge` failed once under load** (the
+  builder of FU-1, 2026-12-13, beside renders and integration runs; it passed alone): to watch in CI's unit job.
 - **Test and Release 49092609248** (5e2302d92, 2026-12-13) released v0.279.0 and failed two jobs, both races of a test, fixed the same
   day: shard c's `TestR_BAS_070_…/a read cut after its first segment …` read a front record's bytes before the proxy had returned (the
   record's `Bytes` are set after `ServeHTTP`, while the Bastion answers its caller from the last byte; now `front.Finished` waits for

@@ -94,8 +94,7 @@ stored sort keys (MVN-7 extends it); `StoredVersions` and the tombstones are res
 read (H-3428) and a checksum file or `maven-metadata.xml` on `/files/` answers `400` (H-3429); that a plugin's `<configuration>` may
 repeat elements (Q-MVN-28) is inferred, not checked against Maven [I].
 
-What MVN-3 left: a group's document runs one version query per artifact with a main JAR (H-3442), to batch into one data-port query
-(`GroupPluginFacts`) before large groups exist (MVN-7); whether Maven and Gradle retry a `503 malware_check_pending` is unverified (the
+What MVN-3 left: whether Maven and Gradle retry a `503 malware_check_pending` is unverified (the
 e2e set, MVN-11); the plugin prefix lives in the version's facts, read from every main JAR whatever its packaging (Q-MVN-12's note).
 ## The tests and what they cost in CI
 
@@ -115,8 +114,7 @@ budget in `selection.ts`); the docs shot `upstream-registries` was retaken for 2
 
 What MVN-7 left: the version page's data is built (`Describe`, `Find`, R-MVN-021 partly built), its screens are MVN-10's; a remote reads
 the Java line from a fetched main JAR too; promotion (R-MVN-025) and the copy (R-MVN-011) wait for the platform's R-STOR-119 and
-R-STOR-019; H-3442 (a group's document runs one version query per artifact) is in no package's row and needs a small one of its own
-before large groups exist; `public_upstreams` gained `maven: [repo.maven.apache.org, repo1.maven.org]`, which matches MVN-5's Central
+R-STOR-019; `public_upstreams` gained `maven: [repo.maven.apache.org, repo1.maven.org]`, which matches MVN-5's Central
 preset; the manual's vulnerability pages name Maven since the lander's commit.
 
 What MVN-6 left: a caller who may not fill a remote member sees a remote's version only once its POM is stored (the fill that records the
@@ -127,8 +125,7 @@ checked (if it does, a lookup of a member's configuration beside `MemberDelivery
 mark when a member is missing (H-3464, with the next change of the virtual engine); the kit host has no members, so `partialMark` and
 check 21 check nothing for Maven, as for Go.
 
-What MVN-8 left: a remote's hidden file and its file missing upstream answer different `404` texts ("The item does not exist upstream."
-comes from the shared remote engine in `internal/proxy`, every format's remote); a rule that names packages only hides a group's
+What MVN-8 left: a rule that names packages only hides a group's
 document, a rule by paths serves it (H-3470, with the authorization spec if prefix resolution through such rules matters); R-EP-018's
 ETag of a filtered document is computed from the filtered bytes, as Go's, not from the endpoint's name and fingerprint.
 

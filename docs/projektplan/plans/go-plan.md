@@ -124,8 +124,7 @@ What GO-9 left: the virtual's creation flow, screens and renders (GO-11), built 
 large textarea for a `maxLength` of 4096 (left so); the preset settings are every format's, so Debian's remote form now shows its preset
 keys in the Upstream keys field (rendered in English by GO-9, looked at by the lander in the gate's renders).
 
-What GO-11 left: at 1024 px the guide's troubleshooting table breaks a code mid-word (`invalid_m|odule`), on the local and the virtual
-setup page alike (GO-9's table): the Code column wants `white-space: nowrap` or a break at underscores only; the render seed adds
+What GO-11 left: the render seed adds
 `go-proxy` and the virtual `go` to the project `platform` (the docs shots mask the count, all 72 it reaches matched).
 
 ## The tests and what they cost in CI
