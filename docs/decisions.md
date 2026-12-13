@@ -4882,6 +4882,43 @@ a private model to whoever knows a digest.
 
 **Spec:** [endpoints.md](spec/endpoints.md) R-EP-023; [formats/ollama.md](spec/formats/ollama.md) R-OLL-007.
 
+### ADR-486 · The URLs a Hugging Face client calls without its credential take an upload grant or a Xet token
+
+**Status:** Decided by the development agent on 2026-12-13 while specifying Hugging Face L3 (package FC-10 of the formats completion plan;
+[Q-HF-69](spec/formats/huggingface.md#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind),
+[Q-HF-70](spec/formats/huggingface.md#q-hf-70--the-urls-of-an-lfs-upload-carry-a-grant-of-the-batch-requests-token)) — it stands until the
+owner objects. Not built (packages FC-13, FC-15, FC-17).
+
+**Context.** `huggingface_hub` sends the LFS parts, the basic upload and the completion to the URLs the batch answers without any
+credential and without the action's headers; hf_xet sends its CAS requests with the `accessToken` of a token answer, never the client's
+token; a reconstruction's xorb URLs are fetched without a credential. The download grant covers `GET` and `HEAD` alone, and a registry
+token is accepted only below `/v2/`.
+
+**Decision.**
+
+- **Upload grant.** R-EP-021's grant with its own HKDF info (`quader upload-grant v1`), for `PUT` and `POST` on a route that declares
+  `Route.UploadGrant`: bound to the token, the path and the host, alive for the rest of `storage.uploads.session_max_age`, at most 24 h,
+  never past the token. A request with it is decided as the token's own.
+- **Xet token.** A registry token of R-OCI-005's form, keys and checks, of the kind Xet: one grant entry (repository, model, `pull` or
+  `push`), the readable claim `x`, 900 s. The authentication stage accepts it on a route that declares `Route.XetToken` and nowhere else,
+  and accepts no other registry token there; below `/v2/` it refuses it.
+- **Xorb links.** A route that declares `Route.XetToken` may declare `RegistryTokenGrant` outside `v2/`: a Xet token's request gets a
+  download grant for the link, naming the Quader token it narrows, alive 3,600 s; an expired grant answers 403.
+
+**Consequences.** Uploads and Xet reads work without a credential header where the clients send none, each request decided as its
+token's; a revocation ends them within the token cache's bound. An upload URL lets its holder write into one object's session until the
+session ends ([H-3518](security/huggingface.md#h-3518--an-upload-url-works-for-whoever-holds-it-until-its-session-ends)), a xorb link
+lets its holder read its range ([H-3519](security/huggingface.md#h-3519--a-xorb-link-reads-its-range-of-a-file-for-whoever-holds-it-until-it-expires)).
+`Route` gains two fields; `Register` refuses `RegistryTokenGrant` outside `v2/` unless the route declares `XetToken`.
+
+**Alternatives considered.** `Authorization` in the batch action's `header`: `huggingface_hub` sends none of them. The client's Quader
+token as the `accessToken`: the full credential in hf_xet's requests. A token row per upload: a write per token and a new token type.
+URLs with an unguessable session ID alone: no principal to decide and count the bytes for, no end by revocation.
+
+**Spec:** [formats/huggingface.md](spec/formats/huggingface.md) R-HF-028, R-HF-029, R-HF-034;
+[identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001; [endpoints.md](spec/endpoints.md) R-EP-021, R-EP-023;
+[formats/oci.md](spec/formats/oci.md) R-OCI-005; [architecture.md](spec/architecture.md) R-ARCH-008.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der
@@ -14653,10 +14690,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-34 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+54 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 34 questions</summary>
+<summary>Q-HF: 54 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14694,6 +14731,26 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-56](spec/formats/huggingface.md#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit) | A model's page reads its card from the package's latest commit | Decided by the development agent on 2026-12-11 | (a) The card of the package's `latestVersion`, headed by its name as **Latest** names it (`latestRefs`, `latestCommittedAt`) | — |
 | [Q-HF-59](spec/formats/huggingface.md#q-hf-59--ollamas-view-of-the-hub-is-an-ollama-remote-not-a-binding-of-this-format) | Ollama's view of the Hub is an Ollama remote, not a binding of this format | Decided by the development agent on 2026-12-11 | (a) An Ollama remote of `https://huggingface.co/`, the preset `huggingface-gguf` of the format `ollama` | — |
 | [Q-HF-60](spec/formats/huggingface.md#q-hf-60--a-model-cards-failure-fails-no-background-download) | A model card's failure fails no background download | Decided by the development agent on 2026-12-13 | (a) The format's `ProbeContent` fetches the card through the run's upstream and drops a failure of the card's own; the files are the probe's content | — |
+| [Q-HF-62](spec/formats/huggingface.md#q-hf-62--a-file-is-stored-whole-by-its-sha-256-a-xorb-lives-only-in-its-upload) | A file is stored whole by its SHA-256; a xorb lives only in its upload | Decided by the development agent on 2026-12-13 | (a) Whole files | — |
+| [Q-HF-63](spec/formats/huggingface.md#q-hf-63--both-write-paths-and-huggingfacejs-stays-on-lfs) | Both write paths, and huggingface.js stays on LFS | Decided by the development agent on 2026-12-13 | (a) The LFS batch and Xet; the batch never answers `transfer: "xet"` | — |
+| [Q-HF-64](spec/formats/huggingface.md#q-hf-64--a-xet-upload-has-a-casurl-of-its-own) | A Xet upload has a casUrl of its own | Decided by the development agent on 2026-12-13 | (a) One `casUrl` per write token, `…/api/xet/write/{org}/{name}/{session}` | — |
+| [Q-HF-65](spec/formats/huggingface.md#q-hf-65--no-route-tells-a-caller-what-is-stored-outside-its-own-model-and-upload) | No route tells a caller what is stored outside its own model and upload | Decided by the development agent on 2026-12-13 | (a) No probe | — |
+| [Q-HF-66](spec/formats/huggingface.md#q-hf-66--a-shards-files-are-reassembled-at-the-shards-upload-and-checked-by-sha-256-without-blake3) | A shard's files are reassembled at the shard's upload and checked by SHA-256, without BLAKE3 | Decided by the development agent on 2026-12-13 | (a) At `POST v1/shards`, checked by the SHA-256 of the shard's extension and then by the commit's `oid` | — |
+| [Q-HF-67](spec/formats/huggingface.md#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index) | Xet reads serve xorbs synthesized from the stored file, without a chunk index | Decided by the development agent on 2026-12-13 | (a). 65,536 bytes is within the client's 128 KiB a chunk, and 1,000 chunks (65,536,000 bytes, 65,544,000 with their headers) within its 64 MiB a xorb. | — |
+| [Q-HF-68](spec/formats/huggingface.md#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib) | Xet reads start at the client's 50 GB and a new repository holds 150 GiB | Decided by the development agent on 2026-12-13 | (a) Threshold 50,000,000,000 as a setting; limit 161,061,273,600 (150 GiB) | — |
+| [Q-HF-69](spec/formats/huggingface.md#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind) | The Xet access token is a registry token of its own kind | Decided by the development agent on 2026-12-13 | (a), [ADR-486](#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token). | [ADR-486](#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token) |
+| [Q-HF-70](spec/formats/huggingface.md#q-hf-70--the-urls-of-an-lfs-upload-carry-a-grant-of-the-batch-requests-token) | The URLs of an LFS upload carry a grant of the batch request's token | Decided by the development agent on 2026-12-13 | (a), [ADR-486](#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token). | [ADR-486](#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token) |
+| [Q-HF-71](spec/formats/huggingface.md#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn) | An LFS part that arrives early waits for its turn | Decided by the development agent on 2026-12-13 | (a). 5 minutes holds four parts of 16 MiB queued behind a slow one at about 224 KB/s. | — |
+| [Q-HF-72](spec/formats/huggingface.md#q-hf-72--preupload-sends-a-file-by-lfs-above-10-mb-or-when-its-sample-holds-a-nul-byte) | Preupload sends a file by LFS above 10 MB or when its sample holds a NUL byte | Decided by the development agent on 2026-12-13 | (a) LFS above 10,000,000 bytes or with a NUL byte in the sample | — |
+| [Q-HF-73](spec/formats/huggingface.md#q-hf-73--a-model-is-created-with-a-first-commit-on-main-that-holds-no-file-a-one-segment-name-lands-under-the-caller) | A model is created with a first commit on main that holds no file; a one-segment name lands under the caller | Decided by the development agent on 2026-12-13 | (a) An empty first commit; `{username}/{name}` for one segment; 409 with `url` | — |
+| [Q-HF-74](spec/formats/huggingface.md#q-hf-74--a-private-model-asked-of-a-repository-others-read-is-refused) | A private model asked of a repository others read is refused | Decided by the development agent on 2026-12-13 | (a) `private` on an internal or public repository answers 400; every other value is ignored | — |
+| [Q-HF-75](spec/formats/huggingface.md#q-hf-75--a-commit-takes-an-lfs-file-the-caller-uploaded-for-the-model-or-the-model-already-holds) | A commit takes an LFS file the caller uploaded for the model, or the model already holds | Decided by the development agent on 2026-12-13 | (a) The caller's own assembled upload for the model, or a file the model holds at any commit | — |
+| [Q-HF-76](spec/formats/huggingface.md#q-hf-76--commit-ids-are-drawn-at-random-and-a-parent-commit-is-a-prefix-of-the-branchs-head) | Commit IDs are drawn at random, and a parent commit is a prefix of the branch's head | Decided by the development agent on 2026-12-13 | (a) 40 random hexadecimal characters; `parentCommit` of 5 to 40 characters compared as a prefix of the head, without case; another head 412 | — |
+| [Q-HF-77](spec/formats/huggingface.md#q-hf-77--branch-and-tag-names-read-one-way-main-stays-a-tag-does-not-move) | Branch and tag names read one way, main stays, a tag does not move | Decided by the development agent on 2026-12-13 | (a) R-HF-002's revision grammar, not 40 hexadecimal characters, not `refs/`; one name for one branch or tag; `main` kept; a tag never moves | — |
+| [Q-HF-78](spec/formats/huggingface.md#q-hf-78--a-local-commits-files-are-items-of-the-commit) | A local commit's files are items of the commit | Open, for the owner | — | — |
+| [Q-HF-79](spec/formats/huggingface.md#q-hf-79--a-virtual-resolves-a-model-to-one-member-writes-go-to-the-deployment-target-and-answer-with-the-virtuals-address) | A virtual resolves a model to one member, writes go to the deployment target and answer with the virtual's address | Decided by the development agent on 2026-12-13 | (a) One member per model and request | — |
+| [Q-HF-80](spec/formats/huggingface.md#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone) | A model is removed to the trash as one operation; a commit a ref names is not removed alone | Decided by the development agent on 2026-12-13 | (a) A model's removal trashes everything in one operation; a commit a branch or tag names answers 409; a restore over a model created again answers 409 `model_exists` | — |
+| [Q-HF-81](spec/formats/huggingface.md#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check) | What L3 does not offer: pull requests, git, copies from another repository, the card's check | Decided by the development agent on 2026-12-13 | (a) Not offered | — |
 
 </details>
 

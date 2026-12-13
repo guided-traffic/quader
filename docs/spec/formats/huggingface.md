@@ -4,8 +4,10 @@ Status: L1 built (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-mo
 2026-12-11. Package HF-12 built the format with its class
 `remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, HF-3 the test upstream and the integration area,
 HF-5 the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
-specifies phase L1: a remote repository of the Hub's read API for models, without Xet. Local and virtual repositories, datasets,
-uploads and Xet are L3 and stay in [Deferred](#deferred); what L1 needs of the platform is on the owning pages (R-REPO-078, R-STOR-114).
+specifies phase L1: a remote repository of the Hub's read API for models, without Xet; what L1 needs of the platform is on the
+owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, specified on 2026-12-13 by package FC-10 of the
+formats completion plan, not built) adds the classes local and virtual: uploads by `hf upload` through the LFS batch or Xet, branches and
+tags, removal, and Xet downloads of files above 50 GB. Datasets stay in [Deferred](#deferred).
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
 `huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
@@ -100,6 +102,45 @@ Not verified, and to be proven by the package that builds the mechanism (each na
 
 </details>
 
+<details>
+<summary>What the clients do when they write, and when they read by Xet (L3), read in their sources on 2026-12-13</summary>
+
+Sources: `huggingface_hub` 2.7.0 (tag `v2.7.0`, commit b91bdbd, the version of the e2e image), `xet-core` 1.8.2 (tag `v1.8.2`, commit
+3ff166d, the crate of `hf_xet` 1.8.2), `@huggingface/hub` 2.18.1 of huggingface.js (commit 3cf437f), the Hub's documentation
+(`hub-docs` commit 157fa0f) and git-lfs' batch API (`docs/api/batch.md`, commit 42fa3d0). File names below are of these trees.
+
+| Fact | How it was verified | Where this page uses it |
+|---|---|---|
+| `hf upload` calls `create_repo(exist_ok=True)` and takes the repository ID from the answer's `url`; with `--revision` it reads that revision's model info and on `RevisionNotFound` creates the branch from `main`; then one `upload_folder`, one commit | [V-code] `cli/upload.py`, `hf_api.py` | R-HF-022, R-HF-026 |
+| `create_repo` posts `api/repos/create` with `name`, `organization` (none for a one-segment ID), `type`, and `visibility` only when asked; the answer's `url` is parsed below the endpoint as `<namespace>/<name>`, a single segment refused; a 409 with `exist_ok` passes; a 409 whose text names "another conflicting operation" is sent again without end | [V-code] `hf_api.py` `create_repo`, `RepoUrl` | R-HF-022 |
+| A commit that adds `README.md` first posts `api/validate-yaml` with `{content, repoType}` and reads the answer as JSON before its status | [V-code] `hf_api.py` `create_commit`, `_validate_yaml` | R-HF-025 |
+| Preupload: `POST api/models/{id}/preupload/{rev}` with `files: [{path, sample, size}]` (`sample` the base64 of the first 512 bytes), 256 files a request; reads `path`, `uploadMode` (`lfs` or `regular`, checked), `shouldIgnore` (required) and an optional `oid`, compared with the SHA-256 (lfs) or the git blob SHA-1 (regular) to leave an unchanged file out; an empty file is sent `regular` | [V-code] `_commit_api.py` `_fetch_upload_modes`, `_local_oid` | R-HF-024 |
+| With `hf_xet` importable and `HF_HUB_DISABLE_XET` unset, every `lfs` file is uploaded by Xet and the LFS batch is not asked; otherwise the LFS batch with `transfers: ["basic", "multipart"]`, 256 objects a request | [V-code] `_commit_api.py` `_upload_files` | R-HF-027, R-HF-030 |
+| The commit: NDJSON to `POST api/models/{id}/commit/{rev}` (`application/x-ndjson`): `header` `{summary, description, parentCommit?}`, `file` `{content, path, encoding}`, `lfsFile` `{path, algo, oid, size}` (an in-repository copy sends no `size`), `deletedFile`, `deletedFolder` `{path}`; the answer must carry `commitUrl` and `commitOid`, and `commitUrl` is cut at `/commit/` and parsed as the repository's URL; `parent_commit` matches 5 to 40 hexadecimal characters; a leading `/` is dropped, `..` and the folders `.git` and `.cache` are refused; a commit left empty is not sent | [V-code] `_commit_api.py` `_prepare_commit_payload`, `hf_api.py` `create_commit`, `CommitInfo`, `constants.py` `REGEX_COMMIT_OID` | R-HF-025 |
+| A copy from another repository asks `api/{type}s/{repo}/lfs-files/duplicate` | [V-code] `hf_api.py` `_duplicate_lfs_files` | R-HF-021 |
+| Branches and tags: `POST`/`DELETE api/models/{id}/branch/{branch}` (`{startingPoint?}`), `POST api/models/{id}/tag/{revision}` (`{tag, message?}`), `DELETE …/tag/{tag}`; a 409 with `exist_ok` passes; `main` cannot be deleted (docstring); `refs` reads `branches`, `converts`, `tags` | [V-code] `hf_api.py` | R-HF-026, R-HF-020 |
+| `delete_repo`: `DELETE api/repos/delete` with `{name, organization, type?}`; a 404 with `missing_ok` passes | [V-code] `hf_api.py` | R-HF-022, R-HF-036 |
+| `ModelInfo` requires `id` alone; `foo.git` is no valid repository ID | [V-code] `hf_api.py`, `utils/_validators.py` | R-HF-020 |
+| LFS batch: `POST {id}.git/info/lfs/objects/batch`, `application/vnd.git-lfs+json`, `{operation, transfers, objects: [{oid, size}], hash_algo: "sha256", ref?}`; per object `oid` and `size` required, no `actions` means stored and skipped, `error {code, message}`; multipart when `actions.upload.header.chunk_size` is set: the header's digit keys are the part URLs, as many as ⌈size / chunk_size⌉; each part a `PUT` without credential, one after another, whose `ETag` is required; the completion a `POST` of `{oid, parts: [{partNumber, etag}]}` without credential; basic a `PUT` without credential; `verify` a `POST` of `{oid, size}` with the token | [V-code] `lfs.py` | R-HF-027, R-HF-028 |
+| huggingface.js asks `transfers` `basic`, `multipart` and optionally `xet`, `hash_algo: "sha_256"`, uses Xet only when the batch answers `transfer: "xet"`, sends five parts at once without a retry, and verifies nothing | [V-code] `packages/hub/src/lib/commit.ts` | R-HF-027, R-HF-028 |
+| git-lfs: `transfers`, `hash_algo`, `expires_in` and `expires_at` of an action; multipart is no git-lfs adapter | [V-doc] git-lfs `docs/api/batch.md` | R-HF-027 |
+| hf_xet asks the write token at `{endpoint}/api/models/{id}/xet-write-token/{rev}` (`/None?create_pr=1` for a pull request) with the client's token and reads JSON `{accessToken, exp, casUrl}`; with no endpoint it takes the first answer's `casUrl` for the whole upload and ignores a refresh's; CAS requests carry the Xet token, never the client's | [V-code] `_commit_api.py` `_upload_xet_files`, `utils/_xet.py`; xet-core `cas_client/auth.rs`, `hub_client/types.rs`, `xet_pkg/src/xet_session/common.rs` | R-HF-029, R-HF-030 |
+| `casUrl` is a prefix: every route is `{casUrl}/v1/…` or `{casUrl}/v2/…` | [V-code] xet-core `cas_client/remote_client.rs` | R-HF-030, R-HF-034 |
+| Uploads: `GET v1/chunks/default/{hash}` (404 or any error: not found); `POST v1/xorb-grants/default/{hash}` (404: post the xorb itself); `POST v1/xorbs/default/{hash}` (`{was_inserted}`); `POST v2/shards` (404 or 501: v1); `POST v1/shards` (`{result, shard_hash?}`, no read timeout); every xorb is uploaded before the first shard | [V-code] xet-core `remote_client.rs`, `xet_data/src/processing/file_upload_session.rs` `finalize_inner` | R-HF-030, R-HF-031 |
+| After an upload the client keeps its shards for 21 days in a cache whose directory is keyed by the whole `casUrl`; a later upload to the same `casUrl` names a xorb found there without uploading it | [V-code] xet-core `xet_data/src/processing/configurations.rs` `compute_cache_path`, `metadata_shard/constants.rs` | Q-HF-64 |
+| A chunk's 8-byte header (version, compressed length, scheme 0 none / 1 LZ4 frame / 2 byte grouping and LZ4, uncompressed length); at most 128 KiB uncompressed; a xorb at most 8,192 chunks and 64 MiB; shards of about 64 MiB; a file entry's segments name a xorb and a chunk range; huggingface_hub always passes the SHA-256, so a shard carries the metadata extension | [V-code] xet-core `xet_core_structures/src/xorb_object/`, `metadata_shard/`; `_commit_api.py` `_sha256_arg` | R-HF-031, R-HF-032 |
+| Downloads: huggingface_hub reads the first token from the headers `X-Xet-Cas-Url`, `X-Xet-Access-Token`, `X-Xet-Token-Expiration` at the `Link rel="xet-auth"` URL; hf_xet asks `v2/reconstructions/{id}`, then `v1` on 404 or 501, with a `Range` of the file; fetches each term's `url` without credential, one range per URL in v1; asks for new URLs on a 403; checks each term's uncompressed length and no hash of a chunk, a xorb or the file | [V-code] `utils/_xet.py`, `file_download.py`; xet-core `remote_client.rs` `get_file_term_data`, `xet_data/src/file_reconstruction/` | R-HF-033, R-HF-034 |
+| hf_xet retries a 5xx, 408 or 429 up to 5 times within 6 minutes, 3 s apart and growing | [V-code] xet-core `retry_wrapper.rs`, `xet_runtime/src/config/groups/client.rs` | R-HF-034 |
+| The batch reconstruction and `v2/file-chunk-hashes` are asked only by git_hf | [V-code] xet-core `git_hf/src/staging.rs` | R-HF-034 |
+| Telemetry goes to `/v1/telemetry` at the host's root, not below `casUrl`, is never retried, and is off with `HF_HUB_DISABLE_TELEMETRY` | [V-code] xet-core `cas_client/telemetry/mod.rs`, `xet_runtime/src/config/groups/telemetry.rs` | R-HF-030 |
+| The Hub's hard limit is 500 GB a file, files below 200 GB recommended; files above 10 MB go to large-file storage | [V-doc] hub-docs `docs/hub/storage-limits.md`, `repositories-getting-started.md` | Q-HF-68, Q-HF-72 |
+
+Not verified, and to be proven by the package that builds the mechanism: the Hub's answer to a stale `parent_commit` (412 is
+Quader's); whether the Hub refuses a regular file above 10 MB in a commit; the Hub's Xet token lifetime; whether hf_xet retries a shard
+request cut by a dropped connection; the LZ4 module FC-14 adds and its licence.
+
+</details>
+
 ## Requirements
 
 ### R-HF-001 · The format `huggingface`, its class and the repository address
@@ -116,14 +157,14 @@ built on it (the CLI `hf`, transformers, diffusers, vLLM, SGLang, mlx_lm, TGI) a
 | Fact | Value |
 |---|---|
 | ID, display name, layout | `huggingface`, `Hugging Face`, `huggingface` |
-| Classes | `remote`; `local` and `virtual` are L3 (Q-HF-2) |
+| Classes | `remote`; `local` and `virtual` from L3 (R-HF-020, R-HF-035; not built) |
 | Protocol base path | `/api/huggingface/{project}/{key}/` |
 | Upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)) | Hugging Face (`huggingface`, `https://huggingface.co/`, the default), no extra hosts: the CDN a download is redirected to receives no credential (R-REPO-039); the well-known repository `upstream/huggingface` follows (R-REPO-066) |
 | Upstream test | probe path empty: the upstream URL itself (Q-HF-3) |
 | Cache periods of a remote | metadata 600 s, not-found 300 s (Q-HF-5) |
-| Artifact limit of a new remote | `limits.maxArtifactBytes` 50,000,000,000 (Q-HF-11) |
+| Artifact limit of a new remote | `limits.maxArtifactBytes` 50,000,000,000 (Q-HF-11); 161,061,273,600 (150 GiB) from R-HF-033 |
 | Pattern subject, package names | `name`: the model ID `{org}/{name}` (R-HF-002); normalization is the identity |
-| Priority members, pin rules, claims | no: no class `virtual` and no `local` in L1 |
+| Priority members, pin rules, claims | none in L1; the virtual of L3 resolves a model by R-REPO-019 and R-REPO-023 (R-HF-035) |
 | Package document | `api/models/{org}/{name}`, the model info |
 | `VerifyAnnouncedDigests`, `ChecksumAlwaysVerified`, `ChecksumRequireUnsupported` | `true`: a file's digest comes from its commit's listing, which its address names (Q-HF-9); a file in git announces no SHA-256 (Q-HF-34) |
 | `DownloadUnit` | `DownloadUnitVersion`: the files of one commit that one caller fetches at once (R-OPS-049) |
@@ -161,8 +202,10 @@ path cases.
   `..`, at most 96 characters in all (the client's `validate_repo_id` [NV]). Another string is no name: 404 `RepoNotFound`. A one-segment
   name is passed to the upstream as written; a redirect the upstream answers is followed (R-REPO-039) [NV]. The first segment `api`,
   `datasets` and `spaces` is refused as a name, because the routes below take those words; so is a second segment that is a word of
-  the routes (`resolve`, `revision`, `tree`, `refs`, `paths-info`, `xet-read-token`) or a commit, so that every request path reads one
-  way ([Q-HF-17](#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name)).
+  the routes (`resolve`, `revision`, `tree`, `refs`, `paths-info`, `xet-read-token`; from L3 also `preupload`, `commit`, `branch`, `tag`,
+  `xet-write-token`) or a commit, so that every request path reads one
+  way ([Q-HF-17](#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name)). A local model's ID has two segments and
+  its second does not end in `.git` (R-HF-020).
 - **Revision.** A branch, a tag or a commit, one path segment; an encoded `/` stays inside it (`refs%2Fpr%2F1`) [V: `Params`]. A string of
   40 hexadecimal characters is a commit, compared in lower case; anything else names a branch or a tag and resolves to a commit by R-HF-004.
   A revision holds no control character or backslash, is not `.` or `..` and has at most 255 bytes; its `/` is escaped again in the
@@ -201,9 +244,9 @@ the kit's route checks and `FuzzR_ARCH_028_Match`.
 | `HEAD {org}/{name}/resolve/{rev}/{path}` | the headers of R-HF-006, from the listing | R-HF-006 |
 | `GET {org}/{name}/resolve/{rev}/{path}` | the file, with `Range` | R-HF-006, R-HF-011 |
 | `GET api/whoami-v2` | `{"type": "user", "name": "<the caller's username>"}`, 401 for an anonymous caller | R-HF-009 |
-| `api/models/{org}/{name}/xet-read-token/…`, `datasets/…`, `api/datasets/…`, `spaces/…`, any other path | 404 `EntryNotFound` | R-HF-008 |
+| `api/models/{org}/{name}/xet-read-token/…`, `datasets/…`, `api/datasets/…`, `spaces/…`, any other path | 404 `EntryNotFound`; from L3 `xet-read-token` answers by R-HF-029 | R-HF-008 |
 | A write to a path of a route above (`PUT`, `POST` or `DELETE` of a model info, a file) | 405 `method_not_allowed`: a remote is read-only | — |
-| A write to a path of no route above (`POST …/commit/…`, `…/preupload/…`, `api/repos/create`, an LFS batch) | 404 `EntryNotFound`, as every other path ([Q-HF-19](#q-hf-19--a-write-to-a-path-of-no-route-answers-404)) | — |
+| A write to a path of no route above (`POST …/commit/…`, `…/preupload/…`, `api/repos/create`, an LFS batch) | 404 `EntryNotFound`, as every other path ([Q-HF-19](#q-hf-19--a-write-to-a-path-of-no-route-answers-404)); from L3 the write routes of R-HF-021, which answer 405 on a remote | — |
 
 Request kinds (R-REPO-003): `resolve` is the artifact; model info, tree, paths-info and refs are metadata; `whoami-v2` is other. A
 `POST` of `paths-info` is a metadata read: it is answered from the stored listing and sends no `POST` upstream.
@@ -342,6 +385,10 @@ Quader MUST NOT send any Xet signal: no `X-Xet-*` header, no `Link` with `rel="x
 A client with `hf_xet` installed then downloads by plain HTTP; no client setting is needed. Upstream Xet headers on a redirect or a
 document never reach a client, because Quader writes its own headers (R-HF-006) and rebuilds the listing (R-HF-005).
 
+L3 makes one exception and nothing else: the `HEAD` of a file above `huggingface.xet_read_threshold` carries Quader's own two signals,
+which lead to Quader's Xet token and reconstruction (R-HF-033, R-HF-034; not built). Every other answer stays as above, and no upstream
+signal ever passes.
+
 Acceptance criteria (integration, `huggingfaceremote`: the stub sends every Xet signal of the research's live capture; no answer of Quader
 carries one. e2e: the `hf` client image has `hf_xet` installed and downloads by HTTP).
 
@@ -418,7 +465,8 @@ R-STOR-114, R-STOR-118); integration `TestR_HF_011_AFileOf49GB` (HF-3).
 
 - **Limit.** A new remote of the format holds `limits.maxArtifactBytes: 50000000000`, the client's own limit, as the value in the field
   ([Q-HF-11](#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)). A file the listing declares
-  larger is refused at the `HEAD` and the `GET` with 502 `upstream_item_too_large`, before any byte is fetched.
+  larger is refused at the `HEAD` and the `GET` with 502 `upstream_item_too_large`, before any byte is fetched. With Xet reads (R-HF-033,
+  not built) the value becomes 161,061,273,600 (150 GiB), [Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib).
 - **Spool.** A fill is bounded by the remote's limit, not by `storage.upload.max_size` (R-STOR-114). A file above one part is staged in the
   object store and holds one part of the spool at a time, since the fill hook reads an LFS file's size alone
   ([storage.md](../storage.md) R-STOR-118, `InspectsStagedFill` of [inspect.go](../../../internal/formats/huggingface/inspect.go),
@@ -486,7 +534,7 @@ llama.cpp drops a token in another form, and the guide's sign-in section says so
 
 The guide (R-API-053) names the clients, the snippets, that desktop apps which ignore `HF_ENDPOINT` cannot use Quader
 ([H-2924](#h-2924--desktop-apps-that-ignore-hf_endpoint-cannot-use-quader)), that files over 50 GB need Xet, which Quader does not offer
-([H-2921](#h-2921--files-over-50-gb-are-out-of-reach-for-huggingface_hub)), and, under troubleshooting,
+until R-HF-034 is built ([H-2921](#h-2921--files-over-50-gb-are-out-of-reach-for-huggingface_hub)), and, under troubleshooting,
 `HF_HUB_DOWNLOAD_TIMEOUT` for a download that waits behind another client's fetch (H-2927).
 
 Acceptance criteria: kit check 8 (templates and guide); `TestR_API_053_EveryFormatNamesItsClients` names `hf` and `llama.cpp`; the e2e
@@ -572,7 +620,7 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   (R-UI-213, R-UI-217; [Q-HF-41](#q-hf-41--a-models-pages-learn-of-its-background-download-from-the-remotes-queue)).
 - The creation form's largest file is the field every remote has in its **Upstream details**
   ([Q-UI-1950](../api-and-ui.md#q-ui-1950--the-largest-file-of-a-remote-is-a-field-of-its-upstream-details-in-every-format)): for this
-  format it holds `50000000000`.
+  format it holds `50000000000`, and `161061273600` (twelve digits) once R-HF-033 is built.
 
 Acceptance criteria: render tests of the creation form, the model page and the version page in both schemes, wide and narrow, with a
 model of three commits and 20 files (renders, within the budget of 12 pairs, R-HF-017).
@@ -722,6 +770,602 @@ of at most 256 bytes, a list keeps its first 16. The facts are no wiki content: 
 Acceptance criteria: unit `TestR_HF_019_TheFactsOfAFrontMatter` (scalars and lists, `license_name`, a duplicate key, the refusals above);
 the integration case of R-HF-018 reads the three facts of the stub's card; the web unit test of `package-version.spec.ts`.
 
+### R-HF-020 · The class local: models, commits, branches and tags
+Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005
+
+Status: **Not built** (package FC-11): the class, its rows and the read routes over them. The format declares `NoCopy` (Q-STOR-741): a
+copy into a local repository answers 422 `copy_not_supported`, because a model's file exists only in a commit its client made.
+
+A local repository holds the models its clients upload and serves them on L1's read routes. How an upload travels, in one picture:
+
+```mermaid
+flowchart LR
+  C["hf upload"] --> R["create_repo, preupload"]
+  R -->|"hf_xet installed"| X["Xet: xorbs and shards<br/>into an upload of its own"]
+  R -->|"HF_HUB_DISABLE_XET=1"| L["LFS batch: parts<br/>into an upload session"]
+  R -->|"small text files"| N["inline in the commit"]
+  X --> S["the file, whole, by SHA-256,<br/>held for the commit"]
+  L --> S
+  S --> K["commit: one transaction<br/>moves the branch"]
+  N --> K
+```
+
+- **A model** is created by `create_repo` (R-HF-022) with a first commit on `main` that holds no file
+  ([Q-HF-73](#q-hf-73--a-model-is-created-with-a-first-commit-on-main-that-holds-no-file-a-one-segment-name-lands-under-the-caller)), so
+  its model info, its refs and a new branch work at once, as on the Hub. Its ID has two segments; the second does not end in `.git`,
+  which the client refuses too [V-code], so `{org}/{name}.git/info/lfs/…` reads one way.
+- **A commit** is a row and never changes: its ID, 40 hexadecimal characters drawn at random
+  ([Q-HF-76](#q-hf-76--commit-ids-are-drawn-at-random-and-a-parent-commit-is-a-prefix-of-the-branchs-head)), the model, the parent,
+  `summary`, `description`, the principal, the time, and its listing: per file the path, the size, the SHA-256, whether it is an LFS file
+  (R-HF-023), and a regular file's git blob SHA-1.
+- **A file** of a commit is an item at `models/{org}/{name}/{commit}/{path}` (R-HF-002) of the commit's version. A file a commit keeps
+  from its parent is linked again by its content address, and no byte is copied (R-STOR-005,
+  [Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit)).
+- **Branches and tags** are rows that name a commit (R-HF-026); `main` always exists. A branch or a tag resolves at each request: the
+  rows are the truth, and no period of R-HF-004 applies. A commit resolves for good.
+- **Reads** answer from the rows with L1's routes, headers and errors:
+
+  | Route | The local answer |
+  |---|---|
+  | model info | `id`, `modelId`, `author` (the first segment), `sha`, `lastModified`, `createdAt`, `private` (the repository is not public), `disabled: false`, `gated: false`, `downloads: 0`, `likes: 0`, `tags: []`, `siblings` (`rfilename` each); the client's `ModelInfo` requires `id` alone [V-code] |
+  | tree, paths-info | L1's shape (R-HF-005). An LFS file's `oid` is the git blob SHA-1 of its pointer (`version https://git-lfs.github.com/spec/v1`, `oid sha256:<hex>`, `size <n>`, one per line), its `lfs` the SHA-256, the size and the pointer's size, as the Hub names them |
+  | refs | `branches` and `tags` (`name`, `ref` as `refs/heads/…` or `refs/tags/…`, `targetCommit`), `converts: []`, and `pullRequests: []` with `include_prs=1` |
+  | `HEAD`, `GET` of `resolve` | R-HF-006's headers from the listing; the stored item |
+
+- **The latest commit** is the one `main` names (Q-HF-53).
+
+Acceptance criteria:
+
+- Unit (`internal/formats/huggingface`, milliseconds): the model info; a tree of an LFS and a regular file whose pointer `oid` equals the
+  vector `git hash-object` gives; refs with a tag.
+- Kit (`formattest.Run` with the class local, about 2 s): the checks of R-ARCH-010 over a model seeded through the data port.
+- Integration (area `huggingfacelocal`, new, about 2 s): the read routes over commits seeded through the data port, `resolve` by branch,
+  tag and commit.
+
+### R-HF-021 · The routes of the classes local and virtual
+Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
+
+Status: **Not built**: package FC-11 declares every route, each write answering 501 until the package beside it builds it.
+
+| Request (below `<repo URL>`) | Classes | Action | Requirement, package |
+|---|---|---|---|
+| the reads of R-HF-003 | all | read | R-HF-020, R-HF-035 |
+| `POST api/repos/create`, `DELETE api/repos/delete` | local, virtual | `deploy`, `delete` | R-HF-022, FC-12 |
+| `POST api/validate-yaml` | local, virtual | read | R-HF-025, FC-12 |
+| `POST api/models/{org}/{name}/preupload/{rev}` | local, virtual | `deploy` | R-HF-024, FC-12 |
+| `POST api/models/{org}/{name}/commit/{rev}` | local, virtual | `deploy` | R-HF-025, FC-12 |
+| `POST`, `DELETE api/models/{org}/{name}/branch/{branch}`; `POST …/tag/{rev}`, `DELETE …/tag/{tag}` | local, virtual | `deploy`, `delete` | R-HF-026, FC-12 |
+| `POST {org}/{name}.git/info/lfs/objects/batch` | local, virtual | `deploy` | R-HF-027, FC-13 |
+| `PUT`, `POST {org}/{name}.git/info/lfs/objects/{oid}/{size}[/{part}]`, `POST …/{size}/verify` | local, virtual | `deploy`, by an upload grant | R-HF-028, FC-13 |
+| `GET api/models/{org}/{name}/xet-write-token/{rev}` | local, virtual | `deploy` | R-HF-029, FC-15 |
+| `GET`, `POST api/xet/write/{org}/{name}/{session}/…` | local, virtual | `deploy`, by a Xet token | R-HF-030, FC-15 |
+| `GET api/models/{org}/{name}/xet-read-token/{rev}` | all | read | R-HF-029, FC-17 |
+| `GET api/xet/read/{org}/{name}/v1/reconstructions/{sha256}`; `GET api/xet/read/{org}/{name}/xorbs/{sha256}/{n}` | all | read, by a Xet token; by a grant | R-HF-034, FC-17 |
+| `GET {org}/{name}`, `GET {org}/{name}/commit/{commit}` | all | read | a redirect to the model's or the commit's page, R-HF-037, FC-19 |
+
+- A write route on a remote answers 405 `method_not_allowed`: a remote is read-only (Q-HF-19 revised). On a virtual without a deployment
+  target it answers 405 `no_deploy_target` (R-REPO-021).
+- `create_pr=1` on any write answers 400: pull requests are not offered
+  ([Q-HF-81](#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check)).
+- `datasets/…`, `api/datasets/…`, `spaces/…`, `api/models/{org}/{name}/lfs-files/duplicate`, `…/commits/…`, `…/settings`, git's smart
+  HTTP below `{org}/{name}.git/` and every other path answer 404 `EntryNotFound`.
+- The routes a client calls without its credential take an upload grant (the LFS objects) or a grant minted for a Xet token's request
+  (the xorb links); the CAS routes take a Xet token
+  ([ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token)).
+  Every route reads the Hub spelling of a Quader token (Q-HF-49).
+
+Acceptance criteria: the kit's route checks with examples per row; unit: a write route on a remote answers 405, `create_pr=1` 400.
+
+### R-HF-022 · `create_repo` and `delete_repo`
+Priority: **P2** · Covers: PKG-HF-005
+
+Status: **Not built** (package FC-12).
+
+`POST api/repos/create` with `{"name", "organization", "type", "visibility"}`, all but `name` optional:
+
+- **The ID** is `{organization}/{name}`, and without `organization` `{username}/{name}`: the client refuses a one-segment URL in the
+  answer [V-code], so a one-segment name lands under the caller as on the Hub (Q-HF-73). A username or an ID outside R-HF-002's grammar
+  answers 400 that names the form `<org>/<name>`. A `type` other than `model` answers 400: datasets and Spaces are not offered.
+- **A new model** gets its first commit (R-HF-020) and the answer 200 `{"url": "<repo URL>/{org}/{name}"}`, with the address the client
+  used (a virtual's through a virtual).
+- **An existing model** answers 409 `{"error": "…", "url": "<repo URL>/{org}/{name}"}`; the client with `exist_ok` passes [V-code]. Two
+  creates of one ID at once: one creates, the other answers that 409. Quader never answers the Hub's "another conflicting operation",
+  which the client sends again without end [V-code].
+- **`visibility`** ([Q-HF-74](#q-hf-74--a-private-model-asked-of-a-repository-others-read-is-refused)): who reads a model is the
+  repository's members and visibility. `"private"` asked of a repository whose visibility is `internal` or `public` answers 400 saying who
+  reads its models; every other value, and any value for an existing model, is ignored, as are `resourceGroupId`, `region` and every
+  other member.
+- **The first create of an ID** in a local repository is the first publish of a name (R-REPO-048): the format supports claims, its
+  package name is the model ID and its document the model info `api/models/{org}/{name}`. Where a remote member of a virtual repository
+  that holds the local one serves the ID, a `deploy` holder gets 403 `shadows_remote_package` and a `manage` holder creates it, audited.
+  The probe reads the Hub's 401 for an unknown model as not served (R-HF-010's `ReadRefusal`, read by the engine's probe [V]
+  [probe.go](../../../internal/proxy/probe.go)), so an anonymous remote decides it. The client with `exist_ok` answers a 403 by reading
+  the model info and gives up only when that fails too [V-code] `hf_api.py` `create_repo`.
+
+`DELETE api/repos/delete` with `{"name", "organization", "type"}` removes the model (R-HF-036) and answers 200; an unknown model answers
+404 `RepoNotFound`, which the client with `missing_ok` passes [V-code].
+
+A create needs `deploy` on the model's path, a delete `delete`; a model the caller may not read answers 404 `RepoNotFound` (R-AUTHZ-016).
+Both are audited as a publish and a removal are.
+
+Acceptance criteria: unit: the ID's placement, the 409's body, the refusal of `private`; integration (`huggingfacelocal`, within FC-12's
+3 s): `create_repo` with `exist_ok` twice, `delete_repo` and then `RepoNotFound`.
+
+### R-HF-023 · How a file is named in a commit: regular or LFS
+Priority: **P2** · Covers: PKG-HF-005
+
+Status: **Not built** (package FC-12).
+
+A file travels one of two ways, and the listing names it so (R-HF-005): **regular**, its content inline in the commit and its ETag the git
+blob SHA-1; **LFS**, uploaded before the commit by the LFS batch or Xet and its ETag the SHA-256. Quader decides it in the preupload's
+answer ([Q-HF-72](#q-hf-72--preupload-sends-a-file-by-lfs-above-10-mb-or-when-its-sample-holds-a-nul-byte)):
+
+| The file | Way |
+|---|---|
+| more than 10,000,000 bytes | LFS |
+| a NUL byte in its sample (the first 512 bytes) | LFS |
+| empty, or any other | regular |
+
+| Example (# example) | Way |
+|---|---|
+| `config.json`, 2 KB of text | regular |
+| `tokenizer.json`, 9 MB of text | regular |
+| `tokenizer.model`, 500 KB, binary | LFS |
+| `model.safetensors`, 2 GB | LFS |
+
+Acceptance criteria: unit: the table, a sample with its only NUL at byte 511, a file of exactly 10,000,000 bytes.
+
+### R-HF-024 · Preupload
+Priority: **P2** · Covers: PKG-HF-005
+
+Status: **Not built** (package FC-12).
+
+`POST api/models/{org}/{name}/preupload/{rev}` with `{"files": [{"path", "sample", "size"}], "gitIgnore", "gitAttributes"}` answers
+`{"files": [{"path", "uploadMode", "shouldIgnore", "oid"}]}`, every requested path in its order:
+
+- `uploadMode`: `lfs` or `regular` by R-HF-023.
+- `shouldIgnore`: `false` for every file. Quader keeps no ignore rules and reads neither `gitIgnore` nor `gitAttributes`.
+- `oid`: for a path the head of `{rev}` holds, its SHA-256 (an LFS file) or its git blob SHA-1 (a regular file), so the client leaves an
+  unchanged file out [V-code]. Only for a caller who may read the model; never for another model's path.
+- The model must exist (404 `RepoNotFound`) and `{rev}` must be one of its branches (404 `RevisionNotFound`).
+
+Acceptance criteria: unit: the answer's order, the `oid` of a changed and of an unchanged file, no `oid` for a caller without read; the
+integration case of R-HF-025 runs through it.
+
+### R-HF-025 · The commit
+Priority: **P2** · Covers: PKG-HF-005
+
+Status: **Not built** (package FC-12).
+
+`POST api/models/{org}/{name}/commit/{rev}`, `Content-Type: application/x-ndjson`, one JSON object `{"key", "value"}` per line:
+
+| `key` | `value` | What Quader does |
+|---|---|---|
+| `header`, the first line and once | `summary` (required), `description`, `parentCommit` | kept with the commit |
+| `file` | `path`, `content` (base64), `encoding: "base64"` | a regular file, stored with its SHA-256 and git blob SHA-1 |
+| `lfsFile` | `path`, `algo: "sha256"`, `oid`, `size` (absent for a copy within the repository) | the file whose SHA-256 is `oid`: an upload this caller holds for this model (R-HF-028, R-HF-031), or a file the model already stores; anything else answers 400 naming the path ([Q-HF-75](#q-hf-75--a-commit-takes-an-lfs-file-the-caller-uploaded-for-the-model-or-the-model-already-holds)) |
+| `deletedFile` | `path` | the path leaves the listing; 404 `EntryNotFound` when the parent lacks it |
+| `deletedFolder` | `path`, a trailing `/` allowed | every path below it leaves; 404 when none does |
+
+- **The listing** is the parent's (the head of `{rev}`), less the deletions, plus the files; for one path a later line wins. A path
+  follows R-HF-002 and has no segment `.git`.
+- **`parentCommit`** (Q-HF-76): 5 to 40 hexadecimal characters, as the client allows [V-code], compared without case as a prefix of the
+  head of `{rev}`; another head answers 412 naming it. Without it the commit goes on the head its transaction finds, so two commits on one
+  branch never lose one.
+- **One transaction** writes the commit, links its items (an upload's session ends there: R-STOR-011 finalize steps 3 and 4) and moves
+  `{rev}`. A refusal leaves no commit; a regular file stored before it is an unreferenced blob for the collection.
+- **The answer** is 200 `{"commitUrl": "<repo URL>/{org}/{name}/commit/{commit}", "commitOid": "{commit}"}`. The client cuts
+  `commitUrl` at `/commit/` and parses the rest below its endpoint [V-code], so the URL keeps the address the client used.
+- `{rev}` must be a branch: a tag or a commit answers 400, an unknown branch 404 `RevisionNotFound`, an unknown model 404 `RepoNotFound`.
+  `hot_reload` is ignored.
+- **The card's check.** A commit with `README.md` is preceded by `POST api/validate-yaml` `{"content", "repoType"}` [V-code], which
+  answers 200 `{"errors": [], "warnings": []}`: Quader checks no card (Q-HF-81) and reads its facts bounded where it shows them
+  (R-HF-019). The client reads that answer as JSON before its status, so every answer of the route is JSON in the format's shape.
+- A commit's files are scanned as every uploaded artifact (R-MAL-001, the model check of R-MAL-044) and its version is published as
+  every format's: audited, with its change events.
+
+Acceptance criteria:
+
+- Unit: the reader over every kind of line; a second `header`, an unknown key, a line above its bound, a `file` above 10,000,000 bytes;
+  a stale and a five-character `parentCommit`.
+- Integration (`huggingfacelocal`, about 3 s with R-HF-022 and R-HF-026, files of a few KiB): `create_repo`, preupload, a commit of a
+  regular file, an LFS file of R-HF-028 and a `README.md` after its check; a stale `parentCommit` refused; the second commit's listing
+  keeps the first's unchanged file without a new blob.
+
+### R-HF-026 · Branches and tags
+Priority: **P2** · Covers: PKG-HF-005
+
+Status: **Not built** (package FC-12).
+
+| Request | Answer |
+|---|---|
+| `POST api/models/{org}/{name}/branch/{branch}` `{"startingPoint"}` | 200 `{}`: the branch at the commit `startingPoint` resolves to (a branch, a tag or a commit of the model; without it `main`'s head); 409 when the name is taken, which the client with `exist_ok` passes [V-code]; an unknown starting point 404 `RevisionNotFound` |
+| `DELETE …/branch/{branch}` | 200; `main` answers 409: the client's documentation says `main` cannot be deleted [V-code], the status is Quader's |
+| `POST …/tag/{rev}` `{"tag", "message"}` | 200 `{}`: the tag, with its message, at the commit `{rev}` resolves to; 409 when taken |
+| `DELETE …/tag/{tag}` | 200 |
+
+- **Names** ([Q-HF-77](#q-hf-77--branch-and-tag-names-read-one-way-main-stays-a-tag-does-not-move)): R-HF-002's revision grammar, not
+  40 hexadecimal characters (that is a commit) and not starting with `refs/`; a branch and a tag never share a name (409).
+- A tag never moves: it is deleted and created again.
+- A create needs `deploy`, a delete `delete` on the model's path. A deleted name is no trash entry: it holds no content (R-HF-036).
+
+Acceptance criteria: unit: the names; integration (within R-HF-025's 3 s): a branch from a tag, a tag on it, `main` kept; e2e (R-HF-039):
+`hf upload --revision dev` creates `dev`.
+
+### R-HF-027 · The LFS batch
+Priority: **P2** · Covers: PKG-HF-005
+
+Status: **Not built** (package FC-13).
+
+`POST {org}/{name}.git/info/lfs/objects/batch` (`application/vnd.git-lfs+json`) with `{"operation", "transfers", "objects": [{"oid",
+"size"}], "hash_algo", "ref"}` answers in that media type `{"transfer", "objects", "hash_algo": "sha256"}`:
+
+- `operation` other than `upload` answers 422. `hash_algo` may be `sha256` (huggingface_hub) or `sha_256` (huggingface.js) [V-code]; any
+  other answers 422. `ref` is not read.
+- Per object, in its order:
+
+  | The object | Its entry |
+  |---|---|
+  | a file this model stores, to a caller who may read the model, or an upload this caller holds for it, of this size | `{"oid", "size"}` without `actions`: the client skips it [V-code] |
+  | at most `storage.uploads.part_size` | `actions.upload.href`: the object's URL (R-HF-028); `actions.verify` |
+  | larger | `actions.upload.header`: `chunk_size` = `storage.uploads.part_size` and the keys `00001` to the last part, ⌈size / chunk_size⌉, each the part's URL; `href` the completion's URL; `actions.verify` |
+  | above the session's bound (R-STOR-117) | `error: {"code": 413, "message"}` naming the key that raises it |
+  | an `oid` that is no 64 lower-case hexadecimal characters, a negative `size` | `error: {"code": 422, "message"}` |
+
+- **Nothing stored elsewhere is ever "already stored"**
+  ([Q-HF-65](#q-hf-65--no-route-tells-a-caller-what-is-stored-outside-its-own-model-and-upload)): only the model's own files and the
+  caller's own uploads skip.
+- `transfer` is `multipart` when an entry is, else `basic`; never `xet`, so huggingface.js uploads by LFS
+  ([Q-HF-63](#q-hf-63--both-write-paths-and-huggingfacejs-stays-on-lfs)). Each action carries `expires_in`, its grant's remaining life.
+
+Acceptance criteria: unit: each row of the table, both spellings of `hash_algo`; the integration case is R-HF-028's.
+
+### R-HF-028 · LFS transfers into an upload session
+Priority: **P2** · Covers: PKG-HF-005
+
+Status: **Not built** (package FC-13).
+
+The URLs of R-HF-027 lie below `{org}/{name}.git/info/lfs/objects/{oid}/{size}`. The client sends no credential to them [V-code], so each
+carries an upload grant: R-EP-021's form, bound to the batch request's token, the URL's path and host, alive for the rest of
+`storage.uploads.session_max_age`, at most 24 h and never past the token's expiry
+([Q-HF-70](#q-hf-70--the-urls-of-an-lfs-upload-carry-a-grant-of-the-batch-requests-token), ADR-486).
+
+| Request | What Quader does |
+|---|---|
+| `PUT …/{oid}/{size}`, basic | the body is the object, staged as a session of one part |
+| `PUT …/{oid}/{size}/{n}`, part n | appended to the session at (n − 1) · `chunk_size`; answers `ETag: "<the part's SHA-256>"` |
+| `POST …/{oid}/{size}` `{"oid", "parts"}`, the completion | the parts must be 1 to n with the ETags answered; finalize steps 1 and 2 of R-STOR-011 bring the session to `assembled`; a SHA-256 or size that is not the object's answers 400 and aborts it |
+| `POST …/{oid}/{size}/verify` `{"oid", "size"}`, with the client's token | 200 when the caller's upload of the object is assembled or the model stores it; 404 otherwise |
+
+- **The session** (R-STOR-011) starts with the first request that carries bytes, so a batch of 256 objects opens none ahead; it declares
+  `size` (R-STOR-117: above the bound 413 before a byte is read) and binds the caller, the repository, the model and the oid. Each request
+  is decided as the grant's token's own, `deploy` on the model's path, every time.
+- **Parts in order** ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)): a session takes bytes in order. A part that
+  arrives before its predecessor is complete waits, its body unread, until its turn, at most 5 minutes, then 409; a part already received
+  answers its ETag without reading the body (a retry). huggingface_hub sends parts one by one, huggingface.js five at once [V-code].
+- **Held for the commit:** an assembled session waits for the commit that names its oid (R-HF-025). One no commit takes expires as any
+  session (`session_ttl`, `session_max_age`); until then its bytes count toward the caller's `storage.uploads.max_staged_bytes`.
+
+```mermaid
+sequenceDiagram
+  participant C as hf with HF_HUB_DISABLE_XET=1
+  participant Q as Quader at the repo URL
+  participant S as object store
+  C->>Q: POST api/models/acme/m/preupload/main
+  Q-->>C: model.safetensors lfs
+  C->>Q: POST acme/m.git/info/lfs/objects/batch
+  Q-->>C: chunk_size, part URLs 00001 to 00003 with grants, verify
+  loop each part, no credential
+    C->>Q: PUT objects/oid/size/n
+    Q->>S: UploadPart into the session
+    Q-->>C: 200 with ETag
+  end
+  C->>Q: POST objects/oid/size with the parts
+  Q->>S: last part, complete, SHA-256 checked
+  Q-->>C: 200, the upload assembled
+  C->>Q: POST objects/oid/size/verify with HF_TOKEN
+  Q-->>C: 200
+  C->>Q: POST api/models/acme/m/commit/main with an lfsFile line
+  Q->>S: copy to the content address, item linked
+  Q-->>C: commitUrl and commitOid
+```
+
+Acceptance criteria:
+
+- Unit (milliseconds): a grant on another path, another part or expired; a part that arrives early and waits; the retry of a received part;
+  a completion that lacks a part; an oid the bytes do not match.
+- Integration (`huggingfacelocal`, about 2 s): a basic object of 2 KiB, and an object of 5 MiB and 1 KiB in two parts of S3's least part
+  size (5 MiB) sent second part first, each then committed.
+
+### R-HF-029 · The Xet tokens
+Priority: **P2** · Covers: PKG-HF-015
+
+Status: **Not built** (package FC-15 the write token, FC-17 the read token).
+
+| Request | Who | The token's grant, `casUrl` |
+|---|---|---|
+| `GET api/models/{org}/{name}/xet-write-token/{rev}` | `deploy` on the model; `{rev}` a branch of an existing model | `push` on the model; `<repo URL>/api/xet/write/{org}/{name}/{session}`, a new random session ID |
+| `GET api/models/{org}/{name}/xet-read-token/{rev}` | read on the model, anonymous on a public repository | `pull` on the model; `<repo URL>/api/xet/read/{org}/{name}` |
+
+- **Both forms** stand in each answer: the body `{"accessToken", "exp", "casUrl"}` that hf_xet reads, and the headers `X-Xet-Cas-Url`,
+  `X-Xet-Access-Token`, `X-Xet-Token-Expiration` that huggingface_hub reads for a download [V-code]; `exp` in Unix seconds.
+- **The token** ([Q-HF-69](#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind), ADR-486) is a registry token of R-OCI-005's
+  form, keys and checks, of the kind Xet: the principal or anonymous, the Quader token it narrows, the endpoint, a grant of one entry
+  (the repository, the model, `pull` or `push`) and the readable claim `x`. It lives 900 s, never past the token it narrows. The stage
+  accepts it only on a route that declares `Route.XetToken` (R-HF-030, R-HF-034) and accepts no other registry token there; below `/v2/`
+  it refuses a Xet token.
+- hf_xet asks the write token again before `exp` and keeps the first answer's `casUrl` [V-code]: a refresh's new session ID creates
+  nothing, because a session exists from its first CAS request (R-HF-030).
+- `create_pr=1` (the client asks `…/xet-write-token/None?create_pr=1` [V-code]) answers 400 (R-HF-021).
+
+Acceptance criteria: unit: both forms; the claims; a Xet token refused below `/v2/` and an OCI registry token refused on a CAS route; the
+token's end with its Quader token's revocation. The integration cases are R-HF-030's and R-HF-034's.
+
+### R-HF-030 · The Xet upload and its CAS routes
+Priority: **P2** · Covers: PKG-HF-005, PKG-HF-015
+
+Status: **Not built** (package FC-15).
+
+A Xet upload is a session of its own, named by its `casUrl` ([Q-HF-64](#q-hf-64--a-xet-upload-has-a-casurl-of-its-own)). Its first CAS
+request creates its row, bound to the Xet token's principal, the repository and the model; a request of another principal or for another
+model answers 404, as for an unknown session (R-STOR-011 step 1). Below `<repo URL>/api/xet/write/{org}/{name}/{session}`:
+
+| Request | Answer |
+|---|---|
+| `GET v1/chunks/default/{hash}` | 404, always (Q-HF-65): the client then uploads its xorbs [V-code] |
+| `POST v1/xorb-grants/default/{hash}` | 404: the client posts the xorb itself [V-code] |
+| `POST v1/xorbs/default/{hash}` | the body, a xorb of at most 65 MiB that R-HF-032's reader takes, stored below the session under its hash: `{"was_inserted": true}`; a hash this session holds: `{"was_inserted": false}`; too large 413, no xorb 400 |
+| `POST v2/shards` | 501: the client sends v1 [V-code] |
+| `POST v1/shards` | the shard, at most 128 MiB: each file it names is reassembled (R-HF-031); `{"result": 1}` |
+| any other path below the session | 404 |
+
+- The xorbs count toward the caller's `storage.uploads.max_staged_bytes` and the session toward `max_open_sessions` (R-STOR-117); a xorb
+  that would cross the bound answers 413 naming the key.
+- **The end:** once commits have linked every file reassembled from the session, it ends and its xorbs are removed; a session that does
+  not end so expires as an upload session (`session_ttl`, `session_max_age`, R-STOR-011 Expiry).
+- hf_xet's telemetry goes to `/v1/telemetry` at the host's root [V-code]: no route of the format; Quader answers 404 and the client drops
+  it without a retry.
+
+```mermaid
+sequenceDiagram
+  participant C as hf with hf_xet
+  participant Q as Quader at the repo URL
+  participant S as object store
+  C->>Q: POST api/repos/create, then preupload
+  Q-->>C: url, model.safetensors lfs
+  C->>Q: GET api/models/acme/m/xet-write-token/main with HF_TOKEN
+  Q-->>C: accessToken, exp, casUrl api/xet/write/acme/m/session
+  C->>Q: GET casUrl/v1/chunks/default/hash with the Xet token
+  Q-->>C: 404, always
+  C->>Q: POST casUrl/v1/xorb-grants/default/hash
+  Q-->>C: 404
+  C->>Q: POST casUrl/v1/xorbs/default/hash
+  Q->>S: the xorb below the session
+  Q-->>C: was_inserted true
+  C->>Q: POST casUrl/v2/shards
+  Q-->>C: 501
+  C->>Q: POST casUrl/v1/shards
+  Q->>S: chunks decoded and joined, SHA-256 checked, staged
+  Q-->>C: result 1
+  C->>Q: POST api/models/acme/m/commit/main with an lfsFile line
+  Q->>S: copy to the content address, item linked, xorbs removed
+  Q-->>C: commitUrl and commitOid
+```
+
+Acceptance criteria: unit: each row's answer, the binding to the principal and the model, the bound; integration (`huggingfacelocal`, about
+2 s, under 200 KiB): the xorb and shard recorded with hf_xet (R-HF-032's fixtures) posted through the routes, then the file's commit; the
+chunk lookup's 404 for a chunk the repository holds; another principal's request into the session answers 404.
+
+### R-HF-031 · A shard's files are reassembled and held by SHA-256
+Priority: **P2** · Covers: PKG-HF-015
+
+Status: **Not built** (package FC-15, on R-HF-032).
+
+- **Reassembly.** For each file entry of a shard, in order: each segment names a xorb of this session and a range of its chunks; the chunks
+  are decoded (R-HF-032), their length checked against the segment's, and appended to an upload session of the file (R-STOR-011) that
+  binds the caller, the repository and the model. A xorb the session lacks answers 400 naming it: xorbs are never looked for outside it
+  (Q-HF-65).
+- **The SHA-256** is computed while the file is written and compared with the shard's metadata extension, which huggingface_hub always
+  fills [V-code]; a mismatch answers 400 and aborts the file. Without the extension the computed value stands, and the commit's `oid`
+  decides (R-HF-025).
+- **Held for the commit** in `assembled`, as an LFS upload (R-HF-028). A shard can name one chunk many times, so a file is bounded and
+  counted by its own size (R-STOR-117, `max_staged_bytes`), beside the xorbs it came from.
+- Nothing hashes a chunk or a xorb: no BLAKE3, no chunker
+  ([Q-HF-66](#q-hf-66--a-shards-files-are-reassembled-at-the-shards-upload-and-checked-by-sha-256-without-blake3)). A wrong xorb hash in
+  a shard spoils only the caller's own file, which its SHA-256 catches.
+- Progress is recorded per part of the file's session, so a shard request cut by a drain continues where it stopped when it is sent again.
+  The client sends a shard without a read timeout [V-code]; the reassembly reads the file's xorbs once and writes the file once, so its
+  time grows with the file as a finalize's copy does (R-STOR-117).
+
+Acceptance criteria: unit (about 1 s): a shard of two files that share a xorb, a segment past its xorb's end, a missing xorb, a SHA-256
+mismatch, a reassembly cut and continued; the integration case is R-HF-030's.
+
+### R-HF-032 · The codecs of Xet's objects
+Priority: **P2** · Covers: PKG-HF-015
+
+Status: **Not built** (package FC-14).
+
+The leaf `internal/formats/huggingface/xet/` reads and writes, by xet-core 1.8.2's definitions [V-code]:
+
+| Object | Read | Written |
+|---|---|---|
+| chunk | the 8-byte header: version 0, compressed length (3 bytes, little-endian), scheme (0 none, 1 LZ4 frame, 2 byte grouping by 4 then LZ4 frame), uncompressed length (3 bytes); at most 128 KiB uncompressed and 256 KiB compressed | scheme 0 alone (R-HF-034) |
+| xorb | its chunks one after another up to its footer `XETBLOB`; at most 8,192 chunks and 64 MiB uncompressed | — |
+| shard | the header, the file entries (segments of xorb hash, flags, bytes, first and end chunk; verification entries; the SHA-256 extension) and the footer; the CAS section is skipped | — |
+
+- Decoding is bounded by the headers: no chunk decompresses beyond its declared length, and a declared length above its bound refuses the
+  object (R-ARCH-028). No BLAKE3 and no content-defined chunker
+  ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)); one Go module for the LZ4 frame,
+  chosen by FC-14 with its licence [NV].
+- Fixtures: a xorb and a shard of two small files, recorded once with hf_xet 1.8.2, under 200 KiB in `testdata/`.
+
+Acceptance criteria: unit (about 1 s): the fixtures read back to their files; a header above the bound, a cut chunk, scheme 3 and a
+segment past its xorb refused; R-ARCH-028's fuzz targets over the xorb and shard readers.
+
+### R-HF-033 · Xet reads above the threshold: the signals and the limit
+Priority: **P2** · Covers: PKG-HF-007, PKG-HF-015
+
+Status: **Not built** (package FC-16).
+
+- **The threshold.** `huggingface.xet_read_threshold` (# default `50000000000`, the client's `MAX_HTTP_DOWNLOAD_SIZE` [V-code]; 1 MiB to
+  50,000,000,000). A `HEAD` of `resolve` for a larger file adds `X-Xet-Hash: <the file's SHA-256>` and
+  `Link: <<repo URL>/api/models/{org}/{name}/xet-read-token/{commit}>; rel="xet-auth"`, in every class (a remote's from the listing, also
+  before the file is stored). A file at or below it gets neither (R-HF-008). No tree carries `xetHash`, so `snapshot_download` sends the
+  `HEAD` [V-code]. `GET` of `resolve` serves every file by HTTP as before.
+- **The limit** ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)): a new remote's
+  `limits.maxArtifactBytes` becomes 161,061,273,600 (150 GiB), the most a staged fill and an upload session hold at the default part size
+  (10,000 × 16 MiB, R-STOR-117, R-STOR-118); a local repository's bound is the session's. The Hub's own limit, 500 GB a file [V-doc], needs
+  a larger `storage.uploads.part_size` and `max_size`, which the operator raises together.
+
+Acceptance criteria: unit: the headers one byte below, at and above the threshold; integration (`huggingfaceremote`, about 1 s): with the
+threshold at 1 MiB a stored 2 MiB file's `HEAD` carries both signals and a 512 KiB file's none.
+
+### R-HF-034 · A stored file's reconstruction
+Priority: **P2** · Covers: PKG-HF-015
+
+Status: **Not built** (package FC-17).
+
+Below `<repo URL>/api/xet/read/{org}/{name}`, the read token's `casUrl`:
+
+| Request | Answer |
+|---|---|
+| `GET v1/reconstructions/{sha256}`, optionally `Range: bytes=a-b` of the file | the v1 answer below for a file of the model with this SHA-256 the caller may read; else 404; a range beyond the end 416 |
+| `GET v2/reconstructions/{id}` | 501: hf_xet asks v1 [V-code] |
+| `GET v1/reconstructions?file_id=…`, `v2/file-chunk-hashes/…` | 404: only git_hf asks them [V-code] |
+| `GET xorbs/{sha256}/{n}` with one `Range` | the bytes of the synthesized xorb n, without a credential, by its grant |
+
+- **Synthesized xorbs** (Q-HF-67): nothing is chunked or stored for Xet. The file is cut into chunks of 65,536 bytes, the last shorter,
+  each written with scheme 0 behind its header; xorb n holds chunks 1,000 · n to 1,000 · n + 999 (at most 65,544,000 bytes, within the
+  client's 64 MiB); its hash is the hexadecimal SHA-256 of `quader xet xorb v1`, the file's SHA-256 and n (8 bytes, big-endian). Every
+  offset is arithmetic.
+
+  ```
+  file      | c0 | c1 | … | c999 | c1000 | …        chunks of 65,536 bytes
+  xorb 0    [h c0][h c1] … [h c999]                h: the 8-byte header, scheme 0
+  xorb 1    [h c1000] …
+  ```
+
+- **The v1 answer** for bytes a to b: `offset_into_first_range` is a − 65,536 · ⌊a / 65,536⌋; one term per xorb the range touches
+  (`hash`, `unpacked_length`, `range` `{start, end}` of chunk indexes within the xorb, `end` exclusive); `fetch_info[hash]` one entry with
+  that `range`, the xorb's `url` and `url_range` `{start, end}`, the bytes of those chunks in the xorb, `end` inclusive [V-code].
+- **The link** carries a grant naming the Quader token the read token narrows (ADR-486), alive 3,600 s. An expired grant answers 403, on
+  which hf_xet asks for the reconstruction again [V-code]; every other refusal is R-EP-021's. The body is read from the stored file
+  (R-STOR-012), the headers between its chunks; a `Range` of several ranges answers 416, since v1 names one per URL.
+- **A remote's file not stored yet:** the reconstruction answers from the listing; a link starts the file's background download
+  (R-REPO-065) when none runs and answers 503 with `Retry-After: 30` until the file is stored. hf_xet retries a 503 for up to 6 minutes
+  [V-code]; a longer fetch fails the download ([H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries)).
+
+Acceptance criteria: unit (milliseconds): the answer for a range across a xorb's end, the last short chunk, the 416, a link's bytes
+decoded by R-HF-032; integration (`huggingfacelocal` and `huggingfaceremote`, about 1.5 s): with the threshold at 1 MiB a stored 2 MiB
+file's reconstruction and links decode to the file, and an expired link answers 403; e2e (R-HF-039): `hf download` of a 2 MiB file by
+Xet. This closes [H-2921](#h-2921--files-over-50-gb-are-out-of-reach-for-huggingface_hub) for both classes.
+
+### R-HF-035 · The class virtual
+Priority: **P2** · Covers: PKG-HF-001, PKG-HF-014
+
+Status: **Not built** (package FC-18).
+
+- **Reads** ([Q-HF-79](#q-hf-79--a-virtual-resolves-a-model-to-one-member-writes-go-to-the-deployment-target-and-answer-with-the-virtuals-address)):
+  a model resolves to one member per request: R-REPO-019's members in order after claims and pin rules (R-REPO-023), the first that holds
+  it, a local member with the model, then a remote member whose cache holds its document, then the remote members' upstreams. Every route
+  of the request answers from that member: model info, listing, files, refs. A request that names a commit goes to the member that holds
+  it. Two members' commits and branches are never merged.
+- **Writes**, every write row of R-HF-021, run on the deployment target as if addressed to it (R-REPO-021); without one 405
+  `no_deploy_target`. Each answer names the virtual's address (`url`, `commitUrl`, the LFS URLs, `casUrl`), because the client parses
+  them below the endpoint it was given [V-code]. A write for a model the target does not hold answers 404 `RepoNotFound` whose message
+  names the target: after a create refused by the shadowing check (R-HF-022) the client finds the remote member's model through the
+  virtual and goes on to the preupload, which ends there.
+- **Xet:** the write token's session belongs to the target; the read token and the links read the resolving member's file, a remote
+  member's by R-HF-034.
+- A probe through the virtual reaches the resolving remote member (R-REPO-065).
+
+Acceptance criteria: unit: the resolution over a local and a remote member with one model, a claim that pins it to the remote;
+integration (area `huggingfacevirtual`, new, about 2 s): a model of a local and one of a remote member read through the virtual; a commit
+through the virtual lands in the target and its `commitUrl` names the virtual.
+
+### R-HF-036 · Removal and the trash
+Priority: **P2** · Covers: PKG-HF-005
+
+Status: **Not built** (package FC-11 on the trash of M8-P1; `delete_repo` FC-12).
+
+| What | How | The trash (R-STOR-022) |
+|---|---|---|
+| a model | `delete_repo`, or its delete on the screen | every commit, file, branch and tag in one trash operation |
+| a commit | the version's delete on the screen or the API (R-STOR-018), a cleanup rule | its files and its version row; a commit a branch or a tag names answers 409 naming them, and a cleanup rule keeps it (FC-21's protector) |
+| a branch, a tag | R-HF-026 | none: a name holds no content |
+| a file | `deletedFile`, `deletedFolder` in a commit | none: the new commit leaves it out, earlier commits keep it |
+
+- A trashed commit, its listing and its refs are invisible to every route; a restore brings them back with their items through
+  `OnItemsRestored` (R-STOR-023). A restore of a model whose ID was created again since answers 409 `model_exists` and restores nothing
+  ([Q-HF-80](#q-hf-80--a-model-is-removed-to-the-trash-as-one-operation-a-commit-a-ref-names-is-not-removed-alone)).
+- A remote's cache bypasses the trash (Q-STOR-745).
+
+Acceptance criteria: unit: the 409 for a commit a ref names; integration (`huggingfacelocal`, with M8-P1's trash): `delete_repo`, the model
+gone from every route, its restore, and a restore refused once the ID exists again.
+
+### R-HF-037 · Screens and setup of the classes local and virtual
+Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005, PKG-HF-014
+
+Status: **Not built** (package FC-19).
+
+By the owner's product rules ("simple by default, details on demand", R-UI-067):
+
+| Screen | Plain path | Details on demand |
+|---|---|---|
+| "New Hugging Face repository" | the class (remote, local, virtual), the key, members and visibility | a virtual's members and deployment target; a remote's as today |
+| A local model | its files, branches and tags by name, its card; **Upload files** makes one commit of the chosen files on a branch, `main` in the field | a commit's hash with its copy action (R-UI-283) |
+| A local commit | named by its branches and tags, else by its summary and date ("Upload folder using huggingface_hub, 13 Dec 2026") | the hash in **Details** |
+| Setup of a local or virtual repository | `export HF_ENDPOINT=<repo URL>`, `HF_TOKEN` as R-HF-013, `hf upload <org>/<name> ./folder`, and `hf download` as for a remote | `HF_HUB_DISABLE_XET=1` for an upload by LFS |
+
+- The model's URL and the commit URL `hf upload` prints answer a browser with a redirect to the model's and the commit's page (R-HF-021).
+- The guide names both ways a file travels and that Xet needs nothing set.
+
+Acceptance criteria: web unit tests (about 1 s); renders in both schemes, wide and narrow (about 8 tests): the creation form with each
+class, a local model with two branches and a tag, the upload dialog, the setup.
+
+### R-HF-038 · Limits for untrusted uploads
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages FC-12, FC-13, FC-15).
+
+Every upload is untrusted input (R-ARCH-028):
+
+| Input | Bound | Beyond |
+|---|---|---|
+| `create_repo`, `delete_repo`, branch and tag bodies | 64 KiB | 413 |
+| `validate-yaml` body | 16 MiB | 413 |
+| preupload | 1,000 files (the client sends 256 [V-code]), 1 MiB of body, a sample of 512 bytes | 400 |
+| commit: one line, the operations, the body | 16 MiB, 100,000, `storage.uploads.max_size` | 400, 400, 413 |
+| commit: a `file` decoded, `summary`, `description` | 10,000,000 bytes, 1 KiB, 64 KiB | 400 |
+| commit: the listing it makes | R-HF-016's 100,000 entries | 400 |
+| LFS batch | 1,000 objects, 1 MiB of body | 400 |
+| an LFS object, a reassembled file | the session's bound (R-STOR-117) | 413 |
+| a xorb, a shard | 65 MiB, 128 MiB | 413 |
+| a chunk | 128 KiB uncompressed, 256 KiB compressed | 400 |
+| the bytes staged, the sessions open | `storage.uploads.max_staged_bytes`, `max_open_sessions` | 413, 429 |
+
+The kit's crafted inputs add: a commit line that is no JSON, a path with `..` and one with `.git`, an `lfsFile` oid of 63 characters, a
+shard whose segment points past its xorb, a chunk whose header declares 129 KiB.
+
+Acceptance criteria: unit per row; R-ARCH-028's fuzz targets over the NDJSON reader and the shard reader.
+
+### R-HF-039 · The test suites of L3
+Priority: **P2** · Covers: quader-only
+
+Status: **Not built** (packages FC-11 to FC-20, each its share).
+
+| Tier | What | Data | Seconds |
+|---|---|---|---|
+| Unit (`internal/formats/huggingface`, `…/xet`) | rows, routes, the NDJSON reader, the preupload rule, names, LFS answers and grants, Xet tokens and routes, reassembly, codecs, the reconstruction's arithmetic | JSON fixtures; Xet fixtures under 200 KiB | about 3 more package seconds |
+| Kit | `formattest.Run` with the class local | fixtures | about 2 |
+| Integration `huggingfacelocal` (new area) | R-HF-020, R-HF-022, R-HF-024 to R-HF-031, R-HF-034, R-HF-036 | files of a few KiB; one LFS object of 5 MiB and 1 KiB; one file of 2 MiB | about 10 |
+| Integration `huggingfacevirtual` (new area) | R-HF-035 | a few KiB | about 2 |
+| Integration `huggingfaceremote` | R-HF-033 and R-HF-034 for a remote | one file of 2 MiB | about 2 more |
+| e2e set `huggingface` | `hf upload` with `HF_HUB_DISABLE_XET=1` and with `hf_xet`; `--revision` creating a branch; a tag; `hf download` of a 2 MiB file by Xet with `huggingface.xet_read_threshold` at 1 MiB; a download through a virtual | files of a few KiB, one of 2 MiB | about 30 more |
+| Renders | R-HF-037 | one model of two branches and a tag | about 8 tests |
+
+With 25 formats nothing changes for another format: the cases stay in the format's own areas and its own leg, which no shared push starts.
+
 ## Test plan
 
 | Tier | What | Data | Seconds [I] |
@@ -732,29 +1376,31 @@ the integration case of R-HF-018 reads the three facts of the stub's card; the w
 | e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN` | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
 
-The plan states each package's share and what it adds to every leg.
+L3 adds R-HF-039's rows: about 3 unit package seconds, 14 integration seconds in two new areas and one existing, about 30 seconds in the
+format's own e2e set, and about 8 renders; no other format's leg gains a second. The plan states each package's share and what it adds to
+every leg.
 
 ## Catalog coverage
 
-| Entry | Priority | L1 |
+| Entry | Priority | Where |
 |---|---|---|
-| PKG-HF-001 | P2 | the class `remote` (R-HF-001); `local` and `virtual` in L3 |
+| PKG-HF-001 | P2 | the class `remote` (R-HF-001); `local` (R-HF-020) and `virtual` (R-HF-035) in L3 |
 | PKG-HF-002 | P2 | R-HF-001 |
 | PKG-HF-003 | P2 | R-HF-009 |
 | PKG-HF-004 | P2 | R-HF-002 |
-| PKG-HF-005 | P2 | L3 (uploads need the class `local`; with `hf_xet` installed they need Xet) |
+| PKG-HF-005 | P2 | L3: R-HF-020 to R-HF-031, R-HF-036; models only (datasets stay [Deferred](#deferred)), no layout of the catalog's companion tool |
 | PKG-HF-006 | P2 | R-HF-003 to R-HF-005, R-HF-012 |
-| PKG-HF-007 | P2 | R-HF-006, R-HF-007, R-HF-011 |
+| PKG-HF-007 | P2 | R-HF-006, R-HF-007, R-HF-011; above 50 GB by Xet in L3 (R-HF-033, R-HF-034), and through a virtual too (R-HF-035), unlike the catalog |
 | PKG-HF-008 | P2 | R-HF-013, without the catalog's timeouts (Q-HF-13) |
 | PKG-HF-009 | P2 | R-HF-002: storage by commit |
 | PKG-HF-010, PKG-HF-011 | Later | not offered: another product's older layout; Quader has no such content to import |
 | PKG-HF-012 | P2 | R-HF-001, R-HF-004, R-HF-011; any Hub-compatible upstream, not `huggingface.co` alone |
 | PKG-HF-013 | P2 | R-HF-009 |
-| PKG-HF-014 | P2 | L3 (the class `virtual`) |
-| PKG-HF-015 | P2 | L3: Quader sends no Xet signal (R-HF-008) |
+| PKG-HF-014 | P2 | L3: R-HF-035 |
+| PKG-HF-015 | P2 | L1 sends no Xet signal (R-HF-008); L3 writes by Xet (R-HF-029 to R-HF-032) and reads above the threshold (R-HF-033, R-HF-034) |
 | PKG-HF-016 | P2 | not offered: the catalog's companion tool is another product's |
 | PKG-HF-017 | P2 | [malware-scanning.md](../malware-scanning.md) R-MAL-044: a model check of Quader's own whose verdict counts under the switch (Q-HF-16) |
-| PKG-HF-018 | P2 | R-HF-003 (the read endpoints) |
+| PKG-HF-018 | P2 | R-HF-003 (the read endpoints); R-HF-021 (the write endpoints of L3) |
 
 ## Changes to other pages
 
@@ -764,11 +1410,23 @@ row and the protocol line of this page in [spec/README.md](../README.md). Made b
 format's row in R-OPS-049's table, in R-REPO-062's preset table and R-REPO-066's list of presets, in R-REPO-065's probe table, in
 R-SIG-063's table, R-ARCH-003's tree line, and the catalog fact `DefaultMaxArtifactBytes` beside `DefaultMetadataTTLSeconds` (Q-HF-11).
 
+L3, made in its specification (package FC-10): [security/huggingface.md](../../security/huggingface.md) and its row in
+[security/README.md](../../security/README.md), this page among R-STOR-117's users ([storage.md](../storage.md)), [ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token).
+Made by the packages that build it:
+
+| Page | Change | Package |
+|---|---|---|
+| [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant` and `Route.XetToken`; `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/` | FC-13, FC-15 |
+| [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant; a Xet token's request gets a grant for the xorb link | FC-13, FC-17 |
+| [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes | FC-15 |
+| [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits, no longer for "no local class" | FC-11 |
+| [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes; the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
+
 ## Deferred
 
-L3 of block L: the classes `local` (uploads by LFS with `HF_HUB_DISABLE_XET=1`, or Xet) and `virtual`; datasets (`datasets/…`,
-`api/datasets/…`); Xet for downloads over 50 GB. Ollama's view of the Hub (`hf.co/{org}/{name}:{quant}`) is not this format's: it is an
-Ollama remote of the preset `huggingface-gguf` ([formats/ollama.md](ollama.md) R-OLL-014, Q-HF-59). Later: a link of an unchanged file of a new commit to the stored one by its SHA-256 (Q-HF-6).
+Datasets (`datasets/…`, `api/datasets/…`) in every class; what L3 does not offer
+([Q-HF-81](#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check)). Ollama's view of the Hub (`hf.co/{org}/{name}:{quant}`) is not this format's: it is an
+Ollama remote of the preset `huggingface-gguf` ([formats/ollama.md](ollama.md) R-OLL-014, Q-HF-59). Later: a remote's link of an unchanged file of a new commit to the stored one by its SHA-256 (Q-HF-6).
 
 ## Security notes
 
@@ -786,10 +1444,15 @@ Ollama remote of the preset `huggingface-gguf` ([formats/ollama.md](ollama.md) R
   file system ([R-MAL-044](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). A
   training checkpoint's own classes (transformers' `TrainingArguments`, a scikit-learn estimator) are no malware: they are shown as the
   verdict's detail.
+- L3's write path, its tokens, grants and bounds are a perspective of their own:
+  [security/huggingface.md](../../security/huggingface.md). In short: only `deploy` on a model's path writes it; a Xet token opens one
+  model of one repository, `pull` or `push`, for 900 s; an upload URL works without the client's credential until its session ends, and
+  the SHA-256 of every file decides its integrity; no route tells a caller what is stored outside its own model and uploads (Q-HF-65).
 
 ## Decisions
 
-Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
+Each question below was decided by the development agent from the listed options; the choices stand until the owner objects, except
+[Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit), which is open for the owner and written with its recommended option.
 
 ### Q-HF-1 · One format `huggingface` at `/api/huggingface/`, on the page `formats/huggingface.md` with the prefix `R-HF`
 
@@ -821,6 +1484,9 @@ can write itself.
 
 **Applied in the spec:** R-HF-001, [Deferred](#deferred), [Catalog coverage](#catalog-coverage).
 
+**Revised** on 2026-12-13 (package FC-10 of the formats completion plan): L3 specifies (b) and the class `virtual` (R-HF-020 to
+R-HF-039); datasets stay deferred.
+
 ### Q-HF-3 · The repository URL is the client's endpoint, with a path, and L1 binds no host root
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -850,6 +1516,10 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a).
 
 **Applied in the spec:** R-HF-005, R-HF-006, R-HF-008.
+
+**Revised** on 2026-12-13 (package FC-10): L3 builds (c) above the client's 50 GB alone, with xorbs synthesized from the stored file and
+no hashing of Xet's own ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)); below the
+threshold (a) stands, and no upstream signal passes in any level.
 
 ### Q-HF-5 · A branch or tag resolves by a stored model info for 600 s; everything a commit addresses is immutable
 
@@ -944,6 +1614,10 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a).
 
 **Applied in the spec:** R-HF-001, R-HF-011; the catalog fact and its storing in [R-REPO-040](../repositories-and-proxy.md#r-repo-040--size-and-concurrency-limits) (built, HF-1; the format declares its value when it registers).
+
+**Revised** on 2026-12-13 (package FC-10): with Xet reads the value becomes 161,061,273,600 (150 GiB), the most an upload session and a
+staged fill hold at the default part size
+([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)).
 
 ### Q-HF-12 · The model info of one revision and a `HEAD` of one file are the probes
 
@@ -1062,6 +1736,9 @@ Status: **Decided by the development agent on 2026-12-11**, building HF-12.
 | (b) A refusing route per write endpoint (`commit`, `preupload`, `api/repos/create`, the LFS batch) answering 405 | The client's message names the cause | Routes of an API Quader does not offer, to keep in step with the Hub |
 
 **Choice:** (a) for L1; L3 adds the class `local`, whose writes are routes of their own. **Applied in the spec:** R-HF-003.
+
+**Revised** on 2026-12-13 (package FC-10): the write routes of L3 are declared for every class, so on a remote they answer 405
+`method_not_allowed`, the cause (b) wanted named; a write to any other path still answers 404 (R-HF-021).
 
 ### Q-HF-39 · A commit's page lists the first 1,000 files of its listing
 
@@ -1314,6 +1991,275 @@ than by a refusal ([background_download.go](../../../internal/formathost/backgro
 
 **Choice:** (a). **Applied in the spec:** R-HF-018.
 
+### Q-HF-62 · A file is stored whole by its SHA-256; a xorb lives only in its upload
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10 of the formats completion plan) — selected from the options
+below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Whole files (chosen) | A Xet upload is reassembled into its files, each stored at its content address as every format's file; the xorbs leave with the upload | One stored form for both write paths and every class; HTTP reads, verification, scanning, quota and replicas stay as they are (R-STOR-005) | No dedup of chunks between two versions of a file; a Xet upload writes each file once more ([H-3521](#h-3521--a-xet-upload-stages-a-file-twice)) |
+| (b) Xet's store | Xorbs and shards kept as the Hub keeps them; a file is its reconstruction | Dedup of chunks across commits; Xet reads from stored xorbs | Every HTTP read, scan and verification reconstructs; a second stored form beside the platform's; BLAKE3 and Xet's Merkle hashes to check every chunk |
+| (c) Both | (a) and the xorbs kept | Xet reads from stored xorbs | Twice the bytes |
+
+**Choice:** (a). A file unchanged between two commits is still stored once: the new commit links it by its content address (R-HF-020).
+**Applied in the spec:** R-HF-020, R-HF-030, R-HF-031, R-HF-034.
+
+### Q-HF-63 · Both write paths, and huggingface.js stays on LFS
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The LFS batch and Xet; the batch never answers `transfer: "xet"` (chosen) | `huggingface_hub` writes by Xet when `hf_xet` is installed and by LFS with `HF_HUB_DISABLE_XET=1`; huggingface.js writes by LFS | Every client uploads with no setting [V-code]; huggingface.js keeps the path it takes without a `xet` answer, so its own Xet writer needs no test | Two write paths to build and test |
+| (b) LFS alone | No Xet routes | One path | `huggingface_hub` with `hf_xet` installed (§2.3) never asks the batch [V-code]: every uploader would set `HF_HUB_DISABLE_XET=1` |
+| (c) Xet alone | No LFS batch | One path | huggingface.js and `HF_HUB_DISABLE_XET=1` fail; every upload is reassembled |
+
+**Choice:** (a). **Applied in the spec:** R-HF-027, R-HF-028, R-HF-030.
+
+### Q-HF-64 · A Xet upload has a casUrl of its own
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One `casUrl` per write token, `…/api/xet/write/{org}/{name}/{session}` (chosen) | A session ID drawn when the token is minted; its row exists from the first CAS request | hf_xet keys its shard cache by the whole `casUrl` and skips a xorb that cache names [V-code]: a new `casUrl` per upload never names a xorb the session does not hold | One cache directory per upload in the client, and an interrupted upload starts again ([H-3516](#h-3516--a-xet-upload-leaves-a-cache-directory-per-upload-in-the-client-and-an-interrupted-one-starts-again)) |
+| (b) One `casUrl` per repository | `…/api/xet/write` | The client's cache saves bytes across uploads | The client skips xorbs of earlier uploads for 21 days, so Quader would keep every xorb after its commit: Xet's store, Q-HF-62 (b) |
+| (c) One per model and principal, xorbs kept for a period | `…/write/{org}/{name}` | A resumed upload reuses its xorbs | A period of its own for xorbs, which still ends before the client's 21 days and then fails the shard |
+
+**Choice:** (a). **Applied in the spec:** R-HF-029, R-HF-030.
+
+### Q-HF-65 · No route tells a caller what is stored outside its own model and upload
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) No probe (chosen) | The chunk lookup and the xorb grant answer 404 always; a xorb new to the session answers `was_inserted: true`; "already stored" (a batch entry without `actions`, `verify` 200, preupload's `oid`) only for the model's own files a reader may read and the caller's own uploads | No answer says whether another model, repository or principal holds a hash; no commit claims a file its caller never sent | A file another model holds is sent again; it is still stored once (R-STOR-005) |
+| (b) Dedup across the instance, as the Hub answers | The chunk lookup answers a shard for any stored chunk | Fewer bytes sent | Whoever may write anywhere learns whether any content exists in the instance: a probe across tenants by hash |
+| (c) Dedup within the repository | Lookups answer for the repository's files | Fewer bytes within a repository | Needs Xet's store (Q-HF-62 (b)); a caller whose permission covers some paths learns of the others |
+
+**Choice:** (a). **Applied in the spec:** R-HF-024, R-HF-027, R-HF-028, R-HF-030, R-HF-031;
+[security/huggingface.md](../../security/huggingface.md).
+
+### Q-HF-66 · A shard's files are reassembled at the shard's upload and checked by SHA-256, without BLAKE3
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) At `POST v1/shards`, checked by the SHA-256 of the shard's extension and then by the commit's `oid` (chosen) | The file is whole before the commit, which links it as it links an LFS upload | The shard request is the one hf_xet sends without a read timeout [V-code]; nothing of Xet's hashing is built | The hashes a client names for xorbs and chunks are not checked: a wrong one spoils only the caller's own file, which its SHA-256 then refuses |
+| (b) At the commit | Reassembly when the commit names the file | — | The commit would wait for every file's reassembly in one request |
+| (c) Every xorb and chunk checked by BLAKE3 and Xet's Merkle hash | Xet's own integrity at the upload | A corrupt xorb is refused at once | A keyed BLAKE3, the chunker's boundaries and the Merkle tree, kept in step with xet-core, for a check the SHA-256 already makes |
+
+**Choice:** (a). **Applied in the spec:** R-HF-031, R-HF-032.
+
+### Q-HF-67 · Xet reads serve xorbs synthesized from the stored file, without a chunk index
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Synthesized xorbs (chosen) | Chunks of 65,536 bytes stored with scheme 0, 1,000 chunks a xorb, hashes derived from the file's SHA-256 and the xorb's number | Nothing computed or stored ahead; every offset is arithmetic; the bytes are read from the stored file by range; hf_xet checks no hash on a download [V-code] | A hf_xet that checks hashes would refuse them ([H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs)); no dedup in the client's chunk cache |
+| (b) A chunk index per file | Content-defined chunks with their BLAKE3 hashes, computed once per file above the threshold | Xet's real hashes | A chunker, BLAKE3 Merkle hashing, an index per file and its backfill (the plan's FC-16), for files above 50 GB alone |
+| (c) The Hub's CAS for reads | The Hub's signals passed | Nothing at Quader | Q-HF-4 (b)'s objections: nothing cached or verified, the client needs the Hub |
+
+**Choice:** (a). 65,536 bytes is within the client's 128 KiB a chunk, and 1,000 chunks (65,536,000 bytes, 65,544,000 with their headers)
+within its 64 MiB a xorb. **Applied in the spec:** R-HF-032, R-HF-034.
+
+### Q-HF-68 · Xet reads start at the client's 50 GB and a new repository holds 150 GiB
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Threshold 50,000,000,000 as a setting; limit 161,061,273,600 (150 GiB) (chosen) | Below the threshold every client reads by HTTP as in L1; above it by Xet | Xet only where `huggingface_hub` cannot read by HTTP [V-code]; llama.cpp and every HTTP reader keep their path; tests set the threshold to 1 MiB; 150 GiB is what an upload session and a staged fill hold at the default part size (10,000 × 16 MiB, R-STOR-117, R-STOR-118) | A file between 150 GiB and the Hub's 500 GB needs the operator to raise `storage.uploads.part_size` and `max_size` |
+| (b) Xet for every LFS file, as the Hub signals | The Hub's path | One path for `hf` | Every download through the reconstruction; HTTP readers still need HTTP, so two paths for every file |
+| (c) The plan's 500 GB | The Hub's limit | Every file the Hub holds | A value in the field that fails: above about 156 GiB an upload session needs parts above 16 MiB, and a remote's staged fill is refused above 10,000 parts |
+
+**Choice:** (a). **Applied in the spec:** R-HF-001, R-HF-011, R-HF-014, R-HF-033.
+
+### Q-HF-69 · The Xet access token is a registry token of its own kind
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A registry token of the kind Xet (chosen) | R-OCI-005's form, keys and checks; one grant entry, the claim `x`, 900 s; accepted on `Route.XetToken` routes alone | Nothing stored; the key ring and the incarnation sign it; a revocation of the token it narrows stops it within the token cache's bound, as every registry token; one stolen opens one model of one repository for 15 minutes | The authentication stage reads registry tokens in a second place |
+| (b) The client's Quader token as `accessToken` | Nothing new | — | The full credential in hf_xet's requests and logs, opening everything the token opens |
+| (c) A token row per upload or read | Revocable by itself | — | A write per token; a new token type in R-AUTH-001 |
+
+**Choice:** (a), [ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token).
+**Applied in the spec:** R-HF-029, R-HF-030, R-HF-034.
+
+### Q-HF-70 · The URLs of an LFS upload carry a grant of the batch request's token
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An upload grant (chosen) | R-EP-021's form with an info of its own, bound to the token, the path and the host, alive for the rest of `session_max_age`, at most 24 h; `PUT` and `POST` on `Route.UploadGrant` routes alone | The client sends no credential to these URLs [V-code]; each request is decided as the token's own; a revocation ends it within the token cache's bound | Whoever holds a URL writes into that one object's session until it ends; the SHA-256 decides what is kept ([H-3518](../../security/huggingface.md#h-3518--an-upload-url-works-for-whoever-holds-it-until-its-session-ends)) |
+| (b) `Authorization` in the action's `header` | git-lfs' way | — | `huggingface_hub` sends no header of an action [V-code] `lfs.py`; for multipart the header holds the part URLs |
+| (c) URLs with an unguessable session ID and no grant | Nothing new | — | No principal to decide and count the bytes for; no end by revocation |
+
+**Choice:** (a), [ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token).
+**Applied in the spec:** R-HF-027, R-HF-028.
+
+### Q-HF-71 · An LFS part that arrives early waits for its turn
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An early part waits, its body unread, at most 5 minutes; a received part answers its ETag (chosen) | The session takes the parts in order (R-STOR-011) | huggingface.js's five parts at once succeed without the retry it lacks [V-code]; the SHA-256 is computed as the bytes arrive | Four connections wait, and the upload runs at one connection's speed ([H-3524](#h-3524--parallel-lfs-parts-are-taken-one-at-a-time)) |
+| (b) 416 for a part out of order, R-STOR-011's answer | Nothing new | — | huggingface.js retries nothing [V-code]: every upload of more than one part fails |
+| (c) Parts in any order into the object store's multipart upload | Parallel writes | Throughput | The SHA-256 needs a second read of the assembled object; R-STOR-011's session changes for one format |
+
+**Choice:** (a). 5 minutes holds four parts of 16 MiB queued behind a slow one at about 224 KB/s. **Applied in the spec:** R-HF-028.
+
+### Q-HF-72 · Preupload sends a file by LFS above 10 MB or when its sample holds a NUL byte
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) LFS above 10,000,000 bytes or with a NUL byte in the sample (chosen) | The Hub's documented size [V-doc] and git's test for a binary file, on the 512 bytes the client sends | Text stays inline; weights and small binaries (`tokenizer.model`) go by LFS with their SHA-256 | A text file above 10 MB goes by LFS where the Hub's `.gitattributes` may keep it in git |
+| (b) The repository's `.gitattributes`, as the Hub reads them | The Hub's own rule | Same answer as the Hub | A parser of git's attribute patterns for a choice that changes only how a file travels |
+| (c) Every file by LFS | One way | — | A 2 KB `config.json` through the batch or Xet; listings without git blob ETags |
+
+**Choice:** (a). **Applied in the spec:** R-HF-023, R-HF-024.
+
+### Q-HF-73 · A model is created with a first commit on main that holds no file; a one-segment name lands under the caller
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An empty first commit; `{username}/{name}` for one segment; 409 with `url` (chosen) | `create_repo` makes `main` at a commit without files | Model info, refs and a new branch work at once: `hf upload --revision dev` creates `dev` from `main` [V-code]; the client parses `url` as two segments [V-code] | A version without files in the model's list until the first upload |
+| (b) The model exists from its first upload | No empty commit | — | `--revision dev` on a new model finds no `main` to branch from |
+| (c) A first commit with `.gitattributes`, as the Hub's [NV] | The Hub's tree | — | A file Quader never reads, with the Hub's patterns to keep in step |
+| (d) A one-segment name refused | No placement rule | — | `hf upload my-model ./dir`, the common call, fails |
+
+**Choice:** (a). **Applied in the spec:** R-HF-020, R-HF-022.
+
+### Q-HF-74 · A private model asked of a repository others read is refused
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `private` on an internal or public repository answers 400; every other value is ignored (chosen) | Who reads a model is the repository's members and visibility | No client believes a model private that others read | `hf repo create --private` on a public repository fails, with a message saying who reads |
+| (b) `visibility` always ignored | Nothing to decide | — | A model asked private is public without a word |
+| (c) A visibility per model | The Hub's model | — | Access outside the members and visibility, against the plain path (R-UI-067) |
+
+**Choice:** (a). **Applied in the spec:** R-HF-022.
+
+### Q-HF-75 · A commit takes an LFS file the caller uploaded for the model, or the model already holds
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The caller's own assembled upload for the model, or a file the model holds at any commit (chosen) | An unchanged file and an in-repository copy (no `size`) work | No commit claims a hash its caller never sent | A copy from another model is uploaded again |
+| (b) Any stored file of the instance by SHA-256 | Copies across models and repositories | No upload for a known file | Knowing a hash yields the file: a read without permission |
+| (c) Any file of the repository | Copies between models of one repository | — | A permission that covers some paths is passed by; `huggingface_hub` copies across repositories by `lfs-files/duplicate`, not offered (Q-HF-81) |
+
+**Choice:** (a). **Applied in the spec:** R-HF-025.
+
+### Q-HF-76 · Commit IDs are drawn at random, and a parent commit is a prefix of the branch's head
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) 40 random hexadecimal characters; `parentCommit` of 5 to 40 characters compared as a prefix of the head, without case; another head 412 (chosen) | No git objects | The client's grammar for a commit [V-code]; IDs no one guesses | Not git's IDs, which no client of L3 computes (git is not offered, Q-HF-81) |
+| (b) git's SHA-1 over a tree and commit object | The Hub's IDs | A git client could check them | git's object model per commit, for a git Quader does not serve |
+| (c) `parentCommit` of 40 characters alone | Exact | — | The client sends 5 or more [V-code] |
+
+**Choice:** (a). **Applied in the spec:** R-HF-020, R-HF-025.
+
+### Q-HF-77 · Branch and tag names read one way, main stays, a tag does not move
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) R-HF-002's revision grammar, not 40 hexadecimal characters, not `refs/`; one name for one branch or tag; `main` kept; a tag never moves (chosen) | Create needs `deploy`, delete `delete` | A `{rev}` in a URL resolves to one thing; a tag names what a release named | A branch and a tag of one name, which git allows, are refused |
+| (b) Branches and tags apart, as git keeps them | git's freedom | — | `resolve/v1/…` names two commits; the Hub's precedence is not verified [NV] |
+| (c) Tags that move | Fewer steps for a moving label | — | A pinned revision changes under its readers |
+
+**Choice:** (a). **Applied in the spec:** R-HF-026.
+
+### Q-HF-78 · A local commit's files are items of the commit
+
+Status: **Open, for the owner** — the spec is written with the recommended option (a) until the owner decides.
+
+Context: a new commit keeps most files of its parent. The answer decides what a quota on a Hugging Face repository counts, which no
+client source answers: the clients see the same listing either way.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every file of a commit is an item of the commit's version; an unchanged file is linked again by its content address (recommended) | One version per commit, whole | Every per-version operation works as in every format: a cleanup rule frees the weights of old commits, the trash takes a commit, a version's page lists its files; the bytes are stored once | The gross size (R-STOR-029) counts an unchanged file once per commit: 20 commits of a 10 GB model count 200 GB ([H-3523](#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit)) |
+| (b) One item per distinct file; a commit's listing names items of earlier commits | A version holds its changed files | The gross size is the stored bytes | Removing an old commit could free a file a newer commit lists: every cleanup, trash and copy checks every later listing, unlike every other format |
+
+**Recommendation:** (a). Its cost is in a number the quota reads; the cost of (b) is in what a removal may delete.
+**Applied in the spec:** R-HF-020, R-HF-036.
+
+### Q-HF-79 · A virtual resolves a model to one member, writes go to the deployment target and answer with the virtual's address
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One member per model and request (chosen) | R-REPO-019's order after claims; every route of the request from that member | A model's commits, listing and files come from one place | A model of one ID in a local and a remote member shows only one of them; the first upload of an ID a remote member serves needs `manage` (R-REPO-048) |
+| (b) Members' refs and listings merged | One view of all | — | Two `main`s conflict; a commit's listing from two sources has no identity |
+| (c) Writes refused through a virtual | Nothing to route | — | Against R-REPO-021's deployment target and one endpoint per team |
+
+**Choice:** (a). **Applied in the spec:** R-HF-035.
+
+### Q-HF-80 · A model is removed to the trash as one operation; a commit a ref names is not removed alone
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A model's removal trashes everything in one operation; a commit a branch or tag names answers 409; a restore over a model created again answers 409 `model_exists` (chosen) | — | No ref names a missing commit; a restore never mixes two histories | A named commit is removed only after its refs |
+| (b) A commit's removal moves its branches to its parent | — | One step | History a client pinned changes without its act |
+| (c) A restore merged into the new model | — | Nothing refused | Two `main`s |
+
+**Choice:** (a). **Applied in the spec:** R-HF-036.
+
+### Q-HF-81 · What L3 does not offer: pull requests, git, copies from another repository, the card's check
+
+Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Not offered (chosen) | `create_pr=1` answers 400; git's smart HTTP, `lfs-files/duplicate`, the commits list, settings and datasets 404; `validate-yaml` answers no errors | `hf upload` and the write calls of `huggingface_hub` work; a client that needs the rest fails with an answer that names it | No review flow, no `git clone`, no copy across repositories |
+| (b) Pull requests | `refs/pr/N` and discussions | A review flow | A second write model with its own refs and pages |
+| (c) git over HTTP | `git clone` of a model | git's tools | A git server: objects, packs, pointer files |
+| (d) `validate-yaml` checks the card | The Hub's warnings | — | The Hub's metadata schema to keep in step; Quader reads the card bounded where it shows it (R-HF-019) |
+
+**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-025, [Deferred](#deferred).
+
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -1321,6 +2267,11 @@ than by a refusal ([background_download.go](../../../internal/formathost/backgro
 Stage: `resolve` (R-HF-008, R-HF-011). The client refuses a plain-HTTP download over 50,000,000,000 bytes and asks for Xet, which Quader
 does not offer (Q-HF-4). Live once L1 is built. What makes it real: a model file above 50 GB (the Hub allows up to 500 GB a file); most
 GGUF repositories split at 50 GB.
+
+R-HF-033 and R-HF-034 (specified on 2026-12-13, packages FC-16 and FC-17, not built) close it for every class up to the repository's
+limit, 150 GiB by default (Q-HF-68). What remains then: a file above that limit, which the operator reaches by raising
+`storage.uploads.part_size` and `max_size`; [H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs)
+and [H-3522](#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries).
 
 ### H-2923 · A branch that moves between a client's `HEAD` and its `GET` serves the new commit's file
 
@@ -1355,3 +2306,44 @@ every route of the format reads a Quader token in the Hub's spelling `hf_qdr<typ
 snippets write `HF_TOKEN` in it; llama.cpp downloads from a private remote (e2e `TestHuggingFace_R_HF_006_LlamaCppDownloadsAGGUFIntoItsCache`,
 integration `TestR_HF_009_APrivateRemoteReadsATokenInTheHubsSpelling`). What remains: a user who writes `HF_TOKEN` by hand with the token
 as Quader issued it gets llama.cpp's warning and a 401, which the troubleshooting table's `401` row answers.
+
+### H-3516 · A Xet upload leaves a cache directory per upload in the client, and an interrupted one starts again
+
+Stage: R-HF-029, R-HF-030 ([Q-HF-64](#q-hf-64--a-xet-upload-has-a-casurl-of-its-own)). hf_xet keeps an upload's shards for 21 days in a
+directory keyed by the `casUrl` [V-code]; a `casUrl` per upload makes one directory per upload on the uploader's machine. An upload cut
+off and sent again gets a new token and `casUrl`, so its xorbs travel again. Dormant until FC-15 is built. What makes it real: a CI job
+that uploads often from one machine (the directories hold the shards, a small part of the bytes sent); a large upload cut halfway.
+
+### H-3517 · A hf_xet that checks hashes on download refuses Quader's synthesized xorbs
+
+Stage: R-HF-034 ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)). xet-core 1.8.2 checks
+each term's length and no hash [V-code]; Quader's xorb hashes are derived, not Xet's. Dormant until FC-17 is built. What makes it real: a
+release of hf_xet that checks a chunk's, a xorb's or a file's Xet hash on download; downloads above the threshold then fail while HTTP
+below it works. The e2e case of R-HF-034 shows it with the new client image; Q-HF-67's option (b) answers it.
+
+### H-3521 · A Xet upload stages a file twice
+
+Stage: R-HF-030, R-HF-031 ([Q-HF-62](#q-hf-62--a-file-is-stored-whole-by-its-sha-256-a-xorb-lives-only-in-its-upload)). The xorbs stay until
+the commit and the reassembled file lies beside them, so an upload counts up to twice its size toward
+`storage.uploads.max_staged_bytes` (256 GiB by default, R-STOR-117): a Xet upload above about 128 GiB is refused with 413. Dormant until
+FC-15 is built. What makes it real: a model file above 128 GiB uploaded by Xet at the default; the uploader sets
+`HF_HUB_DISABLE_XET=1`, which stages it once, or the operator raises the bound.
+
+### H-3522 · A Xet download of a remote's file that is not stored fails while the fetch outlasts the client's retries
+
+Stage: R-HF-034. A link of a remote's file that is not stored yet answers 503 until the background download has it; hf_xet retries for
+up to 6 minutes [V-code], and a file above 50 GB fetched from the upstream at less than about 139 MB/s takes longer. The background
+download goes on, and a later `hf download` reads the stored file. Dormant until FC-17 is built. What makes it real: the first download
+of a file above the threshold through a remote.
+
+### H-3523 · A local model's gross size counts an unchanged file once per commit
+
+Stage: R-HF-020, R-STOR-029 ([Q-HF-78](#q-hf-78--a-local-commits-files-are-items-of-the-commit) (a), open for the owner). 20 commits of a
+10 GB model that change only its card count 200 GB gross while 10 GB are stored. Dormant until FC-11 is built. What makes it real: a quota
+on a repository whose models are committed often. Q-HF-78's option (b), or a quota of stored bytes, closes it.
+
+### H-3524 · Parallel LFS parts are taken one at a time
+
+Stage: R-HF-028 ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)). huggingface.js sends five parts at once
+[V-code]; Quader takes them in order, so the upload runs at one connection's speed while four wait. Dormant until FC-13 is built. What
+makes it real: a large upload by huggingface.js over a path where one connection is slower than the line.

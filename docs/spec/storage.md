@@ -692,7 +692,8 @@ Built (package OM-P1 of the OCI model artifacts; the declared length at the star
 limit from the host ([uploads.go](../../internal/formathost/uploads.go)); the column `declared_size` of `upload_sessions`
 ([00244](../../internal/meta/postgres/migrations/00244_upload_sessions_declared.sql)). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, whose model layers run to 150 GiB, by [formats/ollama.md](formats/ollama.md) R-OLL-010, whose
-blobs do too, and by every format that receives blobs through sessions.
+blobs do too, by [formats/huggingface.md](formats/huggingface.md) R-HF-028 and R-HF-031 (L3, not built), whose model files do too, and by
+every format that receives blobs through sessions.
 
 A session holds at most one part in the spool (R-STOR-011 step 5); a single request spools its whole body (R-STOR-004). Each is bounded by
 what it holds ([Q-STOR-710](#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests)):

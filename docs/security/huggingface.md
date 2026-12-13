@@ -1,0 +1,117 @@
+# Hugging Face: uploads into local and virtual repositories, the Xet token and the upload grants
+
+Status: specified, not built: [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
+(packages FC-11 to FC-20 of the formats completion plan). The remote class's read path is built; its notes are the spec page's
+[Security notes](../spec/formats/huggingface.md#security-notes).
+
+Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
+when the client sends its own to only some of them, what binds an upload to its principal and its model, what a caller never learns of
+content outside its own model, what stands between uploaded bytes and a stored file, and what the URLs of a Xet download give whoever
+holds them.
+
+## The boundary
+
+```
+ uploader (person, CI job): a Quader token as HF_TOKEN, also in the Hub's spelling (Q-HF-49)
+   │ create, preupload, commit, branch, tag, LFS batch and verify, xet-write-token      ── the token ──▶ deploy on the model's path
+   │
+   ├─ LFS:  PUT, POST …/info/lfs/objects/{oid}/{size}[/{n}]  ── no credential; an upload grant in the URL ──▶ the token's request again
+   │
+   └─ Xet:  …/api/xet/write/{org}/{name}/{session}/…          ── a Xet token: push, one model, 900 s ──▶ the session's principal and model
+                │
+                ▼
+        upload session (R-STOR-011): bytes in order, SHA-256 as they arrive, bounded per principal (R-STOR-117)
+                │ a commit by the same principal names the SHA-256; one transaction
+                ▼
+        the file at its content address, the commit's row, the branch moved; scanned as every upload (R-MAL-001)
+
+ reader: xet-read-token ── a Xet token: pull ──▶ reconstruction ──▶ xorb links with a download grant of 3,600 s
+```
+
+## Who may write
+
+| Act | Needs, on the model's path |
+|---|---|
+| create a model; preupload, commit, LFS batch and transfers, verify, the Xet write token and CAS writes; create a branch or a tag | `deploy` |
+| delete a model, a branch, a tag or a commit | `delete` |
+| read, the Xet read token, a reconstruction | read; anonymous on a public repository |
+
+- A model the caller may not read answers 404 `RepoNotFound`, as a model that does not exist (R-AUTHZ-016). A remote answers 405 to every
+  write.
+- Through a virtual repository a write is decided on its deployment target, as if addressed there (R-REPO-021).
+- The first create of a model ID that a remote member of a virtual repository serves needs `manage`: the shadowing check of R-REPO-048
+  refuses a `deploy` holder with 403 `shadows_remote_package` (R-HF-022).
+
+## The three credentials of an upload
+
+| Credential | Carried by | Bound to | Life | Accepted on |
+|---|---|---|---|---|
+| The client's Quader token | every Hub API request, `verify`, the token routes | its principal, scope and endpoint (R-AUTH-024, R-EP-010) | its own | every route of the format |
+| Upload grant (ADR-486) | the LFS object and part URLs the batch answers | the token that asked the batch, the URL's path and host | the rest of `storage.uploads.session_max_age`, at most 24 h, never past the token | `PUT` and `POST` of a route that declares `Route.UploadGrant` |
+| Xet token (ADR-486) | hf_xet's CAS requests, as `Authorization: Bearer` | the token it narrows, one grant entry (repository, model, `pull` or `push`), the endpoint | 900 s, never past the token | routes that declare `Route.XetToken`, and no other registry token there |
+
+- The client sends no credential to the LFS URLs [V-code], so each carries a grant; a request with it is decided as the token's own
+  request, the token's state and its `deploy` on the model checked again each time, so a revocation ends every grant of the token within
+  the token cache's bound.
+- A Xet token is a registry token of R-OCI-005's form and keys: nothing stored, signed per incarnation, its sealed part unreadable to the
+  client. Below `/v2/` it is refused, and an OCI registry token is refused on a CAS route.
+- A write session's `casUrl` holds a random session ID, which grants nothing: the session is bound to the principal and the model of its
+  first request, and another principal's request into it answers 404, as an unknown session.
+
+## No answer about what is stored elsewhere
+
+[Q-HF-65](../spec/formats/huggingface.md#q-hf-65--no-route-tells-a-caller-what-is-stored-outside-its-own-model-and-upload): the Xet chunk
+lookup and the xorb grant answer 404 always; a xorb new to the session answers `was_inserted: true`; "already stored" (a batch entry
+without `actions`, `verify` 200, preupload's `oid`) is said only of the model's own files to a caller who may read them and of the
+caller's own uploads. A caller with `deploy` in one place cannot test by hash whether any other model, repository or tenant holds a file.
+
+## What stands between the bytes and a stored file
+
+- **LFS:** the session computes the SHA-256 as the bytes arrive; the completion compares it and the size with the batch's `oid` and
+  `size`, and aborts the session on a mismatch.
+- **Xet:** the shard's files are reassembled from the session's own xorbs alone, and each file's SHA-256 is compared with the shard's
+  metadata extension and then with the commit's `oid`. The hashes a client names for xorbs and chunks are not checked; a wrong one spoils
+  only the caller's own file, which its SHA-256 refuses (Q-HF-66).
+- **The commit** takes an LFS file only from the caller's own assembled upload for that model or from the model's stored files
+  (Q-HF-75); knowing a hash yields nothing.
+- **Untrusted input** is bounded before it is read: R-HF-038's table, a chunk's declared lengths before it is decompressed, the
+  staged bytes and open sessions per principal (R-STOR-117), fuzz targets over the NDJSON and shard readers (R-ARCH-028).
+
+## Xet downloads
+
+A reconstruction answers only for the SHA-256 of a file of the model the caller may read. Its links read ranges of the stored file
+(xorbs synthesized from it, Q-HF-67) without a credential: each carries a download grant (R-EP-021) naming the Quader token the read token
+narrows, alive 3,600 s. An expired grant answers 403, on which hf_xet asks for the reconstruction again with its Xet token.
+
+## What this does not cover
+
+- [H-3516](../spec/formats/huggingface.md#h-3516--a-xet-upload-leaves-a-cache-directory-per-upload-in-the-client-and-an-interrupted-one-starts-again): a Xet upload leaves a cache directory per upload in the client.
+- [H-3517](../spec/formats/huggingface.md#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs): a hf_xet that checks hashes would refuse the synthesized xorbs.
+- [H-3521](../spec/formats/huggingface.md#h-3521--a-xet-upload-stages-a-file-twice): a Xet upload counts up to twice its size toward the staged bytes.
+- [H-3522](../spec/formats/huggingface.md#h-3522--a-xet-download-of-a-remotes-file-that-is-not-stored-fails-while-the-fetch-outlasts-the-clients-retries): a Xet download of a remote's file not yet stored can fail.
+- [H-3523](../spec/formats/huggingface.md#h-3523--a-local-models-gross-size-counts-an-unchanged-file-once-per-commit): the gross size counts an unchanged file once per commit.
+- [H-3524](../spec/formats/huggingface.md#h-3524--parallel-lfs-parts-are-taken-one-at-a-time): parallel LFS parts are taken one at a time.
+
+### H-3518 · An upload URL works for whoever holds it until its session ends
+
+Component: the upload grant of R-HF-028 (ADR-486). Subject: an uploader whose batch answer or URLs another sees, in a proxy's access log or a
+log that keeps the batch's answer. Dormant until FC-13 is built. A holder of an object's URL can send bytes into that object's session: bytes that
+are not the object end in the completion's SHA-256 check, which aborts the session and fails the uploader's upload; a part already
+received is answered with its ETag and changes nothing. The holder cannot make other bytes stand under the `oid`, write another object,
+read anything or commit. Bounded by the session's end (`session_max_age`, 20 h by default) and by the token: its revocation ends the grant.
+What makes it real: logs that keep the batch's answer of a pipeline that others can read.
+
+### H-3519 · A xorb link reads its range of a file for whoever holds it until it expires
+
+Component: the download grant of a Xet download's links (R-HF-034). Subject: a reader whose links are seen by another. Dormant until
+FC-17 is built. A link reads up to 65,544,000 bytes of the stored file for 3,600 s, without a credential; the grant names the token, so
+its revocation ends the link at once, and the link reads only what that token may read. The same holds for every download grant
+(H-2961 for Terraform). What makes it real: hf_xet's logs at a debug level that print the URLs [NV], kept where others read them.
+
+### H-3520 · A model ID's first segment names no owner
+
+Component: the names of a local repository's models (R-HF-020, R-HF-022). Subject: a reader who trusts a model by its organisation's
+name. Dormant until FC-11 and FC-12 are built. In Quader the first segment of `{org}/{name}` is a name, not an account: whoever holds
+`deploy` on the repository can create `google/{name}`, and the model's page shows the name as created. Only the repository's members
+decide who writes; no rule ties a first segment to a principal. What makes it real: a repository with many writers whose readers choose
+a model by its organisation's name.
