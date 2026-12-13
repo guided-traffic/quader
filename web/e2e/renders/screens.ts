@@ -423,6 +423,14 @@ function searched(text: string): Screen['walk'] {
   };
 }
 
+/** A version's files with the first file's checksums open (R-UI-283): its SHA-256 and SHA-1 with their copy actions (storage.md R-STOR-002). */
+async function* checksumsOpened(page: Page): AsyncGenerator<string> {
+  yield '';
+  await page.locator('main quader-hash-details button.hash-button').first().click();
+  await expect(page.locator('.hash-facts dt', { hasText: 'SHA-1' })).toBeVisible();
+  yield 'checksums';
+}
+
 /**
  * A repository's items as they open, then with the first item opened (R-UI-176): the opened row's versions table, its copy
  * buttons, badges and grades stand on their lines as every other row's controls do. The row's button is the one the owner's
@@ -5026,7 +5034,7 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-ollama-remote', path: ver(O, ollamaCached, ollamaCached.tag), kinds: ['plain'], de: true },
   // A PyPI version (formats/pypi.md R-PYPI-021, pypi.ts): its files in words, its facts and dependencies, its README of reStructuredText
   // as written; the version a remote stored from its sdist alone; the yanked version among the versions.
-  { id: 'package-version-pypi-files', path: `${ver(O, pypiProject, pypiProject.version)}?tab=files`, kinds: ['plain'], de: true },
+  { id: 'package-version-pypi-files', path: `${ver(O, pypiProject, pypiProject.version)}?tab=files`, kinds: ['plain'], walk: checksumsOpened, de: true },
   // A PyPI version's attestations (R-SIG-083, R-PYPI-030): Published from and the sentence of each verdict, the details opened; a file's
   // page with its attestation's badge and its section Signatures.
   { id: 'package-version-pypi-signatures', path: `${ver(O, pypiProject, pypiProject.version)}?tab=signatures`, kinds: ['plain'], de: true, walk: pypiSignatures },

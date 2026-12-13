@@ -160,6 +160,7 @@ function versionDetail(db: string, v: Version): Schema<'PackageVersion'> {
           ...f,
           storedAt: iso(v.builtAgo - 40 * 60_000),
           sha256: digest(f.path),
+          sha1: digest(`${f.path}#sha1`).slice(0, 40),
           downloadUrl: `https://localhost:4200/files/${REPO}/${f.path}`,
           contentUrl: `${CONTENT}/${f.path}`,
         }));
