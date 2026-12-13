@@ -138,6 +138,59 @@ func TestR_BAK_026_CheckSSE(t *testing.T) {
 	}
 }
 
+// The preflight of mode s3 (R-BAK-026) against a store that encrypts, one that ignores the headers and one that refuses them.
+// The refusal here is 501, which the client does not retry; the local SeaweedFS answers 500, which the target tries five
+// times, and Probe treats every status from 400 alike (that a retried-out answer keeps its status is TestRetriesAndBreaker's).
+func TestR_BAK_026_ThePreflightReportsTheEncryptionOrNamesTheMode(t *testing.T) {
+	for _, tc := range []struct {
+		name, store string
+		reported    string // what the probe reports; "" when it fails
+		checkFails  bool
+	}{
+		{"a store that encrypts is reported and passes", "encrypts", "AES256", false},
+		{"a store that ignores the headers fails the check", "ignores", "", true},
+		{"a store that refuses the headers fails the probe", "refuses", "", false},
+	} {
+		t.Run("R-BAK-026 "+tc.name, func(t *testing.T) {
+			e := newTargetEnv(t, "s3")
+			var asked atomic.Bool
+			e.fake.fail = func(w http.ResponseWriter, r *http.Request) bool {
+				switch {
+				case r.Method == http.MethodPut && r.Header.Get("X-Amz-Server-Side-Encryption") == "AES256":
+					asked.Store(true)
+					if tc.store == "refuses" {
+						s3Error(w, r, http.StatusNotImplemented, "NotImplemented")
+						return true
+					}
+				case r.Method == http.MethodHead && tc.store == "encrypts" && asked.Load():
+					w.Header().Set("X-Amz-Server-Side-Encryption", "AES256")
+				}
+				return false
+			}
+			o, err := e.t.Probe(context.Background(), "probe")
+			if !asked.Load() {
+				t.Fatal("the probe's write carried no SSE-S3 header")
+			}
+			if tc.store == "refuses" {
+				if err == nil || !strings.Contains(err.Error(), "backup.target.sse.mode") {
+					t.Fatalf("a refused write must fail the probe naming backup.target.sse.mode, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if o.SSE != tc.reported {
+				t.Fatalf("the probe reports SSE %q, want %q", o.SSE, tc.reported)
+			}
+			cerr := e.t.CheckSSE(o)
+			if (cerr != nil) != tc.checkFails || (cerr != nil && !strings.Contains(cerr.Error(), "backup.target.sse.mode")) {
+				t.Fatalf("CheckSSE = %v", cerr)
+			}
+		})
+	}
+}
+
 func newTargetEnvKMS(t *testing.T) *targetEnv {
 	t.Helper()
 	e := newTargetEnv(t, "none")

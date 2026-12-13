@@ -2273,7 +2273,9 @@ binary is built from the tree under test).
 Left as they are [J]: `Resumption` needs a restore per point of interruption; the waits of `RestoreOntoAnExistingBlobStore` and the
 retries of `TargetSSE` are the product's (a retry setting of the backup target would be a product change);
 `TestR_BAK_029_IncrementalAndRetention` waits 1.1 s twice for the next second of a backup ID, which a run here already outlasts, so
-no mutation could hold a shorter wait. Data: none added; the KillNine source is 190,000 rows smaller.
+no mutation could hold a shorter wait. Data: none added; the KillNine source is 190,000 rows smaller. The retries of `TargetSSE`
+went the next day without a product change: the refusal is tested at the unit tier with a status the client does not retry, and the
+area asks the store once ([build-and-test.md](build-and-test.md#a-job-a-feed-a-pool-and-a-retry-instead-of-a-clock)).
 
 ## 40. What a local provenance's `npm audit signatures` adds to npm's leg (PY-21, 2026-12-13)
 

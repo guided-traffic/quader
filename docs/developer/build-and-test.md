@@ -866,9 +866,6 @@ Each still fails on what it holds: a restore that applies no fix-ups fails all t
 exactly once"); a seed that leaves out one of the 230 icons fails `files-many` (229 rows after Load more, 230 expected); a seed
 that leaves out one layer fails at the push of its platform's manifest.
 
-Not shortened, and why: `TestR_BAK_026_TargetSSE` (23 s) is the backup target's own five attempts at SeaweedFS's 500 to a
-server-side encrypted write.
-
 #### The backup's installations
 
 An installation of `backup` (`newInstall`, 29 uses) and a journal twin's source (`newTwin`, 19 uses) migrated a new database, about
@@ -919,6 +916,42 @@ above vary more with the load. Each of the screen's three walks about 25 to 40 s
 Each still fails on what it holds: a seed whose link is used once fails at the seed's end ("the downloads through the link were not
 counted within 90 s"); a query taken in place without the event the router reads fails the walk at `lookup` (the package's rows not
 visible).
+
+#### A job, a feed, a pool and a retry instead of a clock
+
+Five integration tests that went red in CI under load, or spent their time on retries, wait for the state they assert now
+([Q-ARCH-702](../spec/architecture.md#q-arch-702--a-test-waits-for-the-state-it-stands-for-and-does-not-depend-on-the-hosts-speed)).
+Three alternating runs of each through prebuilt test binaries (2026-12-13, load 11 to 52 from other builders), seconds of the test:
+
+| Test (area) | What failed or cost | Now | Before | After |
+|---|---|---|---|---|
+| `TestR_VULN_034_APushedImageIsScannedWhenItsScanDelayEndsWithoutTheSchedule` (`vulnimage`) | 4 s from the push, the scan delay itself, for the report to say queued; in shard b of 49151232121 the end-of-life sync held the vuln queue's one slot with its request to the stack's `.invalid` host for 4.2 s, so the push's run was not claimed in time | the scanner's ready row first, then the push's run followed until it has discovered the image (`Stack.WaitJob`), then one read; the area's advisory sources are all off | 7.45, 6.68, 6.60 | 7.60, 7.45, 7.32 |
+| `TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds` (`oci`) | 30 and 60 s for the description and the runs of `describe`, whatever their state | each run followed by its job's ID until it succeeds; its result says how many `oci-describe` it queued (1, then 0) | 5.32, 5.07, 4.96 | 7.76, 5.16, 4.09 |
+| `TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer`, `…ARestoreMakesABastionBeforeItStartAgain` (`bastion`) | 20 s for the reset counter, 3 s of sleep for "it settles" | the replica's reads of the feed, recorded by the test's front: the counter once a read begun after the change was answered and applied (without a reset by then the wait fails at once); two answered reads after the reset instead of the sleep | 5.30, 5.17, 4.62; 6.83, 6.65, 10.25 | 5.42, 6.07, 5.35; 6.80, 6.73, 7.72 |
+| `TestR_BAK_026_TargetSSE` + `TestR_BAK_002_TargetAdapterConformance` (`backup`) | the target's own five attempts at SeaweedFS's 500 to an SSE-S3 write, in both tests | the refusal, a store that ignores the headers and one that encrypts at the unit tier (`TestR_BAK_026_ThePreflightReportsTheEncryptionOrNamesTheMode`, the refusal a 501, which the client does not retry); the area asks the store once with one attempt (`probeSSE`) | 22.0, 18.6, 34.3 | 0.87, 5.88, 0.82 |
+| `TestMemoryAdmission` (`overload`) | admitted downloads queued for the five connections of the harness's pool past its retry bound of 3 s and answered 503 `database_unavailable` (37 in shard b of 49044184574; 187 in the second run before here, at a load of 29 to 52) | the product's `database.retry.max_elapsed` of 30 s, as `TestBurstBesideEmptyCaches` | 10.71, failed (39.1), 9.19 | 10.67, 14.97, 8.96 |
+
+`TestR_VULN_034` after took about 0.7 s longer in each pair: the scanner's ready row comes before the push now, where the old
+wait overlapped it. The second run of `TestMemoryAdmission` before is the CI failure itself (187 of 417 admitted
+downloads answered 503 `database_unavailable`); every run after passed. Derived for CI, not seen on a runner: shard a (`backup`,
+513 s in 49151232121) about 15 to 20 s less: `TargetSSE` took 12.6 s in CI
+([test-cost.md](test-cost.md#39-the-backup-areas-time-2026-12-12)), and the conformance's probe paid the same five attempts once
+more. The other four gain no time; they stop failing a shard on a loaded runner. Each test after also passed with `GOMAXPROCS=1`
+under `taskpolicy -c background` (load 13 to 23); `TestMemoryAdmission` before passed that way too, so its failure above is the
+evidence of the race, not that run.
+
+Each still fails on what it holds, planted in the product or the test (before and after on the same plant):
+
+| Plant | Before | After |
+|---|---|---|
+| The end-of-life source on, its URL a blackhole (`10.255.255.1`): its sync holds the vuln queue's slot | fails at 4 s, as in CI | passes in 16.8 s: the push's run waits while the sync runs |
+| A scan delay of 0 (the push's run scans the image at once) | | fails at the one read: state `checked` |
+| `oci-describe` errs | fails after 30 s | fails in 3 s: "failed an attempt and waits to try again", with its queue |
+| `describe` queues no `oci-describe` | fails after 30 s | fails in 7 s: "queued 0 jobs oci-describe, want 1" |
+| The replica applies a reset answer as entries | both tests fail after 20 s | both fail at the first answered read after the change, about 2 s |
+| The replica resets once more at the poll after a reset | the restore test fails ("reset 2 times") | the same |
+| The memory guard's limit 4 GiB (no shed) | | fails: 0 shed, 1000 complete |
+| `Probe` does not name `backup.target.sse.mode`, or drops the SSE that `HeadObject` reports (unit) | | the refusing or the encrypting case fails |
 
 ### Architecture test
 

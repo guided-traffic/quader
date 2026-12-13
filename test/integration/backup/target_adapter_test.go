@@ -17,6 +17,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/backup/target/targettest"
 	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
@@ -102,15 +107,31 @@ var (
 	sseMode string
 )
 
+// probeSSE asks the store once, with one attempt: the backup target's own client tries a 500 five times with backoff (5 to 10
+// s), which only says the same as the first answer. That the target names backup.target.sse.mode for a store that refuses is
+// TestR_BAK_026_ThePreflightReportsTheEncryptionOrNamesTheMode in internal/blob/s3/s3target.
 func probeSSE(tb testing.TB) string {
 	tb.Helper()
-	cfg := targetConfig(tb, testenv.Get(tb, "QUADER_TEST_S3_BUCKET_BACKUPS"), "s3")
-	cfg.Target.Prefix += "-probe"
-	s := newTarget(tb, cfg)
-	cleanup(tb, s, cfg.Target.Prefix+"/")
-	o, err := s.Probe(context.Background(), cfg.Target.Prefix+"/probe")
-	if err != nil || o.SSE != "AES256" {
-		tb.Logf("the store does not do SSE-S3 (probe: %+v, %v): the tests use mode none", o, err)
+	o := testenv.S3Config(tb)
+	c := awss3.New(awss3.Options{
+		Region: o.Region, BaseEndpoint: aws.String(o.Endpoint), HTTPClient: testenv.HTTPClient(tb), UsePathStyle: o.ForcePathStyle,
+		Credentials: credentials.NewStaticCredentialsProvider(o.AccessKey, o.SecretKey, ""), RetryMaxAttempts: 1,
+	})
+	ctx := context.Background()
+	key := aws.String("it-backup/" + randomID(tb) + "-probe")
+	_, err := c.PutObject(ctx, &awss3.PutObjectInput{
+		Bucket: aws.String(o.BackupsBucket), Key: key, Body: strings.NewReader("probe"), ServerSideEncryption: s3types.ServerSideEncryptionAes256,
+	})
+	if err != nil {
+		tb.Logf("the store refuses an SSE-S3 write (%v): the tests use mode none", err)
+		return "none"
+	}
+	defer func() {
+		_, _ = c.DeleteObject(ctx, &awss3.DeleteObjectInput{Bucket: aws.String(o.BackupsBucket), Key: key})
+	}()
+	h, err := c.HeadObject(ctx, &awss3.HeadObjectInput{Bucket: aws.String(o.BackupsBucket), Key: key})
+	if err != nil || h.ServerSideEncryption != s3types.ServerSideEncryptionAes256 {
+		tb.Logf("the store does not report SSE-S3 (%v): the tests use mode none", err)
 		return "none"
 	}
 	return "s3"
@@ -129,31 +150,17 @@ func TestR_BAK_002_TargetAdapterConformance(t *testing.T) {
 	targettest.Conformance(t, s, targettest.Options{Prefix: prefix, PartSize: testPart, SSE: want})
 }
 
+// TestR_BAK_026_TargetSSE: what the preflight makes of a store that refuses or ignores SSE-S3 is
+// TestR_BAK_026_ThePreflightReportsTheEncryptionOrNamesTheMode of internal/blob/s3/s3target, and its report from a store that
+// encrypts is the conformance's (TestR_BAK_002_TargetAdapterConformance, run with mode s3 where the store has it).
 func TestR_BAK_026_TargetSSE(t *testing.T) {
-	cfg := targetConfig(t, testenv.Get(t, "QUADER_TEST_S3_BUCKET_BACKUPS"), "s3")
-	s := newTarget(t, cfg)
+	cfg := targetConfig(t, testenv.Get(t, "QUADER_TEST_S3_BUCKET_BACKUPS"), "none")
+	none := newTarget(t, cfg)
 	prefix := cfg.Target.Prefix + "/"
-	cleanup(t, s, prefix)
+	cleanup(t, none, prefix)
 	ctx := context.Background()
 
-	t.Run("R-BAK-026 the preflight either reports the encryption or fails naming backup.target.sse.mode", func(t *testing.T) {
-		o, err := s.Probe(ctx, prefix+"probe")
-		if err != nil {
-			if !strings.Contains(err.Error(), "backup.target.sse.mode") {
-				t.Fatalf("the probe error does not name the key: %v", err)
-			}
-			return
-		}
-		cerr := s.CheckSSE(o)
-		switch {
-		case o.SSE == "AES256" && cerr != nil:
-			t.Fatalf("CheckSSE = %v", cerr)
-		case o.SSE != "AES256" && (cerr == nil || !strings.Contains(cerr.Error(), "backup.target.sse.mode")):
-			t.Fatalf("a store that reports SSE %q must fail the check naming the key, got %v", o.SSE, cerr)
-		}
-	})
 	t.Run("R-BAK-026 mode none accepts a store without encryption", func(t *testing.T) {
-		none := newTarget(t, targetConfig(t, testenv.Get(t, "QUADER_TEST_S3_BUCKET_BACKUPS"), "none"))
 		o, err := none.Probe(ctx, prefix+"probe-none")
 		if err != nil {
 			t.Fatal(err)

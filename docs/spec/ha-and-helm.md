@@ -10186,7 +10186,7 @@ The default of `backup.target.sse.mode` is `s3` (R-BAK-026). The dev SeaweedFS h
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Leave the default | | The profile shows the default | No backup can be taken on the dev cluster |
-| (b) `none` in `values-dev.yaml` (chosen) | The integration tier does the same for the same store | The profile works; the value is documented where it is set | The encryption path of R-BAK-026 is exercised against a store that encrypts only in the integration tier (`TestR_BAK_026_TargetSSE`, mode `s3` against a store that supports it) |
+| (b) `none` in `values-dev.yaml` (chosen) | The integration tier does the same for the same store | The profile works; the value is documented where it is set | The encryption path of R-BAK-026 is exercised against a store that encrypts only in the integration tier (`TestR_BAK_002_TargetAdapterConformance`, mode `s3` against a store that supports it) |
 
 **Choice:** (b).
 
