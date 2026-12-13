@@ -2,10 +2,12 @@ package formathost
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/items"
@@ -68,4 +70,30 @@ func TestR_ARCH_011_ARequestDerivedFromABegunRequestSharesItsState(t *testing.T)
 		t.Fatal("a copy of a begun request has another state")
 	}
 	finish() // twice is harmless: the spools are gone after the first
+}
+
+// TestR_AUTHZ_016_AnItemTheRepositoryDoesNotHoldAnswersAsAHiddenOne: the read of an item the repository holds no live row for (a
+// format that built the item another way than Stat) is the problem of a hidden item, code and detail, with its cause for the log.
+// Unit, one read of an empty item store; microseconds.
+func TestR_AUTHZ_016_AnItemTheRepositoryDoesNotHoldAnswersAsAHiddenOne(t *testing.T) {
+	h, err := New(Options{Runner: nopRunner{}, Decider: &fakeDecider{}, Items: &linkItems{live: map[string]items.Item{}}, Packages: mustPackages(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = itemStore{h: h}.Open(context.Background(), formats.Item{Ref: formats.ItemRef{Repo: formats.RepoRef{ID: 7, Name: qr("key")}, Path: "a/b.bin"}})
+	problem := func(err error) string {
+		t.Helper()
+		p, _ := errs.ProblemOf(err, "", "")
+		b, jerr := json.Marshal(p)
+		if jerr != nil {
+			t.Fatal(jerr)
+		}
+		return string(b)
+	}
+	if got, hidden := problem(err), problem(authz.NotFound()); got != hidden {
+		t.Errorf("a missing item answers %s, a hidden item %s", got, hidden)
+	}
+	if e, _ := errs.As(err); e == nil || e.Err == nil {
+		t.Errorf("the 404 lost its cause: %v", err)
+	}
 }

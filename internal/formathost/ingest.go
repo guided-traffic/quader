@@ -605,7 +605,7 @@ func (s itemStore) row(ctx context.Context, it formats.Item) (items.Item, error)
 		return items.Item{}, err
 	}
 	if !found {
-		return items.Item{}, errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist.")
+		return items.Item{}, errs.NotFoundBecause("the repository holds no live item at the path") // R-AUTHZ-016
 	}
 	return row, nil
 }

@@ -241,6 +241,13 @@ func UpstreamMissing(opts ...Option) *Error {
 	return E(NotFound, CodeNotFound, DetailNotFound, append([]Option{WithAbsent(), WithCause(ErrUpstreamMissing)}, opts...)...)
 }
 
+// NotFoundBecause is the 404 of an item a caller may read and that is not there: the one answer of a missing or hidden resource, code
+// and detail (R-AUTHZ-016), so that a caller cannot tell why an item is missing, nor a missing item from a hidden one. why is the
+// cause, which the log keeps for an operator.
+func NotFoundBecause(why string, opts ...Option) *Error {
+	return E(NotFound, CodeNotFound, DetailNotFound, append([]Option{WithCause(errors.New(why))}, opts...)...)
+}
+
 // IsAbsent reports whether err is, or wraps, a NotFound marked [WithAbsent].
 func IsAbsent(err error) bool {
 	e, ok := As(err)

@@ -44,7 +44,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	case hitStored:
 		return FillOutcome{Present: true}, nil
 	case hitEntryOnly:
-		return FillOutcome{}, notFoundBecause("the cache entry names an item that does not exist")
+		return FillOutcome{}, errs.NotFoundBecause("the cache entry names an item that does not exist")
 	}
 	// Gone packages (R-REPO-029): what is not stored is not asked of an upstream that no longer has its package.
 	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
@@ -132,7 +132,7 @@ func (e *Engine) filled(ctx context.Context, rq Request, collapsed, lost bool) (
 	case err != nil:
 		return FillOutcome{}, err
 	case !found:
-		return FillOutcome{}, notFoundBecause("the item the fill stored does not exist")
+		return FillOutcome{}, errs.NotFoundBecause("the item the fill stored does not exist")
 	case items.ContentError(it) != nil:
 		e.noteUnrepaired(rq)
 		return FillOutcome{}, unrepairedError(unrepairedBackoff)

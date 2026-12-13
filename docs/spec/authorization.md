@@ -1941,8 +1941,10 @@ A refused request is answered as follows (first matching row wins):
   bytes, and the response time of the first request for a name (project and key) that a replica has never seen is
   not promised (Q-AUTHZ-152, H-155 in [file-transfer.md](../security/file-transfer.md)).
 - On a remote repository a file its upstream lacks answers that same `404` (`not_found`, "The resource does not exist."), from the
-  upstream's answer and from its negative entry alike, and so does every other `404` of the remote engine; the cause is logged
-  (`TestR_AUTHZ_016_AFileMissingUpstreamAnswersAsAHiddenOne`). No `404` of a format's route carries the `Cache-Status` of
+  upstream's answer and from its negative entry alike, and so does every other `404` of the remote engine, a generic virtual
+  repository's checksum of a file no member serves and the read of an item its repository holds no row for; the cause is logged
+  (`errs.NotFoundBecause`; `TestR_AUTHZ_016_AFileMissingUpstreamAnswersAsAHiddenOne`, `TestR_AUTHZ_016_AChecksumNoMemberServesAnswersAsAHiddenOne`,
+  `TestR_AUTHZ_016_AnItemTheRepositoryDoesNotHoldAnswersAsAHiddenOne`). No `404` of a format's route carries the `Cache-Status` of
   R-REPO-047, so the headers match too; the log keeps it ([Q-ARCH-1254](architecture.md#q-arch-1254--no-404-carries-cache-status),
   `TestR_AUTHZ_016_AMissingItemsNotFoundCarriesTheHeadersOfAHiddenOnes`).
 - A refused write gets 403 whether or not the target exists, and the message names only the action

@@ -230,9 +230,10 @@ func from(rq *formats.Request, m vmember) string {
 	return m.rq.Repo.Name.Key
 }
 
-// notFound is the 404 of a checksum file whose file no member serves.
+// notFound is the 404 of a checksum file whose file no member serves: the one answer of a missing or hidden resource (R-AUTHZ-016),
+// the cause in the log.
 func notFound() error {
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist.", errs.WithAbsent())
+	return errs.NotFoundBecause("no member of the virtual repository serves the file the checksum is of", errs.WithAbsent())
 }
 
 // resolvedWriter puts Quader-Resolved-From on the answer of the member that serves it when its status line goes out, so a member that

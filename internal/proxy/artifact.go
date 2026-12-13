@@ -82,7 +82,7 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 		return e.refillArtifact(ctx, rq, w, r, it)
 	case hitEntryOnly:
 		e.m.lookup(rem.Repo.Name.String(), Artifact, resultHit)
-		return notFoundBecause("the cache entry names an item that does not exist")
+		return errs.NotFoundBecause("the cache entry names an item that does not exist")
 	}
 	// Step 5.
 	switch rq.Mode {
@@ -205,7 +205,7 @@ func (e *Engine) serveStored(ctx context.Context, rq Request, w http.ResponseWri
 		return err
 	}
 	if !found {
-		return notFoundBecause("the item the fill stored does not exist")
+		return errs.NotFoundBecause("the item the fill stored does not exist")
 	}
 	return e.serveItem(ctx, rq, w, cs, it, false)
 }
