@@ -13,6 +13,13 @@ const (
 	Broken = "gostub.example/pub/broken"
 	// Pseudo is Hello's pseudo-version.
 	Pseudo = "v1.0.1-0.20261201100000-0123456789ab"
+	// The modules of the checksum database's tests (sumdb.go): Summed has two versions the database holds, Lie one it records with other
+	// hashes, Unsummed one it does not hold, Secret one below the private prefix Private.
+	Summed   = "gostub.example/pub/summed"
+	Lie      = "gostub.example/pub/lie"
+	Unsummed = "gostub.example/pub/unsummed"
+	Private  = "gostub.example/private"
+	Secret   = Private + "/secret"
 )
 
 // Corpus is the modules of the area, the same bytes in every process.
@@ -25,6 +32,10 @@ func Corpus() []Module {
 		},
 		{Path: Big, Versions: []Version{{Version: "v1.0.0", Redirect: true}}},
 		{Path: Folders, Versions: []Version{{Version: "v1.0.0", Folders: true}}},
+		{Path: Summed, Versions: []Version{{Version: "v1.0.0"}, {Version: "v1.1.0"}}},
+		{Path: Lie, Versions: []Version{{Version: "v1.0.0", SumLie: true}}},
+		{Path: Unsummed, Versions: []Version{{Version: "v1.0.0", NotInSumDB: true}}},
+		{Path: Secret, Versions: []Version{{Version: "v1.0.0"}}},
 		{Path: Gone, Status: 410},
 		{Path: Broken, Status: 500},
 	}

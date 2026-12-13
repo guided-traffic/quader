@@ -1,6 +1,6 @@
 // Package gostub is a counting test upstream of a Go module proxy (formats/go.md R-GO-010, R-GO-011): a proxy host that answers the module
 // proxy protocol for modules built in code, and a second host that serves a zip the proxy host redirects to, as proxy.golang.org sends a
-// large zip to its storage. Every request is counted by host, path and kind (test/stubkit), so a test asserts what the remote asked. It
+// large zip to its storage, and a third host with a checksum database (sumdb.go). Every request is counted by host, path and kind (test/stubkit), so a test asserts what the remote asked. It
 // runs on TLS in the test process of the integration area goremote.
 //
 //	GET https://proxy.go.localhost/<emodule>/@v/list        ─▶ the listed versions, one per line
@@ -41,7 +41,7 @@ const (
 )
 
 // LoopbackHosts are the names a certificate of the stub needs, and the loopback address.
-func LoopbackHosts() []string { return []string{ProxyHost, StorageHost, "127.0.0.1"} }
+func LoopbackHosts() []string { return []string{ProxyHost, StorageHost, SumHost, "127.0.0.1"} }
 
 // Kinds of the counted requests.
 const (
@@ -63,6 +63,9 @@ type Version struct {
 	Redirect bool
 	// Folders writes a folder entry into the zip, which the go command's own zips never hold.
 	Folders bool
+	// NotInSumDB leaves the version out of the checksum database; SumLie records it there with the hashes of other files.
+	NotInSumDB bool
+	SumLie     bool
 }
 
 // Module is a module the stub holds: modules of one file, its go.mod.
@@ -109,6 +112,8 @@ type Server struct {
 	modules map[string]Module
 	port    string
 	counts  stubkit.Counter
+	// sumdb is the checksum database, nil until EnableSumDB.
+	sumdb http.Handler
 }
 
 // New creates a stub without modules.
@@ -158,7 +163,9 @@ func (r *Running) URL() string { return "https://" + net.JoinHostPort(ProxyHost,
 
 // DialOverride maps each of the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
 func (r *Running) DialOverride() map[string]string {
-	return map[string]string{net.JoinHostPort(ProxyHost, r.port): r.Addr, net.JoinHostPort(StorageHost, r.port): r.Addr}
+	return map[string]string{
+		net.JoinHostPort(ProxyHost, r.port): r.Addr, net.JoinHostPort(StorageHost, r.port): r.Addr, net.JoinHostPort(SumHost, r.port): r.Addr,
+	}
 }
 
 // Close stops the listener.
@@ -198,6 +205,12 @@ func parse(p string) (request, bool) {
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	host := stubkit.HostName(r.Host)
+	if host == SumHost {
+		w, done := s.counts.Record(w, r, sumKind(r.URL.Path))
+		defer done()
+		s.serveSumDB(w, r)
+		return
+	}
 	rq, ok := parse(r.URL.Path)
 	kind := "other"
 	if ok {
