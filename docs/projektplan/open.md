@@ -303,8 +303,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
   client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
   HF-7, 2026-12-11).
-- FU-5 **in work** since 2026-12-13: **Relative images inside a model card are lost**: link such an image to the stored file of the
-  same commit through the renderer's linked mode (the builder of HF-7, 2026-12-11).
+- **Relative images on a model's Upstream tab are dropped without their alternative text** (a card the remote does not hold; FU-5
+  landed the stored card's images on 2026-12-13): render that card through the same images resolver with an empty set of stored
+  files (the builder of FU-5, 2026-12-13).
 - **A module's submodule and example READMEs are not shown** and the inputs and outputs table needs an HCL parser (the builder of
   TF-DOC, 2026-12-11).
 - **A search by a provider's resource name** (Q-TF-82) needs the package search to check the wiki permission (R-AUTHZ-034), which
@@ -315,23 +316,29 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   it to `fileWords` (the builder of UI-HASH2, 2026-12-11).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
-- FU-5 **in work** since 2026-12-13: **Inline code in a guide's prose breaks inside a token at 390 px** (`--version` as `-` /
-  `-version`): the style of inline code in the guides, not one guide's (the builder of LF-4, 2026-12-12).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
   recommendation; not yet seen in a PyPI provenance).
-- FU-5 **in work** since 2026-12-13: **FU-3 landed on 2026-12-13; what it left:** the formats' own `404` texts still differ from a hidden item's
-  (Terraform's `remote.go` "The upstream does not have the resource.", Debian's "The upstream has no such file.", Helm's "The upstream
-  has no index.yaml.", OCI's `name_unknown`): through `errs.NotFoundBecause` as generic and formathost; the API's description of a CI
-  issuer's name names the reserved `new` and `provisioning` (with the regenerated web types); `web/e2e/renders/properties.ts` mocks the
-  old "The item does not exist."; H-3045's fix takes effect once the trash's restore (R-STOR-022/023) is built.
+- **FU-5 landed on 2026-12-13** (every format's item `404` through `errs.NotFoundBecause`, OCI's and Ollama's codes from the
+  route, kit check 30 compares a missing and a hidden `404`, the reserved CI issuer names in the API description, the render mock,
+  inline code in a guide, a model card's images); **what it and FU-3 left:** H-3045's fix takes effect once the trash's restore
+  (R-STOR-022/023) is built; the Go relay's hint "private to this repository: add its prefix to GONOSUMDB" (Q-GO-35) tells a
+  caller of a virtual repository that a hidden module exists, so it should reach only a caller who may read the module (the builder
+  of FU-5, 2026-12-13).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
   harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
   HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49130110255** (c8595d4de, 2026-12-13) released v0.285.0; `integration (shard a)` and `(shard d)` were stopped
+  by their 45-minute limit. Every test of both shards turned 10 to 30 times slower from 16:26 on, on two runners at once (`tfprovider`
+  61 s of weight, 18.6 min and not ended; `registry` 18 → 427 s; `vulnaudit` 20 → 308 s; read from the shards' `test-integration-*.json`),
+  while the kind legs' Quader image built and three layout parts rendered on the small runners beside them, with the runner capacity at
+  two thirds until about 2026-12-19. No test hangs: `TestR_TFP_007` passes in 8 s and `TestR_ANS_041` in 2.4 s on the same commit
+  locally. The integration log's lines come through `TESTLOG`'s buffered `sed`, so their times are late by minutes; the JSON's times
+  are the ones to read. To watch whether UT-10's parallel seed of the layout legs (eight uploads at once) adds to the neighbours' load.
 - **The integration stack `quader-it3` is unhealthy** (its `valkey-replica`; seen by the builder of UT-9, 2026-12-13): `locked.sh`
   skips it, so the runs take the other stacks; whoever started it takes it down and up.
 - **`TestThePodsOfTheIntegrationTierHoldTheBlocksOfItsTextProfiles` of `internal/tools/covermerge` failed once under load** (the
