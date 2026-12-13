@@ -15693,6 +15693,27 @@ after 4244 ms, and the image scan a test waited for queued behind it.
 **Applied:** [stack.go](../../test/integration/testenv/stack.go) (`closedAddr`, `environ`);
 [build-and-test.md](../developer/build-and-test.md#a-job-a-feed-a-pool-and-a-retry-instead-of-a-clock).
 
+### Q-ARCH-1271 · CI keeps the lint's cache from one run to the next
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+
+Context: `make lint` gives golangci-lint the checkout's own cache under `.out/`, which is new in every CI job, so every run linted the
+tree cold. In November that took 2.2 to 2.6 minutes; on 2026-12-13 the lint step took 16 minutes and more on the small runners, which
+request no CPU, and in run 49170736868 the job ran past its 25 minutes, so the gating job failed and no release was cut. A cold
+lint of this tree took 9 min 12 s on the development machine, a warm one 3.6 s.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The lint job restores the newest cache of its golangci-lint, Go and runner from the Actions cache and saves it under a key of the day (chosen) | A run analyses the packages whose content changed since the cache was saved | Minutes become seconds on an unchanged package; at most one save of about 60 MB a day; the same pattern as the ClamAV database | The first run of a new golangci-lint or Go is cold |
+| (b) A longer limit for the job | — | One line | Every run stays cold and slow; the gate waits for it |
+| (c) The lint job on the large runners | CPU requested | — | It waits behind the kind legs for a large runner, and every run stays cold |
+
+**Choice:** (a). **Rationale:** golangci-lint keys every entry by the content of a package's files and the configuration, so a restored
+cache can miss but never give a stale finding; it removes the cold run that grew with the tree and with the runners' load. The CPU
+request of the small runner class stays the owner's question.
+
+**Applied:** [release.yml](../../.github/workflows/release.yml) (job `lint`); [build-and-test.md](../developer/build-and-test.md#the-lints-cache).
+
 ## What this does not cover
 
 

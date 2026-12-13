@@ -152,9 +152,11 @@ belongs to the checkout removes the question whatever caused it, and goes with t
 (above).
 
 What it costs, measured on the development machine on 2026-11-27 at a load average of about 25 with a render run beside it: the
-first run of a checkout with an empty cache took 9 min 12 s of linting, the next 3.6 s; the cache held 62 MB. Not verified: whether
-a CI runner kept golangci-lint's default cache from one job to the next; the checkout's `.out/` is new in every job, so the lint job
-runs cold now (it took 2.2 to 2.6 minutes, above).
+first run of a checkout with an empty cache took 9 min 12 s of linting, the next 3.6 s; the cache held 62 MB. In CI the checkout's
+`.out/` is new in every job: cold, the lint took 2.2 to 2.6 minutes in November and 15 minutes and more on the small runners of
+2026-12-13, where it ran past the job's 25 minutes (run 49170736868). So the lint job restores the newest cache of its golangci-lint
+and Go from the Actions cache and saves it once a day, under a key that moves with the day
+([Q-ARCH-1271](../spec/architecture.md#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next)).
 
 A new worktree's cache therefore starts warm: when the checkout has no cache yet, `make lint`, `make gosec` and `make fmt` first
 clone `LINT_SEED` into `LINT_CACHE` (default: the main checkout's `.out/golangci-lint-cache`; `cp -c` on APFS, which copies no

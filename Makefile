@@ -398,7 +398,7 @@ LINT_ENV = GOLANGCI_LINT_CACHE=$(LINT_CACHE)
 # first lint analyses only the packages whose content the seed has not seen, where it used to analyse all of them (a cold run took
 # 9 min 12 s, a warm one 3.6 s; four builders' cold runs held the machine's one lint lock for up to 47 minutes on 2026-12-12). The
 # cache stays the checkout's own after the start, so W36-P8's answer holds. In the main checkout and in CI the seed is the cache
-# itself, and nothing is cloned.
+# itself, and nothing is cloned; CI's lint job restores that cache from the Actions cache (Q-ARCH-1271).
 LINT_SEED ?= $(patsubst %/.git,%,$(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null))/.out/golangci-lint-cache
 LINT_SEED_STEP = if [ ! -d "$(LINT_CACHE)" ] && [ -d "$(LINT_SEED)" ] && [ "$(LINT_SEED)" != "$(LINT_CACHE)" ]; then \
   echo "make: the lint's cache starts as a clone of $(LINT_SEED)"; mkdir -p "$(dir $(LINT_CACHE))" && \

@@ -205,8 +205,37 @@ jobs:
           package: github.com/golangci/golangci-lint/v2/cmd/golangci-lint
           version: ${{ env.GOLANGCI_LINT_VERSION }}
 
+      # The lint's cache (LINT_CACHE, under .out/) is new in every job: cold, golangci-lint took 15 minutes and more on the small runners
+      # of 2026-12-13 and ran past the job's limit once. A run restores the newest cache of its golangci-lint and Go, so it analyses
+      # what changed since; the key moves once a day, so a day saves once (Q-ARCH-1271). golangci-lint keys every entry by the files'
+      # content and the configuration, so an older cache costs misses, never a stale finding.
+      - name: The key of the lint's cache
+        id: lint_cache_key
+        run: |
+          echo "prefix=golangci-lint-cache-${GOLANGCI_LINT_VERSION}-$(go env GOVERSION)-${RUNNER_OS}-${RUNNER_ARCH}-" >> "$GITHUB_OUTPUT"
+          echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the lint's cache
+        id: lint_cache
+        timeout-minutes: 5
+        uses: actions/cache/restore@v6
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: '3'
+        with:
+          path: .out/golangci-lint-cache
+          key: ${{ steps.lint_cache_key.outputs.prefix }}${{ steps.lint_cache_key.outputs.day }}
+          restore-keys: ${{ steps.lint_cache_key.outputs.prefix }}
+
       - name: make lint
         run: make lint
+
+      - name: Save the lint's cache of the day
+        if: steps.lint_cache.outputs.cache-hit != 'true'
+        timeout-minutes: 5
+        uses: actions/cache/save@v6
+        with:
+          path: .out/golangci-lint-cache
+          key: ${{ steps.lint_cache_key.outputs.prefix }}${{ steps.lint_cache_key.outputs.day }}
 
   gosec:
     name: GoSec Security Scan
