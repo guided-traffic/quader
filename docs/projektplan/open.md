@@ -118,8 +118,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      (`formats.SignatureCarriers`, ADR-461, Q-SIG-474). OC-10's gate showed a race of its own,
      reproduced 1 in 3 runs under load: a check in flight that finds the layer missing writes its back-off over the layer's arrival
      (`SignatureBlobArrived` resets only rows with `attempts > 0`, `SignatureDefer` writes unconditionally), so the check waits a
-     back-off instead of running at once; the same holds for a subject that arrives while its check defers it. OC-12 fixes it when a slot
-     frees, then OC-11 (H-3393: an upstream without the referrers API, whose referrers tag is stored before the manifests it lists, read by
+     back-off instead of running at once; the same holds for a subject that arrives while its check defers it. OC-12 (the fix) **in work** since
+     2026-12-13, then OC-11 (H-3393: an upstream without the referrers API, whose referrers tag is stored before the manifests it lists, read by
      OC-10's builder and not run). OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
    - **F6 · Go modules:** specified on 2026-12-13 ([go-plan.md](plans/go-plan.md), ten packages GO-1 to GO-10, 20 builder-days, no
      platform package; a format of its own at `/api/go/`, its Go package `gomod`; a version published by `PUT` of its zip and published
@@ -131,8 +131,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      `/files/` and serves the go command's list, `@latest`, `.info`, `.mod` and `.zip` (table `gomod_versions`, migration 00255); a
      version is published once, by the `h1:` hashes of its zip and `go.mod`. GO-3 landed on 2026-12-13: a version or a whole module is deleted
      with its cascade, a deleted version comes back only with its own files (the tombstone, H-3390 closed, Q-GO-25, H-3391), and every
-     module zip gets Quader's receipt attestation. GO-4 (the remote: the module proxy protocol against proxy.golang.org) and GO-7 (the
-     view data, dependencies, advisories, exposure) **in work** since 2026-12-13; GO-4's measurement of 39 popular module zips found
+     module zip gets Quader's receipt attestation. GO-7 landed on 2026-12-13: a module's retractions show as yanked
+     versions and its deprecation as the module's (Q-GO-29), a version names the modules it requires, Go modules are matched against
+     OSV's Go advisories and proxy.golang.org counts as a public upstream, and an endpoint's rules admit Go versions by range. GO-4 (the
+     remote: the module proxy protocol against proxy.golang.org) **in work** since 2026-12-13; its measurement of 39 popular module zips found
      one refused by the reader's ratio bound (klauspost/compress, a test file at 121.9:1), so Q-GO-24 is revised to option (b): the
      `h1:` pass is R-ARCH-028's streaming pass with the format's own declared bounds. The others as slots free, in the plan's order.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
