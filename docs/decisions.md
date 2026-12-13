@@ -16248,10 +16248,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-315 questions on [spec/storage.md](spec/storage.md).
+316 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 315 questions</summary>
+<summary>Q-STOR: 316 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16569,6 +16569,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-748](spec/storage.md#q-stor-748--a-deletion-is-one-trash-operation-listed-restored-and-removed-as-one) | A deletion is one trash operation, listed, restored and removed as one | Decided by the development agent on 2026-12-13 | (a) A row per deletion in `trash_operations` (repository, the path the person named, package and version where the items are one version's, time, actor, count, bytes), listed by `GET /api/v1/trash-can/operations`, restored and removed by its id | — |
 | [Q-STOR-749](spec/storage.md#q-stor-749--the-trashs-settings-are-a-member-of-the-storage-settings-with-the-retention-in-days) | The trash's settings are a member of the storage settings, with the retention in days | Decided by the development agent on 2026-12-13 | (a) `trash: {enabled: true, retentionDays: 14}` in the document, which gains its revision and `If-Match` as R-API-012 requires | — |
 | [Q-STOR-750](spec/storage.md#q-stor-750--every-statement-over-items-says-whether-it-reads-the-trash) | Every statement over items says whether it reads the trash | Decided by the development agent on 2026-12-13 | (a) A rule of [sqlrules.go](../internal/archtest/sqlrules.go): a statement over `items` names `trashed_at`, or a comment says it reads trashed rows on purpose | — |
+| [Q-STOR-756](spec/storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex) | A restore whose rows the removal deleted queues the format's reindex | Decided by the development agent on 2026-12-13 | (a) The restore drops the tombstone of the archive's bytes and queues `ansible-reindex`, which writes the row and the documentation from the archive | — |
 | [Q-STOR-757](spec/storage.md#q-stor-757--a-purge-leaves-a-path-that-holds-a-live-item-again) | A purge leaves a path that holds a live item again | Decided by the development agent on 2026-12-13 | (a) The purge's hook leaves the rows of a path that holds a live item, and names no live item to its cascade | — |
 
 </details>

@@ -2931,8 +2931,8 @@ Acceptance criteria:
 ### R-STOR-023 · Restore and permanent removal from the trash can
 Priority: **P1** · Covers: ART-037, ART-038
 
-Status: **Not built** (package M8-P2 of [m8-plan.md](../projektplan/plans/m8-plan.md)). `OnItemsRestored` is built in eight formats (npm, NuGet, Debian,
-Terraform, PyPI, Helm, Go, Maven) and called only by the format contract's kit [V].
+Status: **Not built** (package M8-P2 of [m8-plan.md](../projektplan/plans/m8-plan.md)). `OnItemsRestored` is built in nine formats (npm, NuGet, Debian,
+Terraform, PyPI, Helm, Go, Maven, Ansible) and called only by the format contract's kit [V].
 
 | Method | Path | Body / parameters | Result | Permission |
 |---|---|---|---|---|
@@ -13563,6 +13563,24 @@ scanned]: most look an item up by its id (a link, a scan's subject, a property w
 | (c) A review by hand when the trash lands | Nothing to build | The next statement added misses it |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-022.
+
+### Q-STOR-756 · A restore whose rows the removal deleted queues the format's reindex
+
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
+(package M8-1, Ansible).
+
+Context: Ansible's removal deletes the version's row and documentation and leaves the tombstone, for every reason
+([formats/ansible.md](formats/ansible.md) R-ANS-012) [V, [ansible/hooks.go](../../internal/formats/ansible/hooks.go)]. A restore brings the
+archive back, but the row's facts are in the archive, which the restore transaction does not read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The restore drops the tombstone of the archive's bytes and queues `ansible-reindex`, which writes the row and the documentation from the archive (chosen) | One rebuild path, already tested; the restore transaction reads no blob | The version is served when the job ran (H-3505); the job reads the repository's archives |
+| (b) A trash keeps the row and hides it behind the tombstone | The restore is a row update | 20 statements over `ansible_collection_versions`, two of them the shared queries of dependencies and runtimes, read the row without the tombstone [V] |
+| (c) The restore reads the archive in its transaction | Served at once | A blob read inside the transaction, up to R-ANS-031's bounds |
+
+**Choice:** (a). The reindex coalesces: one waits while another runs, so an archive a running reindex passed is read by the next.
+**Applied in the spec:** R-STOR-023; [formats/ansible.md](formats/ansible.md) R-ANS-012.
 
 ### Q-STOR-757 · A purge leaves a path that holds a live item again
 

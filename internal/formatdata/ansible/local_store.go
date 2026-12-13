@@ -1,9 +1,11 @@
 package ansible
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -213,6 +216,43 @@ func (s localStore) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64,
 		return err
 	}
 	return s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleVersionDeleted, a, name, number, details, entry))
+}
+
+// RestoreVersion drops the tombstone of a restored archive's number with the journaled event ansible.tombstone.cleared, so that a restore
+// from an older backup does not withhold it again (R-ANS-029), and queues the repository's reindex, which writes the version's row and
+// documentation from the archive (R-ANS-012, Q-STOR-756). The reindex coalesces: a run that has passed the archive leaves one to wait.
+func (s localStore) RestoreVersion(ctx context.Context, tx meta.Tx, repoID int64, name, stored string, sha256 []byte, a rows.Audit) (bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return false, err
+	}
+	if s.o.Jobs == nil {
+		return false, errNotBuilt("the reindex queue")
+	}
+	number := version.Number(stored)
+	t, err := qs.AnsibleGetTombstone(ctx, q.AnsibleGetTombstoneParams{RepoID: repoID, Name: name, Version: number})
+	if err != nil || len(t) == 0 || !bytes.Equal(t[0].Sha256, sha256) {
+		return false, err
+	}
+	if _, err := qs.AnsibleDeleteTombstone(ctx, q.AnsibleDeleteTombstoneParams{RepoID: repoID, Name: name, Version: number}); err != nil {
+		return false, err
+	}
+	details, err := json.Marshal(map[string]any{"name": name, "version": number})
+	if err != nil {
+		return false, err
+	}
+	entry, err := json.Marshal(map[string]any{"repository": repoID, "name": name, "version": number, "actorId": a.Actor.ID})
+	if err != nil {
+		return false, err
+	}
+	if err := s.o.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventAnsibleTombstoneCleared, a, name, number, details, entry)); err != nil {
+		return false, err
+	}
+	id := strconv.FormatInt(repoID, 10)
+	_, err = s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
+		Kind: ReindexJobKind, DedupKey: ReindexDedupKey(repoID), TargetKind: "repository", TargetKey: id, CreatedBy: a.Actor.ID,
+	})
+	return err == nil, err
 }
 
 // Version reads the row of a version.

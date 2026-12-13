@@ -1,8 +1,7 @@
 # Ansible Galaxy repositories
 
 Status: built (block B, unit F0 of [FULL.md](../../projektplan/FULL.md)), R-ANS-047 (the upstream catalogue and the delivery rules of a
-remote, [remote-curation.md](../remote-curation.md)) among it, except the restore of a version from the trash
-([H-852](#h-852--the-restore-of-a-version-from-the-trash-is-not-served)): the format skeleton, the local class (publish, import tasks, the
+remote, [remote-curation.md](../remote-curation.md)) among it: the format skeleton, the local class (publish, import tasks, the
 three read operations, tombstones, the reindex, the package screens), the remote class with the mirror and roles by translation, the
 virtual class, the client surface, the import of an existing Galaxy (R-ANS-027) and the hub token exchange (R-ANS-019, never run against
 the service, [H-842](#h-842--the-hub-token-exchange-is-specified-from-documentation-and-never-run-against-the-service)). It is the first
@@ -562,7 +561,11 @@ Priority: **P1** · Covers: PKG-ANSIBLE-006
   archive item (to the trash, R-STOR-022), the version row, and leaves a **tombstone** `(name, version, sha256)`.
 - **A tombstoned version number cannot be published again** (409 `version_tombstoned`): clients and caches that saw the version must not
   meet other bytes under it ([Q-ANS-9](#q-ans-9--a-published-version-is-immutable-a-deleted-one-leaves-a-tombstone)). `DELETE …/ansible/tombstones/{name}/{version}` of the management API (action `manage`) clears one
-  and writes an audit event; restoring the item from the trash keeps the version and drops the tombstone.
+  and writes an audit event. Restoring the archive from the trash drops the tombstone of its bytes with the journaled event
+  `ansible.tombstone.cleared` and queues `ansible-reindex`, which writes the version's row and documentation from the archive again
+  ([Q-STOR-756](../storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex), [H-3505](#h-3505--a-restored-version-is-served-once-the-reindex-has-run)); `OnItemsRestored` of
+  [hooks.go](../../../internal/formats/ansible/hooks.go), unit `TestR_ANS_012_TheRestoreOfATrashedArchiveDropsItsTombstoneAndQueuesTheReindex`,
+  integration `TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack` (`ansiblelocal`, about 6 s, two archives of a kilobyte).
 - **Recalculate** (the reindex of R-REPO-016): on a local repository `POST …/reindex` enqueues the job `ansible-reindex`, which reads
   every stored archive with ranged reads (the two documents only), rewrites the `ansible_collection_versions` rows from them, creates
   the rows of archives that have none (an import by copy, a restore), raises `rev_seq` of the packages it changed, checkpoints per
@@ -4635,12 +4638,12 @@ are kept by design and are no defect of the format: they are the core's for ever
 it learns it from the task and has no setting to change; raising them for one format would be a decision of R-ARCH-028, not of this
 page (checked on 2026-11-23).
 
-### H-852 · The restore of a version from the trash is not served
+### H-3505 · A restored version is served once the reindex has run
 
-The item store's trash can and its restore do not exist yet (R-STOR-022); the format has no `OnItemsRestored`. A version removed with the
-reason "trash" is tombstoned and its row is dropped like a deletion, and nothing brings it back until the restore and its hook are built.
-Dormant today; real when the trash can is built. The hook is package M8-1 of [m8-plan.md](../../projektplan/plans/m8-plan.md), which lands before the platform's restore
-(M8-P2).
+Component: the restore of a local repository's archive (R-ANS-012, `OnItemsRestored`, [Q-STOR-756](../storage.md#q-stor-756--a-restore-whose-rows-the-removal-deleted-queues-the-formats-reindex)). Subject: a version restored from the
+trash. Dormant until the platform's restore (storage.md R-STOR-023) is built. The restore drops the tombstone and queues `ansible-reindex`;
+until the job has run, the archive is live and its version is in no document, and the job reads every archive of the repository. What makes
+it real: a busy `index` queue, or a repository of many archives, between a restore and an install of the restored version.
 
 ### H-853 · A version without a stored README row is read by streaming the archive
 

@@ -312,6 +312,47 @@ func TestR_ANS_012_ADeletedVersionIsTombstonedUntilTheTombstoneIsCleared(t *test
 	}
 }
 
+// TestR_ANS_012_TheRestoreOfATrashedArchiveDropsItsTombstoneAndQueuesTheReindex: the trash removes the version as a delete does and
+// leaves the tombstone; the restore of the archive drops the tombstone of its bytes and queues the reindex that writes the row again
+// (storage.md R-STOR-023), and a restore of other bytes leaves a tombstone alone.
+func TestR_ANS_012_TheRestoreOfATrashedArchiveDropsItsTombstoneAndQueuesTheReindex(t *testing.T) {
+	ctx := context.Background()
+	h := newHost(t)
+	for _, v := range []string{"1.0.0", "1.1.0"} {
+		if err := publishVersion(v)(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rq, err := h.NewRequest(ctx, http.MethodGet, "v3/collections/acme/tools/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := ArtifactPath("acme", "tools", "1.0.0")
+	if err := h.Remove(ctx, rq, "trash", path); err != nil {
+		t.Fatal(err)
+	}
+	st := h.FormatData(ID).(*ansibletest.Store)
+	tombs := func() int {
+		list, err := st.Tombstones(ctx, h.Ref().ID, "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+	if _, found, _ := st.Version(ctx, h.Ref().ID, "acme.tools", "1.0.0"); found || tombs() != 1 {
+		t.Fatalf("after the trash: row found %v, %d tombstones; want the row gone and one tombstone", found, tombs())
+	}
+	if _, err := st.RestoreVersion(ctx, nil, h.Ref().ID, "acme.tools", "1.0.0", make([]byte, 32), rowsAudit()); err != nil || tombs() != 1 {
+		t.Fatalf("a restore of other bytes: %v, %d tombstones; want the tombstone kept", err, tombs())
+	}
+	if err := h.Restore(ctx, rq, path); err != nil {
+		t.Fatal(err)
+	}
+	if tombs() != 0 || len(st.Reindexes) != 1 || st.Reindexes[0] != h.Ref().ID {
+		t.Errorf("after the restore: %d tombstones, reindexes %v; want none and one reindex of the repository", tombs(), st.Reindexes)
+	}
+}
+
 func TestR_ANS_004_TheDocumentsOfAPublishedCollection(t *testing.T) {
 	h := newHost(t)
 	for _, v := range []string{"1.0.0", "1.1.0", "2.0.0-rc.1", "2.0.0"} {

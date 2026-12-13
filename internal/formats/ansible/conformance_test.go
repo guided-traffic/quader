@@ -109,6 +109,18 @@ func conformance(t testing.TB) formattest.Fixture {
 					return h.Remove(ctx, rq, "delete", ArtifactPath("acme", "tools", "1.0.0"))
 				},
 			},
+			{
+				Name: "the restore of a version from the trash (OnItemsRestored)", Package: "acme.tools",
+				Seed: func(h *formattest.Host) error {
+					if err := seed("1.0.0", "1.1.0")(h); err != nil {
+						return err
+					}
+					return h.Remove(context.Background(), nil, "trash", ArtifactPath("acme", "tools", "1.0.0"))
+				},
+				Do: func(ctx context.Context, h *formattest.Host) error {
+					return h.Restore(ctx, nil, ArtifactPath("acme", "tools", "1.0.0"))
+				},
+			},
 		},
 		NoRevision: map[string]string{},
 		View: &formattest.ViewFixture{

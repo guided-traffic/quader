@@ -1,0 +1,100 @@
+//go:build integration
+
+package ansiblelocal
+
+import (
+	"context"
+	"encoding/hex"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/config"
+	ansibledata "github.com/guided-traffic/quader/internal/formatdata/ansible"
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// captured records the events the data port writes in a test's own transactions (the store of a test has no audit writer of its own).
+type captured struct{ got []audit.Event }
+
+func (c *captured) RecordTx(_ context.Context, _ meta.Tx, ev audit.Event) error {
+	c.got = append(c.got, ev)
+	return nil
+}
+func (c *captured) Record(context.Context, audit.Event) {}
+
+// TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack: the removal of a trashed archive deletes the version's row and leaves the
+// tombstone, as a deletion does; the restore drops the tombstone of the archive's bytes with ansible.tombstone.cleared and queues the job
+// ansible-reindex, which writes the row from the archive again, so the version's document answers again (storage.md R-STOR-023,
+// Q-STOR-756). The store's two calls run in the test's transactions with the archive's item put into and out of the trash by SQL, as the
+// platform's trash and restore leave it. Integration, area ansiblelocal, two archives of about a kilobyte; a few seconds with the job.
+func TestR_ANS_012_TheRestoreOfATrashedArchiveBringsItsVersionBack(t *testing.T) {
+	e := newEnv(t)
+	e.mustPublish("1.0.0")
+	e.mustPublish("1.1.0")
+	ctx := context.Background()
+	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := postgres.Open(ctx, loaded.Config.Database, "ansiblelocal", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	events := &captured{}
+	st, err := ansibledata.New(ansibledata.Options{DB: db, Recorder: events, Jobs: e.r.App.Queue()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, path := e.repoID(), archivePath("1.0.0")
+	sum, err := hex.DecodeString(e.st.Text(`SELECT encode(blob_sha256, 'hex') FROM items WHERE repo_id = $1 AND path = $2`, id, path))
+	if err != nil || len(sum) != 32 {
+		t.Fatalf("the archive's digest: %x %v", sum, err)
+	}
+	au := rows.Audit{RepoKey: project + "/" + repo, Actor: rows.Actor{}}
+	tombstones := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM ansible_tombstones WHERE repo_id = $1 AND name = 'acme.tools'`, id)
+	}
+
+	e.st.Exec(`UPDATE items SET trashed_at = now() WHERE repo_id = $1 AND path = $2`, id, path)
+	if err := db.InTx(ctx, func(tx meta.Tx) error {
+		if err := st.RemoveVersion(ctx, tx, id, "acme.tools", "1.0.0", sum, true, au); err != nil {
+			return err
+		}
+		return st.RemoveDocs(ctx, tx, id, "acme.tools", "1.0.0")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if e.versionRows() != 1 || tombstones() != 1 {
+		t.Fatalf("after the trash: %d rows, %d tombstones; want one row and one tombstone", e.versionRows(), tombstones())
+	}
+
+	e.st.Exec(`UPDATE items SET trashed_at = NULL WHERE repo_id = $1 AND path = $2`, id, path)
+	var restored bool
+	if err := db.InTx(ctx, func(tx meta.Tx) (err error) {
+		restored, err = st.RestoreVersion(ctx, tx, id, "acme.tools", "1.0.0", sum, au)
+		return err
+	}); err != nil || !restored {
+		t.Fatalf("RestoreVersion = %v, %v", restored, err)
+	}
+	if tombstones() != 0 {
+		t.Error("the restore left the tombstone")
+	}
+	cleared := 0
+	for _, ev := range events.got {
+		if ev.Type == audit.EventAnsibleTombstoneCleared {
+			cleared++
+		}
+	}
+	if cleared != 1 {
+		t.Errorf("%d ansible.tombstone.cleared events, want 1", cleared)
+	}
+	waitFor(t, "the reindex to write the row again", 30*time.Second, func() bool { return e.versionRows() == 2 })
+	if a := e.get(e.tokC, "v3/collections/acme/tools/versions/1.0.0/"); a.Status != 200 {
+		t.Errorf("the restored version's document: %d", a.Status)
+	}
+}

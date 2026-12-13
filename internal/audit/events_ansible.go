@@ -39,7 +39,8 @@ func init() {
 			`,"unit":{"type":"string","maxLength":512},"job":{"type":"string","maxLength":64}},` +
 			`"required":["name","version","sha256"],"additionalProperties":false}`,
 	})
-	// A tombstone was cleared by an administrator, so the number can be published with other bytes. Journaled so that a restore from
+	// A tombstone was cleared, by an administrator so that the number can be published with other bytes, or by the restore of its archive
+	// from the trash (R-ANS-012). Journaled so that a restore from
 	// an older backup, which still holds the tombstone, does not bring a cleared number back as withheld (R-ANS-029).
 	Register(EventType{
 		Name: EventAnsibleTombstoneCleared, Category: CategoryContent, Mode: Transactional, Webhook: true, Journal: JournalRevocation,

@@ -274,6 +274,47 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	return nil
 }
 
+var _ formats.ItemsRestorer = (*Format)(nil)
+
+// OnItemsRestored runs in the transaction that restored files from the trash (R-ANS-012, storage.md R-STOR-023): a restored archive brings
+// its version back. The removal deleted the version's row and documentation and left the tombstone; the tombstone goes when it holds the
+// restored archive's digest, the repository's reindex is queued, which writes the row and the documentation from the archive again
+// (Q-STOR-756), and the revision of the package is raised. The item store re-links the generic version.
+func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	if e.Repo.Class != formats.Local {
+		return nil
+	}
+	groups := f.removedArchives(e.Items)
+	if len(groups) == 0 {
+		return nil
+	}
+	st, err := storeOf(e.Data)
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(groups))
+	for n := range groups {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	au := rows.Audit{RepoKey: e.Repo.Name.String(), Actor: rows.Actor{ID: e.Actor}}
+	for _, name := range names {
+		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
+		if err != nil {
+			return err
+		}
+		for _, r := range groups[name] {
+			if _, err := st.RestoreVersion(ctx, tx, e.Repo.ID, name, r.version, r.item.SHA256, au); err != nil {
+				return err
+			}
+		}
+		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 type removedArchive struct {
 	version string
 	item    formats.RemovedItem
