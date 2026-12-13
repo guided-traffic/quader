@@ -1,6 +1,6 @@
 # Go F6 · modules in the local, remote and virtual class
 
-> **State (2026-12-13):** GO-1, GO-2, GO-3, GO-4 and GO-7 built (the leaves, the class local, the delete, the remote, the view data and advisories); GO-5 in work. Specified in this change:
+> **State (2026-12-13):** GO-1 to GO-5 and GO-7 built (the leaves, the class local, the delete, the remote, the checksum database, the view data and advisories); GO-6 and GO-8 in work. Specified in this change:
 > [formats/go.md](../../spec/formats/go.md) (R-GO-001 to R-GO-023, Q-GO-1 to Q-GO-22, H-3380 to H-3389) and on the owning pages the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and R-SIG-002's row
 > ([signatures.md](../../spec/signatures.md)). Ten packages, none of the platform. The owner chose on 2026-12-13 that modules in GitLab reach Quader by
@@ -67,7 +67,6 @@ change):
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| GO-5 | The checksum database: the settings `checksumDatabase` and `privatePaths`, the lookup in `BeforeArtifact` through x/mod's `sumdb.Client` over `Query`, the tree head's row and the tiles' cache, the `FillInspector`, the policies, the states; the relay routes with `supported`, the private paths' refusal; the stub's test database | R-GO-012, R-GO-014 | `internal/formats/go/{sumdb,verify,settings}.go`, `internal/formatdata/go/sumdb.go`, `internal/meta/postgres/migrations/<n>_gomod_sumdb.sql`, `internal/meta/postgres/queries/gomod_sumdb.sql`, `test/gostub/sumdb.go`, `test/integration/goremote/sumdb_test.go` | unit: the policies over a fake log, 0.3 s; integration `goremote` (verified, second version, mismatch, absent, `require`, unreachable, private, bad signature, the relay and its cache), about 4 s | 2.5 | GO-4 |
 | GO-6 | The preset's repository in the project `upstream`, the connection test's hint, the probe, the catalogue's `Lookup` and `VersionProbe`, the shadowing check over `@v/list`, the mirror's `names`; R-REPO-065's, R-REPO-066's and R-OPS-049's rows | R-GO-013 | `internal/formats/go/{catalogue,hint,mirror}.go`, `test/integration/goremote/catalogue_test.go`, `docs/spec/repositories-and-proxy.md`, `docs/spec/operations-and-observability.md` | unit: the hint, 0.2 s; kit checks 19 and 22; integration `goremote` (a mirror pass, the shadowing check), about 1 s | 1.5 | GO-4 |
 | GO-8 | The virtual: the merged list after claims, a version from the first member, `@latest`, the restricted caller, the deploy target's publish, the relay through a member and the local's private paths | R-GO-014 (the virtual), R-GO-015, R-GO-016 | `internal/formats/go/virtual.go`, `test/integration/govirtual/` | unit: the merge over fakes, 0.2 s; integration `govirtual`, the stub and a local, about 4 s | 1.5 | GO-5 |
 | GO-9 | The screens and the setup: the snippets of `go` and `curl` for three classes with `GONOSUMDB`'s prefixes, the guide, the clients in the web's list, the creation flows with the preset, the version page's blocks, the upload on the screen, the renders and the manual's shot | R-GO-006 (the screen), R-GO-018, R-GO-019 | `internal/formats/go/setup.go`, `internal/formats/go/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/` (creation), `web/src/app/views/packages/` (the module blocks), `docs/manual/` | unit (`go`): every snippet, 0.2 s; web unit under 1 s; renders `go-*` and `setup-go-*`, about 10 tests | 2 | GO-6, GO-7 |
@@ -102,6 +101,11 @@ repository, its words in the Bastion and `upstream-project.ts`, and their tests 
 `gomod_versions` row live with true hashes, and a refetch overwrites it, so GO-5 takes that row as the recorded hashes and refuses a
 refetch with other bytes (GO-5); H-3384 is live (the zip is read whole before its first byte goes out); the remote's create form offers
 Go, not rendered yet (GO-9).
+
+What GO-5 left: the virtual's relay of the checksum database (GO-8); a render of a Go remote's settings (`checksumDatabase`,
+`privatePaths`), which the render set has no screen for yet (GO-9); a query made during a background download now takes the download's
+populate check (`formathost/query.go`, `mirror_host.go`), covered by no test; a version keeps its first record when the policy or the
+database changes later (H-3446), a "check again" action later.
 
 ## The tests and what they cost in CI
 

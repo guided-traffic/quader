@@ -139,8 +139,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      remote speaks the module proxy protocol to its upstream (lists, `@latest` and `.info` fresh 600 s, `.mod` and `.zip` once, a fill
      stored as sent or not at all; Q-GO-27, Q-GO-28), with a counting stub `test/gostub`; its measurement of 39 popular module zips found
      one refused by the reader's ratio bound (klauspost/compress, a test file at 121.9:1), so Q-GO-24 is revised to option (b): the
-     `h1:` pass is R-ARCH-028's streaming pass with the format's own declared bounds. GO-5 (the checksum database) and GO-6 (the preset,
-     the probe and the catalogue) **in work** since 2026-12-13; the others as slots free, in the plan's order.
+     `h1:` pass is R-ARCH-028's streaming pass with the format's own declared bounds. GO-5 landed on 2026-12-13: a remote checks every
+     module version against the checksum database through x/mod's client before storing it (`go.checksumDatabase` and `go.privatePaths`
+     read as `GOSUMDB` and `GONOSUMDB`, a record per version, migration 00258) and relays the database to clients; `require` is the
+     format's own (ADR-471, Q-GO-32). GO-6 (the preset, the probe and the catalogue) and GO-8 (the virtual) **in work** since 2026-12-13; the others as slots free, in the plan's order.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
