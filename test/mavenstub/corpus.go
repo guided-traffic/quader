@@ -1,11 +1,14 @@
 package mavenstub
 
 import (
+	"archive/zip"
+	"bytes"
 	"strconv"
 	"strings"
+	"time"
 )
 
-// The bytes of the area mavenremote: POMs, JARs and documents of a few hundred bytes, the same in every process.
+// The bytes of the integration areas and of the e2e set: POMs, JARs and documents of a few hundred bytes, the same in every process.
 
 // Path is the path of a version's file: `<g>/<a>/<v>/<a>-<v>[-<classifier>].<ext>`; for a snapshot build v is the folder's snapshot
 // version and name the build's version, `4.3-20261213.101500-7`.
@@ -70,4 +73,73 @@ func SnapshotDocument(group, artifact, v, timestamp string, number int, exts ...
 	}
 	b.WriteString("    </snapshotVersions>\n  </versioning>\n</metadata>\n")
 	return []byte(b.String())
+}
+
+// ── the artifacts of the e2e set maven (cmd/mavenstub) ──────────────────────
+
+// The e2e set's three artifacts, in the group E2EGroup: what a real client resolves through a remote of the stub.
+const (
+	E2EGroup = "org.stub"
+	// E2EParent 1.0 is a POM of packaging pom, the parent of E2EDep's.
+	E2EParent = "parent"
+	// E2EDep 1.0 is a POM that takes its group and version from E2EParent's, and a JAR.
+	E2EDep = "dep"
+	// E2ERange has the versions of E2ERangeVersions, a POM and a JAR each, and the artifact's document: `1.+` is 1.2.
+	E2ERange = "range"
+)
+
+// E2ERangeVersions are E2ERange's versions in Maven's order.
+var E2ERangeVersions = []string{"1.0", "1.2", "2.0"}
+
+// zipTime is the time of every entry of a ZipJAR: the same seed gives the same bytes in every process.
+var zipTime = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+
+// ZipJAR is a JAR a client may open: a zip of a manifest and one resource that holds the seed, about 400 bytes.
+func ZipJAR(seed string) []byte {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, e := range [][2]string{{"META-INF/MANIFEST.MF", "Manifest-Version: 1.0\r\nCreated-By: mavenstub\r\n\r\n"}, {"stub.txt", seed + "\n"}} {
+		w, err := zw.CreateHeader(&zip.FileHeader{Name: e[0], Method: zip.Deflate, Modified: zipTime})
+		if err == nil {
+			_, err = w.Write([]byte(e[1]))
+		}
+		if err != nil {
+			panic(err) // a write into memory
+		}
+	}
+	if err := zw.Close(); err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
+}
+
+// SetE2ECorpus stores the e2e set's artifacts, each file with its `.sha1`, and E2ERange's document.
+func SetE2ECorpus(s *Server) {
+	g := E2EGroup
+	s.Put(Path(g, E2EParent, "1.0", "1.0", "pom"), []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>`+g+`</groupId>
+  <artifactId>`+E2EParent+`</artifactId>
+  <version>1.0</version>
+  <packaging>pom</packaging>
+</project>
+`))
+	s.Put(Path(g, E2EDep, "1.0", "1.0", "pom"), []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>`+g+`</groupId>
+    <artifactId>`+E2EParent+`</artifactId>
+    <version>1.0</version>
+  </parent>
+  <artifactId>`+E2EDep+`</artifactId>
+</project>
+`))
+	s.Put(Path(g, E2EDep, "1.0", "1.0", "jar"), ZipJAR(g+":"+E2EDep+":1.0"))
+	for _, v := range E2ERangeVersions {
+		s.Put(Path(g, E2ERange, v, v, "pom"), POM(g, E2ERange, v))
+		s.Put(Path(g, E2ERange, v, v, "jar"), ZipJAR(g+":"+E2ERange+":"+v))
+	}
+	s.PutRaw(DocumentPath(g, E2ERange, ""), Document(g, E2ERange, E2ERangeVersions...))
 }

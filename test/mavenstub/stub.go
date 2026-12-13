@@ -1,16 +1,19 @@
 // Package mavenstub is a counting test upstream of a Maven repository (formats/maven.md R-MVN-014): one host that answers GET and HEAD
 // of the Maven 2 layout from files set in code, with the ETag and the 304 of a repository such as Maven Central. Every request is counted
-// by path and kind (test/stubkit), so a test asserts what the remote asked. It runs on TLS in the test process of the integration area
-// mavenremote.
+// by path and kind (test/stubkit), so a test asserts what the remote asked. It runs on TLS in the test process of the integration areas
+// mavenremote and mavenvirtual, and as a process of its own (cmd/mavenstub) with the artifacts of [SetE2ECorpus] in the e2e set maven,
+// where the control API of control.go reads and zeroes the counters.
 //
 //	GET https://repo.maven.localhost/<g>/<a>/maven-metadata.xml          ─▶ a document (KindDocument), ETag, 304 on If-None-Match
 //	GET https://repo.maven.localhost/<g>/<a>/<v>/<file>                  ─▶ a file (KindFile)
 //	GET https://repo.maven.localhost/<g>/<a>/<v>/<file>.sha1, .md5, …    ─▶ a checksum file (KindChecksum)
+//	GET https://<any host>/-/stub/…                                      ─▶ the control API, with the control token; never counted
 //
 // A path the stub does not hold answers 404, as a Maven repository does.
 package mavenstub
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha1" //nolint:gosec // the checksum files Maven repositories serve
 	"crypto/sha256"
@@ -40,15 +43,30 @@ const (
 	KindFile     = "file"
 )
 
-// Server is the stub. Its zero value is not usable; call [New].
-type Server struct {
-	mu     sync.Mutex
-	files  map[string][]byte
-	counts stubkit.Counter
+// Config names the host of a stub that runs as a process of its own (cmd/mavenstub, the e2e set maven). Its zero value is the stub of
+// the integration areas: Host, no control API.
+type Config struct {
+	// Host is the host name the stub answers; empty is Host.
+	Host string
+	// ControlToken is the bearer token of the control API below /-/stub/; empty turns the API off.
+	ControlToken string
 }
 
-// New creates a stub that holds nothing.
-func New() *Server { return &Server{files: map[string][]byte{}} }
+// Server is the stub. Its zero value is not usable; call [New] or [NewWith].
+type Server struct {
+	mu            sync.Mutex
+	files         map[string][]byte
+	counts        stubkit.Counter
+	host, control string
+}
+
+// New creates a stub of the integration areas that holds nothing.
+func New() *Server { return NewWith(Config{}) }
+
+// NewWith creates a stub of the configuration that holds nothing.
+func NewWith(cfg Config) *Server {
+	return &Server{files: map[string][]byte{}, host: strings.ToLower(cmp.Or(cfg.Host, Host)), control: cfg.ControlToken}
+}
 
 // Put stores a file at its path with its `.sha1`, as a deploy to Maven Central leaves it.
 func (s *Server) Put(path string, body []byte) {
@@ -96,13 +114,17 @@ func kindOf(p string) string {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, controlPrefix) {
+		s.serveControl(w, r)
+		return
+	}
 	p := strings.TrimPrefix(r.URL.Path, "/")
 	w, done := s.counts.Record(w, r, kindOf(p))
 	defer done()
 	s.mu.Lock()
 	b, ok := s.files[p]
 	s.mu.Unlock()
-	if !ok || stubkit.HostName(r.Host) != Host || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+	if !ok || stubkit.HostName(r.Host) != s.host || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -135,6 +157,7 @@ type Running struct {
 	Addr string
 	srv  *http.Server
 	port string
+	host string
 }
 
 // Start listens on addr with the TLS configuration; a client reaches the stub's host through DialOverride.
@@ -149,15 +172,15 @@ func (s *Server) Start(addr string, cfg *tls.Config) (*Running, error) {
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	srv := &http.Server{Handler: s, TLSConfig: cfg.Clone(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
-	return &Running{Addr: ln.Addr().String(), srv: srv, port: port}, nil
+	return &Running{Addr: ln.Addr().String(), srv: srv, port: port, host: s.host}, nil
 }
 
 // URL is the upstream URL of a remote of the stub: "https://repo.maven.localhost:<port>/".
-func (r *Running) URL() string { return "https://" + net.JoinHostPort(Host, r.port) + "/" }
+func (r *Running) URL() string { return "https://" + net.JoinHostPort(r.host, r.port) + "/" }
 
 // DialOverride maps the stub's "host:port" to the listener: app.Options.DialOverride of a replica.
 func (r *Running) DialOverride() map[string]string {
-	return map[string]string{net.JoinHostPort(Host, r.port): r.Addr}
+	return map[string]string{net.JoinHostPort(r.host, r.port): r.Addr}
 }
 
 // Close stops the listener.

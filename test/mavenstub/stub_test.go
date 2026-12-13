@@ -1,11 +1,14 @@
 package mavenstub
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -75,5 +78,85 @@ func TestTheStubServesTheMaven2Layout(t *testing.T) {
 	s.Reset()
 	if s.Counts().Total() != 0 {
 		t.Error("Reset left counts")
+	}
+}
+
+// TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost: a stub of cmd/mavenstub's configuration serves the e2e corpus on its own host only (each file with its `.sha1`,
+// E2EDep's POM naming E2EParent's, E2ERange's document its three versions, each JAR a zip a client may open), and keeps the control API
+// behind the token and out of the counters. Milliseconds; files of under 1 KiB.
+func TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost(t *testing.T) {
+	const host = "mavenstub.e2e.svc"
+	ss, err := stubkit.NewSelfSigned("mavenstub", host, Host, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewWith(Config{Host: host, ControlToken: "control"})
+	SetE2ECorpus(s)
+	run, err := s.Start("127.0.0.1:0", ss.ServerConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = run.Close() })
+	tr := &http.Transport{TLSClientConfig: ss.ClientConfig(), DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, run.Addr)
+	}}
+	t.Cleanup(tr.CloseIdleConnections)
+	c := &http.Client{Transport: tr}
+	do := func(method, url, auth string) (int, []byte) {
+		t.Helper()
+		req, _ := http.NewRequestWithContext(context.Background(), method, url, nil)
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, b
+	}
+	base := "https://" + host + "/"
+	if run.URL() != "https://"+host+":"+run.Addr[strings.LastIndexByte(run.Addr, ':')+1:]+"/" {
+		t.Errorf("URL %q does not name the configured host", run.URL())
+	}
+
+	jar := Path(E2EGroup, E2EDep, "1.0", "1.0", "jar")
+	code, b := do(http.MethodGet, base+jar, "")
+	if code != http.StatusOK || !bytes.Equal(b, ZipJAR(E2EGroup+":"+E2EDep+":1.0")) || len(b) > 1024 {
+		t.Fatalf("the dep's JAR: %d, %d bytes", code, len(b))
+	}
+	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil || len(zr.File) != 2 || zr.File[0].Name != "META-INF/MANIFEST.MF" {
+		t.Errorf("the dep's JAR is not a zip of a manifest and a resource: %v", err)
+	}
+	if code, sum := do(http.MethodGet, base+jar+".sha1", ""); code != http.StatusOK || !bytes.Equal(sum, SHA1(b)) {
+		t.Errorf("the JAR's .sha1: %d %q", code, sum)
+	}
+	if code, pom := do(http.MethodGet, base+Path(E2EGroup, E2EDep, "1.0", "1.0", "pom"), ""); code != http.StatusOK ||
+		!strings.Contains(string(pom), "<artifactId>"+E2EParent+"</artifactId>") {
+		t.Errorf("the dep's POM: %d %q, want its parent named", code, pom)
+	}
+	if code, _ := do(http.MethodGet, base+Path(E2EGroup, E2EParent, "1.0", "1.0", "pom"), ""); code != http.StatusOK {
+		t.Errorf("the parent's POM: %d", code)
+	}
+	if code, doc := do(http.MethodGet, base+DocumentPath(E2EGroup, E2ERange, ""), ""); code != http.StatusOK ||
+		!bytes.Equal(doc, Document(E2EGroup, E2ERange, "1.0", "1.2", "2.0")) {
+		t.Errorf("the range's document: %d %q", code, doc)
+	}
+	if code, _ := do(http.MethodGet, "https://"+Host+"/"+jar, ""); code != http.StatusNotFound {
+		t.Errorf("the default host answered: %d", code)
+	}
+	if code, _ := do(http.MethodGet, base+"-/stub/counts", ""); code != http.StatusUnauthorized {
+		t.Errorf("the control API without the token: %d", code)
+	}
+	code, body := do(http.MethodGet, base+"-/stub/counts", "Bearer control")
+	var n stubkit.Counts
+	if code != http.StatusOK || json.Unmarshal(body, &n) != nil || n.Total() != 6 || n.OfKind(KindFile, "") != 4 ||
+		n.OfKind(KindChecksum, "") != 1 || n.OfKind(KindDocument, "") != 1 || n.OnHost(Host) != 1 {
+		t.Errorf("the counters: %d %s, want three files and the default host's 404, a checksum file and a document, the control calls not counted", code, body)
+	}
+	if code, _ := do(http.MethodPost, base+"-/stub/reset", "Bearer control"); code != http.StatusNoContent || s.Counts().Total() != 0 {
+		t.Errorf("the reset: %d, %d left", code, s.Counts().Total())
 	}
 }
