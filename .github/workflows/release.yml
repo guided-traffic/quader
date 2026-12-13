@@ -1701,12 +1701,21 @@ jobs:
           - set: access-long
             port: "8086"
             browser: true
+            # Every test of the set runs in the scatter profile: the cluster comes up in it and the suite does not switch (69 s in
+            # Test and Release 49110947331).
+            profile: scatter
     env:
       # The job image builds it with an explicit VERSION=dev (the binary refuses a version that is not major.minor.patch or "dev",
       # docs/developer/e2e.md); the leg loads it from the artifact quader-image into the local Docker.
       QUADER_IMAGE: guidedtraffic/quader:dev
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
+      # The profile make dev-up installs, which the suite starts from (test/e2e/m1_env_test.go).
+      QUADER_E2E_PROFILE: ${{ matrix.profile || 'default' }}
+      # The cluster is deleted after the set: returning to the profile it started in would cost 26 s for nothing.
+      QUADER_E2E_SCATTER_RETURN: "0"
+      # The driver of the suite, built in the background of the cluster's start (deploy/dev/e2e.sh takes it from here).
+      QUADER_E2E_DRIVER_BIN: ${{ github.workspace }}/.out/e2e-prebuild/driver-linux-amd64
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1825,14 +1834,36 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: make dev-charts
 
+      # The driver (55 s) and the suite (61 s) compiled in a row in make e2e (Test and Release 49110947331); built in the background
+      # of the cluster's start, go test finds the suite in the build cache. The status is written whatever the build's end.
+      - name: Start the build of the driver and the suite in the background
+        run: |
+          set -euo pipefail
+          out=.out/e2e-prebuild
+          mkdir -p "$out"
+          nohup bash -c 'CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$1/driver-linux-amd64" ./test/e2e/cmd/driver \
+            && go test -c -tags e2e -o /dev/null ./test/e2e; echo $? > "$1/status.tmp" && mv "$1/status.tmp" "$1/status"' _ "$out" \
+            >"$out/log" 2>&1 </dev/null &
+
       - name: make dev-up
         timeout-minutes: 25
+        env:
+          QUADER_PROFILE: ${{ matrix.profile || 'default' }}
         run: make dev-up
 
       - name: Wait for the install of the browser journeys
         if: matrix.browser
         timeout-minutes: 25
         run: .github/scripts/journeys-install.sh wait
+
+      - name: Wait for the build of the driver and the suite
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          out=.out/e2e-prebuild
+          until [ -s "$out/status" ]; do sleep 1; done
+          cat "$out/log"
+          exit "$(cat "$out/status")"
 
       - name: make e2e SET=${{ matrix.set }}
         timeout-minutes: 60

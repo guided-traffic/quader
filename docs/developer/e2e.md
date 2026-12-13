@@ -253,8 +253,9 @@ pod watch and the events of the drain, the logs of the drained pods, and the res
 | `QUADER_E2E_K6_HOSTS_ADDR` | `<control-plane node address on the Docker network kind>:30443` | `host:port` that name resolves to inside the k6 container (so the certificate is verified for `localhost` while k6 reaches the node's address) |
 | `QUADER_E2E_OUT` | `.out/e2e` | artifact directory |
 | `QUADER_E2E_TIMEOUT` | `90m` | go test timeout |
-| `QUADER_E2E_DRIVER_BIN` | unset | a prebuilt linux driver binary instead of `go build` |
-| `QUADER_E2E_SCATTER_RETURN` | `1` | `0` leaves the cluster in the `scatter` profile after E0.11 |
+| `QUADER_E2E_DRIVER_BIN` | unset | a prebuilt linux driver binary instead of `go build`; the CI job `e2e` builds it in the background of `make dev-up` |
+| `QUADER_E2E_PROFILE` | `default` | the profile `make dev-up` installed (its `QUADER_PROFILE`): the suite starts from it, `useScatter` does not install a cluster that is in `scatter` already, and `TestMain` returns to it at the end |
+| `QUADER_E2E_SCATTER_RETURN` | `1` | `0` leaves the cluster in the profile the tests switched it to last (`scatter` after E0.11 and the M1 tests); the CI job `e2e`, whose cluster is deleted after the set, sets it |
 | `QUADER_E2E_RUN` | unset | replaces the `go test -run` expression of any set (`QUADER_E2E_RUN='TestNPMMatrix/rows/E2.1_npm11' deploy/dev/e2e.sh npm`) |
 | `QUADER_E2E_NPM_CRASH_SOAK` | unset | `1` makes `TestNPMHACrash` force-delete ten pods over 20 minutes instead of three; the sets `npm-ha-soak` and `npm-ha-closing` export it |
 | `QUADER_E2E_EVIDENCE` | `1` | `0` records no [stall evidence](#reading-a-stall) |
@@ -869,7 +870,8 @@ line that says `web` there names that profile.
 ## M1 tests
 
 The tests of the access core run in the `scatter` profile. `useScatter` switches to it once per process (`up.sh` with
-`QUADER_PROFILE=scatter`, three ready `api` and three ready `packages` pods) and `TestMain` switches back at the end, as `TestE99Scatter` does.
+`QUADER_PROFILE=scatter`, three ready `api` and three ready `packages` pods), unless the cluster came up in it (`QUADER_E2E_PROFILE=scatter`,
+the leg `access-long`), and `TestMain` returns to the profile the suite started from at the end, as `TestE99Scatter` does.
 Subtest names carry the requirement IDs and the criterion, as the M0 tests do.
 
 **The harness** ([m1_env_test.go](../../test/e2e/m1_env_test.go)):
@@ -947,6 +949,25 @@ and minute, not per token.
 | E1.11 journeys | `TestE1_11Journeys` | runs `npx playwright test` in `web/e2e` against the scatter profile and fails on any failure of any journey, including an axe violation of impact serious or critical on a visited screen; one subtest per journey, named by its title. A missing `npm ci` or browser is a failure that names the command to run, not a skip. See [Browser journeys](#browser-journeys) |
 | E1.13 | `TestE1_13Transfers` | R-HA-011: two loops of `curl -T` of 500 MB at 50 MB/s during `kubectl rollout restart deploy/quader-packages`: none fails, uploads overlapped the rollout, and what arrived has the SHA-256 that was sent. R-ARCH-024, download 1: a 400 MiB file of `generic-local` is downloaded during a rollout restart and matches ([Q-ARCH-76](../spec/architecture.md#q-arch-76--the-pace-of-the-download-that-a-rollout-restart-must-not-break): at 6 MB/s, so that the serving pod is drained while it transfers, which the test asserts). Download 2: at 2 MB/s (200 s, longer than the grace period) with the serving pod deleted after 3 s: the bytes stop arriving about 110 s later (the shutdown timeout; the pod's log says `requests cut at the shutdown deadline`), curl ends with an error, `curl -C -` resumes with `206` from another replica and the SHA-256 matches. Download 1 was red in about half of the runs until [finding 5](#findings-of-the-suite) was fixed; the cut download must end for curl within 15 s of its last bytes. R-HA-002: `POST /api/v1/system/tasks/gc/run` through an `api` pod is executed by a worker (the job's `replica`, and `job.ran_by` resolved through the replica table), and no job was ever run by an `api` or `packages` replica. E0.14: `TestE14Drain` runs `k6/transfer.js` next to the ping load (4 iterations/s: PUT, GET, SHA-256 compared) and fails on any transfer that is not 200/201, a wrong checksum or a dropped iteration |
 | E1.14 | `TestE1_14Exposure` | on `customers` (through its own Ingress): without a rule nothing is exposed (`404`) and a write is `403 endpoint_read_only`, a rule with `packages` on a generic repository is `422 dimension_not_supported`; a rule `paths.include: ["releases/**"]` makes `releases/1.0/app.zip` downloadable with a service-account token bound to `customers` while `internal/x.bin` and several missing paths answer the same 404 (problem body without `instance` and `requestId`, same content type and cache control); the same token is `401 invalid_token` on the default endpoint; a PAT is `401 invalid_token` on `customers` with no query of the token table (`api_token` is locked `ACCESS EXCLUSIVE` for 14 s: 41 PATs are answered in milliseconds, while an unknown PAT on the default endpoint, the control, waits for the lock and ends `503` after the statement timeout; the statistics views are no evidence, an idle backend flushes its counters up to a minute late) and `quader_endpoint_credentials_refused_total{reason="token_type"}` +41; an unbound SAT is refused with `reason="token_binding"`; no credential and a valid session cookie are `401 credentials_required`; an administrator token bound to `customers` reads the exposed file, gets the 404 for the internal one, lists only `generic-local` among the repositories and no `internal` folder. The rule lifecycle (created, narrowed with a merge patch, deleted) is read on every replica through a port-forward to its endpoint listener within the bound of R-AUTHZ-028 (Valkey up and stopped), and each change is one audit event (`endpoint.exposure.created`, `.updated`, `.deleted`). R-EP-015: 400 reads with one token get `429` after the burst with `Retry-After` and the policy `endpoint:external`, a second bound token is not slowed, the same token is not held on the default endpoint; 1000 requests with one token over the three replicas are admitted at most burst plus decay, with Valkey stopped too, where `quader_ratelimit_fallback{limiter="endpoint_external"}` is 1 on every replica |
+
+### The time of the leg `access-long`
+
+`e2e (access-long)` took 29 minutes in Test and Release 49110947331 (26.5 in 49097373643): 2.8 minutes of the job's setup steps,
+3.3 of `make dev-up`, 1.5 of `e2e.sh`'s own setup (the driver's build 55 s), 1 to compile the suite, 19.4 of tests and 26 s back to the
+default profile. The tests, and what changed:
+
+| Part | Seconds then | Where the time goes | What changed | Seconds less (derived) |
+|---|---|---|---|---|
+| `TestE1_01Login` | 195 | the switch to the scatter profile 69; the break-glass switch 121, two rollouts of three `api` pods (one surge pod, `minReadySeconds` 10) | the cluster comes up in the scatter profile (`QUADER_E2E_PROFILE`), so `useScatter` only waits for the six pods | about 69, less what `make dev-up` takes longer for four more pods (not measured) |
+| `TestE1_11Scatter` | 303 | 100 browser logins paced at 2.2 s, 220 s, below `auth.rate_limit.starts_per_address` (30 a minute) of the host's address | nothing | 0 |
+| `TestE1_11Journeys` | 379 | 33 journeys in one worker; the slowest `13-ci` 72 s | nothing | 0 |
+| `TestE1_13Transfers` | 284 | two rollouts of `quader-packages` under transfers, 70 and 75 s; the cut download's shutdown timeout of 110 s, which it asserts | nothing | 0 |
+| The driver and the suite | 116 | `go build` of the driver and `go test`'s compile, both cold, in a row | built in the background of `make dev-up` (`QUADER_E2E_DRIVER_BIN`, the suite's packages in the build cache) | about 105: the link and the vet are left |
+| The return to the default profile | 26 | `up.sh` of the default profile | `QUADER_E2E_SCATTER_RETURN=0` in the job, whose cluster is deleted after the set | 26 |
+
+About 3.3 minutes less, a leg of about 25.7 minutes; `e2e (push)` gets the build (58 and 51 s there) and leaves out the return of
+`TestE99Scatter` to the default profile (65 s), about 2.8 minutes of its 21.8. Derived from those runs' logs, not run on a runner. What
+is left is mostly what the tests assert or pace: the rollouts under transfers and the cut download, the login budget, the journeys.
 
 ## Browser journeys
 

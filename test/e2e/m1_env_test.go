@@ -9,6 +9,7 @@ package e2e
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -42,8 +43,11 @@ import (
 // ── profile ──────────────────────────────────────────────────────────────────
 
 var (
-	profileMu      sync.Mutex
-	currentProfile = "default" // what the suite last switched the cluster to
+	profileMu sync.Mutex
+	// startProfile is the profile the cluster is in when the suite starts: the one QUADER_E2E_PROFILE names (the QUADER_PROFILE of
+	// make dev-up), else default. A leg whose tests all run in the scatter profile brings its cluster up in it and does not switch.
+	startProfile   = cmp.Or(os.Getenv("QUADER_E2E_PROFILE"), "default")
+	currentProfile = startProfile // what the suite last switched the cluster to
 	// mirrorPoolOn is whether the release carries the worker pool of the mirror tests (mirrorPoolValues): every up.sh run installs the
 	// release from the profile and its environment alone, so it is on exactly when the last run was given the pool.
 	mirrorPoolOn bool
@@ -98,14 +102,20 @@ func scatterProfile() string {
 }
 
 // useScatter puts the cluster into the scatter profile (three api and three packages replicas, every request to another
-// one) for the tests of E1.8 to E1.14 and waits for the six replicas. It runs once per process; TestMain returns the cluster
-// to the default profile at the end (QUADER_E2E_SCATTER_RETURN=0 keeps it).
+// one) for the tests of E1.8 to E1.14 and waits for the six replicas; a cluster already in it (startProfile) is not installed
+// again. It runs once per process; TestMain returns the cluster to the profile it started in at the end
+// (QUADER_E2E_SCATTER_RETURN=0 keeps it).
 func useScatter(t testing.TB) {
 	t.Helper()
 	scatterOnce.Do(func() {
-		if err := runUp(scatterProfile()); err != nil {
-			scatterErr = err
-			return
+		profileMu.Lock()
+		in := currentProfile == scatterProfile() && !mirrorPoolOn
+		profileMu.Unlock()
+		if !in {
+			if err := runUp(scatterProfile()); err != nil {
+				scatterErr = err
+				return
+			}
 		}
 		deadline := time.Now().Add(4 * time.Minute)
 		for time.Now().Before(deadline) {
@@ -124,12 +134,12 @@ func useScatter(t testing.TB) {
 // restoreProfile is TestMain's last step.
 func restoreProfile() {
 	profileMu.Lock()
-	cur := currentProfile
+	cur, pool := currentProfile, mirrorPoolOn
 	profileMu.Unlock()
 	// QUADER_E2E_BASTION_KEEP=1 leaves the Bastions installed, and with them the profile their main installation needs
-	if cur != "default" && os.Getenv("QUADER_E2E_SCATTER_RETURN") != "0" && (cur != "bastion" || !keepBastions()) {
-		if err := runUp("default"); err != nil {
-			fmt.Fprintln(os.Stderr, "e2e: returning to the default profile:", err)
+	if (cur != startProfile || pool) && os.Getenv("QUADER_E2E_SCATTER_RETURN") != "0" && (cur != "bastion" || !keepBastions()) {
+		if err := runUp(startProfile); err != nil {
+			fmt.Fprintln(os.Stderr, "e2e: returning to the profile "+startProfile+":", err)
 		}
 	}
 }
