@@ -48466,9 +48466,45 @@
         <target>Die öffentlichen Signaturschlüssel des Upstreams, eingefügt als ein ASCII-armored OpenPGP-Block mit bis zu 32 Schlüsseln. Mit ihnen prüft Quader jedes Release, bevor es gespeichert wird; ein Mirror und ein Mitglied eines virtuellen Repositorys brauchen sie.</target>
       </segment>
     </unit>
-    <unit id="format-setting.huggingface.downloadFiles.title">
+    <unit id="format-setting.go.checksumDatabase.title">
       <notes>
         <note category="location">src/app/features/repositories/setting-texts.generated.ts:84</note>
+      </notes>
+      <segment>
+        <source>Checksum database</source>
+        <target>Prüfsummendatenbank</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.go.checksumDatabase.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:85</note>
+      </notes>
+      <segment>
+        <source>The checksum database a fetched module is checked against before it is stored, written as for GOSUMDB: the name of the public Go database, optionally followed by the address of a mirror, or another database&apos;s key followed by its address. Leave it empty to check nothing.</source>
+        <target>Die Prüfsummendatenbank, gegen die ein geholtes Modul geprüft wird, bevor es gespeichert wird, geschrieben wie für GOSUMDB: der Name der öffentlichen Go-Datenbank, optional gefolgt von der Adresse eines Mirrors, oder der Schlüssel einer anderen Datenbank, gefolgt von ihrer Adresse. Leer lassen, um nichts zu prüfen.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.go.privatePaths.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:88</note>
+      </notes>
+      <segment>
+        <source>Private module paths</source>
+        <target>Private Modulpfade</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.go.privatePaths.description">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:89</note>
+      </notes>
+      <segment>
+        <source>Comma-separated module path prefixes, in the form of GONOSUMDB, that are never looked up in the checksum database: their modules are stored as not checked, and a client&apos;s lookup of one through this repository is refused.</source>
+        <target>Kommagetrennte Präfixe von Modulpfaden im Format von GONOSUMDB, die nie in der Prüfsummendatenbank nachgeschlagen werden: Ihre Module werden als nicht geprüft gespeichert, und die Abfrage eines solchen Moduls durch einen Client über dieses Repository wird abgelehnt.</target>
+      </segment>
+    </unit>
+    <unit id="format-setting.huggingface.downloadFiles.title">
+      <notes>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:92</note>
       </notes>
       <segment>
         <source>Files to download ahead</source>
@@ -48477,7 +48513,7 @@
     </unit>
     <unit id="format-setting.huggingface.downloadFiles.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:85</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:93</note>
       </notes>
       <segment>
         <source>When a client reads a model&apos;s information, the files of its commit that match one of these patterns are downloaded ahead; a star matches within one folder, two stars across folders. Leave it empty to download nothing ahead when a client reads a model&apos;s information.</source>
@@ -48486,7 +48522,7 @@
     </unit>
     <unit id="format-setting.maven.versionPolicy.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:88</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:96</note>
       </notes>
       <segment>
         <source>Versions taken</source>
@@ -48495,7 +48531,7 @@
     </unit>
     <unit id="format-setting.maven.versionPolicy.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:89</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:97</note>
       </notes>
       <segment>
         <source>Which versions the repository takes: releases and snapshots side by side, or only one of the two kinds. A file of the other kind is refused.</source>
@@ -48504,7 +48540,7 @@
     </unit>
     <unit id="format-setting.maven.versionPolicy.value.releases">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:91</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:99</note>
       </notes>
       <segment>
         <source>Releases only</source>
@@ -48513,7 +48549,7 @@
     </unit>
     <unit id="format-setting.maven.versionPolicy.value.releasesAndSnapshots">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:92</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:100</note>
       </notes>
       <segment>
         <source>Releases and snapshots</source>
@@ -48522,7 +48558,7 @@
     </unit>
     <unit id="format-setting.maven.versionPolicy.value.snapshots">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:93</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:101</note>
       </notes>
       <segment>
         <source>Snapshots only</source>
@@ -48531,7 +48567,7 @@
     </unit>
     <unit id="format-setting.npm.audit.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:97</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:105</note>
       </notes>
       <segment>
         <source>Security audit</source>
@@ -48540,7 +48576,7 @@
     </unit>
     <unit id="format-setting.npm.audit.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:98</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:106</note>
       </notes>
       <segment>
         <source>How npm audit, pnpm audit and yarn npm audit are answered for this repository.</source>
@@ -48549,7 +48585,7 @@
     </unit>
     <unit id="format-setting.npm.audit.maxBodySize.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:101</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:109</note>
       </notes>
       <segment>
         <source>Largest audit request</source>
@@ -48558,7 +48594,7 @@
     </unit>
     <unit id="format-setting.npm.audit.maxBodySize.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:102</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:110</note>
       </notes>
       <segment>
         <source>The largest audit request Quader accepts, 1 KiB to 10 MiB, written like 1MiB. Raise it if the audits of very large projects are refused.</source>
@@ -48567,7 +48603,7 @@
     </unit>
     <unit id="format-setting.npm.audit.mode.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:105</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:113</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -48576,7 +48612,7 @@
     </unit>
     <unit id="format-setting.npm.audit.mode.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:106</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:114</note>
       </notes>
       <segment>
         <source>Automatic answers from Quader&apos;s advisory data while vulnerability scanning is on, and otherwise forwards on a remote or virtual repository and is off on a local one. Forwarding sends only the names of public packages a remote has already fetched, never internal ones.</source>
@@ -48585,7 +48621,7 @@
     </unit>
     <unit id="format-setting.npm.audit.mode.value.disabled">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:108</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:116</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -48594,7 +48630,7 @@
     </unit>
     <unit id="format-setting.npm.audit.mode.value.forward">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:109</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:117</note>
       </notes>
       <segment>
         <source>Forward to an advisory service</source>
@@ -48603,7 +48639,7 @@
     </unit>
     <unit id="format-setting.npm.audit.mode.value.local">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:110</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:118</note>
       </notes>
       <segment>
         <source>From Quader&apos;s advisory data</source>
@@ -48612,7 +48648,7 @@
     </unit>
     <unit id="format-setting.npm.audit.providerURL.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:114</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:122</note>
       </notes>
       <segment>
         <source>Provider URL</source>
@@ -48621,7 +48657,7 @@
     </unit>
     <unit id="format-setting.npm.audit.providerURL.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:115</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:123</note>
       </notes>
       <segment>
         <source>Only when forwarding: the registry that answers the audits; leave it empty to ask the upstream. It receives the upstream credential only if its host is the upstream&apos;s or a further host that receives the credential.</source>
@@ -48630,7 +48666,7 @@
     </unit>
     <unit id="format-setting.npm.audit.timeout.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:118</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:126</note>
       </notes>
       <segment>
         <source>Timeout</source>
@@ -48639,7 +48675,7 @@
     </unit>
     <unit id="format-setting.npm.audit.timeout.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:119</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:127</note>
       </notes>
       <segment>
         <source>Only when forwarding: how long to wait for the answer, 1 to 300 seconds, written like 30s.</source>
@@ -48648,7 +48684,7 @@
     </unit>
     <unit id="format-setting.npm.distTagStrategy.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:122</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:130</note>
       </notes>
       <segment>
         <source>Dist-tag strategy</source>
@@ -48657,7 +48693,7 @@
     </unit>
     <unit id="format-setting.npm.distTagStrategy.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:123</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:131</note>
       </notes>
       <segment>
         <source>Which value the other dist-tags, such as next or beta, take when the values of the members differ.</source>
@@ -48666,7 +48702,7 @@
     </unit>
     <unit id="format-setting.npm.distTagStrategy.value.highest-semver">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:125</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:133</note>
       </notes>
       <segment>
         <source>Highest version</source>
@@ -48675,7 +48711,7 @@
     </unit>
     <unit id="format-setting.npm.distTagStrategy.value.member-order">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:126</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:134</note>
       </notes>
       <segment>
         <source>First member in order</source>
@@ -48684,7 +48720,7 @@
     </unit>
     <unit id="format-setting.npm.distTagStrategy.value.newest-published">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:127</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:135</note>
       </notes>
       <segment>
         <source>Most recently published</source>
@@ -48693,7 +48729,7 @@
     </unit>
     <unit id="format-setting.npm.latestGuard.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:131</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:139</note>
       </notes>
       <segment>
         <source>Guard the latest tag</source>
@@ -48702,7 +48738,7 @@
     </unit>
     <unit id="format-setting.npm.latestGuard.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:132</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:140</note>
       </notes>
       <segment>
         <source>A publish of a version below latest, or of a pre-release while latest is a release, is stored without moving latest. Turn it off if every publish under latest should move it.</source>
@@ -48711,7 +48747,7 @@
     </unit>
     <unit id="format-setting.npm.latestStrategy.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:135</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:143</note>
       </notes>
       <segment>
         <source>Latest tag strategy</source>
@@ -48720,7 +48756,7 @@
     </unit>
     <unit id="format-setting.npm.latestStrategy.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:136</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:144</note>
       </notes>
       <segment>
         <source>Which latest tag this virtual repository offers when the latest tags of its members differ.</source>
@@ -48729,7 +48765,7 @@
     </unit>
     <unit id="format-setting.npm.latestStrategy.value.highest-member-latest">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:138</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:146</note>
       </notes>
       <segment>
         <source>Highest version</source>
@@ -48738,7 +48774,7 @@
     </unit>
     <unit id="format-setting.npm.latestStrategy.value.newest-published">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:139</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:147</note>
       </notes>
       <segment>
         <source>Most recently published</source>
@@ -48747,7 +48783,7 @@
     </unit>
     <unit id="format-setting.npm.serveRemovedVersions.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:143</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:151</note>
       </notes>
       <segment>
         <source>Serve removed versions</source>
@@ -48756,7 +48792,7 @@
     </unit>
     <unit id="format-setting.npm.serveRemovedVersions.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:144</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:152</note>
       </notes>
       <segment>
         <source>Keep serving and listing the cached versions and packages that the upstream has removed, so that builds that pinned them keep working. Turn it off to stop serving what the upstream took down; the malware scan and the vulnerability block apply either way.</source>
@@ -48765,7 +48801,7 @@
     </unit>
     <unit id="format-setting.nuget.deleteMode.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:147</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:155</note>
       </notes>
       <segment>
         <source>Delete mode</source>
@@ -48774,7 +48810,7 @@
     </unit>
     <unit id="format-setting.nuget.deleteMode.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:148</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:156</note>
       </notes>
       <segment>
         <source>What dotnet nuget delete and nuget delete do in this repository: Unlist hides the version from search and keeps it downloadable, Delete for good removes it. A delete in Quader&apos;s own pages or API always removes the version.</source>
@@ -48783,7 +48819,7 @@
     </unit>
     <unit id="format-setting.nuget.deleteMode.value.delete">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:150</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:158</note>
       </notes>
       <segment>
         <source>Delete for good</source>
@@ -48792,7 +48828,7 @@
     </unit>
     <unit id="format-setting.nuget.deleteMode.value.unlist">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:151</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:159</note>
       </notes>
       <segment>
         <source>Unlist</source>
@@ -48801,7 +48837,7 @@
     </unit>
     <unit id="format-setting.nuget.forwardSearch.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:155</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:163</note>
       </notes>
       <segment>
         <source>Forward search</source>
@@ -48810,7 +48846,7 @@
     </unit>
     <unit id="format-setting.nuget.forwardSearch.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:156</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:164</note>
       </notes>
       <segment>
         <source>Pass searches on to the upstream, so that clients also find packages nobody has fetched through Quader yet. Turn it off to search only what this repository has cached and to keep search terms inside your network.</source>
@@ -48819,7 +48855,7 @@
     </unit>
     <unit id="format-setting.nuget.symbolServerUrl.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:159</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:167</note>
       </notes>
       <segment>
         <source>Symbol server URL</source>
@@ -48828,7 +48864,7 @@
     </unit>
     <unit id="format-setting.nuget.symbolServerUrl.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:160</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:168</note>
       </notes>
       <segment>
         <source>Where debuggers&apos; requests for symbol files (.pdb) go when the cache does not hold them; a repository of the public gallery has the gallery&apos;s symbol server here. Leave it empty to serve only what this repository has cached.</source>
@@ -48837,7 +48873,7 @@
     </unit>
     <unit id="format-setting.nuget.vulnerabilityInfo.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:163</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:171</note>
       </notes>
       <segment>
         <source>Vulnerability information</source>
@@ -48846,7 +48882,7 @@
     </unit>
     <unit id="format-setting.nuget.vulnerabilityInfo.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:164</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:172</note>
       </notes>
       <segment>
         <source>Whether NuGet clients warn about known vulnerabilities of packages from this repository, using Quader&apos;s advisory data. Automatic gives the warnings while vulnerability scanning is on.</source>
@@ -48855,7 +48891,7 @@
     </unit>
     <unit id="format-setting.nuget.vulnerabilityInfo.value.local">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:166</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:174</note>
       </notes>
       <segment>
         <source>From Quader&apos;s advisory data</source>
@@ -48864,7 +48900,7 @@
     </unit>
     <unit id="format-setting.nuget.vulnerabilityInfo.value.off">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:167</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:175</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -48873,7 +48909,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:171</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:179</note>
       </notes>
       <segment>
         <source>Mirror</source>
@@ -48882,7 +48918,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:172</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:180</note>
       </notes>
       <segment>
         <source>What a mirror of the registry keeps: which tags. The platforms are the repository&apos;s list.</source>
@@ -48891,7 +48927,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.excludeTags.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:175</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:183</note>
       </notes>
       <segment>
         <source>Tags never mirrored</source>
@@ -48900,7 +48936,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.excludeTags.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:176</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:184</note>
       </notes>
       <segment>
         <source>Tags never to mirror, even when they match a tag to mirror; the same wildcards apply.</source>
@@ -48909,7 +48945,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.tags.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:179</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:187</note>
       </notes>
       <segment>
         <source>Tags to mirror</source>
@@ -48918,7 +48954,7 @@
     </unit>
     <unit id="format-setting.oci.mirror.tags.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:180</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:188</note>
       </notes>
       <segment>
         <source>The tags to mirror, one pattern per line, where a star matches any text and a question mark one character. A tag named without a wildcard is always kept, whatever the number of versions per package.</source>
@@ -48927,7 +48963,7 @@
     </unit>
     <unit id="format-setting.oci.platforms.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:183</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:191</note>
       </notes>
       <segment>
         <source>Platforms</source>
@@ -48936,7 +48972,7 @@
     </unit>
     <unit id="format-setting.oci.platforms.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:184</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:192</note>
       </notes>
       <segment>
         <source>The platforms of a multi-platform image this repository downloads ahead, such as linux/amd64 or linux/arm64/v8: when a client asks for a tag without pulling it, and in a mirror&apos;s passes. Leave it empty for every platform.</source>
@@ -48945,7 +48981,7 @@
     </unit>
     <unit id="format-setting.oci.untaggedManifestRetentionDays.title">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:187</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:195</note>
       </notes>
       <segment>
         <source>Keep untagged images (days)</source>
@@ -48954,7 +48990,7 @@
     </unit>
     <unit id="format-setting.oci.untaggedManifestRetentionDays.description">
       <notes>
-        <note category="location">src/app/features/repositories/setting-texts.generated.ts:188</note>
+        <note category="location">src/app/features/repositories/setting-texts.generated.ts:196</note>
       </notes>
       <segment>
         <source>Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Without a value of its own the repository follows the installation&apos;s, 90 days unless an administrator changed it.</source>

@@ -167,7 +167,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"helm.chart.delete": formats.Delete,
 		},
 		// A module's list, @latest and .info are rendered from its version rows at each request; a .mod and a .zip never change under
-		// their name (formats/go.md R-GO-002).
+		// their name (formats/go.md R-GO-002). The checksum database's answers are passed through and never stored (R-GO-014).
 		"go": {
 			"go.list.get":   formats.Metadata,
 			"go.latest.get": formats.Metadata,
@@ -175,6 +175,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"go.mod.get":    formats.Download,
 			"go.zip.get":    formats.Download,
 			"go.zip.put":    formats.Upload,
+			"go.sumdb.get":  formats.Volatile,
 		},
 		// A file never changes under its name; the documents and the base-version name are computed from the rows at each request
 		// (formats/maven.md R-MVN-002).

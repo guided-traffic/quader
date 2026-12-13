@@ -72,6 +72,7 @@ Read-Only:
 - `description` (String)
 - `disabled` (Boolean)
 - `exclude_patterns` (List of String) Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
+- `go` (Attributes) The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default. (see [below for nested schema](#nestedatt--repository--go))
 - `hide_existence` (String)
 - `huggingface` (Attributes) The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md R-HF-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. The format has the remote class alone. An omitted setting takes its default. (see [below for nested schema](#nestedatt--repository--huggingface))
 - `include_patterns` (List of String) Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
@@ -125,6 +126,15 @@ Read-Only:
 - `suites` (List of String) Suites (below `dists/`) to mirror; required in mode `mirror` (`422 deb_mirror_suites_required`).
 - `translations` (List of String) Languages of `i18n/Translation-<language>` kept.
 
+
+
+<a id="nestedatt--repository--go"></a>
+### Nested Schema for `repository.go`
+
+Read-Only:
+
+- `checksum_database` (String) Remote repositories (R-GO-012, R-GO-014). The checksum database a fetched module version is looked up in before it is stored, in the form of GOSUMDB: `sum.golang.org`, `sum.golang.org` with the URL of a mirror after a space, or `<name>+<hash>+<key>` and its URL for another database. The remote also relays the database at `sumdb/<name>/`. Empty checks nothing; a version whose files differ from the database's record answers 502 upstream_integrity_mismatch.
+- `private_paths` (String) Remote repositories (R-GO-012, R-GO-014). Comma-separated module path prefixes, in the form of GONOSUMDB, that are never looked up in the checksum database: their versions are stored as not checked, and a lookup of one through the relay answers 404 without a request.
 
 
 <a id="nestedatt--repository--huggingface"></a>

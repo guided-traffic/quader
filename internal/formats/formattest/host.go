@@ -52,6 +52,9 @@ type HostOptions struct {
 	// RemoteURL is the upstream of a remote repository, its remote.url; the repository is then built as the snapshot builds it, with the
 	// format's spellings of a name bound to it (repository.Repository.Spellings). Empty: a remote without a remote section.
 	RemoteURL string
+	// Document holds further members of that remote repository's document beside remote (a format's settings member, remote.integrity
+	// under the key "integrity"); nil adds none.
+	Document map[string]any
 	// BaseURL is the response base URL; [DefaultBaseURL] when empty.
 	BaseURL string
 	// Data is the in-memory twin of the format's data port. NewHost refuses it, as
@@ -344,7 +347,16 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 func remoteRepository(f formats.Format, o HostOptions) *repository.Repository {
 	cat := catalog.NewRegistry()
 	cat.Register(formats.CatalogEntry(f))
-	cfg, err := json.Marshal(map[string]any{"remote": map[string]string{"url": o.RemoteURL}})
+	remote := map[string]any{"url": o.RemoteURL}
+	doc := map[string]any{"remote": remote}
+	for k, v := range o.Document {
+		if k == "integrity" {
+			remote[k] = v
+			continue
+		}
+		doc[k] = v
+	}
+	cfg, err := json.Marshal(doc)
 	if err != nil {
 		panic("formattest: " + err.Error())
 	}

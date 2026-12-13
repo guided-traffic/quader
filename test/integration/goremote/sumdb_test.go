@@ -1,0 +1,214 @@
+//go:build integration
+
+package goremote
+
+import (
+	"bytes"
+	"crypto/rand"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/mod/sumdb/note"
+
+	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/test/gostub"
+	"github.com/guided-traffic/quader/test/stubkit"
+)
+
+// sumRemote is the edit of a remote that checks against a checksum database: the database's verifier key and URL, its host in
+// extraHosts, the policy and the private paths.
+func sumRemote(vkey, url, policy, private, fill string) func(remote, doc map[string]any) {
+	return func(remote, doc map[string]any) {
+		remote["extraHosts"] = []any{map[string]any{"pattern": gostub.SumHost, "sendCredentials": false}}
+		remote["integrity"].(map[string]any)["checksumPolicy"] = policy
+		remote["cacheFillAction"] = fill
+		doc["go"] = map[string]any{"checksumDatabase": vkey + " " + url, "privatePaths": private}
+	}
+}
+
+// record is a remote's record of a version against its database: "<state> <zip hash> <mod hash>", "" for none.
+func (e *tenv) record(repo, module, v string) string {
+	e.t.Helper()
+	return e.st.Text(`SELECT coalesce((SELECT s.state || ' ' || s.zip_hash || ' ' || s.mod_hash FROM gomod_sumdb_records s
+		JOIN repositories r ON r.id = s.repo_id WHERE r.key = $1 AND s.module = $2 AND s.version = $3), '')`, repo, module, v)
+}
+
+// lookups counts the database's lookups of a version.
+func (e *tenv) lookups(module, v string) int {
+	return e.requests(gostub.KindSumLookup, "/lookup/"+module+"@"+v)
+}
+
+// Integration, area goremote: one installation, a test checksum database at the stub's third host signed with a key made here, five
+// remotes that check against it (verify-if-available with a private prefix, require, a database that is down, a copy whose notes do not
+// verify, one that a reader may not fill) and one without a database (R-GO-012, R-GO-014). The stub's counts show each version looked up
+// once and each tile read once; the rows show the record of each version. Modules of one file; nothing reaches sum.golang.org.
+func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt(t *testing.T) {
+	e := newEnv(t)
+	skey, vkey, err := note.GenerateKey(rand.Reader, gostub.SumHost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.stub.EnableSumDB(skey)
+	const private = gostub.Private
+	e.repoWith("go-sum", sumRemote(vkey, e.run.SumURL(), "verify-if-available", private, "read"))
+	e.repoWith("go-sum-require", sumRemote(vkey, e.run.SumURL(), "require", "", "read"))
+	e.repoWith("go-sum-down", sumRemote(vkey, e.run.DownSumURL(), "verify-if-available", "", "read"))
+	e.repoWith("go-sum-tampered", sumRemote(vkey, e.run.TamperedSumURL(), "verify-if-available", "", "read"))
+	e.repoWith("go-sum-deploy", sumRemote(vkey, e.run.SumURL(), "verify-if-available", "", "deploy"))
+	e.repo("go-plain")
+	reader := e.st.User("sum-reader")
+	e.st.Member(project, reader, "reader")
+	readerToken := e.st.Token(reader, scope.Scope{Inherit: true})
+	e.start()
+	zip := func(m, v string) string { return m + "/@v/" + v + ".zip" }
+	zipHash, modHash := gostub.SumHashes(gostub.Summed, "v1.0.0")
+
+	t.Run("a version the database holds is stored after one lookup", func(t *testing.T) {
+		if a := e.get("go-sum", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(gostub.Summed, "v1.0.0", false)) {
+			t.Fatalf("the zip: %d %.200q", a.Status, a.Body)
+		}
+		if a := e.get("go-sum", gostub.Summed+"/@v/v1.0.0.mod"); a.Status != http.StatusOK {
+			t.Fatalf("the .mod: %d %q", a.Status, a.Body)
+		}
+		if got, want := e.record("go-sum", gostub.Summed, "v1.0.0"), "verified "+zipHash+" "+modHash; got != want {
+			t.Errorf("the record is %q, want %q", got, want)
+		}
+		if n := e.lookups(gostub.Summed, "v1.0.0"); n != 1 {
+			t.Errorf("the version was looked up %d times, want once for its zip and its .mod", n)
+		}
+	})
+
+	t.Run("a second version is one more lookup, and no tile is read twice", func(t *testing.T) {
+		if a := e.get("go-sum", zip(gostub.Summed, "v1.1.0")); a.Status != http.StatusOK {
+			t.Fatalf("the zip: %d %q", a.Status, a.Body)
+		}
+		if n := e.lookups(gostub.Summed, "v1.1.0"); n != 1 {
+			t.Errorf("the second version was looked up %d times, want once", n)
+		}
+		for _, en := range e.stub.Counts().Entries {
+			if en.Kind == gostub.KindSumTile && en.Count != 1 {
+				t.Errorf("the tile %s was read %d times, want once", en.Path, en.Count)
+			}
+		}
+	})
+
+	t.Run("a version the database records with other hashes is not stored", func(t *testing.T) {
+		want(t, e.get("go-sum", zip(gostub.Lie, "v1.0.0")), http.StatusBadGateway, "upstream_integrity_mismatch")
+		want(t, e.get("go-sum", gostub.Lie+"/@v/v1.0.0.mod"), http.StatusBadGateway, "upstream_integrity_mismatch")
+		if v := e.versions("go-sum", gostub.Lie); v != "" {
+			t.Errorf("the remote holds %q of a module whose files the database contradicts", v)
+		}
+		// The event is written after the answer (the audit's recorder): it is awaited.
+		deadline := time.Now().Add(15 * time.Second)
+		for e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.integrity_mismatch' AND details->>'path' LIKE $1`, gostub.Lie+"/%") < 2 {
+			if time.Now().After(deadline) {
+				t.Fatal("no security event for each refused fill within 15 s")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
+
+	t.Run("a version the database does not hold is stored as such, and require refuses it", func(t *testing.T) {
+		if a := e.get("go-sum", zip(gostub.Unsummed, "v1.0.0")); a.Status != http.StatusOK {
+			t.Fatalf("verify-if-available: %d %q", a.Status, a.Body)
+		}
+		if got := e.record("go-sum", gostub.Unsummed, "v1.0.0"); got != "notInDatabase  " {
+			t.Errorf("the record is %q, want notInDatabase", got)
+		}
+		want(t, e.get("go-sum-require", zip(gostub.Unsummed, "v1.0.0")), http.StatusBadGateway, "upstream_digest_missing")
+		if v := e.versions("go-sum-require", gostub.Unsummed); v != "" {
+			t.Errorf("require stored %q of a version the database does not hold", v)
+		}
+		if a := e.get("go-sum-require", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK {
+			t.Errorf("require refused a version the database holds: %d %q", a.Status, a.Body)
+		}
+	})
+
+	t.Run("a database that cannot be read stores nothing", func(t *testing.T) {
+		if a := e.get("go-sum-down", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusBadGateway {
+			t.Fatalf("got %d %q, want 502", a.Status, a.Body)
+		}
+		if v, r := e.versions("go-sum-down", gostub.Summed), e.record("go-sum-down", gostub.Summed, "v1.0.0"); v != "" || r != "" {
+			t.Errorf("the remote holds %q with the record %q", v, r)
+		}
+	})
+
+	t.Run("a private module is stored unchecked and never looked up", func(t *testing.T) {
+		if a := e.get("go-sum", zip(gostub.Secret, "v1.0.0")); a.Status != http.StatusOK {
+			t.Fatalf("the zip: %d %q", a.Status, a.Body)
+		}
+		if got := e.record("go-sum", gostub.Secret, "v1.0.0"); got != "notChecked  " {
+			t.Errorf("the record is %q, want notChecked", got)
+		}
+		if n := e.lookups(gostub.Secret, "v1.0.0"); n != 0 {
+			t.Errorf("the database was asked for a private module %d times", n)
+		}
+	})
+
+	t.Run("a note whose signature does not verify stores nothing", func(t *testing.T) {
+		want(t, e.get("go-sum-tampered", zip(gostub.Summed, "v1.1.0")), http.StatusBadGateway, "upstream_integrity_mismatch")
+		if v := e.versions("go-sum-tampered", gostub.Summed); v != "" {
+			t.Errorf("the remote holds %q after a note that does not verify", v)
+		}
+	})
+
+	t.Run("the relay answers supported to a caller who may fill the remote", func(t *testing.T) {
+		if a := e.get("go-sum", "sumdb/"+gostub.SumHost+"/supported"); a.Status != http.StatusOK || len(a.Body) != 0 {
+			t.Fatalf("supported: %d %q", a.Status, a.Body)
+		}
+		want(t, e.get("go-plain", "sumdb/"+gostub.SumHost+"/supported"), http.StatusNotFound, "not_found")
+		want(t, e.get("go-sum", "sumdb/sum.golang.org/supported"), http.StatusNotFound, "not_found")
+		before := e.requests(gostub.KindSumLatest, "/latest")
+		a := e.st.Do(e.r, http.MethodGet, "/api/go/"+project+"/go-sum-deploy/sumdb/"+gostub.SumHost+"/supported", readerToken, nil)
+		want(t, a, http.StatusNotFound, "not_found")
+		if n := e.requests(gostub.KindSumLatest, "/latest") - before; n != 0 {
+			t.Errorf("a caller who may not fill made the remote ask the database %d times", n)
+		}
+	})
+
+	t.Run("the relay passes lookups, tiles and the latest head through its cache", func(t *testing.T) {
+		lookup := "sumdb/" + gostub.SumHost + "/lookup/" + gostub.Summed + "@v1.0.0"
+		before := e.lookups(gostub.Summed, "v1.0.0")
+		a := e.get("go-sum", lookup)
+		if a.Status != http.StatusOK || !strings.Contains(string(a.Body), gostub.Summed+" v1.0.0 "+zipHash) {
+			t.Fatalf("the lookup: %d %q", a.Status, a.Body)
+		}
+		if n := e.lookups(gostub.Summed, "v1.0.0") - before; n != 0 {
+			t.Errorf("the database was asked %d times for a lookup the remote made before, want none", n)
+		}
+		var tile string
+		for _, en := range e.stub.Counts().Entries {
+			if en.Kind == gostub.KindSumTile && stubkit.HostName(en.Host) == gostub.SumHost && !strings.Contains(en.Path, "/tampered/") {
+				tile = en.Path
+				break
+			}
+		}
+		if tile == "" {
+			t.Fatal("the lookups read no tile")
+		}
+		if a := e.get("go-sum", "sumdb/"+gostub.SumHost+tile); a.Status != http.StatusOK || len(a.Body) == 0 {
+			t.Fatalf("the tile %s: %d %q", tile, a.Status, a.Body)
+		}
+		if n := e.requests(gostub.KindSumTile, tile); n != 1 {
+			t.Errorf("the tile %s was read %d times, want once in all", tile, n)
+		}
+		before = e.requests(gostub.KindSumLatest, "/latest")
+		for range 2 {
+			if a := e.get("go-sum", "sumdb/"+gostub.SumHost+"/latest"); a.Status != http.StatusOK || !strings.HasPrefix(string(a.Body), "go.sum database tree\n") {
+				t.Fatalf("latest: %d %q", a.Status, a.Body)
+			}
+		}
+		if n := e.requests(gostub.KindSumLatest, "/latest") - before; n != 1 {
+			t.Errorf("the latest head twice was asked %d times, want once within its minute", n)
+		}
+	})
+
+	t.Run("the relay refuses a private module's lookup without asking", func(t *testing.T) {
+		want(t, e.get("go-sum", "sumdb/"+gostub.SumHost+"/lookup/"+gostub.Secret+"@v1.0.0"), http.StatusNotFound, "private")
+		if n := e.lookups(gostub.Secret, "v1.0.0"); n != 0 {
+			t.Errorf("the database was asked for a private module %d times", n)
+		}
+	})
+}

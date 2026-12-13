@@ -1,5 +1,6 @@
-// Package gomod is the data port of the Go format (Q-ARCH-193, formats/go.md R-GO-005, R-GO-007, R-GO-009, Q-GO-2): the statements on
-// gomod_versions (internal/meta/postgres/queries/gomod.sql, migration 00255) behind the Store interface that internal/formats/go
+// Package gomod is the data port of the Go format (Q-ARCH-193, formats/go.md R-GO-005, R-GO-007, R-GO-009, R-GO-012, Q-GO-2): the
+// statements on gomod_versions (internal/meta/postgres/queries/gomod.sql, migration 00255) and on a remote's checksum database
+// (gomod_sumdb.sql, migration 00258) behind the Store interface that internal/formats/go
 // declares, and the event package.published of a publish. The format runs no SQL; this package holds it, and the composition root binds
 // one value per replica. The values that cross it are those of internal/formats/go/rows, a leaf. Its directory is go, a keyword: the
 // package clause is gomod (Q-GO-1).
@@ -13,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -38,17 +40,23 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
+	// Caches is the replica's registry, which holds the tiles of the checksum databases (R-GO-012); nil keeps none (a restore, an
+	// administrator's command).
+	Caches *cache.Registry
 }
 
 // Store implements the data port of the format.
-type Store struct{ o Options }
+type Store struct {
+	o     Options
+	tiles tiles
+}
 
 // New creates the store.
 func New(o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "go: the data port needs a database")
 	}
-	return &Store{o: o}, nil
+	return &Store{o: o, tiles: newTiles(o.Caches)}, nil
 }
 
 var errForeignTx = errors.New("go: the transaction is not one of internal/meta/postgres")

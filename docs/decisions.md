@@ -14013,10 +14013,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-28 questions on [spec/formats/go.md](spec/formats/go.md).
+30 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 28 questions</summary>
+<summary>Q-GO: 30 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14048,6 +14048,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-27](spec/formats/go.md#q-go-27--a-remote-keeps-a-canonical-info-as-a-document-of-the-metadata-period) | A remote keeps a canonical `.info` as a document of the metadata period | Decided by the development agent on 2026-12-13 while building GO-4 | (a) A document of the metadata period: kept `600` s, revalidated after it, served stale while the upstream fails | — |
 | [Q-GO-28](spec/formats/go.md#q-go-28--a-held-back-versions-files-answer-the-platforms-403-not-404) | A held-back version's files answer the platform's `403`, not `404` | Decided by the development agent on 2026-12-13 while building GO-4 | (a) The platform's `403 not_allowed_in_repository` | — |
 | [Q-GO-29](spec/formats/go.md#q-go-29--a-retraction-is-the-versions-yank-with-its-rationale-a-modules-deprecation-the-packages) | A retraction is the version's yank with its rationale, a module's deprecation the package's | Decided by the development agent on 2026-12-13 while building GO-7 | (a) A retracted version is `yanked` with the rationale; the `Deprecated:` text is the module's deprecation of `scope: package` | — |
+| [Q-GO-31](spec/formats/go.md#q-go-31--supported-is-answered-by-a-query-of-the-databases-head-that-no-cache-answers) | `supported` is answered by a query of the database's head that no cache answers | Decided by the development agent on 2026-12-13 while building GO-5 | (a) A `Query` of `sumdb/<name>/latest` with no cache period: the engine's populate check answers `ErrOffline` to a caller who may not fill, without a request, and sends the request for one who may | — |
+| [Q-GO-32](spec/formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database) | `require` is the Go format's own; the engine leaves it to the checksum database | Decided by the development agent on 2026-12-13 while building GO-5 | (a) A catalog fact `ChecksumFormatChecked`: the engine leaves `require` to a format whose fill check binds every artifact to digests it records; Go refuses a module the database lacks, and every module but a private one where no database is set | — |
 
 </details>
 

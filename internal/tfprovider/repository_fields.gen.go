@@ -241,6 +241,33 @@ func repositoryFields() []field {
 			},
 		},
 		{
+			name:        "go",
+			json:        "go",
+			kind:        kindObject,
+			block:       blockFormat,
+			description: "The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default.",
+			fields: []field{
+				{
+					name:        "checksum_database",
+					json:        "checksumDatabase",
+					kind:        kindString,
+					description: "Remote repositories (R-GO-012, R-GO-014). The checksum database a fetched module version is looked up in before it is stored, in the form of GOSUMDB: `sum.golang.org`, `sum.golang.org` with the URL of a mirror after a space, or `<name>+<hash>+<key>` and its URL for another database. The remote also relays the database at `sumdb/<name>/`. Empty checks nothing; a version whose files differ from the database's record answers 502 upstream_integrity_mismatch.",
+					def:         "\"\"",
+					pattern:     "^$|^(sum\\.golang\\.org|[^\\s+]+\\+[0-9a-f]{8}\\+[A-Za-z0-9+/]+=*)( https?://[^\\s]+)?$",
+					maxLength:   512,
+				},
+				{
+					name:        "private_paths",
+					json:        "privatePaths",
+					kind:        kindString,
+					description: "Remote repositories (R-GO-012, R-GO-014). Comma-separated module path prefixes, in the form of GONOSUMDB, that are never looked up in the checksum database: their versions are stored as not checked, and a lookup of one through the relay answers 404 without a request.",
+					def:         "\"\"",
+					pattern:     "^[^\\s]*$",
+					maxLength:   4096,
+				},
+			},
+		},
+		{
 			name: "hide_existence",
 			json: "hideExistence",
 			kind: kindString,

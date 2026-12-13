@@ -17,18 +17,81 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
-// twin is the in-memory twin of the data port: the rows of gomod_versions by module and version, and the published events.
+// twin is the in-memory twin of the data port: the rows of gomod_versions by module and version, the published events, the records of
+// the checksum database, its tree heads and its tiles.
 type twin struct {
 	mu        sync.Mutex
 	versions  map[[2]string]rows.Version
 	order     [][2]string
 	published []rows.Published
 	facts     map[int64]rows.Facts
+	sums      map[[2]string]rows.SumRecord
+	heads     map[string][]byte
+	tiles     memTiles
 }
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{versions: map[[2]string]rows.Version{}} }
+func newTwin() *twin {
+	return &twin{versions: map[[2]string]rows.Version{}, sums: map[[2]string]rows.SumRecord{}, heads: map[string][]byte{}, tiles: memTiles{m: map[string][]byte{}}}
+}
+
+func (t *twin) SumRecord(_ context.Context, _ int64, module, version string) (rows.SumRecord, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r, ok := t.sums[[2]string{module, version}]
+	return r, ok, nil
+}
+
+func (t *twin) PutSumRecord(_ context.Context, _ formats.Tx, _ int64, module, version string, r rows.SumRecord) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if _, ok := t.sums[[2]string{module, version}]; !ok {
+		t.sums[[2]string{module, version}] = r
+	}
+	return nil
+}
+
+func (t *twin) SumHead(_ context.Context, key string) ([]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return bytes.Clone(t.heads[key]), nil
+}
+
+func (t *twin) SwapSumHead(_ context.Context, key string, old, next []byte) (bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !bytes.Equal(t.heads[key], old) {
+		return false, nil
+	}
+	t.heads[key] = bytes.Clone(next)
+	return true, nil
+}
+
+func (t *twin) SumTiles() rows.TileCache { return &t.tiles }
+
+// memTiles is the twin's cache of tiles, unbounded; gets counts its hits.
+type memTiles struct {
+	mu   sync.Mutex
+	m    map[string][]byte
+	gets int
+}
+
+func (c *memTiles) Get(key string) ([]byte, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b, ok := c.m[key]
+	if ok {
+		c.gets++
+	}
+	return b, ok
+}
+
+func (c *memTiles) Put(key string, data []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.m[key] = bytes.Clone(data)
+}
 
 func (t *twin) Version(_ context.Context, _ formats.Tx, _ int64, module, version string) (rows.Version, bool, error) {
 	t.mu.Lock()

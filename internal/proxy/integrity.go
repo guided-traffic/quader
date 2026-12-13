@@ -42,9 +42,10 @@ func binding(policy string, always bool) bool {
 }
 
 // admitsDigests refuses a request before any byte is fetched when the policy
-// require finds no announced SHA-256 or stronger digest (R-REPO-041).
+// require finds no announced SHA-256 or stronger digest (R-REPO-041), unless the
+// format's own fill check binds the artifact (Request.FormatChecked).
 func admitsDigests(rq Request) bool {
-	return rq.Remote.Settings.Integrity.ChecksumPolicy != repository.ChecksumRequire || rq.Expected.Strong()
+	return rq.Remote.Settings.Integrity.ChecksumPolicy != repository.ChecksumRequire || rq.Expected.Strong() || rq.FormatChecked
 }
 
 // verify compares the digests the upstream announced with those computed while the

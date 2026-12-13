@@ -62,7 +62,11 @@ func (f *Format) Descriptor() formats.Descriptor {
 			PinsAndClaims:  true,
 			// A local module keeps remotes away from its path: a write passes the ownership check with the module as the package.
 			OwnershipDefault: catalog.OwnershipEnforce,
-			Bastion:          bastionFacts(),
+			// A remote's checksum database and its private paths (R-GO-012, R-GO-014); a remote binds its fills to the database's
+			// h1: hashes itself, so require is its own (Q-GO-32).
+			SettingsSchema:        settingsSchema,
+			ChecksumFormatChecked: true,
+			Bastion:               bastionFacts(),
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           moduleNames{},

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/guided-traffic/quader/internal/formats/go/settings.schema.json",
+  "title": "Go repository settings",
+  "description": "The go member of a repository document. A member lists the classes it applies to in x-quader-classes; a member of another class is refused as not applicable. An omitted setting takes its default.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "checksumDatabase": {
+      "title": "Checksum database",
+      "description": "The checksum database a fetched module is checked against before it is stored, written as for GOSUMDB: the name of the public Go database, optionally followed by the address of a mirror, or another database's key followed by its address. Leave it empty to check nothing.",
+      "type": "string",
+      "maxLength": 512,
+      "default": "",
+      "pattern": "^$|^(sum\\.golang\\.org|[^\\s+]+\\+[0-9a-f]{8}\\+[A-Za-z0-9+/]+=*)( https?://[^\\s]+)?$",
+      "x-quader-classes": ["remote"]
+    },
+    "privatePaths": {
+      "title": "Private module paths",
+      "description": "Comma-separated module path prefixes, in the form of GONOSUMDB, that are never looked up in the checksum database: their modules are stored as not checked, and a client's lookup of one through this repository is refused.",
+      "type": "string",
+      "maxLength": 4096,
+      "default": "",
+      "pattern": "^[^\\s]*$",
+      "x-quader-classes": ["remote"]
+    }
+  }
+}

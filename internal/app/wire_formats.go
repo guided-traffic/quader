@@ -405,8 +405,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: helm data port: %w", err)
 	}
 	// A publish is recorded as package.published in its transaction (formats/go.md R-GO-006).
+	// The replica's cache keeps the checksum databases' tiles (R-GO-012).
 	gomod, err := gomoddata.New(gomoddata.Options{
-		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Caches: caches,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {

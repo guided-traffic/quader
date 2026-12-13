@@ -1,0 +1,33 @@
+-- The statements of a Go remote's checksum database (internal/formatdata/go; formats/go.md R-GO-012, R-GO-014): the record of a stored
+-- version, written once, and the newest verified tree head of a database, swapped only for the one the caller read.
+
+-- name: GomodSumRecord :many
+-- The record of a version a remote stored.
+SELECT state, zip_hash, mod_hash, database
+FROM gomod_sumdb_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND module = sqlc.arg(module)::text AND version = sqlc.arg(version)::text;
+
+-- name: GomodPutSumRecord :exec
+-- Records a version's check. A record is written once: the first decision on a version stands.
+INSERT INTO gomod_sumdb_records (repo_id, module, version, state, zip_hash, mod_hash, database)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(module)::text, sqlc.arg(version)::text, sqlc.arg(state)::text, sqlc.arg(zip_hash)::text,
+        sqlc.arg(mod_hash)::text, sqlc.arg(database)::text)
+ON CONFLICT (repo_id, module, version) DO NOTHING;
+
+-- name: GomodSumHead :many
+-- The newest verified tree head of a database.
+SELECT note FROM gomod_sumdb_heads WHERE key = sqlc.arg(key)::text;
+
+-- name: GomodInsertSumHead :execrows
+-- The first tree head of a database; 0 rows when another request recorded one meanwhile.
+INSERT INTO gomod_sumdb_heads (key, note) VALUES (sqlc.arg(key)::text, sqlc.arg(note)::bytea)
+ON CONFLICT (key) DO NOTHING;
+
+-- name: GomodSwapSumHead :execrows
+-- Replaces the tree head the caller read with a newer one; 0 rows when another request replaced it meanwhile.
+UPDATE gomod_sumdb_heads SET note = sqlc.arg(next)::bytea, updated_at = now()
+WHERE key = sqlc.arg(key)::text AND note = sqlc.arg(old)::bytea;
+
+-- name: BackupGomodDeleteRemoteSumRecords :execrows
+-- The records of one Go remote after its cache was emptied (R-BAK-008, R-GO-010): a version fetched again is looked up again.
+DELETE FROM gomod_sumdb_records WHERE repo_id = sqlc.arg(repo_id)::bigint;

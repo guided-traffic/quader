@@ -93,8 +93,11 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 }
 
 // UpstreamQuery maps the Volatile query of a version that is not canonical (`<emodule>/@v/master.info`) to its upstream request
-// (R-GO-011): the path below the upstream's URL, without parameters.
+// (R-GO-011): the path below the upstream's URL, without parameters; a path of the checksum database to the database's URL (R-GO-014).
 func (remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteContext, q formats.Query) (*http.Request, error) {
+	if _, ok := classifySumDB(q.Path.Path); ok {
+		return sumdbRequest(ctx, rc, q)
+	}
 	c, ok := parse(q.Path.Path)
 	if !ok || c.kind != kindInfo || c.canonical() || len(q.Params) > 0 {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "go: a remote passes through the .info of a version that is not canonical only")
@@ -176,13 +179,17 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 	return doc, nil
 }
 
-// ExpectsType declares the protocol's types: the list's text, the JSON of @latest and .info, a zip and a .mod's text.
+// ExpectsType declares the protocol's types: the list's text, the JSON of @latest and .info, a zip and a .mod's text, and the checksum
+// database's text and tiles.
 func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
+	t := strings.ToLower(strings.TrimSpace(strings.Split(mediaType, ";")[0]))
+	if _, ok := classifySumDB(p.Path); ok {
+		return t == "text/plain" || t == "application/octet-stream"
+	}
 	c, ok := parse(p.Path)
 	if !ok {
 		return false
 	}
-	t := strings.ToLower(strings.TrimSpace(strings.Split(mediaType, ";")[0]))
 	switch c.kind {
 	case kindList, kindMod:
 		return t == "text/plain" || t == "application/octet-stream"

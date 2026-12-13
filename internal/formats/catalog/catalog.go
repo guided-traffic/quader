@@ -152,6 +152,12 @@ type Facts struct {
 	// updated with that policy: 422 not_applicable (R-REPO-041, R-NUGET-015). False: the
 	// policy is supported, which is what every format that announces digests holds.
 	ChecksumRequireUnsupported bool
+	// ChecksumFormatChecked is true for a format whose own fill check (its FillInspector) binds an
+	// artifact to digests the format records from a source other than the upstream's answers: Go's
+	// h1: hashes, which the checksum database announces (formats/go.md R-GO-012, Q-GO-32). Under
+	// `integrity.checksumPolicy: require` the format refuses what its source does not announce, so the
+	// engine does not refuse an artifact for want of an announced SHA-256 (R-REPO-041).
+	ChecksumFormatChecked bool
 	// ChecksumAlwaysVerified is true for a format that compares the digest its metadata announces
 	// whatever integrity.checksumPolicy says (R-REPO-041: npm, R-NPM-025). The policies ignore and
 	// pass-through would do nothing for it, so a remote repository of the format cannot be created

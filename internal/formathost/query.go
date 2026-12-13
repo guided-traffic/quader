@@ -31,6 +31,13 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 	ra, settings := f.Remote(), formatSettings(rq.Repo.Config, f.Descriptor().ID)
 	disc := formats.RemoteCapabilities(f.Descriptor().ID).Discovery
 	pr := principalOf(ctx)
+	info := queryInfo(f, q)
+	mode, pop := modeOf(rq), proxy.Populate(&populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, q.Path)})
+	if bg, ok := backgroundFrom(ctx); ok {
+		// A query a format makes while it works for a pass or a background download (Go's lookup in its checksum database before the
+		// version is stored, R-GO-012): the pass's populate check, which the system passes, as the pass's fetches do.
+		mode, pop = proxy.Normal, bg.populate(rq, info, q.Path)
+	}
 	res, err := r.e.Query(ctx, proxy.QueryRequest{
 		Remote: rem, Path: q.Path.Path,
 		Build: func(ctx context.Context, b proxy.UpstreamBase) (*http.Request, error) {
@@ -47,9 +54,9 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 		Accept: func(path string, resp *http.Response) error {
 			return ra.AcceptResponse(formats.Path{Path: path}, resp)
 		},
-		TTL: q.TTL, MaxBytes: f.Descriptor().MaxDocumentBytes, Mode: modeOf(rq),
+		TTL: q.TTL, MaxBytes: f.Descriptor().MaxDocumentBytes, Mode: mode,
 		Auth:     handshakeOf(formats.RemoteCapabilities(f.Descriptor().ID), rq.Repo, settings, nil, r.h.o.Bindings.Get(f.Descriptor().ID)),
-		Populate: &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, queryInfo(f, q), q.Path)},
+		Populate: pop,
 		Caller: proxy.CallerFacts{
 			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		},

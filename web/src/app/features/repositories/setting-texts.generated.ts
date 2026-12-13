@@ -80,6 +80,14 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.deb.upstreamKeys.title:Upstream keys`,
       description: $localize`:@@format-setting.deb.upstreamKeys.description:The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32\u00a0keys. With them Quader checks every release before storing it; a mirror and a member of a virtual repository need them.`,
     },
+    '/go/checksumDatabase': {
+      title: $localize`:@@format-setting.go.checksumDatabase.title:Checksum database`,
+      description: $localize`:@@format-setting.go.checksumDatabase.description:The checksum database a fetched module is checked against before it is stored, written as for GOSUMDB: the name of the public Go database, optionally followed by the address of a mirror, or another database's key followed by its address. Leave it empty to check nothing.`,
+    },
+    '/go/privatePaths': {
+      title: $localize`:@@format-setting.go.privatePaths.title:Private module paths`,
+      description: $localize`:@@format-setting.go.privatePaths.description:Comma-separated module path prefixes, in the form of GONOSUMDB, that are never looked up in the checksum database: their modules are stored as not checked, and a client's lookup of one through this repository is refused.`,
+    },
     '/huggingface/downloadFiles': {
       title: $localize`:@@format-setting.huggingface.downloadFiles.title:Files to download ahead`,
       description: $localize`:@@format-setting.huggingface.downloadFiles.description:When a client reads a model's information, the files of its commit that match one of these patterns are downloaded ahead; a star matches within one folder, two stars across folders. Leave it empty to download nothing ahead when a client reads a model's information.`,

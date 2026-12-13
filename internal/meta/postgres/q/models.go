@@ -1047,6 +1047,23 @@ type FileLink struct {
 	LastUsedAt    *time.Time
 }
 
+type GomodSumdbHead struct {
+	Key       string
+	Note      []byte
+	UpdatedAt pgtype.Timestamptz
+}
+
+type GomodSumdbRecord struct {
+	RepoID     int64
+	Module     string
+	Version    string
+	State      string
+	ZipHash    string
+	ModHash    string
+	Database   string
+	RecordedAt pgtype.Timestamptz
+}
+
 type GomodVersion struct {
 	RepoID       int64
 	Module       string

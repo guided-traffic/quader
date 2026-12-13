@@ -38,8 +38,9 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 // InspectFill reads the spooled file (R-GO-010). A zip the rules of R-GO-005 refuse is 502 upstream_error and nothing is stored; so is a
 // zip that holds what the go command leaves out of a module zip (folder entries, a vendor folder, a nested module), which a publish would
 // write anew (Q-GO-23): a remote stores the upstream's bytes or nothing, never a zip of another h1: hash than the one go.sum names. A
-// .mod that is no go.mod of the module is refused the same.
-func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+// .mod that is no go.mod of the module is refused the same. The h1: hash of either must be the one the remote recorded of the version
+// (checkRecorded, R-GO-012).
+func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	c, ok := parse(p.Path)
 	if !ok || !c.canonical() {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "go: a remote inspects a version's .zip and .mod only")
@@ -48,7 +49,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
 	if c.kind == kindMod {
-		return inspectMod(c, sp)
+		return inspectMod(ctx, rc, c, sp)
 	}
 	ra, err := sp.ReaderAt()
 	if err != nil {
@@ -65,6 +66,9 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's zip of "+c.module+" "+c.version+
 			" holds what the go command leaves out of a module zip, so its h1: hash is not the version's; nothing is stored.")
 	}
+	if err := checkRecorded(ctx, rc, c, m.ZipHash); err != nil {
+		return nil, err
+	}
 	facts, err := factsOf(m)
 	if err != nil {
 		return nil, err
@@ -73,17 +77,18 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	return &formats.Inspection{Package: c.module, Version: c.version, Properties: props, Payload: &fillFile{m: m, facts: facts, props: props}}, nil
 }
 
-// inspectMod reads a fetched .mod: a go.mod of at most gomodfile.MaxBytes whose module line names the module.
-func inspectMod(c coord, sp formats.Spooled) (*formats.Inspection, error) {
+// inspectMod reads a fetched .mod: a go.mod of at most gomodfile.MaxBytes whose module line names the module, with the h1: hash the
+// remote recorded of the version (R-GO-012).
+func inspectMod(ctx context.Context, rc formats.RemoteContext, c coord, sp formats.Spooled) (*formats.Inspection, error) {
 	if sp.Size() > gomodfile.MaxBytes {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's .mod of "+c.module+" "+c.version+" is larger than 16 MiB.")
 	}
-	rc, err := sp.Open()
+	r, err := sp.Open()
 	if err != nil {
 		return nil, err
 	}
-	defer rc.Close()
-	data, err := io.ReadAll(io.LimitReader(rc, gomodfile.MaxBytes+1))
+	defer r.Close()
+	data, err := io.ReadAll(io.LimitReader(r, gomodfile.MaxBytes+1))
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +101,9 @@ func inspectMod(c coord, sp formats.Spooled) (*formats.Inspection, error) {
 	}
 	sum, err := gomodfile.Hash(data)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkRecorded(ctx, rc, c, sum); err != nil {
 		return nil, err
 	}
 	facts, err := modFacts(c.module, c.version, g, "", sum)
@@ -118,8 +126,9 @@ func upstreamRefused(c coord, what string, err error) error {
 
 // commitFill records a .zip or .mod a remote stored (R-GO-010), so that the screens and the cleanup rules see a remote's versions as a
 // local's: the version with its first stored file, the zip its lead (FetchLeadFile), the facts of the file the fill read as its
-// attributes (the zip's, once it is stored, over the .mod's), the item's properties, and with the zip the version's row of both h1:
-// hashes. A remote claims nothing: a fill is no publish.
+// attributes (the zip's, once it is stored, over the .mod's), the item's properties, the version's record against the checksum database
+// where it has none (notChecked, R-GO-012), and with the zip the version's row of both h1: hashes. A remote claims nothing: a fill is no
+// publish.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	co, ok := parse(c.Path.Path)
 	if !ok || !co.canonical() || (co.kind != kindZip && co.kind != kindMod) {
@@ -162,12 +171,15 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := c.Packages.SetProperties(ctx, c.Item, ff.props); err != nil {
 		return err
 	}
-	if !zip {
-		return nil
-	}
 	st, err := portOf(c.Data)
 	if err != nil {
 		return err
+	}
+	if err := recordUnchecked(ctx, tx, st, c.Repo.ID, co.module, co.version); err != nil {
+		return err
+	}
+	if !zip {
+		return nil
 	}
 	m := ff.m
 	return st.PutVersion(ctx, tx, rows.Version{

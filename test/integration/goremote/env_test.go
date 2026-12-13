@@ -69,7 +69,10 @@ func newEnv(t *testing.T) *tenv {
 }
 
 // repo writes a remote of the stub with the format's periods of 600 s (Q-GO-10).
-func (e *tenv) repo(key string) {
+func (e *tenv) repo(key string) { e.t.Helper(); e.repoWith(key, nil) }
+
+// repoWith writes a remote of the stub whose document edit changes: its remote section and the document beside it.
+func (e *tenv) repoWith(key string, edit func(remote, doc map[string]any)) {
 	e.t.Helper()
 	remote := map[string]any{
 		"url": e.run.URL(), "extraHosts": []any{}, "authMode": "none", "username": "", "password": nil,
@@ -83,7 +86,11 @@ func (e *tenv) repo(key string) {
 		"availability": map[string]any{"mode": "online", "failureThreshold": 3, "circuitOpenSeconds": 30},
 		"limits":       map[string]any{"maxArtifactBytes": nil, "maxMetadataBytes": nil, "maxConcurrentFetches": 16},
 	}
-	doc, err := json.Marshal(map[string]any{"remote": remote})
+	d := map[string]any{"remote": remote}
+	if edit != nil {
+		edit(remote, d)
+	}
+	doc, err := json.Marshal(d)
 	if err != nil {
 		e.t.Fatal(err)
 	}

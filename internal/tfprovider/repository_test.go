@@ -67,6 +67,7 @@ func blockRows() map[string]string {
 		"ansible":     `{"authUrl": "https://sso.example.com/token", "clientId": "hub", "fetchDocumentation": false}`,
 		"huggingface": `{"downloadFiles": ["*.json", "onnx/**"]}`,
 		"maven":       `{"versionPolicy": "releases"}`,
+		"go":          `{"checksumDatabase": "sum.golang.org https://sum.example.com/", "privatePaths": "git.example.com/*"}`,
 		"local":       `{"packageOwnership": "enforce", "ownershipDomain": "shared", "autoClaim": true}`,
 		"remote": `{"url": "https://registry.npmjs.org/", "extraHosts": [{"pattern": "*.npmjs.org", "sendCredentials": true}],
 			"authMode": "basic", "username": "ci", "password": {"secretRef": {"file": "registry.npmjs.org/token"}}, "clientCertificate": "partner",

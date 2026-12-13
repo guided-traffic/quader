@@ -66,8 +66,7 @@ func (s *Store) PutVersionFacts(ctx context.Context, tx meta.Tx, versionID int64
 	return dependents.Put(ctx, qs, versionID, Dependencies(factsOf(facts).Requires))
 }
 
-// ViewVersions implements the port. The state against the checksum database (rows.ViewVersion.SumDB) is not kept yet: the remote's check
-// of R-GO-012 writes it.
+// ViewVersions implements the port, with a remote's record of the version in its checksum database (R-GO-012).
 func (s *Store) ViewVersions(ctx context.Context, versionIDs []int64, readme bool) (map[int64]rows.ViewVersion, error) {
 	out := make(map[int64]rows.ViewVersion, len(versionIDs))
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
@@ -76,6 +75,7 @@ func (s *Store) ViewVersions(ctx context.Context, versionIDs []int64, readme boo
 		for _, r := range rs {
 			out[r.ID] = rows.ViewVersion{
 				VersionID: r.ID, Facts: []byte(r.Facts), Readme: rows.Readme{Name: r.ReadmeName, Text: r.Readme, Cut: r.ReadmeCut},
+				SumDB: r.SumdbState,
 			}
 		}
 		return err

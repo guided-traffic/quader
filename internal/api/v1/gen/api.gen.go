@@ -18329,6 +18329,22 @@ type FormatSignatureKind struct {
 	Role SignatureRole `json:"role"`
 }
 
+// GoSettings The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document
+// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`
+// fails on any difference between the two. An omitted setting takes its default.
+type GoSettings struct {
+	// ChecksumDatabase Remote repositories (R-GO-012, R-GO-014). The checksum database a fetched module version is looked up in before it is
+	// stored, in the form of GOSUMDB: `sum.golang.org`, `sum.golang.org` with the URL of a mirror after a space, or
+	// `<name>+<hash>+<key>` and its URL for another database. The remote also relays the database at `sumdb/<name>/`. Empty
+	// checks nothing; a version whose files differ from the database's record answers 502 upstream_integrity_mismatch.
+	ChecksumDatabase *string `json:"checksumDatabase,omitempty"`
+
+	// PrivatePaths Remote repositories (R-GO-012, R-GO-014). Comma-separated module path prefixes, in the form of GONOSUMDB, that are never
+	// looked up in the checksum database: their versions are stored as not checked, and a lookup of one through the relay
+	// answers 404 without a request.
+	PrivatePaths *string `json:"privatePaths,omitempty"`
+}
+
 // Group A group (R-AUTH-018). `roles`, `declaredRoles`, `memberCount` and `syncDetached` are read only here; `syncDetached` is cleared with `PATCH`.
 type Group struct {
 	AutoJoin  bool      `json:"autoJoin"`
@@ -23227,7 +23243,12 @@ type Repository struct {
 	ExcludePatterns *[]string `json:"excludePatterns,omitempty"`
 
 	// Format Fixed at creation; the names of `GET /api/v1/formats`.
-	Format        string                   `json:"format"`
+	Format string `json:"format"`
+
+	// Go The settings of the Go format, the `go` member of a repository document (R-REPO-004, formats/go.md R-GO-012). The document
+	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`
+	// fails on any difference between the two. An omitted setting takes its default.
+	Go            *GoSettings              `json:"go,omitempty"`
 	HideExistence *RepositoryHideExistence `json:"hideExistence,omitempty"`
 
 	// Huggingface The settings of the Hugging Face format, the `huggingface` member of a repository document (R-REPO-004, formats/huggingface.md

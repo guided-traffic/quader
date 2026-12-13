@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
-// Store is the format's data port (Q-ARCH-193): the table gomod_versions, implemented by internal/formatdata/go and bound by the
+// Store is the format's data port (Q-ARCH-193): the tables gomod_versions, gomod_sumdb_records and gomod_sumdb_heads, implemented by internal/formatdata/go and bound by the
 // composition root. The hooks write through it in the item's transaction; the publish and the package view read through it. Where a
 // method takes a transaction, a nil one reads in a transaction of its own.
 type Store interface {
@@ -33,6 +33,24 @@ type Store interface {
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// Facts are the screens' and the dependencies' reads and writes (view.go).
 	Facts
+	// SumDB is what a remote's check against its checksum database reads and writes (sumdb.go, verify.go).
+	SumDB
+}
+
+// SumDB is the part of the data port the check against a checksum database keeps (R-GO-012): the record of each version a remote
+// looked up or stored unchecked, the newest verified tree head of each database, and the replica's cache of the databases' tiles.
+type SumDB interface {
+	// SumRecord reads what a repository recorded of a version against its database; found is false for none.
+	SumRecord(ctx context.Context, repoID int64, module, version string) (r rows.SumRecord, found bool, err error)
+	// PutSumRecord records a version's state, in tx when there is one; a version recorded before keeps its record, which is written once.
+	PutSumRecord(ctx context.Context, tx formats.Tx, repoID int64, module, version string, r rows.SumRecord) error
+	// SumHead reads the newest verified tree head (a signed note) of the database of the verifier key; empty for none.
+	SumHead(ctx context.Context, key string) ([]byte, error)
+	// SwapSumHead replaces the database's tree head old by next, an empty old meaning none; ok is false when the stored head is not
+	// old, which the caller reads again (compare and swap, x/mod's WriteConfig).
+	SwapSumHead(ctx context.Context, key string, old, next []byte) (ok bool, err error)
+	// SumTiles is the replica's cache of the databases' tiles, bounded in bytes.
+	SumTiles() rows.TileCache
 }
 
 // portOf asserts the data port a hook or a handler was handed.

@@ -2,6 +2,7 @@ package gomod
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -101,4 +102,21 @@ func remoteConformance(fx *formattest.Fixture) {
 		},
 	}
 	fx.Download = []string{kitPath(kindMod, kitRefused)}
+	// The checksum database's relay (R-GO-014) is a remote's alone: a remote that names a database relays it, the kit's own names none.
+	relay := &formattest.ContentRemote{
+		URL: kitUpstream, Document: map[string]any{"go": map[string]any{"checksumDatabase": "sum.golang.org"}},
+		Upstream: func() *formattest.MemRemote {
+			return &formattest.MemRemote{Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+				return &formats.QueryResult{ContentType: "text/plain; charset=utf-8", Body: []byte("go.sum database tree\n1\nAAAA\n")}, nil
+			}}
+		},
+	}
+	fx.Content = append(fx.Content,
+		formattest.ContentCase{Name: "the checksum database's latest tree head", Path: "sumdb/sum.golang.org/latest", Remote: relay},
+		formattest.ContentCase{Name: "the checksum database's support", Path: "sumdb/sum.golang.org/supported", Remote: relay},
+		formattest.ContentCase{
+			Name: "the checksum database of a remote that relays none", Path: "sumdb/sum.golang.org/supported", Status: http.StatusNotFound,
+			Remote: &formattest.ContentRemote{URL: kitUpstream, Upstream: func() *formattest.MemRemote { return &formattest.MemRemote{} }},
+		},
+	)
 }

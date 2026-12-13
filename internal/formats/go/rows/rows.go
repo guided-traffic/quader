@@ -114,3 +114,32 @@ type Mark struct {
 	Retracts             []Retract
 	Deprecated           string
 }
+
+// The states of a remote's version against its checksum database (formats/go.md R-GO-012; the column gomod_sumdb_records.state and the
+// view's member checksumDatabase).
+const (
+	// SumVerified is a version whose h1: lines the database's log proves; its files were stored only with those hashes.
+	SumVerified = "verified"
+	// SumAbsent is a version the database answered 404 or 410 for, stored under verify-if-available (H-3380).
+	SumAbsent = "notInDatabase"
+	// SumUnchecked is a version stored without a lookup: the policy ignore or pass-through, no database, or a private path.
+	SumUnchecked = "notChecked"
+)
+
+// SumRecord is what a remote recorded of a version against its checksum database (R-GO-012): a row of gomod_sumdb_records, written
+// once and never looked up again.
+type SumRecord struct {
+	// State is SumVerified, SumAbsent or SumUnchecked.
+	State string
+	// ZipHash and ModHash are the log's h1: lines of the version's files and of its go.mod; empty unless State is SumVerified.
+	ZipHash, ModHash string
+	// Database is the verifier key's name of the database asked, "" for SumUnchecked.
+	Database string
+}
+
+// TileCache keeps the tiles of checksum databases on a replica (R-GO-012): a tile at a path never changes, so an entry is dropped only
+// for room.
+type TileCache interface {
+	Get(key string) ([]byte, bool)
+	Put(key string, data []byte)
+}

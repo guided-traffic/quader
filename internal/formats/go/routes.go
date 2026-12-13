@@ -18,6 +18,7 @@ const (
 	routeMod    = "go.mod.get"
 	routeZip    = "go.zip.get"
 	routeZipPut = "go.zip.put"
+	routeSumDB  = "go.sumdb.get"
 
 	paramModule  = "module"
 	paramVersion = "version"
@@ -189,14 +190,27 @@ func (f *Format) buildRoutes() []formats.Route {
 			[]string{"git.example.com/acme/lib/@v/v1.4.0.mod", "github.com/!azure/azure-sdk/v2/@v/v2.0.0-rc.1.mod"}, f.handleFile),
 		route(routeZip, http.MethodGet, "/{module...}/@v/{version}.zip", formats.Download, read, kindZip, zips, f.handleFile),
 		route(routeZipPut, http.MethodPut, "/{module...}/@v/{version}.zip", formats.Upload, deploy, kindZip, zips, f.handlePut),
+		{
+			// The checksum database through a remote (R-GO-014): passed through per request, never stored.
+			Name: routeSumDB, Method: http.MethodGet, Template: "/sumdb/{path...}", Action: read, Kind: formats.Volatile, Match: matchSumDB,
+			Classes: []formats.Class{formats.Remote}, Handler: f.handleSumDB,
+			Examples: []string{
+				"sumdb/sum.golang.org/supported", "sumdb/sum.golang.org/latest", "sumdb/sum.golang.org/lookup/golang.org/x/text@v0.3.0",
+				"sumdb/sum.golang.org/tile/8/0/x001/234.p/5", "sumdb/sum.golang.org/tile/8/data/000",
+			},
+		},
 	}
 }
 
 // Classify says how a canonical path behaves (R-GO-002): a version's zip and .mod are content of their module and version, which never
 // changes (R-GO-007); its .info, the list and @latest are documents of the module rendered from the rows (R-GO-008). Any other path
 // below `<emodule>/@v/` lies inside the module, so that a path pattern of grants that names some of a module's files is told from one
-// that names the module (R-AUTHZ-005). A folder above `@v` names no module: a module path is also the prefix of others'.
+// that names the module (R-AUTHZ-005). A folder above `@v` names no module: a module path is also the prefix of others'. A path below
+// `sumdb/` is the checksum database's, passed through (R-GO-014).
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
+	if info, ok := classifySumDB(p.Path); ok {
+		return info
+	}
 	c, ok := parse(p.Path)
 	if !ok {
 		if e, found := strings.CutSuffix(strings.TrimSuffix(p.Path, "/"), "/"+dirVersions); found && p.Folder {

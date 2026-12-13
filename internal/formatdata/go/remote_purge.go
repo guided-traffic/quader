@@ -14,8 +14,9 @@ type EraseFunc func(ctx context.Context, repoID int64, name qname.Repo, format s
 
 // PurgeRemoteCaches empties the cache of every Go remote repository after a restore from a backup that left the remote caches out
 // (R-BAK-008, formats/go.md R-GO-010): per repository the cached .mod and zip files through erase, then its cache entries (the stored lists,
-// @latest and .info documents) and the versions' rows of the fills, so that the first request reads the upstream as on an empty remote. It
-// leaves local and virtual repositories alone. A resumed restore runs it again; every step finds what is left.
+// @latest and .info documents), the versions' rows of the fills and their records of the checksum database (R-GO-012), so that the first
+// request reads the upstream, and looks a version up, as on an empty remote. It leaves local and virtual repositories alone. A resumed
+// restore runs it again; every step finds what is left.
 func PurgeRemoteCaches(ctx context.Context, db meta.Runner, erase EraseFunc) error {
 	type remote struct {
 		id   int64
@@ -50,6 +51,9 @@ func PurgeRemoteCaches(ctx context.Context, db meta.Runner, erase EraseFunc) err
 				return err
 			}
 			if _, err := qs.BackupDeleteCacheEntries(ctx, r.id); err != nil {
+				return err
+			}
+			if _, err := qs.BackupGomodDeleteRemoteSumRecords(ctx, r.id); err != nil {
 				return err
 			}
 			_, err = qs.BackupGomodDeleteRemoteVersions(ctx, r.id)

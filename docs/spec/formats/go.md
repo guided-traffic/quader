@@ -75,9 +75,11 @@ Status: **Partly built** (GO-2, GO-3, GO-4, GO-7): the format is registered with
 `DownloadUnit` and `Probes` ([remote.go](../../../internal/formats/go/remote.go)), its data port
 ([formatdata/go](../../../internal/formatdata/go/store.go)), `RawDeployer`, `ScreenPublisher`, `ItemsRestorer`, `RemovalLocker` and, on the
 remote adapter, `FillInspector`, `Catalogue` and `VersionProber` (GO-4); kit `TestR_GO_001_Conformance`. GO-7 added `VersionLiner`,
-`DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). The class virtual with
-`priorityMembers` joins with its adapter (GO-8), `upstreamPresets` with the preset's repository (GO-6); `clients`, `MirrorLister`,
-`ProbeHinter` and the other interfaces of the list below are not built (packages GO-5, GO-6, GO-8, GO-9).
+`DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). GO-5 added the settings
+schema of the member `go` ([settings.schema.json](../../../internal/formats/go/settings.schema.json)) and the catalog fact
+`ChecksumFormatChecked` (R-GO-012, Q-GO-32). The class virtual with `priorityMembers` joins with its adapter (GO-8), `upstreamPresets`
+with the preset's repository (GO-6); `clients`, `MirrorLister`, `ProbeHinter` and the other interfaces of the list below are not built
+(packages GO-6, GO-8, GO-9).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
 `internal/formats/go` with the package clause `gomod`, its data port `internal/formatdata/go` likewise (Q-GO-1). Its descriptor:
@@ -95,6 +97,8 @@ The format `go` is registered in `internal/formats/all` ([all.go](../../../inter
 | `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `false`, `false`, none, `false` | the README is in the zip; clients read `@v/list`; the `h1:` hashes are the checksum database's |
 | `clients` | `go`, `curl` | R-GO-017 |
 | `PropertyPrefix` | `go.` | `go.module`, `go.version`, `go.goVersion` on every zip (R-GO-005) |
+| `settingsSchema` | the member `go`: a remote's `checksumDatabase` and `privatePaths` | R-GO-012, R-GO-014 |
+| `ChecksumFormatChecked` | `true` | a remote binds a fill to the checksum database's `h1:` hashes itself, so `require` is the format's (Q-GO-32) |
 | `MaxDocumentBytes` | 1 MiB | an upstream's `@v/list`, `.info`, `@latest` and a relayed answer of the checksum database |
 | `VersionCanon` | the canonical version of R-GO-004 | delivery rules and the catalogue |
 | `VersionFetch` | `FetchLeadFile`, the `.zip` | the module graph reads many versions' `.mod` and no zip: such a read is no fetch |
@@ -122,7 +126,8 @@ Priority: **P1** · Covers: PKG-GO-002
 Status: **Partly built** (GO-2, GO-4): the five read routes and the `PUT` of a local repository with their `Match`
 ([routes.go](../../../internal/formats/go/routes.go)) and the errors in one line ([errors.go](../../../internal/formats/go/errors.go));
 integration `golocal`; the answers of a remote repository (GO-4, [handlers_remote.go](../../../internal/formats/go/handlers_remote.go),
-integration `goremote`). `go.sumdb.get` and the answers of a virtual repository are not (packages GO-5, GO-8).
+integration `goremote`); `go.sumdb.get` of a remote (GO-5, [relay.go](../../../internal/formats/go/relay.go)). The answers of a virtual
+repository are not (package GO-8).
 
 The routes below `/api/go/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005), each matched by the route's own
 `Match` because a module path has any number of segments ([route.go](../../../internal/formats/route.go) [V]):
@@ -375,7 +380,7 @@ Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go) (t
 [handlers_remote.go](../../../internal/formats/go/handlers_remote.go) (the answers), [remote_fill.go](../../../internal/formats/go/remote_fill.go)
 (`InspectFill` and the version rows of a fill), the counting stub [test/gostub](../../../test/gostub/stub.go); unit
 `TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll`, integration `TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream`.
-The lookup in the checksum database of the diagram below is GO-5's (R-GO-012); the priority member is the virtual's (GO-8).
+The lookup in the checksum database of the diagram below is R-GO-012's (GO-5); the priority member is the virtual's (GO-8).
 
 ```mermaid
 sequenceDiagram
@@ -448,7 +453,15 @@ Acceptance criteria:
 ### R-GO-012 · Remote: what Quader checks against the checksum database
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-014
 
-Status: **Not built** (package GO-5).
+Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/go/settings.go)), the lookup
+([sumdb.go](../../../internal/formats/go/sumdb.go)), the gate in `BeforeArtifact` and the check in `InspectFill`
+([verify.go](../../../internal/formats/go/verify.go), [remote_fill.go](../../../internal/formats/go/remote_fill.go)), the rows
+`gomod_sumdb_records` and `gomod_sumdb_heads` (migration 00258) and the tiles' cache `gomod_sumdb_tiles`
+([formatdata/go/sumdb.go](../../../internal/formatdata/go/sumdb.go)), the stub's test database
+([test/gostub/sumdb.go](../../../test/gostub/sumdb.go)); unit `TestR_GO_012_TheChecksumDatabasesPolicies`,
+`TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`, `TestR_GO_012_ARefetchOfAnEvictedZipTakesOnlyItsBytes`,
+`TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, integration `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`.
+The roads of a virtual's member and of a mirror pass reach the same `BeforeArtifact` once they exist (GO-8, GO-6).
 
 R-REPO-041 applied to Go (Q-GO-12): the checksum database is where Go announces a version's digests.
 
@@ -479,11 +492,17 @@ flowchart LR
   virtual's member, a mirror pass, a probe), through x/mod's `sumdb.Client` whose operations read the database by `RemoteFetcher.Query`
   under the remote's egress rules, keep the newest verified tree head per database in one row of the format's store (compare and swap),
   and keep tiles in a cache of 16 MiB per replica. The lines found are recorded with the version; a `404` or `410` of the database records
-  its absence. A recorded version is never looked up again.
+  its absence. A recorded version is never looked up again (H-3446). A background download's lookup is the system's, as the download's
+  own fetches are.
+- **`require` is the format's** (Q-GO-32): the engine leaves it to this check (`ChecksumFormatChecked`, R-REPO-041); a remote whose policy
+  is `require` and that names no database refuses every module but a private one with `502 upstream_digest_missing`.
 - **The check** is the remote's `FillInspector` on `.zip` and `.mod`: the `h1:` hash of the spooled bytes (R-GO-005) must equal the recorded
-  one. The zip is spooled whole before its first byte goes out (H-3384).
-- **The state** of every stored version (`Verified`, `Not in the checksum database`, `Not checked`) is a fact of the version, shown on its
-  page (R-GO-019) and in the package API.
+  one, and a refetch of an evicted zip the hashes of the version's row, which the eviction leaves (R-GO-007). A version the plan looks up
+  that has no record (its caller could not reach the database) is refused. A mismatch writes the security event
+  `proxy.integrity_mismatch`. The zip is spooled whole before its first byte goes out (H-3384).
+- **The state** of every stored version (`Verified`, `Not in the checksum database`, `Not checked`) is a row of `gomod_sumdb_records`
+  written once, the first fill's: `verified` with the two lines, `notInDatabase`, or `notChecked` in the fill's transaction. The version's
+  details carry it as `checksumDatabase` (R-GO-019), a local version none.
 
 Acceptance criteria:
 
@@ -492,6 +511,9 @@ Acceptance criteria:
   already read; a zip whose bytes differ `502` and no item; a module the database lacks stored as `Not in the checksum database`, with
   `require` `502`; the database unreachable `502`; a path of `privatePaths` stored as `Not checked` with no lookup; a database note whose
   signature fails `502`.
+- Unit (`go`): the gate's decision over every policy, record and answer of the database; a lookup over a fake log of x/mod's test server
+  (one lookup per version, the second version's tiles from the cache, a broken signature recording nothing); the refetch of an evicted zip;
+  the setting read as `GOSUMDB`.
 
 ### R-GO-013 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-008
@@ -528,17 +550,21 @@ Acceptance criteria:
 ### R-GO-014 · Clients reach the checksum database through Quader
 Priority: **P1** · Covers: PKG-GO-014
 
-Status: **Not built** (package GO-5).
+Status: **Partly built** (GO-5): the route `go.sumdb.get` of a remote ([relay.go](../../../internal/formats/go/relay.go)); unit
+`TestR_GO_014_TheRelayAnswersOnlyWhatTheRemoteMayAsk`, integration
+`TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`. The relay of a virtual repository and its local
+members' private modules join with the virtual adapter (GO-8).
 
 A client that reaches no internet verifies a public module only if its proxy relays the database: proxy.golang.org relays none [V-live],
 so a go command behind Quader would need a connection to sum.golang.org of its own (Q-GO-14).
 
 - **`sumdb/<name>/supported`** answers `200` with an empty body when the repository relays the database `<name>` (a remote whose
-  `checksumDatabase` names it; a virtual one of whose remote members does) and the caller may fill that remote (`cacheFillAction`,
-  R-AUTHZ-008, decided without an audit event); else `404`, and the go command connects to the database itself.
+  `checksumDatabase` names it; a virtual one of whose remote members does) and a query of the database's `latest` that no cache answers
+  goes through (Q-GO-31): the caller may fill that remote (`cacheFillAction`, R-AUTHZ-008, the engine's populate check, decided without an
+  audit event) and the database answers; else `404`, and the go command connects to the database itself.
 - **`latest`, `lookup/<emodule>@<version>`, `tile/<H>/<L>/<K>[.p/<W>]`, `tile/<H>/data/<K>[.p/<W>]`** are passed to the database's URL
   by `RemoteFetcher.Query` (`Volatile`, bounded by `MaxDocumentBytes`), kept per replica 60 s (`latest`) and one hour (the rest, the
-  engine's bound); the database's `404` and `410` pass as they came, a failure answers `502`. Nothing is stored. A virtual sends them
+  engine's bound); the database's `404` and `410` answer `404`, a failure answers `502`. Nothing is stored. A virtual sends them
   through its first member in the resolution order that relays the database.
 - **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, or a module a local member of the virtual holds,
   answers `404` with the line `<module> is private to this repository: add its prefix to GONOSUMDB`, and the database never sees it.
@@ -733,8 +759,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Status: **Built** (GO-2, GO-3): the signature adapter ([signatures.go](../../../internal/formats/go/signatures.go)) and the Bastion facts
-([bastion.go](../../../internal/formats/go/bastion.go)); kit `TestR_GO_001_Conformance` (checks 12, 18, 19, 21, 25). The `sumdb/…` routes
-are GO-5's.
+([bastion.go](../../../internal/formats/go/bastion.go)); kit `TestR_GO_001_Conformance` (checks 12, 18, 19, 21, 25). The route `sumdb/…`
+(GO-5) is `Volatile` and passes through a Bastion as every format's.
 
 - **Signatures** (R-SIG-022): the format declares no kind (Q-GO-18), detects nothing, and the signature gate judges none of its items
   (`GateNone`, R-SIG-063's row). The checksum database is a transparency log of `h1:` hashes, signed by its operator, not by a module's
@@ -763,7 +789,9 @@ included; the estimate below assumes a calm runner) [V]; GO-3's delete case adds
 adds one installation and twenty requests, 2.7 to 3.3 s, to `golocal` (12.9 s for the area, measured 2026-12-13) [V]; GO-4's unit cases
 (the fill's refusals, the probe, the kit's remote checks) about 0.1 s, the stub's own test 0.3 s, and the area `goremote` 3.8 to 6.4 s
 with its stack's start, 1.9 s of it requests, over zips of one `go.mod` of about 200 bytes (measured 2026-12-13 under a machine load of
-35 on 20 cores) [V].
+35 on 20 cores) [V]; GO-5's unit cases (the gate's policies, a lookup over x/mod's test log, the relay, the setting) take under 0.01 s each,
+and its one integration case adds one installation, six remotes and about 25 requests of a few hundred bytes each to `goremote`,
+1.9 s with the installation's setup (10.1 s for the area, measured 2026-12-13) [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1220,12 +1248,50 @@ deprecation (`scope` `version` or `package`) and a yank with a reason (R-API-085
 
 **Choice:** (a). **Applied in the spec:** R-GO-009, [api-and-ui.md](../api-and-ui.md) R-API-085.
 
+### Q-GO-31 · `supported` is answered by a query of the database's head that no cache answers
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-GO-14 answers `supported` `200` only to a caller who may fill the remote, decided without an audit event. The go command, once
+told `200`, sends every request of the database to the relay and fails where the relay answers `404` [V-doc]; a caller who may not fill is
+served the relay's cache alone, so it must hear `404`. The format reaches the populate check only through the engine's fetches and queries;
+`Host.PathsAllowed`, which the plan named, decides the read action without the endpoint's `cache_fill`, the repository's `cacheFillAction`
+or the request's mode [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `Query` of `sumdb/<name>/latest` with no cache period: the engine's populate check answers `ErrOffline` to a caller who may not fill, without a request, and sends the request for one who may (chosen) | The contract as it is; the question is the engine's own, with the endpoint, `cacheFillAction` and the mode; a database that does not answer is `404`, so the go command connects to it itself instead of failing later | One request of the database per `supported`, which the go command asks once per process |
+| (b) `RemoteFetcher.MayFill`, the populate question in the format contract | No request | A change of the frozen contract, which needs an ADR of its own (R-ARCH-025) |
+| (c) `Host.PathsAllowed` with the read action | No request, no change | `200` to a reader the remote may not fill for, whose next lookup fails the go command |
+
+**Choice:** (a). **Applied in the spec:** R-GO-014.
+
+### Q-GO-32 · `require` is the Go format's own; the engine leaves it to the checksum database
+
+Status: **Decided by the development agent** on 2026-12-13 while building GO-5 — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-GO-12 maps `require` to "refuses a module the database lacks". The engine refuses, under `require`, every artifact without an
+announced SHA-256 or stronger before it fetches (R-REPO-041) [V]; a Go upstream announces none, and an `h1:` hash is no digest of the bytes,
+so a Go remote with `require` refused every module.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A catalog fact `ChecksumFormatChecked`: the engine leaves `require` to a format whose fill check binds every artifact to digests it records; Go refuses a module the database lacks, and every module but a private one where no database is set (chosen) | `require` means what Q-GO-12 says; opt-in per format; the format's gate already refuses | A platform change of one field, one flag and one condition; an addition to the frozen format contract |
+| (b) `ChecksumRequireUnsupported`, as Hugging Face's Q-HF-34: `require` is refused when a remote is written | No platform change | A remote cannot refuse modules the public log does not hold, the strict mode the policy exists for |
+
+**Choice:** (a). The field is an addition to the format contract, as `ChecksumAlwaysVerified` was: its zero value is the earlier
+behaviour, no other format sets it, `ContractVersion` stays 24 and the surface file
+[contract.txt](../../../internal/formats/testdata/contract.txt) carries the line. **Applied in the spec:** R-GO-012,
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041.
+
 ## What this does not cover
 
 ### H-3380 · A module the checksum database lacks is stored unverified
 
 Component: the remote's fill (R-GO-012). Subject: a module of a remote whose policy is `verify-if-available` that the database answers
-`404` or `410` for. Dormant until GO-5 lands. The zip is stored as the upstream sent it and marked; a client that checks the database
+`404` or `410` for. Live since GO-5. The zip is stored as the upstream sent it and marked; a client that checks the database
 fails on it, one with the path in `GONOSUMDB` takes it. What makes it real: an upstream that serves a module the public log does not know,
 which is a private module of a proxy the remote was pointed at.
 
@@ -1257,27 +1323,36 @@ upstream by a client with a short timeout.
 
 ### H-3385 · A client committed to the relay fails while Quader cannot reach the database
 
-Component: the relay (R-GO-014). Subject: a client whose `supported` was answered `200`. Dormant until GO-5 lands. The go command never
-falls back to a direct connection, so every module new to its `go.sum` fails verification until the database is reachable again; nothing
-of the relay is stored. What makes it real: the installation's egress to sum.golang.org blocked or the database down.
+Component: the relay (R-GO-014). Subject: a client whose `supported` was answered `200`. Live since GO-5. `supported` is `200` only while
+the database answers (Q-GO-31), but the go command asks it once per process and then never falls back to a direct connection, so every
+module new to its `go.sum` fails verification while the database is unreachable; nothing of the relay is stored. What makes it real: the
+installation's egress to sum.golang.org blocked or the database down during a build.
 
 ### H-3386 · A remote of another upstream checks nothing until its database is set
 
-Component: the remote's settings (R-GO-012, Q-GO-13). Subject: a remote of a public mirror other than the preset. Dormant until GO-5
-lands. Its modules are stored as `Not checked`. What makes it real: a remote of goproxy.io or of another Quader without `checksumDatabase`;
+Component: the remote's settings (R-GO-012, Q-GO-13). Subject: a remote of a public mirror other than the preset. Live since GO-5. Its
+modules are stored as `Not checked`. What makes it real: a remote of goproxy.io or of another Quader without `checksumDatabase`;
 setting it closes the gap per remote.
 
 ### H-3387 · Quader checks the database's Ed25519 signature alone
 
-Component: the remote's check (R-GO-012). Subject: the notes of sum.golang.org, signed with ML-DSA-44 and Ed25519 [V-live]. Dormant until
-GO-5 lands. x/mod v0.43.0 reads only Ed25519 and passes over the other [V-doc]; the go command 1.27.5 needs both. What makes it real: a
+Component: the remote's check (R-GO-012). Subject: the notes of sum.golang.org, signed with ML-DSA-44 and Ed25519 [V-live]. Live since
+GO-5. x/mod v0.43.0 reads only Ed25519 and passes over the other [V-doc]; the go command 1.27.5 needs both. What makes it real: a
 forged note that only a broken Ed25519 key could sign; a release of x/mod that reads ML-DSA-44 closes it with its key added.
 
 ### H-3388 · A tree head of the database kept per installation, not per remote
 
-Component: the remote's check (R-GO-012). Subject: the newest verified tree head, one row per database. Dormant until GO-5 lands. Two
+Component: the remote's check (R-GO-012). Subject: the newest verified tree head, one row per database. Live since GO-5. Two
 remotes of the same database share it, so a remote whose path to the database is another mirror is held to the same log; a mirror that
 serves an older but consistent tree passes. What makes it real: two remotes reading one database through two mirrors, one of them stale.
+
+### H-3446 · A version's first record stands when the policy or the database changes
+
+Component: the remote's check (R-GO-012). Subject: a version a remote stored as `Not checked` or `Not in the checksum database`. Live since
+GO-5. The record is written once and a recorded version is never looked up again, so a database set later, a policy changed to `require`
+or a module the database learns later leaves the stored version as it was recorded; only its record is shown. What makes it real: a remote
+that stored modules before its `checksumDatabase` was set. Only the purge of the remote caches after a restore drops the records, so that
+the next fetch looks the version up; a version's deletion keeps its record.
 
 ### H-3389 · Retractions and deprecations are read from the newest version a repository holds
 

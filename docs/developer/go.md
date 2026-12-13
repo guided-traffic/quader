@@ -3,7 +3,7 @@
 The format `go` ([formats/go.md](../spec/formats/go.md)) serves Go modules through the module proxy protocol. Built so far are the class
 local (GO-2, [below](#the-local-class)) with its delete and receipt attestation (GO-3), what the package API, the dependencies, the
 advisories and an endpoint read of a stored version (GO-7, [below](#view-dependencies-advisories-and-exposure)), the class remote (GO-4,
-[below](#the-remote-class)) and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
+[below](#the-remote-class)) with its checksum database (GO-5, [below](#the-checksum-database)) and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
 the go command does, so that the format, its data port and its jobs read a module one way. They import golang.org/x/mod, never its `zip`
 (which imports `os/exec`, refused by `CheckProcesses`, R-VULN-036), and declare themselves leaves in
 [layers.go](../../internal/archtest/layers.go). The directory is `go`, a keyword: each leaf's package clause is its directory's name, and
@@ -96,8 +96,8 @@ flowchart LR
 | [exposure.go](../../internal/formats/go/exposure.go) | `Exposure()`: module paths, versions and a range of `>`, `>=`, `<`, `<=`, `=` joined by single spaces, at most 256 bytes (R-GO-021) |
 | [formatdata/go/facts.go](../../internal/formatdata/go/facts.go), [queries/gomod_view.sql](../../internal/meta/postgres/queries/gomod_view.sql) | The port's reads and writes of the above: the dependency rows (`// indirect` is the kind `indirect`), the view's statements, the deprecated versions, `DependencySource` for the task describe |
 
-The state against the checksum database (`checksumDatabase` of a version's details) is read where the store keeps one; the remote's check
-(GO-5) writes it, so a local version has none.
+The state against the checksum database (`checksumDatabase` of a version's details) is the remote's record of the version
+(`GomodViewVersions` joins `gomod_sumdb_records`), so a local version has none.
 
 ## The remote class
 
@@ -123,6 +123,40 @@ flowchart LR
 | [formatdata/go/remote_purge.go](../../internal/formatdata/go/remote_purge.go), [backup/fixup/gomod.go](../../internal/backup/fixup/gomod.go) | A restore's purge of every remote's cache and its `gomod_versions` rows |
 | [test/gostub](../../test/gostub/stub.go) | The counting upstream: a proxy host and a storage host its zips redirect to, a corpus of one-file modules, a `410`, a `500`, a query |
 
+## The checksum database
+
+A remote whose member `go.checksumDatabase` names a database (the form of `GOSUMDB`) looks every new version up before it fetches the
+version's `.zip` or `.mod`, and compares the fetched bytes' `h1:` with the record (R-GO-012). The same remote relays the database below
+`sumdb/<name>/` to clients (R-GO-014). The format runs x/mod's `sumdb.Client`; every read of the database is a `RemoteFetcher.Query`, so
+the remote's egress rules, circuit and per-replica query cache apply, and the database's host must be the upstream's or in `extraHosts`.
+
+```mermaid
+flowchart LR
+  F["fetch of .zip or .mod"] --> B["verify.go BeforeArtifact:<br/>planOf (policy, database, private paths)"]
+  B -- "record found, or stored already" --> I
+  B -- "no record" --> L["sumdb.go lookup: sumdb.Client<br/>ReadRemote = Query sumdb/&lt;name&gt;/…"]
+  L --> H["SumHead / SwapSumHead<br/>(gomod_sumdb_heads, compare and swap)"]
+  L --> T["SumTiles (gomod_sumdb_tiles, 16 MiB)"]
+  L --> P["PutSumRecord: verified | notInDatabase"]
+  P --> I["remote_fill.go InspectFill → checkRecorded:<br/>h1: = record's and = gomod_versions row's"]
+  I --> C["commitFill: recordUnchecked<br/>(a version without a record)"]
+  R["GET sumdb/&lt;name&gt;/…"] --> X["relay.go handleSumDB: supported = a Query of latest without cache;<br/>latest 60 s, lookup and tiles 1 h; a private lookup 404"]
+```
+
+| File | Responsibility |
+|---|---|
+| [settings.go](../../internal/formats/go/settings.go), [settings.schema.json](../../internal/formats/go/settings.schema.json) | The member `go`: `checksumDatabase` read as `GOSUMDB` (a known name with its key, a key with a URL), `privatePaths` as `GONOSUMDB` |
+| [sumdb.go](../../internal/formats/go/sumdb.go) | `lookup`: one `sumdb.Client` per lookup over `sumOps` (the remote's queries, the store's tree head and tiles), the failures mapped to `502` |
+| [verify.go](../../internal/formats/go/verify.go) | `sumGate`, the decision per policy and record (`require` without a database refuses, Q-GO-32); `BeforeArtifact`; `checkRecorded`, the comparison `InspectFill` runs; `recordUnchecked` |
+| [relay.go](../../internal/formats/go/relay.go) | The route `go.sumdb.get`: `supported` (Q-GO-31), the pass-through of `latest`, `lookup` and `tile`, the refusal of a private module's lookup; `sumdbRequest`, the upstream request of a database path |
+| [formatdata/go/sumdb.go](../../internal/formatdata/go/sumdb.go), [queries/gomod_sumdb.sql](../../internal/meta/postgres/queries/gomod_sumdb.sql) | The records (written once), the tree heads (compare and swap) and the registered cache of tiles, over [00258_gomod_sumdb.sql](../../internal/meta/postgres/migrations/00258_gomod_sumdb.sql); a restore's purge drops a remote's records |
+| [test/gostub/sumdb.go](../../test/gostub/sumdb.go) | The stub's checksum database at `sum.go.localhost`: x/mod's `sumdb.TestServer` with a key the test makes, a copy whose notes do not verify (`/tampered/`), one that is down (`/down/`), versions it lacks or records with other hashes |
+
+The platform gives the format two things for it: `ChecksumFormatChecked` (a catalog fact) makes the engine leave `require` to the
+format's check, and a query a background download's work makes runs with the download's populate check (`formathost/query.go`), so a
+probe's download looks its version up as the system. A fill the format refuses as `upstream_integrity_mismatch` gets the engine's security
+event `proxy.integrity_mismatch` (`proxy/artifact.go fillRefused`).
+
 ## Tests
 
 | Tier | Package: what | Data | Package seconds (measured 2026-12-13; with `-race` as `make test` about 1.2 each) |
@@ -134,5 +168,7 @@ flowchart LR
 | Unit | `go`: the marks of the newest version (`TestR_GO_009_TheNewestVersionMarks…`), the advisory names and versions (`TestR_GO_020_…`), the range grammar and its 256-byte bound (`TestR_GO_021_…`); the kit's lines and ranges (check 11) and exposure (check 29). `formatdata/go`: the extractor over a `go.mod`'s facts with an `// indirect` line (`TestR_GO_020_…`) | strings, the in-memory host's zips of a few hundred bytes | under 0.1 |
 | Unit | `go`: a fill stored as the upstream sent it or refused (`TestR_GO_010_*`), the probe's route (`TestR_REPO_065_*`); the kit's remote, delivery and catalogue checks in `TestR_GO_001_Conformance` | zips of one `go.mod` | 0.1 |
 | Unit | [test/gostub](../../test/gostub/): the stub's protocol, hosts and counts | the corpus | 0.3 |
+| Unit | `go`: the gate's decision over every policy, record and answer (`TestR_GO_012_TheChecksumDatabasesPolicies`), a lookup over a fake log of x/mod's `sumdb.TestServer` behind the in-memory remote (`TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`), the refetch of an evicted zip, the setting read as `GOSUMDB`, the relay's answers (`TestR_GO_014_*`); the kit's content cases of `go.sumdb.get` | a key made in the test, records of two `h1:` lines | under 0.01 each |
 | Integration | [goremote](../../test/integration/goremote/): two lists one request, a zip once across the redirect, a `.mod` alone, an absence remembered, `410`, `500`, a query, a rule, a zip with a folder's entry refused, a restore's purge (`TestR_GO_010_*`, one installation) | zips of one `go.mod`, about 200 bytes | 3.8 to 6.4, 1.9 of it requests |
+| Integration | [goremote](../../test/integration/goremote/sumdb_test.go): the stub's checksum database with a key made in the test, six remotes (verified after one lookup, a second version and no tile twice, a mismatch with its security events, an absence, `require`, a database that is down, a private module, a note that does not verify; `supported`, the relay's cache, a private lookup refused) (`TestR_GO_012_R_GO_014_*`, one installation) | modules of one `go.mod`; notes and tiles of a few hundred bytes | 1.9 with the installation's setup |
 | Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the delete through the items API and `/files/`, the tombstone, a `.mod` alone refused (`TestR_GO_009_*`, one installation for its five cases); an endpoint with a rule `>=v1.1.0`, the marks and the dependents through the package API (`TestR_GO_021_*`, one installation) | zips of 200 to 700 bytes | about 13, each test's installation 1.3 to 3.9 of it |

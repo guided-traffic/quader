@@ -341,9 +341,11 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 		Adapter:      newAdapter(f, rq.Repo, rq.RepoRef(), r.h.o.Deps),
 		AlwaysVerify: alwaysVerify(f, p),
 		DigestFixed:  digestFixed(f, p),
-		MaxBytes:     f.Descriptor().MaxDocumentBytes,
-		Unit:         downloadUnitOf(f.Descriptor().DownloadUnit),
-		Populate:     &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, p)},
+		// A format that binds a fill to digests it records itself is require's own judge (R-REPO-041).
+		FormatChecked: f.Descriptor().ChecksumFormatChecked,
+		MaxBytes:      f.Descriptor().MaxDocumentBytes,
+		Unit:          downloadUnitOf(f.Descriptor().DownloadUnit),
+		Populate:      &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, p)},
 		Caller: proxy.CallerFacts{
 			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		},

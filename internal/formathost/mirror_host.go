@@ -400,6 +400,16 @@ func (b *backgroundFacts) apply(ctx context.Context, preq *proxy.Request, rq *fo
 	}}
 }
 
+// populate is the populate check of a query the work makes (Host.Remote().Query): the pass's, which the system passes.
+func (b *backgroundFacts) populate(rq *formats.Request, info formats.PathInfo, p formats.Path) proxy.Populate {
+	_, subject, reason := b.fill.who()
+	return &mirrorPopulate{h: b.h, subject: subject, reason: reason, coord: authz.Coordinate{
+		Repository: rq.Repo.Name, Class: rq.Repo.Class, Format: rq.Repo.Format, Kind: authz.KindWrite,
+		Path: p.Path, Package: info.Package, Version: info.Version, Actions: []formats.Action{formats.ActionRead},
+		Addressed: rq.Addressed(),
+	}}
+}
+
 // cause is what caused the downloads of the work's fills (R-OPS-049) and the unit they belong to: for a queue row's run the row's facts
 // and the run's unit; for a mirror pass its job, which the engine completes with the file's name and version (version: the plan item's or
 // the version the format reads for, discover.ForVersion); for the database task its run.

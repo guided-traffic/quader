@@ -373,6 +373,8 @@ type ContentRemote struct {
 	URL string
 	// Upstream returns the fake upstream the case reads; a new one is made for every request a check sends.
 	Upstream func() *MemRemote
+	// Document holds further members of the repository's document, as HostOptions.Document.
+	Document map[string]any
 }
 
 // contentHost is a fresh Host for a content case: the fixture's, or the remote repository the case names over its fake upstream. With
@@ -396,7 +398,7 @@ func (r *run) contentOptions(c ContentCase, empty bool) HostOptions {
 		if !empty && c.Remote.Upstream != nil {
 			up = c.Remote.Upstream()
 		}
-		o.Class, o.RemoteURL, o.Remote = formats.Remote, c.Remote.URL, up
+		o.Class, o.RemoteURL, o.Remote, o.Document = formats.Remote, c.Remote.URL, up, c.Remote.Document
 	}
 	return o
 }
