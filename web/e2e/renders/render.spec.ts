@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { Page, expect, test } from '@playwright/test';
 import { LayoutFinding, emptyScroll, findingLine, hashPrimary, innerScroll, judge, layoutFindings, loadingPlace, stackedFits } from './layout';
 import { inShard, locale, manifestDir, outDir } from './paths';
-import { getsOf, trackRequests } from './requests';
+import { countCalls, getsOf, trackRequests } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
-import { settle } from './settle';
+import { resizeAndSettle, settle } from './settle';
 import { staleDocsShots } from './docs-shots';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
@@ -67,6 +67,8 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       forget(kind, screen);
       const failures = watch(page, screen);
       trackRequests(page);
+      // The calls a resize begins, counted in the page: a resize that begins none waits for the screen's frames, not 400 ms of quiet.
+      await countCalls(page);
       // A walk's answers changed in the browser end with their own calls: a view's read of itself in flight when the walk unroutes
       // is answered before the handler goes (routes.ts).
       awaitAnswersOnUnroute(page);
@@ -177,10 +179,7 @@ async function shootSchemes(page: Page, kind: Kind, screen: Screen, tab: string 
     await page.emulateMedia({ colorScheme: 'dark' });
     shots.push((await shoot(page, kind, screen, tab, 'dark', width, light.first)).shot);
   }
-  if (page.viewportSize()?.height !== view.height) {
-    await page.setViewportSize(view);
-    await settle(page);
-  }
+  if (page.viewportSize()?.height !== view.height) await resizeAndSettle(page, view);
   await page.emulateMedia({ colorScheme: 'light' });
   return shots;
 }
@@ -249,8 +248,7 @@ async function shoot(
     if (process.env['UI_RENDERS_DEBUG']) console.log(`grow: ${hidden} px (${by})`);
     if (hidden <= 1 || height >= 16_000) break;
     height = Math.min(height + hidden, 16_000);
-    await page.setViewportSize({ width: view.width, height });
-    await settle(page);
+    await resizeAndSettle(page, { width: view.width, height });
   }
   const measured = await page.evaluate(() => {
     const main = document.querySelector('main');

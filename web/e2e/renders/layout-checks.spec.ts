@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Page, expect, test } from '@playwright/test';
+import { Page } from '@playwright/test';
 import { compile, compileString } from 'sass';
+import { expect, test } from './fixture-page';
 import {
   CODE_BLOCK_SCROLL,
   hashPrimary,
@@ -18,6 +19,7 @@ import { root } from './paths';
  * The layout checks of the renders tested on pages of their own (R-UI-176, Q-UI-723): each fixture is a few elements in a page
  * of Chromium with the app's fonts, and says which finding the checks must name, or that they must name none. A check that
  * passes the owner's row of 2026-11-19 is broken, so that row is the first fixture. `make ui-layout-test`; no stack, no seed.
+ * Each case writes its own document into the worker's page (fixture-page.ts).
  *
  * The second group renders the shared patterns of the style guide with the app's own global stylesheet (web/src/styles,
  * compiled here): the shared rule of R-UI-175 holds without a running UI (R-UI-176).
@@ -132,6 +134,20 @@ const joinedField = (buttonCss: string): [string, string] => [
    .address-field-input { box-sizing: border-box; flex: 1 1 auto; min-block-size: 32px; padding: 4px 12px; border: 1px solid #888; font: inherit; }
    quader-copy-button { display: flex; flex: none; margin-inline-start: -1px; ${buttonCss} }`,
 ];
+
+// The cases share the worker's page (fixture-page.ts): what one leaves behind, the next does not see.
+test.describe("a case starts on a blank document of its own in the project's window", () => {
+  test.describe.configure({ mode: 'serial' });
+  test('a case leaves a global and another window size behind', async ({ page }) => {
+    await page.setContent('<script>window.leftover = 1;</script><p>left</p>');
+    await page.setViewportSize({ width: 500, height: 400 });
+    expect(await page.evaluate(() => (window as unknown as { leftover?: number }).leftover)).toBe(1);
+  });
+  test('the next case sees neither', async ({ page, viewport }) => {
+    expect(await page.evaluate(() => [(window as unknown as { leftover?: number }).leftover, document.body?.textContent ?? ''])).toEqual([undefined, '']);
+    expect(await page.evaluate(() => [innerWidth, innerHeight])).toEqual([viewport?.width, viewport?.height]);
+  });
+});
 
 test.describe('a label kept on one line (R-UI-171)', () => {
   const narrow =

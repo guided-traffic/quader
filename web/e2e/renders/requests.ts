@@ -21,6 +21,33 @@ export function getsOf(page: Page): number {
 }
 
 /**
+ * Counts in the page the calls its documents begin (`fetch` and `XMLHttpRequest`, any address), which `resizeAndSettle` of settle.ts
+ * reads before and after a resize. Counted where a call begins, not from the browser's events: an event of a call the page began may
+ * reach the test after the answer of an evaluation the page ran later, a routed call's (page.route) in particular.
+ */
+export async function countCalls(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __rendersCalls: number };
+    w.__rendersCalls = 0;
+    const fetch = window.fetch;
+    window.fetch = function (...args: Parameters<typeof fetch>) {
+      w.__rendersCalls++;
+      return fetch.apply(this, args);
+    };
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (...args: Parameters<typeof send>) {
+      w.__rendersCalls++;
+      return send.apply(this, args);
+    };
+  });
+}
+
+/** The calls the page's document began, as countCalls counts them; undefined for a page that does not count. */
+export function callsBegun(): number | undefined {
+  return (window as unknown as { __rendersCalls?: number }).__rendersCalls;
+}
+
+/**
  * Tracks the calls of the app's API (and a Bastion's data path below its pages, R-UI-230) the page has open. A new document drops
  * the calls of the one before it when it commits, not when its navigation starts: the old document goes on sending until then (a
  * reload right after another sent the first document's sign-in call after the second navigation had begun), and Chromium cancels

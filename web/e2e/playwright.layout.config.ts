@@ -6,7 +6,9 @@ import { CHROMIUM_TEXT } from './renders/paths';
  * and the request tracking of their `settle` (renders/requests.ts) on fixture pages of their own, in Chromium, Firefox and WebKit (Q-UI-1045), with the app's fonts and its global stylesheet. No
  * stack, no seed: it runs in seconds, and `make ui-renders` runs it before the screens, so a check is proven before it judges them.
  * The screens' renders stay in Chromium (the pipeline's longest job); the fixtures hold in the other two engines that the checks
- * measure what they name, by what an engine lays out and not by its name: no fixture is marked for one engine.
+ * measure what they name, by what an engine lays out and not by its name: no fixture is marked for one engine. Each worker keeps one
+ * browser and one page for the cases of all three files, and each case writes a new document into it (renders/fixture-page.ts): a
+ * page of its own cost a case up to 0.7 s in Firefox. Two workers: the runner's pod requests one CPU.
  */
 export default defineConfig({
   testDir: './renders',

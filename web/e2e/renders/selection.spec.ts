@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixture-page';
 import { Kind } from './seed';
 import { screens } from './screens';
 import { BUDGET, BUDGET_PAIRS, FORMATS, budgetProblems, formatsOf, parseSelection, rendered } from './selection';

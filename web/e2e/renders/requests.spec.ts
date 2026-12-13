@@ -1,12 +1,14 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { AddressInfo, Socket } from 'node:net';
-import { expect, test } from '@playwright/test';
-import { openCalls, trackRequests } from './requests';
-import { settle } from './settle';
+import { expect, test } from './fixture-page';
+import { countCalls, openCalls, trackRequests } from './requests';
+import { resizeAndSettle, settle } from './settle';
 
 /**
- * The calls `settle` of the render run waits for (requests.ts), on pages of a server of this file: no stack, no seed, a second.
- * The server never answers a call of `/api/hold`, as a server still at work on a call does when its document goes.
+ * The calls `settle` of the render run waits for (requests.ts), and what a resize waits for (`resizeAndSettle`), on pages of a server
+ * of this file: no stack, no seed, a second. The server never answers a call of `/api/hold`, as a server still at work on a call does
+ * when its document goes, answers `/api/fast` at once and `/api/slow` after 200 ms. Each case follows
+ * the requests and navigations of a page of its own (`context.newPage()`), not the worker's page of the checks (fixture-page.ts).
  */
 
 let server: Server;
@@ -36,9 +38,38 @@ const booting = `<!doctype html><title>boot</title><div class="quader-boot">Load
   setTimeout(() => document.querySelector('.quader-boot').remove(), 1200);
 </script>`;
 
+/**
+ * A page whose resize begins a call answered at once, whose answer begins another 150 ms later, answered after 200 ms: the first may
+ * be over before the resize's frames are, the second begins after them.
+ */
+const resizing = `<!doctype html><title>resizing</title><script>
+  addEventListener('resize', () => {
+    fetch('/api/fast').then((r) => r.text()).then(() => setTimeout(() => {
+      fetch('/api/slow').then((r) => r.text()).then(() => { window.answered = true; });
+    }, 150));
+  }, { once: true });
+</script>`;
+
+/** A page whose resize changes its document in eight frames in a row, as a list that fits its columns to the window does. */
+const fitting = `<!doctype html><title>fitting</title><body><script>
+  addEventListener('resize', () => {
+    let n = 0;
+    const step = () => {
+      const p = document.createElement('p');
+      p.className = 'step';
+      p.textContent = String(++n);
+      document.body.append(p);
+      if (n < 8) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, { once: true });
+</script></body>`;
+
 function serve(req: IncomingMessage, res: ServerResponse): void {
   const path = new URL(req.url ?? '/', base).pathname;
   if (path === '/api/hold') return; // never answered
+  if (path === '/api/fast') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('done');
+  if (path === '/api/slow') return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/plain' }).end('done'), 200);
   const html = (body: string): void => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(body);
@@ -48,6 +79,9 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (path === '/two') return void setTimeout(() => html('<!doctype html><title>two</title>'), 300);
   if (path === '/routed') return html(routed);
   if (path === '/boot') return html(booting);
+  if (path === '/resizing') return html(resizing);
+  if (path === '/fitting') return html(fitting);
+  if (path === '/quiet') return html('<!doctype html><title>quiet</title>');
   res.writeHead(404).end();
 }
 
@@ -66,7 +100,8 @@ test.afterAll(async () => {
   await new Promise((done) => server.close(done));
 });
 
-test('a new document drops the calls its predecessor left open, also those sent after its navigation began', async ({ page }) => {
+test('a new document drops the calls its predecessor left open, also those sent after its navigation began', async ({ context }) => {
+  const page = await context.newPage();
   trackRequests(page);
   await page.goto(`${base}/one`);
   await expect.poll(() => openCalls(page).size).toBeGreaterThan(0);
@@ -76,16 +111,62 @@ test('a new document drops the calls its predecessor left open, also those sent 
   expect([...openCalls(page)].map((r) => r.url())).toEqual([]);
 });
 
-test('a navigation inside the document keeps the calls open: they are its view', async ({ page }) => {
+test('a navigation inside the document keeps the calls open: they are its view', async ({ context }) => {
+  const page = await context.newPage();
   trackRequests(page);
   await page.goto(`${base}/routed`);
   await expect(page).toHaveURL(`${base}/routed/view`);
   await expect.poll(() => [...openCalls(page)].map((r) => new URL(r.url()).search)).toEqual(['?routed']);
 });
 
-test("settle waits until the first paint is gone: the screen's code loads without a call of the API", async ({ page }) => {
+test("settle waits until the first paint is gone: the screen's code loads without a call of the API", async ({ context }) => {
+  const page = await context.newPage();
   trackRequests(page);
   await page.goto(`${base}/boot`);
   await settle(page);
   expect(await page.locator('.quader-boot').count()).toBe(0);
+});
+
+// A resize waits as settle does when it began a call, even one answered before its frames ended: the answer may begin the next call
+// later (the render run grows the window to the page's length, resizeAndSettle).
+test('a resize that begins a call waits for it and for the calls its answer begins', async ({ context }) => {
+  const page = await context.newPage();
+  trackRequests(page);
+  await countCalls(page);
+  await page.goto(`${base}/resizing`);
+  await settle(page);
+  const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
+  expect(await resizeAndSettle(page, { width, height: height + 200 })).toBe('calls');
+  expect(await page.evaluate(() => (window as unknown as { answered?: boolean }).answered)).toBe(true);
+  expect(openCalls(page).size).toBe(0);
+});
+
+// A resize that begins no call waits for the frames in which the document changes, and not for 400 ms of quiet.
+test('a resize that begins no call waits until the document stands still', async ({ context }) => {
+  const page = await context.newPage();
+  trackRequests(page);
+  await countCalls(page);
+  await page.goto(`${base}/fitting`);
+  await settle(page);
+  const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
+  expect(await resizeAndSettle(page, { width, height: height + 200 })).toBe('frames');
+  expect(await page.locator('.step').count()).toBe(8);
+});
+
+// A resize waits as settle does while a call it did not begin is open.
+test('a resize waits for a call that was open before it', async ({ context }) => {
+  const page = await context.newPage();
+  trackRequests(page);
+  await countCalls(page);
+  await page.goto(`${base}/quiet`);
+  await settle(page);
+  await page.evaluate(() => {
+    void fetch('/api/slow')
+      .then((r) => r.text())
+      .then(() => ((window as unknown as { answered?: boolean }).answered = true));
+  });
+  await expect.poll(() => openCalls(page).size).toBe(1);
+  const { width, height } = page.viewportSize() ?? { width: 1280, height: 720 };
+  expect(await resizeAndSettle(page, { width, height: height + 200 })).toBe('calls');
+  expect(await page.evaluate(() => (window as unknown as { answered?: boolean }).answered)).toBe(true);
 });

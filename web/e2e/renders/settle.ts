@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test';
-import { openCalls } from './requests';
+import { callsBegun, openCalls } from './requests';
 import { isHeld } from './routes';
 
 /**
@@ -38,14 +38,61 @@ export async function settle(page: Page): Promise<void> {
     console.log(`settle: on ${new URL(page.url()).pathname}, after 15 s ${booting ? 'the first paint still shows' : ''}${booting && open ? '; ' : ''}${open ? `still open: ${open}` : ''}`);
   }
   const t0 = Date.now();
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    );
-  });
+  await page.evaluate(finished);
   if (process.env['UI_RENDERS_DEBUG']) console.log(`settle: network ${t0 - deadline + 15_000} ms, animations ${Date.now() - t0} ms`);
+}
+
+/**
+ * Sets the window's size and waits until the screen stands still in it. A change of the window's height begins no call of the app's
+ * API: its observers of the window lay out and measure, and its breakpoints are widths. So when the resize began no call (countCalls of
+ * requests.ts counts them in the page) and none is open, the screen stands still once its document changed in none of three frames
+ * in a row, at most 2 s, and the fonts and the finite animations are done: the 400 ms of quiet `settle` asks for are not waited. A resize
+ * that began a call, a call open, or a page that does not count, waits as `settle` does. Answers which of the two it waited: `calls`
+ * or `frames`. The render run grows a window to the page's length in rounds and shrinks it back for the next state; each round waited
+ * at least 500 ms before (docs/developer/build-and-test.md#the-render-walks-resizes).
+ */
+export async function resizeAndSettle(page: Page, size: { width: number; height: number }): Promise<'calls' | 'frames'> {
+  const t0 = Date.now();
+  const before = await page.evaluate(callsBegun);
+  await page.setViewportSize(size);
+  const after = await page.evaluate(stillFrames);
+  if (before === undefined || after !== before || [...openCalls(page)].some((r) => !isHeld(r))) {
+    await settle(page);
+    return 'calls';
+  }
+  await page.evaluate(finished);
+  if (process.env['UI_RENDERS_DEBUG']) console.log(`resize: frames ${Date.now() - t0} ms`);
+  return 'frames';
+}
+
+/** Waits for the fonts and every finite animation (run in the page). */
+async function finished(): Promise<void> {
+  await document.fonts.ready;
+  await Promise.all(
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => undefined)),
+  );
+}
+
+/**
+ * Waits until the document changed in none of three frames in a row, at most 2 s, and answers the calls the page began by then, as
+ * callsBegun of requests.ts counts them (run in the page; the function holds what it needs, since the page runs it alone).
+ */
+async function stillFrames(): Promise<number | undefined> {
+  await new Promise<void>((done) => {
+    let still = 0;
+    const changes = new MutationObserver(() => (still = 0));
+    changes.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    const end = performance.now() + 2000;
+    const frame = (): void => {
+      if (++still >= 3 || performance.now() > end) {
+        changes.disconnect();
+        done();
+      } else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  return (window as unknown as { __rendersCalls?: number }).__rendersCalls;
 }
