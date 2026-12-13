@@ -120,8 +120,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      database; the e2e set `go` runs the runner's own `go`, no client image). Modules that live only in GitLab reach Quader by a
      publish from their pipeline, the owner's answer of 2026-12-13 ("(a) CI publiziert", Q-GO-9). GO-1 landed on 2026-12-13: the leaves
      `modpath`, `version`, `modzip` and `gomodfile` under `internal/formats/go/`, checked against x/mod's own zip, hash and order in
-     every test; x/mod direct at v0.43.0 in both modules. GO-2 (the format with the class local) **in work** since 2026-12-13; the
-     others follow as slots free, in the plan's order.
+     every test; x/mod direct at v0.43.0 in both modules. GO-2 landed on 2026-12-13: a local Go repository takes a module zip by `PUT` or
+     `/files/` and serves the go command's list, `@latest`, `.info`, `.mod` and `.zip` (table `gomod_versions`, migration 00255); a
+     version is published once, by the `h1:` hashes of its zip and `go.mod`. GO-3 (the delete, the restore and the tombstone, which close
+     H-3390) **in work** since 2026-12-13; the others follow as slots free, in the plan's order.
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
