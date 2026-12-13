@@ -135,7 +135,7 @@ describe('The project upstream in the main area (R-UI-190)', () => {
           project: 'upstream',
           class: 'remote',
           format: 'oci',
-          description: 'Image scanning database',
+          description: 'Image scanning database (Trivy)',
           visibility: { artifacts: 'private', wiki: 'private' },
           remote: { url: 'https://mirror.gcr.io/', authMode: 'none' },
         } as never);

@@ -204,7 +204,7 @@ describe('The results page of the search (R-UI-098)', () => {
       const repos = get(RepositoriesApi) as FakeRepositoriesApi;
       repos.repositories = [
         { key: 'npmjs', project: 'upstream', class: 'remote', format: 'npm', description: 'npm public registry' },
-        { key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'oci', description: 'Image scanning database' },
+        { key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'oci', description: 'Image scanning database (Trivy)' },
       ];
     });
     const badges = [...r.root.querySelectorAll('tbody tr')].map((tr) => [text(tr.querySelector('th a')!), [...tr.querySelectorAll('th .badge')].map((b) => text(b))]);

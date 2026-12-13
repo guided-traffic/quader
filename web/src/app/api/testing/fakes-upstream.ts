@@ -107,7 +107,7 @@ export function scannerTrivy(over: Partial<UpstreamRepository> = {}): UpstreamRe
     name: 'upstream/scanner-trivy',
     format: 'oci',
     kind: 'system',
-    displayName: 'Image scanning database',
+    displayName: 'Image scanning database (Trivy)',
     state: null,
     inUse: true,
     clients: null,

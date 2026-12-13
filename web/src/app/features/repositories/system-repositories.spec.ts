@@ -30,7 +30,7 @@ function seed(fake: FakeRepositoriesApi, system = true): void {
     ...(system
       ? [
           { key: 'clamav', project: 'upstream', class: 'local' as const, format: 'clamav', description: 'ClamAV definitions', visibility: fixed },
-          { key: 'scanner-trivy', project: 'upstream', class: 'remote' as const, format: 'oci', description: 'Image scanning database', visibility: fixed },
+          { key: 'scanner-trivy', project: 'upstream', class: 'remote' as const, format: 'oci', description: 'Image scanning database (Trivy)', visibility: fixed },
         ]
       : []),
     { key: 'generic-local', project: 'web', class: 'local', format: 'generic', description: 'Installers' },

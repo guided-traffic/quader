@@ -39,7 +39,7 @@ const (
 	// ScannerTrivyURL is the product's upstream of the repository: the registry that serves ScannerTrivyImage.
 	ScannerTrivyURL = "https://mirror.gcr.io/"
 	// ScannerTrivyDisplayName names the repository on the admin page and is its description (R-UI-187).
-	ScannerTrivyDisplayName = "Image scanning database"
+	ScannerTrivyDisplayName = "Image scanning database (Trivy)"
 )
 
 // ScannerTrivy is the qualified name of the image scanning's database repository: upstream/scanner-trivy.

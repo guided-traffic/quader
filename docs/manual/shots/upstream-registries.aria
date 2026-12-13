@@ -586,10 +586,10 @@
       - columnheader "Visibility"
       - columnheader "Actions"
   - rowgroup:
-    - 'row "OCI (Docker) Image scanning database upstream/scanner-trivy Use Not in use Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database"':
-      - rowheader "OCI (Docker) Image scanning database upstream/scanner-trivy":
+    - 'row "OCI (Docker) Image scanning database (Trivy) upstream/scanner-trivy Use Not in use Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database (Trivy)"':
+      - rowheader "OCI (Docker) Image scanning database (Trivy) upstream/scanner-trivy":
         - img "OCI (Docker)"
-        - link "Image scanning database":
+        - link "Image scanning database (Trivy)":
           - /url: /ui/admin/upstream/scanner-trivy
         - text: upstream/scanner-trivy
       - cell "Use Not in use"
@@ -598,8 +598,8 @@
         - text: Visibility
         - img "Private": lock
         - text: Private
-      - cell "Details Image scanning database":
-        - link "Details Image scanning database":
+      - cell "Details Image scanning database (Trivy)":
+        - link "Details Image scanning database (Trivy)":
           - /url: /ui/admin/upstream/scanner-trivy
     - 'row "Generic Image scanning database (Grype) upstream/scanner-grype Use In use by the image scanning Clients Not offered: Quader alone reads it. Visibility Private Private Details Image scanning database (Grype)"':
       - rowheader "Generic Image scanning database (Grype) upstream/scanner-grype":

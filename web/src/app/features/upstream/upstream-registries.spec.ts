@@ -41,11 +41,11 @@ describe('Upstream registries (R-UI-187)', () => {
     expect(text(row(root, 'Docker Hub').querySelector('th')!)).toContain('upstream/docker-hub');
     const system = root.querySelector('#upstream-system')!;
     expect(text(system)).toBe('System repositories');
-    expect(text(row(root, 'Image scanning database'))).toContain('In use by the image scanning');
-    expect(row(root, 'Image scanning database').querySelector('[role="switch"], select')).toBeNull();
+    expect(text(row(root, 'Image scanning database (Trivy)'))).toContain('In use by the image scanning');
+    expect(row(root, 'Image scanning database (Trivy)').querySelector('[role="switch"], select')).toBeNull();
     // R-REPO-075: clamav stands below it the same way, with the malware scan's words, and the table's one switch (Q-UI-903).
     const systemRows = [...root.querySelectorAll('tbody tr')].map((tr) => text(tr.querySelector('th a') ?? tr));
-    expect(systemRows.slice(-2)).toEqual(['Image scanning database', 'ClamAV definitions']);
+    expect(systemRows.slice(-2)).toEqual(['Image scanning database (Trivy)', 'ClamAV definitions']);
     expect(text(row(root, 'ClamAV definitions'))).toContain('upstream/clamav');
     expect(text(row(root, 'ClamAV definitions'))).toContain('In use by the malware scan');
     expect(text(row(root, 'ClamAV definitions'))).toContain('Private');
@@ -53,7 +53,7 @@ describe('Upstream registries (R-UI-187)', () => {
     expect(row(root, 'ClamAV definitions').querySelector('[role="switch"]')!.getAttribute('aria-label')).toBe('ClamAV definition updates');
     // R-UI-020: the system rows, which no format's head names, lead with their format's icon; a registry's row under its head does not.
     const mark = (name: string) => row(root, name).querySelector('th quader-format-mark [role="img"]')?.getAttribute('aria-label');
-    expect(mark('Image scanning database')).toBe('OCI (Docker)');
+    expect(mark('Image scanning database (Trivy)')).toBe('OCI (Docker)');
     expect(mark('ClamAV definitions')).toBe('ClamAV definitions');
     expect(row(root, 'Docker Hub').querySelector('quader-format-mark')).toBeNull();
     await expectAccessible(root);
@@ -67,7 +67,7 @@ describe('Upstream registries (R-UI-187)', () => {
     expect(described).toEqual(['Whether the repository answers clients.']);
     expect(text(root.querySelector('.system-hint')!)).toBe('Repositories Quader reads for its own work, which decides their state.');
     const clients = (name: string): HTMLElement => row(root, name).querySelector<HTMLElement>('td.clients-cell')!;
-    expect(text(clients('Image scanning database'))).toBe('Not offered: Quader alone reads it.');
+    expect(text(clients('Image scanning database (Trivy)'))).toBe('Not offered: Quader alone reads it.');
     const sentence = clients('ClamAV definitions').querySelector('.secondary')!;
     expect(text(sentence)).toBe('Serves the definitions to your ClamAV installations.');
     expect(clients('ClamAV definitions').querySelector('[role="switch"]')!.getAttribute('aria-describedby')).toBe(sentence.id);

@@ -173,7 +173,7 @@ function wellKnownWords(key: string): string | null {
     case 'golang':
       return $localize`:@@wellknown.repository.golang:Go module mirror`;
     case 'scanner-trivy':
-      return $localize`:@@wellknown.repository.scanner-trivy:Image scanning database`;
+      return $localize`:@@wellknown.repository.scanner-trivy:Image scanning database (Trivy)`;
     case 'scanner-grype':
       return $localize`:@@wellknown.repository.scanner-grype:Image scanning database (Grype)`;
     case CLAMAV_KEY:

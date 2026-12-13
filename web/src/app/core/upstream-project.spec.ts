@@ -112,7 +112,7 @@ function germanUnits(): Record<string, string> {
 describe('A text the product writes in the reader\'s language (R-UI-272)', () => {
   const declared = [
     ...[NPM_PRESETS, NUGET_PRESETS, OCI_PRESETS, DEB_PRESETS, ANSIBLE_PRESETS, PYPI_PRESETS, HELM_PRESETS, GO_PRESETS, MAVEN_PRESETS].flat().map((p) => ({ key: p.id, stored: p.displayName })),
-    { key: 'scanner-trivy', stored: 'Image scanning database' },
+    { key: 'scanner-trivy', stored: 'Image scanning database (Trivy)' },
     { key: 'scanner-grype', stored: 'Image scanning database (Grype)' },
     { key: 'clamav', stored: 'ClamAV definitions' },
   ];
@@ -137,7 +137,7 @@ describe('A text the product writes in the reader\'s language (R-UI-272)', () =>
       expect(repositoryDescription('upstream', 'debian-security', 'Debian security updates')).toBe('Debian-Sicherheitsupdates');
       expect(repositoryDescription('upstream', 'npmjs', 'npm public registry')).toBe('Öffentliche npm-Registry');
       expect(repositoryDescription('upstream', 'golang', 'Go module mirror')).toBe('Go-Modul-Mirror');
-      expect(repositoryDescription('upstream', 'scanner-trivy', 'Image scanning database')).toBe('Datenbank der Image-Analyse');
+      expect(repositoryDescription('upstream', 'scanner-trivy', 'Image scanning database (Trivy)')).toBe('Datenbank der Image-Analyse (Trivy)');
       expect(repositoryDescription('upstream', 'scanner-grype', 'Image scanning database (Grype)')).toBe('Datenbank der Image-Analyse (Grype)');
       expect(repositoryDescription('upstream', 'clamav', 'ClamAV definitions')).toBe('ClamAV-Definitionen');
       expect(repositoryDescription('upstream', 'docker-hub', 'Docker Hub')).toBe('Docker Hub');

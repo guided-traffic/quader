@@ -71,7 +71,7 @@ describe('Guides', () => {
           ...repos.repositories,
           { key: 'npmjs', project: 'upstream', class: 'remote', format: 'npm', description: 'npm public registry' },
           // As the product declares it only for OCI and generic; npm here, so that the format's one list shows the rule.
-          { key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'npm', description: 'Image scanning database' },
+          { key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'npm', description: 'Image scanning database (Trivy)' },
         ];
       },
     });

@@ -10560,7 +10560,7 @@ action that switches all on and one that sets the visibility of all
 - **Registries of this installation.** Below the table, the section of R-UI-195 with the presets an administrator keeps for the form
   of a new remote repository.
 - **System repositories.** Below them a second table, **System repositories** (the name of the project's page, [Q-UI-900](#q-ui-900--the-admin-page-of-the-upstream-registries-names-the-same-two-system-repositories)), holds the system repositories, each led by its format's icon (R-UI-020: these rows have no format's head): `scanner-trivy` with the
-  display name "Image scanning database", the state as a badge, **In use** (`ok`) "In use by the image scanning" or **Not in use**,
+  display name "Image scanning database (Trivy)" (`scanner-grype` "Image scanning database (Grype)": each names its tool), the state as a badge, **In use** (`ok`) "In use by the image scanning" or **Not in use**,
   the level as text (Private, with the lock icon) and **Details**; no switch and no select
   ([Q-UI-834](#q-ui-834--the-system-repositories-stand-in-a-table-of-their-own-without-a-switch)). `clamav`
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-075) stands below it the same way, with the display name "ClamAV

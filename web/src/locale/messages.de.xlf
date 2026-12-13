@@ -3792,8 +3792,8 @@
         <note category="location">src/app/core/upstream-project.ts:176</note>
       </notes>
       <segment>
-        <source>Image scanning database</source>
-        <target>Datenbank der Image-Analyse</target>
+        <source>Image scanning database (Trivy)</source>
+        <target>Datenbank der Image-Analyse (Trivy)</target>
       </segment>
     </unit>
     <unit id="wellknown.repository.scanner-grype">
@@ -65555,26 +65555,62 @@
     </unit>
     <unit id="vuln.settings.blocker.no-database.lead">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:28,29</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:30,31</note>
       </notes>
       <segment>
-        <source>No vulnerability database is in use, so no image is scanned: images wait and read <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">No database</pc>. The task</source>
-        <target>Keine Schwachstellen&#xAD;datenbank ist in Gebrauch, deshalb wird kein Image geprüft: Images warten und zeigen <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Keine Datenbank</pc>. Die Aufgabe</target>
+        <source>No vulnerability database is in use, so no image is scanned: images wait and read <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">No database</pc>.</source>
+        <target>Keine Schwachstellen&#xAD;datenbank ist in Gebrauch, deshalb wird kein Image geprüft: Images warten und zeigen <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Keine Datenbank</pc>.</target>
+      </segment>
+    </unit>
+    <unit id="vuln.settings.blocker.no-database.local">
+      <notes>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:33,34</note>
+      </notes>
+      <segment>
+        <source>It comes from the local repository</source>
+        <target>Sie kommt aus dem lokalen Repository</target>
+      </segment>
+    </unit>
+    <unit id="vuln.settings.blocker.no-database.local-tail">
+      <notes>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:35,36</note>
+      </notes>
+      <segment>
+        <source>which you fill yourself: the commands are under <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/advisory-sources&quot;&gt;" dispEnd="&lt;/a&gt;">Advisory sources</pc>. Once it holds a database, the task</source>
+        <target>das Sie selbst befüllen: die Befehle stehen unter <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/advisory-sources&quot;&gt;" dispEnd="&lt;/a&gt;">Advisory-Quellen</pc>. Sobald es eine Datenbank enthält, importiert die Aufgabe</target>
+      </segment>
+    </unit>
+    <unit id="vuln.settings.blocker.no-database.local-end">
+      <notes>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:38,39</note>
+      </notes>
+      <segment>
+        <source>imports it at its next run; <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Import now</pc> imports it at once.</source>
+        <target>sie bei ihrem nächsten Lauf; <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Jetzt importieren</pc> importiert sie sofort.</target>
+      </segment>
+    </unit>
+    <unit id="vuln.settings.blocker.no-database.task">
+      <notes>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:41,42</note>
+      </notes>
+      <segment>
+        <source>The task</source>
+        <target>Die Aufgabe</target>
       </segment>
     </unit>
     <unit id="vuln.settings.blocker.no-database.tail">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:31,32</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:43,44</note>
       </notes>
       <segment>
-        <source>imports it every six hours; <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Import now</pc> imports it at once.</source>
-        <target>importiert sie alle sechs Stunden; <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Jetzt importieren</pc> importiert sie sofort.</target>
+        <source>imports it on its schedule; <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Import now</pc> imports it at once.</source>
+        <target>importiert sie nach ihrem Zeitplan; <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong&gt;" dispEnd="&lt;/strong&gt;">Jetzt importieren</pc> importiert sie sofort.</target>
       </segment>
     </unit>
     <unit id="vuln.settings.import-now">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:36,38</note>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:287,289</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:49,51</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:300,302</note>
       </notes>
       <segment>
         <source>Import now</source>
@@ -65583,7 +65619,7 @@
     </unit>
     <unit id="vuln.settings.blocker.no-scanner.lead">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:46,47</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:59,60</note>
       </notes>
       <segment>
         <source>No replica of</source>
@@ -65592,7 +65628,7 @@
     </unit>
     <unit id="vuln.settings.blocker.no-scanner.tail">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:50,51</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:63,64</note>
       </notes>
       <segment>
         <source>is ready, so the images wait for their scan. Check its pods under</source>
@@ -65601,7 +65637,7 @@
     </unit>
     <unit id="vuln.settings.blocker.system">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:51,54</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:64,67</note>
       </notes>
       <segment>
         <source>System status</source>
@@ -65610,7 +65646,7 @@
     </unit>
     <unit id="vuln.settings.blocker.loading.lead">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:60,61</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:73,74</note>
       </notes>
       <segment>
         <source>Every ready replica of</source>
@@ -65619,7 +65655,7 @@
     </unit>
     <unit id="vuln.settings.blocker.loading.tail-grype">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:65,67</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:78,80</note>
       </notes>
       <segment>
         <source>is still loading the database in use, so the images wait. A pod imports a new database in one to two minutes; one that takes longer says why in the log of its container <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">database</pc>.</pc></source>
@@ -65628,7 +65664,7 @@
     </unit>
     <unit id="vuln.settings.blocker.loading.tail">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:70,72</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:83,85</note>
       </notes>
       <segment>
         <source>is still loading the database in use, so the images wait. A pod loads a new database in under a minute; one that takes longer says why in the log of its container <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">database</pc>.</pc></source>
@@ -65637,7 +65673,7 @@
     </unit>
     <unit id="vuln.settings.scanning">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:84,85</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:97,98</note>
       </notes>
       <segment>
         <source>Scanning</source>
@@ -65646,7 +65682,7 @@
     </unit>
     <unit id="vuln.settings.waiting">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:88,90</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:101,103</note>
       </notes>
       <segment>
         <source>Waiting</source>
@@ -65655,7 +65691,7 @@
     </unit>
     <unit id="vuln.settings.oldest">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:92</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:105</note>
       </notes>
       <segment>
         <source>the oldest queued</source>
@@ -65664,7 +65700,7 @@
     </unit>
     <unit id="vuln.settings.scanning-now">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:95,96</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:108,109</note>
       </notes>
       <segment>
         <source>Being scanned</source>
@@ -65673,7 +65709,7 @@
     </unit>
     <unit id="vuln.settings.scanned">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:97,99</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:110,112</note>
       </notes>
       <segment>
         <source>Scanned</source>
@@ -65682,7 +65718,7 @@
     </unit>
     <unit id="vuln.settings.outdated">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:102,103</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:115,116</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ s.outdated | number }}"/> of them under an older database, scanned again in turn</source>
@@ -65691,7 +65727,7 @@
     </unit>
     <unit id="vuln.settings.failed">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:107,108</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:120,121</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -65700,7 +65736,7 @@
     </unit>
     <unit id="vuln.settings.why-waiting">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:112,113</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:125,126</note>
       </notes>
       <segment>
         <source>Why they wait</source>
@@ -65709,7 +65745,7 @@
     </unit>
     <unit id="vuln.settings.why-failed">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:125,126</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:138,139</note>
       </notes>
       <segment>
         <source>Why they failed</source>
@@ -65718,7 +65754,7 @@
     </unit>
     <unit id="vuln.settings.last-failure">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:139,140</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:152,153</note>
       </notes>
       <segment>
         <source>Last failure</source>
@@ -65727,7 +65763,7 @@
     </unit>
     <unit id="vuln.settings.failure.image">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:142,144</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:155,157</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -65736,7 +65772,7 @@
     </unit>
     <unit id="vuln.settings.failure.in">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:147</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:160</note>
       </notes>
       <segment>
         <source>in</source>
@@ -65745,7 +65781,7 @@
     </unit>
     <unit id="vuln.settings.failure.an-image">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:152,154</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:165,167</note>
         <note category="location">src/app/features/settings/vulnerability-settings.ts:201</note>
       </notes>
       <segment>
@@ -65755,7 +65791,7 @@
     </unit>
     <unit id="vuln.settings.failure.why">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:158</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:171</note>
       </notes>
       <segment>
         <source>Why</source>
@@ -65764,7 +65800,7 @@
     </unit>
     <unit id="vuln.settings.failure.attempts">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:159,160</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:172,173</note>
       </notes>
       <segment>
         <source>Attempts</source>
@@ -65773,7 +65809,7 @@
     </unit>
     <unit id="vuln.settings.failure.when">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:162,163</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:175,176</note>
       </notes>
       <segment>
         <source>When</source>
@@ -65782,7 +65818,7 @@
     </unit>
     <unit id="vuln.settings.scanners">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:173,174</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:186,187</note>
       </notes>
       <segment>
         <source>Image scanners</source>
@@ -65791,7 +65827,7 @@
     </unit>
     <unit id="vuln.sources.scanners-ready">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:176,177</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:189,190</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 ready} other {<ph id="0" equiv="INTERPOLATION"/> ready}}</source>
@@ -65800,7 +65836,7 @@
     </unit>
     <unit id="vuln.sources.scanners-busy">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:178,179</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:191,192</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 scan running} other {<ph id="0" equiv="INTERPOLATION"/> scans running}}</source>
@@ -65809,7 +65845,7 @@
     </unit>
     <unit id="vuln.sources.scanners-database">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:180,182</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:193,195</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =0 {all on the database in use} =1 {1 not yet on the database in use} other {<ph id="0" equiv="INTERPOLATION"/> not yet on the database in use}}</source>
@@ -65818,7 +65854,7 @@
     </unit>
     <unit id="vuln.settings.database">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:191,192</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:204,205</note>
       </notes>
       <segment>
         <source>Vulnerability database</source>
@@ -65827,7 +65863,7 @@
     </unit>
     <unit id="vuln.settings.db.error.when">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:199,200</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:212,213</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Failed once,} other {Failed <ph id="0" equiv="INTERPOLATION"/> times in a row,}}</source>
@@ -65836,7 +65872,7 @@
     </unit>
     <unit id="vuln.settings.db.error.last">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:200,201</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:213,214</note>
       </notes>
       <segment>
         <source>last</source>
@@ -65845,7 +65881,7 @@
     </unit>
     <unit id="vuln.settings.db.in-use">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:212,213</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:225,226</note>
       </notes>
       <segment>
         <source>In use</source>
@@ -65854,7 +65890,7 @@
     </unit>
     <unit id="vuln.settings.db.of">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:217,218</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:230,231</note>
       </notes>
       <segment>
         <source>The database of <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;built&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ built | time: &apos;date&apos; }}"/></pc></source>
@@ -65863,7 +65899,7 @@
     </unit>
     <unit id="vuln.settings.db.a-database">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:219,221</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:232,234</note>
       </notes>
       <segment>
         <source>A database of unknown date</source>
@@ -65872,7 +65908,7 @@
     </unit>
     <unit id="vuln.settings.db.none">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:225,226</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:238,239</note>
       </notes>
       <segment>
         <source>None yet</source>
@@ -65881,7 +65917,7 @@
     </unit>
     <unit id="vuln.settings.db.built">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:230,232</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:243,245</note>
       </notes>
       <segment>
         <source>Built</source>
@@ -65890,7 +65926,7 @@
     </unit>
     <unit id="vuln.settings.db.stale">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:234,235</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:247,248</note>
       </notes>
       <segment>
         <source>Stale</source>
@@ -65899,7 +65935,7 @@
     </unit>
     <unit id="vuln.settings.db.current">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:236,237</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:249,250</note>
       </notes>
       <segment>
         <source>Current</source>
@@ -65908,7 +65944,7 @@
     </unit>
     <unit id="vuln.settings.db.imported">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:241,242</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:254,255</note>
       </notes>
       <segment>
         <source>Imported</source>
@@ -65917,7 +65953,7 @@
     </unit>
     <unit id="vuln.settings.db.confirmed">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:245,246</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:258,259</note>
       </notes>
       <segment>
         <source>Last confirmed</source>
@@ -65926,7 +65962,7 @@
     </unit>
     <unit id="vuln.settings.db.next">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:248,250</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:261,263</note>
       </notes>
       <segment>
         <source>Next import</source>
@@ -65935,7 +65971,7 @@
     </unit>
     <unit id="vuln.settings.db.no-schedule">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:253,256</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:266,269</note>
       </notes>
       <segment>
         <source>Not scheduled</source>
@@ -65944,7 +65980,7 @@
     </unit>
     <unit id="vuln.settings.db.repository">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:257,259</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:270,272</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -65953,7 +65989,7 @@
     </unit>
     <unit id="vuln.settings.db.stale-note">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:272,274</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:285,287</note>
       </notes>
       <segment>
         <source> The last confirmation of the database is older than <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">vulnerabilities.stale_after</pc>.</pc> Scanning goes on with it; a newer one arrives with the next import that succeeds. </source>
@@ -65962,7 +65998,7 @@
     </unit>
     <unit id="vuln.settings.db.local">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:281,283</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:294,296</note>
       </notes>
       <segment>
         <source> The database comes from a local repository of this installation, which you fill yourself: the commands are under <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/admin/advisory-sources&quot;&gt;" dispEnd="&lt;/a&gt;">Advisory sources</pc>. </source>
@@ -65971,7 +66007,7 @@
     </unit>
     <unit id="vuln.settings.db.loading">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:291,293</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:304,306</note>
       </notes>
       <segment>
         <source>Loading the database.</source>
@@ -65980,7 +66016,7 @@
     </unit>
     <unit id="vuln.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.html:297,299</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.html:310,312</note>
       </notes>
       <segment>
         <source>Loading the vulnerability scanning.</source>
@@ -66007,7 +66043,7 @@
     </unit>
     <unit id="vuln.settings.import-queued">
       <notes>
-        <note category="location">src/app/features/settings/vulnerability-settings.ts:278</note>
+        <note category="location">src/app/features/settings/vulnerability-settings.ts:284</note>
       </notes>
       <segment>
         <source>The import of the database is queued. This page shows its result.</source>
@@ -87266,9 +87302,36 @@
         <target>Der Scanner kann das Image nicht lesen</target>
       </segment>
     </unit>
-    <unit id="vuln.scan-code.analyser-failed">
+    <unit id="vuln.scan-code.digest-mismatch">
       <notes>
         <note category="location">src/app/shared/vulnerability/scan-codes.ts:46</note>
+      </notes>
+      <segment>
+        <source>A layer&apos;s bytes are not the ones the manifest names</source>
+        <target>Die Bytes eines Layers sind nicht die, die das Manifest nennt</target>
+      </segment>
+    </unit>
+    <unit id="vuln.scan-code.path-traversal">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/scan-codes.ts:48</note>
+      </notes>
+      <segment>
+        <source>A layer names a path outside the image</source>
+        <target>Ein Layer nennt einen Pfad außerhalb des Images</target>
+      </segment>
+    </unit>
+    <unit id="vuln.scan-code.report-too-large">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/scan-codes.ts:50</note>
+      </notes>
+      <segment>
+        <source>The analyser&apos;s report is larger than the scan&apos;s limit</source>
+        <target>Der Bericht des Analyseprogramms ist größer als die Grenze der Prüfung</target>
+      </segment>
+    </unit>
+    <unit id="vuln.scan-code.analyser-failed">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/scan-codes.ts:52</note>
       </notes>
       <segment>
         <source>The analyser failed</source>
@@ -87277,7 +87340,7 @@
     </unit>
     <unit id="vuln.scan-code.distribution-unsupported">
       <notes>
-        <note category="location">src/app/shared/vulnerability/scan-codes.ts:48</note>
+        <note category="location">src/app/shared/vulnerability/scan-codes.ts:54</note>
       </notes>
       <segment>
         <source>The database knows nothing of the image&apos;s distribution; the next one is tried</source>
@@ -87286,7 +87349,7 @@
     </unit>
     <unit id="vuln.scan-code.scanner-lost">
       <notes>
-        <note category="location">src/app/shared/vulnerability/scan-codes.ts:50</note>
+        <note category="location">src/app/shared/vulnerability/scan-codes.ts:56</note>
       </notes>
       <segment>
         <source>The scanner went away during the scan</source>

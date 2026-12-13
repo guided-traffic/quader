@@ -563,7 +563,7 @@ describe('Set up client of a system repository (R-UI-190)', () => {
             project: 'upstream',
             class: 'remote',
             format: 'oci',
-            description: 'Image scanning database',
+            description: 'Image scanning database (Trivy)',
           } as never),
       },
     );

@@ -615,7 +615,7 @@ describe('Repository content page', () => {
 
   it('R-UI-192 the page of a system repository offers no client action: no Set up client, no upload, no sentence about clients', async () => {
     const trivy = await open(
-      { key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'oci', description: 'Image scanning database' },
+      { key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'oci', description: 'Image scanning database (Trivy)' },
       ({ packages }) => {
         packages.packages = [];
       },
@@ -659,12 +659,12 @@ describe('Repository content page', () => {
   it('R-UI-193 the images of a system repository have no pull command and no button Pull, and no address for downloads by path', async () => {
     const trivy = 'https://quader.example.net/v2/upstream/scanner-trivy/';
     const files = 'https://quader.example.net/files/upstream/scanner-trivy/';
-    const r = await open({ key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'oci', description: 'Image scanning database' }, ({ catalog, packages }) => {
+    const r = await open({ key: 'scanner-trivy', project: 'upstream', class: 'remote', format: 'oci', description: 'Image scanning database (Trivy)' }, ({ catalog, packages }) => {
       ociFixture(packages);
       packages.packages = packages.packages.map((p) => ({ ...p, repositories: ['upstream/scanner-trivy'] }));
       // The consumer view lists the protocol address and the address for downloads by path, as for any OCI repository.
       catalog.get = async () => ({
-        value: { key: 'scanner-trivy', class: 'remote', format: 'oci', description: 'Image scanning database', layout: 'oci', addresses: [trivy, files] },
+        value: { key: 'scanner-trivy', class: 'remote', format: 'oci', description: 'Image scanning database (Trivy)', layout: 'oci', addresses: [trivy, files] },
         etag: '"1"',
       });
     });

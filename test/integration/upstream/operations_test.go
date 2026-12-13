@@ -45,7 +45,8 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 			t.Errorf("scanner-grype %v", grype)
 		}
 		sys := list[presets]
-		if sys["state"] != nil || sys["inUse"] != false || fmt.Sprint(sys["fixed"]) != "[state visibility]" || sys["kind"] != "system" {
+		if sys["state"] != nil || sys["inUse"] != false || fmt.Sprint(sys["fixed"]) != "[state visibility]" || sys["kind"] != "system" ||
+			sys["displayName"] != "Image scanning database (Trivy)" {
 			t.Errorf("scanner-trivy %v", sys)
 		}
 		// R-REPO-075, Q-REPO-412: the local system repository has no address and no account an administrator could set.

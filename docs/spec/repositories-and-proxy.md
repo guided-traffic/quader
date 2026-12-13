@@ -2275,7 +2275,8 @@ off unless an administrator wants it; there is no second way that falls back to 
   on the repository answers 409 `managed_by_product`) (the image name of the database at that
   registry, the address the scanning's task used before [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-044), both levels
   `private`, `vulnerabilities: {"enabled": false}` where the format has the member (the scanning does not scan its own database),
-  `remote.cache.unusedRetentionHours: 48`, `disabled: false`. The delivery mode and rule, the levels, the vulnerabilities member and the cache
+  `remote.cache.unusedRetentionHours: 48`, `disabled: false`, described as "Image scanning database (Trivy)" (the tool's name, as every
+  unit that runs a tool carries it). The delivery mode and rule, the levels, the vulnerabilities member and the cache
   period are the product's: the operations of R-REPO-073 and a merge patch answer 409 or 422 `managed_by_product` for them. The cache
   period was stored before the cleanup of R-REPO-046 that applies it was built
   ([Q-REPO-392](#q-repo-392--scanner-trivy-stores-its-cache-period-before-the-cleanup-that-applies-it-exists)); the task
