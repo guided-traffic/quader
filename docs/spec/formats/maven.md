@@ -2,8 +2,8 @@
 
 Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (MVN-1), the product Java of the end-of-life data
 (MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
-the class remote with its presets and mirror (MVN-4, MVN-5), the view's facts and the adapters of the scanning, the runtime, the
-dependencies and the cleanup (MVN-7); the class virtual is not. Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+the class remote with its presets and mirror (MVN-4, MVN-5), the class virtual (MVN-6), the view's facts and the adapters of the
+scanning, the runtime, the dependencies and the cleanup (MVN-7). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -73,12 +73,14 @@ on 2026-12-13; [I] inferred from the clients' documented behaviour and not run h
 Priority: **P1** · Covers: PKG-MAVEN-001
 
 Status: **Partly built**: the format is registered with the classes local (MVN-2, [format.go](../../../internal/formats/maven/format.go))
-and remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)), the remote's rows of the descriptor (`probePath`, the TTLs,
+remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)) and virtual with `priorityMembers` (MVN-6,
+[virtual.go](../../../internal/formats/maven/virtual.go)), the remote's rows of the descriptor (`probePath`, the TTLs,
 `checksumAlwaysVerified`, `checksumRequireUnsupported`, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`,
 `NotifyAreas`), its data port ([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer`, `ScreenPublisher` and on
 the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_Conformance`. MVN-5 added `upstreamPresets`
-([presets.go](../../../internal/formats/maven/presets.go)) and on the remote adapter `MirrorLister` and `ProbeHinter`. Not built: the
-class virtual and `priorityMembers` (MVN-6), `clients` (MVN-10) and the other interfaces of the list below (MVN-6, MVN-8).
+([presets.go](../../../internal/formats/maven/presets.go)) and on the remote adapter `MirrorLister` and `ProbeHinter`. Not built:
+`clients` (MVN-10) and the other interfaces of the list below (MVN-8).
+MVN-6 added the class virtual with `priorityMembers` and its adapter ([virtual.go](../../../internal/formats/maven/virtual.go), kit check 5).
 MVN-7 built `VulnerabilityAdapter`, `VersionLiner` and `DependencyRanges` (R-MVN-023, R-MVN-025) and the view's facts (R-MVN-021).
 
 The format `maven` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]) after `go` (F6), with this
@@ -127,7 +129,9 @@ Status: **Partly built**: every route of the class local is built: the `PUT` and
 documents and the base-version name on `maven.metadata.get` (MVN-3, [documents.go](../../../internal/formats/maven/documents.go)); kit
 `TestR_MVN_001_Conformance`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal`. The reads of the class
 remote are built (MVN-4, [handlers_remote.go](../../../internal/formats/maven/handlers_remote.go)); integration
-`TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote`. The class virtual is MVN-6's.
+`TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` of `mavenremote`. The reads of the class virtual are built (MVN-6,
+[handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go)), and its `PUT` is the dispatcher's to the deploy target; integration
+`TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget` of `mavenvirtual`.
 
 Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MVN-003):
 
@@ -209,7 +213,10 @@ Status: **Partly built** (MVN-2): one repository takes both kinds, and the setti
 `TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`. The remote's half is built (MVN-4): a file, a checksum file, a snapshot document and a
 base-version name of the other kind answer `404` without asking the upstream, on every road to the file (`BeforeArtifact`), and an
 artifact's document leaves the other kind out; unit `TestR_MVN_014_AFileIsCheckedAgainstItsUpstreamsSHA1`,
-`TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`. The virtual's half is MVN-6's.
+`TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`. The virtual's half is built (MVN-6): a remote member that does
+not take the kind is skipped for a file, a checksum file, a snapshot document and a base-version name, and its versions of the other kind
+are left out of the merge; a local member answers what it holds; unit `TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt`,
+integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`.
 
 - A new repository takes releases and snapshots (Q-MVN-5): the creation flow asks nothing about it, and a `distributionManagement`
   with the same URL for `<repository>` and `<snapshotRepository>` works.
@@ -283,7 +290,9 @@ base-version name ([hooks.go](../../../internal/formats/maven/hooks.go)); the ne
 (`snapshotName` of [documents.go](../../../internal/formats/maven/documents.go)); unit `TestR_MVN_008_ASnapshotIsDeployedUnderItsBuildsStamp`,
 `TestR_MVN_008_ABaseVersionNameIsTheNewestBuildsFileOfItsKind`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. A remote's
 read of a base-version name is built (MVN-4, Q-MVN-31): unit `TestR_MVN_008_ARemotesBaseVersionNameIsTheBuildItsUpstreamNames`,
-integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`. A virtual's read is MVN-6's.
+integration `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`. A virtual's read is built (MVN-6): the build the snapshot
+document of the member R-MVN-016 picks names, read through the tiers (`virtualSnapshotName` of [handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go));
+integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`.
 
 - **A snapshot version** (`4.3-SNAPSHOT`) is one version of its package (R-MVN-004, Q-MVN-14). **A build** is the set of its files that
   share one stamp `<yyyyMMdd.HHmmss>-<n>`; the stamp is the client's, read from the file name. Builds are rows below the version (time,
@@ -328,7 +337,7 @@ read of a plugin's `goalPrefix`; unit `TestR_MVN_010_*` with three golden docume
 [documents.go](../../../internal/formats/maven/documents.go), the prefix taken at the upload by `readPlugin` of
 [facts.go](../../../internal/formats/maven/facts.go); unit `TestR_MVN_010_TheLocalsDocumentsAreTheWritersGoldenBytes` (the three documents
 through the route equal the golden files), `TestR_MVN_010_ASnapshotFolderIsReadAsItsVersionsLevel`, kit check 12, integration
-`TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The virtual's are not (MVN-6).
+`TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The virtual's are built (MVN-6, R-MVN-016).
 
 Quader computes the three documents of a local repository from its rows at each read and stores none of them (Q-MVN-9):
 
@@ -503,7 +512,7 @@ files and the mirror ([mirror.go](../../../internal/formats/maven/mirror.go), un
 `TestR_MVN_015_AMirrorPassReadsTheVersionsTheEngineKeeps`, kit check 28) and the integration cases of
 [catalogue_test.go](../../../test/integration/mavenremote/catalogue_test.go) (MVN-5). The shadowing check needed no code of its own: an
 artifact's `maven-metadata.xml` is the format's package document (R-MVN-001), so the format implements no `NameServer`; its case writes
-the virtual repository as a row until the class virtual joins (MVN-6).
+the virtual repository as rows before the replica starts.
 
 | Preset | Display name | Upstream URL | `extraHosts`, no credential | Probe |
 |---|---|---|---|---|
@@ -545,14 +554,33 @@ the virtual repository as a row until the class virtual joins (MVN-6).
 ### R-MVN-016 · The virtual repository
 Priority: **P1** · Covers: PKG-MAVEN-022
 
-Status: **Not built** (MVN-6).
+Status: **Built** (MVN-6): the adapter ([virtual.go](../../../internal/formats/maven/virtual.go)) and the reads ([handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go));
+unit `TestR_MVN_016_AVersionComesFromTheFirstMemberThatHasIt`, `TestR_MVN_016_ALocalMembersPartIsWhatItHolds`, kit
+`TestR_MVN_001_Conformance` (check 5), integration
+[`TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`](../../../test/integration/mavenvirtual/virtual_test.go).
+
+```mermaid
+flowchart LR
+  C[client] -->|"GET g/a/maven-metadata.xml"| M["core merge<br/>(merged-metadata cache)"]
+  M --> L["local: versions<br/>from its rows"]
+  M --> R["remote: upstream's document<br/>+ held versions"]
+  M -->|"each version from the<br/>first member that has it"| F["handler: versions the caller<br/>may read in that member"]
+  C -->|"GET g/maven-metadata.xml"| G["members in order:<br/>first plugin per prefix (Q-MVN-37)"]
+  C -->|"GET …/v-SNAPSHOT/maven-metadata.xml"| S["first member that<br/>has the version, whole"]
+  C -->|PUT| T[deploy target]
+```
 
 - A file resolves through the members in the tiers of R-REPO-019 (locals, remote caches, upstreams); a claim of a local's group or
   package keeps every remote away from it (R-REPO-023).
 - **The artifact's document** merges its members' versions (R-REPO-020): the union, in Maven's order, `latest` and `release` recomputed
   (Q-MVN-11), `lastUpdated` the newest of the members'. **The group's document** merges the plugins, the first member naming an artifact
-  winning. **The snapshot version's document** is the one member's that resolution picks for that version, whole, so a build's files and
+  winning, assembled from the members at each read ([Q-MVN-37](#q-mvn-37--a-virtuals-group-document-is-assembled-from-its-members-at-each-read)).
+  **The snapshot version's document** is the one member's that resolution picks for that version, whole, so a build's files and
   the document that names them come from one member (Q-MVN-16).
+- **What a caller sees** is what it may read in the member each entry comes from. A remote member the caller may not fill gives only what
+  it stored (R-AUTHZ-008): of an artifact's document the versions whose POM it stored, of a snapshot version's document the builds it
+  stored, of a group's document the plugins whose JAR it stored. A remote member whose upstream fails gives the versions and the builds it
+  holds (Q-REPO-500).
 - A merged document carries the checksums of its own bytes. A `PUT` through the virtual goes to its deploy target (R-REPO-021), else
   `405 no_deploy_target`.
 - A member that does not take the kind of the path is skipped (R-MVN-005).
@@ -562,7 +590,8 @@ Priority: **P1** · Covers: PKG-MAVEN-023, PKG-MAVEN-024
 
 Status: **Built** (MVN-3) for the class local: a POM is read as any file, its stored bytes through `Items().Serve`
 ([handlers_local.go](../../../internal/formats/maven/handlers_local.go)); integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`.
-The virtual's part is MVN-6's.
+**Built** (MVN-6) for the class virtual: a POM is the member's bytes through the engine's walk of the tiers (`handleVirtualFile` of
+[handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go)); integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`.
 
 - No class rewrites a POM: the `<repositories>` and `<pluginRepositories>` a third-party POM names stay, so its bytes keep their checksums
   and their `.asc` signature (Q-MVN-17). The setup's mirror (`<mirrorOf>*</mirrorOf>`, R-MVN-020) routes every repository a POM names
@@ -750,7 +779,7 @@ purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 
 | Kit (`formattest`) | checks 4, 5, 8, 10, 11, 12, 18, 19, 21 to 26 and 28 over a local, a remote and a virtual fixture; the sidecar cases of check 26 | a POM, a JAR and an `.asc` of a few hundred bytes | about 0.5 s |
 | Integration `mavenlocal` | deploy rules, a snapshot's builds and its document, checksum files, the base-version read, removal, `/files/` | about 20 files of bytes | about 3 s |
 | Integration `mavenremote` | the counting stub `test/mavenstub`: a file fetched once, a document revalidated, the negative cache, the `.sha1` check, a snapshot upstream, a restore's purge, a mirror pass, the shadowing check | the stub's 4 artifacts of bytes | about 5 s |
-| Integration `mavenvirtual` | the merge, the snapshot document of one member, the deploy target | a local and the stub | about 2 s |
+| Integration `mavenvirtual` | the merge after a claim, the group's plugins, the snapshot document of one member, a file and its checksum, the version policy, a caller who may not fill, the deploy target | a local, two remotes of the stub, about 50 requests below 1 KiB | about 3 s, 9 s with the installation's start [I] |
 | e2e, set `maven` (`e2e (maven)`) | four cases, one per client difference: Maven's deploy and strict-checksum resolve through a virtual; a snapshot deployed twice and resolved; a release redeployed with other bytes and what Maven prints; Gradle's publish with `.module` and a `1.+` resolve | the stub's artifacts and the test's JARs of about 600 bytes | the step about 2 minutes; the leg about 8 minutes in CI |
 
 The client image `quader-e2e-mavenclients` carries Eclipse Temurin's JDK 21, Maven 3.10.3, Gradle 9.9.4 and the two Maven plugins the cases
@@ -1310,6 +1339,22 @@ version, which only the whole build's graph decides.
 
 **Choice:** (a). **Applied in the spec:** R-MVN-023.
 
+### Q-MVN-37 · A virtual's group document is assembled from its members at each read
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-6 — selected from the options below; it stands until the
+owner objects.
+
+Context: the core's merged-metadata cache (R-REPO-020) keeps a merge until a local member's `rev_seq` of the document's package moves. A
+group's document (`<g>/maven-metadata.xml`) names no package: its plugins come from every artifact of the group, whose deploys move their
+own `rev_seq`, not the group's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The members of the plan in their order, at each read: a local's plugins from its rows, a remote's from its upstream's document as the remote keeps it; per prefix the first member's (chosen) | Never stale: a plugin deployed a second ago is named; a remote's document is its own cache's | Each read asks every member; a member that could not be asked leaves its plugins out without the core's partial mark (H-3464) |
+| (b) Through the merged-metadata cache | One merge per TTL | A plugin deployed to a local is unseen until the TTL ends, since no `rev_seq` of the group moves |
+
+**Choice:** (a). Debian's indexes and Go's lists plan their members the same way. **Applied in the spec:** R-MVN-016.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1452,3 +1497,11 @@ Component: the remote's documents ([Q-MVN-31](#q-mvn-31--a-remote-renders-an-art
 Subject: a grant whose path pattern admits some builds of a snapshot version and not others. Live since MVN-4: a snapshot version's
 document is served as the upstream wrote it, so it names every build; the files themselves are authorized one by one, so a build the caller
 may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes.
+
+### H-3464 · A virtual's group document does not say that a member is missing
+
+Component: the virtual's group document ([Q-MVN-37](#q-mvn-37--a-virtuals-group-document-is-assembled-from-its-members-at-each-read),
+`virtualPlugins` of [handlers_virtual.go](../../../internal/formats/maven/handlers_virtual.go)). Subject: a read of `<g>/maven-metadata.xml` through a virtual repository while
+a remote member's upstream fails and nothing of its document is kept. Live since MVN-6: the plugins of the other members are answered
+`200` without `Cache-Status: quader; detail=partial`, so a client or a cache in front of it takes the list as whole; the next read asks
+again. What makes it real: a plugin prefix only that remote's upstream names, resolved while the upstream is down.

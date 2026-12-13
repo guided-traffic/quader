@@ -9941,6 +9941,7 @@ const (
 	VirtualFormatNameGeneric   VirtualFormatName = "generic"
 	VirtualFormatNameGo        VirtualFormatName = "go"
 	VirtualFormatNameHelm      VirtualFormatName = "helm"
+	VirtualFormatNameMaven     VirtualFormatName = "maven"
 	VirtualFormatNameNpm       VirtualFormatName = "npm"
 	VirtualFormatNameNuget     VirtualFormatName = "nuget"
 	VirtualFormatNameOci       VirtualFormatName = "oci"
@@ -9961,6 +9962,8 @@ func (e VirtualFormatName) Valid() bool {
 	case VirtualFormatNameGo:
 		return true
 	case VirtualFormatNameHelm:
+		return true
+	case VirtualFormatNameMaven:
 		return true
 	case VirtualFormatNameNpm:
 		return true

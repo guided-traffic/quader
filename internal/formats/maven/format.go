@@ -10,8 +10,8 @@
 //
 // The leaves version, layout, pom, metadata and jar read a version, a path, a POM and a JAR, and write the documents, as Maven does.
 // This package holds the routes, the deploy, the documents and the storage hooks over the data port (store.go) that
-// internal/formatdata/maven implements. The classes local and remote (remote.go, R-MVN-014) are built; the virtual class comes with its
-// package.
+// internal/formatdata/maven implements. The classes local, remote (remote.go, R-MVN-014) and virtual (virtual.go, R-MVN-016) are
+// built.
 package maven
 
 import (
@@ -47,8 +47,8 @@ func New() *Format {
 	return f
 }
 
-// Descriptor returns the catalog entry of R-MVN-001: the class local here, the class remote and its rows from remoteFacts (remote.go),
-// the class virtual once the format has its virtual adapter.
+// Descriptor returns the catalog entry of R-MVN-001: the class local, the class remote and its rows from remoteFacts (remote.go), and
+// the class virtual (virtual.go).
 func (f *Format) Descriptor() formats.Descriptor {
 	d := formats.Descriptor{
 		Facts: catalog.Facts{
@@ -76,15 +76,14 @@ func (f *Format) Descriptor() formats.Descriptor {
 		DataPort:     reflect.TypeFor[Store](),
 	}
 	remoteFacts(&d)
-	if f.Virtual() != nil {
-		// A remote may be a priority member, so that a local's group never reaches a later member (R-MVN-016, R-REPO-022).
-		d.Classes = append(d.Classes, formats.Virtual)
-		d.PriorityMembers = true
-	}
+	d.Classes = append(d.Classes, formats.Virtual)
+	// A remote may be a priority member, so that a local's group never reaches a later member (R-MVN-016, R-REPO-022).
+	d.PriorityMembers = true
 	return d
 }
 
-// Routes returns the endpoint map of R-MVN-002 that the classes local and remote serve so far.
+// Routes returns the endpoint map of R-MVN-002, which every class serves; a deploy through a virtual repository goes to its deploy
+// target (R-MVN-016).
 func (f *Format) Routes() []formats.Route { return f.routes }
 
 // Match resolves a method and the escaped repository-relative path to one route. A read of a path the routes do not serve is 404, not

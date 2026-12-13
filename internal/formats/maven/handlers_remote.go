@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -187,29 +188,8 @@ func remoteVersions(ctx context.Context, rq *formats.Request, a layout.Coordinat
 		}
 	}
 	policy := settingsOf(rq.Repo.Config)
-	kept := make([]metadata.Version, 0, len(all))
-	paths := make([]string, 0, len(all))
-	for _, v := range all {
-		if !policy.takes(v.Version) || (view != nil && !view.Version(pkg, v.Version)) {
-			continue
-		}
-		kept = append(kept, v)
-		paths = append(paths, leadPOM(layout.File{Coordinates: layout.Coordinates{GroupID: a.GroupID, ArtifactID: a.ArtifactID, Version: v.Version}}))
-	}
-	if len(kept) == 0 {
-		return nil, nil
-	}
-	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
-	if err != nil {
-		return nil, err
-	}
-	out := kept[:0]
-	for i, v := range kept {
-		if allowed[i] {
-			out = append(out, v)
-		}
-	}
-	return out, nil
+	all = slices.DeleteFunc(all, func(v metadata.Version) bool { return !policy.takes(v.Version) })
+	return readableVersions(ctx, rq, a, all)
 }
 
 // remotePlugins are the upstream's plugin prefixes of a group whose artifact the request's view lets through and whose artifact's

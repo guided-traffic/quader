@@ -46,11 +46,17 @@ func (f *Format) handleDocument(ctx context.Context, rq *formats.Request, w http
 	if err != nil || lp.Kind == layout.KindFile {
 		return notFound(p)
 	}
-	if rq.RepoRef().Class == formats.Remote {
+	switch rq.RepoRef().Class {
+	case formats.Remote:
 		if lp.Kind == layout.KindSnapshotName {
 			return f.remoteSnapshotName(ctx, rq, w, lp)
 		}
 		return f.handleRemoteDocument(ctx, rq, w, lp)
+	case formats.Virtual:
+		if lp.Kind == layout.KindSnapshotName {
+			return f.virtualSnapshotName(ctx, rq, w, lp)
+		}
+		return f.handleVirtualDocument(ctx, rq, w, lp)
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {

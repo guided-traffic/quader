@@ -2,8 +2,8 @@
 
 The format `maven` ([formats/maven.md](../spec/formats/maven.md)) serves Maven repositories in the Maven 2 layout. Built so far are the
 class local, its deploy and file reads (MVN-2) and its documents, removal and signatures (MVN-3, [below](#the-local-class)), the class
-remote with its presets and mirror (MVN-4, MVN-5, [below](#the-remote-class)), the view and the extractors (MVN-7,
-[below](#the-view-and-the-extractors)), and the rule
+remote with its presets and mirror (MVN-4, MVN-5, [below](#the-remote-class)), the class virtual (MVN-6,
+[below](#the-virtual-class)), the view and the extractors (MVN-7, [below](#the-view-and-the-extractors)), and the rule
 libraries (MVN-1): five leaves under `internal/formats/maven/` that read a path, a version, a POM and a JAR, and write the
 `maven-metadata.xml` documents, the way Maven and Maven Resolver do, so that the format, its data port and its adapters read them one way.
 They import `internal/formats/versionkey`, `internal/formats/untrusted`, the standard library and each other, no new module, and declare
@@ -112,6 +112,33 @@ flowchart LR
 | [formatdata/maven/remote_purge.go](../../internal/formatdata/maven/remote_purge.go), [backup/fixup/maven.go](../../internal/backup/fixup/maven.go) | A restore's purge of every remote's cache and its `maven_files` and `maven_builds` rows |
 | [test/mavenstub](../../test/mavenstub/stub.go) | The counting upstream of the tests on `test/stubkit`: files with their `.sha1`, documents with an `ETag` and `304`, a corpus of POMs, JARs and documents |
 
+## The virtual class
+
+A virtual repository merges its members (R-MVN-016). Only an artifact's document goes through the core's merged-metadata cache: its
+validity is the local members' `rev_seq` of the artifact, which a deploy moves. A group's document names no package, so the handler walks
+the plan's members itself at each read (Q-MVN-37), as it does for a snapshot version's document, which comes whole from the first member
+that has the version (Q-MVN-16). A file goes through the engine's walk of the tiers; a `PUT` needs no code of the format, since the
+dispatcher sends a write on a virtual to its deploy target.
+
+```mermaid
+flowchart LR
+  A["GET g/a/maven-metadata.xml"] --> R["Resolver().Metadata:<br/>plan, claims, cache"]
+  R --> LD["virtual.go LocalDocument:<br/>a local's versions from its rows"]
+  R --> MG["virtual.go Merge: first member per version,<br/>versionPolicy, rules, cached only if restricted"]
+  MG --> RV["readableVersions:<br/>what the caller reads in that member"]
+  G["GET g/maven-metadata.xml"] --> VP["virtualPlugins: members in order,<br/>first plugin per artifact and prefix"]
+  S["GET …/v-SNAPSHOT/maven-metadata.xml,<br/>a-v-SNAPSHOT.jar"] --> SS["snapshotSource: first member<br/>that has the version"]
+  F["GET g/a/v/file"] --> T["Resolver().Artifact:<br/>tiers"]
+```
+
+| File | Responsibility |
+|---|---|
+| [virtual.go](../../internal/formats/maven/virtual.go) | The adapter: `Strategy` (an artifact's level merged, the rest the handlers'), `ArtifactPrefix`, `LocalDocument` (a local member's versions, each dated by its newest file), `Merge` (per version the first member in (tier, position); a remote member's part is its upstream's document with the versions it holds, less the kind its `versionPolicy` does not take, what its delivery rules hold back and, for a caller who may not fill it, what it did not cache) |
+| [handlers_virtual.go](../../internal/formats/maven/handlers_virtual.go) | A file and its checksum file (from the member that stores the file, then the remotes the caller may fill); the documents: the merged versions the caller may read, the group's plugins, a snapshot version's document and a base-version name from one member |
+
+A caller who may not fill a remote member sees only what it stored: the core marks the member's part `Restricted` with the versions whose
+POM it holds (`CachedVersion`, the fill that records the version); the snapshot document and the group's plugins read its rows.
+
 ## The view and the extractors
 
 A version's facts are one JSON (`rows.Facts`) in its attributes, written by the deploy's and the fill's commit; the same commit writes
@@ -152,6 +179,8 @@ flowchart LR
 | Unit | `maven`: a file once and its tombstone, a client's document dropped, the refusals, the POM check, a snapshot's builds, the version policy, Gradle's `.module`; the three documents through the route against `metadata/testdata/`, the level of a snapshot's folder, the base-version name, removal and restore, the prefix's merge (`TestR_MVN_005_*` to `TestR_MVN_013_*`, `TestR_MVN_019_*`) | POMs of a few hundred bytes, files of bytes, one document of 4 MiB | 0.26 for the package with the kit (1.7) |
 | Unit | `formathost`: `TestR_STOR_010_AFormatsRouteDeclaresAChecksumFileAsFilesDoes`, the host's `DeclareChecksum` over a fake item store: pending, taken, `409 checksum_mismatch` | three bodies of 40 bytes | under 0.01 |
 | Unit | `maven`: the Java of a main JAR at a deploy, a newer build's, a fill's (`TestR_MVN_023_*`); `Describe` and `Find` over the twin (`TestR_MVN_021_*`); lines, ranges and the advisory's order (`TestR_MVN_004_AVersionLineIsItsLeadingNumbers`, `TestR_MVN_023_*`); kit check 11 over the local fixture; `formatdata/maven`: `TestR_MVN_023_TheExtractorsReadJavaAndTheDependenciesByScope` | JARs under 1 KiB built in the test, a POM of 1.4 KiB | under 0.01 each; the package 0.26 to 0.30 (1.9) |
-| Integration | [mavenlocal](../../test/integration/mavenlocal/): one test, `TestR_MVN_002_ALocalRepositoryOnOneInstallation`, on one installation: the challenge, the deploy as `mvn deploy` sends it, a file once, `400 invalid_path` on both routes, checksum files before and after their file; the documents of a release, two snapshot builds and a plugin with their checksum files and `304`, the base-version name; a removal, its `.asc`, its tombstone and a build's row | about forty requests of files below 1 KiB | 4.8 to 5.1 for the test over two runs, of it 0.5 the deploy, 0.7 to 0.8 the documents, 0.3 the removal, the rest the stack's start; shard d |
-| Integration | [mavenremote](../../test/integration/mavenremote/): one test, `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`, on one installation over the counting stub: a file fetched once, a document revalidated with `304`, the negative cache, a `.sha1` mismatch refused, a snapshot upstream's base-version name, a restore's purge and the fetch after it | 4 artifacts of bytes, about thirty requests | 3.7 for the test, 4.7 for the package, of it one wait of 1.1 for the metadata period; shard c |
-| Integration | [mavenremote](../../test/integration/mavenremote/catalogue_test.go), in the same installation: a mirror pass of one artifact and the shadowing check of a local's first deploy (`R-MVN-015` subtests) | the stub's files, 4 stored, about ten requests | 0.44 to 0.47 the mirror pass, 0.10 to 0.15 the shadowing check; the test 4.5 to 6.0, the package 5.5 to 7.0 over two runs; shard c |
+| Integration | [mavenlocal](../../test/integration/mavenlocal/): one test, `TestR_MVN_002_ALocalRepositoryOnOneInstallation`, on one installation: the challenge, the deploy as `mvn deploy` sends it, a file once, `400 invalid_path` on both routes, checksum files before and after their file; the documents of a release, two snapshot builds and a plugin with their checksum files and `304`, the base-version name; a removal, its `.asc`, its tombstone and a build's row | about forty requests of files below 1 KiB | 4.8 to 5.1 for the test over two runs, of it 0.5 the deploy, 0.7 to 0.8 the documents, 0.3 the removal, the rest the stack's start; shard b |
+| Integration | [mavenremote](../../test/integration/mavenremote/): one test, `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout`, on one installation over the counting stub: a file fetched once, a document revalidated with `304`, the negative cache, a `.sha1` mismatch refused, a snapshot upstream's base-version name, a restore's purge and the fetch after it | 4 artifacts of bytes, about thirty requests | 3.7 for the test, 4.7 for the package, of it one wait of 1.1 for the metadata period; shard a |
+| Integration | [mavenremote](../../test/integration/mavenremote/catalogue_test.go), in the same installation: a mirror pass of one artifact and the shadowing check of a local's first deploy (`R-MVN-015` subtests) | the stub's files, 4 stored, about ten requests | 0.44 to 0.47 the mirror pass, 0.10 to 0.15 the shadowing check; the test 4.5 to 6.0, the package 5.5 to 7.0 over two runs; shard a |
+| Unit | `maven`: the merge of an artifact's document over three members in any order, a remote of releases, a restricted member, a part that is no document; a local's part from its rows (`TestR_MVN_016_*`); a probe through the virtual (`TestR_REPO_065_WhatAProbeOfMavenIsThroughAVirtualRepository`); kit check 5 over a local and a remote and two remotes (`mergeFixture` of [virtual_test.go](../../internal/formats/maven/virtual_test.go)) | documents of a few hundred bytes | under 0.01 each; the kit 0.06 |
+| Integration | [mavenvirtual](../../test/integration/mavenvirtual/): one test, `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTarget`, on one installation over a local, a remote of the stub and a remote of releases: a deploy to the target and `405 no_deploy_target`, the merge after a claim, the group's plugins, a snapshot from one member, a file and its checksum, the version policy, a caller who may not fill | the stub's lib of 6 versions, about fifty requests below 1 KiB | 7.9 for the test, 9.0 for the package, of it 3.0 the subtests (2.3 the deploys), the rest the stack's start; shard b |

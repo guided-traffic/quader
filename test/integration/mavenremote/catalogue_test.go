@@ -22,8 +22,8 @@ import (
 // written before the replica starts (catalogueRepos); the cases run after the remote's own (catalogueCases). Files of a few hundred bytes.
 
 // catalogueRepos writes a mirror of lib alone, whose first pass the test starts, and a local beside a remote of the stub in a virtual
-// repository. The virtual's row is written as data: the class virtual of the format joins with R-MVN-016 (package MVN-6), and the
-// shadowing check reads the stored members alone (R-REPO-048). It returns the token of a user who may deploy to the local.
+// repository. The virtual's rows are written as data, before the replica starts: the shadowing check reads the stored members alone
+// (R-REPO-048). It returns the token of a user who may deploy to the local.
 func catalogueRepos(e *tenv) (deployer string) {
 	e.t.Helper()
 	e.repo("maven-mirror", 600)

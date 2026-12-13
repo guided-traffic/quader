@@ -15,8 +15,8 @@ import (
 // conformance is the fixture of the kit over the local class (R-MVN-001, R-MVN-002): a deploy goes through the PUT route into the
 // in-memory twin of the data port, a file is read back through the GET route with its checksum files (R-MVN-012), the documents and a
 // base-version name are computed from the twin's rows (R-MVN-008, R-MVN-010), a removal and a restore run the storage hooks (R-MVN-013)
-// and an `.asc` is a signature of its file (R-MVN-022); the checks of the remote and the virtual class are skipped until their packages
-// join.
+// and an `.asc` is a signature of its file (R-MVN-022); an artifact's document merges its members' versions (R-MVN-016, mergeFixture of
+// virtual_test.go).
 func conformance(t testing.TB) formattest.Fixture {
 	const lib = "org.acme:lib"
 	do := func(fn func(h *formattest.Host) error) func(context.Context, *formattest.Host) error {
@@ -97,6 +97,7 @@ func conformance(t testing.TB) formattest.Fixture {
 				Do: func(ctx context.Context, h *formattest.Host) error { return h.Restore(ctx, nil, jar) },
 			},
 		},
+		Merge: mergeFixture(),
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,
 			Prereleases: []string{"1.0-beta-2", "1.0-rc1", "4.3-SNAPSHOT"},
@@ -148,7 +149,6 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "a snapshot build's JAR", Seed: deployed(build, jarOf("build 7")), Request: build, File: build},
 		},
 		Skip: map[formattest.Check]string{
-			formattest.CheckMerge: "no virtual class yet: it joins with R-MVN-016 (package MVN-6)",
 			formattest.CheckWiki:  "no wiki content: a POM's description is shown as the version's facts (R-MVN-001)",
 			formattest.CheckSetup: "no clients yet: the setup snippets and the guide of Maven and Gradle are R-MVN-020's (package MVN-10)",
 		},
