@@ -366,7 +366,8 @@ func gguf(name string) []byte {
 func ReadmeTitle(id string) string { return "# " + id }
 
 // readme is a model card as the Hub keeps one (formats/huggingface.md R-HF-018): a YAML front matter of a few hundred bytes with the
-// facts a remote shows (license, base_model, pipeline_tag) and some it does not, then the body.
+// facts a remote shows (license, base_model, pipeline_tag) and some it does not, then the body, with two relative images: the card
+// itself, which a remote stores with the commit, and a plot no listing names.
 func readme(id string, gen int) []byte {
 	return fmt.Appendf(nil, `---
 license: apache-2.0
@@ -386,6 +387,8 @@ model-index:
 %s
 
 A model of the Quader test upstream, generation %d.
+
+![The card](README.md) ![The loss curve](plots/loss.png)
 `, id, ReadmeTitle(id), gen)
 }
 

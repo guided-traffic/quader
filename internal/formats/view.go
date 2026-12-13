@@ -245,6 +245,10 @@ type ViewData struct {
 	// ReadmeText says that Readme is text in a markup Quader does not render (a PyPI description of reStructuredText or plain text,
 	// formats/pypi.md R-PYPI-021): the host shows it as it is, escaped, never as Markdown.
 	ReadmeText bool
+	// ReadmeBase is the canonical path, ending in "/", that the README's relative images resolve against: a Hugging Face card's commit
+	// (formats/huggingface.md R-HF-018). The host shows such an image from the version's stored file below it that the reader may read,
+	// and one it does not find as its alternative text; "" drops every relative image, as for any README.
+	ReadmeBase string
 }
 
 // ViewFind is a search the adapter answers (ViewAdapter.Find): one of Text and

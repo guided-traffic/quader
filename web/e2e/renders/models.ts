@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { crc32, deflateSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { APIRequestContext } from '@playwright/test';
@@ -10,7 +11,8 @@ import { edge } from './paths';
  * that store three commits of one model. The seed reaches no public upstream: the stub answers only while the seed fills the remote,
  * and the remote fetches nothing in the background (its downloadOnProbe is off).
  *
- *   main       the newest commit: twenty files, of which the remote holds the small ones, so its size is held of its declared size
+ *   main       the newest commit: twenty-two files, of which the remote holds the small ones, so its size is held of its declared size;
+ *              its card shows the one of its two images the remote holds, and the other's alternative text (R-HF-018)
  *   quantized  a branch of four files, every one held, one of them a GGUF file in LFS
  *   v1.0       a tag of three files, every one held
  */
@@ -49,11 +51,45 @@ const small = (path: string, size: number): StubFile => {
   return { path, content, size, lfs: true };
 };
 const large = (path: string, size: number): StubFile => ({ path, content: null, size, lfs: true });
+/** A file in LFS whose bytes are given. */
+const stored = (path: string, content: Buffer): StubFile => ({ path, content, size: content.length, lfs: true });
+
+/** A PNG of a bar chart, one bar per value from 0 to 1, in blue on white: an image of the card the remote stores (R-HF-018). */
+function barChart(values: readonly number[], width = 360, height = 120): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8); // 8 bits, RGB, no interlace
+  const step = Math.floor(width / values.length);
+  const rows = Buffer.alloc((width * 3 + 1) * height, 0xff);
+  for (let y = 0; y < height; y++) {
+    rows[y * (width * 3 + 1)] = 0; // the row's filter: none
+    for (let x = 0; x < width; x++) {
+      const v = values[Math.floor(x / step)] ?? 0;
+      if (x % step < step - 8 && height - y <= v * (height - 8)) rows.set([0x25, 0x63, 0xeb], y * (width * 3 + 1) + 1 + x * 3);
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 const config = JSON.stringify({ architectures: ['LlamaForCausalLM'], hidden_size: 2048, num_hidden_layers: 22, vocab_size: 32000 }, null, 2);
 /**
  * The model card (formats/huggingface.md R-HF-018, R-HF-019): a front matter the pages show three facts of, and a body as the Hub's
- * cards are written: a heading, prose, a list, a table, a code block, and an image on the Hub, which the README shows as a link.
+ * cards are written: a heading, prose, a list, a table, a code block, an image on the Hub, which the README shows as a link, and two
+ * images of the commit: the one the remote holds shows from its stored file, the other as its alternative text.
  */
 const readme = [
   '---',
@@ -85,6 +121,10 @@ const readme = [
   '```',
   '',
   '## Evaluation',
+  '',
+  '![First-answer accuracy by week](images/accuracy.png)',
+  '',
+  '![Hand-over rate by week](images/handover.png)',
   '',
   '| Benchmark | Score |',
   '|---|---|',
@@ -125,6 +165,8 @@ const commits: readonly {
       text('special_tokens_map.json', '{\n  "bos_token": "<s>",\n  "eos_token": "</s>"\n}\n'),
       text('chat_template.jinja', '{% for message in messages %}{{ message.role }}: {{ message.content }}\n{% endfor %}'),
       text('LICENSE', 'Apache License, Version 2.0\n'),
+      stored('images/accuracy.png', barChart([0.62, 0.7, 0.74, 0.79, 0.81, 0.81])),
+      stored('images/handover.png', barChart([0.88, 0.9, 0.93])),
       text('adapter/adapter_config.json', '{\n  "r": 16,\n  "lora_alpha": 32\n}\n'),
       small('tokenizer.json', 18_432),
       large('model.safetensors', 2_200_119_864),
@@ -149,6 +191,7 @@ const commits: readonly {
       'chat_template.jinja',
       'LICENSE',
       'tokenizer.json',
+      'images/accuracy.png',
     ],
     modified: '2026-12-01T09:30:00.000Z',
   },

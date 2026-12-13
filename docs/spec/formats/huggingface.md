@@ -639,7 +639,10 @@ Status: **Built** (HF-7): [card.go](../../../internal/formats/huggingface/card.g
 read through the data port's `File`, the upstream's card in [catalogue_card.go](../../../internal/formats/huggingface/catalogue_card.go);
 unit `TestR_HF_018_*`, `TestR_CUR_028_TheCardOfAModelTheRemoteDoesNotHoldIsReadAtItsCommit`; integration
 `TestR_HF_018_AModelCardIsHeldWithItsCommit`; the web unit tests of `package-detail.spec.ts` and `package-version.spec.ts`; the render
-`package-version-huggingface-card`.
+`package-version-huggingface-card`. The card's relative images: `ReadmeBase` of screens.go, `ReadmeOf` of
+[service.go](../../../internal/packages/view/service.go), the images resolver of [render.go](../../../internal/packages/readme/render.go);
+unit `TestR_HF_018_ALinkedImageIsTheResolversOrItsAlternativeText` (renderer), `TestR_HF_018_ACardsRelativeImageIsItsStoredFileOrItsAlternativeText`
+(the README answer), integration `TestR_HF_018_AModelCardIsHeldWithItsCommit`.
 
 A model's card is the file `README.md` of a commit: a YAML front matter of facts, then Markdown. By the owner's rule of 2026-11-25
 (R-CUR-028: "Doku die mit zum Format gehört und regelmäßig vorhanden ist, soll auch bei uns umgesetzt werden") it is the model's README.
@@ -663,8 +666,19 @@ flowchart LR
   never closed is no front matter: the whole text is the body. The renderer and its sanitizer are R-UI-008's; the README is wiki content
   (R-AUTHZ-034), the file `README.md` through `resolve` an artifact.
 - **Images.** An external image is a link ("N external images are shown as links", `ExternalImagesBlocked`) unless its origin is one of
-  `ui.readme.external_image_origins`. A relative image (`![](assets/chart.png)`, a file of the same commit) is dropped by the renderer, as
-  for every format's README: no request for it leaves the page, and the commit's file is not served inline.
+  `ui.readme.external_image_origins`. A relative image (`![Accuracy](assets/chart.png)`, a file of the same commit) shows the commit's
+  stored file through its content route (`/api/v1/projects/{p}/repositories/{r}/content/models/{id}/{commit}/assets/chart.png`, which the
+  session authenticates) where the remote holds it and the reader may read it; otherwise its alternative text stands in its place and the
+  page asks nobody for it, the Hub least of all. A path that leaves the commit (`../`) or starts at the root is never resolved. The format
+  names the commit as the card's base (`ViewData.ReadmeBase`, [Q-ARCH-1261](../architecture.md#q-arch-1261--a-readme-names-the-base-its-relative-images-resolve-against));
+  the README's tag changes with the stored files its images name.
+
+```mermaid
+flowchart LR
+  I["![alt](assets/chart.png)"] --> Q{stored in the commit and readable?}
+  Q -->|yes| S["img: the content route of the stored file"]
+  Q -->|no| A["the alt text, no request"]
+```
 - **Model page.** It shows the card of the package's latest commit (`latestVersion`, the one `main` names, Q-HF-53), headed by its name
   as **Latest** names it ("Model card of main, v1.0", [Q-HF-56](#q-hf-56--a-models-page-reads-its-card-from-the-packages-latest-commit)):
   no hash names it.

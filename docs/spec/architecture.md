@@ -2674,6 +2674,7 @@ type (
 		ReadmeFile  string
 		ReadmeHTML  bool // Readme is an upstream's HTML, which the host sanitizes and does not render (an Ansible role's README, R-ANS-039, ADR-285)
 		ReadmeText  bool // Readme is text in a markup Quader does not render, shown escaped as written (a PyPI description of reStructuredText, formats/pypi.md R-PYPI-021)
+		ReadmeBase  string // the canonical path the README's relative images resolve against, among the version's stored files the reader may read (a model card's commit, formats/huggingface.md R-HF-018, Q-ARCH-1261)
 	}
 	ViewFields uint8
 )
@@ -15591,6 +15592,29 @@ missing repository) has no route and keeps the format's plain not-found answer o
 `renderError` of [serve.go](../../internal/formats/serve.go), [checks_hidden.go](../../internal/formats/formattest/checks_hidden.go),
 `unknownOn` of OCI's and Ollama's `errors.go`. Tests: `TestR_AUTHZ_016_KitCheck30`; the kit's check 30 in every format's
 `conformance_test.go`.
+
+### Q-ARCH-1261 · A README names the base its relative images resolve against
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+
+Context: a Hugging Face model card shows its charts as relative images (`![Accuracy](assets/chart.png)`), files of the same commit. The
+renderer dropped every relative image (R-UI-008), so the card lost its figures and their text. The format knows where the card stands;
+the core knows the version's stored files, what the reader may read and the content route; a format may import neither the renderer nor
+the route builder (R-ARCH-002).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `ViewData.ReadmeBase` names the canonical path the card's relative images resolve against; the core resolves each among the version's stored files the reader may read, links it to the content route through the renderer's images resolver, and puts the `alt` text in the place of one it does not find (chosen) | One string in the contract, an addition (`ContractVersion` stays, R-ARCH-025); the policy stays the renderer's | Any format with a README beside its files can name its base; no browser request leaves for the Hub; the tag covers the stored files | A README answer with a base reads the version's file list |
+| (b) The format rewrites the Markdown with absolute URLs | No contract change | The format would build Quader's own URLs, which R-UI-008 drops as same-origin images, and would not know the reader's permissions | — |
+| (c) Link the image to the Hub | The image shows also where the remote holds none | No store lookup | The reader's browser asks the Hub, with the reader's address, for every card it opens |
+
+**Choice:** (a). Relative links keep the README's policy (reduced to their text): the UI keeps only absolute link targets, and a link to
+a stored file would be a download, not a page.
+
+**Applied in the spec:** R-ARCH-008 (`ReadmeBase`); [api-and-ui.md](api-and-ui.md) R-UI-008 (the `img` row);
+[formats/huggingface.md](formats/huggingface.md) R-HF-018. Code: `ReadmeBase` of [view.go](../../internal/formats/view.go),
+`Readme.Link` and `ReadmeOf` of `internal/packages/view`, `RenderLinked`'s images resolver of
+[render.go](../../internal/packages/readme/render.go), `storedImages` of [packages_api.go](../../internal/api/v1/packages_api.go).
 
 ## What this does not cover
 

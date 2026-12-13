@@ -116,7 +116,7 @@ func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewV
 	if body := cardText(text); strings.TrimSpace(body) != "" {
 		d.HasReadme = true
 		if want.Has(formats.ViewReadme) {
-			d.Readme, d.ReadmeFile = body, CardFile
+			d.Readme, d.ReadmeFile, d.ReadmeBase = body, CardFile, FilePath(v.Package, v.Version, "")
 		}
 	}
 	if !want.Has(formats.ViewFacts) {

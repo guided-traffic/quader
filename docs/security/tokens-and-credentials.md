@@ -294,8 +294,9 @@ token value it did not just receive from the creating call.
   checkboxes and heading anchors; `TestR_UI_008_XSSCorpusRendersNothingExecutable`); this page describes the browser's part.
   One exception, for the binary's own text only: the manual (R-API-054) is rendered with `RenderLinked`, which turns its relative `.md`
   links into `help/<section>/<page>`, and the help page binds it with `pageLinks="help/"`, under which the component keeps a link that is a
-  plain relative path of letters, digits, `/`, `_` and `-` with an optional fragment, and opens it with the router. READMEs and guides go
-  through `Render` and are bound without `pageLinks`, so their relative links are still removed (`TestR_API_054_LinkedRenderingResolvesRelativeLinks`).
+  plain relative path of letters, digits, `/`, `_` and `-` with an optional fragment, and opens it with the router. READMEs and guides are
+  bound without `pageLinks`, so their relative links are still removed (`TestR_API_054_LinkedRenderingResolvesRelativeLinks`); a model card
+  resolves only its relative images, to stored files ([untrusted-markup.md](untrusted-markup.md)).
 
 ## Tokens of project and repository service accounts
 

@@ -161,7 +161,8 @@ func TestR_HF_018_AStoredCommitsReadmeIsItsCard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := got[1]; !d.HasReadme || d.ReadmeFile != CardFile || d.Readme != cardText(card) || strings.Contains(d.Readme, "license:") {
+	if d := got[1]; !d.HasReadme || d.ReadmeFile != CardFile || d.Readme != cardText(card) || strings.Contains(d.Readme, "license:") ||
+		d.ReadmeBase != FilePath(testModel, screenMain, "") {
 		t.Errorf("the card of main: %v %q %q", d.HasReadme, d.ReadmeFile, d.Readme[:min(len(d.Readme), 60)])
 	}
 	if d := got[2]; d.HasReadme || d.Readme != "" {

@@ -211,7 +211,7 @@ type Result struct {
 // (shapeCost) or not done within RenderTimeout falls back to the escaped text, with
 // Truncated set. A finished rendering is kept in the Work's Store.
 func (r *Renderer) Render(source string) Result {
-	return r.render(source, nil)
+	return r.render(source, resolve{})
 }
 
 // SanitizeHTML applies the allowlist and the link and image rules of the policy to HTML that somebody else wrote, such as the
@@ -222,7 +222,7 @@ func (r *Renderer) SanitizeHTML(src string) string {
 		return plain(src)
 	}
 	return r.work.cached(key(kindSanitize, r.hash, src), func() Result {
-		out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), nil)
+		out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), resolve{})
 		return Result{HTML: out}
 	}).HTML
 }
@@ -236,7 +236,7 @@ func (r *Renderer) SanitizeHTMLLinked(src string, links Links, rule string) stri
 		return plain(src)
 	}
 	job := func() Result {
-		out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), links)
+		out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), resolve{links: links})
 		return Result{HTML: out}
 	}
 	if rule == "" {
@@ -253,7 +253,7 @@ func (r *Renderer) RenderHTML(src string) Result {
 		return Result{HTML: plain(cutRunes(src, MaxHTMLBytes)), Truncated: true}
 	}
 	return r.work.cached(key(kindHTML, r.hash, src), func() Result {
-		out, blocked := r.finish(r.policy.SanitizeBytes([]byte(src)), nil)
+		out, blocked := r.finish(r.policy.SanitizeBytes([]byte(src)), resolve{})
 		return Result{HTML: out, ExternalImagesBlocked: blocked}
 	})
 }
@@ -270,39 +270,47 @@ func (r *Renderer) RenderText(src string) Result {
 // link keeps, or false to remove it like any other relative link.
 type Links func(href string) (string, bool)
 
-// RenderLinked renders a source whose relative links point at documents the caller
-// knows, such as the pages of the manual: every link target that is not an absolute
-// address goes through links, which decides what it becomes. Everything else is
-// [Renderer.Render].
-func (r *Renderer) RenderLinked(source string, links Links) Result {
-	return r.render(source, links)
+// resolve are the caller's resolvers of a rendering: links for the targets of links, images for the relative sources of images; nil
+// applies the policy of a README.
+type resolve struct {
+	links, images Links
 }
 
-func (r *Renderer) render(source string, links Links) Result {
+// RenderLinked renders a source whose relative links point at documents the caller
+// knows, such as the pages of the manual: every link target that is not an absolute
+// address goes through links, which decides what it becomes. With images, every
+// relative image source goes through images, and one it refuses is the image's
+// alternative text (a model card's image the remote has not stored, formats/huggingface.md
+// R-HF-018). Everything else is [Renderer.Render].
+func (r *Renderer) RenderLinked(source string, links, images Links) Result {
+	return r.render(source, resolve{links: links, images: images})
+}
+
+func (r *Renderer) render(source string, rs resolve) Result {
 	cut := false
 	if len(source) > r.maxSource {
 		source, cut = cutRunes(source, r.maxSource), true
 	}
 	// A source with links of the caller's is rendered for that call alone: what the links make of it is not part of the key.
 	k := ""
-	if links == nil {
+	if rs.links == nil && rs.images == nil {
 		k = key(kindMarkdown, r.hash, source)
 	}
 	fallback := func() Result { return Result{HTML: plain(source), Truncated: true} }
-	res := r.work.bounded(k, r.timeout, fallback, func() Result { return r.passes(source, links) })
+	res := r.work.bounded(k, r.timeout, fallback, func() Result { return r.passes(source, rs) })
 	res.Truncated = res.Truncated || cut
 	return res
 }
 
 // passes renders source, and again from a proportionally shorter source while the HTML is over its limit. A source whose shape would
 // cost goldmark more than the time limit allows is not rendered (shapeCost).
-func (r *Renderer) passes(source string, links Links) Result {
+func (r *Renderer) passes(source string, rs resolve) Result {
 	if shapeCost(source) > maxShapeCost {
 		return Result{HTML: plain(source), Truncated: true}
 	}
 	truncated := false
 	for range 8 {
-		res := r.pipeline(source, links)
+		res := r.pipeline(source, rs)
 		if len(res.HTML) <= MaxHTMLBytes {
 			res.Truncated = res.Truncated || truncated
 			return res
@@ -314,13 +322,13 @@ func (r *Renderer) passes(source string, links Links) Result {
 	return Result{HTML: plain(source), Truncated: true}
 }
 
-func (r *Renderer) pipeline(source string, links Links) Result {
+func (r *Renderer) pipeline(source string, rs resolve) Result {
 	var buf bytes.Buffer
 	if err := r.md.Convert([]byte(source), &buf); err != nil {
 		return Result{HTML: plain(source), Truncated: true}
 	}
 	clean := r.policy.SanitizeBytes(buf.Bytes())
-	out, blocked := r.finish(clean, links)
+	out, blocked := r.finish(clean, rs)
 	return Result{HTML: out, ExternalImagesBlocked: blocked}
 }
 
@@ -374,7 +382,7 @@ func newPolicy() *bluemonday.Policy {
 }
 
 // finish applies what the allowlist cannot say to the sanitized fragment.
-func (r *Renderer) finish(clean []byte, links Links) (string, int32) {
+func (r *Renderer) finish(clean []byte, rs resolve) (string, int32) {
 	root := &xhtml.Node{Type: xhtml.ElementNode, DataAtom: atom.Div, Data: "div"}
 	nodes, err := xhtml.ParseFragment(bytes.NewReader(clean), root)
 	if err != nil {
@@ -383,7 +391,7 @@ func (r *Renderer) finish(clean []byte, links Links) (string, int32) {
 	for _, n := range nodes {
 		root.AppendChild(n)
 	}
-	f := &finisher{r: r, links: links, seen: map[string]int{}}
+	f := &finisher{r: r, links: rs.links, images: rs.images, seen: map[string]int{}}
 	f.walk(root)
 	var out bytes.Buffer
 	for c := root.FirstChild; c != nil; c = c.NextSibling {
@@ -397,6 +405,7 @@ func (r *Renderer) finish(clean []byte, links Links) (string, int32) {
 type finisher struct {
 	r       *Renderer
 	links   Links
+	images  Links
 	seen    map[string]int
 	blocked int32
 }
@@ -474,10 +483,17 @@ func absolute(s string) bool {
 
 // image applies the image policy of Q-UI-6: an https image of a listed origin
 // stays, an image of quader's own origin and a relative or other source is dropped,
-// and every other image becomes a link, or only its text inside a link.
+// and every other image becomes a link, or only its text inside a link. With an images
+// resolver (RenderLinked), a relative source is what it makes of it, and one it refuses is the image's
+// alternative text: the image of a model card the remote holds is its stored file, one
+// it does not hold is asked of nobody (formats/huggingface.md R-HF-018).
 func (f *finisher) image(n *xhtml.Node) {
 	src := strings.TrimSpace(attr(n, "src"))
 	u, err := url.Parse(src)
+	if err == nil && f.images != nil && src != "" && u.Scheme == "" && u.Host == "" {
+		f.linkedImage(n, src)
+		return
+	}
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 		remove(n)
 		return
@@ -501,6 +517,20 @@ func (f *finisher) image(n *xhtml.Node) {
 		a.AppendChild(text)
 		replace(n, a)
 	}
+}
+
+// linkedImage gives a relative image the source links makes of it, or puts its alternative text in its place.
+func (f *finisher) linkedImage(n *xhtml.Node, src string) {
+	if to, ok := f.images(src); ok {
+		setAttr(n, "src", to)
+		delAttr(n, "srcset")
+		return
+	}
+	if alt := strings.TrimSpace(attr(n, "alt")); alt != "" {
+		replace(n, &xhtml.Node{Type: xhtml.TextNode, Data: alt})
+		return
+	}
+	remove(n)
 }
 
 // The classes of the label of a dropped image. The policy allows a class on code

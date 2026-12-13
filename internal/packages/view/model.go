@@ -2,6 +2,9 @@ package view
 
 import (
 	"context"
+	"net/url"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -142,6 +145,8 @@ type Data struct {
 	ReadmeHTML bool
 	// ReadmeText: Readme is text shown as it is, never rendered as Markdown (formats.ViewData.ReadmeText).
 	ReadmeText bool
+	// ReadmeBase: the canonical path the README's relative images resolve against (formats.ViewData.ReadmeBase).
+	ReadmeBase string
 }
 
 // Deprecation is a version's or a package's deprecation (R-API-085, formats.Deprecation): Package says that the whole package is
@@ -351,4 +356,23 @@ type Readme struct {
 	HTML bool
 	// Text says that Source is shown as it is, escaped: a PyPI description of reStructuredText or plain text (formats/pypi.md R-PYPI-021).
 	Text bool
+	// Linked are the version's stored files below the README's base (formats.ViewData.ReadmeBase) that the reader may read, by their
+	// path relative to it: what the README's relative images name (a model card's, formats/huggingface.md R-HF-018).
+	// nil for a README without a base.
+	Linked map[string]File
+}
+
+// Link is the stored file a relative reference of the README names, ok false for one that names none of Linked: an absolute address,
+// a path from the root, a path out of the base with "..", a file not stored. A query and a fragment are no part of the file's name.
+func (r Readme) Link(ref string) (File, bool) {
+	u, err := url.Parse(ref)
+	if err != nil || r.Linked == nil || u.Scheme != "" || u.Host != "" || u.Path == "" || strings.HasPrefix(u.Path, "/") {
+		return File{}, false
+	}
+	p := path.Clean(u.Path)
+	if p == ".." || strings.HasPrefix(p, "../") {
+		return File{}, false
+	}
+	f, ok := r.Linked[p]
+	return f, ok
 }

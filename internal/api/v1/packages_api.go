@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -872,15 +873,20 @@ func downloadURL(base, format string, repo qname.Repo, path string) string {
 	return base + qname.FilesBase(repo) + escaped
 }
 
-// readmeTag is the strong tag of a README answer: the source, the renderer version
-// and the hash of the image origin list (R-API-029). It is computed before the
-// rendering, so a request that holds it costs no rendering.
-func readmeTag(rd *readme.Renderer, source string, html bool) string {
+// readmeTag is the strong tag of a README answer: the source, the stored files its
+// relative references name, the renderer version and the hash of the image origin
+// list (R-API-029). It is computed before the rendering, so a request that holds it
+// costs no rendering.
+func readmeTag(rd *readme.Renderer, r view.Readme) string {
 	h := sha256.New()
-	h.Write([]byte(source))
+	h.Write([]byte(r.Source))
 	h.Write([]byte{0})
-	if html {
+	if r.HTML {
 		h.Write([]byte("html\x00"))
+	}
+	for _, rel := range slices.Sorted(maps.Keys(r.Linked)) {
+		f := r.Linked[rel]
+		h.Write([]byte(rel + "\x00" + f.Repo.String() + "\x00" + f.Path + "\x00"))
 	}
 	h.Write([]byte(strconv.Itoa(readme.Version)))
 	h.Write([]byte{0})
@@ -920,7 +926,7 @@ func (s *Server) GetPackageVersionReadme(w http.ResponseWriter, r *http.Request,
 		httpserver.Problem(w, r, err)
 		return
 	}
-	tag := readmeTag(ps.Readme, rd.Source, rd.HTML)
+	tag := readmeTag(ps.Readme, rd)
 	if NotModified(w, r, tag) {
 		return
 	}
@@ -938,7 +944,9 @@ func (s *Server) GetPackageVersionReadme(w http.ResponseWriter, r *http.Request,
 
 // renderReadme renders a README answer, its JSON with the closing newline; nil if it cannot be marshalled. An upstream's HTML (an
 // Ansible role's README, R-ANS-039) is sanitized as it is; a text in a markup Quader does not render (a PyPI description of
-// reStructuredText or plain text, formats/pypi.md R-PYPI-021) is shown as it is; every other source is Markdown.
+// reStructuredText or plain text, formats/pypi.md R-PYPI-021) is shown as it is; every other source is Markdown. A README with a base
+// (a model card, formats/huggingface.md R-HF-018) shows a relative image as the stored file it names, through the content route the
+// session authenticates, and one it does not find as its alternative text.
 func renderReadme(rdr *readme.Renderer, rd view.Readme) []byte {
 	var res readme.Result
 	var contentType gen.PackageReadmeContentType
@@ -947,6 +955,8 @@ func renderReadme(rdr *readme.Renderer, rd view.Readme) []byte {
 		res, contentType = rdr.RenderHTML(rd.Source), gen.PackageReadmeContentTypeTexthtml
 	case rd.Text:
 		res, contentType = rdr.RenderText(rd.Source), gen.PackageReadmeContentTypeTextplain
+	case rd.Linked != nil:
+		res, contentType = rdr.RenderLinked(rd.Source, nil, storedImages(rd)), gen.PackageReadmeContentTypeTextmarkdown
 	default:
 		res, contentType = rdr.Render(rd.Source), gen.PackageReadmeContentTypeTextmarkdown
 	}
@@ -958,6 +968,17 @@ func renderReadme(rdr *readme.Renderer, rd view.Readme) []byte {
 		return nil
 	}
 	return append(b, '\n')
+}
+
+// storedImages resolves a README's relative image to the content route of the stored file it names.
+func storedImages(rd view.Readme) readme.Links {
+	return func(href string) (string, bool) {
+		f, ok := rd.Link(href)
+		if !ok {
+			return "", false
+		}
+		return edge.ContentPath(f.Repo, f.Path), true
+	}
 }
 
 // GetClientSetup implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup

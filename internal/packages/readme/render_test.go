@@ -371,7 +371,7 @@ func TestR_API_054_LinkedRenderingResolvesRelativeLinks(t *testing.T) {
 		}
 		return "", false
 	}
-	res := r.RenderLinked("[a](tokens.md#create) [b](#usage) [c](../spec/x.md) [d](https://example.com/) [e](javascript:alert(1))", links)
+	res := r.RenderLinked("[a](tokens.md#create) [b](#usage) [c](../spec/x.md) [d](https://example.com/) [e](javascript:alert(1))", links, nil)
 	for _, want := range []string{
 		`<a href="help/user/tokens#user-content-create">a</a>`,
 		`<a href="#user-content-usage">b</a>`,
@@ -388,6 +388,37 @@ func TestR_API_054_LinkedRenderingResolvesRelativeLinks(t *testing.T) {
 	// Without a resolver, a relative link is removed as before.
 	if plain := r.Render("[a](tokens.md)").HTML; strings.Contains(plain, "href") {
 		t.Errorf("Render kept a relative link: %q", plain)
+	}
+}
+
+// TestR_HF_018_ALinkedImageIsTheResolversOrItsAlternativeText: with an images resolver, a relative image is the source the resolver gives
+// it; one the resolver refuses is its alternative text and leaves no image behind, so the browser asks nobody for it; an absolute
+// image and a relative link keep the policy of a README. Microseconds, a source of a few hundred bytes.
+func TestR_HF_018_ALinkedImageIsTheResolversOrItsAlternativeText(t *testing.T) {
+	r := renderer(t)
+	images := func(href string) (string, bool) {
+		if href == "images/arch.png" {
+			return "/api/v1/projects/ml/repositories/hub/content/models/t/m/abc/images/arch.png", true
+		}
+		return "", false
+	}
+	res := r.RenderLinked(`![The architecture](images/arch.png) ![The loss curve](plots/loss.png) ![](plots/none.png) `+
+		`<img src="data:image/png;base64,AA" alt="inline"> ![remote](https://cdn.example/x.png) [the file](images/arch.png)`, nil, images)
+	for _, want := range []string{
+		`<img src="/api/v1/projects/ml/repositories/hub/content/models/t/m/abc/images/arch.png" alt="The architecture"`,
+		`The loss curve`,
+		`External image: <span class="external-image-alt">remote</span>`,
+	} {
+		if !strings.Contains(res.HTML, want) {
+			t.Errorf("missing %q in %q", want, res.HTML)
+		}
+	}
+	if strings.Count(res.HTML, "<img") != 1 || strings.Contains(res.HTML, "plots/") || strings.Contains(res.HTML, "data:") || strings.Contains(res.HTML, "<a href=\"/api") {
+		t.Errorf("an image the resolver refused, or another source, survived: %q", res.HTML)
+	}
+	// Without a resolver a relative image is dropped as before.
+	if plain := r.Render("![The architecture](images/arch.png)").HTML; strings.Contains(plain, "<img") || strings.Contains(plain, "architecture") {
+		t.Errorf("Render kept a relative image: %q", plain)
 	}
 }
 

@@ -463,6 +463,43 @@ func mustRepo(t *testing.T, text string) qname.Repo {
 	return n
 }
 
+// TestR_HF_018_ACardsRelativeImageIsItsStoredFileOrItsAlternativeText: a README with a base (a model card) links a relative image to the
+// content route of the stored file of the same commit, puts the alternative text in the place of one the commit has not stored, and of a
+// path that leaves the commit or starts at the root, and its tag changes with the stored files it names. Unit tier, microseconds, a card
+// of a few hundred bytes.
+func TestR_HF_018_ACardsRelativeImageIsItsStoredFileOrItsAlternativeText(t *testing.T) {
+	rd, err := readme.New(readme.Options{MaxSourceBytes: 1 << 16})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := view.File{Repo: mustRepo(t, "ml/hub"), Path: "models/t/m/abc/images/arch.png"}
+	card := view.Readme{
+		Source: "![The architecture](./images/arch.png) ![The loss](plots/loss.png) ![Up](../def/images/arch.png) " +
+			"![Root](/images/arch.png) [the section](#usage)",
+		Linked: map[string]view.File{"images/arch.png": stored},
+	}
+	var got gen.PackageReadme
+	if err := json.Unmarshal(renderReadme(rd, card), &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<img src="/api/v1/projects/ml/repositories/hub/content/models/t/m/abc/images/arch.png" alt="The architecture"`,
+		"The loss", "Up", "Root", `<a href="#usage">the section</a>`,
+	} {
+		if !strings.Contains(got.Html, want) {
+			t.Errorf("missing %q in %q", want, got.Html)
+		}
+	}
+	if strings.Count(got.Html, "<img") != 1 || strings.Contains(got.Html, "plots/") || strings.Contains(got.Html, "def/") {
+		t.Errorf("an image the commit has not stored kept a source: %q", got.Html)
+	}
+	none := card
+	none.Linked = map[string]view.File{}
+	if readmeTag(rd, card) == readmeTag(rd, none) {
+		t.Error("the tag does not change with the stored files the card names")
+	}
+}
+
 func TestR_UI_111_AVersionNamesTheRepositoriesThatServeIt(t *testing.T) {
 	// A disabled repository answers every client request 404, and a virtual repository leaves a disabled member out (R-REPO-019),
 	// so the version page offers no command or download through either (Q-UI-965): the answer says which repositories serve the

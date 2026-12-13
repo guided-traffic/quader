@@ -4,6 +4,7 @@ package huggingfaceremote
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -78,6 +79,13 @@ func TestR_HF_018_AModelCardIsHeldWithItsCommit(t *testing.T) {
 			if strings.Contains(html, fm) {
 				t.Errorf("the README holds the front matter's %q: %s", fm, html)
 			}
+		}
+		// A relative image is the stored file of the same commit, through the content route; one the commit has not stored is its
+		// alternative text, with no address the browser would ask.
+		stored := fmt.Sprintf(`<img src="/api/v1/projects/%s/repositories/%s/content/models/%s/%s/README.md" alt="The card"`,
+			project, repo, hfstub.ModelGGUF, c.SHA)
+		if !strings.Contains(html, stored) || !strings.Contains(html, "The loss curve") || strings.Contains(html, "plots/") {
+			t.Errorf("the card's images: %s", html)
 		}
 	})
 

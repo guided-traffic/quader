@@ -176,7 +176,7 @@ func TestR_UI_008_TheKeyNamesWhatDecidesTheOutput(t *testing.T) {
 	if got := images.Render(src); got.ExternalImagesBlocked != 0 || !strings.Contains(got.HTML, "<img") || len(store.m) != 4 {
 		t.Fatalf("the other policy got %+v with %d kept", got, len(store.m))
 	}
-	plainR.RenderLinked("[x](y.md)", func(string) (string, bool) { return "z", true })
+	plainR.RenderLinked("[x](y.md)", func(string) (string, bool) { return "z", true }, nil)
 	if len(store.m) != 4 {
 		t.Fatal("a rendering with the caller's links was kept")
 	}

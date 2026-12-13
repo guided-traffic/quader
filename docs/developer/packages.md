@@ -294,7 +294,11 @@ grant, no scope element, an endpoint in mode `all`), because a repository wrongl
 
 `readme.Renderer.Render` runs goldmark (CommonMark, tables, strikethrough, autolinks, task lists, raw HTML), bluemonday with the allowlist of R-UI-008, and
 `finish`, a pass over the parsed fragment that applies what an allowlist cannot say: link targets and `rel`, the image policy, disabled checkboxes and
-the `user-content-<slug>` heading anchors. Every renderer of a replica shares one `readme.Work` (`App.markupWork`,
+the `user-content-<slug>` heading anchors. A README whose format names a base (`ViewData.ReadmeBase`, a model card's commit) goes through
+`RenderLinked` with an images resolver instead: `ReadmeOf` collects the version's stored files below the base that the reader may read
+(`Readme.Linked`), `storedImages` of [packages_api.go](../../internal/api/v1/packages_api.go) gives a relative image the content route of
+the one it names, and the finisher puts the alt text in the place of one it does not (Q-ARCH-1261). Such a rendering is not cached; the
+README's tag covers the stored files. Every renderer of a replica shares one `readme.Work` (`App.markupWork`,
 [wire_markup.go](../../internal/app/wire_markup.go)):
 
 | Step | Where | What it bounds |

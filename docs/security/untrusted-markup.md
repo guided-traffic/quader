@@ -24,7 +24,10 @@ Every one of them is untrusted, the operator's text included: one renderer and o
 Nothing that runs, styles or loads from a third party. goldmark renders, bluemonday's allowlist keeps the elements and attributes of
 R-UI-008, and the finisher removes link targets other than `http`, `https`, `mailto` and fragments, adds `rel="nofollow noopener noreferrer"`,
 turns every image of an origin the operator did not list into a link and drops one of Quader's own origins, so a text cannot make a
-reader's browser send an authenticated request to Quader. The UI binds the result through Angular's sanitizer and the Trusted Types policy
+reader's browser send an authenticated request to Quader. One exception, decided by the server and not by the text: a model card's
+relative image is the content route of a file of the same commit that the remote holds and the reader may read (R-HF-018, Q-ARCH-1261).
+That route reads stored items only and never asks an upstream, so the request is a read the reader could make anyway; a path out of the
+commit, a file not stored or one the reader may not read is the image's alternative text. The UI binds the result through Angular's sanitizer and the Trusted Types policy
 of R-UI-001.
 
 ## What it can make a replica do

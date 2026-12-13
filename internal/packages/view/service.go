@@ -1829,7 +1829,25 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 	if !ok || data.Readme == "" {
 		return Readme{}, false, nil
 	}
-	return Readme{Source: data.Readme, FileName: data.ReadmeFile, HTML: data.ReadmeHTML, Text: data.ReadmeText}, true, nil
+	rd := Readme{Source: data.Readme, FileName: data.ReadmeFile, HTML: data.ReadmeHTML, Text: data.ReadmeText}
+	if data.ReadmeBase != "" {
+		repo := sc.topo.Name(pri.RepoID)
+		rd.Linked = map[string]File{}
+		err = s.read(ctx, func(qs *q.Queries) error {
+			files, err := qs.PackageViewFiles(ctx, pri.VersionID)
+			for _, f := range files {
+				rel, below := strings.CutPrefix(f.Path, data.ReadmeBase)
+				if below && rel != "" && sc.MayReadPath(repo, pri.Name, version, f.Path) {
+					rd.Linked[rel] = File{Path: f.Path, SizeBytes: f.Size.Int64, SHA256: f.Sha256, Repo: repo}
+				}
+			}
+			return err
+		})
+		if err != nil {
+			return Readme{}, false, err
+		}
+	}
+	return rd, true, nil
 }
 
 // EmbeddedOf reads a file the package of a version embeds (formats/nuget.md R-NUGET-038: "icon", "license") from the version as the
