@@ -143,6 +143,14 @@
 #                       database and the go command of go.mod on the host (no client pod); the default profile; go get through a virtual
 #                       repository over a local and a remote of the stub, verified through the virtual's checksum-database relay, and
 #                       what the go command prints on Quader's 401; CI: job e2e-go
+#   e2e.sh maven        the Maven acceptance tests (every TestR_MVN_026_...): the counting Maven repository test upstream and one client pod
+#                       (Maven and Gradle on a JDK 21 in the namespace quader-e2e-maven); the default profile; a local, a remote of the
+#                       stub and a virtual repository over both; mvn deploy through the virtual repository and a resolve with
+#                       --strict-checksums from both members, a snapshot deployed twice and resolved, a release deployed again with other
+#                       bytes and what Maven prints, gradle publish with its .module and a resolve of `1.+`; CI: job e2e-maven
+#   e2e.sh maven-clients  the smoke test of the Maven client pod (each client is the release its pin names, the dev CA is the one Java
+#                       trusts, the edge answers); builds the image and starts the pod, which stays up
+#   e2e.sh maven-clients-down  removes the Maven client pod and its namespace
 #   e2e.sh backup    the backup and restore suite (R-BAK-029, E5.11, E5.12): a backup during a publishing, deleting and collecting load restored into
 #                       the namespace quader-restore, the drain and kill -9 of a backup and of a restore, the journal across a restore with E5.12's CI
 #                       bullets (the issuer double, QUADER_E2E_OIDCSTUB=1) (nightly, dispatch, locally)
@@ -167,10 +175,10 @@
 # QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
 # without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
 # development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
-# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE and PYPI, and for OLLAMA the CONNECT
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT, ANSIBLE, TERRAFORM, HUGGINGFACE, PYPI and MAVEN, and for OLLAMA the CONNECT
 # proxy its server's HTTPS_PROXY names (default the Ollama test upstream's); QUADER_E2E_<KIND>_CLIENTS_PODS (how many)
 # for NPM, NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI,
-# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM and GO.
+# DEB, ANSIBLE, TERRAFORM, HF, OLLAMA, PYPI, HELM, GO and MAVEN.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -357,6 +365,14 @@ case "$set_name" in
   # upstream, the go command on the host, the default profile. CI runs `go` as the job e2e-go.
   go) run='^TestR_GO_017_'; export QUADER_E2E_GOSTUB=1 ;;
   # <<< GO-10 go
+  # >>> MVN-11 maven
+  # The Maven acceptance tests (formats/maven.md R-MVN-019, R-MVN-026, docs/developer/e2e.md#the-maven-tests): the counting Maven
+  # repository test upstream, one client pod (Maven and Gradle in the namespace quader-e2e-maven), the default profile. CI runs `maven` as
+  # the job e2e-maven.
+  maven-clients) run='^TestR_MVN_026_MavenClients$'; MAVEN_CLIENTS=1 ;;
+  maven-clients-down) MAVEN_CLIENTS=down ;;
+  maven) run='^TestR_MVN_026_'; MAVEN_CLIENTS=1; export QUADER_E2E_MAVENSTUB=1 ;;
+  # <<< MVN-11 maven
   # >>> M6a upgrade
   # The upgrade tests (R-HA-020, docs/developer/e2e.md#the-upgrade-tests): the release is removed, the database, Valkey and the
   # installation's object-store locations are emptied, a release is installed, upgraded to the chart of the working tree and the image under test under npm ci, npm publish
@@ -1145,6 +1161,30 @@ if [ "${QUADER_E2E_GOSTUB:-0}" = "1" ]; then
   export QUADER_E2E_GOSTUB_HOST="gostub.$NS.svc" QUADER_E2E_GOSTUB_SUM_HOST="gostub-sum.$NS.svc"
 fi
 # <<< GO-10 go
+
+# >>> MVN-11 maven
+# ── the counting Maven repository test upstream ─────────────────────────────
+# QUADER_E2E_MAVENSTUB=1 builds the image of test/mavenstub (make maven-stub-image), loads it into kind and (re)starts the stub of
+# deploy/dev/mavenstub.yaml: Service mavenstub.<ns>.svc on 443 in front of one pod, TLS from the dev CA, control token in Secret
+# quader-mavenstub. The tests read QUADER_E2E_MAVENSTUB_HOST (the upstream URL of a remote repository is https://$QUADER_E2E_MAVENSTUB_HOST/).
+# Nothing here runs without the switch.
+if [ "${QUADER_E2E_MAVENSTUB:-0}" = "1" ]; then
+  stub_up mavenstub "Maven repository test upstream"
+  export QUADER_E2E_MAVENSTUB_HOST="mavenstub.$NS.svc"
+fi
+
+# ── the Maven client pod ─────────────────────────────────────────────────────
+# The client pod of the Maven acceptance tests (formats/maven.md R-MVN-019, docs/developer/e2e.md#the-maven-client): Maven and Gradle of
+# their pinned releases on a JDK 21 in the namespace quader-e2e-maven (Pod Security level restricted, deploy/dev/maven-clients.yaml). Its
+# forwarder listens on 127.0.0.1:<edge port> and relays to the in-cluster edge, so `https://localhost:<edge port>/api/maven/...` is the
+# repository URL of the setup snippets and the certificate is verified for `localhost`; the dev CA is mounted from a ConfigMap and written
+# into the pod's truststore, never baked into the image. The tests run the clients through `kubectl -n quader-e2e-maven exec <pod> -- ...`.
+if [ "${MAVEN_CLIENTS:-}" = down ]; then named_clients_down maven; log "Maven client pod removed"; exit 0; fi
+if [ "${MAVEN_CLIENTS:-}" = 1 ]; then
+  named_clients_up maven Maven jdk21
+  export QUADER_E2E_MAVEN_CLIENTS_POD_PREFIX="quader-e2e-maven-" QUADER_E2E_MAVEN_CLIENTS_NAMESPACE="quader-e2e-maven"
+fi
+# <<< MVN-11 maven
 
 REPORT_REL="${QUADER_E2E_REPORT:-.out/test-e2e.json}"
 log "go test -tags e2e -run '$run' (report: $REPORT_REL, artifacts: $OUT)"

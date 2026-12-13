@@ -11,7 +11,10 @@
 # TLS: clients reach the edge on https://localhost:<QUADER_DEV_HTTP_PORT> (NodePort 30443, certificate
 # quader-edge-tls from cert-manager, named by quader's Ingress). The edge talks HTTPS to quader and verifies
 # quader's certificate against the dev CA (ingress.backendTLS in values-dev.yaml). The plain NodePort 30080
-# is not mapped to the host.
+# is not mapped to the host. quader-edge-tls is also the edge's default certificate (up.sh passes
+# --default-ssl-certificate=<namespace>/quader-edge-tls): Java's TLS socket sends no SNI for a host without a dot, such as
+# localhost, so Maven and Gradle (deploy/dev/maven-clients.yaml) would otherwise meet the controller's self-signed
+# fallback certificate. The Secret appears after the controller starts; until then the fallback stands in.
 controller:
   ingressClass: haproxy
   ingressClassResource:

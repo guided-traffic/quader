@@ -210,9 +210,11 @@ task_haproxy() {
   # The chart's image values take a tag; "tag@digest" pins it by digest.
   local ref="${DEV_HAPROXY_INGRESS_IMAGE#quay.io/}"           # jcmoraisjr/haproxy-ingress:v0.16.3@sha256:...
   local repo="${ref%%:*}" tag="${ref#*:}"
+  # The edge's own certificate is the default one: a client that sends no SNI is answered with it (haproxy-values.yaml's header).
   helm --kube-context "$CTX" upgrade --install haproxy-ingress \
     "$(haproxy_chart_tgz)" -n ingress-controller --create-namespace -f "$DEV_DIR/haproxy-values.yaml" \
     --set controller.image.registry=quay.io --set controller.image.repository="$repo" --set controller.image.tag="$tag" \
+    --set-string controller.extraArgs.default-ssl-certificate="$NS/quader-edge-tls" \
     --wait --timeout 5m
 }
 

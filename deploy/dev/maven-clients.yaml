@@ -1,0 +1,76 @@
+# The client pod of the Maven e2e set (formats/maven.md R-MVN-019, R-MVN-026, Q-MVN-23, docs/developer/e2e.md#the-maven-client): one Pod
+# of one image with Maven and Gradle on a JDK 21, and a forwarder that carries 127.0.0.1:<edge port> of the pod to the in-cluster edge, so
+# that `https://localhost:<edge port>/api/maven/...`, the repository URL the setup snippets name, works unchanged and the edge's certificate
+# is verified for `localhost`. Java reads no CA file: the entrypoint writes the dev CA into a PKCS #12 truststore, which JAVA_TOOL_OPTIONS
+# names for every JVM the pod starts (Maven, the Gradle client and its daemon), so they trust the dev CA and nothing else.
+#
+# The image runs as an unprivileged user, so the pod meets the Pod Security level `restricted`; it lives in a namespace of its own, like the
+# other client pods. Nothing else runs there, no ServiceAccount token is mounted, and the pod carries no credential: the tests hand each
+# command the token it needs, in a home of the case's own, where Maven keeps its local repository and Gradle its user home.
+#
+# deploy/dev/e2e.sh (marker MVN-11 maven) applies this file after replacing the variables below with sed; render() does not know them.
+# Nothing applies it but the e2e set that uses the clients.
+#
+#   ${POD}         pod name: quader-e2e-maven-jdk21
+#   ${IMAGE}       the image built by test/e2e/mavenclients/build.sh (quader-e2e-mavenclients-jdk21:<DEV_TAG>)
+#   ${EDGE_PORT}   the port of the edge (QUADER_DEV_HTTP_PORT), the forwarder's listener and the port of the repository URL
+#   ${TARGET}      host:port the forwarder relays to (the in-cluster HAProxy Ingress)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quader-e2e-maven
+  labels:
+    app.kubernetes.io/part-of: quader-dev
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ${POD}
+  namespace: quader-e2e-maven
+  labels:
+    app.kubernetes.io/name: quader-e2e
+    app.kubernetes.io/component: e2e-maven-client
+    app.kubernetes.io/part-of: quader-dev
+spec:
+  terminationGracePeriodSeconds: 5
+  # The clients run on the control-plane node like the other client pods: a drain of a worker node never evicts them, and one copy of
+  # the image is loaded into the cluster.
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: ${IMAGE}
+      imagePullPolicy: IfNotPresent
+      args: ["-listen", "127.0.0.1:${EDGE_PORT}", "-to", "${TARGET}", "-target-file", "/tmp/target"]
+      env:
+        - { name: QUADER_CA_FILE, value: /etc/quader-ca/ca.crt }
+        - { name: QUADER_TRUSTSTORE, value: /tmp/quader-truststore.p12 }
+        - name: JAVA_TOOL_OPTIONS
+          value: >-
+            -Djavax.net.ssl.trustStore=/tmp/quader-truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12
+            -Djavax.net.ssl.trustStorePassword=quader-e2e
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+      # the entrypoint has written the truststore (the last thing it does before it starts the forwarder)
+      readinessProbe:
+        exec: { command: ["test", "-e", "/tmp/ready"] }
+        periodSeconds: 2
+        failureThreshold: 60
+      resources:
+        requests: { cpu: 100m, memory: 512Mi }
+      volumeMounts:
+        - { name: ca, mountPath: /etc/quader-ca, readOnly: true }
+  volumes:
+    - { name: ca, configMap: { name: quader-e2e-maven-ca } }

@@ -574,6 +574,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	node test/e2e/huggingfaceclients/check-pins.mjs || fail=1; \
 	node test/e2e/ollamaclients/check-pins.mjs || fail=1; \
 	node test/e2e/pypiclients/check-pins.mjs || fail=1; \
+	node test/e2e/mavenclients/check-pins.mjs || fail=1; \
 	if [ $$fail -ne 0 ]; then exit 1; fi; \
 	echo "versions ok: go $$(go env GOVERSION), node $(NODE_VERSION), sqlc, oapi-codegen match their pins"
 
@@ -938,7 +939,7 @@ nightly-load-guard: ## Before a dispatch that measures: exit 1 while load legs o
 	tools/nightly-load-guard.sh
 
 .PHONY: e2e
-e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
+e2e: ## End-to-end tests on the dev cluster (deploy/dev/e2e.sh); SET=push|failover|access-long|access|full|drain|drain-roles|npm|npm-closing|npm-ha|npm-ha-crash|npm-ha-soak|npm-ha-closing|ha-suite|ha-faults|ha-pooler|nuget-clients|nuget|nuget-closing|nuget-ha|drain-load|drain-load-b|drain-load-c|drain-load-e|drain-load-pooler|cold-crash|oci-clients|oci|oci-closing|oci-long|apt-clients|deb|deb-closing|ansible-clients|ansible|ansible-closing|terraform-clients|terraform|huggingface-clients|huggingface|ollama-clients|ollama|pypi-clients|pypi|helm|go|maven-clients|maven|ci|ci-ha|bastion|bastion-long|vuln|vuln-long|vuln-pooler|upgrade|backup|backup-pitr|<go test -run regexp>, default: all but the profile switch
 	deploy/dev/e2e.sh '$(SET)'
 
 # >>> M2 npm-clients
@@ -1236,6 +1237,19 @@ go-stub-image: ## Build the counting Go module proxy test upstream image (GO_STU
 	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
 # <<< GO-10 go-stub
 
+# >>> MVN-11 maven-stub
+# The counting Maven repository test upstream (test/mavenstub, formats/maven.md R-MVN-026): one host in the Maven 2 layout, the three
+# artifacts of its e2e corpus. Edit only between the markers.
+MAVEN_STUB_IMAGE ?= quader-e2e-mavenstub:$(DEV_TAG)
+.PHONY: maven-stub-image
+maven-stub-image: ## Build the counting Maven repository test upstream image (MAVEN_STUB_IMAGE, IMAGE_ARCH) on the release base image
+	@mkdir -p .out/mavenstub
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(IMAGE_ARCH) go build -trimpath -ldflags '-s -w' -o .out/mavenstub/mavenstub-linux-$(IMAGE_ARCH) ./test/mavenstub/cmd/mavenstub
+	$(FETCH) "the build of $(MAVEN_STUB_IMAGE) on $(RUNTIME_BASE_IMAGE)" 120 3 docker buildx build --load --platform linux/$(IMAGE_ARCH) --build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) --label $(E2E_IMAGE_BUILD_LABEL) \
+	  -f test/mavenstub/Containerfile -t $(MAVEN_STUB_IMAGE) .out/mavenstub
+	-docker image prune --force --filter dangling=true --filter label=$(E2E_IMAGE_BUILD_LABEL) >/dev/null
+# <<< MVN-11 maven-stub
+
 # >>> T16 oci-conformance
 # The OCI distribution conformance suite (R-OCI-035, docs/developer/oci.md): the module at the pinned tag is downloaded into
 # .out/oci-conformance/mod, its test package is compiled with the repository's Go toolchain (GOTOOLCHAIN=local, so no second Go is
@@ -1324,6 +1338,15 @@ ollama-clients-image: ## Build the Ollama client image (bin/ollama of the pinned
 pypi-clients-image: ## Build the PyPI client image (pip, uv, Poetry and Twine of their pins on the pinned Python image, with the forwarder) into the local Docker; PYPI_CLIENTS_IMAGE_PREFIX, default quader-e2e-pypiclients-
 	test/e2e/pypiclients/build.sh $(or $(PYPI_CLIENTS_IMAGE_PREFIX),quader-e2e-pypiclients-)
 # <<< PY-9 pypi-clients-image
+
+# >>> MVN-11 maven-clients-image
+# The client image of the e2e set `maven` (formats/maven.md R-MVN-019, R-MVN-026, Q-MVN-23: Maven and Gradle of their pinned releases on the
+# pinned JDK 21 image, the deploy and dependency plugins prefetched, with the forwarder; test/e2e/mavenclients,
+# docs/developer/e2e.md#the-maven-client). Edit only between the markers.
+.PHONY: maven-clients-image
+maven-clients-image: ## Build the Maven client image (Maven and Gradle of their pins on the pinned JDK 21 image, with the forwarder) into the local Docker; MAVEN_CLIENTS_IMAGE_PREFIX, default quader-e2e-mavenclients-
+	test/e2e/mavenclients/build.sh $(or $(MAVEN_CLIENTS_IMAGE_PREFIX),quader-e2e-mavenclients-)
+# <<< MVN-11 maven-clients-image
 
 # >>> fuzz-stored-format
 # The fuzz targets of the readers of the stored format of an encrypted connection (storage.md R-STOR-079, R-STOR-091,
