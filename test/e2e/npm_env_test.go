@@ -507,6 +507,9 @@ func (c *npmClient) execPTY(dir string, answers []string, argv ...string) npmRun
 	cmd.Stdin = pr
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
+	// The answers are typed ahead into the terminal; stdin stays open until the program ends. Closed after the last answer, it
+	// made script end the program while its request was still out, with nothing printed (the e2e (npm) leg of 2026-12-13,
+	// a login during valkey's FLUSHALL).
 	go func() {
 		time.Sleep(1500 * time.Millisecond)
 		for _, a := range answers {
@@ -515,10 +518,10 @@ func (c *npmClient) execPTY(dir string, answers []string, argv ...string) npmRun
 			}
 			time.Sleep(1200 * time.Millisecond)
 		}
-		_ = pw.Close()
 	}()
 	start := time.Now()
 	err := cmd.Run()
+	_ = pw.Close()
 	_ = pr.Close()
 	r := npmRun{Out: ansiEscape.ReplaceAllString(out.String(), ""), Dur: time.Since(start)}
 	var ee *exec.ExitError
