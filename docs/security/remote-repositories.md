@@ -135,7 +135,7 @@ A negative entry remembers an upstream `404` or `410` for one path of one reposi
   (repository id, path, variant), with the status and the time the request was sent. It is the same for every caller: it is not keyed by
   the caller.
 - **Who sees it.** Every caller whose request reaches step 8, that is every caller the dispatcher let read the path, whether it may populate or
-  not; the answer is the `404` of an item that does not exist upstream.
+  not; the answer is the one `404` of a missing or hidden resource (its `Cache-Status` still differs, H-3476).
 - **What a reader accepts.** An entry counts only while its sent time lies between now minus the repository's current `notFoundTtlSeconds`
   and now plus 5 s, and no invalidation of scope `negative` or `all` covering the path is newer than that time minus 5 s (`valid`,
   `TestNegativeReaders`). The key's own expiry is not trusted. `notFoundTtlSeconds: 0` turns the cache off.
@@ -468,3 +468,13 @@ own request; when the remote's `url` names a remote of that installation, it ans
 request joined to the flight gets, and the circuit counts it as a failure of that path, once until a success (Q-REPO-498): opening the
 circuit takes `failureThreshold` distinct paths, as for any caller who may populate. A caller who sends the mark of the installation it
 calls only has its own fetch refused, before it joins a flight. The caller gains no read and no write.
+
+### H-3476 · A remote's `Cache-Status` tells a file missing upstream from a hidden one
+
+Component: the remote engine's answers ([proxy](../../internal/proxy/artifact.go), R-REPO-047) against the hiding `404` of
+[R-AUTHZ-016](../spec/authorization.md#r-authz-016--denial-responses-and-hidden-existence). Subject: a read through an endpoint whose
+exposure rules hide a remote's file, or of a file the repository's include and exclude patterns refuse. Live for every format's remote:
+body and code are the same `not_found` either way, but a file the upstream lacks answers with `Cache-Status: quader; fwd=uri-miss;
+fwd-status=404` or `quader; hit; detail=negative`, and a hidden path with none. Hiding is decided before any lookup, so the header does
+not tell whether a hidden file exists; it tells which names the rules hide. What makes it real: a caller probing names through a
+narrowing endpoint who reads the response headers to learn the shape of its rules.

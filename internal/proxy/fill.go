@@ -44,7 +44,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	case hitStored:
 		return FillOutcome{Present: true}, nil
 	case hitEntryOnly:
-		return FillOutcome{}, errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist.")
+		return FillOutcome{}, notFoundBecause("the cache entry names an item that does not exist")
 	}
 	// Gone packages (R-REPO-029): what is not stored is not asked of an upstream that no longer has its package.
 	if blocked, err := e.goneGate(ctx, rq); err != nil || blocked != nil {
@@ -63,7 +63,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 		return FillOutcome{}, circuitWait(retry)
 	}
 	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
-		return FillOutcome{}, errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent())
+		return FillOutcome{}, errs.UpstreamMissing()
 	}
 	if !e.mayFill(ctx, rq) {
 		return FillOutcome{}, e.denyFill(ctx, rq)
@@ -109,7 +109,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	case res.err != nil:
 		return FillOutcome{}, res.err
 	case res.negative:
-		return FillOutcome{}, errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent())
+		return FillOutcome{}, errs.UpstreamMissing()
 	case res.linked:
 		return FillOutcome{Present: true}, nil // linked from content the repository held: no upstream request, no new bytes (Q-OCI-280)
 	case res.stored:
@@ -132,7 +132,7 @@ func (e *Engine) filled(ctx context.Context, rq Request, collapsed, lost bool) (
 	case err != nil:
 		return FillOutcome{}, err
 	case !found:
-		return FillOutcome{}, errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist.")
+		return FillOutcome{}, notFoundBecause("the item the fill stored does not exist")
 	case items.ContentError(it) != nil:
 		e.noteUnrepaired(rq)
 		return FillOutcome{}, unrepairedError(unrepairedBackoff)

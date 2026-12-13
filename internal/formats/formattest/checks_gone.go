@@ -71,7 +71,7 @@ func (g *goneRemote) Artifact(ctx context.Context, rq *formats.Request, p format
 	g.served++
 	g.mu.Unlock()
 	if _, ok := g.Artifacts[p.Path]; !ok || !g.cached {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The package is not available.")
+		return errs.E(errs.NotFound, errs.CodeNotFound, errs.DetailNotFound)
 	}
 	g.mu.Lock()
 	g.serving = true

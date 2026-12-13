@@ -3568,7 +3568,8 @@ Acceptance criteria (`metadataTtlSeconds: 60`):
 Priority: **MVP** · Covers: RMT-020
 
 - An upstream 404 or 410 for (R, path, variant) MUST be remembered for `notFoundTtlSeconds`; during
-  that period requests answer 404 without contacting the upstream. `0` disables negative caching. No
+  that period requests answer 404 without contacting the upstream. Either 404 is the one of a missing or hidden resource
+  ([authorization.md](authorization.md) R-AUTHZ-016). `0` disables negative caching. No
   other status is cached negatively (R-REPO-029). Only requests that passed the cache-fill check
   reach the upstream, so only they create entries.
 - **Where entries live** ([architecture.md](architecture.md) Q-ARCH-16). A negative entry is shared

@@ -230,6 +230,17 @@ func WithCookies(c ...*http.Cookie) Option {
 // WithAbsent marks a NotFound as "missing for every subject" (see [Error.Absent]).
 func WithAbsent() Option { return func(e *Error) { e.Absent = true } }
 
+// ErrUpstreamMissing is the cause of [UpstreamMissing]: what the log keeps and no caller reads.
+var ErrUpstreamMissing = errors.New("the upstream does not have the item: its 404 or 410, or the negative entry that stands for one")
+
+// UpstreamMissing is the 404 of an item the upstream of a remote repository does not have (R-REPO-028). A caller reads the one answer
+// of a missing or hidden resource, code and detail (R-AUTHZ-016), so it cannot tell an item the upstream lacks from one hidden from it
+// (an endpoint's exposure rules, the repository's include and exclude patterns); the cause [ErrUpstreamMissing] is logged. The error is
+// marked [WithAbsent].
+func UpstreamMissing(opts ...Option) *Error {
+	return E(NotFound, CodeNotFound, DetailNotFound, append([]Option{WithAbsent(), WithCause(ErrUpstreamMissing)}, opts...)...)
+}
+
 // IsAbsent reports whether err is, or wraps, a NotFound marked [WithAbsent].
 func IsAbsent(err error) bool {
 	e, ok := As(err)

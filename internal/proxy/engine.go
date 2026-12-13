@@ -422,11 +422,18 @@ func (e *Engine) denyFill(ctx context.Context, rq Request) error {
 		"The caller may read "+rq.Remote.Repo.Name.String()+" but not bring new content into its cache.")
 }
 
+// notFoundBecause is a 404 of the engine for an item a caller may read and the remote does not answer: the one answer of a missing or
+// hidden resource, code and detail (R-AUTHZ-016), so that a caller cannot tell why an item is missing, nor a missing item from a hidden
+// one. why is the cause, which the log keeps for an operator.
+func notFoundBecause(why string) *errs.Error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, errs.DetailNotFound, errs.WithCause(errors.New(why)))
+}
+
 func notStored(m Mode) error {
 	if m == OnlyIfCached {
 		return errs.E(errs.UpstreamTimeout, errs.CodeNotCachedOnlyIfCached, "The item is not cached and the request asked for a cached response only.")
 	}
-	return errs.E(errs.NotFound, errs.CodeNotFound, "The item is not in the cache.")
+	return notFoundBecause("the item is not in the cache")
 }
 
 func offlineMiss(rem Remote) error {
@@ -522,7 +529,7 @@ func (e *Engine) goneGate(ctx context.Context, rq Request) (*errs.Error, error) 
 	if err != nil || !gone {
 		return nil, err
 	}
-	notFound := errs.E(errs.NotFound, errs.CodeNotFound, "The package is not available.")
+	notFound := notFoundBecause("the upstream no longer has the package")
 	if rq.Mode != Normal {
 		return notFound, nil // the cache view and only-if-cached never refresh
 	}
@@ -592,7 +599,7 @@ func namingDocument(rq Request) (doc, pkg string, named bool) {
 
 // notNamedByDocument is the 404 of an artifact named by a document that the document does not name (Q-REPO-552).
 func notNamedByDocument() error {
-	return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The upstream's document does not name the file."), CacheStatus{})
+	return withStatus(notFoundBecause("the upstream's document does not name the file"), CacheStatus{})
 }
 
 // goneDocument finds the package document of the request's package in the gone set

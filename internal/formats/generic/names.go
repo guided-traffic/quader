@@ -190,8 +190,7 @@ func askName(ctx context.Context, rq *formats.Request, p string) (formats.Path, 
 		return formats.Path{}, err
 	}
 	if doc.Status.Negative {
-		return formats.Path{}, errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent(),
-			errs.WithHeader("Cache-Status", doc.Status.Header))
+		return formats.Path{}, errs.UpstreamMissing(errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {

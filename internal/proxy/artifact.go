@@ -82,7 +82,7 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 		return e.refillArtifact(ctx, rq, w, r, it)
 	case hitEntryOnly:
 		e.m.lookup(rem.Repo.Name.String(), Artifact, resultHit)
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist.")
+		return notFoundBecause("the cache entry names an item that does not exist")
 	}
 	// Step 5.
 	switch rq.Mode {
@@ -105,7 +105,7 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	// Step 8.
 	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
 		e.m.lookup(rem.Repo.Name.String(), Artifact, resultNegative)
-		return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent()),
+		return withStatus(errs.UpstreamMissing(),
 			CacheStatus{Hit: true, Negative: true, Detail: detailNegative})
 	}
 	// Step 9.
@@ -182,7 +182,7 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 	case res.err != nil:
 		return withStatus(res.err, CacheStatus{Forwarded: "uri-miss", FwdStatus: res.status})
 	case res.negative:
-		return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent()),
+		return withStatus(errs.UpstreamMissing(),
 			CacheStatus{Hit: true, Negative: true, Detail: detailNegative, Collapsed: st.collapsed})
 	case res.stored:
 		switch {
@@ -205,7 +205,7 @@ func (e *Engine) serveStored(ctx context.Context, rq Request, w http.ResponseWri
 		return err
 	}
 	if !found {
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist.")
+		return notFoundBecause("the item the fill stored does not exist")
 	}
 	return e.serveItem(ctx, rq, w, cs, it, false)
 }
@@ -416,12 +416,12 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 		w.WriteHeader(s)
 		return nil
 	case s == http.StatusNotFound || s == http.StatusGone || f.stoodMissing(resp):
-		return withStatus(errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent()), CacheStatus{Forwarded: "uri-miss", FwdStatus: s})
+		return withStatus(errs.UpstreamMissing(), CacheStatus{Forwarded: "uri-miss", FwdStatus: s})
 	}
 	if missing, refusal, ok := f.readRefusal(resp); ok {
 		// The format's reading of a 401 or 403 (R-REPO-078 rule 3): a HEAD stores nothing, so missing writes no negative entry here.
 		if missing {
-			refusal = errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent())
+			refusal = errs.UpstreamMissing()
 		}
 		return withStatus(refusal, CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode})
 	}

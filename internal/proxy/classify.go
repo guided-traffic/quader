@@ -100,7 +100,7 @@ func (f *fetcher) refused(ctx context.Context, resp *http.Response, missing bool
 	}
 	f.exchanged() // no body is read: the upstream's share ends (Q-REPO-235)
 	if refusal == nil {
-		refusal = errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist upstream.", errs.WithAbsent())
+		refusal = errs.UpstreamMissing()
 	}
 	f.clientFailure(ctx, refusal)
 	return flightResult{err: refusal, status: resp.StatusCode}

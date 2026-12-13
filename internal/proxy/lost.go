@@ -226,7 +226,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	case err != nil:
 		return err
 	case !found:
-		return errs.E(errs.NotFound, errs.CodeNotFound, "The item does not exist.")
+		return notFoundBecause("the item the fill stored does not exist")
 	case items.ContentError(again) != nil:
 		// The fill kept the recorded digest: the upstream serves other bytes now (R-REPO-041). This replica does not fetch
 		// it again for the backoff (Q-REPO-205).
