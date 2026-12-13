@@ -15667,6 +15667,25 @@ a stored file would be a download, not a page.
 `Readme.Link` and `ReadmeOf` of `internal/packages/view`, `RenderLinked`'s images resolver of
 [render.go](../../internal/packages/readme/render.go), `storedImages` of [packages_api.go](../../internal/api/v1/packages_api.go).
 
+### Q-ARCH-1270 · The harness's advisory sources name a closed port on the loopback address
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects.
+
+Context: a worker's first scheduler tick queues one sync of each advisory source on the vuln queue's one slot. The harness pointed them
+at hosts in `.invalid`, which a CI runner's resolver held open: in shard b of 49151232121 the end-of-life sync's request was still open
+after 4244 ms, and the image scan a test waited for queued behind it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The URLs name `127.0.0.1:1` (chosen) | The egress policy, or in an area that admits the loopback the port, refuses at once, without a lookup | One change in the harness; every source stays online, so no area's meaning moves | Each sync still runs and records its failure |
+| (b) The source modes off in the stack's environment; an area that tests a source turns it on | No sync touches the network | Nothing recorded | OSV off changes the default of the client audits (`LocalDefault`, R-VULN-017) wherever an area does not set it, and the sources view answers `off` where `vulnapi` reads `online`: every area's meaning to check, the source areas to edit |
+| (c) The sources off per area where a test waits on the vuln queue, as `vulnimage` does | — | — | Every new area that waits on the queue has to know it |
+
+**Choice:** (a). **Rationale:** it does what the `.invalid` hosts were meant to do, fail at once, and needs no area to know about it.
+
+**Applied:** [stack.go](../../test/integration/testenv/stack.go) (`closedAddr`, `environ`);
+[build-and-test.md](../developer/build-and-test.md#a-job-a-feed-a-pool-and-a-retry-instead-of-a-clock).
+
 ## What this does not cover
 
 

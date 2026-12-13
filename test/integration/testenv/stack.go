@@ -84,6 +84,10 @@ type Stack struct {
 	next atomic.Int64
 }
 
+// closedAddr is an address nothing listens on: a connection to it is refused at once, without a name to look up. It stands for a
+// service a stack does not run: a Sentinel that never answers, a scanner nobody started, the advisory sources.
+const closedAddr = "127.0.0.1:1"
+
 // Quiet is a logger that discards.
 func Quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
@@ -256,7 +260,7 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 	// (R-HA-008); the suites that use it test the degraded mode, not the start, and do not wait.
 	answerWait := "30s" // the default
 	if !s.valkey {
-		sentinels = []string{strconv.Quote("127.0.0.1:1")}
+		sentinels = []string{strconv.Quote(closedAddr)}
 		answerWait = "0s"
 	}
 	return []string{
@@ -278,12 +282,14 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 		// elsewhere they would only slow the suite (a suite that tests them sets
 		// QUADER_API_RATE_LIMITS_ENABLED=true).
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
-		// The advisory sources of the vulnerability scanning default to the public internet. A test never reaches it: the
-		// default hosts are .invalid (RFC 6761), so a scheduled sync of a worker fails at once instead of holding the one
-		// maintenance worker while it downloads the public archives; a test of the scanning sets the test advisory source.
-		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=https://osv.invalid/",
-		"QUADER_VULNERABILITIES_SOURCES_KEV_URL=https://kev.invalid/known_exploited_vulnerabilities.json",
-		"QUADER_VULNERABILITIES_SOURCES_EOL_URL=https://eol.invalid/api/v1/products/full",
+		// The advisory sources of the vulnerability scanning default to the public internet. A test never reaches it: their URLs
+		// name closedAddr, so the sync a worker's first scheduler tick queues on the vuln queue is refused at once, by the egress
+		// policy or by the port, and frees the queue's one slot for the image scan or the sync a test waits for. Hosts in .invalid
+		// held the slot as long as a resolver took to answer for them: 4.2 s and still open in CI (49151232121, Q-ARCH-1270). A
+		// test of a source points it at its stub.
+		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=https://" + closedAddr + "/",
+		"QUADER_VULNERABILITIES_SOURCES_KEV_URL=https://" + closedAddr + "/known_exploited_vulnerabilities.json",
+		"QUADER_VULNERABILITIES_SOURCES_EOL_URL=https://" + closedAddr + "/api/v1/products/full",
 		// The task signature-trust-root fetches the public Sigstore root at a new database's first scheduler tick; a stored newer root
 		// raises the anchor epoch, and the trust job then judges a test's signatures again under it. The replicas hold the release's
 		// snapshot instead; no integration test exercises the refresh (TestR_SIG_017_TheTrustRootTask in internal/signatures/job does).

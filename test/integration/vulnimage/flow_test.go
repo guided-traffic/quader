@@ -222,9 +222,8 @@ func newFlowWith(t *testing.T, o options) *flow {
 	t.Helper()
 	dir := t.TempDir()
 	// The stack serves every listener with its pair and makes its CA the internal CA: the worker's call to the scanner and the scanner's
-	// pull from the scan listener are mutual TLS, as in the chart (R-HA-066). The advisory sources are off: their syncs share the vuln
-	// queue's one slot with the image scan, and the end-of-life sync held it over 4 s in CI while its request to the stack's .invalid
-	// host was open.
+	// pull from the scan listener are mutual TLS, as in the chart (R-HA-066). The advisory sources are off: their syncs would share the
+	// vuln queue's one slot with the image scan.
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnimage", TLS: true, Env: append([]string{
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off", "QUADER_VULNERABILITIES_SOURCES_EOL_MODE=off",
 		"QUADER_VULNERABILITIES_IMAGES_SCAN_DIR=" + dir, "QUADER_VULNERABILITIES_IMAGES_SCAN_DELAY=0s",

@@ -12504,10 +12504,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-336 questions on [spec/architecture.md](spec/architecture.md).
+337 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 336 questions</summary>
+<summary>Q-ARCH: 337 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12847,6 +12847,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1254](spec/architecture.md#q-arch-1254--no-404-carries-cache-status) | No 404 carries Cache-Status | Decided by the development agent on 2026-12-13 | (a) None on both: `formats.ServeRoute` drops `Cache-Status` from every `404` | — |
 | [Q-ARCH-1260](spec/architecture.md#q-arch-1260--a-formats-own-404-is-the-404-of-a-hidden-item) | A format's own 404 is the 404 of a hidden item | Decided by the development agent on 2026-12-13 | (a) Every item `404` of a format is `errs.NotFoundBecause` with its cause in the log; a protocol code follows the route through `formats.RouteOf`, for a missing item and a hidden one alike; kit check 30 compares the two answers of every read | [ADR-476](#adr-476--a-formats-not-found-follows-its-route-and-a-readme-names-the-base-of-its-relative-images) |
 | [Q-ARCH-1261](spec/architecture.md#q-arch-1261--a-readme-names-the-base-its-relative-images-resolve-against) | A README names the base its relative images resolve against | Decided by the development agent on 2026-12-13 | (a) `ViewData.ReadmeBase` names the canonical path the card's relative images resolve against; the core resolves each among the version's stored files the reader may read, links it to the content route through the renderer's images resolver, and puts the `alt` text in the place of one it does not find | [ADR-476](#adr-476--a-formats-not-found-follows-its-route-and-a-readme-names-the-base-of-its-relative-images) |
+| [Q-ARCH-1270](spec/architecture.md#q-arch-1270--the-harnesss-advisory-sources-name-a-closed-port-on-the-loopback-address) | The harness's advisory sources name a closed port on the loopback address | Decided by the development agent on 2026-12-13 | (a) The URLs name `127.0.0.1:1` | — |
 
 </details>
 
