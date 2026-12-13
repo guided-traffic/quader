@@ -424,7 +424,18 @@ export interface ChartImages {
   readonly invalid: boolean;
 }
 
-/** The images of a Helm repository's chart version (formats/helm.md R-HELM-021); null where the chart names none. */
+/**
+ * Whether a chart version carries its provenance (formats/helm.md R-HELM-023, formats/oci.md R-OCI-060): a Helm repository's `.prov`
+ * beside its archive, an OCI chart's provenance layer in its manifest. Null for anything that is no chart.
+ */
+export function chartProvenanceStored(format: string, m: Record<string, unknown>, files: readonly { readonly path: string }[]): boolean | null {
+  if (format === 'helm') return files.some((f) => f.path.endsWith('.prov'));
+  if (format !== 'oci' || m['kind'] !== 'helm-chart') return null;
+  const layers = list(record(record(m['blobs'])[text(m['digest'])])['layers']);
+  return layers.some((l) => text(record(l)['mediaType']) === 'application/vnd.cncf.helm.chart.provenance.v1.prov');
+}
+
+/** The images a chart version names, whichever format stores it (formats/helm.md R-HELM-021, formats/oci.md R-OCI-060); null where the chart names none. */
 export function chartImages(m: Record<string, unknown>): ChartImages | null {
   if (m['kind'] !== 'helm-chart' || !('images' in m)) return null;
   const i = record(m['images']);

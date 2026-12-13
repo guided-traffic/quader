@@ -922,8 +922,8 @@
                     >
                   }
                 }
-                <!-- The images a Helm repository's chart names in its annotation, as text: Quader does not resolve them (formats/helm.md
-                     R-HELM-021, R-HELM-022). -->
+                <!-- The images a chart names in its annotation, as text, whichever format stores it: Quader does not resolve them
+                     (formats/helm.md R-HELM-022, formats/oci.md R-OCI-060). -->
                 @if (chartImages(); as im) {
                   <h2 i18n="@@pkg.chart.images">Images</h2>
                   @if (im.list.length > 0) {
@@ -945,7 +945,7 @@
                     <p class="hint" i18n="@@pkg.chart.images-invalid">The chart's annotation of its images is no list, so no image is read of it.</p>
                   }
                 }
-                <!-- A Helm repository's chart and its provenance file (formats/helm.md R-HELM-023): stored or not, and the signature's state. -->
+                <!-- A chart's provenance file, Helm's .prov or an OCI chart's layer (helm.md R-HELM-023, oci.md R-OCI-060), and its state. -->
                 @if (provenance(); as p) {
                   <h2 i18n="@@pkg.chart.provenance">Provenance</h2>
                   <p data-testid="chart-provenance">

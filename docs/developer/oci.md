@@ -50,6 +50,7 @@ names what is missing.
 | [manifest/wasm.go](../../internal/formats/oci/manifest/wasm.go), [wasm-facts.ts](../../web/src/app/views/packages/wasm-facts.ts) | WebAssembly (R-OCI-054): the media types of both layouts, `IsWasm`, the bounded reader of the CNCF config (target world, exports, imports, `os`, author, created); the page's block of those facts and the word "component" or "module" |
 | [image-facts.ts](../../web/src/app/views/packages/image-facts.ts), [image-details.ts](../../web/src/app/views/packages/image-details.ts) | The web application's reading of an image's and a chart's metadata (the parts, the configuration, the history matched to its layers, the chart's facts and values) and the details of one image opened from its platform's row; `clientsOfKind` of [clients.ts](../../web/src/app/features/setup/clients.ts) offers Helm for a chart only (Q-UI-1250) |
 | [manifest/chart.go](../../internal/formats/oci/manifest/chart.go), [chartarchive](../../internal/formats/chartarchive/chartarchive.go) | A Helm chart (R-OCI-042): its Chart.yaml read from the config blob, its README and values read on demand from its package by the reader of chart archives the format `helm` shares (`chartDocs` in `view_facts.go`, through the data port's `OpenBlob`), and the client `helm` of `setup.go` |
+| [chart_provenance.go](../../internal/formats/oci/chart_provenance.go) | A chart's provenance layer as a publisher's OpenPGP signature of its manifest, held to its chart layer (R-OCI-060) |
 | [image_facts.go](../../internal/formats/oci/image_facts.go), [manifest/config.go](../../internal/formats/oci/manifest/config.go) | Reading an image's configuration: before a push commits (`readStoredConfig`); every other stored config is read by the data port's job `oci-describe` that the blob's commit queues (Q-OCI-271); the bounded strict reader (`ReadConfig`, Q-OCI-272) and its stored forms (`ReadStoredConfig`, `ImageBlobs` of [manifest/stored.go](../../internal/formats/oci/manifest/stored.go)), a leaf the data port shares |
 | [handlers_upload.go](../../internal/formats/oci/handlers_upload.go) | The blob upload protocol over the host's session port: start, monolithic `POST`, `PATCH`, `PUT`, status, abort; `chunkStart` (the strict `Content-Range`), `outOfOrder` (the headers of a 416) |
 | [virtual.go](../../internal/formats/oci/virtual.go) | The virtual adapter: `Strategy` (the tags list is the one merged document), `Merge` (the union of the members' tags lists, each tag attributed to the member the tier resolution picks; a `Restricted` member gives only its stored tags, Q-EP-97) |
@@ -954,6 +955,18 @@ The view reads the facts with `TagFacts`: the annotations for a list's summary, 
 version's page (`formats.ViewFacts`). The members `configs` and `labeled` are content of the config blobs (`ContentMetadata`,
 `ContentPaths`): `Service.Version` drops them unless `authz.PathReader.MayReadPath` allows the read of every config blob's path. The
 security view is [oci-image-facts.md](../security/oci-image-facts.md).
+
+## A Helm chart's images and provenance (R-OCI-060)
+
+| What | Where |
+|---|---|
+| The images: the annotation `artifacthub.io/images` of the chart's facts, read by `chartarchive.ImagesOf` into the member `images` (`list`, `omitted`, `invalid`), content of the config blob; a cut annotation keeps its whole entries and counts one more as omitted | [view_facts.go](../../internal/formats/oci/view_facts.go) `chartImagesOf` |
+| The provenance layer: a candidate of role `publisher`, subject the chart's manifest, signed content `provenance:sha256:<chart layer>` | [chart_provenance.go](../../internal/formats/oci/chart_provenance.go) `chartProvenanceCandidates` |
+| The binding: the signed text names the chart layer's SHA-256, else `invalid`, `digest_mismatch` (Q-SIG-473) | [content.go](../../internal/signatures/scheme/openpgp/content.go) `provenanceText` |
+| The blocks **Images** and **Provenance** of the version page, shared with the format `helm` | [image-facts.ts](../../web/src/app/views/packages/image-facts.ts) `chartImages`, `chartProvenanceStored` |
+
+Tests: `TestR_OCI_060_*` of `internal/formats/oci` and `internal/signatures/scheme/openpgp` (unit), the kit's case "provenance file",
+`TestR_OCI_060_AChartsProvenanceLayerIsCheckedAndGated` (integration, [chart_test.go](../../test/integration/oci/chart_test.go)).
 
 ## Exposure rules (R-OCI-057)
 

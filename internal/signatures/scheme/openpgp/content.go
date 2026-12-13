@@ -3,6 +3,7 @@ package openpgp
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"hash"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/clearsign"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki"
@@ -39,6 +41,14 @@ func digestOf(ctx context.Context, in scheme.Input, obj *object, sig *packet.Sig
 
 // writeContent writes the signed content into w by the row's content locator.
 func writeContent(ctx context.Context, in scheme.Input, obj *object, w hash.Hash) error {
+	if archive, ok := strings.CutPrefix(in.ContentLocator, locatorProvenance); ok {
+		text, err := provenanceText(ctx, in, obj, archive)
+		if err != nil {
+			return err
+		}
+		_, _ = w.Write(text)
+		return nil
+	}
 	switch in.ContentLocator {
 	case "":
 		blob := in.ContentBlob
@@ -83,6 +93,29 @@ func cleartext(ctx context.Context, in scheme.Input, obj *object) ([]byte, error
 		return nil, pki.Malformed("the content is not a cleartext signed message")
 	}
 	return block.Bytes, nil
+}
+
+// provenanceText is the cleartext of a Helm provenance held to a chart archive (signatures.md Q-SIG-470): the archive's line of its files
+// must name the digest the locator carries, the chart layer of the manifest the signature is of, else the signature is digest_mismatch.
+// A text that is no provenance Helm reads is malformed.
+func provenanceText(ctx context.Context, in scheme.Input, obj *object, archive string) ([]byte, error) {
+	var want [32]byte
+	h, ok := strings.CutPrefix(archive, "sha256:")
+	if n, err := hex.Decode(want[:], []byte(h)); !ok || err != nil || n != len(want) || len(h) != 2*len(want) {
+		return nil, pki.Malformed("the content locator %q names no chart archive by its SHA-256", in.ContentLocator)
+	}
+	text, err := cleartext(ctx, in, obj)
+	if err != nil {
+		return nil, err
+	}
+	pf, err := chartarchive.ProvenanceText(text)
+	if err != nil {
+		return nil, pki.Malformed("the cleartext is no provenance Helm reads")
+	}
+	if pf.Digest != want {
+		return nil, pki.Invalid(signatures.ReasonDigestMismatch, "the provenance names %s with another digest than the chart's archive", pf.Archive)
+	}
+	return text, nil
 }
 
 // trimEntry spells an archive entry's name without a leading "./".

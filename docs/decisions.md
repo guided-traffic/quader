@@ -15631,10 +15631,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-243 questions on [spec/signatures.md](spec/signatures.md).
+244 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 243 questions</summary>
+<summary>Q-SIG: 244 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15881,6 +15881,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-463](spec/signatures.md#q-sig-463--the-sentence-of-a-statements-verdict-names-what-the-statement-names) | The sentence of a statement's verdict names what the statement names | Decided by the development agent on 2026-12-12 | (a) A held sentence per what the kind names (workflow, account, a workflow of the repository), then whether an anchor knows the signer; `publisher_unknown` says the publisher is not compared, also as the artifact's state | — |
 | [Q-SIG-464](spec/signatures.md#q-sig-464--a-kinds-name-is-worded-by-the-screen-keyed-by-the-descriptors-english-name) | A kind's name is worded by the screen, keyed by the descriptor's English name | Decided by the development agent on 2026-12-12 | (a), as the guide's headings are worded (R-UI-049). | — |
 | [Q-SIG-470](spec/signatures.md#q-sig-470--an-oci-charts-provenance-layer-is-a-publishers-signature-of-its-manifest) | An OCI chart's provenance layer is a publisher's signature of its manifest | Decided by the development agent on 2026-12-12 | (a) An OpenPGP signature, role `publisher`, subject the chart's manifest, valid only when its signed digest is the manifest's chart layer | — |
+| [Q-SIG-473](spec/signatures.md#q-sig-473--an-oci-charts-provenance-is-held-to-its-chart-layer-by-the-openpgp-checks-locator) | An OCI chart's provenance is held to its chart layer by the OpenPGP check's locator | Decided by the development agent on 2026-12-13 | (a) The format names the chart layer in the content locator `provenance:sha256:<hex>`; the OpenPGP check reads the signed text with `chartarchive.ProvenanceText` and answers `invalid`, `digest_mismatch`, before any key, when it names another digest | — |
 
 </details>
 

@@ -53,6 +53,8 @@ const (
 	memberLabeled = "labeled"
 	// memberChartFiles is a Helm chart's values read from its content layer (R-OCI-042).
 	memberChartFiles = "chartFiles"
+	// memberImages is the image list a Helm chart's Chart.yaml names (R-OCI-060), in the shape of a Helm repository's chart.
+	memberImages = "images"
 )
 
 // The reasons of a configuration that is not read: configNotRead while the repository holds its blob and the job oci-describe reads it
@@ -183,6 +185,40 @@ func chartLabels(c *rows.ChartConfig) map[string]string {
 		}
 	}
 	return out
+}
+
+// chartImagesOf is the image list of a Helm chart's annotation `artifacthub.io/images` (R-OCI-060), read from its Chart.yaml by the
+// reader a Helm repository's chart is read with (chartarchive.ImagesOf, formats/helm.md R-HELM-022), in the shape of its view data. An
+// annotation the configuration's reader cut at its bound (manifest.MaxConfigString) ends in an entry that may be cut too: that entry is
+// counted in omitted and not read. ok is false for a manifest that is no chart and for a chart that names no image.
+func chartImagesOf(tf rows.TagFacts) (map[string]any, bool) {
+	cf := imageConfigOf(tf.Image.ConfigFacts)
+	if cf == nil || cf.Chart == nil {
+		return nil, false
+	}
+	annotations := make(map[string]string, len(cf.Chart.Annotations))
+	cutEntry := 0
+	for _, a := range cf.Chart.Annotations {
+		annotations[a.Name] = a.Value
+		if a.Name == chartarchive.AnnotationImages && a.Cut {
+			// The last entry of a block list starts at its last line that begins with "-"; before it, every entry is whole.
+			whole := ""
+			if i := strings.LastIndex(a.Value, "\n-"); i >= 0 {
+				whole = a.Value[:i+1]
+			}
+			annotations[a.Name], cutEntry = whole, 1
+		}
+	}
+	imgs := chartarchive.ImagesOf(annotations)
+	imgs.Omitted += cutEntry
+	if len(imgs.List) == 0 && imgs.Omitted == 0 && !imgs.Invalid {
+		return nil, false
+	}
+	list := imgs.List
+	if list == nil {
+		list = []chartarchive.Image{}
+	}
+	return map[string]any{"list": list, "omitted": imgs.Omitted, "invalid": imgs.Invalid}, true
 }
 
 // chartLayer is the content layer of a Helm chart's manifest: its digest and size; ok false for a manifest that names none.
@@ -380,6 +416,9 @@ func describeFacts(d *formats.ViewData, name string, tf rows.TagFacts, want form
 	if facts := modelFactsOf(tf, given); len(facts) > 0 {
 		d.Metadata[memberModelFacts] = facts
 	}
-	d.ContentMetadata = []string{memberConfigs, memberLabeled, memberModelFacts}
+	if imgs, ok := chartImagesOf(tf); ok {
+		d.Metadata[memberImages] = imgs
+	}
+	d.ContentMetadata = []string{memberConfigs, memberLabeled, memberModelFacts, memberImages}
 	d.ContentPaths = paths
 }

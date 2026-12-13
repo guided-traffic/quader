@@ -38912,7 +38912,8 @@ the file's path (R-CUR-011).
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
 (HELM-8): `chartOf` and `chartImages` of [image-facts.ts](../../web/src/app/views/packages/image-facts.ts), `CHART_FORMATS` of
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts); web unit `chart-facts.spec.ts`; the renders
-`package-version-helm*`.
+`package-version-helm*`. An OCI chart's **Images** and **Provenance** (OC-4, [formats/oci.md](formats/oci.md) R-OCI-060):
+`chartProvenanceStored` of the same file; the renders `package-version-oci-chart-*`.
 
 Context: an OCI repository's chart shows the blocks **Chart**, **Maintainers**, the dependencies, the README and **Values**
 ([formats/oci.md](formats/oci.md) R-OCI-042; `chartOf` of `web/src/app/views/packages/image-facts.ts`, `package-version-view.html`) [V].

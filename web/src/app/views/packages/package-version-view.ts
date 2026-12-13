@@ -38,7 +38,7 @@ import { clamavInstallNote, versionCommandFacts, withoutBlocked } from './versio
 import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
 import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/packages/package-links';
 import { ImageDetails } from './image-details';
-import { ChartDependency, ImagePart, chartImages, chartOf, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
+import { ChartDependency, ImagePart, chartImages, chartOf, chartProvenanceStored, chartValues, heldReason, imageFact, imageFactList, imageLinks, imageParts, kindWord } from './image-facts';
 import { CodeWindow } from '../../shared/code/code-window';
 import { PackageReadmeView } from './package-readme';
 import { distTagsOf } from './package-versions-model';
@@ -790,16 +790,16 @@ export class PackageVersionView {
   );
   /** A Helm chart's values.yaml (R-OCI-042). */
   protected readonly chartValues = computed(() => (CHART_FORMATS.has(this.format()) ? chartValues(this.metadata()) : null));
-  /** The images a Helm repository's chart names, as text (formats/helm.md R-HELM-021, R-HELM-022). */
-  protected readonly chartImages = computed(() => (this.format() === 'helm' ? chartImages(this.metadata()) : null));
+  /** The images a chart names, as text, whichever format stores it (formats/helm.md R-HELM-022, formats/oci.md R-OCI-060). */
+  protected readonly chartImages = computed(() => (CHART_FORMATS.has(this.format()) ? chartImages(this.metadata()) : null));
   /**
-   * A Helm repository's chart version and its provenance file (formats/helm.md R-HELM-021, R-HELM-023): whether one is stored beside the
-   * archive, and the signature's state where the installation checks it. Null for every other format.
+   * A chart version's provenance (formats/helm.md R-HELM-023, formats/oci.md R-OCI-060): whether a Helm repository's `.prov` or an OCI
+   * chart's provenance layer is stored, and the signature's state where the installation checks it. Null for anything that is no chart.
    */
   protected readonly provenance = computed(() => {
     const d = this.detail();
-    if (!d || d.format !== 'helm') return null;
-    return { stored: d.files.some((f) => f.path.endsWith('.prov')), state: this.signatureBadged() };
+    const stored = d ? chartProvenanceStored(d.format, this.metadata(), d.files) : null;
+    return stored === null ? null : { stored, state: this.signatureBadged() };
   });
   protected readonly copyValues = $localize`:@@pkg.chart.copy-values:Copy values.yaml`;
   /** The version's deprecation, its own or its package's (R-API-085): the banner says it, with NuGet's reasons and alternate package. */

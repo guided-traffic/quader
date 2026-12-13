@@ -6,14 +6,18 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 
+	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
@@ -146,4 +150,137 @@ func TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues(t *testing.T) {
 		cg.Runtimes[0].Since != "2021-10-28" {
 		t.Errorf("the chart's grade: %s", g.Body)
 	}
+}
+
+// chartWithProvenance is the chart name at 0.1.0 as `helm push` pushes it with its `.prov`: the config (Chart.yaml as JSON, with the
+// image annotation), the content layer and, when prov is not nil, the provenance layer prov makes of the content layer.
+func chartWithProvenance(t *testing.T, name string, prov func(content []byte) []byte) image {
+	t.Helper()
+	cfg, _ := json.Marshal(map[string]any{
+		"apiVersion": "v2", "name": name, "version": "0.1.0", "description": "A signed chart", "type": "application",
+		"annotations": map[string]string{"artifacthub.io/images": "- name: web\n  image: ghcr.io/acme/web:1.4.0\n- image: docker.io/library/redis:7.4\n"},
+	})
+	content := chartArchive(t, map[string]string{"Chart.yaml": "apiVersion: v2\nname: " + name + "\nversion: 0.1.0\n", "values.yaml": "replicaCount: 1\n"})
+	layers := [][]byte{content}
+	descs := []any{map[string]any{"mediaType": "application/vnd.cncf.helm.chart.content.v1.tar+gzip", "digest": digestOf(content), "size": len(content)}}
+	if prov != nil {
+		pv := prov(content)
+		layers = append(layers, pv)
+		descs = append(descs, map[string]any{"mediaType": "application/vnd.cncf.helm.chart.provenance.v1.prov", "digest": digestOf(pv), "size": len(pv)})
+	}
+	m, _ := json.Marshal(map[string]any{
+		"schemaVersion": 2, "mediaType": manifestType,
+		"config":      map[string]any{"mediaType": "application/vnd.cncf.helm.config.v1+json", "digest": digestOf(cfg), "size": len(cfg)},
+		"layers":      descs,
+		"annotations": map[string]string{"org.opencontainers.image.title": name, "org.opencontainers.image.version": "0.1.0"},
+	})
+	return image{config: cfg, layers: layers, manifest: m}
+}
+
+// TestR_OCI_060_AChartsProvenanceLayerIsCheckedAndGated: two charts pushed as `helm push` pushes a chart with its `.prov` (the requests
+// in process, no helm binary): app's provenance layer names app's content layer; forged carries app's provenance beside its own content
+// layer. The worker checks both against an OpenPGP anchor of the signing key: app's provenance is a publisher's signature of its manifest,
+// valid, and app's version is verified; forged's is invalid with digest_mismatch, since its signed text names another chart layer
+// (signatures.md Q-SIG-470). App's version names the images of its annotation. With the gate on the repository, app pulls and forged is
+// refused (R-OCI-060, Q-OCI-320). One web and one worker replica, charts of about 200 bytes, a .prov of about 600 bytes.
+func TestR_OCI_060_AChartsProvenanceLayerIsCheckedAndGated(t *testing.T) {
+	env := []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}
+	p := newProto(t, protoOptions{replicas: 1, env: env})
+	p.st.Start(t, testenv.ReplicaOptions{Name: "ocip-worker", Role: "worker", Env: env})
+
+	created := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	secret, public, _, err := openpgp.Generate("Chart publisher", created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := openpgp.ParseSecret(secret, nil, time.Now(), openpgp.DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var appProv []byte
+	signApp := func(content []byte) []byte {
+		sum := sha256.Sum256(content)
+		text := "apiVersion: v2\nname: app\nversion: 0.1.0\n...\nfiles:\n  app-0.1.0.tgz: sha256:" + hex.EncodeToString(sum[:]) + "\n"
+		msg, err := openpgp.ClearSign([]byte(text), []*openpgp.Key{key}, created.Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		appProv = msg
+		return msg
+	}
+	app := chartWithProvenance(t, "app", signApp)
+	forged := chartWithProvenance(t, "forged", func([]byte) []byte { return appProv })
+
+	anchor, _ := json.Marshal(map[string]any{"key": "chart-publisher", "title": "Chart publisher", "kind": "openpgp", "openpgp": map[string]string{"keys": string(public)}})
+	if a := p.st.Do(p.reps[0], http.MethodPost, "/api/v1/signatures/anchors", p.admin, anchor, "Content-Type", "application/json"); a.Status != http.StatusCreated {
+		t.Fatalf("the anchor: %d %s", a.Status, a.Body)
+	}
+	want(t, p.pushImage(p.as("admin"), repoLocal, "charts/app", "0.1.0", app), http.StatusCreated, "")
+	want(t, p.pushImage(p.as("admin"), repoLocal, "charts/forged", "0.1.0", forged), http.StatusCreated, "")
+
+	// The worker checks each provenance as a publisher's OpenPGP signature of its chart's manifest.
+	state := func(img image) string {
+		return p.st.Text(`SELECT coalesce(string_agg(s.state || ':' || coalesce(s.reason, ''), ','), '') FROM signatures s
+			JOIN signature_objects o ON o.sha256 = s.object_sha256
+			WHERE o.scheme = 'openpgp' AND s.role = 'publisher' AND s.subject_sha256 = decode($1, 'hex')`, strings.TrimPrefix(img.digest(), "sha256:"))
+	}
+	var gotApp, gotForged string
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		if gotApp, gotForged = state(app), state(forged); gotApp == "valid:" && gotForged == "invalid:digest_mismatch" {
+			break
+		}
+	}
+	if gotApp != "valid:" || gotForged != "invalid:digest_mismatch" {
+		t.Fatalf("the provenance signatures: app %q, forged %q; want valid and invalid:digest_mismatch", gotApp, gotForged)
+	}
+
+	// The version's page: the images of the annotation in the shape a Helm repository's chart has them, and the signature's badge.
+	version := func(name string) map[string]any {
+		var d map[string]any
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+			a := p.st.Do(p.reps[0], http.MethodGet, "/api/v1/packages/"+view.ID("oci", name)+"/versions/0.1.0", p.admin, nil)
+			if a.Status != http.StatusOK {
+				t.Fatalf("%s's version: %d %s", name, a.Status, a.Body)
+			}
+			if d = a.JSON(t); d["signatures"] != nil && d["signatures"].(map[string]any)["stale"] == false &&
+				d["signatures"].(map[string]any)["state"] != "not_checked" {
+				break
+			}
+		}
+		return d
+	}
+	d := version("charts/app")
+	imgs, _ := d["metadata"].(map[string]any)["images"].(map[string]any)
+	list, _ := imgs["list"].([]any)
+	if len(list) != 2 || list[0].(map[string]any)["image"] != "ghcr.io/acme/web:1.4.0" || list[0].(map[string]any)["name"] != "web" ||
+		list[1].(map[string]any)["image"] != "docker.io/library/redis:7.4" || imgs["omitted"] != float64(0) || imgs["invalid"] != false {
+		t.Errorf("app's images: %v", d["metadata"].(map[string]any)["images"])
+	}
+	if s, _ := d["signatures"].(map[string]any); s["state"] != "verified_internal" {
+		t.Errorf("app's signature badge: %v", d["signatures"])
+	}
+	if s, _ := version("charts/forged")["signatures"].(map[string]any); s["state"] != "invalid" {
+		t.Errorf("forged's signature badge: %v", s)
+	}
+
+	// The gate judges a chart's manifest by its provenance, as every OCI artifact by its signatures; a reader pulls (a writer reads
+	// through the gate to sign, Q-SIG-211).
+	repoPath := "/api/v1/projects/" + project + "/repositories/" + repoLocal
+	etag := p.st.Do(p.reps[0], http.MethodGet, repoPath, p.admin, nil).Header.Get("ETag")
+	if a := p.st.Do(p.reps[0], http.MethodPatch, repoPath, p.admin, []byte(`{"signatures":{"onlyVerified":true}}`),
+		"Content-Type", "application/merge-patch+json", "If-Match", etag); a.Status != http.StatusOK {
+		t.Fatalf("the gate: %d %s", a.Status, a.Body)
+	}
+	pull := func(name string, status int) {
+		t.Helper()
+		var a testenv.Answer
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+			if a = p.do(call{method: http.MethodGet, path: repo(repoLocal, name) + "/manifests/0.1.0", cred: p.as("reader"), hdr: []string{"Accept", manifestType}}); a.Status == status {
+				return
+			}
+		}
+		t.Fatalf("the pull of %s: %d %s, want %d", name, a.Status, a.Body, status)
+	}
+	pull("charts/forged", http.StatusForbidden)
+	pull("charts/app", http.StatusOK)
 }

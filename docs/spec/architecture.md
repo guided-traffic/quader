@@ -2866,9 +2866,10 @@ const (
 )
 
 const (
-	SignatureLocatorUnsigned    = "unsigned"  // a NuGet package without its signature entry
-	SignatureLocatorCleartext   = "cleartext" // the text an inline OpenPGP signature carries
-	SignatureLocatorEntryPrefix = "entry:"    // an entry of an archive: "entry:MANIFEST.json"
+	SignatureLocatorUnsigned         = "unsigned"    // a NuGet package without its signature entry
+	SignatureLocatorCleartext        = "cleartext"   // the text an inline OpenPGP signature carries
+	SignatureLocatorEntryPrefix      = "entry:"      // an entry of an archive: "entry:MANIFEST.json"
+	SignatureLocatorProvenancePrefix = "provenance:" // a Helm provenance held to its chart archive: "provenance:sha256:<hex>"
 )
 
 const MaxSignatureRaw = 256 << 10

@@ -116,6 +116,7 @@ func signatureCases() []formattest.SignatureCase {
 				},
 			},
 		},
+		chartProvenanceCase(),
 		{
 			Kind: "provenance attestation", Path: TagPath("app", attTag), Commit: push(attTag, attManifest, sigDSSE), RemoveSubject: removeImage,
 			Want: []formats.SignatureCandidate{{

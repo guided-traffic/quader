@@ -62,6 +62,15 @@ func ParseProvenance(msg []byte) (Provenance, error) {
 	if err != nil {
 		return Provenance{}, invalidProvenance("%s", clearTextError(err))
 	}
+	return ProvenanceText(text)
+}
+
+// ProvenanceText reads the signed text of a provenance file, as the OpenPGP check has it from the message (an OCI chart's provenance
+// layer, signatures.md Q-SIG-470): what ParseProvenance reads after the signature's frame.
+func ProvenanceText(text []byte) (Provenance, error) {
+	if len(text) > MaxProvenanceBytes {
+		return Provenance{}, invalidProvenance("the signed text is larger than %d bytes", MaxProvenanceBytes)
+	}
 	text = bytes.ReplaceAll(text, []byte("\r\n"), []byte("\n"))
 	meta, sums, ok := bytes.Cut(text, []byte(provenanceSeparator))
 	if !ok {

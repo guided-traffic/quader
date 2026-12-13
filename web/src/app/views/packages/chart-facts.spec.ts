@@ -1,4 +1,4 @@
-import { chartImages, chartOf, chartValues } from './image-facts';
+import { chartImages, chartOf, chartProvenanceStored, chartValues } from './image-facts';
 import { dependencyNames } from './version-metadata';
 
 const digest = `sha256:${'ab'.repeat(32)}`;
@@ -65,6 +65,23 @@ describe('A Helm chart shows the same blocks whichever format stores it (R-HELM-
     });
     expect(chartImages({ ...helm, images: { list: [], omitted: 0, invalid: true } })).toEqual({ list: [], omitted: 0, invalid: true });
     expect(chartImages(oci)).toBeNull();
+  });
+
+  it("R-OCI-060 an OCI chart names its images and its provenance in the blocks a Helm repository's chart shows", () => {
+    const layer = (mediaType: string) => ({ digest: `sha256:${'cd'.repeat(32)}`, mediaType, size: 600 });
+    const signed = {
+      ...oci,
+      images: helm.images,
+      blobs: { [digest]: { layers: [layer('application/vnd.cncf.helm.chart.content.v1.tar+gzip'), layer('application/vnd.cncf.helm.chart.provenance.v1.prov')] } },
+    };
+    expect(chartImages(signed)).toEqual(chartImages(helm));
+    expect(chartProvenanceStored('oci', signed, [])).toBe(true);
+    expect(chartProvenanceStored('oci', { ...signed, blobs: { [digest]: { layers: [layer('application/vnd.cncf.helm.chart.content.v1.tar+gzip')] } } }, [])).toBe(false);
+    // A Helm repository's chart by its .prov beside the archive; an image, and a version of another format, have no provenance block.
+    expect(chartProvenanceStored('helm', helm, [{ path: 'charts/gateway/gateway-1.4.0.tgz' }, { path: 'charts/gateway/gateway-1.4.0.tgz.prov' }])).toBe(true);
+    expect(chartProvenanceStored('helm', helm, [{ path: 'charts/gateway/gateway-1.4.0.tgz' }])).toBe(false);
+    expect(chartProvenanceStored('oci', { ...signed, kind: 'image' }, [])).toBeNull();
+    expect(chartProvenanceStored('npm', signed, [])).toBeNull();
   });
 
   it('R-HELM-021 a dependency at an oci:// address or in a folder names no chart of a chart repository, so it is never looked up', () => {

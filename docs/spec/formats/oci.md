@@ -1669,7 +1669,8 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-OCI-055 | `TestR_OCI_055_…` of `internal/formats/oci` and its `manifest`: a growing move with `deploy`, decided again after a race, `Extends` | `TestProtocol`: a second signature with `deploy`; `files`: the item store refuses content the commit did not name | — | — |
 | R-OCI-060 (Helm's case) | the readers of `internal/formats/chartarchive` | — | — | `oci`: `TestOCI_R_OCI_060_…`, login, two pushes, `install --verify` without `--version` through a virtual repository, about 2 s |
 | R-OCI-057 | `TestR_OCI_057_…` of `internal/formats/oci`: the range grammar, `InRange` and `Prerelease`, the reach of a fixture graph; the kit's check 29 | `TestProtocol`: an endpoint's range over `app:1.0` and `app:2.0`, a referrer, the catalog, a push refused | — | — |
-| R-OCI-058, R-OCI-060's screens (not built) | a tag's earlier images; a chart's images and provenance | the area `oci`, about 4 s in all | — | — |
+| R-OCI-060 (an OCI chart) | `TestR_OCI_060_…` of `internal/formats/oci`: the images, a cut annotation, the provenance candidate and the kit's case; of `internal/signatures/scheme/openpgp`: a provenance held to its chart layer; web unit `chart-facts.spec.ts` | `TestR_OCI_060_AChartsProvenanceLayerIsCheckedAndGated` (area `oci`, about 4 s): a provenance valid, one over another chart invalid, the gate refuses that one | — | — |
+| R-OCI-058 | `TestR_OCI_058_…` of `internal/formats/oci`: a moved tag's rows, the view data, the guide; web unit of the block | `TestR_OCI_058_ATagsEarlierImageStandsWithItUntilTheRetentionRemovesIt` (area `oci`, about 2 s) | — | — |
 
 ## Catalog coverage
 
@@ -1758,7 +1759,7 @@ T-16; "F4" means it stays in FULL.md F4 for a later phase; "Not offered" means Q
 | PKG-OCI-015 BuildKit and registry caches | Built: both forms stored and pulled, kind `build-cache`, not scanned, never the latest; Buildx's commands | R-OCI-053, Q-OCI-311 |
 | PKG-OCI-016 WebAssembly modules | Built with `wkg`: kind `wasm`, the config's facts, `wkg`'s snippets; `wasm-to-oci`'s artifacts known, the tool not offered | R-OCI-054, Q-OCI-312, Q-OCI-326, Q-OCI-327 |
 | PKG-OCI-017 ORAS | Built: a client of the format with its snippets, offered for an artifact that is no image, chart or model; not run in the e2e set (Q-OCI-304) | R-OCI-050, Q-OCI-306 |
-| PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands, and Helm's e2e case; its images and its provenance specified (not built); the index-based flavor is the format `helm` | R-OCI-042, R-OCI-060 |
+| PKG-OCI-018 Helm charts in OCI repositories | Built read-only: a chart's facts, README, values and Helm's commands, and Helm's e2e case; its images and its provenance, verified and gated; the index-based flavor is the format `helm` | R-OCI-042, R-OCI-060 |
 | PKG-OCI-019 Setup instructions | Built for Docker (with Buildx's cache commands), Podman, Helm, the four model clients and `wkg` | R-OCI-030, R-OCI-050, R-OCI-053, R-OCI-054 |
 | PKG-OCI-020 Scanning limited to images | [vulnerability-scanning.md](../vulnerability-scanning.md#images) R-VULN-033 | Built |
 
@@ -2279,7 +2280,7 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 | Endpoints with exposure rules | — | Served: tags by globs and a range over the tag order, digests by what an exposed tag reaches (Q-OCI-319) | R-OCI-057 |
 | A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; the tag's version page lists it with its digest in the details, the guide names `oras tag` and `docker buildx imagetools create` | R-OCI-058 |
 | Promotion | — | Client-side only, through a mount (R-OCI-012); the guide's part "Promote an image" names the two copies (OC-3) | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
-| Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042); the provenance not read; no image list; login, push and `install --verify` through a virtual repository in the set `oci` | R-OCI-060 |
+| Helm v4.3.3 (`helm push`, `pull`/`install oci://`, `registry login`) | See R-OCI-060 | Stored and shown as a chart (R-OCI-042) with its images and its verified provenance; login, push and `install --verify` through a virtual repository in the set `oci` | R-OCI-060 |
 | Tag resolution by push time; labels as properties | — | Member order (Q-OCI-18); labels on the version page (R-OCI-040) | not offered: Q-OCI-316, Q-OCI-317 |
 
 ### R-OCI-053 · BuildKit's registry cache
@@ -2583,10 +2584,16 @@ are listed; the object store counts no request; a dry run without `deploy` on th
 ### R-OCI-060 · A Helm chart's images and provenance, and Helm's case
 Priority: **P1** · Covers: PKG-OCI-018
 
-Status: **Partly built** (OC-P1, OC-5): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
+Status: **Built** (OC-P1, OC-5, OC-4, 2026-12-13): the two readers, `ImagesOf` and `ParseProvenance`, in the leaf both formats import
 ([chartarchive](../../../internal/formats/chartarchive/chartarchive.go), Q-ARCH-1210); Helm's case in the set `oci`
-([oci_helm_test.go](../../../test/e2e/oci_helm_test.go)), which needed no change of Quader. Not built: the images and the provenance of an
-OCI chart (package OC-4).
+([oci_helm_test.go](../../../test/e2e/oci_helm_test.go)), which needed no change of Quader; the images (`chartImagesOf` of
+[view_facts.go](../../../internal/formats/oci/view_facts.go)) and the provenance layer as a signature candidate
+([chart_provenance.go](../../../internal/formats/oci/chart_provenance.go)), held to its chart layer by the OpenPGP check's locator
+`provenance:sha256:<chart layer>` ([content.go](../../../internal/signatures/scheme/openpgp/content.go),
+[Q-SIG-473](../signatures.md#q-sig-473--an-oci-charts-provenance-is-held-to-its-chart-layer-by-the-openpgp-checks-locator)). A cut images
+annotation (above 4 KiB, R-OCI-042) lists its whole entries and counts one more as omitted; only a provenance layer's first signature packet
+is named, as Helm writes one. A remote's chart whose provenance layer no client fetched reads as malformed
+([H-3374](../../security/artifact-signatures.md#h-3374--a-remotes-chart-whose-provenance-layer-was-not-stored-reads-as-malformed)).
 
 What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`, `pkg/registry/client.go`]:
 
@@ -2595,7 +2602,7 @@ What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`,
 | `helm registry login <host> --password-stdin` | An OAuth2 password grant `POST` to the realm first (`ForceAttemptOAuth2`), then the `GET` with Basic | The token service answers both (Q-OCI-52, Q-OCI-57) |
 | `helm push app-0.2.0+b.1.tgz oci://<host>/web/docker` | The chart layer and, when `app-0.2.0+b.1.tgz.prov` lies beside it, a provenance layer; the tag `0.2.0_b.1` (`+` written `_`) | A push through a virtual lands in its deploy target (R-OCI-028) |
 | `helm pull`/`install oci://<host>/web/docker/app` without `--version` | `GET …/tags/list`; each tag read as SemVer with `_` as `+`; the highest taken | The virtual's tags list is the members' union (R-OCI-027) |
-| `--verify --keyring <file>` | The provenance layer fetched and checked | Stored and served as a blob |
+| `--verify --keyring <file>` | The provenance layer fetched and checked | Stored, served as a blob, and verified as the publisher's signature |
 
 - **Images.** The chart's `artifacthub.io/images` annotation (in its Chart.yaml, read with its facts, R-OCI-042) is shown as the block
   **Images** of [api-and-ui.md](../api-and-ui.md) Q-UI-2030, by the reader Helm's format uses ([helm.md](helm.md) R-HELM-022), moved into the leaf

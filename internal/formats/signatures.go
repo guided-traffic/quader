@@ -288,6 +288,10 @@ const (
 	SignatureLocatorCleartext = "cleartext"
 	// SignatureLocatorEntryPrefix starts the locator of an entry of an archive: "entry:MANIFEST.json".
 	SignatureLocatorEntryPrefix = "entry:"
+	// SignatureLocatorProvenancePrefix starts the locator of a Helm provenance's cleartext held to a chart archive by its digest:
+	// "provenance:sha256:<hex>", the chart layer of an OCI chart's manifest (signatures.md Q-SIG-470). The check reads the cleartext and
+	// refuses it, digest_mismatch, unless the archive's line of its files names that digest.
+	SignatureLocatorProvenancePrefix = "provenance:"
 )
 
 // MaxSignatureRaw is the most bytes of a signature object kept as bytes in the store (R-SIG-003, Q-SIG-22).

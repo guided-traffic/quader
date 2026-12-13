@@ -146,7 +146,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 
 | Format | Signatures | Subject | Role | Where the client gets them | Requirement |
 |---|---|---|---|---|---|
-| OCI | Notation (`notary.x509`, JWS or COSE); a Sigstore bundle (cosign 3, keyless or with a key or its own PKI); the older cosign layout (tag `sha256-<hex>.sig`, layers `application/vnd.dev.cosign.simplesigning.v1+json`); attestations (`.att`, DSSE in-toto, Sigstore bundles of attestations); SBOMs (`.sbom`, referrers of an SBOM type); BuildKit's attestation entries of an index; a Helm chart's provenance layer (OpenPGP, `publisher`, [formats/oci.md](formats/oci.md) R-OCI-060, specified on 2026-12-12) | the manifest or index digest | `publisher`, `provenance`, `attestation` | the referrers API; the referrers tag `sha256-<hex>`; the tags `sha256-<hex>.sig`, `.att`, `.sbom` | R-SIG-023 to R-SIG-027 |
+| OCI | Notation (`notary.x509`, JWS or COSE); a Sigstore bundle (cosign 3, keyless or with a key or its own PKI); the older cosign layout (tag `sha256-<hex>.sig`, layers `application/vnd.dev.cosign.simplesigning.v1+json`); attestations (`.att`, DSSE in-toto, Sigstore bundles of attestations); SBOMs (`.sbom`, referrers of an SBOM type); BuildKit's attestation entries of an index; a Helm chart's provenance layer (OpenPGP, `publisher`, held to its chart layer, [formats/oci.md](formats/oci.md) R-OCI-060) | the manifest or index digest | `publisher`, `provenance`, `attestation` | the referrers API; the referrers tag `sha256-<hex>`; the tags `sha256-<hex>.sig`, `.att`, `.sbom` | R-SIG-023 to R-SIG-027 |
 | npm | the registry signature over `<name>@<version>:<integrity>` (ECDSA P-256, `dist.signatures`); the provenance attestation (Sigstore, SLSA provenance); the registry's publish attestation | the version and its tarball | `registry`, `provenance` | `dist.signatures` of the document; `-/npm/v1/keys`; `dist.attestations` and `-/npm/v1/attestations/<name>@<version>` | R-SIG-028 |
 | NuGet | the author signature or the repository signature as the primary signature, a repository countersignature; CMS `SignedData` with an RFC 3161 timestamp | the package (a hash of its unsigned bytes) | `publisher` (author), `registry` (repository) | `.signature.p7s` inside the `.nupkg` | R-SIG-029 |
 | Debian | OpenPGP signatures of the release document (`InRelease`, `Release.gpg`); apt checks no signature of a package | the release document, which names the index files, which name each package's SHA-256 | `registry` | `dists/<suite>/InRelease`, `Release`, `Release.gpg` | R-SIG-030 |
@@ -7722,8 +7722,9 @@ remote read "Signaturen, die dieses Format kennt: publish attestation, provenanc
 
 ### Q-SIG-470 · An OCI chart's provenance layer is a publisher's signature of its manifest
 
-Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Not built
-(package OC-4 of [oci-plan.md](../projektplan/plans/oci-plan.md)).
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Built
+(OC-4, 2026-12-13): [chart_provenance.go](../../internal/formats/oci/chart_provenance.go), the check of
+[Q-SIG-473](#q-sig-473--an-oci-charts-provenance-is-held-to-its-chart-layer-by-the-openpgp-checks-locator).
 
 Context: `helm push` stores a chart's `.prov` as a layer of the media type `application/vnd.cncf.helm.chart.provenance.v1.prov` beside the
 chart layer [V-live, Helm v4.3.3 `pkg/pusher/ocipusher.go`]. Its signed text names the SHA-256 of the chart archive, which is the chart
@@ -7736,6 +7737,22 @@ layer's digest. OCI's signatures are judged per manifest (R-SIG-063).
 | (c) Not read | Nothing to build | A signature stored and never checked |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-002's OCI row; [formats/oci.md](formats/oci.md) R-OCI-060.
+
+### Q-SIG-473 · An OCI chart's provenance is held to its chart layer by the OpenPGP check's locator
+
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner objects. Built
+(OC-4): `provenanceText` of [content.go](../../internal/signatures/scheme/openpgp/content.go).
+
+Context: Q-SIG-470 makes the provenance valid only when its signed text names the chart layer's SHA-256. The check reads the signature's
+blobs, not the manifest it is held to.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The format names the chart layer in the content locator `provenance:sha256:<hex>`; the OpenPGP check reads the signed text with `chartarchive.ProvenanceText` and answers `invalid`, `digest_mismatch`, before any key, when it names another digest (chosen) | No OCI in the check; the binding is part of what is verified and re-verified, as `entry:MANIFEST.json` binds an Ansible collection | A locator kind that only Helm's provenance uses |
+| (b) The check reads the subject manifest and finds its chart layer | The locator stays `cleartext` | The signatures layer learns OCI's manifests |
+| (c) The format compares the digests when it detects the layer | No change of the check | A wrong binding would never be shown as invalid, only left out; a re-check skips it |
+
+**Choice:** (a). **Applied in the spec:** [formats/oci.md](formats/oci.md) R-OCI-060.
 
 ## What this does not cover
 

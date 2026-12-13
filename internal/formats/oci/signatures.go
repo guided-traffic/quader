@@ -67,6 +67,12 @@ func (signatureAdapter) Declaration() formats.SignatureDeclaration {
 			Covers: "the manifest or index digest", Client: client,
 		},
 		{
+			Name: "provenance file", Schemes: []string{formats.SignatureSchemeOpenPGP}, Role: formats.SignatureRolePublisher,
+			Location: "a Helm chart's layer application/vnd.cncf.helm.chart.provenance.v1.prov, beside its chart layer",
+			Covers:   "the chart's manifest, by the chart layer's SHA-256 its signed text names",
+			Client:   "the provenance layer, which helm pull --verify and helm install --verify read",
+		},
+		{
 			Name: "attestation or SBOM", Schemes: []string{formats.SignatureSchemeUnknown, formats.SignatureSchemeCosignLegacy},
 			Role: formats.SignatureRoleAttestation, Location: "a referrer of another artifact type, the tag sha256-<hex>.sbom, BuildKit's attestation entries of an index",
 			Covers: "the manifest or index digest", Client: client,
@@ -125,6 +131,7 @@ func detectSignatures(ev formats.SignatureEvent) ([]formats.SignatureCandidate, 
 			}
 		}
 		out = append(out, buildkitCandidates(m, ev.Path.Path)...)
+		out = append(out, chartProvenanceCandidates(m, self, ev.Path.Path)...)
 	case suffix == "":
 		out = referrersTagCandidates(m, subject, ev.Path.Path)
 	default:

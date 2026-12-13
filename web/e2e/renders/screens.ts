@@ -7,6 +7,7 @@ import { locale } from './paths';
 import { ui } from '../texts';
 import { earlierImages, earlierImagesAll, earlierImagesBlock, earlierImagesNone } from './earlier-images';
 import { ociKinds, wasmFacts } from './oci-kinds';
+import { chartProvenance } from './oci-kinds';
 import {
   Kind,
   kinds,
@@ -5014,6 +5015,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-oci-earlier-none', path: ver(P, { format: 'oci', name: earlierImages.moved.name }, earlierImages.moved.still), kinds: ['plain'], walk: earlierImagesNone, de: true },
   { id: 'package-version-oci-earlier', path: ver(P, { format: 'oci', name: earlierImages.moved.name }, earlierImages.moved.tag), kinds: ['plain'], walk: earlierImagesBlock, de: true },
   { id: 'package-version-oci-earlier-many', path: ver(P, { format: 'oci', name: earlierImages.many.name }, earlierImages.many.tag), kinds: ['plain'], walk: earlierImagesAll, de: true },
+  // An OCI chart pushed with its .prov (R-OCI-060): Details with its images and its provenance, the signature's badge beside it; the head.
+  { id: 'package-version-oci-chart-provenance', path: `${ver(P, { format: 'oci', name: ociKinds.chart.name }, ociKinds.chart.tag)}?tab=details`, kinds: ['plain'], walk: chartProvenance, de: true },
+  { id: 'package-version-oci-chart-signed', path: ver(P, { format: 'oci', name: ociKinds.chart.name }, ociKinds.chart.tag), kinds: ['plain'], walk: versionHead, de: true },
   // The repository's list of images and models: a model is marked as one (R-UI-287).
   { id: 'package-oci-models', path: `${P}/repositories/images`, kinds: ['plain'], tables: repositoryItems, de: true },
   // An image refused while it is not checked: the notice names the state of its scan and what happens next (Q-VULN-272).

@@ -14,6 +14,7 @@ import { expectStatus, mainProject, patient, registryToken } from './seed';
  *   wasm/http-router   a WebAssembly component as wkg pushes it (the config of the recording of R-OCI-054), targeting a world, with twelve
  *                      exports and eight imports
  *   wasm/hello-core    a core module as wkg pushes it: an empty component member and no interface
+ *   charts/signed      a Helm chart as `helm push` pushes it with its .prov (R-OCI-060): two images and a provenance layer
  *
  * Every blob is a few hundred bytes; a run again pushes the same bytes.
  */
@@ -21,7 +22,17 @@ export const ociKinds = {
   cache: { name: 'builds/portal-api', image: '1.4.0', tag: 'buildcache', index: 'buildcache-index' },
   component: { name: 'wasm/http-router', tag: '0.3.2' },
   module: { name: 'wasm/hello-core', tag: '0.1.0' },
+  // charts/signed: a Helm chart as `helm push` pushes it with its .prov (R-OCI-060): the signed chart of test/integration/helmlocal/testdata
+  // as the chart layer, its provenance as the provenance layer, and two images in the annotation of its Chart.yaml.
+  chart: { name: 'charts/signed', tag: '0.1.0' },
 } as const;
+
+/** The Details tab of an OCI chart: its images and its provenance with the signature's badge (R-OCI-060). */
+export async function* chartProvenance(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="chart-images"]')).toBeVisible();
+  await expect(page.locator('main [data-testid="chart-provenance"]')).toBeVisible();
+  yield '';
+}
 
 /** The Details tab of a WebAssembly component: its world, platform, author, time and interfaces (R-OCI-054). */
 export async function* wasmFacts(page: Page): AsyncGenerator<string> {
@@ -127,5 +138,37 @@ export async function seedOciKinds(ctx: APIRequestContext, edge: string, pat: st
     'hello_core.wasm',
     { created: '2026-12-08T14:35:02.118733Z', author: null, architecture: 'wasm', os: 'wasip2', component: { exports: [], imports: [], target: null } },
     Buffer.concat([Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]), Buffer.alloc(240, 2)]),
+  );
+
+  // charts/signed: the config (Chart.yaml as JSON), the chart layer and the provenance layer, as `helm push` writes them.
+  const chart = await push(ociKinds.chart.name);
+  const signed = join(root, 'test', 'integration', 'helmlocal', 'testdata');
+  const chartLayer = await chart.blob(readFileSync(join(signed, 'signed-0.1.0.tgz')));
+  const provLayer = await chart.blob(readFileSync(join(signed, 'signed-0.1.0.tgz.prov')));
+  const chartConfig = await chart.blob(
+    json({
+      apiVersion: 'v2',
+      name: 'signed',
+      description: 'A signed chart',
+      type: 'application',
+      version: ociKinds.chart.tag,
+      annotations: {
+        'artifacthub.io/images': '- name: gateway\n  image: registry.example-company.com/platform/gateway:2.4.1\n- name: redis\n  image: docker.io/library/redis:7.4\n',
+      },
+    }),
+  );
+  await chart.manifest(
+    ociKinds.chart.tag,
+    json({
+      schemaVersion: 2,
+      mediaType: ociManifest,
+      config: { mediaType: 'application/vnd.cncf.helm.config.v1+json', ...chartConfig },
+      layers: [
+        { mediaType: 'application/vnd.cncf.helm.chart.content.v1.tar+gzip', ...chartLayer },
+        { mediaType: 'application/vnd.cncf.helm.chart.provenance.v1.prov', ...provLayer },
+      ],
+      annotations: { 'org.opencontainers.image.title': 'signed', 'org.opencontainers.image.version': ociKinds.chart.tag },
+    }),
+    ociManifest,
   );
 }
