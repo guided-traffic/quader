@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
@@ -162,6 +163,35 @@ func TestR_REPO_023_ClaimsReachTheMergedEntriesOfEveryReplica(t *testing.T) {
 	}
 	if remote.Count("metadata:") != remoteCalls {
 		t.Fatalf("a name a local member claims reached the remote member: %v", remote.Calls())
+	}
+}
+
+// TestR_REPO_023_AVirtualRepositoryOfTheFilesProtocolPutsNoClaimInEffect: a virtual repository of the files protocol lists members of
+// every format and routes by no claim (Q-REPO-543), so two repositories of a format that only it lists are not in effect together: the
+// first publish of a name that the other member claims, by a members claim and by a global one, claims it in its own repository.
+// Integration, area virtual: one replica, three repositories, two auto claims without a version; well under a second after the start.
+func TestR_REPO_023_AVirtualRepositoryOfTheFilesProtocolPutsNoClaimInEffect(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("virt-a", replicaOpts{grants: standardGrants()})
+	ctx := context.Background()
+	a.create("team-local", "local", `"local":{"autoClaim":false}`)
+	if _, err := a.svc.PutClaims(ctx, caller, qr("team-local"), repository.MatchAny(), repository.ClaimInput{Claims: []repository.ClaimEntry{
+		{Pattern: "acme-*"}, {Pattern: "corp-*", Scope: repository.ScopeGlobal},
+	}}, allowGlobal); err != nil {
+		t.Fatal(err)
+	}
+	a.create("sandbox", "local", `"local":{"autoClaim":true}`)
+	a.createOf(vt.FilesFormat, "files-all", "virtual", `"virtual":{"members":["team-local","sandbox"]}`)
+	for _, name := range []string{"acme-util", "corp-util"} {
+		if err := a.db.InTx(ctx, func(tx meta.Tx) error {
+			res, err := a.routing.AutoClaim(ctx, tx, a.repo("sandbox"), name, caller, a.checked("sandbox", name))
+			if err == nil && !res.Created {
+				t.Errorf("the first publish of %s through no virtual repository of its format: %v, want its exact claim", name, res)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

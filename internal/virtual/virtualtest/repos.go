@@ -22,7 +22,11 @@ type exactNames struct{}
 
 func (exactNames) Normalize(name string) (string, bool) { return name, name != "" }
 
-// Catalog registers the test format: package names, claims, the three classes.
+// FilesFormat is the ID of the test format whose protocol is /files/: its virtual repository takes members of every format and routes
+// by no claim (repositories-and-proxy.md Q-REPO-543).
+const FilesFormat = "pkgfiles"
+
+// Catalog registers the test format (package names, claims, the three classes) and FilesFormat (paths, no names, the three classes).
 func Catalog() *catalog.Registry {
 	r := catalog.NewRegistry()
 	r.Register(catalog.Entry{Facts: catalog.Facts{
@@ -30,6 +34,10 @@ func Catalog() *catalog.Registry {
 		ProtocolBasePath: "/api/" + Format + "/{project}/{key}/", PatternSubject: catalog.SubjectName,
 		PackageNames: true, PriorityMembers: true, PinsAndClaims: true,
 	}, Names: exactNames{}})
+	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: FilesFormat, Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: FilesFormat,
+		ProtocolBasePath: catalog.FilesBasePath, PatternSubject: catalog.SubjectPath,
+	}})
 	return r
 }
 

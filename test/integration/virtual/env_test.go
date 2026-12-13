@@ -332,7 +332,13 @@ var caller = repository.Caller{Actor: audit.Actor{Kind: "user", ID: "0198a000-00
 // key, class and format.
 func (r *replica) create(key, class, extra string) repository.Repository {
 	r.t.Helper()
-	doc := fmt.Sprintf(`{"key":%q,"class":%q,"format":%q`, key, class, vt.Format)
+	return r.createOf(vt.Format, key, class, extra)
+}
+
+// createOf is create for a repository of another format of the test catalog: vt.FilesFormat.
+func (r *replica) createOf(format, key, class, extra string) repository.Repository {
+	r.t.Helper()
+	doc := fmt.Sprintf(`{"key":%q,"class":%q,"format":%q`, key, class, format)
 	if class == "remote" && extra == "" {
 		extra = `"remote":{"url":"https://upstream.example.test/"}`
 	}

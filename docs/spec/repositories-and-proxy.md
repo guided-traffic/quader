@@ -1522,7 +1522,11 @@ patterns.
   audit event records `autoClaim: skipped`. In those virtual repositories the name keeps resolving
   from the claiming repository. Otherwise the exact auto claim, being the most specific match,
   would let any `deploy` holder of one team's repository take over a name that another team
-  claims in a shared virtual repository. The claim of a repository being deleted takes part in no such decision: its delete asked
+  claims in a shared virtual repository. Only a virtual repository of the deploying repository's format counts: one of the files
+  protocol lists members of every format and routes by no claim
+  ([Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own)),
+  so a repository only such a one contains claims the name (`TestR_REPO_023_AVirtualRepositoryOfTheFilesProtocolPutsNoClaimInEffect`).
+  The claim of a repository being deleted takes part in no such decision: its delete asked
   for the names it leaves ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)), and a first
   publish during the deletion job claims the name as if the row were gone. Taking a name over on purpose is a manual claim, which
   needs `manage` and is reported as `claim_overlaps`. A manual claim of a pattern that an automatic claim of the same

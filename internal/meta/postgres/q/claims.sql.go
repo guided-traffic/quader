@@ -13,7 +13,10 @@ import (
 
 const autoClaimState = `-- name: AutoClaimState :one
 SELECT r.claims_version,
-       EXISTS (SELECT 1 FROM virtual_members WHERE member_id = r.id) AS is_member,
+       EXISTS (SELECT 1
+                 FROM virtual_members m
+                 JOIN repositories v ON v.id = m.virtual_id
+                WHERE m.member_id = r.id AND v.format = r.format) AS is_member,
        ARRAY(SELECT c.pattern FROM namespace_claims c WHERE c.repo_id = r.id ORDER BY c.pattern COLLATE "C")::text[] AS patterns
   FROM repositories r
  WHERE r.id = $1::bigint
@@ -26,9 +29,10 @@ type AutoClaimStateRow struct {
 }
 
 // What the decision of an auto claim reads, in one snapshot and with no lock (R-REPO-023,
-// Q-ARCH-1118): the claims version, whether a virtual repository lists the repository as a
-// member (only then can another repository's claim be in effect together with its own), and
-// the patterns of its claims in byte order.
+// Q-ARCH-1118): the claims version, whether a virtual repository of the repository's format
+// lists it as a member (only then can another repository's claim be in effect together with its
+// own; one of another format routes by no claim, Q-REPO-543), and the patterns of its claims in
+// byte order.
 func (q *Queries) AutoClaimState(ctx context.Context, repoID int64) (AutoClaimStateRow, error) {
 	row := q.db.QueryRow(ctx, autoClaimState, repoID)
 	var i AutoClaimStateRow
@@ -508,8 +512,13 @@ SELECT c.repo_id, r.key AS repo_key, c.pattern, c.scope,
        EXISTS (SELECT 1
                  FROM virtual_members a
                  JOIN virtual_members b ON b.virtual_id = a.virtual_id
-                WHERE a.member_id = c.repo_id AND b.member_id = $1::bigint) AS shares_virtual,
-       EXISTS (SELECT 1 FROM virtual_members WHERE member_id = $1::bigint) AS in_virtual
+                 JOIN repositories v ON v.id = a.virtual_id
+                WHERE a.member_id = c.repo_id AND b.member_id = $1::bigint
+                  AND v.format = $2::text) AS shares_virtual,
+       EXISTS (SELECT 1
+                 FROM virtual_members m
+                 JOIN repositories v ON v.id = m.virtual_id
+                WHERE m.member_id = $1::bigint AND v.format = $2::text) AS in_virtual
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
  WHERE r.format = $2::text AND c.repo_id <> $1::bigint AND r.lifecycle = 'active'
@@ -532,12 +541,14 @@ type ListOtherClaimsRow struct {
 
 // The claims of the other repositories of a format with the two facts that decide
 // whether one is in effect together with a repository: whether the two share a
-// virtual repository, and whether the repository is a member of any (a global
-// claim is in effect in every virtual repository, so it matters only to a
-// repository some virtual repository contains). A repository being deleted is left
-// out: its claims keep routing until the deletion job removes the row (Q-REPO-106),
-// but they decide no new claim, as they decide no shadowing check (Q-REPO-530).
-// R-REPO-023, R-REPO-048.
+// virtual repository of the format, and whether the repository is a member of any
+// (a global claim is in effect in every virtual repository of the format, so it
+// matters only to a repository such a virtual repository contains). A virtual
+// repository of another format, the files protocol's that takes members of every
+// format, routes by no claim (Q-REPO-543) and counts for neither. A repository being
+// deleted is left out: its claims keep routing until the deletion job removes the
+// row (Q-REPO-106), but they decide no new claim, as they decide no shadowing check
+// (Q-REPO-530). R-REPO-023, R-REPO-048.
 func (q *Queries) ListOtherClaims(ctx context.Context, arg ListOtherClaimsParams) ([]ListOtherClaimsRow, error) {
 	rows, err := q.db.Query(ctx, listOtherClaims, arg.RepoID, arg.Format)
 	if err != nil {
@@ -666,7 +677,8 @@ SELECT m.virtual_id, v.config_version AS virtual_version,
        array_agg(o.member_id ORDER BY o.member_id)::bigint[] AS members, bool_or(r.class = 'remote')::boolean AS has_remote,
        COALESCE(array_agg(o.member_id ORDER BY o.member_id) FILTER (WHERE r.class = 'remote'), '{}')::bigint[] AS remotes
   FROM virtual_members m
-  JOIN repositories v ON v.id = m.virtual_id
+  JOIN repositories l ON l.id = m.member_id
+  JOIN repositories v ON v.id = m.virtual_id AND v.format = l.format
   JOIN virtual_members o ON o.virtual_id = m.virtual_id
   JOIN repositories r ON r.id = o.member_id
  WHERE m.member_id = $1::bigint
@@ -682,10 +694,12 @@ type MembershipsOfMemberRow struct {
 	Remotes        []int64
 }
 
-// The virtual repositories that list the repository, each with its configuration version, the ids of its members in id order,
-// whether one of them is remote and the ids of the remote ones: what the auto claim's membership and the shadowing check's exposure
-// set are read from (R-REPO-023, R-REPO-048). The pre-commit step of a first publish reads it after it holds the repository's row,
-// which every change of a member list and every update of a virtual repository that lists it waits for (Q-ARCH-1118).
+// The virtual repositories of the repository's format that list the repository, each with its configuration version, the ids of its
+// members in id order, whether one of them is remote and the ids of the remote ones: what the auto claim's membership and the
+// shadowing check's exposure set are read from (R-REPO-023, R-REPO-048). A virtual repository of another format (the files protocol's,
+// Q-REPO-543) routes by no claim and shadows nothing, so it is left out. The pre-commit step of a first publish reads it after it holds
+// the repository's row, which every change of a member list and every update of a virtual repository that lists it waits for
+// (Q-ARCH-1118).
 func (q *Queries) MembershipsOfMember(ctx context.Context, repoID int64) ([]MembershipsOfMemberRow, error) {
 	rows, err := q.db.Query(ctx, membershipsOfMember, repoID)
 	if err != nil {
