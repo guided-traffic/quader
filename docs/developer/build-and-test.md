@@ -566,6 +566,8 @@ test run alone from the test binary, its processes included:
 | `TestE2ELegsOwnEveryFormatsJobAndClientsPins` | 5.3, 5.2, 5.1 | 0.1, 0.1, 0.1 | one `--owner` call for the jobs and one for the pins (it takes several names), not one per name |
 | `TestPublishCoverageRecordRetriesARaceAndNothingElse` | 7.1, 7.1, 7.2 | 4.7, 5.0, 4.5 | the other job's publish is the remote's `receivepack` of the racing runs (git's configuration from the environment), not a shell in front of every git call of the script; the history's five commits by one `git fast-import` |
 | `TestPublishCoverageRecordFromTheNearestRun`, `TestFetchE2EReportsChoosesByCommit` | 4.3, 1.4 | 3.3, 1.1 | the history by one `git fast-import` |
+| `TestEveryIntegrationPackageRunsInExactlyOneShard` | 9.1, 6.3, 7.1 | 2.8, 2.8, 2.6 | the first shard's `make` lists the packages, as the Makefile does; the others take the list on their command line, so `go list -tags integration` runs once, not five times |
+| `TestAFormatsBrowserJourneysRunInItsOwnLeg` | 2.1, 2.1, 2.0 | 0.6, 0.6, 0.5 | the formats' routes as one expression, read once over a journey, not once per format; only the files that call `runFormatJourney` read for their functions |
 
 The whole package in that mode, as the unit job runs it: 97, 97 and 101 CPU seconds and 54, 44 and 82 s before; 73, 74 and 74 CPU
 seconds and 31, 33 and 41 s after. What the script answers is unchanged: `--classify`, `--screens`, `--lists` and `--owner` over the
@@ -576,6 +578,11 @@ about 60 ms sooner and, for a push that changed release.yml, ends about 400 ms s
 The malware scanner's blob token (`internal/auth/registrytoken/blob.go`) started the OCI leg through the token service's pattern; it
 is shared code now (`shared_inside_format`, so the reference leg) and the leg `vuln`'s, which runs the malware scanning's end-to-end
 case.
+
+The two tests at the end of the table came later (the same mode). The whole package then: 74, 72 and 76 CPU seconds before; 61, 65
+and 69 after. Each test still fails on what it names, checked by planting it: a route of Helm and one of PyPI in a journey of
+access-long; a journey's file that a Go test runs and that does not exist; a shard of the matrix the Makefile no longer has; a shard
+the Makefile has beyond the matrix; the Makefile listing only one package.
 
 ### Architecture test
 

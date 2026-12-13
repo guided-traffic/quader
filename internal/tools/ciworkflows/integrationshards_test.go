@@ -17,9 +17,14 @@ import (
 // does not wait for would drop the requirements only its report proves. This test reads the matrix, asks the Makefile for the
 // packages of each shard and of none, and reads the list of reports the evidence requires.
 
-// shardPackages is what `make test-integration SHARD=<shard>` would run, and every integration package, from the Makefile.
-func shardPackages(printer, shard string) (pkgs, all []string, err error) {
-	cmd := exec.Command("make", "-s", "-f", "Makefile", "-f", printer, "ciworkflows-print-shard", "SHARD="+shard)
+// shardPackages is what `make test-integration SHARD=<shard>` would run, and every integration package, from the Makefile. Given the
+// packages (`known`), the make takes them for its own `go list` of them, the cost of a make here.
+func shardPackages(printer, shard string, known []string) (pkgs, all []string, err error) {
+	args := []string{"-s", "-f", "Makefile", "-f", printer, "ciworkflows-print-shard", "SHARD=" + shard}
+	if known != nil {
+		args = append(args, "INTEGRATION_ALL="+strings.Join(known, " "))
+	}
+	cmd := exec.Command("make", args...)
 	cmd.Dir = repoRoot
 	// A run under `make test` passes its own flags and level down; the child is a make of its own.
 	for _, kv := range os.Environ() {
@@ -84,13 +89,20 @@ func TestEveryIntegrationPackageRunsInExactlyOneShard(t *testing.T) {
 		err       error
 	}
 	answers := make(map[string]answer, len(shards)+1)
+	// The first shard's make lists the packages as the Makefile does; the others take that list, so the `go list` of every integration
+	// package (a second of CPU each) runs once, not once per shard.
+	pkgs, known, err := shardPackages(printer, shards[0], nil)
+	answers[shards[0]] = answer{pkgs, known, err}
+	if err != nil {
+		t.Fatalf("make test-integration SHARD=%s: %v", shards[0], err)
+	}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	for _, s := range append(slices.Clone(shards), beyond) {
+	for _, s := range append(slices.Clone(shards[1:]), beyond) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			pkgs, all, err := shardPackages(printer, s)
+			pkgs, all, err := shardPackages(printer, s, known)
 			mu.Lock()
 			answers[s] = answer{pkgs, all, err}
 			mu.Unlock()

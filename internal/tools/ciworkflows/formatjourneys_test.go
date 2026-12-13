@@ -23,12 +23,14 @@ func TestAFormatsBrowserJourneysRunInItsOwnLeg(t *testing.T) {
 	t.Parallel()
 	e2eDir := filepath.Join(repoRoot, "web", "e2e")
 	words := regexp.MustCompile(`[/._-]+`)
-	carrierFree := map[string]*regexp.Regexp{}
+	// One pattern for every format but the carrier npm, read once over a file: a pattern per format read each file once per format.
+	var carrierFree []string
 	for _, f := range e2eFormats {
 		if f != "npm" {
-			carrierFree[f] = regexp.MustCompile(`(/api/|repositories/new/)` + regexp.QuoteMeta(f) + `\b`)
+			carrierFree = append(carrierFree, regexp.QuoteMeta(f))
 		}
 	}
+	formatRoute := regexp.MustCompile(`(/api/|repositories/new/)(` + strings.Join(carrierFree, "|") + `)\b`)
 	journeys := map[string][]string{} // format -> spec files of web/e2e/formats/<format>/
 	err := filepath.WalkDir(e2eDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -67,10 +69,14 @@ func TestAFormatsBrowserJourneysRunInItsOwnLeg(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			for _, f := range slices.Sorted(maps.Keys(carrierFree)) {
-				if m := carrierFree[f].Find(raw); m != nil {
-					t.Errorf("web/e2e/%s, a journey of access-long, drives %s's %q: a format's journey belongs to web/e2e/formats/%s/, its leg", rel, f, m, f)
+			first := map[string][]byte{} // format -> its first route in the file
+			for _, m := range formatRoute.FindAllSubmatch(raw, -1) {
+				if f := string(m[2]); first[f] == nil {
+					first[f] = m[0]
 				}
+			}
+			for _, f := range slices.Sorted(maps.Keys(first)) {
+				t.Errorf("web/e2e/%s, a journey of access-long, drives %s's %q: a format's journey belongs to web/e2e/formats/%s/, its leg", rel, f, first[f], f)
 			}
 		}
 		return nil
@@ -196,6 +202,10 @@ func journeyRunners(t *testing.T) []journeyRun {
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
+		}
+		// Most of the files call no journey: their functions are not read.
+		if !bytes.Contains(raw, []byte("runFormatJourney(")) {
+			continue
 		}
 		rel, _ := filepath.Rel(repoRoot, path)
 		tests := fn.FindAllSubmatchIndex(raw, -1)

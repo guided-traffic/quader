@@ -1014,7 +1014,7 @@ uploaded as `e2e-<format>-playwright-<set>`.
 | [ansible/docs.spec.ts](../../web/e2e/formats/ansible/docs.spec.ts), [ansible/remote-docs.spec.ts](../../web/e2e/formats/ansible/remote-docs.spec.ts) | `TestAnsibleDocsJourney`, `TestAnsibleDocsRemoteScreens` (ansible) | the collection documentation of a local and a remote | R-ANS-033 to R-ANS-046 | see [The Ansible tests](#the-ansible-tests) |
 
 `TestAFormatsBrowserJourneysRunInItsOwnLeg` ([formatjourneys_test.go](../../internal/tools/ciworkflows/formatjourneys_test.go), about
-0.2 s) fails for a spec that names a format outside `formats/<format>/`, a spec in `tests/` that opens another format's repository than
+0.6 CPU seconds with the race detector and coverage) fails for a spec that names a format outside `formats/<format>/`, a spec in `tests/` that opens another format's repository than
 npm's (the shared journeys' carrier), a format journey no test of its set runs, and a leg that does not install the journeys before
 `make e2e`.
 
