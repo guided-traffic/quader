@@ -5,7 +5,7 @@ class local, its deploy and file reads (MVN-2) and its documents, removal and si
 remote with its presets and mirror (MVN-4, MVN-5, [below](#the-remote-class)), the class virtual (MVN-6,
 [below](#the-virtual-class)), the view and the extractors (MVN-7, [below](#the-view-and-the-extractors)), the exposure on an
 endpoint (MVN-8, [below](#exposure)), the sweep of superseded snapshot builds (MVN-9, [below](#the-sweep-of-superseded-snapshot-builds)),
-and the rule
+the setup, the guide and the screens (MVN-10, [below](#setup-guide-and-screens)), and the rule
 libraries (MVN-1): five leaves under `internal/formats/maven/` that read a path, a version, a POM and a JAR, and write the
 `maven-metadata.xml` documents, the way Maven and Maven Resolver do, so that the format, its data port and its adapters read them one way.
 They import `internal/formats/versionkey`, `internal/formats/untrusted`, the standard library and each other, no new module, and declare
@@ -204,6 +204,30 @@ the request's view (`formats.DocumentView`) lets through.
 A rule's range is one or more of Maven's ranges, read by `version.ParseConstraint` and held by `RangeHolds` (Q-MVN-41). A document's
 `ETag` and checksum files are of its filtered bytes, so they change with what it lists.
 
+## Setup, guide and screens
+
+The clients `maven` and `gradle` (MVN-10, R-MVN-020) name one credential, `quader`, in every block (Q-MVN-45): Maven's `<server>`, the
+mirror, the profile's repositories and `distributionManagement`; Gradle's repository, from which `credentials(PasswordCredentials)` reads
+`quaderUsername` and `quaderPassword` out of `~/.gradle/gradle.properties`. The token is the setup's `${QUADER_TOKEN}`, which Maven 3
+expands from the environment in `settings.xml`, so the API's credential modes apply unchanged and the format contract stays as it is.
+
+| Class | `maven` configure | publish |
+|---|---|---|
+| local | `maven.settings.configure`: server and profile, Maven Central still read | `maven.pom.publish`, `gradle.publishing.publish` |
+| remote | `maven.settings-mirror.configure`: server, mirror of `*`, profile with snapshots on | none |
+| virtual | `maven.settings-mirror.configure` | to the deploy target |
+
+| File | Responsibility |
+|---|---|
+| [setup.go](../../internal/formats/maven/setup.go) | The two clients, `optionNames` for kit check 8 (`<password>`, `PasswordCredentials`), the eight templates and their parts |
+| [guide.go](../../internal/formats/maven/guide.go), [guide/](../../internal/formats/maven/guide/) | The guide's sections by class; the Kotlin DSL, the `<dependency>` block and `pluginManagement` stand here, not in a snippet |
+| [maven-facts.ts](../../web/src/app/views/packages/maven-facts.ts) | The version page's facts, links, licence, dependencies by scope, the files named by coordinates (Q-MVN-46), the earlier builds, `buildOf` of a stamp |
+| [maven-builds.ts](../../web/src/app/views/packages/maven-builds.ts) | **Earlier builds**: ten rows, then **Show all**; the stamp and the pinned version in a row's details |
+| [maven.ts](../../web/e2e/renders/maven.ts) | The renders' seed: `maven-local` with a release of five files, a snapshot of twelve builds and an in-repo dependency; the remote `maven-central` that fetches nothing; the virtual `maven-all` |
+
+The creation form is the generic one: the presets come from the descriptor (Maven Central the default), the format's settings from
+[settings.schema.json](../../internal/formats/maven/settings.schema.json) under **Advanced settings**.
+
 ## Tests
 
 | Tier | Package: what | Data | Package seconds (measured 2026-12-13; in parentheses as `make test` runs it, with `-race` and coverage) |
@@ -232,3 +256,6 @@ A rule's range is one or more of Maven's ranges, read by `version.ParseConstrain
 | Integration | [mavenlocal](../../test/integration/mavenlocal/sweep_test.go), in the same installation: the sweep of a repository with a one-day window under a test clock; the dry run through `POST /api/v1/system/tasks/maven-sweep/run`, the earlier builds, the tombstones, the actor `removal`, a second run, a re-deploy of a removed build (`R-MVN-009` subtest) | 11 files of bytes | 1.0 to 1.5 over three runs, the upper two on a loaded machine; shard b (`make integration-shards`, 2026-12-13) |
 | Unit | [mavenstub](../../test/mavenstub/): `TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost`, the e2e corpus on the stub's own host only, each file with its `.sha1`, the control API behind its token and out of the counters | the corpus, files under 1 KiB | 0.01 |
 | e2e | set `maven` ([maven_test.go](../../test/e2e/maven_test.go), [e2e.md](e2e.md#the-maven-tests)): Maven 3.10.3 and Gradle 9.9.4 in one client pod on the kind cluster, through a virtual over a local and a remote of the stub: a deploy and a resolve with `--strict-checksums`, a snapshot deployed twice, a release deployed again with other bytes, Gradle's publish with its `.module` and a resolve of `1.+` (`TestR_MVN_026_MavenClients`, `TestR_MVN_026_MavenAndGradle`) | under 10 KB | 41.7 to 42.1 for the go test over two runs; the step 80 s on a running cluster, 108 s on a fresh one |
+| Unit | `maven`: every snippet of the three classes signed in and anonymous, settings.xml read back by `encoding/xml` (`TestR_MVN_020_TheSnippetsOfEveryClass`); kit check 8 over the templates and the guide in `TestR_MVN_001_Conformance`; `api/v1`: settings.xml's `<repository>` element is no reader's part, the escaped placeholder of a class guide is (`TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart`) | strings | under 0.01 each; the kit 0.08 |
+| Web unit | [maven-facts.spec.ts](../../web/src/app/views/packages/maven-facts.spec.ts): a file named by its coordinates, a stamp read, the facts without a stamp, the dependencies by scope, the earlier builds | the view's metadata of one snapshot version | 0.02 for the 5 cases |
+| Renders | `new-maven-*`, `setup-maven*`, `package-maven-versions`, `package-version-maven*` over [maven.ts](../../web/e2e/renders/maven.ts): a release of five files, a snapshot version of twelve builds, an in-repo dependency; the selection keeps nine pairs on a push | files of 0.2 to 2 KiB, about 40 `PUT`s | 56 of worker time for the 11 pairs of screen and kind; the push's 9 pairs 48 (`new-maven-virtual` 8.9, `package-version-maven` 8.1) |

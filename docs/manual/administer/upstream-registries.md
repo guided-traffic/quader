@@ -19,6 +19,7 @@ in it, and it has no members, policies or service accounts.
 | Debian | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports (`upstream/debian`, `-security`, `ubuntu`, …), each with its archive keys |
 | Ansible Galaxy | Ansible Galaxy (`upstream/galaxy`) |
 | Go | Go module mirror (`upstream/golang`), its modules checked against sum.golang.org |
+| Maven | Maven Central, Google Maven, Gradle Plugin Portal (`upstream/maven-central`, `google`, `gradle-plugins`) |
 
 Each is addressed like any repository: `docker pull quader.example.com/upstream/docker-hub/library/nginx:1.27`. A release adds a new
 registry switched off, moves a changed address unless you set your own, and keeps a registry it drops as **No longer offered**, its
@@ -36,7 +37,7 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
 > project. If fewer should read it, lower its level first.
 
 - The row's switch saves at once. Switching off a registry that virtual repositories list says how many, in how many projects; they keep
-  it as a member and skip it while it is off.
+  it as a member and skip it while off.
 - Switching on a registry that virtual repositories list beside local repositories first lists every name it would then answer for
   there beside the local packages; **Switch on** switches it on, and the audit log records each name.
 - **Switch all on** switches on every registry that is off, each at **Internal**, a Private one too; it never makes one public. It asks
@@ -53,7 +54,7 @@ Every registry starts **switched off** and **Internal**: nothing reaches a publi
 | Broken link | It is off while virtual repositories list it, so they get nothing from it; the sentence names them |
 | Box | It is off and its cache still holds artifacts; the sentence says how much storage they take |
 
-The list updates by itself while you look at it.
+The list updates by itself.
 
 ## Who reads a registry
 

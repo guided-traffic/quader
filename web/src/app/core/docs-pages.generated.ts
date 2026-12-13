@@ -154,6 +154,7 @@ export interface DocPages {
     | 'upload-from-the-page';
   'formats/helm-charts': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
   'formats/go-modules': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
+  'formats/maven': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
   'formats/files':
     | 'browse'
     | 'publish-a-file-only-its-address-opens'

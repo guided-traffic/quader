@@ -4,7 +4,7 @@ Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (
 (MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
 the class remote with its presets and mirror (MVN-4, MVN-5), the class virtual (MVN-6), the view's facts and the adapters of the
 scanning, the runtime, the dependencies and the cleanup (MVN-7), the exposure on an endpoint (MVN-8), the sweep of superseded snapshot
-builds (MVN-9), the e2e set of Maven and Gradle (MVN-11). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+builds (MVN-9), the setup, the guide and the screens (MVN-10), the e2e set of Maven and Gradle (MVN-11). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -82,8 +82,8 @@ remote (MVN-4, [remote.go](../../../internal/formats/maven/remote.go)) and virtu
 `checksumAlwaysVerified`, `checksumRequireUnsupported`, `MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`, `Catalogue`,
 `NotifyAreas`), its data port ([formatdata/maven](../../../internal/formatdata/maven/store.go)), `RawDeployer`, `ScreenPublisher` and on
 the remote adapter `Catalogue` and `VersionProber`; kit `TestR_MVN_001_Conformance`. MVN-5 added `upstreamPresets`
-([presets.go](../../../internal/formats/maven/presets.go)) and on the remote adapter `MirrorLister` and `ProbeHinter`. Not built:
-`clients` (MVN-10) and the other interfaces of the list below (MVN-8).
+([presets.go](../../../internal/formats/maven/presets.go)) and on the remote adapter `MirrorLister` and `ProbeHinter`. MVN-10 added
+`clients` ([setup.go](../../../internal/formats/maven/setup.go)) and the guide ([guide.go](../../../internal/formats/maven/guide.go)), kit check 8.
 MVN-6 added the class virtual with `priorityMembers` and its adapter ([virtual.go](../../../internal/formats/maven/virtual.go), kit check 5).
 MVN-7 built `VulnerabilityAdapter`, `VersionLiner` and `DependencyRanges` (R-MVN-023, R-MVN-025) and the view's facts (R-MVN-021).
 
@@ -233,7 +233,8 @@ Priority: **P1** · Covers: PKG-MAVEN-004, PKG-MAVEN-012
 
 Status: **Built** (MVN-2): [upload.go](../../../internal/formats/maven/upload.go), [hooks.go](../../../internal/formats/maven/hooks.go);
 integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` (its subtest "R-MVN-006 … a deploy by one PUT per file"), unit `TestR_MVN_006_*`. Matrix parameters are not taken (H-3428); a
-checksum file and a `maven-metadata.xml` through `/files/` answer `400 invalid_path` (H-3429). The screen's upload is MVN-10's.
+checksum file and a `maven-metadata.xml` through `/files/` answer `400 invalid_path` (H-3429). No screen uploads a Maven file: no package of the plan builds one, and a deploy is `mvn deploy`
+or `gradle publish` (R-MVN-020).
 
 ```mermaid
 flowchart LR
@@ -269,7 +270,7 @@ Priority: **P1** · Covers: PKG-MAVEN-005
 Status: **Partly built**: the reader is built (MVN-1): `Read`, `Coordinates` and `Resolve` of
 [pom/pom.go](../../../internal/formats/maven/pom/pom.go); unit `TestR_MVN_007_*`. The check and its answers are built (MVN-2):
 `checkPOM` of [upload.go](../../../internal/formats/maven/upload.go), unit `TestR_MVN_007_APOMNamesItsPathsCoordinates`. Only the identity's
-elements are refused when repeated (Q-MVN-28). The facts the version shows are read by the screens of MVN-10.
+elements are refused when repeated (Q-MVN-28). The facts the version shows are read by the version page (MVN-10, R-MVN-021).
 
 - A `.pom` of a version (not a build's other files) is read within R-ARCH-028's bounds (1 MiB, XML without DTDs or entities,
   [xml.go](../../../internal/formats/untrusted/xml.go) [V]): `groupId`, `artifactId`, `version`, `packaging`, `parent`'s `groupId` and
@@ -320,7 +321,8 @@ the members `earlierBuilds` and `earlierBuildCount` of a version's details (`ear
 unit `TestR_MVN_009_ABuildIsDueOnceSupersededAndUnusedForTheWindow`, `TestR_MVN_009_TheWindowIsTheRepositorysDaysOrTheFieldsDefault`,
 `TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld`, `TestR_MVN_009_TheSweepIsOffAndItsWindowHoldsSevenDays`,
 `TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst`, integration
-`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case R-MVN-009). The screen's **Earlier builds** is MVN-10's.
+`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case R-MVN-009). The screen's **Earlier builds** (MVN-10,
+[maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), render `package-version-maven-snapshot`).
 
 - A build that is no longer its snapshot's newest is **superseded**: it stays downloadable by its stamped name and listed under the
   version's **Earlier builds**, newest first: the details' `earlierBuilds` (each with `build`, `number`, `builtAt`, `storedAt`, the
@@ -451,7 +453,7 @@ Status: **Built** (MVN-3) for the class local: `OnItemsRemoved` and `OnItemsRest
 `TestR_MVN_006_ARemovedFilesPathTakesItsOwnBytesAlone`, integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. A remote's removed
 files are recorded by the same hooks (MVN-4); a remote's file fetched again after its removal takes the bytes its upstream holds then, and a
 restore's purge of a remote's cache deletes its rows ([remote_purge.go](../../../internal/formatdata/maven/remote_purge.go), R-BAK-008).
-The screens are MVN-10's.
+The screens of a removal and a restore are the platform's, for Maven as for every format.
 
 - A file, a build, a version or a folder is removed through the management API, the screens and `/files/`, with `delete` (R-AUTHZ-006).
   The removal's hook, in the removing transaction, makes each removed file's row a tombstone and drops a version row with its last live
@@ -637,11 +639,12 @@ Status: **Built** (MVN-3) for the class local: a POM is read as any file, its st
 Priority: **P1** · Covers: PKG-MAVEN-025, PKG-MAVEN-027, PKG-MAVEN-028
 
 Status: **Built** (MVN-2): Basic credentials with any user name, and a `401` with the Basic challenge of every Maven route
-([errors.go](../../../internal/formats/maven/errors.go)); integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The setup's snippets are
-MVN-10's.
+([errors.go](../../../internal/formats/maven/errors.go)); integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. The setup's snippets
+(MVN-10) are R-MVN-020's.
 
-- Maven and Gradle send Basic credentials: any user name and a token as the password (R-AUTH-001). The setup puts the token in an
-  environment variable (`${env.QUADER_TOKEN}`), never in the POM.
+- Maven and Gradle send Basic credentials: any user name and a token as the password (R-AUTH-001). The setup reads the token from the
+  environment variable `QUADER_TOKEN` (Maven, `${QUADER_TOKEN}` in `settings.xml`) or from `~/.gradle/gradle.properties` (Gradle), never
+  from the POM or a build file ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-environment)).
 - A read an anonymous caller may not make answers `401` with `WWW-Authenticate: Basic realm="Quader"`, so Maven retries with its
   credentials; a repository that hides its existence answers `404` and Maven never retries (H-3416).
 - There is no setting to force authentication and no existence check before authentication (Q-MVN-18): a repository an anonymous caller
@@ -666,31 +669,42 @@ POM); e2e `TestR_MVN_026_MavenAndGradle` ([maven_test.go](../../../test/e2e/mave
 ### R-MVN-020 · Clients, setup and guide
 Priority: **P1** · Covers: PKG-MAVEN-029
 
-Status: **Not built** (MVN-10).
+Status: **Built** (MVN-10): [setup.go](../../../internal/formats/maven/setup.go), the guide ([guide.go](../../../internal/formats/maven/guide.go),
+[guide/](../../../internal/formats/maven/guide/)); unit `TestR_MVN_020_TheSnippetsOfEveryClass`, kit `TestR_MVN_001_Conformance` (check 8);
+in an XML snippet the API marks the escaped placeholders of a class guide's address, so Maven's `<repository>` element is no reader's
+part (`snippetMarks` of [setup_snippets.go](../../../internal/api/v1/setup_snippets.go), unit `TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart`);
+the clients in `FORMAT_CLIENTS` and their captions ([clients.ts](../../../web/src/app/features/setup/clients.ts)); renders `setup-maven`,
+`setup-maven-virtual`, `setup-maven-gradle`. The client cases on the kind cluster are MVN-11's.
 
-The setup of a repository offers, for each class, the snippets of `maven` and `gradle`, the URL, the user name and the token variable
-filled in:
+The setup of a repository offers, for each class, the snippets of `maven` and `gradle`, the URL, the user name and the token's variable
+filled in ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-environment)):
 
-| Client | Snippet | Classes |
-|---|---|---|
-| Maven, read | `settings.xml`: a `<server>` with the repository's key as `<id>` and `${env.QUADER_TOKEN}`, a `<mirror>` of `*` to `<repo>`, and a profile in `<activeProfiles>` that names `central` with `<snapshots><enabled>true</enabled></snapshots>` (a mirror keeps the super POM's policy of `central`, which reads no snapshot) | virtual, remote, local |
-| Maven, deploy | `distributionManagement` with `<repository>` and `<snapshotRepository>` on `<repo>`, and the same `<server>` | local, virtual with a deploy target |
-| Gradle, read | `repositories { maven { url = uri("<repo>"); credentials { … System.getenv("QUADER_TOKEN") } } }` in Kotlin and Groovy | all |
-| Gradle, publish | `plugins { id("maven-publish") }`, `publishing { repositories { maven { … } } }` | local, virtual with a deploy target |
-| Gradle, plugins | `pluginManagement { repositories { maven { … } } }` in `settings.gradle(.kts)` | a remote of `gradle-plugins` or a virtual over one |
+| Client | Configure | Install | Publish (local, virtual) |
+|---|---|---|---|
+| `maven` | `~/.m2/settings.xml`: a `<server>` `quader` with `${QUADER_TOKEN}`; for a remote and a virtual a `<mirror>` of `*`; a profile with the repository and plugin repository, snapshots on | `mvn dependency:get -Dartifact=<groupId>:<artifactId>:<version>` | `distributionManagement` with `<repository>` and `<snapshotRepository>` `quader` |
+| `gradle` | the token into `~/.gradle/gradle.properties` (`quaderUsername`, `quaderPassword`, the file the reader's alone); `repositories { maven { name = 'quader'; url = …; credentials(PasswordCredentials) } }` in `build.gradle` | `implementation '<groupId>:<artifactId>:<version>'` | `plugins { id 'maven-publish' }`, `publishing { publications { … } repositories { maven { … } } }` |
 
-- The guide (`Guide`) explains the repository URL, releases and snapshots in one repository, a deploy and a resolve with both clients,
-  and how to bound earlier builds (R-MVN-009).
-- The client list of the web's setup and the repository's page name both clients (`FORMAT_CLIENTS`).
+- **The local class** gets the profile without the mirror: a build still reads Maven Central beside it. A remote and a virtual mirror
+  every repository a build names, so nothing is read past them (Q-MVN-17).
+- **Snippets in Groovy**; the guide gives the Kotlin DSL's block and `pluginManagement` for Gradle's plugins (a remote of
+  `gradle-plugins` or a virtual over one). The install of `maven` is a command, as the coordinates do not split into a POM's three
+  elements by the setup's substitution; the guide shows the `<dependency>` block.
+- A repository open to anonymous readers gets no `<server>`, no `gradle.properties` and no `credentials(…)`.
+- The guide (R-UI-049) explains the repository URL, releases and snapshots in one repository, a deploy and a resolve with both clients,
+  and, for a local repository, how to bound earlier builds (R-MVN-009).
 
 ### R-MVN-021 · Screens
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Partly built** (MVN-7): the data of the version page, `Describe` and `Find` of [view.go](../../../internal/formats/maven/view.go)
+Status: **Built** (MVN-7, MVN-10): the data of the version page, `Describe` and `Find` of [view.go](../../../internal/formats/maven/view.go)
 over one query of the data port ([maven_view.sql](../../../internal/meta/postgres/queries/maven_view.sql)): the POM's description,
 licences, facts and dependencies by scope (`compile`, `provided`, `runtime`, `test`, `system`, `import`), the files per classifier and
 extension, a snapshot version's newest build, each with its size and its `.asc`, and `java` and `plugin` as content of the main JAR; unit
-`TestR_MVN_021_*`. A snapshot version's earlier builds are in the same data (MVN-9, R-MVN-009). The screens are not (MVN-10).
+`TestR_MVN_021_*`. A snapshot version's earlier builds are in the same data (MVN-9, R-MVN-009). The screens (MVN-10): the version page's
+facts, files, dependencies and **Earlier builds** ([maven-facts.ts](../../../web/src/app/views/packages/maven-facts.ts),
+[maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), web unit `maven-facts.spec.ts`); the creation form is the generic
+one with the presets and the format's settings; renders `new-maven-local`, `new-maven-remote`, `new-maven-virtual`, `package-maven-versions`,
+`package-version-maven`, `package-version-maven-details`, `package-version-maven-snapshot`. A file's SHA-1 is not shown (H-3475).
 
 - **Creation** follows the plain path: "New Maven repository", the class, the key, for a remote the presets (R-MVN-015), for a virtual its
   members; `maven.versionPolicy` and the sweep of earlier snapshot builds (off, its window holding `7` days) are behind **Advanced settings**.
@@ -698,7 +712,9 @@ extension, a snapshot version's newest build, each with its size and its `.asc`,
   snapshot marked as such.
 - **A version** shows the POM's name, description, URL, licenses and SCM; its files grouped by classifier and extension (the POM first,
   then the main artifact, then the classified ones) with sizes; its dependencies by scope; its signatures; a snapshot version its newest
-  build and **Earlier builds**, each named by its time and number, ten rows, then **Show all** growing the page.
+  build and **Earlier builds**, each named by its time and number, ten rows, then **Show all** growing the page. A file is named by the
+  name Maven resolves it by (`http-client-4.3-SNAPSHOT.jar`), its stamped stored name a detail
+  ([Q-MVN-46](#q-mvn-46--a-file-is-named-by-its-coordinates-a-build-by-its-number-and-time)).
 - A file's SHA-1, SHA-256 and the `.asc`'s fingerprint stand in the file's details with a copy action, never as a name or a column
   (R-UI-283). The views read again by themselves while a deploy runs (R-UI-213) and load with the spinner (R-UI-217).
 
@@ -819,7 +835,7 @@ documents of two snapshot builds, a release and a plugin (0.7 to 0.8 s, 10 files
 the whole test 4.8 to 5.1 s over two runs. MVN-4 adds [measured 2026-12-13]: kit checks 4, 22, 23, 24 and 28 over a remote fixture of one
 artifact with two versions (the fixture 0.05 s with the local's); five unit tests of the remote and one of the document's reader (each
 under 0.01 s); the stub's own test (0.01 s); and `mavenremote`, one test on one installation over the counting stub with five cases and the
-purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). MVN-9 adds [measured 2026-12-13]: five unit tests of the sweep's decision, its window, a Bastion's hold, the settings' defaults and the earlier builds (each under 0.01 s, `formatdata/maven` 0.37 s); in `mavenlocal` one case of the sweep under a test clock and a one-day window, a dry run through the API included (1.0 to 1.5 s over three runs, the upper two on a loaded machine; 11 files of bytes). MVN-11 adds [measured 2026-12-13]: the stub's test of its e2e corpus (`TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost`, 0.01 s); the leg's cases in `internal/tools/ciworkflows`; and the e2e set `maven` on the kind cluster ([maven_test.go](../../../test/e2e/maven_test.go)): `TestR_MVN_026_MavenClients` (3.2 to 4.3 s) and the four cases of `TestR_MVN_026_MavenAndGradle` (36.9 to 38.3 s, the installation 1.5 to 1.9 s), the step 80 s on a running cluster and 108 s on a fresh one, run by the leg `e2e (maven)` and the nightly's `format-maven` ([e2e.md](../../developer/e2e.md#the-maven-tests)); each case failed first.
+purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). MVN-9 adds [measured 2026-12-13]: five unit tests of the sweep's decision, its window, a Bastion's hold, the settings' defaults and the earlier builds (each under 0.01 s, `formatdata/maven` 0.37 s); in `mavenlocal` one case of the sweep under a test clock and a one-day window, a dry run through the API included (1.0 to 1.5 s over three runs, the upper two on a loaded machine; 11 files of bytes). MVN-10 adds [measured 2026-12-13]: two unit tests of the snippets and the marks of settings.xml (each under 0.01 s), kit check 8 (the kit 0.08 s), five web unit cases (0.02 s together) and the renders: 11 pairs of screen and kind, 56 s of worker time, of which the 9 pairs of Maven's budget take 48 s on every push. MVN-11 adds [measured 2026-12-13]: the stub's test of its e2e corpus (`TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost`, 0.01 s); the leg's cases in `internal/tools/ciworkflows`; and the e2e set `maven` on the kind cluster ([maven_test.go](../../../test/e2e/maven_test.go)): `TestR_MVN_026_MavenClients` (3.2 to 4.3 s) and the four cases of `TestR_MVN_026_MavenAndGradle` (36.9 to 38.3 s, the installation 1.5 to 1.9 s), the step 80 s on a running cluster and 108 s on a fresh one, run by the leg `e2e (maven)` and the nightly's `format-maven` ([e2e.md](../../developer/e2e.md#the-maven-tests)); each case failed first.
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
@@ -1507,6 +1523,39 @@ installation's host has a dot, so this is the dev cluster's alone.
 
 **Choice:** (a). **Applied in the spec:** R-MVN-026.
 
+### Q-MVN-45 · One credential named `quader`, the token from the environment
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-10 — selected from the options below; it stands until the
+owner objects.
+
+Context: R-MVN-020 named the `<server>` by the repository's key and the token `${env.QUADER_TOKEN}`. The setup's token reference is the
+shell's `${QUADER_TOKEN}`, which the API rewrites for each credential mode (R-API-030); a second reference for Maven would change the
+frozen format contract. A virtual's reader deploys to its deploy target, another key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The id `quader` in the server, the mirror, the profile and `distributionManagement`; `${QUADER_TOKEN}` in `settings.xml`; Gradle's `quaderPassword` in `~/.gradle/gradle.properties` (chosen) | One server block serves a read through a virtual and a deploy to its member; Maven 3 expands `${NAME}` from the environment as `${env.NAME}` (its settings builder asks the environment for both, read in 3.9.16's classes) [V]; the API's credential modes work unchanged | Two Quader installations in one `settings.xml` need a second id by hand; Maven 4's expansion of a bare name is not verified (H-3474) |
+| (b) The repository's key as the id, `${env.QUADER_TOKEN}` | The spec's first wording | A new token reference in the contract; a virtual's reader needs two server blocks |
+| (c) The token typed into `settings.xml` | Works with every Maven | A token in a file a person shares and commits |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-018, R-MVN-020.
+
+### Q-MVN-46 · A file is named by its coordinates, a build by its number and time
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-10 — selected from the options below; it stands until the
+owner objects.
+
+Context: a snapshot build's files are stored under stamped names (`http-client-4.3-20261212.093011-12.jar`); a person recognises the
+version, and Maven resolves the base name. A stamp is a build's hash-like detail ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A file by `<artifactId>-<version>[-<classifier>].<extension>`, its kind in words (POM, JAR, Sources, Javadoc, Gradle module metadata); a build as "Build 12, built …"; the stamp, the stored name and the SHA-256 in the details with a copy action (chosen) | What a POM names and a person reads; the pinned version `4.3-20261212.093011-12` is one copy away | Two builds' files read alike; the details tell them apart |
+| (b) The stored name | The file as `/files/` lists it | A stamp names every row of a snapshot |
+| (c) The path | Unique | Long, the coordinates repeated |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-021.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -1657,3 +1706,16 @@ Subject: `mvn <prefix>:<goal>` through an endpoint whose rule names packages (`o
 document `org/acme/maven-metadata.xml` is decided as the package `org:acme`, which the rule does not name, so it answers `404` and Maven
 finds no prefix; a plugin named by its coordinates resolves. What makes it real: a plugin of the exposed group run by its prefix; a rule
 by paths (`org/acme/**`) serves the group's document with its admitted plugins.
+
+### H-3474 · Maven 4 may not expand the token's bare variable in `settings.xml`
+
+Component: the setup's `settings.xml` ([Q-MVN-45](#q-mvn-45--one-credential-named-quader-the-token-from-the-environment)). Subject: a reader
+on Maven 4 with the snippet's `<password>${QUADER_TOKEN}</password>`. Live since MVN-10, not verified: Maven 3.9's settings builder
+resolves a bare name from the environment; Maven 4's new interpolator is not read, and if it expands only `${env.…}` it sends the literal
+text and gets `401`. What makes it real: Maven 4 as the build's Maven; writing `${env.QUADER_TOKEN}` by hand works in both.
+
+### H-3475 · A file's SHA-1 is not in its details
+
+Component: the version page's files (R-MVN-021). Subject: a reader comparing a file with the `.sha1` Maven fetched. Live since MVN-10:
+a file's details show the SHA-256 alone, as the version's file list carries no SHA-1; the `.sha1` file beside it is served. What makes it
+real: a person who checks a JAR by its SHA-1, the checksum Maven Central publishes.

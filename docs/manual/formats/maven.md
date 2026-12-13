@@ -1,0 +1,82 @@
+# Maven
+
+Resolve and deploy Java artifacts with Maven or Gradle, keep releases and snapshot builds in one repository, and cache Maven Central.
+
+| Class | What it serves | How a client reaches it |
+|---|---|---|
+| Local | the releases and snapshot builds you deploy | `settings.xml` names it beside Maven Central; `mvn deploy` and `gradle publish` send to it |
+| Remote | the artifacts of an upstream such as Maven Central, fetched when a build first asks | a mirror of every repository in `settings.xml` |
+| Virtual | its members' artifacts behind one URL; a version comes from the first member that holds it | a mirror of every repository; a deploy goes to its deployment target |
+
+A package is `groupId:artifactId`, such as `org.acme:http-client`. A version is a release (`4.2.0`), which never changes once deployed,
+or a snapshot version (`4.3-SNAPSHOT`), which collects timestamped builds; a build resolves the snapshot version to its newest build.
+
+## Configure the client
+
+**Set up client** has two tabs, **Maven** and **Gradle**. The token never stands in a POM or a build file:
+
+- **Maven** reads it from the variable `QUADER_TOKEN` through the `<server>` named `quader` in `~/.m2/settings.xml`. The same server
+  serves the reads and `distributionManagement`'s deploys.
+- **Gradle** reads it from `~/.gradle/gradle.properties`, which the snippet makes readable by you alone; the repository named `quader`
+  takes it with `credentials(PasswordCredentials)`.
+
+A local repository is added beside Maven Central; a remote or virtual one mirrors every repository a build names, so nothing is read past
+it. The guide below the snippets gives the Kotlin DSL, the `<dependency>` block and Gradle's plugin repositories.
+
+![Set up client of a local Maven repository: the client Maven, the token read from QUADER_TOKEN, and settings.xml with the server quader](../shots/setup-maven.light.png)
+
+```xml
+<!-- example: the repository web/maven-local, ~/.m2/settings.xml -->
+<settings>
+  <servers>
+    <server>
+      <id>quader</id>
+      <username>quader</username>
+      <password>${QUADER_TOKEN}</password>
+    </server>
+  </servers>
+  <!-- the profile with the repository at https://quader.example.com/api/maven/web/maven-local/, snapshots on -->
+</settings>
+```
+
+```groovy
+// example: build.gradle
+repositories {
+    maven {
+        name = 'quader'
+        url = 'https://quader.example.com/api/maven/web/maven-local/'
+        credentials(PasswordCredentials)
+    }
+}
+```
+
+Maven 3 reads `${QUADER_TOKEN}` from the environment. If your Maven leaves the text as it stands and gets `401`, write
+`${env.QUADER_TOKEN}`.
+
+## Create a repository
+
+**New Maven repository** asks the class and the key. A remote offers **Maven Central**, **Google Maven** and **Gradle Plugin Portal**
+with one click, Maven Central chosen; **Test connection** checks the address before you save. A virtual asks its **Members** and its
+**Deployment target**. Under **Advanced settings**:
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Versions taken** | Releases and snapshots | takes releases alone or snapshots alone; a file of the other kind is refused |
+| **Remove earlier snapshot builds** | off | removes a build once a newer build of its version replaced it and nobody downloaded it for the window |
+| **Keep earlier snapshot builds (days)** | `7` | the window, counted from the later of its replacement and its last download |
+
+A release is deployed once: deploying other bytes to its file answers `maven_file_exists`. The same holds for a snapshot build's file;
+deploy a new build instead.
+
+## A version's page
+
+The POM's description stands under the title, its licence, homepage and source repository beside the version's facts.
+
+| Tab | What it shows |
+|---|---|
+| **Files** | the POM, the main artifact and the classified ones (sources, Javadoc, Gradle module metadata), each named as Maven resolves it, with its size, its malware scan and its `.asc` signature |
+| **Details** | the dependencies by scope (`compile`, `provided`, `runtime`, `test`), an optional one marked; under **Package details** the POM's name, packaging and parent, the Java the classes need, a plugin's prefix, the source tag and a snapshot version's newest build |
+
+A file's stored name, its build stamp and its SHA-256 are in its details, each with a copy button. A snapshot version lists its
+**Earlier builds** under its files, each by its number and the time it was built, ten at first, then **Show all**. A build's details
+give its stamp and the version that pins it in a POM, such as `4.3-20261212.093011-12`.

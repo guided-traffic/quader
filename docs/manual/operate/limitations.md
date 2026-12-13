@@ -9,7 +9,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 
 | Not done | Instead |
 |---|---|
-| Formats beyond generic files, npm, NuGet, container images, Debian, Ansible and ClamAV's databases (no Python, no Maven) | — |
+| A format without a page under Formats, such as Cargo or RubyGems | — |
 | Remote or virtual generic repositories | Local generic repositories |
 | npm's `adduser`, `search`, `token`, `access`, `org`, `team`, staged and trusted publishing: `404`, or `501` for a `POST` | A Quader token in `.npmrc`, as **Set up client** shows, or `npm login` |
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |

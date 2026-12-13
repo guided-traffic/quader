@@ -1,0 +1,72 @@
+- heading "Set up client" [level=1]
+- img "Private": lock
+- link "platform/maven-local":
+  - /url: /ui/projects/platform/repositories/maven-local
+- text: Maven Local
+- textbox "Client address": https://localhost:<port>/api/maven/platform/maven-local/
+- button "Copy client address"
+- text: Client
+- combobox "Client":
+  - option "Maven (mvn)" [selected]
+  - option "Gradle"
+- paragraph:
+  - strong: Token
+  - text: The snippets read it from
+  - code: QUADER_TOKEN
+  - text: .
+- button "Create a token"
+- checkbox "It may also publish"
+- text: It may also publish
+- button "More options"
+- region "Configure":
+  - heading "Configure" [level=2]
+  - paragraph:
+    - text: Save as
+    - code: ~/.m2/settings.xml
+    - text: ": Maven reads this repository beside Maven Central, with snapshots, and the token from the variable."
+  - figure "File settings.xml":
+    - text: settings.xml
+    - button "Download settings.xml": Download
+    - button "Copy snippet"
+    - text: "<settings> <servers> <server> <id>quader</id> <username>quader</username> <password>${QUADER_TOKEN}</password> </server> </servers> <profiles> <profile> <id>quader</id> <repositories> <repository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> <snapshots><enabled>true</enabled></snapshots> </repository> </repositories> <pluginRepositories> <pluginRepository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> <snapshots><enabled>true</enabled></snapshots> </pluginRepository> </pluginRepositories> </profile> </profiles> <activeProfiles> <activeProfile>quader</activeProfile> </activeProfiles> </settings>"
+- region "Install":
+  - heading "Install" [level=2]
+  - paragraph:
+    - text: Fetches the artifact into
+    - code: ~/.m2/repository
+    - text: ; in a project, name it under
+    - code: <dependencies>
+    - text: of the POM.
+  - figure "Command, shell":
+    - text: shell
+    - button "Copy snippet"
+    - text: $ mvn dependency:get -Dartifact=org.acme:http-client:<version>
+- region "Publish":
+  - heading "Publish" [level=2]
+  - paragraph:
+    - text: "Add to the project's POM:"
+    - code: mvn deploy
+    - text: sends releases and snapshots here, with the server of
+    - code: settings.xml
+    - text: .
+  - figure "File pom.xml":
+    - text: pom.xml
+    - button "Download pom.xml": Download
+    - button "Copy snippet"
+    - text: <distributionManagement> <repository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> </repository> <snapshotRepository> <id>quader</id> <url>https://localhost:<port>/api/maven/platform/maven-local/</url> </snapshotRepository> </distributionManagement>
+- region "Guide":
+  - heading "Guide" [level=2]
+  - heading "What a local repository is" [level=3]:
+    - button "What a local repository is"
+  - heading "Point the build at the repository" [level=3]:
+    - button "Point the build at the repository"
+  - heading "Where the build reads the token" [level=3]:
+    - button "Where the build reads the token"
+  - heading "Add dependencies" [level=3]:
+    - button "Add dependencies"
+  - heading "Deploy releases and snapshots" [level=3]:
+    - button "Deploy releases and snapshots"
+  - heading "Delete versions and bound earlier builds" [level=3]:
+    - button "Delete versions and bound earlier builds"
+  - heading "Troubleshooting" [level=3]:
+    - button "Troubleshooting"

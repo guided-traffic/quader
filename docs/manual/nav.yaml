@@ -43,6 +43,7 @@ sections:
       - { id: pypi, kind: format }
       - { id: helm-charts, kind: format }
       - { id: go-modules, kind: format }
+      - { id: maven, kind: format }
       - { id: files, kind: format }
       - { id: files-remote-and-virtual, kind: task }
 
