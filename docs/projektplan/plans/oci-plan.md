@@ -1,6 +1,6 @@
 # OCI F4's rest and F5 · build caches, WebAssembly, exposure, a tag's earlier images, promotion, Helm charts as OCI artifacts
 
-> **State (2026-12-13):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12, OC-P1, OC-5 and OC-6 on 2026-12-13; OC-7 and OC-4 in work since 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
+> **State (2026-12-13):** specified; OC-1, OC-2 and OC-3 landed on 2026-12-12, OC-P1, OC-5, OC-6 and OC-7 on 2026-12-13; OC-4 in work since 2026-12-13; the owner's question answered on 2026-12-12: promotion is built with M8's copy and move (OC-P2 and OC-8 wait for it). Specified in this
 > change: [formats/oci.md](../../spec/formats/oci.md) (R-OCI-053 to R-OCI-060, Q-OCI-310 to Q-OCI-323, H-3340 to H-3342, and the notes on
 > R-OCI-013, R-OCI-023, R-OCI-027, Q-OCI-10, Q-OCI-23, H-600, H-642, H-672, the Deferred table and the catalog coverage) and the platform work
 > on the owning pages: R-STOR-119 and Q-STOR-740 ([storage.md](../../spec/storage.md)); Q-ARCH-1210 ([architecture.md](../../spec/architecture.md));
@@ -44,9 +44,9 @@ flowchart TB
 | F4 🟢 Cosign beyond referrers | Built: the tag scheme `.sig`, `.att`, `.sbom` and BuildKit's attestations read (signatures.md R-SIG-023 to R-SIG-027, `Declaration` of [signatures.go](../../../internal/formats/oci/signatures.go)); e2e `cosign sign` ([oci_gate_test.go](../../../test/e2e/oci_gate_test.go)) and `cosign verify-attestation` ([oci_attestation_test.go](../../../test/e2e/oci_attestation_test.go)) | none: a second signature by the tag scheme moves the `.sig` tag with `deploy` since OC-2 (R-OCI-055, `moveDecision` of [handlers_manifest.go](../../../internal/formats/oci/handlers_manifest.go)) |
 | F4 🟢 WebAssembly modules | none: kind `wasm` with the v0 config's facts, `wkg` registered (OC-3, `manifest/wasm.go`); `wasm-to-oci`'s layout recognised | R-OCI-054 |
 | F4 ⚪ Tag caps (with the repository caps) | Decided by the owner on 2026-12-06: no caps, a cleanup rule's `keepNewest` ([storage.md](../../spec/storage.md) Q-STOR-643; `VersionLine` of [cleanup.go](../../../internal/formats/oci/cleanup.go)) | nothing: done by his decision |
-| F4 ⚪ Kept tag revisions | An overwritten tag's manifest is kept for the untagged retention, 90 days by default (migration [00206](../../../internal/meta/postgres/migrations/00206_oci_untagged_manifests.sql), [sweep_untagged.go](../../../internal/formatdata/oci/sweep_untagged.go)), pullable by digest; no screen names it | R-OCI-058 (OC-7) |
+| F4 🟢 Kept tag revisions | none: an overwritten tag's manifest is kept for the untagged retention and listed on the tag's version page (`oci_tag_history`, migration 00254, OC-7) | R-OCI-058 |
 | F4 ⚪ Promotion | R-STOR-019's copy is specified, not built; R-API-036 reserved an OCI route; a client copies through a mount (R-OCI-012) | R-STOR-119 and R-OCI-059 (OC-P2, OC-8); the owner's question |
-| F4 ⚪ Foreign layers | Accepted, not stored, never fetched; but `urls` alone make any layer or index entry foreign (`Descriptor.Foreign` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go); [mirror_plan.go](../../../internal/formats/oci/mirror_plan.go)) | R-OCI-056 (OC-1) |
+| F4 🟢 Foreign layers | none: foreign by media type only, never fetched (`Descriptor.Foreign` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go), OC-1) | R-OCI-056 |
 | F4 ⚪ Tag resolution by push time | A virtual resolves by member order, locals first (Q-OCI-18) | not offered (Q-OCI-316) |
 | F4 ⚪ Labels and layer history | Built: the version page shows the labels, the layers and the history per platform (R-OCI-040, [image-details.ts](../../../web/src/app/views/packages/image-details.ts)) | labels as searchable properties not offered (Q-OCI-317): FULL.md may mark it 🟢 |
 | F4 🟢 Exposure rules for the format | none: OCI's adapter ([exposure.go](../../../internal/formats/oci/exposure.go)), the kit's check 29 (OC-6) | R-OCI-057 |
@@ -87,7 +87,7 @@ Without promotion: 14.5 builder-days [I]; with OC-P2 and OC-8: 21, OC-P3 not cou
 |---|---|---|
 | 1 | OC-1 (days 0 to 2, landed on 2026-12-12) | OC-2 (2 to 3, landed on 2026-12-12), OC-6 (3 to 6, landed on 2026-12-13) |
 | 2 | OC-3 (0 to 2.5, landed on 2026-12-12) | OC-4 (2.5 to 4.5, after OC-P1; in work since 2026-12-13) |
-| 3 | OC-5 (0 to 1), OC-P1 (1 to 1.5), landed on 2026-12-13 | OC-7 (2 to 4.5, after OC-1; in work since 2026-12-13) |
+| 3 | OC-5 (0 to 1), OC-P1 (1 to 1.5), landed on 2026-12-13 | OC-7 (2 to 4.5, after OC-1; landed on 2026-12-13) |
 | 4 | — | OC-P2 (5 days), OC-8 (1.5), on the owner's answer |
 
 The longest chain is OC-1 → OC-2 → OC-6, about 6 days. OC-3 and OC-4 share `view_facts.go` and run in one builder; OC-6 and OC-7 touch

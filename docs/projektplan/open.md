@@ -107,10 +107,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      OC-6 landed on 2026-12-13: an endpoint with exposure rules serves OCI by tag globs and ranges, and a digest only when an exposed
      tag reaches it (the reach kept per name, revision and fingerprint, each read bounded at 100,000 rows: measured, about 9,000 images
      of two platforms with a referrer, 0.2 s and under 40 MB for the first request); the catalog lists the names a rule admits
-     (Q-OCI-332), `latest` passes as a version that is no pre-release (Q-OCI-331). OC-7 (a tag's earlier images, R-OCI-058) and OC-4 (an
-     OCI chart's Images and Provenance, R-OCI-060) **in work** since 2026-12-13; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     (Q-OCI-332), `latest` passes as a version that is no pre-release (Q-OCI-331). OC-7 landed on 2026-12-13: a tag's version page lists
+     the images the tag named before (the item store hands its hooks the content a commit replaced, ADR-456; table `oci_tag_history`,
+     migration 00254), each pullable by its digest while the retention keeps it; the guide's part "Set a tag back". OC-4 (an OCI chart's
+     Images and Provenance, R-OCI-060) **in work** since 2026-12-13; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
    - **F6 · Go modules:** its planner **in work** since 2026-12-13: the spec page `formats/go.md` from the catalog, the module proxy
      protocol, the three classes, the e2e leg's explicit path list (FULL.md F6), and `go-plan.md`.
+   - **F7 · Maven (with Gradle basics):** its planner **in work** since 2026-12-13: the spec page `formats/maven.md` from the catalog,
+     releases and snapshots, metadata and checksums, the three classes, Maven's and Gradle's e2e cases (FULL.md F7), and `maven-plan.md`.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -288,6 +292,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **OCI behind an endpoint with exposure rules is tested for a local repository only** (the builder of OC-6, 2026-12-13): a remote's and
   a virtual's paths and the package screens are wired the same way (read, not run); a remote's referrer is exposed once stored
   (H-3371). One integration step for a virtual behind a range would show it in about a second.
+- **The column Replaced of a tag's earlier images wraps its details button onto a line of its own in German at 1024 px** (the builder
+  of OC-7, 2026-12-13; the layout checks accept it): a wider column would keep it on one line.
 - **Code Linting passed its 25-minute limit under the same load** (run 49022972770, 2026-12-12: golangci-lint ran 17.5 minutes,
   `go vet` was cut at its end; the green runs of that evening took 14 to 20 minutes, test-cost.md's basis is 235 to 251 s): the release
   of that push was skipped; the next push releases both. Overload, not code; the job's limit stays, since raising it would only hide
