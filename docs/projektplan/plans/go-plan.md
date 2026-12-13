@@ -1,6 +1,6 @@
 # Go F6 · modules in the local, remote and virtual class
 
-> **State (2026-12-13):** GO-1, GO-2, GO-3 and GO-7 built (the leaves, the class local, the delete, the view data and advisories); GO-4 in work. Specified in this change:
+> **State (2026-12-13):** GO-1, GO-2, GO-3, GO-4 and GO-7 built (the leaves, the class local, the delete, the remote, the view data and advisories); GO-5 in work. Specified in this change:
 > [formats/go.md](../../spec/formats/go.md) (R-GO-001 to R-GO-023, Q-GO-1 to Q-GO-22, H-3380 to H-3389) and on the owning pages the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and R-SIG-002's row
 > ([signatures.md](../../spec/signatures.md)). Ten packages, none of the platform. The owner chose on 2026-12-13 that modules in GitLab reach Quader by
@@ -67,7 +67,6 @@ change):
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| GO-4 | The remote: upstream requests, periods, immutables, `404` and `410`, the non-canonical `.info` as a query, the version rows of a fill, the classes remote and virtual and every descriptor field they need (the preset and its `extraHosts`, the probe path) ; the counting stub | R-GO-010, R-GO-011 | `internal/formats/go/{remote,handlers_remote,format}.go`, `internal/formatdata/go/remote.go`, `internal/app/wire_gomod_remote.go`, `internal/backup/fixup/gomod.go`, `test/gostub/` on `test/stubkit`, `test/integration/goremote/` | unit: the stub's corpus and hosts, 0.3 s; integration `goremote` (two lists one request, a zip once, `.mod` alone, `404` remembered, `410`, `500`, a query, a rule), modules of one file, about 3 s | 2.5 | GO-2 |
 | GO-5 | The checksum database: the settings `checksumDatabase` and `privatePaths`, the lookup in `BeforeArtifact` through x/mod's `sumdb.Client` over `Query`, the tree head's row and the tiles' cache, the `FillInspector`, the policies, the states; the relay routes with `supported`, the private paths' refusal; the stub's test database | R-GO-012, R-GO-014 | `internal/formats/go/{sumdb,verify,settings}.go`, `internal/formatdata/go/sumdb.go`, `internal/meta/postgres/migrations/<n>_gomod_sumdb.sql`, `internal/meta/postgres/queries/gomod_sumdb.sql`, `test/gostub/sumdb.go`, `test/integration/goremote/sumdb_test.go` | unit: the policies over a fake log, 0.3 s; integration `goremote` (verified, second version, mismatch, absent, `require`, unreachable, private, bad signature, the relay and its cache), about 4 s | 2.5 | GO-4 |
 | GO-6 | The preset's repository in the project `upstream`, the connection test's hint, the probe, the catalogue's `Lookup` and `VersionProbe`, the shadowing check over `@v/list`, the mirror's `names`; R-REPO-065's, R-REPO-066's and R-OPS-049's rows | R-GO-013 | `internal/formats/go/{catalogue,hint,mirror}.go`, `test/integration/goremote/catalogue_test.go`, `docs/spec/repositories-and-proxy.md`, `docs/spec/operations-and-observability.md` | unit: the hint, 0.2 s; kit checks 19 and 22; integration `goremote` (a mirror pass, the shadowing check), about 1 s | 1.5 | GO-4 |
 | GO-8 | The virtual: the merged list after claims, a version from the first member, `@latest`, the restricted caller, the deploy target's publish, the relay through a member and the local's private paths | R-GO-014 (the virtual), R-GO-015, R-GO-016 | `internal/formats/go/virtual.go`, `test/integration/govirtual/` | unit: the merge over fakes, 0.2 s; integration `govirtual`, the stub and a local, about 4 s | 1.5 | GO-5 |
@@ -97,6 +96,12 @@ Q-GO-24's ratio bound is measured once over popular modules' zips before GO-4 la
 What GO-7 left: the view's `checksumDatabase` member stays empty until GO-5 writes the state, best by extending `GomodViewVersions`
 rather than a second read (GO-5); `readable` in `filter.go` now applies a remote's delivery rules to lists and `@latest` too (GO-4 calls
 it unchanged); `api/openapi.yaml` still describes `yanked` as PEP 592's alone (whoever next edits that schema, after MVN-2).
+
+What GO-4 left: the preset `golang` (with `extraHosts: sum.golang.org`) is not declared yet, since a preset makes the product declare its
+repository, its words in the Bastion and `upstream-project.ts`, and their tests (GO-6); a remote's zip that is evicted leaves its
+`gomod_versions` row live with true hashes, and a refetch overwrites it, so GO-5 takes that row as the recorded hashes and refuses a
+refetch with other bytes (GO-5); H-3384 is live (the zip is read whole before its first byte goes out); the remote's create form offers
+Go, not rendered yet (GO-9).
 
 ## The tests and what they cost in CI
 
