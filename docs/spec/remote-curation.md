@@ -2205,7 +2205,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 The owner's complaint of 2026-12-13: on a Terraform remote, `gitlabhq/gitlab` answered `404 catalogue_not_found`, although it is the
-name the registry's page shows. A person on a remote whose upstream answers no search (R-CUR-007, `search: none`) needs to know where
+name the registry's page shows. His words: "Wenn der Terraform Upstream "gitlabhq/gitlab" nicht findet, was soll dann eingegeben werden?
+Gerade bei den Remotes die keine Suche unterstützen, braucht es einen Link zur Suche beim Anbieter und eine Aufklappbare Anleitung wie das
+entsprechende Remote gefunden werden und eingesetzt werden kann." A person on a remote whose upstream answers no search (R-CUR-007, `search: none`) needs to know where
 to find a name and in which form to enter it.
 
 ```mermaid
