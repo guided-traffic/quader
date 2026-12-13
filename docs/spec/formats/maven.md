@@ -250,8 +250,8 @@ Status: **Not built** (MVN-2 the builds; MVN-3 the read by the base-version name
 ### R-MVN-009 · Superseded snapshot builds
 Priority: **P1** · Covers: PKG-MAVEN-011
 
-Status: **Not built** (MVN-9). Its default waits for the owner's answer to the plan's question 1; this requirement carries the option the
-plan recommends.
+Status: **Not built** (MVN-9). Its default of 7 days is the owner's
+([Q-MVN-27](#q-mvn-27--a-superseded-snapshot-build-is-kept-7-days-after-its-last-read)).
 
 - A build that is no longer its snapshot's newest is **superseded**: it stays downloadable by its stamped name and listed under the
   version's **Earlier builds**, newest first.
@@ -848,6 +848,23 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 | (b) `FetchAnyFile` | Any file counts | A POM and its JAR would count twice |
 
 **Choice:** (a). **Applied in the spec:** R-MVN-001.
+
+### Q-MVN-27 · A superseded snapshot build is kept 7 days after its last read
+
+Status: **Decided by the owner on 2026-12-13**: "(b) 7 Tage", of the four ways shown for a snapshot's earlier builds, with a CI that
+deploys on every commit as the example (20 deploys a day of 1.5 MB).
+
+Context: Q-STOR-643 (the owner, 2026-12-06) made cleanup rules the one bound of versions, and a snapshot version is one version
+(Q-MVN-14), so its superseded builds need a bound of their own. A tag's earlier images keep 90 days (oci.md R-OCI-018).
+
+| Option | For | Against |
+|---|---|---|
+| (a) OCI's window of 90 days | The same default as a tag's earlier images | About 2.7 GB per artifact at 20 deploys a day |
+| (b) The same window with 7 days (chosen) | A build still read stays whatever the window; a week covers a weekend and a pipeline's re-run; about 210 MB | A build pinned by its stamp and unread for a week goes |
+| (c) The newest N builds, removed on arrival | A fixed count | The per-push cap Q-STOR-643 removed; a build still read can go |
+| (d) No bound | Nothing to build | A per-commit CI grows without end |
+
+**Choice:** (b), a detail setting per repository whose field holds `7`. **Applied in the spec:** R-MVN-009.
 
 ## What this does not cover
 

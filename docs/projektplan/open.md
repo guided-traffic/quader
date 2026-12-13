@@ -125,8 +125,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
      MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
      snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
-     portal as presets; one client image for Maven and Gradle). One question for the owner: how long a snapshot's earlier builds are
-     kept (holds back MVN-9's default only). MVN-1 (the leaves: layout, version order and ranges, POM, metadata, plugin prefix,
+     portal as presets; one client image for Maven and Gradle). A snapshot's superseded builds stay 7 days after their last read, the owner's
+     answer of 2026-12-13 ("(b) 7 Tage", Q-MVN-27). MVN-1 (the leaves: layout, version order and ranges, POM, metadata, plugin prefix,
      class-file version) and MVN-P1 (Java as a product of the end-of-life data) **in work** since 2026-12-13.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint

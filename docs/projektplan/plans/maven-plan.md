@@ -3,8 +3,8 @@
 > **State (2026-12-13):** specified, nothing built; MVN-1 and MVN-P1 in work. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
-> Twelve packages, 21 builder-days. One question for the owner is open (how long a snapshot's earlier builds are kept); it holds back
-> MVN-9's default only. A package that lands is deleted here in the same commit.
+> Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a snapshot's superseded builds stay 7 days after their last read
+> (Q-MVN-27). A package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-13 against `main` at `7a79b4191`. Marks: **[V]** read in this repository's code or a test's
 record; **[V-live]** one request to the upstream named, on 2026-12-13; **[I]** computed or inferred. Builder-days and the seconds of tests to
@@ -49,7 +49,7 @@ flowchart TB
 | FULL.md or the catalog said | Read on 2026-12-13 | Verdict |
 |---|---|---|
 | FULL.md F7: "metadata calculation, … layouts" | a document rendered from rows is never stale; Maven 3, 4 and Gradle speak one layout | no calculation step, one layout `maven` (Q-MVN-1, Q-MVN-9) |
-| Catalog PKG-MAVEN-010, 011: snapshot naming modes and a maximum of unique snapshots | Maven 3 and Gradle deploy timestamped builds [V-doc]; Q-STOR-643 removed caps | timestamped only; superseded builds swept after a window (Q-MVN-7, R-MVN-009, question 1) |
+| Catalog PKG-MAVEN-010, 011: snapshot naming modes and a maximum of unique snapshots | Maven 3 and Gradle deploy timestamped builds [V-doc]; Q-STOR-643 removed caps | timestamped only; superseded builds swept 7 days after their last read (Q-MVN-7, R-MVN-009, Q-MVN-27) |
 | Catalog PKG-MAVEN-006, 018: two checksum policies | Quader hashes every byte (R-STOR-010, Q-STOR-640) [V] | Quader's sidecars; a remote checks the upstream's `.sha1` (Q-MVN-13, Q-MVN-15) |
 | Catalog PKG-MAVEN-005, 023, 025, 028: switches for the POM check, POM rewriting, forced authentication, existence checks | — | none of the four (Q-MVN-8, Q-MVN-17, Q-MVN-18) |
 | Catalog PKG-MAVEN-012: `overwrite` replaces a release | Maven caches a release for good | a release file never changes (Q-MVN-6) |
@@ -68,7 +68,7 @@ flowchart TB
 | MVN-6 | The virtual: the artifact's and the group's documents merged from rows, the snapshot document of one member, the deploy target, the members skipped by `versionPolicy`; `VirtualFormatName`; kit check 5 | R-MVN-016, R-MVN-017 | `internal/formats/maven/{virtual,handlers_virtual}.go`, `test/integration/mavenvirtual/` | unit: the merge over fakes, 0.2 s; integration `mavenvirtual` (a local and the stub), about 2 s | 1.5 | MVN-4 |
 | MVN-7 | The view and its extractors: the POM's facts, files grouped, dependencies by scope; the Java extractor and its source in `runtimeSources()`; `DependencyRanges`, `VersionLiner`, `VulnerabilityAdapter` (OSV `Maven`); R-STOR-038's row and `TestR_VULN_038_…`'s row | R-MVN-004 (lines), R-MVN-023, R-MVN-025 | `internal/formats/maven/{view,dependencies,cleanup,vulnerability}.go`, `internal/formatdata/maven/facts.go`, `internal/packages/runtimes/runtimes.go`, `internal/formats/all/runtimes_test.go`, `internal/app/wire_remote_describe.go` | unit: the extractor over the JAR of MVN-1, ranges and lines, about 1 s; kit check 11 | 2 | MVN-2, MVN-P1 |
 | MVN-8 | `Exposure`: packages, paths, versions with Maven ranges, pre-releases; the documents filtered by it; R-EP-018's row; `exposure_test.go`'s unregistered name | R-MVN-024 | `internal/formats/maven/exposure.go`, `internal/formats/maven/documents.go` (the filter), `internal/authz/exposure_test.go`, `docs/spec/endpoints.md` | unit: ranges and globs, 0.2 s; integration `mavenlocal` (an endpoint's rule), about 1 s | 1 | MVN-3 |
-| MVN-9 | The sweep of superseded builds: `maven-sweep` hourly, the window `maven.snapshotBuildRetentionDays` with the owner's default, the dry run, the earlier builds in the version's API data | R-MVN-009 | `internal/formatdata/maven/sweep.go`, `internal/formats/maven/settings.go`, `internal/app/wire_formats.go` | unit: the sweep over fakes, 0.3 s; integration `mavenlocal` (a window of one day under a test clock), about 1 s | 1.5 | MVN-3; question 1 for the default |
+| MVN-9 | The sweep of superseded builds: `maven-sweep` hourly, the window `maven.snapshotBuildRetentionDays` with the owner's default, the dry run, the earlier builds in the version's API data | R-MVN-009 | `internal/formatdata/maven/sweep.go`, `internal/formats/maven/settings.go`, `internal/app/wire_formats.go` | unit: the sweep over fakes, 0.3 s; integration `mavenlocal` (a window of one day under a test clock), about 1 s | 1.5 | MVN-3 |
 | MVN-10 | The screens and the setup: the snippets of `maven` and `gradle` for three classes, the guide, the clients in the web's lists, the creation flow with the presets and the advanced settings, the version page (the POM's facts, files, dependencies, **Earlier builds**), the renders; the two web specs' unregistered name | R-MVN-020, R-MVN-021 | `internal/formats/maven/{setup,guide}.go`, `internal/formats/maven/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/`, `web/src/app/views/packages/`, `web/e2e/renders/selection.ts` | kit check 8; web unit specs; the renders of hard rule 11 | 2 | MVN-5, MVN-7, MVN-9 |
 | MVN-11 | The e2e set `maven`: the client image `test/e2e/mavenclients` (Temurin JDK 21, Maven 3.10.3, Gradle 9.9.4, the deploy and dependency plugins prefetched; pins `E2E_MAVENCLIENTS_IMAGE`, `MAVEN_VERSION`, `GRADLE_VERSION` with checksums, kept current by Renovate), the stub in the cluster, the four cases, the leg's paths, `e2e-maven`, the nightly's `format-maven`, test-cost.md's section | R-MVN-019, R-MVN-026 | `test/e2e/maven_test.go`, `test/e2e/mavenclients/`, `deploy/dev/{mavenstub,maven-clients}.yaml`, `deploy/dev/e2e.sh`, `.github/scripts/{e2e-legs,client-images}.sh`, `tools/versions.env`, `renovate.json`, `.github/workflows/{release,performance}.yml`, `internal/tools/ciworkflows/`, `docs/developer/test-cost.md` | e2e, four cases with the stub's three artifacts and the test's JARs of about 600 bytes; the step about 2 min | 1.5 | MVN-5, MVN-6 |
 
@@ -133,19 +133,7 @@ earlier builds (hard rule 11).
 
 ## Questions for the owner
 
-**1. How long are a snapshot's earlier builds kept?** A CI that deploys `4.3-SNAPSHOT` on every commit adds a build each time: its JAR,
-POM, sources and their checksum files. Maven and Gradle read only the newest build; an earlier one is read only by a build that names its
-stamp. [Q-STOR-643](../../spec/storage.md) (yours, 2026-12-06) made cleanup rules the one bound of versions and left the unit of a snapshot to
-this plan: a snapshot version is one version (Q-MVN-14), so its earlier builds need a bound of their own. For a tag's earlier images you
-chose a window, configurable, 90 days by default (oci.md R-OCI-018, 2026-12-05).
+None open. A snapshot's earlier builds: the owner chose (b) on 2026-12-13, 7 days after the last read, a detail setting per repository
+([Q-MVN-27](../../spec/formats/maven.md#q-mvn-27--a-superseded-snapshot-build-is-kept-7-days-after-its-last-read)); MVN-9 takes it as
+the field's value.
 
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) A window of 90 days, as a tag's earlier images | a superseded build goes once it was superseded and last read 90 days ago; a detail setting per repository | the same default as OCI's | with 20 deploys a day of 1.5 MB, about 2.7 GB per artifact kept for builds nobody reads [I] |
-| **(b) The same mechanism with 7 days (recommended)** | as (a), the field holding `7` | a build still read stays whatever the window; a week covers a weekend and a re-run of a pipeline that pinned a stamp; about 210 MB per artifact in the same case [I] | a default that differs from OCI's |
-| (c) The newest N builds per snapshot, removed on arrival | the catalog's "maximum unique snapshots" | a fixed count | the per-push cap you removed with Q-STOR-643; a build still read can go |
-| (d) No bound | builds stay until a cleanup rule removes the version | nothing to build | a per-commit CI grows without end |
-
-Recommendation (b): OCI's window protects an image someone may set a tag back to; a snapshot's earlier build has no such reader, and the
-window's rule that counts from the last read keeps every build still in use. The spec carries (b) (R-MVN-009); MVN-9 takes your answer as
-the field's value, and every other package is independent of it.
