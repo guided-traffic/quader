@@ -704,7 +704,8 @@ extension, a snapshot version's newest build, each with its size and its `.asc`,
 facts, files, dependencies and **Earlier builds** ([maven-facts.ts](../../../web/src/app/views/packages/maven-facts.ts),
 [maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), web unit `maven-facts.spec.ts`); the creation form is the generic
 one with the presets and the format's settings; renders `new-maven-local`, `new-maven-remote`, `new-maven-virtual`, `package-maven-versions`,
-`package-version-maven`, `package-version-maven-details`, `package-version-maven-snapshot`. A file's SHA-1 is not shown (H-3475).
+`package-version-maven`, `package-version-maven-details`, `package-version-maven-snapshot`. A file's SHA-1 is the blob's, which the
+version's file list carries (`PackageFile.sha1`, [storage.md](../storage.md) R-STOR-002).
 
 - **Creation** follows the plain path: "New Maven repository", the class, the key, for a remote the presets (R-MVN-015), for a virtual its
   members; `maven.versionPolicy` and the sweep of earlier snapshot builds (off, its window holding `7` days) are behind **Advanced settings**.
@@ -1713,9 +1714,3 @@ Component: the setup's `settings.xml` ([Q-MVN-45](#q-mvn-45--one-credential-name
 on Maven 4 with the snippet's `<password>${QUADER_TOKEN}</password>`. Live since MVN-10, not verified: Maven 3.9's settings builder
 resolves a bare name from the environment; Maven 4's new interpolator is not read, and if it expands only `${env.…}` it sends the literal
 text and gets `401`. What makes it real: Maven 4 as the build's Maven; writing `${env.QUADER_TOKEN}` by hand works in both.
-
-### H-3475 · A file's SHA-1 is not in its details
-
-Component: the version page's files (R-MVN-021). Subject: a reader comparing a file with the `.sha1` Maven fetched. Live since MVN-10:
-a file's details show the SHA-256 alone, as the version's file list carries no SHA-1; the `.sha1` file beside it is served. What makes it
-real: a person who checks a JAR by its SHA-1, the checksum Maven Central publishes.

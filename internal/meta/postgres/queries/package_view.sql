@@ -1096,17 +1096,20 @@ SELECT i.blob_sha256::bytea AS digest, COALESCE(sum(st.downloads), 0)::bigint AS
 -- a local tag's file is the tag item whose content is that document, so that its malware scan and its signature stand where a local
 -- image's do (malware-scanning.md R-MAL-024, Q-MAL-111; formats/oci.md R-OCI-036). `lead` marks the version's lead item, whose
 -- properties are the version's (storage.md R-STOR-020, Q-STOR-621); a remote tag has none (H-2811). `created_at` is when the item was
--- stored, the upload time of a PyPI file's row (formats/pypi.md Q-UI-2017).
-SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256,
+-- stored, the upload time of a PyPI file's row (formats/pypi.md Q-UI-2017). `sha1` is the blob's, computed at ingest for every file
+-- (storage.md R-STOR-002), never over the bytes at this read.
+SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sha1, 'hex')::text AS sha1,
        COALESCE(i.id = (SELECT pv.lead_item_id FROM package_versions pv WHERE pv.id = sqlc.arg(version_id)::bigint), false)::boolean AS lead,
        i.created_at
   FROM items i
+  JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE i.version_id = sqlc.arg(version_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
 UNION ALL
-SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, false AS lead, i.created_at
+SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sha1, 'hex')::text AS sha1, false AS lead, i.created_at
   FROM remote_cache_entries e
   JOIN items i ON i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
               AND i.kind = 'file' AND i.trashed_at IS NULL
+  JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE sqlc.arg(version_id)::bigint < 0 AND e.id = -sqlc.arg(version_id)::bigint AND e.tag_name IS NOT NULL
  ORDER BY path;
 

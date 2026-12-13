@@ -339,7 +339,7 @@ describe('The page of a version (R-UI-111)', () => {
     }
   });
 
-  it('R-UI-007 R-API-029 R-UI-111 R-UI-283 the Files tab opens the SHA-256 from the checksums button, and the path is the download of the contentUrl', async () => {
+  it('R-UI-007 R-API-029 R-UI-111 R-UI-283 the Files tab opens the SHA-256 and the SHA-1 from the checksums button, and the path is the download of the contentUrl', async () => {
     const r = await open({ tab: 'files' });
     // A hash is a detail (R-UI-283, Q-UI-1959): no hash in the row; the checksums button opens it whole with its copy action.
     expect(text(r.root.querySelector('.version-files')!)).not.toMatch(/[0-9a-f]{12}/);
@@ -349,7 +349,8 @@ describe('The page of a version (R-UI-111)', () => {
     await settle(r.fixture);
     const card = document.querySelector('quader-detail-popover-panel')!;
     expect(text(card)).toContain('SHA-256' + '0'.repeat(56) + '5be0c1d2');
-    expect(card.querySelector('quader-copy-button button')?.getAttribute('aria-label')).toBe('Copy SHA-256');
+    expect(text(card)).toContain('SHA-1' + '2d1c0eb5' + '0'.repeat(32));
+    expect([...card.querySelectorAll('quader-copy-button button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Copy SHA-256', 'Copy SHA-1']);
     checksums.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle(r.fixture);
     expect(document.querySelector('quader-detail-popover-panel')).toBeNull();

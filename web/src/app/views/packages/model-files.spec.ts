@@ -7,6 +7,7 @@ const stored = (path: string): PackageFile => ({
   sizeBytes: 1,
   storedAt: '2026-10-20T09:12:44.512Z',
   sha256: '0'.repeat(64),
+  sha1: '0'.repeat(40),
   downloadUrl: `https://quader.example.net/${path}`,
   contentUrl: `/api/v1/projects/web/repositories/hf-remote/content/${path}`,
 });

@@ -18889,6 +18889,11 @@ export interface components {
              */
             storedAt: string;
             sha256: string;
+            /**
+             * @description The file's SHA-1, computed at ingest for every file of every format (storage.md R-STOR-002), the checksum Maven and Maven
+             *     Central publish beside a file; a detail of the file on the version page, never its name (R-UI-283).
+             */
+            sha1: string;
             /** @description Absolute, built on the public base URL. */
             downloadUrl: string;
             /** @description The relative URL of the content route of the file item (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, R-API-029, Q-UI-106). */
@@ -39993,6 +39998,7 @@ export interface operations {
                      *           "path": "@team-a/ui/-/ui-1.4.0.tgz",
                      *           "sizeBytes": 48213,
                      *           "sha256": "5be0c1d2e8f3a4b5c6d7e8f90123456789abcdef0123456789abcdef01234567",
+                     *           "sha1": "4b9e0a3c7d21f86e5a0b13c4d9e7f6a2b8c01d35",
                      *           "downloadUrl": "https://quader.example.com/api/npm/web/npm-local/@team-a/ui/-/ui-1.4.0.tgz",
                      *           "contentUrl": "/api/v1/repositories/npm-local/content/@team-a/ui/-/ui-1.4.0.tgz",
                      *           "storedAt": "2026-10-20T09:12:44.512Z"

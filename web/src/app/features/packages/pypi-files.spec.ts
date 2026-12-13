@@ -6,6 +6,7 @@ const file = (name: string): PackageFile => ({
   sizeBytes: 11_053,
   storedAt: '2026-10-20T09:12:44.512Z',
   sha256: '0'.repeat(64),
+  sha1: '0'.repeat(40),
   downloadUrl: `https://quader.example.net/api/pypi/web/pypi-local/packages/six/${name}`,
   contentUrl: `/api/v1/projects/web/repositories/pypi-local/content/packages/six/${name}`,
 });

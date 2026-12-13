@@ -1692,7 +1692,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		files, err := qs.PackageViewFiles(ctx, pri.VersionID)
 		for _, f := range files {
 			d.Files = append(d.Files, File{
-				Path: f.Path, SizeBytes: f.Size.Int64, SHA256: f.Sha256, Repo: sc.topo.Name(pri.RepoID), Lead: f.Lead, StoredAt: f.CreatedAt.Time,
+				Path: f.Path, SizeBytes: f.Size.Int64, SHA256: f.Sha256, SHA1: f.Sha1, Repo: sc.topo.Name(pri.RepoID), Lead: f.Lead, StoredAt: f.CreatedAt.Time,
 			})
 		}
 		return err

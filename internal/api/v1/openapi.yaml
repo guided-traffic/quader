@@ -16220,6 +16220,7 @@ paths:
                   - path: "@team-a/ui/-/ui-1.4.0.tgz"
                     sizeBytes: 48213
                     sha256: 5be0c1d2e8f3a4b5c6d7e8f90123456789abcdef0123456789abcdef01234567
+                    sha1: 4b9e0a3c7d21f86e5a0b13c4d9e7f6a2b8c01d35
                     downloadUrl: https://quader.example.com/api/npm/web/npm-local/@team-a/ui/-/ui-1.4.0.tgz
                     contentUrl: /api/v1/repositories/npm-local/content/@team-a/ui/-/ui-1.4.0.tgz
                     storedAt: "2026-10-20T09:12:44.512Z"
@@ -40563,7 +40564,7 @@ components:
             false while the badges are unavailable.
     PackageFile:
       type: object
-      required: [path, sizeBytes, sha256, downloadUrl, contentUrl, storedAt]
+      required: [path, sizeBytes, sha256, sha1, downloadUrl, contentUrl, storedAt]
       properties:
         path:
           type: string
@@ -40578,6 +40579,12 @@ components:
         sha256:
           type: string
           pattern: "^[0-9a-f]{64}$"
+        sha1:
+          type: string
+          pattern: "^[0-9a-f]{40}$"
+          description: |
+            The file's SHA-1, computed at ingest for every file of every format (storage.md R-STOR-002), the checksum Maven and Maven
+            Central publish beside a file; a detail of the file on the version page, never its name (R-UI-283).
         downloadUrl:
           type: string
           description: Absolute, built on the public base URL.

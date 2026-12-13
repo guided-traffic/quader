@@ -142,7 +142,8 @@ Priority: **MVP** · Covers: ART-008, STOR-004
   digests*), separately from the computed ones. A declared digest always equals the computed one: a declaration that disagrees
   with the content is refused with `409`, on the upload request itself and as a checksum file (R-STOR-010), and never stored.
 - Digests MUST appear in: the deploy response (R-STOR-007), item information (R-STOR-016), listings
-  (SHA-256 and SHA-1 per file, R-STOR-017), download responses (`ETag` and `Repr-Digest`,
+  (SHA-256 and SHA-1 per file, R-STOR-017), a package version's files (SHA-256 and SHA-1, [api-and-ui.md](api-and-ui.md)
+  R-API-029), download responses (`ETag` and `Repr-Digest`,
   R-STOR-012) and digest sidecar files (R-STOR-010).
 - Clients declare digests with the `Repr-Digest` request field of
   [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530.html) (`sha-256`, `sha-512`); SHA-1 and MD5

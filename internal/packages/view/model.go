@@ -297,6 +297,8 @@ type File struct {
 	Path      string
 	SizeBytes int64
 	SHA256    string
+	// SHA1 is the blob's SHA-1 in hex, computed at ingest (storage.md R-STOR-002), a detail of the file on the version page.
+	SHA1 string
 	// Repo is the repository whose copy the file is.
 	Repo qname.Repo
 	// Lead marks the version's lead item, whose properties are the version's (storage.md R-STOR-020, Q-STOR-621).

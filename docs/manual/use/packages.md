@@ -65,7 +65,7 @@ file, each with its reason.
 |---|---|
 | **README** | The version's README, rendered without anything that could run; external images only from allowed sites; a long one shortened |
 | **Vulnerabilities** | Per repository, the grade card and the open findings, worst first ([Vulnerabilities](../security/vulnerabilities.md)) |
-| **Files** | Each file with its size, SHA-256 (**Copy SHA-256**), malware scan state and **Download** |
+| **Files** | Each file with its size, its SHA-256 and SHA-1 behind the fingerprint button (each with its copy), malware scan state and **Download** |
 | **Signatures** | The version's signatures and whether they verify ([Signatures](../security/signatures.md)) |
 | **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and the repositories that hold it |
 

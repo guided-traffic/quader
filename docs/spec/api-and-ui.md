@@ -1731,8 +1731,9 @@ remain as their owners define them.)
   who may read the version but not the wiki of the repository that holds it, [authorization.md](authorization.md) R-AUTHZ-034),
   `metadata` (a
   format-specific object whose schema the format page owns), `repositories`
-  (`[{"project", "key", "class", "publishedAt"}]`) and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "downloadUrl"}]`;
-  `storedAt` is when the file was stored in its repository, a PyPI file's upload time, [pypi.md](formats/pypi.md) R-PYPI-021).
+  (`[{"project", "key", "class", "publishedAt"}]`) and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "sha1", "downloadUrl"}]`;
+  `storedAt` is when the file was stored in its repository, a PyPI file's upload time, [pypi.md](formats/pypi.md) R-PYPI-021; `sha1` is
+  the blob's, computed at ingest for every file of every format, [storage.md](storage.md) R-STOR-002).
   The members of npm's `metadata` that the UI reads are `distTags`, `dependencies`, `devDependencies`,
   `peerDependencies`, `optionalDependencies`, `engines` (name to string), `bundleDependencies` and `optionalPeers` (names),
   `authors`, `homepage`, `repositoryUrl`, `bugsUrl`, `deprecated`, `types`, `publisher` (`_npmUser`), and what Quader read of the

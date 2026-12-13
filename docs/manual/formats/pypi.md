@@ -33,7 +33,7 @@ A remote's **Test connection** says when the address is a website and not an ind
 |---|---|
 | **README** | the description: Markdown rendered, reStructuredText and plain text as written |
 | **Details** | Requires Python, author, maintainer, extras, the dependencies as written, the project links |
-| **Files** | each wheel by the Python and the platform its tags name, an sdist as **Source**; its size and upload time; its attestation's badge; the tags and the SHA-256 behind the fingerprint button |
+| **Files** | each wheel by the Python and the platform its tags name, an sdist as **Source**; its size and upload time; its attestation's badge; the tags, the SHA-256 and the SHA-1 behind the fingerprint button |
 | **Signatures** | each attestation with **Published from**, the CI job its publisher names ([Signatures](../security/signatures.md)) |
 
 ![Files of a PyPI version: seven wheels for Linux, macOS and Windows and the source distribution, one wheel and the sdist with the badge of their attestation](../shots/pypi-files.light.png)

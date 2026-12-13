@@ -106,7 +106,7 @@ import {
 } from '../acts';
 import { MODEL_FORMAT } from './model-commit';
 import { commitName, refsOf } from './commit-name';
-import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha256Fact } from '../../shared/ui/hash-details';
+import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact } from '../../shared/ui/hash-details';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
 import { wasmOf, wasmWord } from './wasm-facts';
@@ -1011,7 +1011,13 @@ export class PackageVersionView {
   );
   // A hash is a detail (R-UI-283): a file's and an image part's hashes open from the checksums button at the end of its row.
   protected readonly checksumsOf = checksumsOf;
-  protected readonly sha256Fact = sha256Fact;
+  /**
+   * A stored file's checksums: its SHA-256 and its SHA-1 (R-STOR-002; Maven Central publishes the SHA-1), each whole
+   * with its copy action. An image's manifest is known by its SHA-256 digest alone.
+   */
+  protected fileHashes(f: { readonly sha256: string; readonly sha1: string }, manifest = false): HashFact[] {
+    return manifest ? [sha256Fact(f.sha256)] : [sha256Fact(f.sha256), sha1Fact(f.sha1)];
+  }
   protected readonly digest = digestFact;
   protected readonly manifestWord = $localize`:@@pkg.file.manifest-name:Manifest`;
   protected readonly configWord = $localize`:@@pkg.file.config-name:Config`;
@@ -1155,11 +1161,11 @@ export class PackageVersionView {
   protected pypiKind(kind: PypiFileKind): string {
     return kind === 'wheel' ? $localize`:@@pypi.file.wheel:Wheel` : kind === 'source' ? $localize`:@@pypi.file.source:Source` : '';
   }
-  /** The details of a PyPI file's row: its tags as its name writes them, and its SHA-256 (R-UI-283). */
+  /** The details of a PyPI file's row: its tags as its name writes them, its SHA-256 and its SHA-1 (R-UI-283). */
   protected pypiHashes(r: PypiFileRow): HashFact[] {
     const tags: HashFact[] =
       r.tags === null ? [] : [{ label: $localize`:@@pypi.file.tags:Tags`, value: r.tags, copyLabel: $localize`:@@pypi.file.tags-copy:Copy the tags` }];
-    return [...tags, sha256Fact(r.file.sha256)];
+    return [...tags, ...this.fileHashes(r.file)];
   }
   protected readonly pypiSourceWords = $localize`:@@pypi.file.source-built:Built when installed`;
   /**
@@ -1178,7 +1184,7 @@ export class PackageVersionView {
     ...(this.malwareShown() ? [malwareColumn('file')] : []),
     ...(this.signatureShown() ? [{ id: 'signature', label: $localize`:@@pkg.file.signature:Signature`, width: '9rem' }] : []),
   ]);
-  /** The details of a Maven file's row: the name it is stored under where it differs, its build's stamp and its SHA-256 (R-UI-283). */
+  /** The details of a Maven file's row: the name it is stored under where it differs, its build's stamp, its SHA-256 and its SHA-1 (R-UI-283). */
   protected mavenHashes(r: MavenFileRow): HashFact[] {
     const out: HashFact[] = [];
     if (r.storedName !== r.name) {
@@ -1187,7 +1193,7 @@ export class PackageVersionView {
     if (r.build !== '') {
       out.push({ label: $localize`:@@pkg.maven.builds.stamp:Build stamp`, value: r.build, copyLabel: $localize`:@@pkg.maven.builds.copy-stamp:Copy the build stamp` });
     }
-    return r.file ? [...out, sha256Fact(r.file.sha256)] : out;
+    return r.file ? [...out, ...this.fileHashes(r.file)] : out;
   }
   protected readonly mavenSigned = $localize`:@@pkg.maven.file.signed:signed`;
   /** A snapshot version's earlier builds (formats/maven.md R-MVN-009, R-MVN-021); null for a release and a snapshot of one build. */

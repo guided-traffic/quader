@@ -3,6 +3,7 @@
 package packages
 
 import (
+	"crypto/sha1" //nolint:gosec // G505: the SHA-1 a version's file announces is compared, it protects nothing
 	"crypto/sha256"
 	"encoding/hex"
 	"slices"
@@ -233,11 +234,11 @@ func TestR_API_029_VersionDetails(t *testing.T) {
 	if f["path"] != "rich/-/rich-3.2.1.tgz" || f["downloadUrl"] != "http://quader.test/api/npm/it/npm-local/rich/-/rich-3.2.1.tgz" {
 		t.Fatalf("file %v", f)
 	}
-	// The address works, and what it serves is what the digest says.
+	// The address works, and what it serves is what the digests say: the blob's SHA-256 and SHA-1 (storage.md R-STOR-002).
 	dl := e.get(e.tokE, strings.TrimPrefix(f["downloadUrl"].(string), "http://quader.test"))
-	sum := sha256.Sum256(dl.Body)
-	if dl.Status != 200 || hex.EncodeToString(sum[:]) != f["sha256"] || int64(len(dl.Body)) != num(f["sizeBytes"]) {
-		t.Fatalf("download %d, sha256 %s, size %d; the file says %v", dl.Status, hex.EncodeToString(sum[:]), len(dl.Body), f)
+	sum, sum1 := sha256.Sum256(dl.Body), sha1.Sum(dl.Body) //nolint:gosec // see the import
+	if dl.Status != 200 || hex.EncodeToString(sum[:]) != f["sha256"] || hex.EncodeToString(sum1[:]) != f["sha1"] || int64(len(dl.Body)) != num(f["sizeBytes"]) {
+		t.Fatalf("download %d, sha256 %s, sha1 %s, size %d; the file says %v", dl.Status, hex.EncodeToString(sum[:]), hex.EncodeToString(sum1[:]), len(dl.Body), f)
 	}
 
 	t.Run("a scoped name, escaped once in the address", func(t *testing.T) {

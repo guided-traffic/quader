@@ -21242,7 +21242,11 @@ type PackageFile struct {
 	Malware *MalwareStatus `json:"malware,omitempty"`
 
 	// Path The path of the file item in the repository that holds it.
-	Path   string `json:"path"`
+	Path string `json:"path"`
+
+	// Sha1 The file's SHA-1, computed at ingest for every file of every format (storage.md R-STOR-002), the checksum Maven and Maven
+	// Central publish beside a file; a detail of the file on the version page, never its name (R-UI-283).
+	Sha1   string `json:"sha1"`
 	Sha256 string `json:"sha256"`
 
 	// Signatures The member `signatures` of a stored file and of a version (R-SIG-034): the badge. A version's is computed over the

@@ -113,6 +113,11 @@ export function sha256Fact(value: string): HashFact {
   return { label: $localize`:@@hash.sha256:SHA-256`, value, copyLabel: $localize`:@@hash.copy-sha256:Copy SHA-256` };
 }
 
+/** A file's SHA-1 (every stored file has it, R-STOR-002): the checksum Maven and Maven Central publish beside a file. */
+export function sha1Fact(value: string): HashFact {
+  return { label: $localize`:@@hash.sha1:SHA-1`, value, copyLabel: $localize`:@@hash.copy-sha1:Copy SHA-1` };
+}
+
 /** A file's git blob ID, as git and the Hugging Face Hub name a small file (formats/huggingface.md R-HF-014). */
 export function gitBlobFact(value: string): HashFact {
   return { label: $localize`:@@hash.git-blob:Git blob ID`, value, copyLabel: $localize`:@@hash.copy-git-blob:Copy git blob ID` };

@@ -100,6 +100,11 @@ function sha(n: number): string {
   return n.toString(16).padStart(64, '0');
 }
 
+/** A file's SHA-1 in the fakes (R-STOR-002): 40 hexadecimal digits of its SHA-256, reversed, so two files differ in both. */
+function sha1Of(sha256: string): string {
+  return [...sha256.slice(-40)].reverse().join('');
+}
+
 /** The Ollama model `team/llama3.2` of a local repository (formats/ollama.md R-OLL-018): the tag `3b` a model, `multi` a list. */
 export const OLLAMA_PACKAGE: PackageSummary = {
   id: 'pkg_01JBQAOLLAMA',
@@ -147,6 +152,7 @@ function ollamaVersion(tag: string, metadata: Record<string, unknown>, manifestS
         sizeBytes: manifestSize,
         storedAt: '2026-10-20T09:12:44.512Z',
         sha256: manifest.digest.replace('sha256:', ''),
+        sha1: sha1Of(manifest.digest.replace('sha256:', '')),
         downloadUrl: `${BASE}/api/v1/projects/web/repositories/ollama-local/content/${path}`,
         contentUrl: `/api/v1/projects/web/repositories/ollama-local/content/${path}`,
       },
@@ -257,6 +263,7 @@ function version(
         sizeBytes: 48213,
         storedAt: '2026-10-20T09:12:44.512Z',
         sha256: sha(0x5be0c1d2),
+        sha1: sha1Of(sha(0x5be0c1d2)),
         downloadUrl: `${BASE}/api/npm/web/npm-local/${file}`,
         contentUrl: `/api/v1/projects/web/repositories/npm-local/content/${file}`,
       },
@@ -323,6 +330,7 @@ function nugetVersion(v: string, over: Partial<FakeVersion> = {}): FakeVersion {
         sizeBytes: 20480,
         storedAt: '2026-10-20T09:12:44.512Z',
         sha256: sha(0x7ac3),
+        sha1: sha1Of(sha(0x7ac3)),
         downloadUrl: `${BASE}/api/nuget/web/nuget-local/v3/flatcontainer/${file}`,
         contentUrl: `/api/v1/projects/web/repositories/nuget-local/content/${file}`,
       },
@@ -369,6 +377,7 @@ function ociVersion(tag: string, metadata: Record<string, unknown>, manifestSize
     sizeBytes: manifestSize,
     storedAt: '2026-10-20T09:12:44.512Z',
     sha256: hex,
+    sha1: sha1Of(hex),
     downloadUrl: `${BASE}/api/v1/projects/web/repositories/oci-local/content/${path}`,
     contentUrl: `/api/v1/projects/web/repositories/oci-local/content/${path}`,
   });
@@ -486,6 +495,7 @@ function debVersion(v: string, metadata: Record<string, unknown>, over: Partial<
       sizeBytes: 56_132,
       storedAt: '2026-10-20T09:12:44.512Z',
       sha256: sha(arch === 'amd64' ? 0x3d1 : 0x3d2),
+      sha1: sha1Of(sha(arch === 'amd64' ? 0x3d1 : 0x3d2)),
       downloadUrl: `${BASE}/api/deb/web/deb-local/${path}`,
       contentUrl: `/api/v1/projects/web/repositories/deb-local/content/${path}`,
     };
@@ -557,6 +567,7 @@ function modelVersion(
       sizeBytes: f.sizeBytes,
       storedAt: '2026-10-20T09:12:44.512Z',
       sha256: sha(f.sizeBytes),
+      sha1: sha1Of(sha(f.sizeBytes)),
       downloadUrl: `${BASE}/api/huggingface/web/hf-remote/acme/tiny-llm/resolve/${commit}/${f.path}`,
       contentUrl: `/api/v1/projects/web/repositories/hf-remote/content/${prefix}${f.path}`,
     }));
@@ -728,6 +739,7 @@ function ansibleVersion(v: string, metadata: Record<string, unknown>, over: Part
         sizeBytes: 20_480,
         storedAt: '2026-10-20T09:12:44.512Z',
         sha256: sha(0x4a1),
+        sha1: sha1Of(sha(0x4a1)),
         downloadUrl: `${BASE}/api/ansible/web/ansible-local/v3/artifacts/collections/acme-tools-${v}.tar.gz`,
         contentUrl: `/api/v1/projects/web/repositories/ansible-local/content/${path}`,
       },
@@ -804,6 +816,7 @@ export function terraformProviderFixture(fake: FakePackagesApi): void {
       sizeBytes: 1024,
       storedAt: '2026-10-20T09:12:44.512Z',
       sha256: f.zh.slice(3),
+      sha1: sha1Of(f.zh.slice(3)),
       downloadUrl: `${BASE}/api/terraform/infra/terraform/providers/acme/inventory/0.3.0/${f.file}`,
       contentUrl: `/api/v1/projects/infra/repositories/terraform/content/providers/acme/inventory/0.3.0/${f.file}`,
     })),
@@ -865,6 +878,7 @@ export function pypiFixture(fake: FakePackagesApi): void {
       sizeBytes: 6_144,
       storedAt: '2026-12-01T00:00:00.000Z',
       sha256: sha(0x9900 + i),
+      sha1: sha1Of(sha(0x9900 + i)),
       downloadUrl: `${BASE}/api/pypi/web/pypi-local/packages/acme-client/${n}`,
       contentUrl: `/api/v1/projects/web/repositories/pypi-local/content/packages/acme-client/${n}`,
     })),
@@ -961,6 +975,7 @@ export function roleFixture(fake: FakePackagesApi, readme: 'available' | 'queued
         sizeBytes: 6_144,
         storedAt: '2026-10-20T09:12:44.512Z',
         sha256: sha(0x16),
+        sha1: sha1Of(sha(0x16)),
         downloadUrl: `${BASE}/api/ansible/web/galaxy/v1/roles/archives/16/2.0.0.tar.gz`,
         contentUrl: `/api/v1/projects/web/repositories/galaxy/content/${path}`,
       },
