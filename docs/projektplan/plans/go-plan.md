@@ -1,10 +1,10 @@
 # Go F6 · modules in the local, remote and virtual class
 
-> **State (2026-12-13):** specified, nothing built; GO-1 in work. Specified in this change:
+> **State (2026-12-13):** GO-1 built (the leaves); GO-2 in work. Specified in this change:
 > [formats/go.md](../../spec/formats/go.md) (R-GO-001 to R-GO-023, Q-GO-1 to Q-GO-22, H-3380 to H-3389) and on the owning pages the
 > preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and R-SIG-002's row
-> ([signatures.md](../../spec/signatures.md)). Ten packages, none of the platform. One question for the owner is open: modules that live
-> in GitLab. A package that lands is deleted here in the same commit.
+> ([signatures.md](../../spec/signatures.md)). Ten packages, none of the platform. The owner chose on 2026-12-13 that modules in GitLab reach Quader by
+> a publish from their pipeline (Q-GO-9). A package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-13 against `main` at `a9524f166`. Marks: **[V]** read in this repository's code or a test's
 record; **[V-doc]** read in Go 1.27.5's source of the go command or in golang.org/x/mod v0.43.0; **[V-live]** one request to the upstream
@@ -60,14 +60,13 @@ change):
 | Catalog PKG-GO-003: clients reach a remote only through a virtual | every format's remote answers its protocol [V] | remotes answer too; the virtual is recommended (Q-GO-15) |
 | Catalog PKG-GO-004: credentials in the `GOPROXY` URL, recommended | `.netrc` is the go command's default `GOAUTH`, sent over `https` only [V-doc] | `.netrc`; the token never in a URL (Q-GO-17) |
 | Catalog PKG-GO-006: a companion client packs and uploads | no go command publishes; the go command zips a tag with `git archive` [V-doc] | `PUT` of a `git archive` zip, the go command's omissions applied (Q-GO-4) |
-| Catalog PKG-GO-007, 009 to 013: five version control upstream kinds | FULL.md F6 names "remote (proxy.golang.org)" | the module proxy protocol only; version control the owner's question (Q-GO-9) |
+| Catalog PKG-GO-007, 009 to 013: five version control upstream kinds | FULL.md F6 names "remote (proxy.golang.org)" | the module proxy protocol only; version control not offered, by the owner's choice (Q-GO-9) |
 | Catalog PKG-GO-014: system-wide relay settings, "without configuration for remotes pointing at GitHub or another instance" | proxy.golang.org answers `404` to `sumdb/sum.golang.org/supported` [V-live] | per remote, the database's host in `extraHosts`, Quader's own check besides (Q-GO-12 to Q-GO-14) |
 
 ## Packages
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| GO-1 | The leaves: module paths and their escape, versions and their order, the zip rules and omissions over `untrusted`'s reader, `h1:`, the `go.mod` facts (`modfile`); x/mod direct at v0.43.0 | R-GO-003 to R-GO-005 (the read) | `internal/formats/go/{modpath,version,modzip,gomodfile}/`, `internal/archtest/layers.go` (the leaves), `go.mod`, `go.sum` | unit: strings, zips of a few hundred bytes built in the test, checked against x/mod's `zip.CheckZip`, `zip.CreateFromDir` and `dirhash.HashZip` in the tests; about 2 s | 2 | — |
 | GO-2 | The format with the class local: descriptor, routes with their `Match`, the publish by `PUT` and `/files/` (`RawDeployer`, `ScreenPublisher`), the checks, a version once, the case confusion, the store and its migration (versions' hashes and facts, tombstones), `list`, `@latest` and `.info` computed, `.mod` and `.zip` served, every list through one `filter.go`, the Bastion facts; R-ARCH-003's tree, R-ARCH-005's and R-API-079's rows; `docs/developer/go.md` | R-GO-001, R-GO-002, R-GO-005 to R-GO-008, R-GO-022 (the Bastion) | `internal/formats/go/{format,routes,upload,store,hooks,handlers_local,filter,errors,bastion}.go`, `internal/formatdata/go/store.go`, `internal/meta/postgres/migrations/<n>_gomod.sql`, `internal/meta/postgres/queries/gomod.sql`, `internal/formats/all/all.go`, `internal/app/wire_formats.go`, `test/integration/golocal/`, `docs/spec/architecture.md`, `docs/spec/api-and-ui.md`, `docs/developer/go.md` | kit `TestR_GO_001_Conformance`; integration `golocal` (routes, publish, repeats, `409`s, lists, `304`), zips of 200 to 600 bytes, about 4 s | 3 | GO-1 |
 | GO-3 | The delete with its cascade and the restore, the tombstone's check, no signatures and the receipt attestation; R-MAL-016's, R-SIG-044's and R-SIG-063's rows | R-GO-009 (the delete), R-GO-022 (the signatures) | `internal/formats/go/{delete,signatures}.go`, `test/integration/golocal/delete_test.go`, `docs/spec/malware-scanning.md`, `docs/spec/signatures.md` | kit checks 12, 18, 19, 21, 25; integration `golocal` (delete, restore, a tombstone), about 1 s | 1.5 | GO-2 |
 | GO-4 | The remote: upstream requests, periods, immutables, `404` and `410`, the non-canonical `.info` as a query, the version rows of a fill, the classes remote and virtual and every descriptor field they need (the preset and its `extraHosts`, the probe path) ; the counting stub | R-GO-010, R-GO-011 | `internal/formats/go/{remote,handlers_remote,format}.go`, `internal/formatdata/go/remote.go`, `internal/app/wire_gomod_remote.go`, `internal/backup/fixup/gomod.go`, `test/gostub/` on `test/stubkit`, `test/integration/goremote/` | unit: the stub's corpus and hosts, 0.3 s; integration `goremote` (two lists one request, a zip once, `.mod` alone, `404` remembered, `410`, `500`, a query, a rule), modules of one file, about 3 s | 2.5 | GO-2 |
@@ -92,6 +91,11 @@ the descriptor fields of the classes remote and virtual are GO-4's alone, so GO-
 `filter.go`, which GO-2 writes with the path rules and GO-7 extends with the exposure view, so GO-4 and GO-8 call it and do not change it.
 GO-5 and GO-6 both add cases to `goremote` in test files of their own. The `gomod` word of the leg's list starts with GO-4's first shared
 file (`wire_gomod_remote.go`), so GO-10 adds no pattern that matches no file.
+
+What GO-1 left for the packages after it [V in its tests, I where marked]: a subfolder module's `git archive` lacks the repository's
+root LICENSE that the go command's zip adds [I], so R-GO-006's recipe for a subfolder names it (GO-2); the leaves' sentinel errors become
+Q-GO-8's one-line answers (GO-2); a fill whose zip `modzip.Read` had to rewrite is refused, never stored under another hash (GO-4); and
+Q-GO-24's ratio bound is measured once over popular modules' zips before GO-4 lands (GO-4).
 
 ## The tests and what they cost in CI
 
@@ -136,19 +140,5 @@ requirements and the state `Verified`, a retracted version, a deprecated module 
 
 ## Questions for the owner
 
-### Go modules that live in GitLab: a remote of the forge, or a publish from CI?
-
-The catalog lists version control remotes as P1 (PKG-GO-009, PKG-GO-011, PKG-GO-012) and names your setup there: GitLab CI jobs that
-reach a virtual repository. FULL.md's F6 names only proxy.golang.org. Building it is a new cost and a new kind of egress, so it is yours to
-decide; F6 is planned without it (Q-GO-9, H-3381).
-
-| Option | For | Against |
-|---|---|---|
-| (a) No remote of a forge for now: a module's pipeline publishes each tag to a local repository with R-GO-006's two lines; clients set only `GOPROXY` and `GONOSUMDB` (recommended) | 0 builder-days; a published version is checked once by the go command's zip rules and never changes (R-GO-005, R-GO-007), the thing every consumer's `go.sum` pins; no credential of a forge in Quader | One job in every module's pipeline; a module nobody tagged through CI is not in Quader |
-| (b) A GitLab remote in F6: tags by GitLab's API, a tag's archive by the API, the module zip built by R-GO-005's rules, subgroups resolved by the API | No publish step; GitLab's modules in Quader as soon as they are tagged | About 6 builder-days [I]; a `read_api` token per GitLab in Quader; zips Quader builds and no database can check; GitLab's archive must equal the go command's `git archive` file set, held by a test per GitLab version |
-| (c) Remotes of any forge through `go-import` (also GitHub and Bitbucket, PKG-GO-010, PKG-GO-013, PKG-GO-015) | Every private module path resolvable | About 10 builder-days or more [I]; egress to any host a module path names, which the catalog's own security note warns of |
-
-**Recommendation: (a).** A Go version is the zip a `go.sum` pins, and the pipeline that cuts a tag is the one place that knows it is a
-release: publishing there makes Quader hold exactly that version, checked once and immutable, while a forge remote rebuilds zips that
-nothing can verify and holds a token to read every repository. (b) becomes worth its six days when a team cannot add a job to its
-pipeline.
+None open. Modules that live in GitLab: the owner chose (a) on 2026-12-13, a pipeline publishes each tag to a local repository
+([Q-GO-9](../../spec/formats/go.md#q-go-9--a-remote-speaks-only-the-module-proxy-protocol)).

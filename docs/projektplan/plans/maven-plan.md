@@ -1,6 +1,6 @@
 # Maven F7 · Maven repositories in the local, remote and virtual class, with Gradle's basics
 
-> **State (2026-12-13):** specified, nothing built, no package in work. Specified in this change:
+> **State (2026-12-13):** specified, nothing built; MVN-1 in work. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
 > Twelve packages, 21 builder-days. One question for the owner is open (how long a snapshot's earlier builds are kept); it holds back

@@ -185,8 +185,8 @@ this block (owner, 2026-11-28). The other orders follow the
   copy and move, the owner's answer of 2026-12-12); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
 
 ### F5 · Helm charts stored as OCI artifacts
-- 🟡 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042), its readers shared with Helm (OC-P1); its **Images** and
-  **Provenance** (R-OCI-060, OC-4)
+- 🟢 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042), its readers shared with Helm (OC-P1); its **Images** and
+  **Provenance**, the provenance checked as the publisher's signature, also of a remote's chart (R-OCI-060, OC-4, OC-9)
 - 🟢 Integration tests (the area `oci`)
 - 🟢 E2E tests: `helm push` and `helm install oci://…` through a virtual repository (one case in the set `oci`, OC-5)
 
@@ -199,8 +199,8 @@ this block (owner, 2026-11-28). The other orders follow the
   under `internal/` and `cmd/`, which `TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles` fails
 
 ### F7 · Maven (with Gradle basics)
-- ⚪ Spec page `formats/maven.md`
-- ⚪ Releases and snapshots, metadata calculation, checksum files, layouts
+- 🟢 Spec page `formats/maven.md` (specified on 2026-12-13, [maven-plan.md](plans/maven-plan.md))
+- ⚪ Releases and timestamped snapshots, `maven-metadata.xml` computed from the stored versions, checksum files; the Maven 2 layout only
 - ⚪ Integration tests
 - ⚪ E2E tests: `mvn deploy` and dependency resolution with Maven and Gradle through local, remote and virtual repositories
 

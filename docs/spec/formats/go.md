@@ -684,7 +684,7 @@ checklist): R-ARCH-003's tree, R-ARCH-005's route row and R-API-079's row (GO-2)
 
 | Catalog ID | Priority | Note |
 |---|---|---|
-| PKG-GO-009, PKG-GO-011, PKG-GO-012 | P1 | A remote backed by a version control host, GitLab's subgroups included: the owner's question in [go-plan.md](../../projektplan/plans/go-plan.md#questions-for-the-owner). Until then a pipeline publishes its tagged versions to a local repository (R-GO-006) (H-3381). |
+| PKG-GO-009, PKG-GO-011, PKG-GO-012 | P1 | A remote backed by a version control host, GitLab's subgroups included: not offered, by the owner's choice ([Q-GO-9](#q-go-9--a-remote-speaks-only-the-module-proxy-protocol)); a pipeline publishes its tagged versions to a local repository (R-GO-006) (H-3381). |
 | PKG-GO-010, PKG-GO-013 | P2 | GitHub and Bitbucket as upstream kinds, after the question above. |
 | PKG-GO-015 | P1 | Following `go-import` meta tags: a virtual repository would fetch from any host a module path's owner names; it needs the version control remotes above. |
 
@@ -814,7 +814,9 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 ### Q-GO-9 · A remote speaks only the module proxy protocol
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2026-12-13**: "(a) CI publiziert", of the three ways shown for modules that live only in GitLab
+(a pipeline publishes each tag to a local repository; a GitLab remote, about 6 builder-days; remotes of any forge through `go-import`,
+10 or more). The options below are the development agent's, which the owner's answer confirms.
 
 Context: FULL.md's F6 names "remote (proxy.golang.org)"; the catalog's upstream kinds include five version control hosts
 (PKG-GO-007, PKG-GO-009 to PKG-GO-013).
@@ -1001,7 +1003,7 @@ which is a private module of a proxy the remote was pointed at.
 
 Component: the remote class (R-GO-010). Subject: a team's modules in GitLab or GitHub. Live with the format. A team that does not publish
 its tagged versions to a local repository sets `GOPRIVATE` or `,direct`, and those modules go past Quader's rules, scans and cache. What
-makes it real: the owner's question on version control remotes answered "later" while teams keep their modules in their forge.
+makes it real: a team that keeps its modules in its forge and adds no publish job to its pipeline (the owner chose the publish, Q-GO-9).
 
 ### H-3382 · Local modules are in no checksum database
 

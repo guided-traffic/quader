@@ -109,16 +109,25 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      of two platforms with a referrer, 0.2 s and under 40 MB for the first request); the catalog lists the names a rule admits
      (Q-OCI-332), `latest` passes as a version that is no pre-release (Q-OCI-331). OC-7 landed on 2026-12-13: a tag's version page lists
      the images the tag named before (the item store hands its hooks the content a commit replaced, ADR-456; table `oci_tag_history`,
-     migration 00254), each pullable by its digest while the retention keeps it; the guide's part "Set a tag back". OC-4 (an OCI chart's
-     Images and Provenance, R-OCI-060) **in work** since 2026-12-13; OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
+     migration 00254), each pullable by its digest while the retention keeps it; the guide's part "Set a tag back". OC-4 landed on 2026-12-13: an OCI
+     chart's version page shows its **Images** and **Provenance**; the provenance layer is the publisher's OpenPGP signature of the
+     manifest, held to the chart layer's SHA-256 (Q-SIG-473) and judged by the signature gate. OC-9 landed the same day: a remote fetches a
+     chart's provenance layer with its signatures, and a layer not stored yet is a check that could not run, taken up again (Q-OCI-335;
+     H-3374 closed). OC-P2 and OC-8 (promotion) are built with M8's copy and move, by the owner's answer of 2026-12-12.
    - **F6 · Go modules:** specified on 2026-12-13 ([go-plan.md](plans/go-plan.md), ten packages GO-1 to GO-10, 20 builder-days, no
      platform package; a format of its own at `/api/go/`, its Go package `gomod`; a version published by `PUT` of its zip and published
      once; a remote speaks the module proxy protocol only, checks `.zip` and `.mod` against sum.golang.org and relays the checksum
-     database; the e2e set `go` runs the runner's own `go`, no client image). One question for the owner: modules that live only in
-     GitLab (H-3381; recommended: defer, each module's CI publishes its tags). GO-1 (x/mod's leaves: paths, versions, zip rules, `h1:`
-     hashes) **in work** since 2026-12-13; the others follow as slots free, in the plan's order.
-   - **F7 · Maven (with Gradle basics):** its planner **in work** since 2026-12-13: the spec page `formats/maven.md` from the catalog,
-     releases and snapshots, metadata and checksums, the three classes, Maven's and Gradle's e2e cases (FULL.md F7), and `maven-plan.md`.
+     database; the e2e set `go` runs the runner's own `go`, no client image). Modules that live only in GitLab reach Quader by a
+     publish from their pipeline, the owner's answer of 2026-12-13 ("(a) CI publiziert", Q-GO-9). GO-1 landed on 2026-12-13: the leaves
+     `modpath`, `version`, `modzip` and `gomodfile` under `internal/formats/go/`, checked against x/mod's own zip, hash and order in
+     every test; x/mod direct at v0.43.0 in both modules. GO-2 (the format with the class local) **in work** since 2026-12-13; the
+     others follow as slots free, in the plan's order.
+   - **F7 · Maven (with Gradle basics):** specified on 2026-12-13 ([maven-plan.md](plans/maven-plan.md), twelve packages MVN-P1 and
+     MVN-1 to MVN-11, 21 builder-days; a format of its own at `/api/maven/`, Maven 2 layout only; a release file never changes,
+     snapshots are timestamped builds; `maven-metadata.xml` computed from rows on every read; Maven Central, Google and the Gradle plugin
+     portal as presets; one client image for Maven and Gradle). One question for the owner: how long a snapshot's earlier builds are
+     kept (holds back MVN-9's default only). MVN-1 (the leaves: layout, version order and ranges, POM, metadata, plugin prefix,
+     class-file version) **in work** since 2026-12-13.
 3. **Faster tests and releases** (the owner, 2026-12-12: "Bitte kümmere dich weiter um die Beschleunigung der Tests"), without
    lowering what a test asserts ([build-and-test.md](../developer/build-and-test.md#the-unit-runs-time)): a new worktree's lint
    starts from the main checkout's cache and goimports runs as its own command (both landed on 2026-12-12); the unit job is bound
@@ -133,10 +142,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    testformat and archtest parse and generate their shared inputs once (106 → 74, 80 → 56, 110 → 100 CPU-s), `backup` seeds 60,000
    audit rows instead of 250,000 and uploads its seed eight at a time (about 31 s of shard c), and the walk of
    `admin-upstream-registry-cache` keeps its polled job routed; measured on the development machine, CI's gains derived
-   ([test-cost.md](../developer/test-cost.md) §39). UT-4 **in work** since 2026-12-12: the layout checks on their fixture pages in three
-   browsers (their step's 5-minute bound), the renders' settle waits (a screen's time is its count of waits × 400 ms: 105 on
-   `repository-npm-remote-upstream`), the two slow tests of `internal/tools/ciworkflows` (19 s and 14 s of git and shell starts) and
-   `registrytoken/blob` in the vuln leg's paths. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
+   ([test-cost.md](../developer/test-cost.md) §39). UT-4 landed on 2026-12-13: the layout checks' fixtures share one page per worker (`make ui-layout-test` about 54 → 26 s; the
+   three engines' checks 15/39/35 → 10/8/7 s), a render's resize that begins no call waits for three quiet frames, not for 400 ms of
+   quiet (the slow screens 80 → 54 s, 66 → 40 s, 57 → 38 s, every recorded field identical), the CI scripts' tests write their git
+   history in one `git fast-import` (97 → 74 CPU-s) and `registrytoken/blob` is the vuln leg's; measured on the development machine,
+   CI's gains derived. UT-5 **in work** since 2026-12-13: shard d over its 45-minute limit and the two stale docs shots. Not taken: `GORACE=atexit_sleep_ms=0`, which would save
    the one second every test binary built with coverage sleeps at its exit (about 47 s of the job), because it lowers what the race
    detector reports of goroutines still running at exit, and the owner asked for speed without lowering what a test asserts.
    The integration shard of the stores (c) ran 34 to 42 minutes green and was stopped by its limit twice on 2026-12-12 under four
@@ -282,13 +292,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer` waits 20 s for the Bastion to count the feed's reset**, which did not come in
   time once in a landing gate at a machine load of about 42 (2026-12-12, a tree that changed only the Makefile and documents; the test
   passed alone in 24 s): watched in CI; if it recurs, the wait follows the feed's own poll, not a clock.
-- **`internal/auth/registrytoken/blob.go` (the malware scanner's blob token) counts as OCI's code in `.github/scripts/e2e-legs.sh`**,
-  while the leg `vuln` lists only `registrytoken/scan` (seen by the builder of HELM-10, 2026-12-12): a change there starts `e2e (oci)`,
-  not `e2e (vuln)`; `^internal/auth/registrytoken/blob` joins the vuln paths: given to UT-4.
-- **The layout checks on their fixture pages passed their step's 5-minute bound three times** (Test and Release 49001166612 and
-  49027831456 under load, 2026-12-12, and 49044184574 on a quiet runner, 2026-12-13; the green runs took 2 min 48 s to 3 min 26 s; every
-  check passed, the step was cut while WebKit's last ones ran at 1 to 2 s each): given to UT-4 (the three browsers' fixture checks, not
-  the bound).
+- **`e2e (vuln)` fails since e8d1294e6** (Test and Release 49044184574 and 49045599019, 2026-12-13; green on eff44adf2): the scanner pod's
+  analysis of the image `TestVuln_R_VULN_041_…` pushes is never stored, the scan row reads `failed 1 layer_missing the repository does not
+  hold sha256:…`, an uncompressed `application/vnd.oci.image.layer.v1.tar` layer the test pushed; one of the 21 commits of
+  eff44adf2..e8d1294e6 broke the scanner's read of a stored layer: given to a fix builder.
+- **Integration shard d passes its 45-minute limit** (runs 49027831456, 49044184574 and 49045599019, 2026-12-12 and 13; shard c
+  ran 43 minutes in the last): UT-5 cuts it under its limit with room, and with it the two docs shots OC-3 left stale
+  (`repository-images`, `setup-oci`: a chart reads "no image", the setup's client list gained wkg) that fail screen parts 2 and 4.
+- **`TestMemoryAdmission`'s case of far more slow downloads than the memory holds failed once** (shard b of run 49044184574, 5.2 s; passed
+  in the next run): watched; a second failure is looked into.
 - **Step 4 of `backup`'s KillNine has about 0.4 s instead of 1.9 s to catch the restore's load** since UT-3 seeds 60,000 audit rows
   (the builder estimates a flake under 1 % a run, not seen in CI): watched in CI; if it fails on the restore phase, the seed rises to
   120,000 rows (about 4 s a run).
