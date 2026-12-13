@@ -222,9 +222,11 @@ func newFlowWith(t *testing.T, o options) *flow {
 	t.Helper()
 	dir := t.TempDir()
 	// The stack serves every listener with its pair and makes its CA the internal CA: the worker's call to the scanner and the scanner's
-	// pull from the scan listener are mutual TLS, as in the chart (R-HA-066).
+	// pull from the scan listener are mutual TLS, as in the chart (R-HA-066). The advisory sources are off: their syncs share the vuln
+	// queue's one slot with the image scan, and the end-of-life sync held it over 4 s in CI while its request to the stack's .invalid
+	// host was open.
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnimage", TLS: true, Env: append([]string{
-		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off",
+		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_VULNERABILITIES_SOURCES_KEV_MODE=off", "QUADER_VULNERABILITIES_SOURCES_EOL_MODE=off",
 		"QUADER_VULNERABILITIES_IMAGES_SCAN_DIR=" + dir, "QUADER_VULNERABILITIES_IMAGES_SCAN_DELAY=0s",
 		"QUADER_MAINTENANCE_TASKS=" + taskOff, "QUADER_CLUSTER_EPOCH_POLL_INTERVAL=500ms", "QUADER_JOBS_POLL_INTERVAL=200ms",
 	}, o.stackEnv...)})
@@ -519,16 +521,19 @@ func (f *flow) anonymousReport(name, tag string) versionReport {
 // becomes due, so the image is scanned without the task's schedule (switched off here) and without a start of the task.
 // R-VULN-039, Q-VULN-274: while it waits, the version report and the repository's list say it is queued, since the time discovery queued
 // it; once scanned, both say it is checked. The stack's scanner replica reports itself, so a connected scanner is not read as missing.
+// The test waits for the scanner's ready row and follows the run the push queued until it has discovered the manifest
+// (testenv.Stack.WaitJob), however long the vuln queue's one slot is taken, and then reads the report once: the delay counts from the
+// discovery, so the image is queued for 4 s after that run.
 func TestR_VULN_034_APushedImageIsScannedWhenItsScanDelayEndsWithoutTheSchedule(t *testing.T) {
 	f := newFlowWith(t, options{stackEnv: []string{"QUADER_VULNERABILITIES_IMAGES_SCAN_DELAY=4s"}})
+	f.waitScannerReady()
+	if n := f.st.Number(`SELECT count(*) FROM job WHERE kind = 'vuln-image-scan'`); n != 0 {
+		t.Fatalf("%d runs of the scan before the push; its schedule is off and nothing else queues it", n)
+	}
 	f.push("app", "1.0", newImage(t))
-	var queued imageGrade
-	testenv.WaitFor(t, "the image queued since its discovery", 4*time.Second, func() bool {
-		queued = f.versionReport("app", "1.0").Repositories[0].Grade
-		return queued.State == "queued" && queued.StateSince != nil
-	})
-	if queued.Grade != "N/A" {
-		t.Fatalf("a queued image's grade: %+v", queued)
+	f.st.WaitJob(t, f.st.Text(`SELECT id::text FROM job WHERE kind = 'vuln-image-scan' ORDER BY created_at LIMIT 1`))
+	if queued := f.versionReport("app", "1.0").Repositories[0].Grade; queued.State != "queued" || queued.StateSince == nil || queued.Grade != "N/A" {
+		t.Fatalf("the image once the push's run discovered it: %+v", queued)
 	}
 	if g := f.listGrade(); g.State != "queued" && g.State != "scanning" && g.State != "checked" {
 		t.Fatalf("the list says %q of the queued image", g.State)
@@ -540,6 +545,27 @@ func TestR_VULN_034_APushedImageIsScannedWhenItsScanDelayEndsWithoutTheSchedule(
 	if g := f.listGrade(); g.State != "checked" {
 		t.Fatalf("the list says %q of the scanned image", g.State)
 	}
+}
+
+// waitScannerReady waits until the system's list of scanner replicas, which the report's presence reads (Q-VULN-277), holds the stack's
+// image scanner as ready: before its first report a waiting image says no_scanner, not queued.
+func (f *flow) waitScannerReady() {
+	f.t.Helper()
+	testenv.WaitFor(f.t, "the image scanner's ready row", 30*time.Second, func() bool {
+		a := f.do("GET", "/api/v1/system/scanners", nil)
+		var list struct {
+			Items []struct{ Name, State string } `json:"items"`
+		}
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &list) != nil {
+			f.t.Fatalf("GET /api/v1/system/scanners: %d %s", a.Status, a.Body)
+		}
+		for _, r := range list.Items {
+			if r.Name == "vuln-scanner-trivy" && r.State == "ready" {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // listGrade is the grade of the one image of GET /packages with its grades (R-VULN-039).

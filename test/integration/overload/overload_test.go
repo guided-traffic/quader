@@ -23,10 +23,13 @@ const budget = 384 << 20
 func TestMemoryAdmission(t *testing.T) {
 	in := newInstall(t)
 	// The caches are off, so all of the memory the guard shares out goes to requests (Q-ARCH-243 leaves their
-	// budgets aside): 0.8 × the Go limit / 640 KiB.
+	// budgets aside): 0.8 × the Go limit / 640 KiB. The admitted downloads queue for the five connections of the
+	// harness's pool, and its retry bound of 3 s (testenv.Stack) answered 37 of them 503 database_unavailable on a loaded
+	// runner (shard b of run 49044184574): the replica waits as long as the product's default lets it, 30 s, as in
+	// TestBurstBesideEmptyCaches.
 	r := in.start(t, "overload", fmt.Sprintf("QUADER_RUNTIME_MEMORY_LIMIT_BYTES=%d", budget),
 		"QUADER_CACHE_RENDITION_BYTES=0", "QUADER_PROXY_METADATA_CACHE_BYTES=0", "QUADER_PROXY_MERGED_METADATA_CACHE_BYTES=0",
-		"QUADER_PROXY_QUERY_CACHE_BYTES=0")
+		"QUADER_PROXY_QUERY_CACHE_BYTES=0", "QUADER_DATABASE_RETRY_MAX_ELAPSED=30s")
 	big := in.deploy(t, r, "big.bin", 1<<20)
 	const path = filesRoot + "big.bin"
 	slots := r.metric(t, "quader_http_memory_slots")

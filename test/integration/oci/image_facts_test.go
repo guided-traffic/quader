@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -139,7 +138,9 @@ func TestR_OCI_040_AnImagesFactsStandOnItsPageForWhoMayReadItsConfig(t *testing.
 // TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds: an image whose stored configuration was not read (a
 // job oci-describe that ended after its attempts) shows no configuration; the task describe, which a worker queues when it starts,
 // queues the job oci-describe for it, which reads the stored configuration and completes the row without a client's request (R-OCI-040,
-// Q-OCI-271); a run over the described store queues nothing. One web replica and one worker, one push of a few bytes; about 3 s.
+// Q-OCI-271); a run over the described store queues nothing. Each run is followed through its states until it succeeds, so a loaded
+// host waits while the maintenance queue's one slot is taken and a run that errs fails at once (testenv.Stack.WaitJob). One web replica
+// and one worker, one push of a few bytes; about 3 s.
 func TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1})
 	cfg := []byte(`{"architecture":"amd64","os":"linux","config":{"Env":["MODE=old"],"Labels":{"org.opencontainers.image.title":"old"}}}`)
@@ -168,31 +169,47 @@ func TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds
 		t.Fatalf("a configuration not read: %v", configs)
 	}
 
+	// The worker's start queues the run of describe (one row: the kind coalesces), which queues oci-describe for the row.
 	p.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
-	var md map[string]any
-	testenv.WaitFor(t, "the description of the configuration left unread", 30*time.Second, func() bool {
-		md = metadata()
-		configs, _ := md["configs"].(map[string]any)
-		c, _ := configs[img.digest()].(map[string]any)
-		return c != nil && c["image"] != nil
-	})
-	image := md["configs"].(map[string]any)[img.digest()].(map[string]any)["image"].(map[string]any)
+	if queued := describeRun(t, p.st, p.st.Text(`SELECT id::text FROM job WHERE kind = 'describe' ORDER BY created_at LIMIT 1`)); queued != 1 {
+		t.Fatalf("the run at the worker's start queued %d jobs oci-describe, want 1 for the configuration left unread", queued)
+	}
+	p.st.WaitJobsOfKind(t, "oci-describe")
+	configs, _ = metadata()["configs"].(map[string]any)
+	c, _ := configs[img.digest()].(map[string]any)
+	image, _ := c["image"].(map[string]any)
 	if env, _ := image["env"].([]any); len(env) != 1 || env[0].(map[string]any)["value"] != "old" {
-		t.Errorf("the configuration read from the stored blob: %v", image)
+		t.Fatalf("the configuration read from the stored blob: %v", c)
 	}
 
 	// A run over the described store finds nothing left.
-	testenv.WaitFor(t, "the task to be idle", 60*time.Second, func() bool {
-		return p.st.Number(`SELECT count(*) FROM job WHERE kind = 'describe' AND state IN ('queued', 'running')`) == 0
-	})
+	p.st.WaitJobsOfKind(t, "describe")
 	before := p.st.Number(`SELECT count(*) FROM job WHERE kind = 'oci-describe'`)
-	if a := p.st.Do(p.reps[0], http.MethodPost, "/api/v1/system/tasks/describe/run", p.admin, nil); a.Status != http.StatusAccepted {
+	a := p.st.Do(p.reps[0], http.MethodPost, "/api/v1/system/tasks/describe/run", p.admin, nil)
+	if a.Status != http.StatusAccepted {
 		t.Fatalf("the run of describe: %d %s", a.Status, a.Body)
 	}
-	testenv.WaitFor(t, "the run of describe", 60*time.Second, func() bool {
-		return p.st.Number(`SELECT count(*) FROM job WHERE kind = 'describe' AND state IN ('queued', 'running')`) == 0
-	})
+	ref, _ := a.JSON(t)["job"].(map[string]any)
+	jobID, _ := ref["id"].(string)
+	if queued := describeRun(t, p.st, jobID); queued != 0 {
+		t.Errorf("a run over the described store queued %d jobs oci-describe", queued)
+	}
 	if after := p.st.Number(`SELECT count(*) FROM job WHERE kind = 'oci-describe'`); after != before {
 		t.Errorf("a run over the described store queued %d jobs", after-before)
 	}
+}
+
+// describeRun follows the run of the task describe with the job id until it succeeds and returns how many jobs it queued; a run that
+// stopped at a bound to continue later (remotedescribe.Result's state "continued") fails the test, since a test's store holds a few rows.
+func describeRun(t *testing.T, st *testenv.Stack, jobID string) int {
+	t.Helper()
+	end := st.WaitJob(t, jobID)
+	var res struct {
+		State  string `json:"state"`
+		Queued int    `json:"queued"`
+	}
+	if err := json.Unmarshal([]byte(end.Result), &res); err != nil || res.State != "done" {
+		t.Fatalf("the run of describe %s: result %q (%v)", jobID, end.Result, err)
+	}
+	return res.Queued
 }

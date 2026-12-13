@@ -3,7 +3,9 @@
 package bastion
 
 import (
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,7 +41,7 @@ func TestR_BAS_015_R_BAS_026_AFeedResetDropsEveryAnswer(t *testing.T) {
 		t.Fatal("a reset was counted before there was one")
 	}
 	w.st.Exec(`DELETE FROM audit_event`)
-	testWait(t, "the reset", func() bool { return sumMetric(r.metrics(t), "quader_bastion_feed_resets_total") >= 1 })
+	waitFeedReset(t, w, r, w.front.Mark())
 
 	m = w.front.Mark()
 	got := r.do(t, "GET", path, c)
@@ -88,11 +90,12 @@ func TestR_BAS_015_R_BAS_026_ARestoreMakesABastionBeforeItStartAgain(t *testing.
 	}
 	w.st.Exec(`INSERT INTO system_state (key, value) VALUES ('restored_at', to_jsonb(now()))
 		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`)
-	testWait(t, "the reset", func() bool { return sumMetric(r.metrics(t), "quader_bastion_feed_resets_total") >= 1 })
+	waitFeedReset(t, w, r, w.front.Mark())
 
-	// It settles: no further reset while nothing happens.
+	// It settles: two reads of the feed after the reset, answered and applied, count no further reset (a replica reset on every
+	// poll counts one at the first).
 	n := sumMetric(r.metrics(t), "quader_bastion_feed_resets_total")
-	time.Sleep(3 * time.Second)
+	feedReads(t, w, w.front.Mark(), "two answered reads after the reset", func(reads []rec) bool { return answered(reads) >= 2 })
 	if got := sumMetric(r.metrics(t), "quader_bastion_feed_resets_total"); got != n {
 		t.Fatalf("the Bastion was reset %v times after the restore, want once", got)
 	}
@@ -135,4 +138,75 @@ func TestR_BAS_015_AFirstPublishIntoAnAutoClaimRepositoryEndsTheCachedAnswersOfI
 	if n := len(w.front.Kind(m, "check")) + len(w.front.Forwards(m, "/api/")); n == 0 {
 		t.Fatal("the cached answer survived the claim: the main installation was not asked")
 	}
+}
+
+// The bounds of feedReads: the replica reads the feed every second (bastion.feed.poll_interval) and gives a read up at
+// bastion.main.unreachable_after (10 s), so a gap of feedReadStall between two reads is a replica that stopped polling;
+// feedReadsMax reads the main installation failed end the wait.
+const (
+	feedReadStall = 30 * time.Second
+	feedReadsMax  = 30
+)
+
+// feedReads follows the replica's polls instead of a clock: it waits until done holds for the reads of the feed the front
+// recorded after mark and returns them. It fails when no read came for feedReadStall, or after feedReadsMax reads. The world
+// runs one Bastion of one replica here, so every read is that replica's.
+func feedReads(t *testing.T, w *world, mark int, what string, done func([]rec) bool) []rec {
+	t.Helper()
+	seen, since := 0, time.Now()
+	for {
+		reads := w.front.Kind(mark, "feed")
+		if done(reads) {
+			return reads
+		}
+		if len(reads) != seen {
+			seen, since = len(reads), time.Now()
+		}
+		switch {
+		case len(reads) > feedReadsMax:
+			t.Fatalf("%s: not after %d reads of the feed (%s)", what, len(reads), statuses(reads))
+		case time.Since(since) > feedReadStall:
+			t.Fatalf("%s: no read of the feed for %s after %d reads (%s)", what, feedReadStall, len(reads), statuses(reads))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// waitFeedReset waits until the replica counted the feed's reset (R-BAS-026), following its polls: mark is the front's
+// position once the change that makes the reset was committed. The replica reads one page at a time, so every read after the
+// first one past the mark began after that commit; once such a read was answered 200 and the replica sent the next, it had
+// applied the answer, and the reset was counted then or will not be: the wait fails at once. A read the main installation
+// failed is followed by the next.
+func waitFeedReset(t *testing.T, w *world, r *replica, mark int) {
+	t.Helper()
+	feedReads(t, w, mark, "the reset", func(reads []rec) bool {
+		// The counter is read after the reads: a reset applied before a listed read went out is counted by then.
+		if sumMetric(r.metrics(t), "quader_bastion_feed_resets_total") >= 1 {
+			return true
+		}
+		if len(reads) > 1 && answered(reads[1:]) > 0 {
+			t.Fatalf("a read of the feed that began after the change was answered 200 and applied without a reset (%s)", statuses(reads))
+		}
+		return false
+	})
+}
+
+// answered counts the reads that were answered 200 and whose answer the replica applied: a read after them went out.
+func answered(reads []rec) int {
+	n := 0
+	for i := 0; i+1 < len(reads); i++ {
+		if reads[i].Status == http.StatusOK {
+			n++
+		}
+	}
+	return n
+}
+
+// statuses lists the answers of the reads for a failure message.
+func statuses(reads []rec) string {
+	s := make([]string, len(reads))
+	for i, rc := range reads {
+		s[i] = fmt.Sprintf("%d at %s", rc.Status, rc.At.Format("15:04:05.000"))
+	}
+	return strings.Join(s, ", ")
 }
