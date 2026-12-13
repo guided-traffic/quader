@@ -64,10 +64,14 @@ export class TabStrip {
       mutations.observe(this.strip, { subtree: true, childList: true, characterData: true, attributeFilter: ['aria-current', 'aria-selected'] });
       const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(settle);
       resize?.observe(this.strip);
-      // The labels' font arrives after the first layout and widens them.
-      void document.fonts?.ready.then(settle);
+      // The labels' font arrives after the first layout and widens them, and the strip keeps its width: every font that finishes
+      // loading fits the tabs again, also one whose load began after the strip was drawn; a strip the reader scrolled stays.
+      const fonts = document.fonts;
+      void fonts?.ready.then(settle);
+      fonts?.addEventListener?.('loadingdone', changed);
       settle();
       destroyRef.onDestroy(() => {
+        fonts?.removeEventListener?.('loadingdone', changed);
         mutations.disconnect();
         resize?.disconnect();
         this.strip.removeEventListener('scroll', onScroll);

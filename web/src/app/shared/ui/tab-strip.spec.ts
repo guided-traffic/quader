@@ -105,6 +105,26 @@ describe('Tab strip', () => {
     expect(second.shown()).toEqual([]);
   });
 
+  it('R-UI-173 a web font that finishes loading after the strip was drawn fits its tabs again, though the strip kept its width', async () => {
+    // The `ready` of the moment the strip was drawn had resolved before the font's load began; the model widens the tabs by narrowing
+    // the strip, which jsdom's missing ResizeObserver does not report.
+    const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
+    const had = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    try {
+      width = 500;
+      const { strip, shown } = await render();
+      expect(strip.classList.contains(TAB_TIGHT)).toBe(false);
+      width = 480;
+      fonts.dispatchEvent(new Event('loadingdone'));
+      expect(strip.classList.contains(TAB_TIGHT)).toBe(true);
+      expect(shown()).toEqual([]);
+    } finally {
+      if (had) Object.defineProperty(document, 'fonts', had);
+      else delete (document as { fonts?: unknown }).fonts;
+    }
+  });
+
   it('R-UI-173 a strip wider than its place shows a fade at each edge beyond which tabs lie, and a click on one scrolls it', async () => {
     const { fixture, strip, fade, shown } = await render();
     expect(shown()).toEqual(['end']);

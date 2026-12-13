@@ -382,15 +382,21 @@ export class DataTable {
     let measured: Element | null = null;
     let resized: ResizeObserver | undefined;
     let frame = 0;
-    // A web font that arrives late changes every column's width.
-    void document.fonts?.ready.then(() => this.measure(host));
     // A list around this one that stacks or stops stacking (below) asks it to measure again: its blocks' rules reach this list's rows.
     const again = (): void => this.measure(host);
     host.addEventListener(REMEASURE, again);
+    // A web font that arrives late changes every column's width, and the width of the room does not change with it: every font that
+    // finishes loading measures again, also one whose load began after the table was drawn. The icons' font, late, left a header's
+    // icons as their names in the fallback font, and the widths the table set for that header stayed (a column of 75 px too many
+    // beside a project's name in two lines, `namespace-oci-deep` at 1,024 px, Test and Release 49082680793).
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+    void fonts?.ready.then(again);
+    fonts?.addEventListener?.('loadingdone', again);
     inject(DestroyRef).onDestroy(() => {
       observer?.disconnect();
       resized?.disconnect();
       host.removeEventListener(REMEASURE, again);
+      fonts?.removeEventListener?.('loadingdone', again);
       if (frame) cancelAnimationFrame(frame);
       if (this.joined !== null) this.groups.leave(this.joined, this);
     });

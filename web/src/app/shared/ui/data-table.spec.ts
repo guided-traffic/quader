@@ -680,6 +680,36 @@ describe('Data table', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('R-UI-174 a web font that finishes loading after the table was measured measures it again, though the room stayed the same', async () => {
+    // The icons' font, late, left a header's icons as their names in the fallback font while the table measured, and nothing measured
+    // again when it arrived: the `ready` of the moment the table was made had resolved before the font's load began.
+    const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
+    const had = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    let need = 700;
+    const has = 800;
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width = this.tagName === 'TABLE' ? need : has;
+      return { width, height: 10, top: 0, left: 0, right: width, bottom: 10, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => has);
+    try {
+      const { root, settle } = await render();
+      await settle();
+      const table = root.querySelector('quader-data-table')!;
+      expect(table.classList.contains('stacked')).toBe(false);
+      // The font arrives: the columns need more than the room, which did not change.
+      need = 900;
+      fonts.dispatchEvent(new Event('loadingdone'));
+      expect(table.classList.contains('stacked')).toBe(true);
+    } finally {
+      rect.mockRestore();
+      client.mockRestore();
+      if (had) Object.defineProperty(document, 'fonts', had);
+      else delete (document as { fonts?: unknown }).fonts;
+    }
+  });
 });
 
 describe('Data tables in a group', () => {
