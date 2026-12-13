@@ -2382,3 +2382,25 @@ Each case failed first (a remote without `checksumDatabase`; the `.netrc` in the
 the `gomod` pattern was dropped or widened to `go` [V]. With 25 formats the cost stays a constant of the format's own: one leg started by
 its own files alone, no client image and nothing loaded into another format's leg. What the upload, the remote, the database's checks and
 the virtual repository do between the go command and the upstream is tested once, in process, in the format's three integration areas.
+
+## 43. What the Maven format's e2e leg adds (MVN-11, 2026-12-13)
+
+The format's leg with one client image for Maven and Gradle, the Maven repository test upstream in the cluster and the nightly's
+`format-maven`. Measured on the development machine (the cluster `linux/arm64` in kind, the unit tests `darwin/arm64`, beside other
+sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/mavenstub` | `TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost`: the corpus on the stub's own host only, each file with its `.sha1`, the control API behind its token and out of the counters | 0.01 to 0.03 s, the package 0.25 to 0.28 s [V] | five POMs, four JARs of about 400 bytes built in code, one document | none measurable |
+| Unit, `internal/tools/ciworkflows` | the format in `e2eFormats` and out of the formats without a leg; six push cases (Maven's package, a shared file named `maven`, its stub, e2e test, clients and manifests start `maven`; a screen named after Maven starts none; Gradle's pin and a line of the Maven job start `maven`) and one screens case; its job and its minutes in the lanes | the six push cases about 1.3 s of `TestE2ELegsOfAPush`'s 11.4 s, the screens case about 0.2 s [I: the test's time over its cases]; the package 15.7 to 17.3 s [V] | none | the job `unit tests`: under two seconds [I] |
+| e2e, set `maven` | `TestR_MVN_026_MavenClients` (the pins, the truststore, the edge), `TestR_MVN_026_MavenAndGradle` (Maven's deploy and strict resolve, a snapshot twice, a release again, Gradle's publish and `1.+`) | go test 41.7 and 42.1 s in two green runs (the smoke test 3.2 to 4.3 s, the installation 1.5 to 1.9 s, the cases 4.7 to 17.3 s each); the driver, the stub and the pod 25 s on a running cluster, 54 s on a fresh one with the client image loaded into kind; the step 80 and 108 s [V] | under 10 KB | no other leg: `e2e (maven)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the step, `make dev-down` | locally 4 min 45 s (`make dev-up` 2 min 51 s, the step 108 s, `make dev-down` 5 s) [V]; in CI about 9 runner minutes [I: `e2e (pypi)`'s 7.2 minutes, the leg of the same shape, and a larger image to restore and load] | the client image of 674 MB | a push that changes the format: about 9 runner minutes [I] |
+| Client image | `quader-e2e-mavenclients-jdk21`: Temurin's JDK 21, Maven 3.10.3, Gradle 9.9.4, the deploy and dependency plugins in a read-only repository, with the forwarder | 24 s without the build cache, the base present [V]; in CI only when the key of the set `maven` changes (a pin, the Dockerfile, the scripts it mounts, the forwarder) [I: 1 to 2 min with the base's pull] | 674 MB, 387 MB as `docker save` through `gzip -1` [V] | the job `clients images`, row `maven`: a lookup of about a minute on a hit [I: the `huggingface` row's 0.75 to 1.1 min], only on a run whose leg runs |
+| Test upstream image | `quader-e2e-mavenstub`: the stub as its own process, the corpus generated in code | about 5 s to build [V], built by `e2e.sh` in the leg | 9.3 MB | `e2e (maven)` only |
+| Nightly, `format-maven` | the same leg in lane 2 after `format-helm` | 10 min [I] in `nightlyMinutes` | as above | lane 2: 168 to 178 minutes, still below lane 1's 260 |
+
+Each case failed first, in one run with four changes of the test (a resolve through the local repository alone, the builds in the other
+order, the second release with the first's bytes, Gradle's module metadata off) [V]. With 25 formats the cost stays a constant of the
+format's own: one leg started by its own files alone, one client image for both clients and nothing loaded into another format's leg. What
+the deploy, the documents, the remote and the virtual repository do between the clients and the upstream is tested once, in process, in
+the format's three integration areas.

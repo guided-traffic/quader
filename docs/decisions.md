@@ -14791,10 +14791,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-41 questions on [spec/formats/maven.md](spec/formats/maven.md).
+42 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 41 questions</summary>
+<summary>Q-MVN: 42 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14839,6 +14839,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-40](spec/formats/maven.md#q-mvn-40--a-versions-page-lists-at-most-100-earlier-builds-and-counts-them-all) | A version's page lists at most 100 earlier builds and counts them all | Decided by the development agent on 2026-12-13 while building MVN-9 | (b) At most 100, newest first, and `earlierBuildCount` | — |
 | [Q-MVN-41](spec/formats/maven.md#q-mvn-41--a-rules-range-is-mavens-ranges-a-plain-version-is-none) | A rule's range is Maven's ranges; a plain version is none | Decided by the development agent on 2026-12-13 while building MVN-8 | (a) One or more ranges joined by commas, each bound a version; a plain version refused | — |
 | [Q-MVN-42](spec/formats/maven.md#q-mvn-42--on-an-endpoint-a-groups-document-is-decided-as-its-folders-artifact) | On an endpoint, a group's document is decided as its folder's artifact | Decided by the development agent on 2026-12-13 while building MVN-8 | (a) As `Classify` names it; the plugins then filtered one by one | — |
+| [Q-MVN-43](spec/formats/maven.md#q-mvn-43--the-dev-edge-answers-a-handshake-without-sni-with-its-own-certificate) | The dev edge answers a handshake without SNI with its own certificate | Decided by the development agent on 2026-12-13 while building MVN-11 | (a) `--default-ssl-certificate=<namespace>/quader-edge-tls` on the dev cluster's HAProxy Ingress | — |
 
 </details>
 

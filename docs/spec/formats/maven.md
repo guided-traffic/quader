@@ -4,7 +4,7 @@ Status: specified on 2026-12-13 for block B's F7; built are its rule libraries (
 (MVN-P1), the deploy and the file reads of the class local (MVN-2) and its documents, removal, signatures and Bastion facts (MVN-3), and
 the class remote with its presets and mirror (MVN-4, MVN-5), the class virtual (MVN-6), the view's facts and the adapters of the
 scanning, the runtime, the dependencies and the cleanup (MVN-7), the exposure on an endpoint (MVN-8), the sweep of superseded snapshot
-builds (MVN-9). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
+builds (MVN-9), the e2e set of Maven and Gradle (MVN-11). Every requirement names the package of [maven-plan.md](../../projektplan/plans/maven-plan.md) that builds it
 (`MVN-<n>` the format's, `MVN-P<n>` the platform's). Facts marked [V] were read in the code at `7a79b4191` (2026-12-13).
 
 This page specifies how Quader serves Maven repositories: the format `maven` with the classes `local`, `remote` and `virtual`; the
@@ -50,7 +50,8 @@ Gradle's [Maven Publish plugin](https://docs.gradle.org/current/userguide/publis
 | `<build>` | A snapshot build's stamp `<yyyyMMdd.HHmmss>-<n>`: `20261213.101500-7` |
 
 Tags: [V] read in this repository's code; [V-live] one request to the upstream named, on 2026-12-13; [V-doc] read in the references above
-on 2026-12-13; [I] inferred from the clients' documented behaviour and not run here, proven by the test the requirement names.
+on 2026-12-13; [V-e2e] seen by the set `maven` (R-MVN-026) with Maven 3.10.3 and Gradle 9.9.4 on 2026-12-13; [I] inferred from the
+clients' documented behaviour and not run here, proven by the test the requirement names.
 
 ## Client behaviour this page relies on
 
@@ -58,12 +59,14 @@ on 2026-12-13; [I] inferred from the clients' documented behaviour and not run h
 |---|---|---|
 | A repository is plain files under the Maven 2 layout read with `GET` and written with `PUT`; a client never lists a directory | [V-doc] layout | R-MVN-002, Q-MVN-3 |
 | A deploy sends one `PUT` per file, then a `PUT` of each file's `.sha1` and `.md5`, then the `maven-metadata.xml` documents it merged from a `GET` before the deploy, with their checksum files; artifacts before metadata | [V-doc] metadata, [I] the order | R-MVN-006, Q-MVN-9 |
-| Maven 3 and 4 deploy and resolve snapshots only as timestamped builds (`<a>-<base>-<build>.<ext>`); the build number comes from the snapshot version's document read before the deploy | [V-doc] layout, metadata | R-MVN-008, Q-MVN-7 |
+| Maven 3 and 4 deploy and resolve snapshots only as timestamped builds (`<a>-<base>-<build>.<ext>`); the build number comes from the snapshot version's document read before the deploy | [V-doc] layout, metadata, [V-e2e] Maven 3's builds 1 and 2 | R-MVN-008, Q-MVN-7 |
+| A `<mirror>` keeps the policies of the repositories it stands for: the super POM's `central` reads no snapshot, so behind a mirror of `*` Maven asks for a snapshot only when a profile names `central` again with snapshots enabled; without one `dependency:get` ends on `Could not find artifact <g>:<a>:jar:<v>-SNAPSHOT` | [V-e2e] | R-MVN-020, R-MVN-026 |
 | A resolver finds a snapshot's file through the `<snapshotVersion>` of its classifier and extension, else through `<snapshot>` | [I] | Q-MVN-10 |
-| A download is checked against `<file>.sha1`, then `.md5`, by default with a warning; `--strict-checksums` fails the build | [V-doc] checksums, [I] the default | R-MVN-012 |
-| Credentials are sent on a `GET` only after a `401` with `WWW-Authenticate: Basic`, on a `PUT` at once; a `404` is never retried with credentials | [I] | R-MVN-018, H-3416 |
-| A refusal prints its status and reason phrase, not the body (`status code: 409, reason phrase: Conflict (409)`) | [I] | Q-MVN-22 |
-| Gradle's `maven-publish` writes timestamped snapshots, a `.module` file beside the POM and the metadata documents; Gradle resolves `1.+` and `latest.release` from the artifact's document | [V-doc] Gradle, [I] the details | R-MVN-019 |
+| A download is checked against `<file>.sha1`, then `.md5`, by default with a warning; `--strict-checksums` fails the build | [V-doc] checksums, [I] the default, [V-e2e] a strict resolve over Quader's checksum files | R-MVN-012 |
+| Credentials are sent on a `GET` only after a `401` with `WWW-Authenticate: Basic`, on a `PUT` at once; a `404` is never retried with credentials | [V-e2e] Maven's and Gradle's first `GET` of a resolve met one `401`, no `PUT` met one; [I] the `404` | R-MVN-018, H-3416 |
+| A refusal prints its status alone, neither the reason phrase nor the body: Maven 3.10.3 ends with `Could not transfer artifact <g>:<a>:<ext>:<v> from/to <server id> (<repo>): HTTP Status: 409` | [V-e2e] | Q-MVN-22 |
+| Gradle's `maven-publish` writes timestamped snapshots, a `.module` file beside the POM and the metadata documents; Gradle resolves `1.+` and `latest.release` from the artifact's document | [V-doc] Gradle, [V-e2e] a release's `.module` and `1.+`, [I] the rest | R-MVN-019 |
+| Maven's and Gradle's HTTP transports (Java's TLS socket) send no SNI for a host without a dot such as `localhost`; `java.net.http` sends it | [V-e2e] | R-MVN-026, Q-MVN-43 |
 | Maven Central: `maven-metadata.xml` is `text/xml` with an `ETag` and no `Cache-Control`; artifacts are `application/java-archive`, an `.asc` of 228 bytes `text/plain`; `maven-core` 4.0.0-rc-5 has no `.sha256`, no `.sigstore.json` and no `.module` (`404`, `text/html` bodies); `org/apache/maven/apache-maven` names `<release>4.0.0-rc-7</release>` | [V-live] | R-MVN-014, Q-MVN-15, Q-MVN-19 |
 | Maven Central's publishing requirements ask an `.md5`, a `.sha1` and an `.asc` for every file, accept `.sha256` and `.sha512`, and name no Sigstore bundle | [V-live] | R-MVN-012, Q-MVN-19 |
 | Current releases: Maven 3.10.3 and 4.0.0-rc-7, Gradle 9.9.4 | [V-live] | R-MVN-026 |
@@ -644,9 +647,12 @@ MVN-10's.
 ### R-MVN-019 · Gradle
 Priority: **P1** · Covers: PKG-MAVEN-001
 
-Status: **Partly built** (MVN-2): Gradle's files, the `.module` among them, are deployed and served as any version file
-([upload.go](../../../internal/formats/maven/upload.go)); unit `TestR_MVN_019_GradlesModuleFileIsAVersionFile`. The client's case on the
-kind cluster is MVN-11's.
+Status: **Built** (MVN-2, MVN-11): Gradle's files, the `.module` among them, are deployed and served as any version file
+([upload.go](../../../internal/formats/maven/upload.go)); unit `TestR_MVN_019_GradlesModuleFileIsAVersionFile`. Gradle 9.9.4 on the kind
+cluster (MVN-11): `gradle publish` of a `java-library` with `maven-publish` through a virtual repository stores the `.module`, the POM and
+the JAR in its deploy target as Gradle built them, and a second build resolves `1.+` of that library through its `.module` (the variant
+`runtimeElements`) and `1.+` of a remote's artifact through the merged document (the variant `runtime`, which Gradle derives from a
+POM); e2e `TestR_MVN_026_MavenAndGradle` ([maven_test.go](../../../test/e2e/maven_test.go)).
 
 - Gradle reads and publishes through the same URL with `maven { url = … }`; its publications are timestamped snapshots and releases as
   Maven's (R-MVN-006, R-MVN-008). A `.module` file is stored, checksummed and served as a version file; nothing reads its variants yet
@@ -664,7 +670,7 @@ filled in:
 
 | Client | Snippet | Classes |
 |---|---|---|
-| Maven, read | `settings.xml`: a `<server>` with the repository's key as `<id>` and `${env.QUADER_TOKEN}`, a `<mirror>` of `*` to `<repo>` | virtual, remote, local |
+| Maven, read | `settings.xml`: a `<server>` with the repository's key as `<id>` and `${env.QUADER_TOKEN}`, a `<mirror>` of `*` to `<repo>`, and a profile in `<activeProfiles>` that names `central` with `<snapshots><enabled>true</enabled></snapshots>` (a mirror keeps the super POM's policy of `central`, which reads no snapshot) | virtual, remote, local |
 | Maven, deploy | `distributionManagement` with `<repository>` and `<snapshotRepository>` on `<repo>`, and the same `<server>` | local, virtual with a deploy target |
 | Gradle, read | `repositories { maven { url = uri("<repo>"); credentials { … System.getenv("QUADER_TOKEN") } } }` in Kotlin and Groovy | all |
 | Gradle, publish | `plugins { id("maven-publish") }`, `publishing { repositories { maven { … } } }` | local, virtual with a deploy target |
@@ -798,7 +804,7 @@ format's. Promotion is not built: it waits for [storage.md](../storage.md) R-STO
 ### R-MVN-026 · Tests and what they cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Partly built**: the unit tier of the leaves is built (MVN-1): five packages, 0.5 s together, 6.1 s as `make test` runs them
+Status: **Built**: the unit tier of the leaves is built (MVN-1): five packages, 0.5 s together, 6.1 s as `make test` runs them
 with the race detector and coverage [measured 2026-12-13]. The local class's tiers are partly built (MVN-2): the kit's local fixture
 (`TestR_MVN_001_Conformance`, 0.01 s), the format's unit tests (0.23 s, 1.54 s with the race detector and coverage) and in
 `mavenlocal` the deploy by one `PUT` per file (about 20 files under 300 bytes, 3.3 to 5.2 s with the stack's start) [measured 2026-12-13].
@@ -810,7 +816,7 @@ documents of two snapshot builds, a release and a plugin (0.7 to 0.8 s, 10 files
 the whole test 4.8 to 5.1 s over two runs. MVN-4 adds [measured 2026-12-13]: kit checks 4, 22, 23, 24 and 28 over a remote fixture of one
 artifact with two versions (the fixture 0.05 s with the local's); five unit tests of the remote and one of the document's reader (each
 under 0.01 s); the stub's own test (0.01 s); and `mavenremote`, one test on one installation over the counting stub with five cases and the
-purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). MVN-9 adds [measured 2026-12-13]: five unit tests of the sweep's decision, its window, a Bastion's hold, the settings' defaults and the earlier builds (each under 0.01 s, `formatdata/maven` 0.37 s); in `mavenlocal` one case of the sweep under a test clock and a one-day window, a dry run through the API included (1.0 to 1.5 s over three runs, the upper two on a loaded machine; 11 files of bytes). The other tiers are not (each package its own; MVN-11 the e2e set).
+purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 1.1 s for a document's period). MVN-5 adds [measured 2026-12-13]: three unit tests of the hint, a version's files and the mirror's plan (each under 0.01 s, the package 0.37 s); the presets' rules in `catalog` (under 0.01 s); kit check 28 now compares a POM and its JAR; and in `mavenremote` a mirror pass of one artifact (0.44 to 0.47 s, 4 files of bytes) and the shadowing check of a local's first deploy (0.10 to 0.15 s, two POMs), the test 4.5 to 6.0 s over two runs. MVN-7 adds [measured 2026-12-13]: kit check 11 over the local fixture (the fixture still 0.03 s); nine unit tests of the Java's read, the view, the lines, the ranges, the advisory's order and the extractors (each under 0.01 s; the format's package 0.26 to 0.30 s, 1.9 s with the race detector and coverage); in `mavenlocal` one case of a version's facts over the store's SQL (1.0 to 1.3 s, 9 files under 1 KiB). MVN-9 adds [measured 2026-12-13]: five unit tests of the sweep's decision, its window, a Bastion's hold, the settings' defaults and the earlier builds (each under 0.01 s, `formatdata/maven` 0.37 s); in `mavenlocal` one case of the sweep under a test clock and a one-day window, a dry run through the API included (1.0 to 1.5 s over three runs, the upper two on a loaded machine; 11 files of bytes). MVN-11 adds [measured 2026-12-13]: the stub's test of its e2e corpus (`TestR_MVN_026_TheStubServesTheE2ECorpusOnItsOwnHost`, 0.01 s); the leg's cases in `internal/tools/ciworkflows`; and the e2e set `maven` on the kind cluster ([maven_test.go](../../../test/e2e/maven_test.go)): `TestR_MVN_026_MavenClients` (3.2 to 4.3 s) and the four cases of `TestR_MVN_026_MavenAndGradle` (36.9 to 38.3 s, the installation 1.5 to 1.9 s), the step 80 s on a running cluster and 108 s on a fresh one, run by the leg `e2e (maven)` and the nightly's `format-maven` ([e2e.md](../../developer/e2e.md#the-maven-tests)); each case failed first.
 
 | Tier | What | Data | Run time [I] |
 |---|---|---|---|
@@ -819,10 +825,10 @@ purge (3.7 s, 4.7 s with the stack's start; 9 files under 1 KiB and one wait of 
 | Integration `mavenlocal` | deploy rules, a snapshot's builds and its document, checksum files, the base-version read, removal, `/files/` | about 20 files of bytes | about 3 s |
 | Integration `mavenremote` | the counting stub `test/mavenstub`: a file fetched once, a document revalidated, the negative cache, the `.sha1` check, a snapshot upstream, a restore's purge, a mirror pass, the shadowing check | the stub's 4 artifacts of bytes | about 5 s |
 | Integration `mavenvirtual` | the merge after a claim, the group's plugins, the snapshot document of one member, a file and its checksum, the version policy, a caller who may not fill, the deploy target | a local, two remotes of the stub, about 50 requests below 1 KiB | about 3 s, 9 s with the installation's start [I] |
-| e2e, set `maven` (`e2e (maven)`) | four cases, one per client difference: Maven's deploy and strict-checksum resolve through a virtual; a snapshot deployed twice and resolved; a release redeployed with other bytes and what Maven prints; Gradle's publish with `.module` and a `1.+` resolve | the stub's artifacts and the test's JARs of about 600 bytes | the step about 2 minutes; the leg about 8 minutes in CI |
+| e2e, set `maven` (`e2e (maven)`) | four cases, one per client difference: Maven's deploy and strict-checksum resolve through a virtual; a snapshot deployed twice and resolved; a release redeployed with other bytes and what Maven prints; Gradle's publish with `.module` and a `1.+` resolve | the stub's 5 POMs, 4 JARs and a document, the test's JARs of about 400 bytes; under 10 KB | the go test about 42 s, the step 80 to 108 s [measured]; the leg about 9 runner minutes in CI [I] |
 
 The client image `quader-e2e-mavenclients` carries Eclipse Temurin's JDK 21, Maven 3.10.3, Gradle 9.9.4 and the two Maven plugins the cases
-run, about 365 MB compressed (Q-MVN-23). With 25 formats the cost stays a constant of the format's own: the leg starts on the format's own
+run: 674 MB, 387 MB as `docker save` through `gzip -1`, built in 24 s without the build cache [measured 2026-12-13] (Q-MVN-23 estimated about 365 MB compressed). With 25 formats the cost stays a constant of the format's own: the leg starts on the format's own
 files, loads only its image, and the nightly's `format-maven` goes into the lane that ends first.
 
 ## Changes to other pages
@@ -1479,6 +1485,24 @@ POM it may not fetch. Every resolve reads the POM, the version's lead file (Q-MV
 **Choice:** (a). The snapshot version's document still names the builds' files the member stored, a JAR alone included: that document
 lists files, not versions. **Applied in the spec:** R-MVN-016; [architecture.md](../architecture.md) R-ARCH-008; the platform's part is
 [ADR-474](../../decisions.md#adr-474--a-fill-hook-can-name-its-versions-lead-files).
+
+### Q-MVN-43 · The dev edge answers a handshake without SNI with its own certificate
+
+Status: **Decided by the development agent** on 2026-12-13 while building MVN-11 — selected from the options below; it stands until the
+owner objects.
+
+Context: the clients of the e2e sets reach the edge as `https://localhost:<edge port>`. Maven's and Gradle's HTTP transports open Java's
+TLS socket, which sends no SNI for a host without a dot [V-e2e]; HAProxy Ingress then answers with its self-signed fallback certificate
+and both clients fail on `PKIX path building failed`. `java.net.http` sends the name and was answered with the edge's certificate. A real
+installation's host has a dot, so this is the dev cluster's alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `--default-ssl-certificate=<namespace>/quader-edge-tls` on the dev cluster's HAProxy Ingress (chosen) | One argument in [up.sh](../../../deploy/dev/up.sh); the clients keep the URL every other set uses; a client with SNI gets what it got | The fallback certificate is gone from the dev edge; until the Secret exists the controller keeps its own |
+| (b) A dotted name for the set (`maven.quader.localhost`) in the edge's certificate, its hosts and the additional base URLs, resolved to the pod's loopback | Exercises SNI as production does | Four lists of values-dev.yaml and the profiles that repeat them; a forwarder on 443 or a base URL with the edge port |
+| (c) Maven's `jdk` transport (`-Dmaven.resolver.transport=jdk`) | No change to the cluster | Not the transport Maven uses by default; Gradle has no such switch |
+
+**Choice:** (a). **Applied in the spec:** R-MVN-026.
 
 ## What this does not cover
 
