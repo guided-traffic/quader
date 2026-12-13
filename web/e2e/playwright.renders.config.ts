@@ -20,10 +20,12 @@ const device = { chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit:
 // `make docs-shots` (UI_DOCS_SHOTS=1) runs the documentation's screenshots alone (renders/docs-shots.spec.ts, R-UI-276); every other run
 // leaves them out, and its renders compare their fingerprints instead.
 const docsShots = process.env['UI_DOCS_SHOTS'] === '1';
+// UI_DOCS_SHOTS=check (renders.sh, for a grep chosen by hand) runs their comparison beside the renders: the shots the change reaches.
+const shotsCheck = process.env['UI_DOCS_SHOTS'] === 'check';
 export default defineConfig({
   testDir: './renders',
   // The harness's own fixtures run in `make ui-layout-test` (playwright.layout.config.ts), without the stack and the seed.
-  testIgnore: ['layout-checks.spec.ts', 'requests.spec.ts', 'selection.spec.ts', ...(docsShots ? [] : ['docs-shots.spec.ts'])],
+  testIgnore: ['layout-checks.spec.ts', 'requests.spec.ts', 'selection.spec.ts', ...(docsShots || shotsCheck ? [] : ['docs-shots.spec.ts'])],
   // A part of the screens (UI_RENDERS_SHARD) holds the screens alone: the measurements (live-cost, slow-loads) run with the whole set and
   // their GREP, and a spec file a part leaves out shows as missing in `make ui-renders-parts-check`, never as rendered in every leg.
   ...(docsShots ? { testMatch: 'docs-shots.spec.ts' } : shard.total > 1 ? { testMatch: 'render.spec.ts' } : {}),

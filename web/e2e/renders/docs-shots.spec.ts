@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { MAX_SHOT_HEIGHT, SHOT_LOCALE, SHOT_WIDTH, ariaOf, docsShots, shootRegion, shotDir, shotReady } from './docs-shots';
+import { MAX_SHOT_HEIGHT, SHOT_LOCALE, SHOT_WIDTH, ariaOf, docsShots, shootRegion, shotDir, shotReady, staleShot } from './docs-shots';
 import { locale } from './paths';
 import { trackRequests } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
@@ -13,7 +13,10 @@ import { settle } from './settle';
  * against the UI development profile, as `make ui-renders` takes its pictures: the screen's path as the shot's kind of user, its walk
  * up to the shot's state, then the region in the light and the dark scheme at 1,024 px and its masked accessibility snapshot, written
  * into docs/manual/shots, which are committed as part of the documentation. Run by deploy/ui-dev/renders.sh with UI_DOCS_SHOTS=1.
+ * With UI_DOCS_SHOTS=check (renders.sh, for `make ui-renders GREP=…`) it writes nothing and compares the region's snapshot with the
+ * committed one instead, as the renders do (staleShot).
  */
+const check = process.env['UI_DOCS_SHOTS'] === 'check';
 for (const shot of docsShots) {
   test(`docs shot ${shot.id}`, { tag: `@${shot.kind}` }, async ({ page }) => {
     expect(locale, 'a docs shot is taken in the manual language only').toBe(SHOT_LOCALE);
@@ -44,6 +47,10 @@ for (const shot of docsShots) {
       }
       expect(reached, `the walk of ${shot.screen} reaches the state ${shot.state}`).toBe(true);
       await settle(page);
+    }
+    if (check) {
+      expect(await staleShot(page, shot), `the committed snapshot of the docs shot ${shot.id}`).toBeNull();
+      return;
     }
     const region = page.locator(shot.region);
     await expect(region).toHaveCount(1);

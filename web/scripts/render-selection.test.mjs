@@ -3,7 +3,7 @@
 // screens, the languages and the docs shots it must select, and none it must not.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { change, codeLines, grepOf, memoryTree, parseDiff, reasons, report, select } from './render-selection.mjs';
+import { change, codeLines, grepOf, memoryTree, parseDiff, reasons, report, select, shotsGrepOf } from './render-selection.mjs';
 
 const app = {
   'web/src/main.ts': "import { App } from './app/app';\nimport { appConfig } from './app/app.config';\nbootstrapApplication(App, appConfig);\n",
@@ -409,6 +409,15 @@ test("the grep matches a pair's whole title in render.spec.ts, no screen whose I
   assert.ok(!g.test('admin e2e/renders/render.spec.ts all-users as admin @admin'));
   assert.ok(!g.test('admin e2e/renders/live-cost.spec.ts live cost live cost of users as admin @admin'));
   assert.equal(grepOf(new Set()), null);
+});
+
+test("the docs shots' grep matches the comparison of each shot a change reaches, no shot whose ID only begins the same and no render", () => {
+  const g = new RegExp(shotsGrepOf(new Set(['setup-oci', 'repository-images'])));
+  assert.ok(g.test('power e2e/renders/docs-shots.spec.ts docs shot setup-oci @power'));
+  assert.ok(g.test('plain e2e/renders/docs-shots.spec.ts docs shot repository-images @plain'));
+  assert.ok(!g.test('power e2e/renders/docs-shots.spec.ts docs shot setup-oci-helm @power'));
+  assert.ok(!g.test('power e2e/renders/render.spec.ts setup-oci as power @power'));
+  assert.equal(shotsGrepOf(new Set()), null);
 });
 
 test("a diff's hunks give the added and the removed lines, and a pure removal the lines around its place", () => {

@@ -16,6 +16,7 @@
 # (Q-ARCH-1071): every n-th pair of screen and kind of user (web/e2e/renders/paths.ts). A part leaves the fixtures of the layout checks
 # out, which the job ui-layout-fixtures runs once for all parts (make ui-layout-test), and keeps the pictures of the other parts, so
 # that the parts run one after the other fill one contact sheet.
+# A grep chosen by hand (--grep, in English) compares the docs shots the change reaches besides its screens; UI_RENDERS_SHOTS=0 does not.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -111,6 +112,24 @@ fi
 # The renders' edge, state and database are the instance's (web/e2e/renders/paths.ts, seed.ts).
 export UI_RENDERS_EDGE="https://localhost:$UI_WEB_PORT" UI_RENDERS_STATE="$UI_STATE" UI_RENDERS_POSTGRES="$UI_PROJECT-postgres"
 export UI_RENDERS_BASTION="https://localhost:$UI_BASTION_PORT"
+# A grep chosen by hand (make ui-renders GREP=…) renders the screens it names; the docs shots the change from origin/main reaches
+# (web/scripts/render-selection.mjs) are compared besides, their snapshots alone, a few seconds each (docs-shots.spec.ts with
+# UI_DOCS_SHOTS=check): renders of the changed screens alone left the shots repository-images and setup-oci stale on 2026-12-13, and CI's
+# layout legs found them after the push. UI_RENDERS_SHOTS=0 leaves them out (the lander's gate, whose derived grep holds them already).
+if [ "$#" -eq 2 ] && [ "$1" = --grep ] && [ -z "$shard" ] && [ "$docs_shots" != 1 ] && [ "$locale" = en ] && [ "${UI_RENDERS_SHOTS:-1}" != 0 ]; then
+  selection="$root/.out/ui-renders-selection"
+  rm -rf "$selection"
+  if node web/scripts/render-selection.mjs --out "$selection" > "$selection.log" 2>&1; then
+    shots="$(cat "$selection/grep-shots.txt")"
+    if [ -n "$shots" ]; then
+      echo "ui-renders: the docs shots the change reaches are compared besides:$(sed -n 's/^  the docs shots: \([0-9]*\) checked.*/ \1/p' "$selection/selection.txt") (UI_RENDERS_SHOTS=0 leaves them out)"
+      set -- --grep "$2|$shots"
+      export UI_DOCS_SHOTS=check
+    fi
+  else
+    echo "ui-renders: the docs shots the change reaches are not compared: the render selection failed (log: $selection.log)" >&2
+  fi
+fi
 cd web
 # Without arguments every screen is rendered into an empty folder; with --grep, and in a part, the other pictures stay.
 if [ "$#" -eq 0 ] && [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then export UI_RENDERS_CLEAN=1; fi

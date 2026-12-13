@@ -827,6 +827,20 @@ Every docs shot whose screen a change reaches is checked, outside the budget bel
 costs a whole CI run. The gate prints the docs shots' minutes as a line of their own. A screen renders in German only when
 `screens.ts` marks it `de`.
 
+**A grep chosen by hand.** `make ui-renders GREP=<screens>` in English renders those screens and compares besides the snapshot of every
+docs shot the change from `origin/main` reaches (`grep-shots.txt` of the selection, `docs-shots.spec.ts` with `UI_DOCS_SHOTS=check`):
+no picture, about 1.8 s of a worker a shot. A builder's renders of the screens it changed left `repository-images` and `setup-oci`
+stale on 2026-12-13, since neither shot's screen was in the grep; with the check a grep of one other screen fails on both (71 shots
+reached: 126 s of the workers' time, about 42 s on three). `UI_RENDERS_SHOTS=0` leaves the check out; the gate's derived grep holds
+the shots already.
+
+| Run | Screens | Docs shots compared |
+|---|---|---|
+| `make ui-renders` | every screen | every shot, inside the renders |
+| `make ui-renders GREP=…` (English) | the grep's | the grep's screens' shots, and every shot the change reaches |
+| `make lander-gate` | the derived selection | every shot the change reaches, inside the renders |
+| `make docs-shots GREP=…` | — | none: the shots are taken |
+
 **The budget.** Within 20 minutes of local rendering besides the docs shots (`--budget`; the passes' starts count in it) every reached
 screen renders as every kind of user. Past it the screens whose own entries in `screens.ts` changed come first, then the reasons
 smallest first while they fit; every other reason renders its cheapest screen (one without a walk, as its first kind). What the budget

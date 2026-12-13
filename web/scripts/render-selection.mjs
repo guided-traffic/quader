@@ -11,7 +11,8 @@
 //   --tree    the checkout whose web/ sources are read, default this repository; a replay of an old range names a tree unpacked
 //             from its tip (`git archive -o tip.tar <tip> web/src web/e2e`, then tar -x)
 //   --budget  the local minutes both languages' renders may take besides the docs shots, default 20; past it the selection is cut
-//   --out     writes grep-en.txt, grep-de.txt and selection.txt there for the gate; the report goes to stdout as well
+//   --out     writes grep-en.txt, grep-de.txt, grep-shots.txt (the docs shots alone, for a grep chosen by hand) and selection.txt
+//             there for the gate and renders.sh; the report goes to stdout as well
 //   --json    the selection as JSON on stdout
 //
 // The unit is a declaration: a top-level function, class, variable or statement of a module, a template, a component's stylesheet. A
@@ -1330,6 +1331,16 @@ export function grepOf(pairs) {
   return `render\\.spec\\.ts (${[...pairs].sort().map(esc).join('|')}) @`;
 }
 
+/**
+ * The grep of the docs shots' comparison alone (docs-shots.spec.ts with UI_DOCS_SHOTS=check), which `make ui-renders GREP=…` adds to a
+ * grep chosen by hand: the shots a change reaches are compared even where the screens chosen leave their screens out.
+ */
+export function shotsGrepOf(ids) {
+  if (ids.size === 0) return null;
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return `docs-shots\\.spec\\.ts docs shot (${[...ids].sort().map(esc).join('|')}) @`;
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The screens and shots as they load: screens.ts and docs-shots.ts bundled by esbuild, with Playwright's test API stubbed.
 
@@ -1418,6 +1429,7 @@ async function main(argv) {
     mkdirSync(args.out, { recursive: true });
     writeFileSync(join(args.out, 'grep-en.txt'), grepOf(sel.en) ?? '');
     writeFileSync(join(args.out, 'grep-de.txt'), grepOf(sel.de) ?? '');
+    writeFileSync(join(args.out, 'grep-shots.txt'), shotsGrepOf(sel.shots) ?? '');
     writeFileSync(join(args.out, 'selection.txt'), `${text}\n`);
   }
   process.stdout.write(`${text}\n`);

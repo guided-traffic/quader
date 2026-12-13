@@ -36,7 +36,8 @@ renders](../../docs/developer/web-ui.md#which-screens-a-landing-renders)): every
 render walk the change touches, within a budget of 20 minutes of rendering; past it each reason renders one screen at least and the
 rest of the budget a spread of the screens that were cut. Every docs shot of those screens renders besides, outside the budget, since a
 stale shot turns the push red; the gate prints their minutes on a line of their own. A `GREP` chosen by hand missed screens twice (CI
-runs 48408451589 and 48451818771); it is for a rerun of one screen.
+runs 48408451589 and 48451818771); it is for a rerun of one screen, and its English pass still compares every docs shot the change
+reaches ([web-ui.md](../../docs/developer/web-ui.md#which-screens-a-landing-renders)).
 `make test` takes the longest of the checks; the gate's run time was not measured as a whole.
 
 ## A landing, in order

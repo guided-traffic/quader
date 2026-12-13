@@ -82,7 +82,7 @@ else
     elif [ "$lang" = de ]; then
       check renders-de env UI_RENDERS_LOCALE=de make ui-renders GREP="$grep_lang"
     else
-      check renders-en make ui-renders GREP="$grep_lang"
+      check renders-en env UI_RENDERS_SHOTS=0 make ui-renders GREP="$grep_lang"
     fi
   done
 fi

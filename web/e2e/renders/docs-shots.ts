@@ -347,31 +347,33 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
   if (width !== SHOT_WIDTH || locale !== SHOT_LOCALE) return [];
   const out: string[] = [];
   for (const shot of docsShots.filter((s) => s.screen === screen && s.kind === kind && s.state === state)) {
-    const file = join(shotDir, `${shot.id}.aria`);
-    const region = page.locator(shot.region);
-    if (!existsSync(file)) {
-      out.push(`docs shot ${shot.id} has no ${shot.id}.aria: run make docs-shots GREP=${shot.id}`);
-      continue;
-    }
-    // A region that shows only once an answer is in (a version's findings: the tab opens when the report arrives) is waited for, not
-    // counted at once after the settle, and then the reads it starts are: the token page's region stands before its list's answer, and
-    // a snapshot taken in between lacks the table (stale only in a long run, where the screen's code came late).
-    if ((await region.count()) !== 1) {
-      await expect(region).toHaveCount(1, { timeout: REGION_TIMEOUT }).catch(() => undefined);
-      await settle(page);
-    }
-    if ((await region.count()) !== 1) {
-      out.push(`docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`);
-      continue;
-    }
-    await shotReady(region, shot);
-    const now = await ariaOf(region, shot);
-    const committed = oneTime(readFileSync(file, 'utf8'));
-    if (now !== committed) {
-      out.push(`docs shot ${shot.id} is stale: run make docs-shots GREP=${shot.id}; ${firstDifference(committed, now)}`);
-    }
+    const stale = await staleShot(page, shot);
+    if (stale !== null) out.push(stale);
   }
   return out;
+}
+
+/**
+ * The failure line of one shot whose screen stands in the shot's state on the page, or null when its committed snapshot matches the
+ * region: the comparison of the renders (staleDocsShots) and of `make ui-renders GREP=…`'s check of the docs shots a change reaches
+ * (docs-shots.spec.ts with UI_DOCS_SHOTS=check).
+ */
+export async function staleShot(page: Page, shot: DocsShot): Promise<string | null> {
+  const file = join(shotDir, `${shot.id}.aria`);
+  const region = page.locator(shot.region);
+  if (!existsSync(file)) return `docs shot ${shot.id} has no ${shot.id}.aria: run make docs-shots GREP=${shot.id}`;
+  // A region that shows only once an answer is in (a version's findings: the tab opens when the report arrives) is waited for, not
+  // counted at once after the settle, and then the reads it starts are: the token page's region stands before its list's answer, and
+  // a snapshot taken in between lacks the table (stale only in a long run, where the screen's code came late).
+  if ((await region.count()) !== 1) {
+    await expect(region).toHaveCount(1, { timeout: REGION_TIMEOUT }).catch(() => undefined);
+    await settle(page);
+  }
+  if ((await region.count()) !== 1) return `docs shot ${shot.id}: its region ${shot.region} is not one element on the screen: fix docs-shots.ts`;
+  await shotReady(region, shot);
+  const now = await ariaOf(region, shot);
+  const committed = oneTime(readFileSync(file, 'utf8'));
+  return now === committed ? null : `docs shot ${shot.id} is stale: run make docs-shots GREP=${shot.id}; ${firstDifference(committed, now)}`;
 }
 
 /**
