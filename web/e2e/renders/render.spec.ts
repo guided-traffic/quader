@@ -7,6 +7,7 @@ import { getsOf, trackRequests, watchCalls } from './requests';
 import { awaitAnswersOnUnroute } from './routes';
 import { debug, resizeAndSettle, settleAct, settleLoad } from './settle';
 import { staleDocsShots } from './docs-shots';
+import { TALL_PAGE_MARGIN, tallPage } from './tall-page';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
 import { budgetProblems, rendered, selection } from './selection';
@@ -221,6 +222,8 @@ async function shoot(
   const loads = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(loadingPlace) : [];
   // A list stacked although its columns fit (R-UI-174), in the window a person has, where the table decides with the panel's scrollbar.
   const fits = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(stackedFits) : [];
+  // A page longer than its visible content (R-UI-215, tall-page.ts), in the window a person has, before it grows to the page.
+  const tall = view.height <= heightOf(width) && scheme === 'light' ? await page.evaluate(tallPage, TALL_PAGE_MARGIN) : [];
   const overlaid = await page.evaluate(() =>
     Array.from(document.querySelectorAll('.cdk-overlay-pane')).some((p) => {
       const r = p.getBoundingClientRect();
@@ -317,6 +320,7 @@ async function shoot(
     findings.push(...scrolls);
     findings.push(...loads);
     findings.push(...fits);
+    findings.push(...tall);
     if (width >= 1024) {
       for (const r of regions) findings.push({ check: 'sideways', what: r.what, text: '', detail: `the region scrolls ${r.overflowX} px sideways`, count: 1 });
     }

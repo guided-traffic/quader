@@ -11412,7 +11412,8 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
     the whole text** with its number of lines, and grows the page once opened; a block typed past its rows stays open. A Debian remote's
     upstream keys are never shown as their block (the archive keyring is 1,170 lines, 38,900 px grown): they are listed as keys
     ([Q-UI-2064](#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced)). A closed fold contains
-    its paint, so a tall field in it does not lengthen the page (in Chromium a clipping box alone did not).
+    its paint, so a tall field in it does not lengthen the page (in Chromium a clipping box alone did not); the render check `tall-page`
+    finds a page longer than its visible content.
 - **A side column that is no navigation** (a policy's preview, R-UI-027; an opened audit event, R-UI-037) sticks beside the page only
   while it fits in the panel's view, and never scrolls by itself; taller, it scrolls with the page. Closing an audit event gives the focus
   back to the row it was opened from.
@@ -39688,3 +39689,15 @@ Before the close the renders held each by its screens and its element in a list 
 its owner's words with its fingerprint behind `<quader-hash-details>`, a blob by the files that hold it, a build by its version and date,
 an audit entry by the artifact it acts on (chosen); (b) the admin area exempt as a technical place (the owner's "im UI immer ein Detail"
 names no exception).
+
+### H-3488 · The fixture of `tall-page` does not reproduce the closed fold that lengthened Chromium's page
+
+Stage: R-UI-215, the render check `tall-page` ([tall-page.ts](../../web/e2e/renders/tall-page.ts)). The renders saw a Debian remote's
+settings page scroll 38,000 px past its content in Chromium while the keyring's text area stood in a closed `.collapse-region`, until the
+closed region got `contain: paint` (_controls.scss). The fixtures of [tall-page.spec.ts](../../web/e2e/renders/tall-page.spec.ts) build
+that fold with the app's stylesheet inside `quader-root`: without the containment the panel was not longer, in none of the three engines,
+with a text area sized by style or grown to 1,170 lines, closed from the start or after it was open (measured 2026-12-13). So the case that
+fails holds the check to a closed region that neither clips nor contains its content, not to the containment alone. Live on no screen
+today: a Debian remote's keys are a list (Q-UI-2064), and the render of every screen measures the page as Chromium lays it out, so the
+effect is found there if it returns. What makes it real: a Chromium condition of the shell or the form that the fixture does not have.
+
