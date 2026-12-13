@@ -416,7 +416,7 @@ the screen as one test:
 
 No other screen runs out a wait any more. The slowest of a run on the same machine (2026-12-12, one run each, `UI_RENDERS_DEBUG=1`)
 spend their time in the number of waits, each at least the 400 ms of quiet `settle` asks for: a wait per state, per scheme and per
-round of growing the window to the page's length.
+round of growing the window to the page's length. A resize now waits for frames instead ([below](#the-render-walks-resizes)).
 
 | Screen | s | Waits (their s) | Rounds of growing | Checks, pictures (s) | Walk and measuring (s) |
 |---|---:|---|---:|---|---:|
@@ -427,6 +427,99 @@ round of growing the window to the page's length.
 | `admin-settings-signatures` as admin | 59 | 72 (31.7) | 30 | 1.4, 5.3 | 20 |
 | `repository-npm-upstream-readme` as power | 54 | 75 (33.0) | 48 | 0.7, 3.6 | 16 |
 | `package-version-signatures` as plain | 48 | 63 (27.7) | 42 | 0.4, 2.4 | 17 |
+
+### The layout fixtures, the render resizes and the CI scripts' tests
+
+Three more places where tests waited or started processes rather than checked (2026-12-13, the development machine, 20 cores under
+other builders' load of 30 to 90; three alternating runs before and after each, every case and assertion kept).
+
+#### The layout checks' fixtures' time
+
+The step "Check the layout checks on their fixture pages" of `ui-layout-fixtures` (`make ui-layout-test`, bound at 5 minutes) took 2:48
+to 3:26 when green and was cut three times at 5 minutes (Test and Release 49001166612, 49027831456 and 49044184574, the last on main
+without overload). Its time was the browsers' new pages,
+not the checks: each of the 145 cases of an engine opened a page of its own, which cost 45 to 60 ms in Chromium, 160 to 730 ms in
+Firefox and about 200 ms in WebKit, against 20 to 40 ms for a case's document and checks. Now each worker keeps one browser and one
+page for the cases of all three files, and each case writes a new document into it after a blank one (a new window: nothing a case
+before it declared or laid out is left, `fixture-page.ts`; held by the pair "a case starts on a blank document of its own in the
+project's window"); the cases that follow a page's own requests open one. The fonts were already data URLs of the file, read once;
+loading them from a cache instead would save about 8 % and was left. Two workers stay: a third was 18 % faster on the development
+machine, but the runner's pod is promised one CPU.
+
+| `make ui-layout-test` | Before | After |
+|---|---|---|
+| Wall time | 53.8, 54.9, 54.3 s | 25.5, 25.8, 41.9 s (the third under a load of 37) |
+| Summed test time of layout-checks.spec.ts: Chromium, Firefox, WebKit | 15.2, 38.7, 35.2 s (means) | 9.8, 8.3, 6.6 s (means; 7.0, 7.2, 5.7 in the two runs at a load under 20) |
+| requests.spec.ts, per engine | 2.2 to 2.7 s | 5.1 to 6.7 s: three new cases of the resizes below, about 3 s |
+
+On the runner a case took 1.7 to 10.5 times its local time. The factor was steady within an engine, except in WebKit on main's
+run, where it rose from 4.4 to 10.5. Each case's local time after, at its own engine's factor, and the new cases at up to five times
+their local time, give the runner's step (derived; with two workers the step took 0.55 of the summed time):
+
+| Job of Test and Release | Summed time of layout-checks.spec.ts on the runner: Chromium, Firefox, WebKit | Step, cases first to last | Derived after |
+|---|---|---|---|
+| 150602499838 (2026-12-12, green) | 38.0, 101.2, 61.0 s | 116 s | layout-checks about 45 s summed, the step about 45 to 55 s |
+| 150804464897 (2026-12-12, cut) | 87.5, 313.7 s; WebKit 113.8 s for 65 of 145 cases | cut at 5 min | about 135 s summed, the step about 1.5 to 2 min |
+| 150857450313 (main at e8d1294e6, 2026-12-13, cut) | 71.0, 218.6 s; WebKit 248.6 s for 138 of 145, the last 2 to 6.3 s each | cut at 5 min | about 113 s summed, the step about 1.3 to 1.7 min |
+
+None of the after times has been seen on a runner yet.
+
+#### The render walks' resizes
+
+A grown picture costs two resizes: the light picture grows the window to the page's length, and the next state shrinks it back. Each
+resize waited as a load does (`settle`, at least 500 ms). A change of the window's height begins no call of the API, so a resize now
+waits for three frames in a row without a change to the document, then the fonts and the animations (`resizeAndSettle` of
+[settle.ts](../../web/e2e/renders/settle.ts)). It still waits as `settle` does when the resize began a call, when a call is open, or
+when the page does not count its calls. `countCalls` of [requests.ts](../../web/e2e/renders/requests.ts) counts fetch and XHR in the
+page, because Playwright's request events can arrive after an evaluate's answer. Three cases of requests.spec.ts hold it: a resize
+whose layout begins a call, and the call its answer begins; a layout that runs over eight frames; a call open before the resize.
+
+Three alternating runs of `renders.sh --grep` (instance 6, three workers, load 14 to 44), in seconds of each screen as one test:
+
+| Screen (pictures) | Before | After |
+|---|---|---|
+| `repository-npm-remote-upstream` as admin (87) | 87.8, 79.2, 84.5 | 79.3, 53.2, 54.3 |
+| `repository-npm-remote-downloads` as power (66) | 72.7, 60.4, 65.8 | 58.6, 37.9, 40.0 |
+| `admin-settings-storage-links` as admin (48) | 61.6, 53.5, 56.0 | 44.2, 35.6, 35.4 |
+| The run, with the fixture check and the start | 181, 158, 158 | 159, 118, 113 |
+
+The first run after rose to a load of 44. With `UI_RENDERS_DEBUG=1`, the upstream screen waited 105 times before (44.9 s). After, it
+waited 47 times for a load (19.9 s) and 58 times for a resize's frames (2.8 s, median 49 ms): all 58 resizes, none fell back. It also
+grew its window in the same 62 rounds by the same pixels.
+
+The records did not change. In all six runs every picture had the same sideways overflow, offender, regions (those of the window's
+first height among them), findings and allowed findings: 201 pictures with 51 regions. One run each of `all-repositories` and
+`repositories-upstream` as admin (48 pictures, three allowed findings) agreed too. No picture in the five reports of run 49034072626
+records a region of the first height, so that field was compared only as empty.
+
+A leg of that run rendered 1,955 to 2,365 pictures in three workers, in 27 to 32 minutes. At the 0.25 to 0.39 s a picture these
+screens saved, a leg would take about 3 to 5 minutes less. This is derived, not yet seen on a runner. It assumes the leg's pictures
+grow as often as these screens' do; a leg of screens that fit their window saves less.
+
+#### The tests of the CI scripts
+
+`internal/tools/ciworkflows` ran its scripts against git repositories of its own and paid for the processes, not for what it checked
+(half of its CPU time was system time). The unit job's mode (`-race`, atomic coverage of the module, `GOMAXPROCS=8`), CPU seconds of each
+test run alone from the test binary, its processes included:
+
+| Test | Before | After | What changed |
+|---|---|---|---|
+| `TestE2ELegsOfAPush` (40 cases, two of them new) | 11.3, 10.8, 10.7 | 4.4, 4.1, 4.9 | the cases' commits written by one `git fast-import` of the test, not a checkout, an add, a commit and a rev-parse each (about 100 ms a case); `e2e-legs.sh` reads its lists without a `cat` in a subshell each (about 60 ms a start) and maps the changed lines of release.yml to their jobs, not all 3,200 lines (about 400 ms a run that changed it) |
+| `TestE2ELegsOfAPullRequest`, `…WithoutAChangeToJudge`, `…DecideWhichFormatsScreensRenderWhole` | 2.8, 1.0, 4.0 | 1.2, 0.3, 1.4 | the same |
+| `TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles` | 4.3, 4.3, 4.3 | 2.3, 2.3, 2.3 | `matches` tries a list as one expression of its patterns' alternatives, not a here-string and a loop per path (2.6 ms a path) |
+| `TestE2ELegsOwnEveryFormatsJobAndClientsPins` | 5.3, 5.2, 5.1 | 0.1, 0.1, 0.1 | one `--owner` call for the jobs and one for the pins (it takes several names), not one per name |
+| `TestPublishCoverageRecordRetriesARaceAndNothingElse` | 7.1, 7.1, 7.2 | 4.7, 5.0, 4.5 | the other job's publish is the remote's `receivepack` of the racing runs (git's configuration from the environment), not a shell in front of every git call of the script; the history's five commits by one `git fast-import` |
+| `TestPublishCoverageRecordFromTheNearestRun`, `TestFetchE2EReportsChoosesByCommit` | 4.3, 1.4 | 3.3, 1.1 | the history by one `git fast-import` |
+
+The whole package in that mode, as the unit job runs it: 97, 97 and 101 CPU seconds and 54, 44 and 82 s before; 73, 74 and 74 CPU
+seconds and 31, 33 and 41 s after. What the script answers is unchanged: `--classify`, `--screens`, `--lists` and `--owner` over the
+whole tree gave the same lines before and after under bash 5.3 and the bash 3.2 of macOS, but for the blob token below. The unit job
+is bound by its eight CPUs, so about 24 CPU seconds less is about 3 s of it (derived); `e2e-scope` runs the script once, which starts
+about 60 ms sooner and, for a push that changed release.yml, ends about 400 ms sooner (measured locally, not on the runner).
+
+The malware scanner's blob token (`internal/auth/registrytoken/blob.go`) started the OCI leg through the token service's pattern; it
+is shared code now (`shared_inside_format`, so the reference leg) and the leg `vuln`'s, which runs the malware scanning's end-to-end
+case.
 
 ### Architecture test
 
