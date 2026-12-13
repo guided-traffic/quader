@@ -1,6 +1,6 @@
 # Quader · What is open
 
-Only what is open, as of 2026-12-12. An item that is done is deleted in the commit that closes it, never moved to a "closed"
+Only what is open, as of 2026-12-13. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
 names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
@@ -24,7 +24,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
      LF-3 (the shadowing check probes the tag a push names; a remote's Ollama tags on the package screens) and LF-4 (the optional
      interfaces in two tables a test holds to the code; Helm's own sections of the image guide).
    - HF-TOK landed on 2026-12-11: llama.cpp reads a private repository with a Quader token in the Hub's spelling (H-3068 closed).
-2. **Block B**, in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each format is a phase:
+2. **Block B**, built on 2026-12-13 but for F4's promotion, which waits for M8 (item 4), in its order: F1 generic remote and virtual, then F2 PyPI (then Helm, OCI/Docker, Go, Maven). Each format was a phase:
    its spec page from its catalog page, a plan, FULL.md 🟡 then 🟢, one row in
    `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
    - **F1 · Generic remote and virtual:** specified on 2026-12-12 ([generic-plan.md](plans/generic-plan.md), nine packages,
@@ -256,6 +256,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    runs at once: the Bastion's areas moved to shard d on 2026-12-12 (Q-ARCH-1198,
    [test-cost.md](../developer/test-cost.md#37-the-integration-shards-on-2026-12-12-run-48988237580) section 37); `backup` is
    10.5 minutes of c, most of it the product's own restores and clock waits (`Resumption` 80 s, `RestoreOntoAnExistingBlobStore` 40 s).
+   UT-11 **in work** since 2026-12-13: the first three of what UT-10 left, the shards' weights from the next green run, and what the
+   next run's legs show of the layout seed's load.
+4. **M8 · copy, move, the trash can and promotion** (the owner's choice of 2026-12-12, [decisions.md](decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)):
+   planned since 2026-12-13 against `main` (R-STOR-019, R-STOR-022, R-STOR-023, R-API-027, R-UI-013, Q-STOR-740; OCI's OC-P2 and OC-8,
+   Maven's R-MVN-025 and R-MVN-011, H-3045's fix); its builders take the slots FU-7 and UT-11 free.
 
 ## 2 · Open work
 
@@ -267,7 +272,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   the screen; the renders of the members screen do not open the remove dialog, so its confirmation is seen only in the states'
   pictures; H-3488 (the fixture of `tall-page` fails only with the clip removed too, the effect of `contain: paint` alone was not
   reproduced outside the page) (the builder of FU-6, 2026-12-13).
-- **The audit log names an Ollama key by its fingerprint** (R-UI-283): registering a key on the Ollama keys page writes `token.created`
+- FU-7 **in work** since 2026-12-13: **The audit log names an Ollama key by its fingerprint** (R-UI-283): registering a key on the Ollama keys page writes `token.created`
   with the token's name `SHA256:…`, and the audit row shows it as its subject; the German renders of `admin-audit` failed on it after
   the English walk had registered a key on a fresh instance (the lander's gates of 2026-12-13). Name such a token by what a person
   recognises (the key's comment, its date) and keep the fingerprint in the row's details.
@@ -307,7 +312,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
   client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
   HF-7, 2026-12-11).
-- **Relative images on a model's Upstream tab are dropped without their alternative text** (a card the remote does not hold; FU-5
+- FU-7 **in work** since 2026-12-13: **Relative images on a model's Upstream tab are dropped without their alternative text** (a card the remote does not hold; FU-5
   landed the stored card's images on 2026-12-13): render that card through the same images resolver with an empty set of stored
   files (the builder of FU-5, 2026-12-13).
 - **A module's submodule and example READMEs are not shown** and the inputs and outputs table needs an HCL parser (the builder of
@@ -316,7 +321,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
 - **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
   MAL-MC2, 2026-12-11).
-- **`findName` of `malware-find-words.ts` repeats the wording "Part of image"** that `fileWords` of `blob-name.ts` now holds: switch
+- FU-7 **in work** since 2026-12-13: **`findName` of `malware-find-words.ts` repeats the wording "Part of image"** that `fileWords` of `blob-name.ts` now holds: switch
   it to `fileWords` (the builder of UI-HASH2, 2026-12-11).
 - **The Bastion names and dates no commit of a Hugging Face model**: its version list carries no `committedAt` and no refs, so its
   list opens on Fetched; a package of its own (the builder of HF-SORT, 2026-12-12).
@@ -327,7 +332,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **FU-5 landed on 2026-12-13** (every format's item `404` through `errs.NotFoundBecause`, OCI's and Ollama's codes from the
   route, kit check 30 compares a missing and a hidden `404`, the reserved CI issuer names in the API description, the render mock,
   inline code in a guide, a model card's images); **what it and FU-3 left:** H-3045's fix takes effect once the trash's restore
-  (R-STOR-022/023) is built; the Go relay's hint "private to this repository: add its prefix to GONOSUMDB" (Q-GO-35) tells a
+  (R-STOR-022/023) is built; the Go relay's hint "private to this repository: add its prefix to GONOSUMDB" (Q-GO-35, FU-7 **in work** since 2026-12-13) tells a
   caller of a virtual repository that a hidden module exists, so it should reach only a caller who may read the module (the builder
   of FU-5, 2026-12-13).
 - **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
@@ -340,7 +345,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   (`EAI_AGAIN` for the artifact and results hosts, `go install` against `GOPROXY` stopped after 300 s in `Code Linting`, `chart`'s tests
   waited 5 minutes on IO), so the unit tests passed and their uploads failed, and Semantic Release did not run. Its commits (UT-9, FU-3)
   go out with the release of the next push.
-- **The English renders of the lander's gates count 126 regions that scroll sideways** (2026-12-13, after FU-2: the creation form's
+- FU-7 **in work** since 2026-12-13: **The English renders of the lander's gates count 126 regions that scroll sideways** (2026-12-13, after FU-2: the creation form's
   request 137 px at 1,024 px of `new-npm-virtual` and the other creation forms, the Debian mirror's blocks 47–593 px, the reference's
   tables, the tight tab strips), the number FU-2 reported as brought to 0: whether FU-2's rule reaches these blocks is to be checked;
   the count fails no gate.
@@ -375,7 +380,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `main` since 2026-12-12 (`e2e (helm)` 6.4 and 8.5 min, `e2e (pypi)` 7.2 min, test-cost.md §36 and §38, both green on the landed
   trees); the first nightly replaces the two in `nightlyMinutes` and §17. `helmvirtual`'s "about 4 s" of the spec still wants a quiet
   measurement (4.4 s in a landing gate at load 30, 2026-12-13).
-- **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
+- FU-7 **in work** since 2026-12-13: **The select Failure of a remote's tab Downloads stretches across the page at 1440 px** (seen in the renders by the builder of GN-4,
   2026-12-12; older layout, not GN-4's change): a field is as wide as its expected input (CLAUDE.md).
 - **A folder delete of a NuGet package may answer `409 generated_item`**, because its `.nuspec` is a generated item
   (`internal/formats/nuget/handlers_publish.go`) and R-STOR-018 refuses a subtree that holds one; PyPI's `.metadata` met the same and
@@ -407,7 +412,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **OCI behind an endpoint with exposure rules is tested for a local repository only** (the builder of OC-6, 2026-12-13): a remote's and
   a virtual's paths and the package screens are wired the same way (read, not run); a remote's referrer is exposed once stored
   (H-3371). One integration step for a virtual behind a range would show it in about a second.
-- **The column Replaced of a tag's earlier images wraps its details button onto a line of its own in German at 1024 px** (the builder
+- FU-7 **in work** since 2026-12-13: **The column Replaced of a tag's earlier images wraps its details button onto a line of its own in German at 1024 px** (the builder
   of OC-7, 2026-12-13; the layout checks accept it): a wider column would keep it on one line.
 - **Code Linting passed its 25-minute limit under the same load** (run 49022972770, 2026-12-12: golangci-lint ran 17.5 minutes,
   `go vet` was cut at its end; the green runs of that evening took 14 to 20 minutes, test-cost.md's basis is 235 to 251 s): the release
