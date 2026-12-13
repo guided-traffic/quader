@@ -1,6 +1,6 @@
 # Maven F7 · Maven repositories in the local, remote and virtual class, with Gradle's basics
 
-> **State (2026-12-13):** MVN-P1, MVN-1 to MVN-5 and MVN-7 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote, the presets and the mirror, the view and its extractors); MVN-6 and MVN-9 in work. Specified in this change:
+> **State (2026-12-13):** MVN-P1 and MVN-1 to MVN-7 built (Java in the end-of-life data, the leaves, the class local, its reads, the remote, the presets and the mirror, the virtual, the view and its extractors); MVN-8 and MVN-9 in work. Specified in this change:
 > [formats/maven.md](../../spec/formats/maven.md) (R-MVN-001 to R-MVN-026, Q-MVN-1 to Q-MVN-24, H-3410 to H-3426) and the page's rows in
 > [spec/README.md](../../spec/README.md). No platform page gains a requirement; the platform rows F7 changes are named per package below.
 > Twelve packages, 21 builder-days. The owner chose on 2026-12-13 that a sweep of a snapshot's superseded builds exists and is off by
@@ -59,7 +59,6 @@ flowchart TB
 
 | ID | Content | Requirements | Files | Tests: tier, data, seconds [I] | Builder-days [I] | Depends on |
 |---|---|---|---|---|---|---|
-| MVN-6 | The virtual: the artifact's and the group's documents merged from rows, the snapshot document of one member, the deploy target, the members skipped by `versionPolicy`; `VirtualFormatName`; kit check 5 | R-MVN-016, R-MVN-017 | `internal/formats/maven/{virtual,handlers_virtual}.go`, `test/integration/mavenvirtual/` | unit: the merge over fakes, 0.2 s; integration `mavenvirtual` (a local and the stub), about 2 s | 1.5 | MVN-4 |
 | MVN-8 | `Exposure`: packages, paths, versions with Maven ranges, pre-releases; the documents filtered by it; R-EP-018's row; `exposure_test.go`'s unregistered name | R-MVN-024 | `internal/formats/maven/exposure.go`, `internal/formats/maven/documents.go` (the filter), `internal/authz/exposure_test.go`, `docs/spec/endpoints.md` | unit: ranges and globs, 0.2 s; integration `mavenlocal` (an endpoint's rule), about 1 s | 1 | MVN-3 |
 | MVN-9 | The sweep of superseded builds: `maven-sweep` hourly, the switch `maven.snapshotBuildSweep` (off by default) and its window `maven.snapshotBuildRetentionDays` (the field holding 7), the dry run, the earlier builds in the version's API data | R-MVN-009 | `internal/formatdata/maven/sweep.go`, `internal/formats/maven/settings.go`, `internal/app/wire_formats.go` | unit: the sweep over fakes, 0.3 s; integration `mavenlocal` (a window of one day under a test clock), about 1 s | 1.5 | MVN-3 |
 | MVN-10 | The screens and the setup: the snippets of `maven` and `gradle` for three classes, the guide, the clients in the web's lists, the creation flow with the presets and the advanced settings, the version page (the POM's facts, files, dependencies, **Earlier builds**), the renders; the two web specs' unregistered name | R-MVN-020, R-MVN-021 | `internal/formats/maven/{setup,guide}.go`, `internal/formats/maven/guide/`, `web/src/app/features/setup/clients.ts`, `web/src/app/shared/per-format.ts`, `web/src/app/features/repositories/`, `web/src/app/views/packages/`, `web/e2e/renders/selection.ts` | kit check 8; web unit specs; the renders of hard rule 11 | 2 | MVN-5, MVN-7, MVN-9 |
@@ -122,6 +121,14 @@ the Java line from a fetched main JAR too; promotion (R-MVN-025) and the copy (R
 R-STOR-019; H-3442 (a group's document runs one version query per artifact) is in no package's row and needs a small one of its own
 before large groups exist; `public_upstreams` gained `maven: [repo.maven.apache.org, repo1.maven.org]`, which matches MVN-5's Central
 preset; the manual's vulnerability pages name Maven since the lander's commit.
+
+What MVN-6 left: a caller who may not fill a remote member sees a remote's version only once its POM is stored (the fill that records the
+version), so a snapshot of which only the JAR was stored is absent from the artifact document while its snapshot document names it; a
+releases-only remote member still asks its upstream for a snapshot folder's document, as the folder also reads as an artifact's (H-3443);
+`memberPolicy` and `memberRequest` read direct members only, and whether the core's plan flattens a nested virtual member's remotes is not
+checked (if it does, a lookup of a member's configuration beside `MemberDelivery`, for every format); a group's document carries no partial
+mark when a member is missing (H-3464, with the next change of the virtual engine); the kit host has no members, so `partialMark` and
+check 21 check nothing for Maven, as for Go.
 
 | Tier | F7 [I] | Mean of §17 [V] | What every push gains [I] |
 |---|---|---|---|
