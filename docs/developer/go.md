@@ -1,11 +1,11 @@
 # The Go format
 
-The format `go` ([formats/go.md](../spec/formats/go.md)) will serve Go modules through the module proxy protocol. Built so far are its
-rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
+The format `go` ([formats/go.md](../spec/formats/go.md)) serves Go modules through the module proxy protocol. Built so far are the class
+local (GO-2, [below](#the-local-class)) and the rule libraries (GO-1): four leaves under `internal/formats/go/` that read a module path, a version, a `go.mod` and a module zip the way
 the go command does, so that the format, its data port and its jobs read a module one way. They import golang.org/x/mod, never its `zip`
 (which imports `os/exec`, refused by `CheckProcesses`, R-VULN-036), and declare themselves leaves in
 [layers.go](../../internal/archtest/layers.go). The directory is `go`, a keyword: each leaf's package clause is its directory's name, and
-the format's own package will have the clause `gomod` (Q-GO-1).
+the format's own package and its data port have the clause `gomod` (Q-GO-1).
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,36 @@ module, or does not parse, refused; folder entries dropped (Q-GO-23).
 
 **Errors.** `modzip.Read` returns an `*Error` (`errors.Is(err, ErrInvalid)`) that names the file below the module's root and the rule; a
 bound of the reader is one too, with the reader's error under it (`untrusted.IsTooLarge`). A cancelled context and a failure of the
-source pass through. The other leaves return errors under their own `ErrInvalid`. GO-2 maps them to one line of `text/plain` (Q-GO-8).
+source pass through. The other leaves return errors under their own `ErrInvalid`. The format maps them to one line of `text/plain`
+(Q-GO-8, [errors.go](../../internal/formats/go/errors.go)).
+
+## The local class
+
+A local repository takes a module zip by `PUT <repo>/<emodule>/@v/<version>.zip` or through `/files/` at the same path, keeps the zip
+and its `go.mod` as two items, and serves the list, `@latest` and `.info` rendered from the version rows at each request.
+
+```mermaid
+flowchart LR
+  P["PUT …/@v/&lt;v&gt;.zip<br/>PUT /files/… (RawDeploy)"] --> U["upload.go publish: deploy on .zip and .mod,<br/>ownership, Spool, modzip.Read,<br/>admissible, shadowCheck"]
+  U --> C["Commit: the zip (rewritten when the<br/>go command leaves files out),<br/>the .mod its Generated companion"]
+  C --> H["hooks.go OnCommit: package lock,<br/>LockFolded, admissible again, claim,<br/>version, properties, gomod_versions, event"]
+  G["GET list, @latest, .info"] --> V["handlers_local.go: Versions,<br/>filter.go readable, render, ETag → 304"]
+  F["GET .mod, .zip"] --> S["Stat, Serve, immutable"]
+```
+
+| File | Responsibility |
+|---|---|
+| [format.go](../../internal/formats/go/format.go) | The descriptor (class local, `FetchLeadFile`, the data port, `go.` properties), `Inspect`, the name rule |
+| [routes.go](../../internal/formats/go/routes.go) | The route table and `Match`: `<emodule>/@v/list`, `@latest`, `.info`, `.mod`, `.zip`, the `PUT` |
+| [upload.go](../../internal/formats/go/upload.go) | The publish: the checks, the rewrite of the zip, the facts, `admissible` (a version once by its two `h1:` hashes, the trash, the tombstone, the case confusion), `RawDeploy` and the answer of a zip at the wrong path |
+| [hooks.go](../../internal/formats/go/hooks.go) | `OnCommit`: the checks again under the module's advisory lock, the claim, the version and its attributes, the row of `gomod_versions`, the event |
+| [handlers_local.go](../../internal/formats/go/handlers_local.go), [filter.go](../../internal/formats/go/filter.go) | The documents and the files; every list goes through `readable`, the caller's read of each version's zip |
+| [errors.go](../../internal/formats/go/errors.go) | Every error as one line of `text/plain` |
+| [view.go](../../internal/formats/go/view.go), [bastion.go](../../internal/formats/go/bastion.go) | The package view's order and pre-releases; the Bastion's facts |
+| [formatdata/go/store.go](../../internal/formatdata/go/store.go) | The data port over [00255_gomod.sql](../../internal/meta/postgres/migrations/00255_gomod.sql): the row per version and its tombstone, the advisory lock per folded path, the event `package.published` |
+
+The documents keep no rendition: the list is one statement over the module's live versions, and its ETag is the body's hash, so it moves
+with what the caller may read. A deleted zip leaves its version listed until GO-3 builds the delete (H-3390).
 
 ## Tests
 
@@ -41,3 +70,6 @@ source pass through. The other leaves return errors under their own `ErrInvalid`
 |---|---|---|---|
 | Unit | `go/modpath`, `go/version`, `go/gomodfile`: tables of strings; the order against `semver.Sort` and the sort key's bytes for every pair (`TestR_GO_003_*`, `TestR_GO_004_*`, `TestR_GO_005_*`) | strings, two go.mod files inline | 0.3 for the three |
 | Unit | `go/modzip`: zips built in the test, each also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`; the hostile cases (a path outside the prefix, case collisions, a file past its bound, more entries than the bound, a link, a file that inflates past its declared size, a ratio past 100:1) (`TestR_GO_005_*`) | zips of a few hundred bytes; 1 MiB of zeros deflated to about 1 KiB for the ratio, 64 KiB for the README's cut | 0.1 |
+| Kit | `go`: `TestR_GO_001_Conformance` over the kit's in-memory host | zips of a few hundred bytes | 0.1 |
+| Unit | `go`: what the go command leaves out, a version taken by its hashes in every state, `@latest`'s choice (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`); the recipe of a module in a folder against x/mod's `zip.CreateFromVCS` in a temporary git repository, no network | zips of a few hundred bytes; one commit | 0.3 |
+| Integration | [golocal](../../test/integration/golocal/): the `PUT` and `/files/`, the refusals, a version once, the case confusion, the documents, `304`, the read filter (`TestR_GO_006_*`, `TestR_GO_007_*`, `TestR_GO_008_*`) | zips of 200 to 600 bytes | about 10 under a machine load of 20 to 40 |

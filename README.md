@@ -56,7 +56,7 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | ✅ in the OCI format: local · remote · virtual |
 | PyPI | pip, Twine, Poetry, uv | 🔜 next; built so far: local (the upload, the index in HTML and JSON, the yank) · remote (pypi.org) · virtual (merged pages, uploads to the deploy target) · the setup of pip and Twine, uv and Poetry |
 | Helm chart repositories (`index.yaml`) | Helm | 🔜 next; built so far: local (the upload of `helm cm-push` and `curl`, `/files/`, the archives), without the index Helm installs from |
-| Go modules | `go` | 🔜 next |
+| Go modules | `go` | 🔜 next; built so far: local (the `PUT` of a module zip, `/files/`, the list, `@latest`, `.info`, `.mod` and `.zip`) |
 | Maven | Maven, Gradle | 🔜 next |
 | WebAssembly modules on OCI | `wasm-to-oci` | 🔜 next |
 | NuGet v2 (Chocolatey, PowerShell) | `choco`, PowerShellGet | 🗓️ later |

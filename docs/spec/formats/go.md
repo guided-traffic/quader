@@ -1,6 +1,6 @@
 # Go modules
 
-Status: specified on 2026-12-13 for block B's F6; GO-1's leaves are built, the format is not. Every requirement names the package of
+Status: specified on 2026-12-13 for block B's F6; the leaves (GO-1) and the class local (GO-2) are built. Every requirement names the package of
 [go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of the platform, and the plan's table
 says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
 
@@ -69,7 +69,11 @@ proven by the test the requirement names.
 ### R-GO-001 · The Go format and its descriptor
 Priority: **P1** · Covers: PKG-GO-001
 
-Status: **Not built** (packages GO-2 to GO-8).
+Status: **Partly built** (GO-2): the format is registered with the class local ([format.go](../../../internal/formats/go/format.go)),
+its descriptor without the rows of the classes remote and virtual (`upstreamPresets`, `probePath`, the TTLs, `priorityMembers`, `clients`,
+`MaxDocumentBytes`, `VersionCanon`, `DownloadUnit`, `Probes`), its data port ([formatdata/go](../../../internal/formatdata/go/store.go)),
+`RawDeployer` and `ScreenPublisher`; kit `TestR_GO_001_Conformance`. The classes remote and virtual and the other interfaces of the list
+below are not (packages GO-3 to GO-8).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
 `internal/formats/go` with the package clause `gomod`, its data port `internal/formatdata/go` likewise (Q-GO-1). Its descriptor:
@@ -110,21 +114,25 @@ Acceptance criteria:
 ### R-GO-002 · The repository URL and the module proxy protocol
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Not built** (packages GO-2, GO-4, GO-5).
+Status: **Partly built** (GO-2): the five read routes and the `PUT` of a local repository with their `Match`
+([routes.go](../../../internal/formats/go/routes.go)) and the errors in one line ([errors.go](../../../internal/formats/go/errors.go));
+integration `golocal`. `go.sumdb.get` and the answers of a remote and a virtual repository are not (packages GO-4, GO-5).
 
 The routes below `/api/go/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005), each matched by the route's own
 `Match` because a module path has any number of segments ([route.go](../../../internal/formats/route.go) [V]):
 
 | Method and path | Route | Classes | Kind | Answer |
 |---|---|---|---|---|
-| `GET`, `HEAD` `<emodule>/@v/list` | `go.list.get` | all | `Computed` (local, virtual), `Metadata` (remote) | the module's versions (R-GO-008, R-GO-011, R-GO-015) |
-| `GET`, `HEAD` `<emodule>/@latest` | `go.latest.get` | all | as `list` | the version a query without one takes |
+| `GET`, `HEAD` `<emodule>/@v/list` | `go.list.get` | all | `Metadata` | the module's versions (R-GO-008, R-GO-011, R-GO-015) |
+| `GET`, `HEAD` `<emodule>/@latest` | `go.latest.get` | all | `Metadata` | the version a query without one takes |
 | `GET`, `HEAD` `<emodule>/@v/<version>.info` | `go.info.get` | all | `Metadata` | `{"Version": …, "Time": …}` |
 | `GET`, `HEAD` `<emodule>/@v/<version>.mod` | `go.mod.get` | all | `Download` | the version's `go.mod` |
 | `GET`, `HEAD` `<emodule>/@v/<version>.zip` | `go.zip.get` | all | `Download` | the module zip |
 | `PUT` `<emodule>/@v/<version>.zip` | `go.zip.put` | local, virtual | `Upload` | a version's publish (R-GO-006) |
 | `GET`, `HEAD` `sumdb/<name>/<path>` | `go.sumdb.get` | remote, virtual | `Volatile` | the checksum database through Quader (R-GO-014) |
 
+- A route has one kind for every class: `Metadata` is a package document rendered from rows on a local repository and fetched on a
+  remote ([route.go](../../../internal/formats/route.go) [V]), which the list, `@latest` and `.info` are.
 - `GOPROXY=<repo>` takes the URL with or without a last slash. A module path's first element has a dot ([V-doc] `module.CheckPath`), so
   `sumdb/…` never names a module.
 - Any other path answers `404`; a method a route does not take answers `405` with `Allow`: a `PUT` of a `.mod` or an `.info` is `405`,
@@ -145,7 +153,8 @@ Priority: **P1** · Covers: PKG-GO-002
 
 Status: **Partly built**: the rules are built (GO-1): `Check`, `Escape`, `Unescape`, `EscapeVersion`, `UnescapeVersion`, `SplitMajor`,
 `Fold`, `Confused` and `MatchPrefix` of [modpath/modpath.go](../../../internal/formats/go/modpath/modpath.go); unit `TestR_GO_003_*`. The
-path as the identity of patterns, claims and screens, the storage path and the `409` of a local repository are not (package GO-2).
+path as the identity of patterns and claims, the case-encoded storage path and the `409` of a local repository are built (GO-2,
+[upload.go](../../../internal/formats/go/upload.go), integration `golocal`). The screens (GO-9) and a remote's two spellings (GO-4) are not.
 
 - A module path is what `module.CheckPath` of golang.org/x/mod accepts: a valid import path whose first element is a host name in lower
   case with a dot, a major version suffix `/vN` (N ≥ 2) or gopkg.in's `.vN`, no element that begins with a dot; at most 512 bytes.
@@ -166,7 +175,8 @@ Priority: **P1** · Covers: PKG-GO-002
 
 Status: **Partly built**: the rules are built (GO-1): `Check`, `Canonical`, `CheckIncompatible`, `IsPseudo`, `IsPrerelease`, `Compare`,
 `Sort` and `SortKey` of [version/version.go](../../../internal/formats/go/version/version.go); unit `TestR_GO_004_*`. The `404` of a read,
-the `400` of an upload and a pseudo-version left out of a list are not (package GO-2), nor the non-canonical query of a remote (GO-4).
+the `400` of an upload and a pseudo-version left out of a list are built (GO-2, integration `golocal`); the non-canonical query of a
+remote is not (GO-4).
 
 - **Canonical only.** A version is a canonical semantic version with a leading `v` ([V-doc] `module.CanonicalVersion`, `semver`): `v1.2`,
   `1.2.3` and `v1.2.3+build` are not versions of a module and answer `404` on a read and `400` on an upload. At most 128 bytes.
@@ -188,11 +198,13 @@ Acceptance criteria:
 ### R-GO-005 · A module zip and what is read of it
 Priority: **P1** · Covers: PKG-GO-002, PKG-GO-006
 
-Status: **Partly built**: the read is built (GO-1): `Read`, `WriteZip`, `Rewritten` and `LeftOut` of
+Status: **Built** (GO-1, GO-2): the read (GO-1): `Read`, `WriteZip`, `Rewritten` and `LeftOut` of
 [modzip/modzip.go](../../../internal/formats/go/modzip/modzip.go), the zip written anew without folder entries (Q-GO-23) within the
 reader's bounds (Q-GO-24); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
 unit `TestR_GO_005_*`, each zip also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`. The `400`,
-the answer that names what was left out and what is kept (items, properties, the version's facts) are not (package GO-2).
+the answer that names what was left out and what is kept (GO-2): the items, the properties, the facts as the version's attributes and in
+`gomod_versions` with the README ([00255_gomod.sql](../../../internal/meta/postgres/migrations/00255_gomod.sql)); unit
+`TestR_GO_006_WhatTheGoCommandLeavesOutIsLeftOutOfThePublish`.
 
 - **The zip** is read through `internal/formats/untrusted`'s zip reader with x/mod's rules of a module zip (Q-GO-3): every name below
   `<module>@<version>/` of the module and version the request names, a valid file path ([V-doc] `module.CheckFilePath`), no two equal
@@ -224,7 +236,8 @@ Acceptance criteria:
 ### R-GO-006 · Publishing a module version
 Priority: **P1** · Covers: PKG-GO-006
 
-Status: **Not built** (package GO-2).
+Status: **Built** (GO-2): [upload.go](../../../internal/formats/go/upload.go), [hooks.go](../../../internal/formats/go/hooks.go);
+integration `TestR_GO_006_APublishByPUTOfAModuleZip` of `golocal`, unit `TestR_GO_006_*`. The screen's upload is GO-9's.
 
 The go command has no publish. A pipeline publishes a version by `PUT` of its module zip (Q-GO-4):
 
@@ -236,8 +249,18 @@ curl --fail --config - -T lib.zip https://quader.example.com/api/go/acme/go-loca
 ```
 
 - **`PUT <repo>/<emodule>/@v/<version>.zip`**, the zip as the body. The `git` line is the one the go command runs to zip a tag
-  ([V-doc] x/mod `zip.CreateFromVCS`); a module in a folder of its repository takes the folder as the tree (`… v1.4.0:lib`). Another module's
-  folder and vendored packages in the tree are left out by R-GO-005.
+  ([V-doc] x/mod `zip.CreateFromVCS`). Another module's folder and vendored packages in the tree are left out by R-GO-005.
+- **A module in a folder** of its repository, tagged `<folder>/<version>`, takes the folder as the tree. When the folder has no `LICENSE`
+  of its own, the go command adds the repository's root `LICENSE` to the zip, which `git archive <tag>:<folder>` lacks; without it the
+  zip's `h1:` is not the one `go mod download` computes. The recipe adds it below the prefix (`--add-file` after `--prefix`), as unit
+  `TestR_GO_006_TheRecipeOfAModuleInAFolderAddsTheRepositorysLicense` checks against `zip.CreateFromVCS` [V]:
+
+  ```shell
+  # example: the module git.example.com/acme/repo/lib in the folder lib, its tag lib/v1.4.0; the folder holds no LICENSE
+  git cat-file blob lib/v1.4.0:LICENSE > "$RUNNER_TEMP/LICENSE"
+  git -c core.autocrlf=input -c core.eol=lf archive --format=zip --prefix=git.example.com/acme/repo/lib@v1.4.0/ \
+    --add-file="$RUNNER_TEMP/LICENSE" -o lib.zip lib/v1.4.0:lib
+  ```
 - **Checks**, before anything is stored: the caller's `deploy` on the zip's path (R-AUTHZ-005, the claims of R-REPO-023); the path and the
   version by R-GO-003 and R-GO-004; the zip and its `go.mod` by R-GO-005; the version once (R-GO-007).
 - **Derived, never uploaded**: the `.mod` (R-GO-005) and the `.info`, whose `Time` is the publish's (R-GO-008).
@@ -255,7 +278,11 @@ Acceptance criteria:
 ### R-GO-007 · A version is published once
 Priority: **P1** · Covers: PKG-GO-006
 
-Status: **Not built** (package GO-2).
+Status: **Partly built** (GO-2): the version once by its two `h1:` hashes for every caller, the holder of `overwrite` included
+([upload.go](../../../internal/formats/go/upload.go) `admissible`, again under the module's lock in [hooks.go](../../../internal/formats/go/hooks.go));
+integration `TestR_GO_007_AVersionIsPublishedOnce`; the rule over a trashed row and a tombstone, unit
+`TestR_GO_007_AVersionIsTakenByItsHashesInEveryState`. The delete that writes the tombstone is R-GO-009's (GO-3), so the integration case
+after a delete is GO-3's (H-3390).
 
 - A version is published once (Q-GO-5): `go.sum` pins its `h1:` hashes in every consumer. A second `PUT` whose zip and `.mod` have the
   same `h1:` hashes answers `200` and changes nothing (a pipeline's retry); other files answer `409` `<module> <version> is published; a
@@ -271,7 +298,9 @@ Acceptance criteria:
 ### R-GO-008 · What a local repository serves
 Priority: **P1** · Covers: PKG-GO-002
 
-Status: **Not built** (package GO-2).
+Status: **Built** (GO-2): [handlers_local.go](../../../internal/formats/go/handlers_local.go), every list through
+[filter.go](../../../internal/formats/go/filter.go); integration `TestR_GO_008_WhatALocalRepositoryServes`, unit
+`TestR_GO_008_LatestIsTheHighestReleaseElsePreReleaseElsePseudoVersion`.
 
 - **`@v/list`**: the module's releases and pre-releases, one per line, oldest first, no time; no pseudo-version (Q-GO-6). An unknown module
   answers `404`.
@@ -279,8 +308,10 @@ Status: **Not built** (package GO-2).
   asks it only when the list is empty.
 - **`.info`** of a version held: `{"Version":"<version>","Time":"<RFC 3339, UTC>"}`, the time of its publish.
 - **`.mod`, `.zip`**: the stored items, with a strong `ETag` of their SHA-256 and the conditional answers of every Download (R-GO-022).
-- The documents are current after every commit (R-ARCH-012): they are computed from the version rows per request and kept as renditions
-  per package revision.
+- The documents are current after every commit (R-ARCH-012): they are computed from the package's live version rows at each request, one
+  statement, and name only the versions whose zip the caller may read; the `ETag` is a hash of the bytes, so it moves with what that
+  caller sees. No rendition is kept: its key would need the package's revision, a read as dear as the rows, and the rendering of a few
+  lines costs nothing beside it.
 
 Acceptance criteria:
 
@@ -638,7 +669,9 @@ Acceptance criteria:
 ### R-GO-022 · Signatures and the Bastion
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (packages GO-2, GO-3).
+Status: **Partly built** (GO-2): no signature kind (`formats.NoSignatures`, [format.go](../../../internal/formats/go/format.go)) and the
+Bastion facts ([bastion.go](../../../internal/formats/go/bastion.go)); kit `TestR_GO_001_Conformance`. The receipt attestation of a
+stored zip (`Attests`) is GO-3's.
 
 - **Signatures** (R-SIG-022): the format declares none (Q-GO-18). The checksum database is a transparency log of `h1:` hashes, signed by
   its operator, not by a module's author: a checksum Quader checks (R-GO-012), no signature. R-SIG-002's row is made with this page.
@@ -657,7 +690,9 @@ Acceptance criteria:
 ### R-GO-023 · Test suites and their cost
 Priority: **P1** · Covers: quader-only
 
-Status: **Not built** (each package lands its own cases).
+Status: **Partly built** (each package lands its own cases): the unit and kit cases of GO-1 and GO-2 (about 1 s together, measured
+2026-12-13) and the integration area `golocal` of GO-2 (about 10 s measured under a machine load of 20 to 40 on 20 cores, its stack's start
+included; the estimate below assumes a calm runner) [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -684,8 +719,8 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F6 (the plan's
-checklist): R-ARCH-003's tree, R-ARCH-005's route row and R-API-079's row (GO-2); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows
-(GO-3); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (GO-6); the default of
+checklist): R-ARCH-003's tree and R-API-079's row (GO-2; R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts every
+format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (GO-3); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (GO-6); the default of
 `vulnerabilities.matching.public_upstreams` in R-VULN-009 and the formats R-EP-018 names (GO-7).
 
 ## Deferred
@@ -1104,3 +1139,11 @@ Component: the screens (R-GO-009, R-GO-019). Subject: a remote that stored only 
 different versions. Dormant until GO-7 lands. A retraction published in a version the repository does not hold is not shown, while the go
 command, which reads `@latest`'s `go.mod`, honours it. What makes it real: a retracted version fetched through a remote that never stored
 the retracting one.
+
+### H-3390 · A deleted zip leaves its version listed until the delete is built
+
+Component: the local class (R-GO-007, R-GO-009). Subject: the delete of a version's `.zip` through the items API, `/files/` or a package
+screen. Live with GO-2, closed by GO-3. The format has no `OnItemsRemoved` yet: the version's row and its `gomod_versions` row stay live,
+so the list still names the version, its `.zip` answers `404`, and a publish of the same files answers `200` without storing them again
+(the kit's host shows the row staying; the stack's delete was not run). What makes it real: a person deletes a module version in a GO-2
+installation; the trash and its restore behave the same way.

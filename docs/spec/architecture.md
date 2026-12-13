@@ -767,6 +767,7 @@ quader/
 │   │   │   ├── crafted/         # generators of the hostile inputs of check 6 (standard library only)
 │   │   │   └── testformat/      # the kit's own test format and its defects
 │   │   ├── generic/
+│   │   ├── go/                  # Go modules below the module proxy protocol (formats/go.md); modpath/ version/ gomodfile/ modzip/ x/mod's rules, rows/ the data port's row types (leaf layer)
 │   │   ├── helm/                # Helm chart repositories: ChartMuseum's upload API, the archives (formats/helm.md); names/ version/ chart/ index/ Helm's rules, rows/ the data port's row types (leaf layer)
 │   │   ├── huggingface/         # the Hugging Face Hub's read API for remote repositories of models (formats/huggingface.md)
 │   │   ├── npm/
@@ -801,6 +802,7 @@ quader/
 │   ├── remotecache/             # the task remote-cache-cleanup: a remote's cached files no client used for its period (storage.md R-STOR-045)
 │   ├── remotecuration/          # the curation of a remote repository: the vocabulary and the ports, the rules, the catalogue's engine, the queue, the requests, the retention (remote-curation.md)
 │   ├── formatdata/              # store ports of the formats, implemented over the generated queries (Q-ARCH-193)
+│   │   ├── go/                  # gomod_versions, a row per module version with its two h1: hashes, its facts and the tombstone of a deleted one (formats/go.md R-GO-007)
 │   │   ├── helm/                # helm_versions, a row per chart version and the tombstone of a deleted one, and helm_index_revisions (formats/helm.md R-HELM-006, R-HELM-010)
 │   │   ├── huggingface/         # the rows of a remote's commits for the view, the replica's cache of listings, the purge (formats/huggingface.md Q-HF-18)
 │   │   ├── npm/
