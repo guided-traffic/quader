@@ -36,7 +36,7 @@ repositories) before it counts as done.
 
 - ⚪ Beta feedback collected, triaged and worked off
 - ⚪ Upgrade path from the beta to the next releases tested (rolling upgrade, data kept)
-- 🟡 Import tooling: copy existing packages from the registries Quader replaces into Quader ([import.md](../spec/import.md), R-IMP-001 to R-IMP-009). Built: `quader admin import` for npm and NuGet, with integration tests. Open: Ansible Galaxy (waits for that format), and e2e rows with real clients installing imported packages
+- 🟢 Import tooling: copy existing packages from the registries Quader replaces into Quader ([import.md](../spec/import.md), R-IMP-001 to R-IMP-009): `quader admin import` for npm, NuGet and Ansible Galaxy, with integration tests; the e2e rows are dropped (an imported version is a published version, RS-9 of [rest-plan.md](plans/rest-plan.md))
 - 🟢 User documentation: getting started, client setup per registry, administration, backup and restore, operations runbook ([docs/manual](../manual/README.md))
 - ⚪ The release that closes the beta phase (cut by Semantic Release)
 
@@ -96,7 +96,7 @@ In the order of reach per unit of work:
   Ollama has no mirror setting: a host bound to the repository is the only way in, and where that host resolves to an address that is
   not public the Ollama server needs `HTTPS_PROXY` (the setup screen says so). Models of 40 to 400 GB: a push is bounded by the session
   bound L4 builds (150 GiB, R-STOR-117); a remote's fill above one part is staged in the object store, as L4 builds it (R-STOR-118).
-- ⚪ **L3 · Hugging Face, local and virtual,** to keep own fine-tunes: the upload API (preupload, the NDJSON commit, LFS batch) and,
+- ⚪ **L3 · Hugging Face, local and virtual** (planned on 2026-12-13 as FC-10 to FC-20 of [formats-completion-plan.md](plans/formats-completion-plan.md), its spec in work), to keep own fine-tunes: the upload API (preupload, the NDJSON commit, LFS batch) and,
   with current clients, the Xet write path (without it every uploader sets `HF_HUB_DISABLE_XET=1`); the Xet read path comes with it
   and lifts the 50 GB limit.
 - 🟢 **L4 · OCI model artifacts in the existing OCI format, no new format** ([formats/oci.md, "Model
@@ -215,7 +215,7 @@ parallel.
 
 ### M6 · npm and NuGet completion
 - 🟡 `npm login` (web and legacy flows), `npm search`, deprecate, single-version documents — open: `npm search` (R-NPM-037)
-- 🟡 npm audit forwarding to the upstream as an opt-in (Quader answers audits from its own advisory data from beta phase 6), external dependency rewrite, metadata recalculation, upload without the npm client — open: R-NPM-034, R-NPM-035
+- 🟡 npm audit forwarding to the upstream as an opt-in (Quader answers audits from its own advisory data from beta phase 6), external dependency rewrite, metadata recalculation, upload without the npm client (built) — open: R-NPM-034, R-NPM-035, planned in [formats-completion-plan.md](plans/formats-completion-plan.md)
 - 🟢 Further upstream registries with their own credentials
 - 🟢 NuGet autocomplete, symbol server and symbol proxy
 - 🟡 NuGet vulnerability information passed through from the upstream and in registrations (Quader's own `VulnerabilityInfo` ships in beta phase 6), embedded icon, license and README, metadata reindex — open: R-NUGET-023's `upstream` mode, R-VULN-032
@@ -331,15 +331,14 @@ all four columns green.
 
 - ⚪ Push and pull replication between installations
 - ⚪ Query language for files, packages and properties
-- 🟡 Delivery of large downloads by signed links of the object store, a switch of the installation (the owner's decision of
-  2026-11-22; [R-STOR-014](../spec/storage.md#r-stor-014--delivery-by-signed-links-of-the-object-store-the-installations-switch), specified, its first
-  package in work)
-- 🟡 Several object store connections with a reconciliation between them and a scrub that repairs (the owner's decision of 2026-11-22;
-  [storage.md](../spec/storage.md#several-object-store-connections) R-STOR-050 to R-STOR-063, specified, its first package in work)
-- ⚪ Client-side encryption of the stored content in a format of Quader's own, per connection, with the key ring as the root, a
+- 🟢 Delivery of large downloads by signed links of the object store, a switch of the installation (the owner's decision of
+  2026-11-22; [R-STOR-014](../spec/storage.md#r-stor-014--delivery-by-signed-links-of-the-object-store-the-installations-switch), `internal/downloadlinks`)
+- 🟢 Several object store connections with a reconciliation between them and a scrub that repairs (the owner's decision of 2026-11-22;
+  [storage.md](../spec/storage.md#several-object-store-connections) R-STOR-050 to R-STOR-063, `internal/blob/connections.go`)
+- 🟢 Client-side encryption of the stored content in a format of Quader's own, per connection, with the key ring as the root, a
   storage key per connection and a data key per object (the owner's decisions of 2026-11-22, which replace the import decided on
   2026-11-06; specified on 2026-11-22: [storage.md](../spec/storage.md#encryption-of-stored-content) R-STOR-048, R-STOR-075 to
-  R-STOR-091; built after the connections)
+  R-STOR-091; `internal/blob/blobcrypt`)
 - ⚪ Further storage back ends (Google Cloud Storage, Azure Blob Storage), sharding over several buckets
 - ⚪ Email notice of expiring tokens
 - ⚪ TLS from the edge proxy to the pods

@@ -268,12 +268,26 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    planned on 2026-12-13 ([m8-plan.md](plans/m8-plan.md): eighteen packages, 39 builder-days, no question for the owner; Q-STOR-741 to
    Q-STOR-750, Q-UI-2076, Q-UI-2077, ADR-480, ADR-481). Two lanes: A M8-1 (the formats cascade on every reason, before the trash), M8-P1
    (the trash engine), M8-P2 (restore), M8-P5 (the screens); B M8-P3 (the copy and move engine), M8-2 (npm), M8-4 (OCI's promotion, OC-8),
-   M8-P4 (the dialog); then the copiers of the other formats and M8-P6. M8-P3, M8-1 and M8-P1 **in work** since 2026-12-13 (the owner
-   raised the builders to four the same evening); M8-1 lands before M8-P1.
+   M8-P4 (the dialog); then the copiers of the other formats and M8-P6. M8-1 landed on 2026-12-13: Helm, Go, PyPI, Maven, OCI and Ollama
+   take their companions, tags and referrers along on every reason (`delete`, `trash`, `move`, `purge`), OCI's untagged sweep counts
+   what the trash holds as live, a purge leaves a path stored again alone (Q-STOR-757), Ansible's `OnItemsRestored` drops a restored
+   archive's tombstone (Q-STOR-756), kit check 9 replays every removal per reason (H-3320, H-3391, H-3324, H-852 closed; H-3505 new,
+   FU-8's). What it left is M8-P1's (handed to its builder): `Cascade` still removes for good, so nothing may send `trash` before
+   M8-P1; a purge runs per operation and never touches a live path; whether the trash itself is journaled; a trashed tag still writes
+   OCI's tag history. M8-P3 landed on 2026-12-13: `POST /api/v1/content/copy` and `/move` and a version's `…/copy`, each unit in a
+   savepoint of one transaction, `dryRun`, the jobs `items-copy` and `items-move` above the synchronous bound, a move removing with reason
+   `move` after the source format's removal check, the contract's `ItemsCopier`, `VersionCopier` and `NoCopy`, kit check 31
+   (Q-STOR-751 to Q-STOR-755, H-3500). Until M8-P1 an overwrite replaces in place and a move deletes for good. M8-P1 and M8-2 (npm's
+   copier, with the shadowing check of Q-STOR-753, H-3500 and a rolled-back unit's after-commit hooks) **in work** since 2026-12-13.
 5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
-   begun. Two planners **in work** since 2026-12-13: every begun format to completeness, Hugging Face's L3 included
-   (`plans/formats-completion-plan.md`), and the platform's open rest from §2, §3 and the open parts of FULL.md's 🟡 items
-   (`plans/rest-plan.md`). Their packages fill the slots beside M8.
+   begun. Planned on 2026-12-13 in two plans: [formats-completion-plan.md](plans/formats-completion-plan.md) (every begun format
+   whole, Hugging Face's L3 included: 40 packages FC-1 to FC-42, 76 builder-days, FC-6 only on the owner's answer to Q-NPM-68, §4) and
+   [rest-plan.md](plans/rest-plan.md) (the platform's, the operations' and the test machinery's open rest: 25 packages RS-1 to RS-25,
+   50 builder-days, no question). **How a slot is filled:** an M8 package whose dependency has landed first; otherwise, in turn, the
+   next package of the formats plan and of the rest plan, each in its plan's lane order. FC-23 and RS-21/RS-22 never run at once (both
+   in `internal/bastion`). FU-8 **in work** since 2026-12-13: five format leftovers (NuGet's folder delete answering `409
+   generated_item`, a failing model card failing the download, `markDeprecated` through `namedLatest`, the German wrap of npm's download
+   buttons, H-3505). FC-10, the L3 spec, **in work** since 2026-12-13 (a planner).
 
 ## 2 · Open work
 
@@ -399,9 +413,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   (`cleanup-tab`) is stale on a reused local instance ("Completed 2" against "0") and green on a fresh one, as `upstream-registries`'. Test and Release 49102030418 (61f7ffc05) held no release: every
   job green but `web (Angular)`, whose `earlier-images.spec.ts` (R-OCI-058) dated its rows on 2026-12-12 and read "Replaced yesterday"
   a day later; the rows are now dated from the clock. The npm leg passed with stdin open until the client ends.
-- **The commit of a signature's content blob makes nothing due** (`content_sha256`): `SignatureBlobArrived` matches subjects and objects
-  only. Older than OC-12, found by its builder on 2026-12-13; to check whether any scheme defers a check for a missing content blob, and
-  no work unless one does.
 - **The nightly's `format-helm` and `format-pypi` minutes are derived** (9 each in `nightlyMinutes`): the push legs are measured on
   `main` since 2026-12-12 (`e2e (helm)` 6.4 and 8.5 min, `e2e (pypi)` 7.2 min, test-cost.md §36 and §38, both green on the landed
   trees); the first nightly replaces the two in `nightlyMinutes` and §17. `helmvirtual`'s "about 4 s" of the spec still wants a quiet
@@ -491,6 +502,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 4 · Waiting for the owner
 
+- **Q-NPM-68, pnpm 11 and 12 unpublish through a virtual repository** (examined again as he asked, formats plan, 2026-12-13): (a) as
+  today, they unpublish at the deployment target and wait about 70 s for a `409` through the virtual; (b) the virtual accepts its
+  synthetic `_rev` (about 1 day, weakens R-NPM-009's check); **(c) recommended:** the virtual's `_rev` carries the target's `rev_seq`
+  and a hash of the merge, so pnpm unpublishes through the virtual and the check stays exact (1 day, FC-6). Asked on 2026-12-13.
 - **A CPU request for the small runner class** (the builder of UT-11, 2026-12-13): the class `self-hosted` requests no CPU, so in run
   49151232121 the scheduler put five of six layout legs and an integration shard on one node, which stalled for five minutes (§3).
   Proposal: a CPU request for the small class in flux-runner, or the layout legs on `large`. A change of the owner's runner
