@@ -42,8 +42,8 @@ func TestR_NUGET_006_APushIsStoredAuditedAndJournaled(t *testing.T) {
 	if got := e.files("nuget-local", "acme.widgets", "1.2.3"); got != 2 {
 		t.Errorf("%d files, want the package and the .nuspec", got)
 	}
-	if got := e.st.Number(`SELECT count(*) FROM items WHERE path = 'acme.widgets/1.2.3/acme.widgets.nuspec' AND generated`); got != 1 {
-		t.Errorf("the .nuspec is not a generated item (%d)", got)
+	if got := e.st.Number(`SELECT count(*) FROM items WHERE path = 'acme.widgets/1.2.3/acme.widgets.nuspec' AND NOT generated`); got != 1 {
+		t.Errorf("the .nuspec is no ordinary item (%d): a folder delete would refuse it (Q-NUGET-185)", got)
 	}
 	if got := e.st.Text(`SELECT encode(b.sha512, 'hex') FROM items i JOIN blobs b ON b.sha256 = i.blob_sha256 WHERE i.path = 'acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg'`); got != sha512hex(pkg) {
 		t.Errorf("the stored package differs from the pushed one: %s", got)

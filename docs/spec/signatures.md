@@ -555,7 +555,8 @@ uploaded, for an upload from CI the verified claims of the pipeline, and shows i
   R-CI-020, R-CI-031): `repository_path`, `repository_id`, `tenant_id`, `run_id`, `job_id`, `ref`, `ref_type`, `ref_protected`,
   `event`, `environment`, `sha`, `actor_login`, `workflow`; never an e-mail address. A remote's fill writes no row: its origin is the remote's upstream and the
   fill's time, which the screens read from the item (R-SIG-035).
-- Every file a client sent records it; a file Quader derives from the upload (NuGet's generated `.nuspec`) records none
+- Every file a client sent records it, the bytes a format stores out of the client's package as an ordinary item included (NuGet's
+  `.nuspec`, PyPI's `.metadata`); a generated item records none
   ([Q-SIG-52](#q-sig-52--the-origin-is-recorded-at-every-file-a-client-sent)).
 - It lives as long as the item and travels with backups; it is the input of stage 2's attestation of origin (R-SIG-043).
 

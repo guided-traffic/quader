@@ -24,7 +24,7 @@ const (
 )
 
 // TestR_NUGET_006_APushStoresThePackageItsNuspecAndTheRows: a multipart push answers 201 with
-// an empty body, stores the .nupkg byte for byte and the .nuspec as a generated item on the
+// an empty body, stores the .nupkg byte for byte and the .nuspec it derived on the
 // canonical paths, writes the NuGet row with the metadata, the sort key and the search parts,
 // raises the revision once and records one published event with its journal entry.
 func TestR_NUGET_006_APushStoresThePackageItsNuspecAndTheRows(t *testing.T) {

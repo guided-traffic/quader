@@ -15110,10 +15110,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-145 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+146 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 145 questions</summary>
+<summary>Q-NUGET: 146 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15262,6 +15262,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-182](spec/formats/nuget.md#q-nuget-182--the-reindex-re-parses-a-local-repositorys-stored-packages-with-the-reader-of-a-push) | The reindex re-parses a local repository's stored packages with the reader of a push | Decided by the development agent on 2026-12-10 | — | — |
 | [Q-NUGET-183](spec/formats/nuget.md#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself) | The reindex section reads the repository's newest reindex by itself | Decided by the development agent on 2026-12-10 | — | — |
 | [Q-NUGET-184](spec/formats/nuget.md#q-nuget-184--a-closed-package-metadata-section-says-in-its-heading-that-a-reindex-runs) | A closed Package metadata section says in its heading that a reindex runs | Decided by the development agent on 2026-12-10 | — | — |
+| [Q-NUGET-185](spec/formats/nuget.md#q-nuget-185--the-nuspec-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused) | The `.nuspec` is an ordinary item, and a delete of it alone is refused | Decided by the development agent on 2026-12-13 | (a) An ordinary item; `OnCommit` refuses any write but the push's, `OnItemsRemoved` a removal without its `.nupkg` | — |
 
 </details>
 

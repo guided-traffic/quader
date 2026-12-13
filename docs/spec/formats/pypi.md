@@ -1632,12 +1632,12 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 A delete of a folder refuses the whole subtree with `409 generated_item` when it holds an item Quader generated
 ([storage.md](../storage.md) R-STOR-018 [V]), so a companion marked generated made `packages/<project>/` undeletable (measured in
-`pypilocal` on 2026-12-12). NuGet's `.nuspec` is marked so ([handlers_publish.go](../../../internal/formats/nuget/handlers_publish.go) [V]).
+`pypilocal` on 2026-12-12). NuGet's `.nuspec` was marked so until [Q-NUGET-185](nuget.md#q-nuget-185--the-nuspec-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused).
 
 | Option | For | Against |
 |---|---|---|
 | (a) The companion is an ordinary item; the format's removal hook refuses a delete that names it without its wheel (chosen) | A project's folder is deleted in one request; the wheel's delete still takes it (R-PYPI-008); a raw write of it is still refused | The malware gate and the signing job see it as an item: it is scanned (as R-PYPI-023 asks) and enumerated, and attested by no one (R-SIG-044) |
-| (b) Generated, as NuGet's `.nuspec` | The platform's mark of what Quader wrote | A project can be deleted only file by file |
+| (b) Generated, as NuGet's `.nuspec` was | The platform's mark of what Quader wrote | A project can be deleted only file by file |
 | (c) The platform's folder delete skips generated items whose source goes with them | Right for NuGet too | A change of the storage contract for every format, outside F2's package |
 
 **Choice:** (a). **Applied in the spec:** R-PYPI-008.

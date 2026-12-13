@@ -87,10 +87,13 @@ func (f *Format) handlePush(ctx context.Context, rq *formats.Request, w http.Res
 	if err != nil {
 		return ioError(err)
 	}
+	// The .nuspec is no generated item of the platform (Q-NUGET-185): a delete of the version's or the package's folder takes it with
+	// the subtree, which a generated item would refuse whole (R-STOR-018). Only the push writes it (OnCommit refuses any other write),
+	// and its removal without its package is refused (OnItemsRemoved).
 	_, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
 		Path: formats.Path{Path: in.nupkgPath()}, MediaType: "application/octet-stream", Inspection: insp, Payload: pc,
 		Companions: []formats.Companion{{
-			Spooled: spec, Path: formats.Path{Path: in.nuspecPath()}, MediaType: "application/xml", Generated: true, Payload: &nuspecCommit{in: in},
+			Spooled: spec, Path: formats.Path{Path: in.nuspecPath()}, MediaType: "application/xml", Payload: &nuspecCommit{in: in},
 		}},
 	})
 	if err != nil {

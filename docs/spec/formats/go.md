@@ -1265,7 +1265,7 @@ format holds for every format.
 | Option | For | Against |
 |---|---|---|
 | (a) The `.mod` is an ordinary item; `OnCommit` refuses every write of it but the publish's, `OnItemsRemoved` a delete of it without its zip (chosen) | A module's folder is deleted in one request; the zip's delete still takes it (R-GO-009); a raw write of it is still refused | The malware gate and the signing job see it as an item: it is scanned and gated (R-MAL-016's row), and attested by no one (R-SIG-044) |
-| (b) Generated, as NuGet's `.nuspec` | The platform's mark of what Quader wrote | A module can be deleted only version by version, by its zips |
+| (b) Generated, as NuGet's `.nuspec` was until Q-NUGET-185 | The platform's mark of what Quader wrote | A module can be deleted only version by version, by its zips |
 | (c) The platform's folder delete skips generated items whose source goes with them | Right for NuGet too | A change of the storage contract for every format, outside F6's packages |
 
 **Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-020.

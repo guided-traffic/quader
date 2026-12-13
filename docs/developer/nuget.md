@@ -260,7 +260,7 @@ How a push goes, in the order of the code:
 2. `Authorize` and `CheckOwnership` decide on the declared ID; `numberTaken` reads `VersionFacts` and `Tombstone` outside a transaction. The identical bytes of a stored version are
    answered 201 here and nothing is written; other bytes and a tombstone are 409.
 3. `shadowCheck` asks the resolver for the first version of an ID.
-4. `Ingest().Commit` stores the package (lead) and the generated `.nuspec` (companion, `Generated`) in one transaction; `OnCommit` of the lead decides the number again under the package
+4. `Ingest().Commit` stores the package (lead) and the `.nuspec` (companion, an ordinary item, Q-NUGET-185) in one transaction; `OnCommit` of the lead decides the number again under the package
    row lock and writes the rows and the events.
 
 A hook never takes a second connection: `Store.Tombstone` takes the hook's transaction (Q-NUGET-40). The delete route removes the files through the package writer and the hook of the item store

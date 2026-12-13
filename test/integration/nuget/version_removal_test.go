@@ -7,6 +7,8 @@ import (
 	"maps"
 	"slices"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_NUGET_007_TheRemovalOfAVersionsFilesWithoutARequestDeletesIt: every file a push stores for a version (the .nupkg, its lead
@@ -85,5 +87,39 @@ func TestR_NUGET_007_TheRemovalOfAVersionsFilesWithoutARequestDeletesIt(t *testi
 	}
 	if !slices.Equal(listed, []string{"2.0.0"}) {
 		t.Errorf("the registration lists %v", listed)
+	}
+}
+
+// TestR_NUGET_007_AFolderDeleteTakesTheVersionWithItsNuspec: a delete of a version's folder through /files/ removes the version with
+// its .nuspec and leaves a tombstone, a delete of the .nuspec alone is refused while its package stays, and a delete of the package's
+// folder removes the rest: the .nuspec is an ordinary item the removal hook guards, no generated one that refuses the subtree (R-STOR-018,
+// Q-NUGET-185).
+//
+// Integration, area nuget, two packages of a few hundred bytes; about three seconds with the replica's start.
+func TestR_NUGET_007_AFolderDeleteTakesTheVersionWithItsNuspec(t *testing.T) {
+	e := newWriteEnv(t)
+	a := e.replica("web-a")
+	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Tidy", version: "1.0.0"}))
+	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Tidy", version: "2.0.0"}))
+	del := func(path string) testenv.Answer {
+		return e.st.Do(a, "DELETE", "/files/it/nuget-local/"+path, e.tokDev, nil)
+	}
+	if ans := del("acme.tidy/1.0.0"); ans.Status != 204 {
+		t.Fatalf("the folder of 1.0.0: %d %s", ans.Status, ans.Body)
+	}
+	if n := e.files("nuget-local", "acme.tidy", "1.0.0"); n != 0 || e.versions("nuget-local", "acme.tidy") != 1 {
+		t.Errorf("%d files of 1.0.0 stay, %d live versions", n, e.versions("nuget-local", "acme.tidy"))
+	}
+	if kind, _ := e.tombstone("nuget-local", "acme.tidy", "1.0.0"); kind == "" {
+		t.Error("no tombstone holds the removed number")
+	}
+	if ans := del("acme.tidy/2.0.0/acme.tidy.nuspec"); ans.Status != 409 {
+		t.Errorf("the .nuspec alone: %d %s", ans.Status, ans.Body)
+	}
+	if ans := del("acme.tidy"); ans.Status != 204 {
+		t.Fatalf("the package's folder: %d %s", ans.Status, ans.Body)
+	}
+	if n := e.versions("nuget-local", "acme.tidy"); n != 0 {
+		t.Errorf("%d live versions after the package's folder went", n)
 	}
 }
