@@ -294,7 +294,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    by its format's named latest; npm's download buttons do not wrap in German (390 px breaks the file page's row the same in English).
    What it left: H-3513 (a version with indexed symbols still answers `409`) and the unused `Companion.Generated`, both handed to
    M8-P1; H-3505 (the Ansible reindex after a restore reads every archive) waits for the next small package, since M8-1 was not on
-   FU-8's base. FC-10, the L3 spec, **in work** since 2026-12-13 (a planner).
+   FU-8's base. FC-10 landed on 2026-12-13: Hugging Face's local and virtual classes are specified
+   (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, ADR-486, [security/huggingface.md](../security/huggingface.md)); read in the clients'
+   sources: `hf_xet` checks no hash on a download, so xorbs are synthesized from the stored file and FC-16's chunk index and BLAKE3
+   fall away; a repository holds 150 GiB a file, the most an upload session takes. FC-11 to FC-20 change as its report says (FC-12
+   and FC-13 grow, FC-14 and FC-16 shrink); FC-11 waits for the owner's Q-HF-78 (§4). FC-1 (npm's search) **in work** since
+   2026-12-13.
 
 ## 2 · Open work
 
@@ -371,6 +376,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49161822172** (843053646, 2026-12-13) released v0.286.1; `integration (shard a)` failed on
+  `TestR_VULN_020_TheFirstPageAtScale`: the first page under a pattern grant sorted by `-package` took a median of 1.04 s against its
+  bound of 1 s, the grant's other sorts 613 to 891 ms (460 to 533 ms in run 49151232121). The push changed no listing code; passed on
+  its rerun. The bound sits within a factor of two of a loaded runner's pace under a pattern grant: if it recurs, the grant's first
+  page is measured on a quiet host and made faster, or the bound becomes a measurement (CLAUDE.md).
 - **Test and Release 49151232121** (5dafd90a1, 2026-12-13) released v0.286.0; jobs that do not gate failed: `integration (shard a)` on
   `ociremote`'s `TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored` (its blob reads timed out in the node's stall), `(shard b)` on `TestR_VULN_034_…` (`vulnimage/flow_test.go:526`, a 4 s clock wait for the push's scan job), the
   layout checks' parts 2 to 6 on render and readiness timeouts. Cause, from the runner cluster's scheduling events (the builder of
@@ -499,6 +509,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 4 · Waiting for the owner
 
+- **Q-HF-78, is every file of a Hugging Face commit an item of that commit's version?** (FC-10, 2026-12-13): **(a) recommended:**
+  yes; cleanup, the trash and the version page work as for every format, bytes are stored once, but the gross size counts an
+  unchanged file once per commit (20 commits of a 10 GB model count 200 GB against the quota, H-3523); (b) one item per distinct
+  file: the gross size is right, but removing an old commit can free a file a newer commit lists, so every cleanup, trash and copy
+  checks later listings. The spec is written with (a); FC-11 waits. Asked on 2026-12-13.
 - **Q-NPM-68, pnpm 11 and 12 unpublish through a virtual repository** (examined again as he asked, formats plan, 2026-12-13): (a) as
   today, they unpublish at the deployment target and wait about 70 s for a `409` through the virtual; (b) the virtual accepts its
   synthetic `_rev` (about 1 day, weakens R-NPM-009's check); **(c) recommended:** the virtual's `_rev` carries the target's `rev_seq`
