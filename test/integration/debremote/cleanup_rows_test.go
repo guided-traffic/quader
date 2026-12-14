@@ -89,8 +89,8 @@ func TestR_STOR_045_AnIndexTakesItsRowsWithItsLastStoredCopy(t *testing.T) {
 // for a package file after the cache cleanup removed the release document and the index with its rows (storage.md Q-STOR-788, here by
 // statement, the state the cleanup leaves). The gate finds no row, queues the parse of main/binary-amd64, whose run reads the release
 // again from the upstream and the index, and answers once it ran (formats/debian.md R-DEB-022, Q-DEB-160): under require the file is
-// served and stored against the parsed digest instead of refused with upstream_digest_missing. Integration, about 1 s beside the stack,
-// the stub's release, index and one package file.
+// served and stored against the parsed digest instead of refused with upstream_digest_missing; then the statement of the parses' state.
+// Integration, about 1 s beside the stack, the stub's release, index and one package file.
 func TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified(t *testing.T) {
 	e := newEnv(t)
 	path, digest := e.poolFile()
@@ -124,6 +124,57 @@ func TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified(t *testing
 	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path = $2`, id, path); n != 1 {
 		t.Errorf("%d items stored for the file, want 1", n)
 	}
+	parseStateStatement(t, e)
+}
+
+// parseStateStatement holds the statement the gate asks where a scope's parses stand (formats/debian.md R-DEB-022, Q-DEB-163): a job that
+// runs, waits for its first attempt or is due for a retry runs; one that failed and waits for its retry's later run time retries; one
+// that succeeded or failed with no attempt left neither. Jobs of keys no repository uses, in one transaction that is rolled back, so no
+// worker sees them. Milliseconds, no request.
+func parseStateStatement(t *testing.T, e *denv) {
+	t.Helper()
+	rolledBack(t, e, func(ctx context.Context, tx pgx.Tx) error {
+		for i, j := range []struct{ key, state, runAt string }{
+			{"first", "queued", "now()"},
+			{"running", "running", "now()"},
+			{"due", "queued", "now() - interval '1 second'"},
+			{"retry", "queued", "now() + interval '1 hour'"},
+			{"failed", "failed", "now()"},
+			{"succeeded", "succeeded", "now()"},
+		} {
+			attempt := 1
+			if j.key == "first" {
+				attempt = 0
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO job (id, kind, state, attempt, run_at, dedup_key, dedup_mode)
+				VALUES (('00000000-0000-7000-8000-0000000fc0' || lpad($1::int::text, 2, '0'))::uuid, 'deb-remote-parse', $2::job_state, $3,
+				        `+j.runAt+`, 'it-parse-state:' || $4, 'coalesce')`, i, j.state, attempt, j.key); err != nil {
+				return err
+			}
+		}
+		for keys, want := range map[string]q.DebRemoteParseStateRow{
+			"":                 {},
+			"first":            {Runs: true},
+			"running":          {Runs: true},
+			"due":              {Runs: true},
+			"retry":            {Retries: true},
+			"failed succeeded": {},
+			"retry running":    {Runs: true, Retries: true},
+		} {
+			var list []string
+			for _, k := range strings.Fields(keys) {
+				list = append(list, "it-parse-state:"+k)
+			}
+			got, err := q.New(tx).DebRemoteParseState(ctx, list)
+			if err != nil {
+				return err
+			}
+			if got != want {
+				t.Errorf("parses %q: %+v, want %+v", keys, got, want)
+			}
+		}
+		return nil
+	})
 }
 
 // parsesSettled waits until no parse of the repository is queued or runs. The fetch of InRelease and the fetch of Packages.gz each enqueue

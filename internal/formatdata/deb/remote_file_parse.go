@@ -31,28 +31,36 @@ func (s remoteStore) ParseForFile(ctx context.Context, sc rows.FileScope) (bool,
 	return err == nil, err
 }
 
-// FileParsePending reports whether a parse ParseForFile would enqueue for the scope has yet to run or runs. An index without its rows
-// whose job ended (the upstream lacks it, no key verifies its release) is pending no more, nor is one whose job failed and waits for a
-// retry: the gate answers without it.
-func (s remoteStore) FileParsePending(ctx context.Context, sc rows.FileScope) (bool, error) {
+// FileParseState reports where the parses ParseForFile would enqueue for the scope stand (rows.ParseState): one that runs, waits for its
+// first attempt or is due outweighs one that waits for its retry; none of either, as for an index without its rows whose job ended (no key
+// verifies its release) or one with no attempt left, is ended.
+func (s remoteStore) FileParseState(ctx context.Context, sc rows.FileScope) (rows.ParseState, error) {
 	if s.o.Jobs == nil {
-		return false, nil
+		return rows.ParseEnded, nil
 	}
 	list, err := s.fileParses(ctx, sc)
 	if err != nil || len(list) == 0 {
-		return false, err
+		return rows.ParseEnded, err
 	}
 	keys := make([]string, len(list))
 	for i, a := range list {
 		keys[i] = parseDedupKey(a.RepoID, a.Dir, a.Path)
 	}
-	var pending bool
+	var st q.DebRemoteParseStateRow
 	err = s.g().read(ctx, nil, func(qs *q.Queries) error {
 		var err error
-		pending, err = qs.DebRemoteParsesPending(ctx, keys)
+		st, err = qs.DebRemoteParseState(ctx, keys)
 		return err
 	})
-	return pending, err
+	switch {
+	case err != nil:
+		return rows.ParseEnded, err
+	case st.Runs:
+		return rows.ParseRuns, nil
+	case st.Retries:
+		return rows.ParseRetries, nil
+	}
+	return rows.ParseEnded, nil
 }
 
 // fileParses lists the parses of the indexes that could list a package file of the scope (rows.IndexesForFile) and have no rows of the

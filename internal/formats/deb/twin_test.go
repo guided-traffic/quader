@@ -117,9 +117,9 @@ func (t *twinStore) RecordPublished(_ context.Context, _ formats.Tx, in rows.Pub
 // of its own (remote_reparse_test.go).
 func (t *twinStore) ParseForFile(context.Context, rows.FileScope) (bool, error) { return false, nil }
 
-// FileParsePending reports no parse.
-func (t *twinStore) FileParsePending(context.Context, rows.FileScope) (bool, error) {
-	return false, nil
+// FileParseState reports no parse.
+func (t *twinStore) FileParseState(context.Context, rows.FileScope) (rows.ParseState, error) {
+	return rows.ParseEnded, nil
 }
 
 func newTwin() *twinStore {

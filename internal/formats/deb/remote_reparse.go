@@ -78,12 +78,13 @@ func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p for
 }
 
 // parseIndexesOf enqueues the parse of the indexes that could list the file of the scope and waits until no such parse has yet to run
-// or runs (one that failed is not waited for), or the bound passed. The wait is shared: the gates of every file of one scope in the
-// replica r wait on one question loop, which runs to its end for the others when the caller that began it goes.
+// or runs (one that failed and waits for its retry is not waited for), or the bound passed. The wait is shared: the gates of every file of
+// one scope in the replica r wait on one question loop, which runs to its end for the others when the caller that began it goes.
 //
 // A scope whose parse ran to its end within the period (the remote's not-found period, Q-DEB-163) is not parsed again: an index that got
 // no rows (no key verifies its release, the upstream lacks it) would get none from a parse a moment later either, and each would cost a
-// job and a request to the upstream per request of a package file. Zero turns the memory off.
+// job and a request to the upstream per request of a package file. A parse that waits for its retry has not ended: the next fill queues
+// it at once. Zero turns the memory off.
 func (f *Format) parseIndexesOf(ctx context.Context, r *replica, st RemoteStore, sc rows.FileScope, period time.Duration) {
 	bound := f.reparseWait
 	if bound <= 0 {
@@ -96,33 +97,37 @@ func (f *Format) parseIndexesOf(ctx context.Context, r *replica, st RemoteStore,
 	done := r.parses.join(observability.LoggerFrom(ctx), key, func() {
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bound)
 		defer cancel()
-		queued, err := st.ParseForFile(wctx, sc)
-		if err != nil || !queued {
-			return
-		}
-		pause := reparsePoll
-		for {
-			t := time.NewTimer(pause)
-			select {
-			case <-wctx.Done():
-				t.Stop()
-				return
-			case <-t.C:
-			}
-			pending, err := st.FileParsePending(wctx, sc)
-			if err != nil {
-				return
-			}
-			if !pending {
-				r.parsed.mark(key)
-				return
-			}
-			pause = min(2*pause, reparsePollMax)
+		if awaitParse(wctx, st, sc) {
+			r.parsed.mark(key)
 		}
 	})
 	select {
 	case <-done:
 	case <-ctx.Done():
+	}
+}
+
+// awaitParse queues the parse of the scope's indexes and asks where it stands until it no longer runs, and reports whether it ran to its
+// end. It reports false when nothing was queued, the bound passed, a question failed, or a parse waits for its retry.
+func awaitParse(ctx context.Context, st RemoteStore, sc rows.FileScope) bool {
+	queued, err := st.ParseForFile(ctx, sc)
+	if err != nil || !queued {
+		return false
+	}
+	pause := reparsePoll
+	for {
+		t := time.NewTimer(pause)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return false
+		case <-t.C:
+		}
+		state, err := st.FileParseState(ctx, sc)
+		if err != nil || state != rows.ParseRuns {
+			return err == nil && state == rows.ParseEnded
+		}
+		pause = min(2*pause, reparsePollMax)
 	}
 }
 

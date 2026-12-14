@@ -58,9 +58,9 @@ type RemoteStore interface {
 	// directory's current release names, in every release directory of the remote (R-DEB-022, Q-DEB-160), and reports whether it
 	// enqueued any. The run fetches a release whose document is gone and the index through the background path (R-DEB-023).
 	ParseForFile(ctx context.Context, sc rows.FileScope) (queued bool, err error)
-	// FileParsePending reports whether a parse ParseForFile would enqueue for the scope has yet to run or runs; one that failed and waits
-	// for a retry is not pending.
-	FileParsePending(ctx context.Context, sc rows.FileScope) (bool, error)
+	// FileParseState reports where the parses ParseForFile would enqueue for the scope stand: running or due, waiting for a retry, or
+	// ended (Q-DEB-163).
+	FileParseState(ctx context.Context, sc rows.FileScope) (rows.ParseState, error)
 	// EnsureParsed enqueues the release fetch and the parse of every index of a scope that is not settled, through the background
 	// path (R-DEB-023, Q-DEB-41), and reports whether any was enqueued.
 	EnsureParsed(ctx context.Context, q rows.NameScope) (enqueued bool, err error)

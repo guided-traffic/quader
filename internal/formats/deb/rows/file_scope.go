@@ -14,6 +14,20 @@ type FileScope struct {
 	Architecture string
 }
 
+// ParseState is where the parses of the indexes of a FileScope stand (R-DEB-022, Q-DEB-160, Q-DEB-163).
+type ParseState uint8
+
+const (
+	// ParseEnded: none waits or runs; each ran to its end, with rows or without, or failed with no attempt left. The gate asks the rows
+	// again and remembers the scope for the not-found period.
+	ParseEnded ParseState = iota
+	// ParseRuns: one runs, waits for its first attempt, or is due for a retry. The gate waits for it.
+	ParseRuns
+	// ParseRetries: none runs, and one failed and waits for its retry's later run time. The gate neither waits for it nor remembers the
+	// scope, so the next fill of the scope queues the retry at once.
+	ParseRetries
+)
+
 // IndexesForFile lists the Packages indexes of a release that list a binary package file of the component and the architecture, each as
 // the variant the parse prefers: the component's index of the architecture; for an architecture-independent file the component's
 // binary-all index when the release lists one, else the index of the first architecture by name, since every architecture's index

@@ -1037,20 +1037,29 @@ func (q *Queries) DebRemoteOrphanByHash(ctx context.Context, arg DebRemoteOrphan
 	return items, nil
 }
 
-const debRemoteParsesPending = `-- name: DebRemoteParsesPending :one
+const debRemoteParseState = `-- name: DebRemoteParseState :one
 SELECT EXISTS (
-  SELECT 1 FROM job
-   WHERE dedup_key = ANY ($1::text[])
-     AND (state IN ('running', 'cancelling') OR (state = 'queued' AND attempt = 0)))::boolean AS pending
+         SELECT 1 FROM job
+          WHERE dedup_key = ANY ($1::text[])
+            AND (state IN ('running', 'cancelling') OR (state = 'queued' AND (attempt = 0 OR run_at <= now()))))::boolean AS runs,
+       EXISTS (
+         SELECT 1 FROM job
+          WHERE dedup_key = ANY ($1::text[]) AND state = 'queued' AND attempt > 0 AND run_at > now())::boolean AS retries
 `
 
-// Whether a parse of the keys has yet to run or runs (R-DEB-022, Q-DEB-160): a job that waits for its first attempt, or runs. One that
-// failed and waits for a retry is not waited for: the gate of a package file answers without it.
-func (q *Queries) DebRemoteParsesPending(ctx context.Context, keys []string) (bool, error) {
-	row := q.db.QueryRow(ctx, debRemoteParsesPending, keys)
-	var pending bool
-	err := row.Scan(&pending)
-	return pending, err
+type DebRemoteParseStateRow struct {
+	Runs    bool
+	Retries bool
+}
+
+// Where the parses of the keys stand (R-DEB-022, Q-DEB-160, Q-DEB-163). runs: a job runs, waits for its first attempt, or is due for a
+// retry (an enqueue moved it to now). retries: a job failed and waits for its retry's later run time; the gate of a package file neither
+// waits for it nor remembers the scope as parsed.
+func (q *Queries) DebRemoteParseState(ctx context.Context, keys []string) (DebRemoteParseStateRow, error) {
+	row := q.db.QueryRow(ctx, debRemoteParseState, keys)
+	var i DebRemoteParseStateRow
+	err := row.Scan(&i.Runs, &i.Retries)
+	return i, err
 }
 
 const debRemotePruneFiles = `-- name: DebRemotePruneFiles :execrows
