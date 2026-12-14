@@ -108,10 +108,11 @@ export function formatPartNodes(nodes: readonly SettingNode[], part: FormatPart)
               </div>
             }
             @case ('choice') {
+              <!-- A choice of a few short values the format declares is as wide as its longest value (Q-UI-2118). -->
               <div class="field">
                 <label class="field-label" [for]="n.id">{{ n.label }}</label>
                 <select
-                  class="select-input field-w-name"
+                  class="select-input field-w-fit"
                   [id]="n.id"
                   [attr.aria-invalid]="invalid(n)"
                   [attr.aria-describedby]="describedBy(n)"

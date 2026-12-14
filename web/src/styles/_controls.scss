@@ -570,10 +570,13 @@ span.bad:has(> .material-icons) {
   inline-size: 100%;
 }
 
-// A select of a few short options that stands alone (a lifetime): the browser sizes it to its longest option and the arrow.
+// A select of a few short options that stands alone (a lifetime, a format setting's choice, Q-UI-2118): the browser sizes it to its
+// longest option and the arrow. It keeps that width in a field that lays its children out as a column or a grid, which would stretch it.
 .field-w-fit {
   inline-size: auto;
   max-inline-size: 100%;
+  align-self: flex-start;
+  justify-self: start;
 }
 
 // A field and the button that acts on it, on one line: the button stands level with the control, not with the field's label, and

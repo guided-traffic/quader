@@ -40201,7 +40201,7 @@
     </unit>
     <unit id="repo.format.automatic">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:121,123</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:122,124</note>
       </notes>
       <segment>
         <source>Automatic</source>
@@ -40209,7 +40209,7 @@
     </unit>
     <unit id="repo.format.list">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:165,166</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:166,167</note>
       </notes>
       <segment>
         <source>One entry per line.</source>
@@ -40217,7 +40217,7 @@
     </unit>
     <unit id="repo.format.other">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:175,176</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:176,177</note>
       </notes>
       <segment>
         <source> This setting cannot be changed here. Set it through the API. </source>
@@ -40225,7 +40225,7 @@
     </unit>
     <unit id="repo.format.block.whole">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:414</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:415</note>
       </notes>
       <segment>
         <source>Show the whole text</source>
@@ -40233,7 +40233,7 @@
     </unit>
     <unit id="repo.format.block.line">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:436</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:437</note>
       </notes>
       <segment>
         <source>1 line</source>
@@ -40241,7 +40241,7 @@
     </unit>
     <unit id="repo.format.block.lines">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:437</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:438</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.numbers.format(lines)"/> lines</source>

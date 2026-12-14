@@ -21172,7 +21172,7 @@ For the widths:
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The five widths of the T-21b plan (`field-w-number`, `-duration`, `-bytes`, `-name`, `-full`, tokens `--quader-field-width-*`), every select and picker `name` unless its place fills a line (chosen) | One set for the app, by kind of input | The selects of a column line up; the repository forms of T-21b take the same set, so there are never two | A select with long options (the mapping editor's **Pipelines from other projects**) shows the start of its choice in a closed state |
+| (a) The five widths of the T-21b plan (`field-w-number`, `-duration`, `-bytes`, `-name`, `-full`, tokens `--quader-field-width-*`), every select and picker `name` unless its place fills a line (chosen; a format setting's choice of a few short values fits them, [Q-UI-2118](#q-ui-2118--a-format-settings-choice-is-as-wide-as-its-longest-value)) | One set for the app, by kind of input | The selects of a column line up; the repository forms of T-21b take the same set, so there are never two | A select with long options (the mapping editor's **Pipelines from other projects**) shows the start of its choice in a closed state |
 | (b) Small, medium, large by content length | Three sizes for selects alone | Fits each select closer | A second set of widths next to the plan's, which the plan forbids |
 | (c) Every select the width of its column | No classes | Lines up | A two-word choice across the whole page |
 
@@ -40399,6 +40399,25 @@ the chooser picked one the save then refused, and could not see to whom a certif
 
 **Choice:** (a). The host rule is the server's (`outbound.HostIn`: `*` and `?`, lower case), `hostMatches` in the browser.
 **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
+
+### Q-UI-2118 · A format setting's choice is as wide as its longest value
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-23) — selected from the options below; it stands until the owner
+objects. Built: the case `choice` of [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts).
+
+Context: the shared form of a format's settings gave every choice the width of a name, 28 rem (Q-UI-334), so a generic repository's
+**Module layout** with "None" and "Maven 2 layout" was about 450 px wide (FC-41's finding), and so were Maven's **Version policy**,
+NuGet's **Delete mode** and npm's strategies: every format's select of the form. The product rule says a field is as wide as its
+expected input.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The form's choice takes `field-w-fit`: the browser sizes it to its longest value and the arrow, never wider than its column (chosen) | One rule in the shared form, for every format | The values a format declares are a few short words; the field says how much it holds; `field-w-fit` already exists for such a select (a lifetime) | Two choices one under the other may differ in width |
+| (b) The name width, as Q-UI-334 chose for every select | The selects of a column line up | Nothing changes | A field four times as wide as its longest value, against the product rule |
+| (c) A width per setting declared by the format | The format names a width | Exact | A new member of every format's schema for what the browser measures |
+
+**Choice:** (a). Q-UI-334's name width stays for a select whose values are names or are not known in advance (an issuer, a project).
+**Applied in the spec:** Q-UI-334 (the exception).
 
 ## What this does not cover
 
