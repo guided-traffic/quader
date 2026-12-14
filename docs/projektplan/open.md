@@ -417,6 +417,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    by its pointer and rolling back all three; the chooser offers the set first, the keys under **Advanced settings**, the title "New npm
    repository set"; R-REPO-015, R-API-023, R-UI-023, Q-REPO-579 (a remote is created, superseding Q-REPO-385), Q-REPO-580, Q-API-552,
    Q-UI-2095, Q-UI-2096, ADR-512). What it left: the e2e specs 02 and 22 click **One repository** first and run on the kind cluster only.
+   FC-37, FC-38, FC-39 and FC-35 landed the same day: Maven's setup writes `${env.QUADER_TOKEN}`, the form Maven 4 expands (read in its
+   source; Q-MVN-49, H-3474 closed); a Debian remote's settings remove its upstream keys after a confirmation (R-DEB-020, Q-UI-2097); an
+   OCI virtual behind an endpoint with a tag range is run through in the `oci` area (R-OCI-057); PyPI's removals take no removal locker,
+   since its fill and copy lock an item row before the package row (Q-PYPI-60; Q-HELM-29's reasoning corrected). What they left: no
+   integration step for the Debian removal (a PATCH of `null`, a mirror's `422`), for the next package in that area.
 
 ## 2 · Open work
 
@@ -493,6 +498,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 3 · Findings of tests and CI
 
+- **Test and Release 49208844260** (2b8e1341b, 2026-12-14) released v0.291.0; one job that does not gate failed, no flake:
+  `integration (shard a)`, `TestR_REPO_016_ReindexWithoutAJobBuiltIndexAnswers405` of `debkeys` took an npm repository as one without a
+  reindex, which FC-2 gave npm; the test takes a generic repository now (chain 5). FC-2's gate ran npm's areas, not `debkeys`.
 - **Test and Release 49203235686** (474b04bd0, 2026-12-14) released; every job passed, the layout legs and e2e included, for the
   first time this day.
 

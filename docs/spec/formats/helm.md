@@ -1297,7 +1297,7 @@ version a removal took meanwhile reads the version's row after the lock and is r
 
 | Option | For | Against |
 |---|---|---|
-| (a) No `RemovalLocker`; the order of the hooks' locks and the read after the lock (chosen) | Nothing to build; the order holds for every road a removal takes | A future writer that locks an existing item row before the package row would need it |
+| (a) No `RemovalLocker`; the order of the hooks' locks and the read after the lock (chosen) | Nothing to build; the order holds for every road a removal takes | A future writer that locks the package row before an existing item row would need it (one that locks an item row first, as PyPI's fill does, rules it out: [Q-PYPI-60](pypi.md#q-pypi-60--a-removal-takes-no-package-row-before-its-items)) |
 | (b) `LockRemoval` takes the package row before the item rows | The order OCI uses | A lock and a query per removal that protect nothing today |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-001.
