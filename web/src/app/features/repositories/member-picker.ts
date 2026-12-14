@@ -1,14 +1,65 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Listbox, Option } from '@angular/aria/listbox';
 import { Component, computed, input, model, output, signal } from '@angular/core';
-import { FormatDescriptor, RepositorySummary } from '../../api/repositories-api';
+import { FormatDescriptor, Repository, RepositorySummary } from '../../api/repositories-api';
 import { upstreamKeyOf } from '../../core/upstream-project';
 import { FormatIconView } from '../../shared/format-icon';
 import { placeholderSentence, privateMemberSentence, stateBadge } from '../upstream/upstream-words';
 import { WellKnownCandidate, memberState } from './well-known-members';
 
-/** A member's class as the picker names it: a virtual repository is never offered (R-REPO-017). */
-export type MemberClass = 'local' | 'remote' | 'unknown';
+/** A member's class as the picker names it: a virtual repository of the same format is a member as well (R-REPO-018). */
+export type MemberClass = 'local' | 'remote' | 'virtual' | 'unknown';
+
+/** The virtual repository whose members are picked: its project, its key (null while it is created), its format. */
+export interface MemberOwner {
+  readonly project: string;
+  readonly key: string | null;
+  readonly format: string;
+  /** It takes members of every format: its format's protocol is the files path (Q-UI-2010). */
+  readonly everyFormat: boolean;
+}
+
+/**
+ * The virtual repositories that contain `key`, directly or through other virtual repositories, from the member lists of the project's
+ * virtual repositories (R-REPO-018): none of them may become its member, since it would close a cycle.
+ */
+export function containingVirtuals(key: string | null, virtuals: readonly Repository[]): ReadonlySet<string> {
+  const out = new Set<string>();
+  if (key === null) return out;
+  const parents = new Map<string, string[]>();
+  for (const v of virtuals) {
+    for (const m of v.virtual?.members ?? []) parents.set(m, [...(parents.get(m) ?? []), v.key]);
+  }
+  const queue = [key];
+  while (queue.length > 0) {
+    for (const p of parents.get(queue.shift()!) ?? []) {
+      if (!out.has(p) && p !== key) {
+        out.add(p);
+        queue.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The repositories a virtual repository may list (R-REPO-017, R-REPO-018, Q-UI-2101): of its own project (Q-REPO-212), of its format
+ * (of every format where it takes every format, a virtual one still of its own), not itself, not being deleted, and no virtual
+ * repository in `containing`.
+ */
+export function memberCandidates(
+  all: readonly RepositorySummary[],
+  owner: MemberOwner,
+  containing: ReadonlySet<string>,
+): readonly RepositorySummary[] {
+  return all.filter(
+    (s) =>
+      s.project === owner.project &&
+      (s.class === 'virtual' ? s.format === owner.format && !containing.has(s.key) : owner.everyFormat || s.format === owner.format) &&
+      s.key !== owner.key &&
+      s.lifecycle !== 'deleting',
+  );
+}
 
 /**
  * The member picker of a virtual repository (R-UI-022, R-UI-081, Q-UI-210): two listboxes of `@angular/aria`, the repositories
@@ -17,8 +68,8 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
  * announced in a live region ("npm-remote moved to position 2 of 3"). The creation form's group **Members** and the settings
  * page's section **Members** use it; each screen keeps the deployment target and the save.
  *
- * `pool` is every repository that may be a member (the screen filters project, format, class and lifecycle); what is not a
- * member yet is offered. A refusal of the server at `/virtual/members/<i>` is shown on that member (`errorAt`).
+ * `pool` is every repository that may be a member (`memberCandidates`: project, format, class, lifecycle and no virtual repository
+ * that contains this one); what is not a member yet is offered. A refusal of the server at `/virtual/members/<i>` is shown on that member (`errorAt`).
  *
  * `wellKnown` is the format's well-known repositories of the project `upstream` (R-UI-189, Q-UI-832): a listbox of its own under
  * the project's repositories, **Upstream registries**, each by its display name and `upstream/<key>`, with its state where it is
@@ -76,9 +127,9 @@ export type MemberClass = 'local' | 'remote' | 'unknown';
           @if (query().trim() !== '') {
             <p class="hint" i18n="@@virtual.available-filtered">No repository matches the filter.</p>
           } @else if (formats()) {
-            <p class="hint" i18n="@@virtual.available-empty-any">No other local or remote repository of this project is left to add.</p>
+            <p class="hint" i18n="@@virtual.available-empty-any">No other repository of this project is left to add.</p>
           } @else {
-            <p class="hint" i18n="@@virtual.available-empty">No other local or remote repository of this project and format is left to add.</p>
+            <p class="hint" i18n="@@virtual.available-empty">No other repository of this project and format is left to add.</p>
           }
         }
         @if (availableWellKnown().length > 0) {
@@ -409,16 +460,11 @@ export class MemberPicker {
     // A well-known repository is a remote (R-REPO-066).
     if (upstreamKeyOf(key) !== null) return 'remote';
     const c = this.byKey().get(key)?.class;
-    return c === 'local' || c === 'remote' ? c : 'unknown';
+    return c === 'local' || c === 'remote' || c === 'virtual' ? c : 'unknown';
   }
 
   protected classText(key: string): string {
-    const c = this.classOf(key);
-    return c === 'local'
-      ? $localize`:@@virtual.class.local:Local`
-      : c === 'remote'
-        ? $localize`:@@virtual.class.remote:Remote`
-        : '';
+    return memberClassText(this.classOf(key));
   }
 
   /** Says something in the live region (a discard of the screen). */
@@ -503,5 +549,19 @@ export class MemberPicker {
     if (!action) return;
     event.preventDefault();
     action();
+  }
+}
+
+/** A member's class in words; nothing for a class the picker does not know. */
+export function memberClassText(c: MemberClass): string {
+  switch (c) {
+    case 'local':
+      return $localize`:@@virtual.class.local:Local`;
+    case 'remote':
+      return $localize`:@@virtual.class.remote:Remote`;
+    case 'virtual':
+      return $localize`:@@virtual.class.virtual:Virtual`;
+    default:
+      return '';
   }
 }

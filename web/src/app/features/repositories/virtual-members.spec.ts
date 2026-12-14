@@ -14,15 +14,26 @@ import { MemberChange, VirtualMembers, decisionText } from './virtual-members';
 const repo = (key: string, cls: 'local' | 'remote' | 'virtual', extra: Partial<FakeRepository> = {}, project = 'web'): FakeRepository =>
   ({ key, project, class: cls, format: 'npm', description: '', disabled: false, ...extra }) as FakeRepository;
 
-const virtualDoc = (members: string[], deployTarget: string | null = null): Repository =>
-  ({ key: 'npm-all', project: 'web', class: 'virtual', format: 'npm', layout: 'npm', virtual: { members, deployTarget } }) as unknown as Repository;
+/** The stored expansion of a member list without virtual members: each member, reached directly (R-REPO-018). */
+const flat = (members: string[]) => members.map((key) => ({ key, chain: [] as string[] }));
+
+const virtualDoc = (members: string[], deployTarget: string | null = null, effectiveMembers = flat(members)): Repository =>
+  ({ key: 'npm-all', project: 'web', class: 'virtual', format: 'npm', layout: 'npm', virtual: { members, deployTarget, effectiveMembers } }) as unknown as Repository;
 
 async function render(
-  options: { members?: string[]; target?: string | null; canWrite?: boolean; failure?: ApiError | null; candidatesFail?: ApiError } = {},
+  options: {
+    members?: string[];
+    target?: string | null;
+    effective?: { key: string; chain: string[] }[];
+    canWrite?: boolean;
+    failure?: ApiError | null;
+    candidatesFail?: ApiError;
+  } = {},
 ) {
+  const members = options.members ?? ['npm-local'];
   const r = await renderScreen(VirtualMembers, {
     inputs: {
-      repo: virtualDoc(options.members ?? ['npm-local'], options.target ?? null),
+      repo: virtualDoc(members, options.target ?? null, options.effective ?? flat(members)),
       canWrite: options.canWrite ?? true,
       failure: options.failure ?? null,
     },
@@ -33,7 +44,11 @@ async function render(
         repo('npm-local', 'local'),
         repo('npm-team', 'local'),
         repo('npm-remote', 'remote'),
-        repo('npm-other-virtual', 'virtual'),
+        repo('npm-other-virtual', 'virtual', { virtual: { members: ['npm-team'] } } as Partial<FakeRepository>),
+        // npm-outer contains npm-all through npm-mid: neither may become its member, it would close a cycle (R-REPO-018).
+        repo('npm-outer', 'virtual', { virtual: { members: ['npm-mid'] } } as Partial<FakeRepository>),
+        repo('npm-mid', 'virtual', { virtual: { members: ['npm-all'] } } as Partial<FakeRepository>),
+        repo('pypi-virtual', 'virtual', { format: 'pypi', virtual: { members: [] } } as Partial<FakeRepository>),
         repo('npm-elsewhere', 'local', {}, 'other'),
         repo('files', 'local', { format: 'generic' }),
         repo('npm-gone', 'local', { lifecycle: 'deleting' } as Partial<FakeRepository>),
@@ -86,9 +101,10 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     expect(text(r.root)).toContain('npm-team');
   });
 
-  it('R-UI-022 offers only the local and remote repositories of the own project and format that are not members, in two listboxes', async () => {
+  it('R-UI-022 R-REPO-018 offers the repositories of the own project and format that are not members, a virtual one only where it does not contain this one, in two listboxes', async () => {
     const { root } = await render({ members: ['npm-local'] });
-    expect(keys(root, 'vm-available')).toEqual(['npm-remote', 'npm-team']);
+    expect(keys(root, 'vm-available')).toEqual(['npm-other-virtual', 'npm-remote', 'npm-team']);
+    expect(text(option(root, 'vm-available', 'npm-other-virtual'))).toContain('Virtual');
     expect(keys(root, 'vm-members')).toEqual(['npm-local']);
     const boxes = [...root.querySelectorAll('[role="listbox"]')];
     expect(boxes).toHaveLength(2);
@@ -252,6 +268,28 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     expect(button(root, 'Add').disabled).toBe(true);
   });
 
+  it('R-UI-022 R-REPO-018 the effective resolution order is the stored expansion with each chain and the deployment target marked', async () => {
+    const { root } = await render({
+      members: ['npm-local', 'npm-other-virtual', 'npm-remote'],
+      target: 'npm-local',
+      effective: [
+        { key: 'npm-local', chain: [] },
+        { key: 'npm-team', chain: ['npm-other-virtual'] },
+        { key: 'npm-remote', chain: [] },
+      ],
+    });
+    const order = [...root.querySelectorAll('[data-testid="vm-effective"] li')].map((li) => text(li));
+    expect(order).toEqual(['npm-local Local Default deployment target', 'npm-team Local through npm-other-virtual', 'npm-remote Remote']);
+    expect(text(option(root, 'vm-members', 'npm-other-virtual'))).toContain('Virtual');
+    await expectAccessible(root);
+  });
+
+  it('R-REPO-018 members whose virtual members hold nothing say so instead of an empty list', async () => {
+    const { root } = await render({ members: ['npm-other-virtual'], effective: [] });
+    expect(root.querySelector('[data-testid="vm-effective"]')).toBeNull();
+    expect(text(root)).toContain('Its virtual members hold no local or remote repository.');
+  });
+
   it('R-UI-022 the effective resolution order is the saved list with the deployment target marked, and a path is explained member by member', async () => {
     const { fixture, root, api } = await render({ members: ['npm-local', 'npm-remote'], target: 'npm-local' });
     const order = [...root.querySelectorAll('[data-testid="vm-effective"] li')].map((li) => text(li));
@@ -413,7 +451,7 @@ describe('A well-known repository as a member (R-UI-189)', () => {
 describe('Virtual Debian repository member list (R-DEB-030, H-727)', () => {
   const HOUR = 60 * 60 * 1000;
   const debDoc = (members: string[]): Repository =>
-    ({ key: 'apt', project: 'web', class: 'virtual', format: 'deb', layout: 'deb', virtual: { members, deployTarget: null } }) as unknown as Repository;
+    ({ key: 'apt', project: 'web', class: 'virtual', format: 'deb', layout: 'deb', virtual: { members, deployTarget: null, effectiveMembers: flat(members) } }) as unknown as Repository;
 
   async function renderDeb(index: (fake: FakeDebApi) => void) {
     const r = await renderScreen(VirtualMembers, {

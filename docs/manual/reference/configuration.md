@@ -735,12 +735,13 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `repositories`
 
 <details>
-<summary>4 keys</summary>
+<summary>5 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `repositories.batch_limit` `QUADER_REPOSITORIES_BATCH_LIMIT` | integer, 1 to 1000; default `100` | The most entries one batch operation on repositories may name: batch-create, batch-update, batch-get and batch-delete answer 400 batch\_too\_large above it. |
 | `repositories.lookup_wait` `QUADER_REPOSITORIES_LOOKUP_WAIT` | duration, at least 100ms; default `5s` | How long a request for a repository key that PostgreSQL knows and the snapshot does not waits for the change-log poll before it answers 503. |
+| `repositories.max_virtual_depth` `QUADER_REPOSITORIES_MAX_VIRTUAL_DEPTH` | integer, 1 to 16; default `5` | The most virtual repositories that may stand inside each other, the outermost counted: 1 lets no virtual repository be a member of another, 5 lets five stand nested. A save that would nest deeper answers 422 virtual\_too\_deep. |
 | `repositories.max_virtual_members` `QUADER_REPOSITORIES_MAX_VIRTUAL_MEMBERS` | integer, 1 to 10000; default `100` | The most members one virtual repository may list. |
 | `repositories.upstream_accounts` `QUADER_REPOSITORIES_UPSTREAM_ACCOUNTS` | map; default `{}` | Accounts of the repositories of the built-in project upstream (the presets and scanner-trivy), keyed by the repository's key. Each entry names auth\_mode (basic, the default, or bearer), username\_file (basic only) and password\_file, absolute paths read at every use and never at load, and secret\_name, the Kubernetes Secret the admin page names. quader migrate applies the map: it removes an account an administrator stored and records the change; the API and the UI show the account read-only. A missing, empty or unreadable file fails that repository's fetches with 502 upstream\_secret\_unavailable and stops no role. In the chart, secrets.upstreamAccounts renders this map. As an environment variable the map is JSON, for example QUADER\_REPOSITORIES\_UPSTREAM\_ACCOUNTS='{"docker-hub":{"username\_file":"/run/secrets/docker-hub/username","password\_file":"/run/secrets/docker-hub/password"}}'. |
 

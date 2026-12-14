@@ -44879,9 +44879,11 @@ components:
         members:
           type: array
           description: |
-            The keys of the member repositories in resolution order: local and remote repositories of
-            the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`.
-            Virtual members arrive with nested virtual repositories (R-REPO-018).
+            The keys of the member repositories in resolution order: local, remote and virtual repositories of
+            the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`. A virtual
+            member that contains this repository answers `422 virtual_cycle`, one that nests more than
+            `repositories.max_virtual_depth` virtual repositories inside each other `422 virtual_too_deep`, each at
+            the member's pointer (R-REPO-018).
           items:
             type: string
             maxLength: 97
@@ -44902,6 +44904,29 @@ components:
               maxItems: 200
               items:
                 $ref: "#/components/schemas/PinRule"
+        effectiveMembers:
+          type: array
+          readOnly: true
+          description: |
+            Read-only (R-REPO-018). The local and remote repositories the members expand into: depth-first in member order, a
+            virtual member's own members in its place, each repository at its first occurrence only. A write ignores it.
+          items:
+            $ref: "#/components/schemas/EffectiveMember"
+    EffectiveMember:
+      type: object
+      description: A local or remote repository a virtual repository resolves through (R-REPO-018).
+      required: [key, chain]
+      properties:
+        key:
+          type: string
+          maxLength: 97
+          description: The repository, written as a member list writes it.
+        chain:
+          type: array
+          description: The virtual members it is reached through, outermost first; empty for a direct member.
+          items:
+            type: string
+            maxLength: 97
     PinRule:
       type: object
       description: |

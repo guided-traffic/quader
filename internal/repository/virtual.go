@@ -47,6 +47,9 @@ type VirtualSettings struct {
 	// (R-REPO-020); 0 to 86400.
 	MergedMetadataTTLSeconds *int    `json:"mergedMetadataTtlSeconds"`
 	Pinning                  Pinning `json:"pinning"`
+	// EffectiveMembers is read-only (R-REPO-018): the local and remote repositories the members expand into, depth-first, each with
+	// the virtual members it was reached through. A read computes it from the stored rows; a write ignores what it is sent.
+	EffectiveMembers []EffectiveMember `json:"effectiveMembers"`
 }
 
 // Pinning is the `pinning` member of the virtual section (R-REPO-023).
@@ -73,6 +76,8 @@ func (v *VirtualSettings) normalize() {
 	if v.Pinning.Rules == nil {
 		v.Pinning.Rules = []PinRule{}
 	}
+	// Read-only: what a write sends is dropped, so a document read and written back changes nothing.
+	v.EffectiveMembers = []EffectiveMember{}
 	for i := range v.Pinning.Rules {
 		if v.Pinning.Rules[i].Packages == nil {
 			v.Pinning.Rules[i].Packages = []string{}
@@ -97,6 +102,10 @@ func (v VirtualSettings) clone() VirtualSettings {
 	out.Pinning.Rules = make([]PinRule, len(v.Pinning.Rules))
 	for i, r := range v.Pinning.Rules {
 		out.Pinning.Rules[i] = PinRule{Packages: slices.Clone(r.Packages), Members: slices.Clone(r.Members)}
+	}
+	out.EffectiveMembers = make([]EffectiveMember, len(v.EffectiveMembers))
+	for i, m := range v.EffectiveMembers {
+		out.EffectiveMembers[i] = EffectiveMember{Key: m.Key, Chain: slices.Clone(m.Chain)}
 	}
 	return out
 }
@@ -199,7 +208,7 @@ func keysOf(refs []relRef) []string {
 
 // settings renders the relational part into the section the document shows.
 func (rel *virtualRel) settings(mergedTTL int) VirtualSettings {
-	v := VirtualSettings{Members: []string{}, MergedMetadataTTLSeconds: &mergedTTL, Pinning: Pinning{Rules: []PinRule{}}}
+	v := VirtualSettings{Members: []string{}, MergedMetadataTTLSeconds: &mergedTTL, Pinning: Pinning{Rules: []PinRule{}}, EffectiveMembers: []EffectiveMember{}}
 	if rel == nil {
 		return v
 	}
@@ -366,6 +375,11 @@ func linkVirtual(repos []Repository, rels map[int64]*virtualRel, cat *catalog.Re
 			j, ok := byID[m.id]
 			if !ok {
 				log.Warn("repository: a virtual repository names a member that is not in the snapshot yet", "virtual", v.Name.String(), "member", m.key)
+				continue
+			}
+			if repos[j].Class == Virtual {
+				// A nested virtual member is not resolved yet (R-REPO-018): it takes no part in routing until resolution reads the
+				// effective members, so nothing is served through it unchecked (fail closed, Q-REPO-583).
 				continue
 			}
 			st.members = append(st.members, repos[j])

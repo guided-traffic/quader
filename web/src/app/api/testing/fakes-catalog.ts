@@ -839,6 +839,12 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     return this.summaries({});
   }
 
+  override async virtualDocuments(project: string, format: string): Promise<readonly Repository[]> {
+    return this.repositories
+      .filter((r) => r.project === project && r.format === format && r.class === 'virtual' && r.virtual !== undefined)
+      .map((r) => structuredClone(r));
+  }
+
   override async get(ref: string): Promise<Versioned<Repository | RepositoryConsumerView>> {
     const key = ref;
     const repo = this.repositories.find((r) => refOf(r) === ref);

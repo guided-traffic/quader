@@ -21167,9 +21167,11 @@ export interface components {
          */
         VirtualSettings: {
             /**
-             * @description The keys of the member repositories in resolution order: local and remote repositories of
-             *     the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`.
-             *     Virtual members arrive with nested virtual repositories (R-REPO-018).
+             * @description The keys of the member repositories in resolution order: local, remote and virtual repositories of
+             *     the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`. A virtual
+             *     member that contains this repository answers `422 virtual_cycle`, one that nests more than
+             *     `repositories.max_virtual_depth` virtual repositories inside each other `422 virtual_too_deep`, each at
+             *     the member's pointer (R-REPO-018).
              */
             members?: string[];
             /** @description The key of the local member that takes writes (R-REPO-021); `null` makes the repository read-only. */
@@ -21179,6 +21181,18 @@ export interface components {
             pinning?: {
                 rules?: components["schemas"]["PinRule"][];
             };
+            /**
+             * @description Read-only (R-REPO-018). The local and remote repositories the members expand into: depth-first in member order, a
+             *     virtual member's own members in its place, each repository at its first occurrence only. A write ignores it.
+             */
+            readonly effectiveMembers?: components["schemas"]["EffectiveMember"][];
+        };
+        /** @description A local or remote repository a virtual repository resolves through (R-REPO-018). */
+        EffectiveMember: {
+            /** @description The repository, written as a member list writes it. */
+            key: string;
+            /** @description The virtual members it is reached through, outermost first; empty for a direct member. */
+            chain: string[];
         };
         /**
          * @description Only the listed members are consulted for the names that `packages` selects (R-REPO-023). A

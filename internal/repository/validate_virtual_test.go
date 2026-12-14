@@ -19,7 +19,7 @@ func TestValidateVirtual(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, _ := json.Marshal(d.Virtual)
-		if string(got) != `{"members":[],"deployTarget":null,"mergedMetadataTtlSeconds":7200,"pinning":{"rules":[]}}` {
+		if string(got) != `{"members":[],"deployTarget":null,"mergedMetadataTtlSeconds":7200,"pinning":{"rules":[]},"effectiveMembers":[]}` {
 			t.Fatalf("virtual = %s", got)
 		}
 		if len(v.warnings) != 1 || v.warnings[0].Code != "no_members" {

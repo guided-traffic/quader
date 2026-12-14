@@ -1,4 +1,4 @@
-- paragraph: A virtual repository asks its members in this order and serves the first answer. It offers the local and remote repositories of its own project and format, and the registries Quader offers to every project.
+- paragraph: A virtual repository asks its members in this order and serves the first answer. It offers the repositories of its own project and format, among them the virtual ones that do not contain it, and the registries Quader offers to every project.
 - heading "Available repositories" [level=3]
 - listbox "Available repositories":
   - option "npm-docs-cache Remote"
@@ -28,7 +28,7 @@
 - button "Save changes (members)" [disabled]
 - button "Discard changes" [disabled]
 - heading "Effective resolution order" [level=3]
-- paragraph: The stored members in the order in which they are asked. Virtual repositories cannot be members yet, so nothing is flattened.
+- paragraph: The stored members in the order in which they are asked, a virtual member's own members in its place. A repository that is reached twice is asked the first time only.
 - list:
   - listitem: npm-internal Local Default deployment target
   - listitem: npmjs Remote

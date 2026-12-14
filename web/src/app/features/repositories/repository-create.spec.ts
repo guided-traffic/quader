@@ -615,20 +615,23 @@ describe('The creation form of a repository', () => {
     expect(text($(r, '[role="alert"]'))).toContain('Upstream URL');
   });
 
-  it('R-UI-081 a virtual npm repository is created with its members in order and the first local member as deployment target', async () => {
+  it('R-UI-081 R-REPO-018 a virtual npm repository is created with its members in order and the first local member as deployment target', async () => {
     const r = await openForm('npm', {
       setup: (fake) =>
         fake.repositories.push(
           { key: 'npm-remote', project: 'web', class: 'remote', format: 'npm' },
           { key: 'npm-local', project: 'web', class: 'local', format: 'npm' },
+          { key: 'npm-team', project: 'web', class: 'virtual', format: 'npm' },
           { key: 'npm-other', project: 'data', class: 'local', format: 'npm' },
           { key: 'generic-x', project: 'web', class: 'local', format: 'generic' },
+          { key: 'generic-all', project: 'web', class: 'virtual', format: 'generic' },
         ),
     });
     stayOnPage();
     await chooseClass(r, 'virtual');
     const available = () => [...r.root.querySelectorAll('[data-testid="vm-available"] [role="option"]')].map((o) => o.getAttribute('aria-label') ?? text(o));
-    expect(available().map((t) => t.split(' ')[0])).toEqual(['npm-local', 'npm-remote']);
+    // A virtual repository of the format is offered too: nothing contains a repository that is being created.
+    expect(available().map((t) => t.split(' ')[0])).toEqual(['npm-local', 'npm-remote', 'npm-team']);
     const option = (key: string) =>
       [...r.root.querySelectorAll<HTMLElement>('[data-testid="vm-available"] [role="option"]')].find((o) => text(o).startsWith(key))!;
     option('npm-local').click();

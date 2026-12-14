@@ -11,7 +11,7 @@ import { SelectField, SelectOption, TextField } from '../../shared/access/fields
 import { ErrorNotice } from '../../shared/error-notice';
 import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
-import { MemberPicker } from './member-picker';
+import { MemberClass, MemberPicker, containingVirtuals, memberCandidates, memberClassText } from './member-picker';
 import { isFilesAddress } from '../../api/refs';
 import { WellKnownMembers, memberState } from './well-known-members';
 import { Busy } from '../../shared/ui/busy';
@@ -99,11 +99,12 @@ export function placeholderDecisionText(state: 'switched-off' | 'not-switched-on
  * The member editor of a virtual repository (R-UI-022, Q-UI-210): the member picker (`quader-member-picker`, the two listboxes and
  * their buttons, shared with the creation form), the default deployment target among the members that are local, and a save of its
  * own. A server refusal (422 with a pointer such as `/virtual/members/1`) is shown on the member it names. The effective resolution
- * order is the saved list, and a sample path is explained member by member by `GET …/resolution`.
+ * order is the stored `effectiveMembers` (R-REPO-018): a virtual member's own members in its place, each with the virtual members it
+ * is reached through; a sample path is explained member by member by `GET …/resolution`.
  *
- * The repositories of the virtual repository's own project and format that are no virtual repository and not the repository itself
- * are offered (R-REPO-017, Q-REPO-212), and the format's well-known repositories of the project `upstream` in a group of their own
- * (R-UI-189, Q-REPO-371); virtual members arrive with R-REPO-018. A member that takes no part (not switched on, switched off, no
+ * The repositories of the virtual repository's own project and format that are not the repository itself are offered, virtual ones
+ * too unless they contain it (R-REPO-017, R-REPO-018, Q-REPO-212, Q-UI-2101), and the format's well-known repositories of the project
+ * `upstream` in a group of their own (R-UI-189, Q-REPO-371). A member that takes no part (not switched on, switched off, no
  * longer offered) keeps its place; the section's head counts them and the effective order marks them as skipped (Q-UI-833).
  *
  * Of a virtual Debian repository the effective order shows, beside each remote member, the `Date` of the release of each suite that the
@@ -133,13 +134,18 @@ export class VirtualMembers {
 
   private readonly picker = viewChild(MemberPicker);
 
-  private readonly storedMembers = computed<readonly string[]>(() => this.repo().virtual?.members ?? []);
+  protected readonly storedMembers = computed<readonly string[]>(() => this.repo().virtual?.members ?? []);
   private readonly storedTarget = computed<string | null>(() => this.repo().virtual?.deployTarget ?? null);
 
   protected readonly members = linkedSignal<readonly string[]>(() => this.storedMembers());
   protected readonly deployTarget = linkedSignal<string | null>(() => this.storedTarget());
 
   protected readonly candidates = resource({ loader: () => this.api.listAll() });
+  /** The member lists of the project's virtual repositories of the format: which of them contain this one (R-REPO-018). */
+  private readonly virtuals = resource({
+    params: () => ({ project: this.repo().project ?? '', format: this.repo().format }),
+    loader: ({ params }) => this.api.virtualDocuments(params.project, params.format),
+  });
   private readonly formatsRead = resource({ loader: () => this.api.formats() });
   /**
    * The virtual repository takes members of every format: its format's protocol is the files path (the generic format, Q-REPO-543); the
@@ -174,7 +180,7 @@ export class VirtualMembers {
    * The failure of the candidates or of the well-known repositories (R-UI-216): shown where they stand, so a pool that could not be
    * read never reads as "no repository to add", and read again by itself (Q-UI-1196).
    */
-  protected readonly candidatesFailure = failureOf([this.candidates, this.formatsRead, this.wellKnownRead, this.debState]);
+  protected readonly candidatesFailure = failureOf([this.candidates, this.virtuals, this.formatsRead, this.wellKnownRead, this.debState]);
 
   /** The members that take no part, by name (R-UI-189): the section's head names them. */
   protected readonly skipped = computed(() => this.members().filter((k) => memberState(k, this.wellKnown()) !== null));
@@ -187,24 +193,20 @@ export class VirtualMembers {
       : $localize`:@@wellknown.skipped.many:${names.length}:count:\u00a0members take no part: ${list}:names:.`;
   });
 
-  /**
-   * The repositories that may be members: same project and format (every format where the format's protocol is the files path), local or
-   * remote, not this one, not being deleted.
-   */
+  /** The repositories that may be members (`memberCandidates`); none until the member lists of the virtual repositories are read. */
   protected readonly pool = computed<readonly RepositorySummary[]>(() => {
     const r = this.repo();
-    const every = this.pickerFormats() !== null;
-    return (valueOf(this.candidates) ?? []).filter(
-      (s) =>
-        s.project === (r.project ?? '') &&
-        (every || s.format === r.format) &&
-        s.class !== 'virtual' &&
-        s.key !== r.key &&
-        s.lifecycle !== 'deleting',
-    );
+    const virtuals = valueOf(this.virtuals);
+    if (!virtuals) return [];
+    const owner = { project: r.project ?? '', key: r.key, format: r.format, everyFormat: this.pickerFormats() !== null };
+    return memberCandidates(valueOf(this.candidates) ?? [], owner, containingVirtuals(r.key, virtuals));
   });
 
   private readonly classes = computed(() => new Map(this.pool().map((s) => [s.key, s.class] as const)));
+  /** The class of every repository of the project: an effective member may lie below a virtual member the pool no longer offers. */
+  private readonly allClasses = computed(
+    () => new Map((valueOf(this.candidates) ?? []).filter((s) => s.project === (this.repo().project ?? '')).map((s) => [s.key, s.class] as const)),
+  );
 
   protected readonly dirty = computed(
     () =>
@@ -229,14 +231,14 @@ export class VirtualMembers {
   });
   protected readonly stale = computed(() => this.failure()?.status === 412);
 
-  // The effective resolution order is the saved list; the explanation of a path is asked for on demand.
+  // The effective resolution order is the stored expansion (R-REPO-018); the explanation of a path is asked for on demand.
   protected readonly effective = computed(() =>
-    this.storedMembers().map((key, i) => ({
-      key,
+    (this.repo().virtual?.effectiveMembers ?? []).map((m, i) => ({
+      key: m.key,
       position: i + 1,
-      cls: this.classOf(key),
-      target: key === this.storedTarget(),
-      skipped: memberState(key, this.wellKnown()) !== null,
+      chain: m.chain.join(' › '),
+      target: m.chain.length === 0 && m.key === this.storedTarget(),
+      skipped: memberState(m.key, this.wellKnown()) !== null,
     })),
   );
   protected readonly samplePath = signal('');
@@ -262,19 +264,14 @@ export class VirtualMembers {
   protected readonly explanation = signal<RepositoryResolution | null>(null);
   protected readonly explainError = signal<ApiError | null>(null);
 
-  protected classOf(key: string): 'local' | 'remote' | 'unknown' {
+  protected classOf(key: string): MemberClass {
     if (key.startsWith('upstream/')) return 'remote';
-    const c = this.classes().get(key);
-    return c === 'local' || c === 'remote' ? c : 'unknown';
+    const c = this.classes().get(key) ?? this.allClasses().get(key);
+    return c === 'local' || c === 'remote' || c === 'virtual' ? c : 'unknown';
   }
 
   protected classText(key: string): string {
-    const c = this.classOf(key);
-    return c === 'local'
-      ? $localize`:@@virtual.class.local:Local`
-      : c === 'remote'
-        ? $localize`:@@virtual.class.remote:Remote`
-        : '';
+    return memberClassText(this.classOf(key));
   }
 
   /** The error text of the member at `index`: a cycle or any other refusal the server pointed at it. */

@@ -4263,6 +4263,14 @@
           "x-quader-minimum": "100ms",
           "x-quader-type": "duration"
         },
+        "max_virtual_depth": {
+          "default": 5,
+          "description": "The most virtual repositories that may stand inside each other, the outermost counted: 1 lets no virtual repository be a member of another, 5 lets five stand nested. A save that would nest deeper answers 422 virtual_too_deep (R-REPO-018).",
+          "maximum": 16,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_REPOSITORIES_MAX_VIRTUAL_DEPTH"
+        },
         "max_virtual_members": {
           "default": 100,
           "description": "The most members one virtual repository may list (R-REPO-017).",

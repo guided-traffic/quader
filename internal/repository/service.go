@@ -132,6 +132,8 @@ type Options struct {
 	// MaxVirtualMembers is repositories.max_virtual_members (R-REPO-017); zero
 	// means DefaultMaxVirtualMembers.
 	MaxVirtualMembers int
+	// MaxVirtualDepth is repositories.max_virtual_depth (R-REPO-018); zero means DefaultMaxVirtualDepth.
+	MaxVirtualDepth int
 
 	// <<< M2 virtual
 
@@ -166,6 +168,8 @@ type Service struct {
 
 	// maxMembers bounds the member list of a virtual repository (R-REPO-017).
 	maxMembers int
+	// maxDepth bounds the virtual repositories that stand inside each other (R-REPO-018).
+	maxDepth int
 	// batchLimit bounds the entries of a batch operation (R-REPO-014).
 	batchLimit int
 	// publicOK is Options.PublicAvailable.
@@ -197,6 +201,9 @@ func NewService(o Options) (*Service, error) {
 	if o.MaxVirtualMembers <= 0 {
 		o.MaxVirtualMembers = DefaultMaxVirtualMembers
 	}
+	if o.MaxVirtualDepth <= 0 {
+		o.MaxVirtualDepth = DefaultMaxVirtualDepth
+	}
 	if o.BatchLimit <= 0 {
 		o.BatchLimit = DefaultBatchLimit
 	}
@@ -205,7 +212,7 @@ func NewService(o Options) (*Service, error) {
 	}
 	s := &Service{
 		run: o.Runner, cat: catalog.Or(o.Catalog), rec: o.Recorder, notif: o.Notifier, jobs: o.Jobs,
-		hooks: o.Hooks, log: o.Log, batch: o.DeleteBatch, maxMembers: o.MaxVirtualMembers, batchLimit: o.BatchLimit, publicOK: o.PublicAvailable,
+		hooks: o.Hooks, log: o.Log, batch: o.DeleteBatch, maxMembers: o.MaxVirtualMembers, maxDepth: o.MaxVirtualDepth, batchLimit: o.BatchLimit, publicOK: o.PublicAvailable,
 		accounts: o.UpstreamAccounts, readFile: o.ReadFile,
 	}
 	s.Bind(o.Remote)
@@ -354,7 +361,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 	if err != nil {
 		return Stored{}, err
 	}
-	projectID, projectLevel, err := lockProject(ctx, qs, project)
+	projectID, projectLevel, err := lockForCreate(ctx, tx, qs, project, d.Class)
 	if err != nil {
 		return Stored{}, err
 	}
@@ -363,7 +370,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, err
 	}
 	// >>> M2 virtual
-	rel, err := s.resolveVirtual(ctx, qs, v, project, &d, nil)
+	rel, err := s.resolveVirtual(ctx, qs, v, project, 0, &d, nil)
 	if err != nil {
 		return Stored{}, err
 	}
@@ -529,7 +536,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return Stored{}, err
 	}
-	row, projectLevel, err := lockForUpdate(ctx, qs, name, pre)
+	row, projectLevel, err := lockForWrite(ctx, tx, qs, name, pre)
 	if err != nil {
 		return Stored{}, err
 	}
@@ -685,7 +692,7 @@ func (s *Service) updatedDocument(ctx context.Context, qs *q.Queries, c Caller, 
 		return Document{}, nil, nil, err
 	}
 	// >>> M2 virtual
-	rel, err := s.resolveVirtual(ctx, qs, v, project, &nd, cur)
+	rel, err := s.resolveVirtual(ctx, qs, v, project, id, &nd, cur)
 	if err != nil {
 		return Document{}, nil, nil, err
 	}
@@ -783,12 +790,16 @@ func changedMembers(a, b []byte) []string {
 // upstream.
 func (s *Service) stored(ctx context.Context, qs *q.Queries, row q.Repository, project string, warnings []Warning) (Stored, error) {
 	var rel *virtualRel
+	var effective []EffectiveMember
 	if Class(row.Class) == Virtual {
 		rels, err := loadVirtualRels(ctx, qs, []int64{row.ID})
 		if err != nil {
 			return Stored{}, err
 		}
 		rel = rels[row.ID]
+		if effective, err = effectiveMembers(ctx, qs, row.ID); err != nil {
+			return Stored{}, err
+		}
 	}
 	var facts map[int64]q.UpstreamRepository
 	if wellknown.IsProject(project) {
@@ -803,6 +814,9 @@ func (s *Service) stored(ctx context.Context, qs *q.Queries, row q.Repository, p
 	}
 	out, err := s.storedRel(row, project, rel, facts, warnings)
 	out.Document.Bastions = orNone(bastions[row.ID])
+	if out.Document.Virtual != nil {
+		out.Document.Virtual.EffectiveMembers = effective
+	}
 	return out, err
 }
 
@@ -1089,6 +1103,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) (ListResult, error) {
 		return ListResult{}, err
 	}
 	needle := textfold.Fold(f.Query)
+	graph := graphOfRels(rels, rows)
 	var res ListResult
 	for _, row := range rows {
 		project := projects[row.ProjectID.String()]
@@ -1116,6 +1131,9 @@ func (s *Service) List(ctx context.Context, f ListFilter) (ListResult, error) {
 		st, err := s.storedRel(row, project, rels[row.ID], sr.upstream, nil)
 		if err != nil {
 			return ListResult{}, err
+		}
+		if st.Document.Virtual != nil {
+			st.Document.Virtual.EffectiveMembers = graph.expand(row.ID)
 		}
 		st.Document.Bastions = orNone(bastions[row.ID])
 		if !queryMatches(needle, project, row.Key, st.Document.Description) {

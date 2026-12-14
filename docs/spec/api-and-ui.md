@@ -5962,8 +5962,9 @@ Priority: **MVP** · Covers: UI-032
   form (R-UI-081).
 - Two lists: available (repositories of the virtual repository's own project and the same format (of every format for a format whose
   protocol is `/files/`, each marked by its format's icon and name,
-  [Q-UI-2010](#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name)), excluding the
-  repository itself and anything that would create a cycle, then, in a group **Upstream registries**, the well-known repositories of
+  [Q-UI-2010](#q-ui-2010--the-member-picker-of-a-generic-virtual-repository-offers-every-format-marked-by-its-icon-and-name); virtual
+  repositories of the own format only, [Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one)), excluding the
+  repository itself and every virtual repository that contains it, which would create a cycle, then, in a group **Upstream registries**, the well-known repositories of
   the format that are not retired, each with its state where it is not `active` (R-UI-189); a virtual repository lists no repository
   of any other project, [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared),
   [Q-REPO-371](repositories-and-proxy.md#q-repo-371--a-virtual-repository-lists-repositories-of-its-own-project-and-of-upstream))
@@ -5972,8 +5973,8 @@ Priority: **MVP** · Covers: UI-032
   listboxes of `@angular/aria` (R-UI-001, Q-UI-1) that grow the page (R-UI-215,
   [Q-UI-2020](#q-ui-2020--the-member-pickers-lists-grow-the-page-and-its-buttons-stick-beside-them)).
 - An "Effective resolution order" view flattens nested virtual repositories per
-  [repositories-and-proxy.md](repositories-and-proxy.md); `GET …/resolution?path=` explains a sample
-  path.
+  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-018: the saved `virtual.effectiveMembers`, each entry reached through
+  a virtual member with its chain; `GET …/resolution?path=` explains a sample path.
 - Default deployment target: picker over the selected local repositories, or none.
 - A live region announces each change ("npm-remote moved to position 2 of 3").
 - A cycle reported by the server (422 with pointer) is shown on the offending member.
@@ -5982,7 +5983,8 @@ Acceptance criteria:
 
 - With the keyboard only, a user adds two members, reorders them and saves; the API shows that order.
 
-Built as [Q-UI-210](#q-ui-210--the-member-editor-is-a-tab-with-its-own-save-offers-what-the-api-accepts-and-explains-the-saved-order); the journey is `R-UI-022` in [18-virtual-members.spec.ts](../../web/e2e/tests/18-virtual-members.spec.ts).
+Built as [Q-UI-210](#q-ui-210--the-member-editor-is-a-tab-with-its-own-save-offers-what-the-api-accepts-and-explains-the-saved-order),
+with virtual members and the chains since [Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) (package RS-10); the journey is `R-UI-022` in [18-virtual-members.spec.ts](../../web/e2e/tests/18-virtual-members.spec.ts).
 
 ### R-UI-023 · Quick repository setup
 Priority: **P1** · Covers: UI-033, REPO-008
@@ -19432,7 +19434,9 @@ On this sequence two bounded answers exist. `503 authz_stale` with `Retry-After`
 
 ### Q-UI-210 · The member editor is a tab with its own save, offers what the API accepts, and explains the saved order
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended by**
+[Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) on 2026-12-14: the editor offers virtual repositories of the own format, and the
+effective order is `effectiveMembers`; the rest stands.
 
 Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution order that flattens nested virtual repositories, a default deployment target, a live region and the member of a 422 marked. The repository screen saves one document with one button; nested virtual repositories (R-REPO-018) and an `effectiveMembers` member do not exist (a virtual member answers `invalid_member`).
 
@@ -23338,6 +23342,25 @@ of every remote. An operator usually wants both; a diagnosis may want only one.
 **Choice:** (a). The answer counts what was done: `inProcess` and `negativeRepositories`, the number of remote repositories whose
 negative entries were invalidated. **Applied in the spec:** R-API-024's table;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-047.
+
+### Q-API-554 · A nesting refusal names its code at the top and the member in `errors[]`
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-10) — selected from the options below; it stands until the owner
+objects. Built: `checkNesting` of [effective.go](../../internal/repository/effective.go), `isTopLevelCode` of
+[validate.go](../../internal/repository/validate.go).
+
+Context: R-REPO-018 answers a cycle with 422 `virtual_cycle` and a nesting too deep with 422 `virtual_too_deep`. A save checks every
+member, and the member editor marks the member a 422 points at (R-UI-022).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The problem's `code` is `virtual_cycle` or `virtual_too_deep`, and `errors[]` holds that code at `/virtual/members/<i>` for each member that causes it (chosen) | A client switches on the code R-REPO-018 names; the editor marks the member as for any other 422 | Two places say the same code |
+| (b) `validation_failed` with the codes in `errors[]` only | As `invalid_member` | The code R-REPO-018 names is not the problem's code |
+| (c) The code at the top and no `errors[]` | One place | The editor cannot tell which member closes the cycle |
+
+**Choice:** (a). Where a body has other field errors as well, `errors[]` holds them all and the code at the top is the first code
+answered there, as for `reserved_name` (R-API-004).
+**Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-018.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
@@ -39976,6 +39999,29 @@ area's system pages.
 
 **Choice:** (a); a screen follows when the owner asks for one. **Applied in the spec:**
 [operations-and-observability.md](operations-and-observability.md) R-OPS-047.
+
+### Q-UI-2101 · The picker offers the virtual repositories of the format that do not contain this one
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-10) — selected from the options below; it stands until the owner
+objects. Built: `memberCandidates` and `containingVirtuals` of [member-picker.ts](../../web/src/app/features/repositories/member-picker.ts),
+`virtualDocuments` of [repositories-api.ts](../../web/src/app/api/repositories-api.ts), `effective` of
+[virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts). Amends
+[Q-UI-210](#q-ui-210--the-member-editor-is-a-tab-with-its-own-save-offers-what-the-api-accepts-and-explains-the-saved-order).
+
+Context: R-REPO-018 lets a virtual repository list virtual repositories of its format, and R-UI-022 asks the picker to leave out what
+would close a cycle. The repository list's summaries carry no members; the full view does.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The full view of the project's virtual repositories of the format; a virtual repository from which this one is reached is left out (chosen) | A cycle cannot be picked; the class is shown on every candidate | One more list request when the editor opens |
+| (b) Offer every virtual repository of the format and let the save answer `virtual_cycle` | No extra request | The picker offers what the server refuses |
+| (c) A server endpoint of the candidates | Exact, also for what the caller cannot read | A new endpoint for one screen |
+
+**Choice:** (a). A virtual repository whose configuration the caller cannot read stays a candidate; the server's 422 then marks it
+(Q-API-554). Depth is not checked in the picker: the save's 422 `virtual_too_deep` marks the member. The effective order is
+`virtual.effectiveMembers`; an entry reached through virtual members carries the tag **through** with the chain joined by `›`, and the
+deployment target is marked only among the direct members.
+**Applied in the spec:** R-UI-022.
 
 ## What this does not cover
 

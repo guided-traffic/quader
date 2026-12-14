@@ -44896,20 +44896,20 @@
     </unit>
     <unit id="virtual.available-empty-any">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:79,81</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:130,132</note>
       </notes>
       <segment>
-        <source>No other local or remote repository of this project is left to add.</source>
-        <target>Kein weiteres lokales oder Remote-Repository dieses Projekts kann noch hinzugefügt werden.</target>
+        <source>No other repository of this project is left to add.</source>
+        <target>Kein weiteres Repository dieses Projekts kann noch hinzugefügt werden.</target>
       </segment>
     </unit>
     <unit id="virtual.available-empty">
       <notes>
-        <note category="location">src/app/features/repositories/member-picker.ts:81,84</note>
+        <note category="location">src/app/features/repositories/member-picker.ts:132,135</note>
       </notes>
       <segment>
-        <source>No other local or remote repository of this project and format is left to add.</source>
-        <target>Kein weiteres lokales oder Remote-Repository dieses Projekts und Formats kann noch hinzugefügt werden.</target>
+        <source>No other repository of this project and format is left to add.</source>
+        <target>Kein weiteres Repository dieses Projekts und Formats kann noch hinzugefügt werden.</target>
       </segment>
     </unit>
     <unit id="wellknown.picker.heading">
@@ -57679,15 +57679,6 @@
         <target>Speichern</target>
       </segment>
     </unit>
-    <unit id="virtual.intro-upstream">
-      <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:3,6</note>
-      </notes>
-      <segment>
-        <source> A virtual repository asks its members in this order and serves the first answer. It offers the local and remote repositories of its own project and format, and the registries Quader offers to every project. </source>
-        <target> Ein virtuelles Repository fragt seine Mitglieder in dieser Reihenfolge und liefert die erste Antwort. Es bietet die lokalen und Remote-Repositories seines eigenen Projekts und Formats an und die Registrys, die Quader jedem Projekt anbietet. </target>
-      </segment>
-    </unit>
     <unit id="virtual.reload">
       <notes>
         <note category="location">src/app/features/repositories/virtual-members.html:17,20</note>
@@ -57740,15 +57731,6 @@
       <segment>
         <source>Effective resolution order</source>
         <target>Wirksame Auflösungs&#xAD;reihenfolge</target>
-      </segment>
-    </unit>
-    <unit id="virtual.effective-hint">
-      <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:68,70</note>
-      </notes>
-      <segment>
-        <source> The stored members in the order in which they are asked. Virtual repositories cannot be members yet, so nothing is flattened. </source>
-        <target>Die gespeicherten Mitglieder in der Reihenfolge, in der sie gefragt werden. Virtuelle Repositories können noch keine Mitglieder sein, deshalb wird nichts aufgelöst.</target>
       </segment>
     </unit>
     <unit id="virtual.effective-empty">
@@ -102179,6 +102161,51 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
+      </segment>
+    </unit>
+    <unit id="virtual.class.virtual">
+      <notes>
+        <note category="location">src/app/features/repositories/member-picker.ts:563</note>
+      </notes>
+      <segment>
+        <source>Virtual</source>
+        <target>Virtuell</target>
+      </segment>
+    </unit>
+    <unit id="virtual.intro-nested">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.html:3,6</note>
+      </notes>
+      <segment>
+        <source> A virtual repository asks its members in this order and serves the first answer. It offers the repositories of its own project and format, among them the virtual ones that do not contain it, and the registries Quader offers to every project. </source>
+        <target> Ein virtuelles Repository fragt seine Mitglieder in dieser Reihenfolge und liefert die erste Antwort. Es bietet die Repositories seines eigenen Projekts und Formats an, darunter die virtuellen, die es nicht enthalten, und die Registrys, die Quader jedem Projekt anbietet. </target>
+      </segment>
+    </unit>
+    <unit id="virtual.effective-hint-nested">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.html:68,71</note>
+      </notes>
+      <segment>
+        <source> The stored members in the order in which they are asked, a virtual member&apos;s own members in its place. A repository that is reached twice is asked the first time only. </source>
+        <target> Die gespeicherten Mitglieder in der Reihenfolge, in der sie gefragt werden, an der Stelle eines virtuellen Mitglieds dessen eigene Mitglieder. Ein Repository, das zweimal erreicht wird, wird nur beim ersten Mal gefragt. </target>
+      </segment>
+    </unit>
+    <unit id="virtual.effective-empty-nested">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.html:74,76</note>
+      </notes>
+      <segment>
+        <source>Its virtual members hold no local or remote repository.</source>
+        <target>Seine virtuellen Mitglieder enthalten kein lokales oder Remote-Repository.</target>
+      </segment>
+    </unit>
+    <unit id="virtual.effective-through">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.html:82</note>
+      </notes>
+      <segment>
+        <source>through</source>
+        <target>über</target>
       </segment>
     </unit>
   </file>

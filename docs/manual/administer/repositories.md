@@ -61,10 +61,11 @@ Each format's settings: [npm](../formats/npm.md#settings), [NuGet](../formats/nu
 
 ![The members of a virtual npm repository: the repositories available, the members in their resolution order and the deployment target](../shots/virtual-members.light.png)
 
-A virtual repository asks its members, local and remote repositories of its project and format, in order; the first answer wins.
+A virtual repository asks its members, repositories of its project and format, in order; the first answer wins. A virtual
+member serves nothing yet.
 **Default deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows what each member does with a path.
 
-A member may also be a registry of the project Upstream, written `upstream/<key>` (`upstream/npmjs` after your local npm repository).
+A member may also be a registry of the project Upstream, written `upstream/<key>`.
 One an administrator has not switched on stays in the list as a placeholder and is skipped:
 
 | Badge | What to do |

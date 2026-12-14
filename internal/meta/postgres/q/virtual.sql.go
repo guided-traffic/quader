@@ -199,6 +199,27 @@ func (q *Queries) InsertVirtualPinRule(ctx context.Context, arg InsertVirtualPin
 	return err
 }
 
+const isVirtualRepository = `-- name: IsVirtualRepository :one
+SELECT EXISTS (
+  SELECT 1 FROM repositories r JOIN project p ON p.id = r.project_id
+   WHERE p.key = $1::text AND r.key = $2::text AND r.class = 'virtual'
+)::boolean AS virtual
+`
+
+type IsVirtualRepositoryParams struct {
+	Project string
+	Key     string
+}
+
+// Whether the repository is a virtual one, read without a lock before the write locks anything: the class never changes, so the
+// write of a virtual repository takes the lock of virtual membership first (R-REPO-018, pg_advisory_xact_lock(4, 1)).
+func (q *Queries) IsVirtualRepository(ctx context.Context, arg IsVirtualRepositoryParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isVirtualRepository, arg.Project, arg.Key)
+	var virtual bool
+	err := row.Scan(&virtual)
+	return virtual, err
+}
+
 const listReferencingVirtuals = `-- name: ListReferencingVirtuals :many
 SELECT r.id, r.key, r.format
   FROM repositories r
@@ -262,6 +283,103 @@ func (q *Queries) ListVirtualDeployTargets(ctx context.Context, ids []int64) ([]
 	for rows.Next() {
 		var i ListVirtualDeployTargetsRow
 		if err := rows.Scan(&i.VirtualID, &i.TargetID, &i.TargetKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVirtualEdgesAbove = `-- name: ListVirtualEdgesAbove :many
+WITH RECURSIVE up(id) AS (
+    SELECT $1::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.id = m.member_id
+)
+SELECT m.virtual_id, m.member_id
+  FROM virtual_members m
+  JOIN up ON up.id = m.member_id
+ ORDER BY m.virtual_id, m.member_id
+`
+
+type ListVirtualEdgesAboveRow struct {
+	VirtualID int64
+	MemberID  int64
+}
+
+// The member rows that lead to the repository id from the virtual repositories that contain it, directly or through other
+// virtual repositories (R-REPO-018): the chains above a virtual repository whose depth a save of its members checks.
+func (q *Queries) ListVirtualEdgesAbove(ctx context.Context, id int64) ([]ListVirtualEdgesAboveRow, error) {
+	rows, err := q.db.Query(ctx, listVirtualEdgesAbove, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVirtualEdgesAboveRow{}
+	for rows.Next() {
+		var i ListVirtualEdgesAboveRow
+		if err := rows.Scan(&i.VirtualID, &i.MemberID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVirtualEdgesBelow = `-- name: ListVirtualEdgesBelow :many
+WITH RECURSIVE reach(id) AS (
+    SELECT r.id FROM repositories r WHERE r.id = ANY($1::bigint[]) AND r.class = 'virtual'
+  UNION
+    SELECT m.member_id
+      FROM virtual_members m
+      JOIN reach ON reach.id = m.virtual_id
+      JOIN repositories r ON r.id = m.member_id
+     WHERE r.class = 'virtual'
+)
+SELECT m.virtual_id, m.position, m.member_id, (r.class = 'virtual')::boolean AS member_virtual,
+       (CASE WHEN r.project_id = v.project_id THEN r.key ELSE mp.key || '/' || r.key END)::text AS member_key
+  FROM virtual_members m
+  JOIN reach ON reach.id = m.virtual_id
+  JOIN repositories r ON r.id = m.member_id
+  JOIN repositories v ON v.id = m.virtual_id
+  JOIN project mp ON mp.id = r.project_id
+ ORDER BY m.virtual_id, m.position
+`
+
+type ListVirtualEdgesBelowRow struct {
+	VirtualID     int64
+	Position      int32
+	MemberID      int64
+	MemberVirtual bool
+	MemberKey     string
+}
+
+// The member rows of the virtual repositories ids and of every virtual repository reachable from them through virtual members
+// (R-REPO-018): what the expansion into the effective members and the checks of a nested member list read. The recursion keeps
+// each repository once (UNION), so it ends also on a cycle, which a save refuses. member_key is written as ListVirtualMembers
+// writes it; member_virtual says whether the member is a virtual repository itself.
+func (q *Queries) ListVirtualEdgesBelow(ctx context.Context, ids []int64) ([]ListVirtualEdgesBelowRow, error) {
+	rows, err := q.db.Query(ctx, listVirtualEdgesBelow, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVirtualEdgesBelowRow{}
+	for rows.Next() {
+		var i ListVirtualEdgesBelowRow
+		if err := rows.Scan(
+			&i.VirtualID,
+			&i.Position,
+			&i.MemberID,
+			&i.MemberVirtual,
+			&i.MemberKey,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

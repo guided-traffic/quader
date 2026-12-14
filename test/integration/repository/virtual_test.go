@@ -234,12 +234,6 @@ func TestVirtualMembers(t *testing.T) {
 			t.Fatalf("%d deploy target rows", n)
 		}
 	})
-	t.Run("R-REPO-017 a virtual repository takes no virtual member before nesting exists", func(t *testing.T) {
-		_, err := a.svc.Create(ctx, caller, "it", doc("pkg-nest", "virtual", "pkgfmt", `"virtual":{"members":["pkg-all"]}`))
-		if f := fieldPointers(t, err); f["/virtual/members/0"] != errs.CodeInvalidMember {
-			t.Fatalf("fields = %v", f)
-		}
-	})
 	t.Run("R-REPO-017 repositories.max_virtual_members bounds the member list", func(t *testing.T) {
 		_, err := a.svc.Create(ctx, caller, "it", doc("pkg-big", "virtual", "pkgfmt", `"virtual":{"members":["pkg-local","pkg-remote","pkg-team","pkg-ro"]}`))
 		if f := fieldPointers(t, err); f["/virtual/members"] != "out_of_range" {

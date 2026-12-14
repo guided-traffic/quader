@@ -655,6 +655,9 @@ const (
 	CodeNoDeployTarget       = "no_deploy_target"
 	CodeInvalidPath          = "invalid_path"
 	CodeNotAdmitted          = "not_admitted"
+	// CodeVirtualCycle and CodeVirtualTooDeep refuse a member list of nested virtual repositories (R-REPO-018).
+	CodeVirtualCycle   = "virtual_cycle"
+	CodeVirtualTooDeep = "virtual_too_deep"
 )
 
 // The copy and the move of items between repositories (storage.md R-STOR-019, R-STOR-119, Q-STOR-741, Q-STOR-742).
@@ -1442,6 +1445,8 @@ var registry = []CodeInfo{
 	{CodeRepositoryReferenced, Conflict, "Repository referenced", "Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first."},
 	{CodeInvalidKey, Invalid, "Invalid repository key", "A key is 2 to 64 characters matching the OCI component grammar ^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$: lower-case letters and digits separated by a dot, an underscore, a double underscore or hyphens, starting and ending with a letter or digit."},
 	{CodeInvalidMember, Invalid, "Invalid member", "A virtual repository member is missing, being deleted, of another format, duplicated or the repository itself."},
+	{CodeVirtualCycle, Unprocessable, "Virtual repository cycle", "The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself."},
+	{CodeVirtualTooDeep, Unprocessable, "Virtual repositories nested too deep", "Through the virtual member at the pointer, more virtual repositories would stand inside each other than repositories.max_virtual_depth allows."},
 	{CodeInvalidDocument, Invalid, "Invalid document", "The configuration document is not valid JSON of the expected shape, or it names a member that does not exist."},
 	{CodeNotApplicable, Invalid, "Not applicable", "The setting does not apply to the repository's class or format."},
 	{CodeUnknownFormat, Invalid, "Unknown format", "The format is not in the format catalog; GET /api/v1/formats lists the formats."},

@@ -121,6 +121,11 @@ export abstract class RepositoriesApi {
   abstract list(filters: RepositoryFilters): PageFetcher<RepositorySummary>;
   /** Every readable repository, for pickers and the tree root. */
   abstract listAll(): Promise<readonly RepositorySummary[]>;
+  /**
+   * The documents of a project's virtual repositories of one format (`view=full`), for the member lists that tell which of them
+   * contain a repository (R-REPO-018); one the caller may not read the configuration of comes as a summary and is left out.
+   */
+  abstract virtualDocuments(project: string, format: string): Promise<readonly Repository[]>;
   /** `ref` is the qualified name `<project>/<key>`; so it is in every method below. */
   abstract get(ref: string): Promise<Versioned<Repository | RepositoryConsumerView>>;
   /**
@@ -201,6 +206,13 @@ export class HttpRepositoriesApi extends RepositoriesApi {
 
   listAll(): Promise<readonly RepositorySummary[]> {
     return collectAll(this.list({}));
+  }
+
+  async virtualDocuments(project: string, format: string): Promise<readonly Repository[]> {
+    const all = await collectAll(
+      this.client.page<Repository | RepositorySummary>('/api/v1/repositories', { project, format, class: 'virtual', view: 'full' }),
+    );
+    return all.filter((r): r is Repository => 'virtual' in r && r.virtual !== undefined);
   }
 
   async get(ref: string): Promise<Versioned<Repository | RepositoryConsumerView>> {

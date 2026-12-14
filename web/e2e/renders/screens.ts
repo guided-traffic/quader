@@ -155,6 +155,7 @@ import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
+import { nestedMembers } from './nested-members';
 import { runningJob } from './job-units';
 import { debUpload } from './deb-upload';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
@@ -5807,6 +5808,9 @@ export const screens: readonly Screen[] = [
   // configuration, read-only for the plain user.
   { id: 'repository-settings-npm-syncs', path: `${P}/repositories/npmjs/settings#syncs`, kinds: all, de: true },
   { id: 'repository-settings-npm-virtual', path: `${P}/repositories/npm/settings`, kinds: all, walk: allSections, de: true },
+  // A virtual member and the effective order through it (R-REPO-018, Q-UI-2101): npm-team in the members, npm-internal reached through it;
+  // a virtual repository that contains npm is not offered.
+  { id: 'repository-settings-npm-nested', path: `${P}/repositories/npm/settings`, kinds: admins, walk: nestedMembers, de: true },
   { id: 'repository-settings-generic', path: `${P}/repositories/assets/settings`, kinds: owners, walk: allSections },
   { id: 'repository-settings-generic-advanced', path: `${P}/repositories/assets/settings`, kinds: admins, de: true, walk: advancedOpen },
   // Delete cache of a disabled remote under Advanced (Q-REPO-505): its figure, the question and the job in the button's place.

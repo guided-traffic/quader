@@ -168,7 +168,7 @@ func (r ClaimRule) Reach(ctx context.Context, format string, through qname.Repo)
 	case repository.Local:
 		candidates = []repository.Repository{repo}
 	case repository.Virtual:
-		// Members are local or remote: a virtual repository is no member until nesting (R-REPO-018) is built.
+		// Members are local or remote: the routing leaves a virtual member out until its resolution (R-REPO-018) is built.
 		candidates = repo.Members()
 	}
 	out := Reach{holders: map[string]bool{}}

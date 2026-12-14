@@ -40,7 +40,7 @@ import {
 } from '../../shared/ui/visibility-level';
 import { VisibilityApi, VisibilityChoices } from '../../api/visibility-api';
 import { FormatSettings, formatPartNodes } from './format-settings';
-import { MemberPicker } from './member-picker';
+import { MemberPicker, memberCandidates } from './member-picker';
 import { ShadowingConfirm } from './shadowing-dialog';
 import { MirrorSettings, mirrorPointerLabel, mirrorTarget } from './mirror-settings';
 import { CLASSES, classHelp, classLabel, classTrustHint } from './repository-class';
@@ -298,13 +298,12 @@ export class RepositoryCreate implements HasUnsavedChanges {
     params: () => (this.cls() === 'virtual' ? this.chosenProject() || undefined : undefined),
     loader: () => this.api.listAll(),
   });
+  /** The repositories the new virtual repository may list (R-REPO-018): nothing contains a repository that does not exist yet. */
   protected readonly pool = computed<readonly RepositorySummary[]>(() =>
-    (valueOf(this.candidates) ?? []).filter(
-      (s) =>
-        s.project === this.chosenProject() &&
-        (this.everyFormat() || s.format === this.descriptor()?.name) &&
-        s.class !== 'virtual' &&
-        s.lifecycle !== 'deleting',
+    memberCandidates(
+      valueOf(this.candidates) ?? [],
+      { project: this.chosenProject(), key: null, format: this.descriptor()?.name ?? '', everyFormat: this.everyFormat() },
+      new Set(),
     ),
   );
   private readonly poolClasses = computed(() => new Map(this.pool().map((s) => [s.key, s.class] as const)));

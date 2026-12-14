@@ -1614,6 +1614,15 @@ type DeliverySettings struct {
 // DeliverySettingsMode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
 type DeliverySettingsMode string
 
+// EffectiveMember A local or remote repository a virtual repository resolves through (R-REPO-018).
+type EffectiveMember struct {
+	// Chain The virtual members it is reached through, outermost first; empty for a direct member.
+	Chain []string `json:"chain"`
+
+	// Key The repository, written as a member list writes it.
+	Key string `json:"key"`
+}
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	// Cap On an entry of `limit_above_maximum`: the most the figure may be, in its own unit (R-LIM-016, Q-API-352).
@@ -3191,9 +3200,15 @@ type VirtualSettings struct {
 	// DeployTarget The key of the local member that takes writes (R-REPO-021); `null` makes the repository read-only.
 	DeployTarget *string `json:"deployTarget,omitempty"`
 
-	// Members The keys of the member repositories in resolution order: local and remote repositories of
-	// the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`.
-	// Virtual members arrive with nested virtual repositories (R-REPO-018).
+	// EffectiveMembers Read-only (R-REPO-018). The local and remote repositories the members expand into: depth-first in member order, a
+	// virtual member's own members in its place, each repository at its first occurrence only. A write ignores it.
+	EffectiveMembers *[]EffectiveMember `json:"effectiveMembers,omitempty"`
+
+	// Members The keys of the member repositories in resolution order: local, remote and virtual repositories of
+	// the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`. A virtual
+	// member that contains this repository answers `422 virtual_cycle`, one that nests more than
+	// `repositories.max_virtual_depth` virtual repositories inside each other `422 virtual_too_deep`, each at
+	// the member's pointer (R-REPO-018).
 	Members *[]string `json:"members,omitempty"`
 
 	// MergedMetadataTtlSeconds How long a merged metadata document is cached (R-REPO-020).

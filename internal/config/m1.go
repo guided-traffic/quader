@@ -154,6 +154,8 @@ type Repositories struct {
 
 	MaxVirtualMembers int `yaml:"max_virtual_members" default:"100" validate:"min=1,max=10000" doc:"The most members one virtual repository may list (R-REPO-017)."`
 
+	MaxVirtualDepth int `yaml:"max_virtual_depth" default:"5" validate:"min=1,max=16" doc:"The most virtual repositories that may stand inside each other, the outermost counted: 1 lets no virtual repository be a member of another, 5 lets five stand nested. A save that would nest deeper answers 422 virtual_too_deep (R-REPO-018)."`
+
 	// <<< M2 virtual
 
 	// UpstreamAccounts is keyed by the key of a repository of the project upstream, the way signatures.anchors is keyed by the

@@ -1,7 +1,7 @@
 # Repositories and pull-through proxy
 
-Status: built, except R-REPO-018 (nested virtual
-repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
+Status: built, except R-REPO-018's resolution (a request does not yet go through a nested virtual repository; its model is built),
+R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
 entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016
 and R-REPO-036 (custom upstream headers), all P1.
 
@@ -1189,9 +1189,9 @@ Priority: **MVP** · Covers: REPO-033
   ([Q-REPO-543](#q-repo-543--a-virtual-repository-of-a-format-whose-protocol-is-files-takes-members-of-every-format-each-decided-by-its-own);
   built: `AnyFormatMembers` and `checkMember` of [members.go](../../internal/repository/members.go)). Such a virtual repository has no pin
   rules: `virtual.pinning` with a rule answers 422 `validation_failed` with `not_applicable` at `/virtual/pinning`. The Debian check of a
-  remote member's upstream keys applies to the members of a Debian virtual repository alone. In the MVP they are local or remote
-  repositories; virtual members arrive with R-REPO-018 and are refused with 422 `validation_failed` with `invalid_member` in `errors[]`
-  until then.
+  remote member's upstream keys applies to the members of a Debian virtual repository alone. A virtual member is of the virtual
+  repository's own format in every format, the generic one included (R-REPO-018); one of another format answers 422
+  `validation_failed` with `invalid_member` in `errors[]`.
 - Members and their order can change without touching client configuration; a change takes effect
   on all replicas within 2 seconds and drops the repository's merged-metadata cache (R-REPO-020).
   A member taken out records `repository.narrowed`, and a restore takes it out again or, where its claims would leave effect
@@ -1241,6 +1241,38 @@ Acceptance criteria:
 ### R-REPO-018 · Nested virtual repositories
 Priority: **P1** · Covers: REPO-034
 
+Built: the model (package RS-10): a virtual member of the own format, `virtual.effectiveMembers` with each chain, the refusals
+`virtual_cycle` and `virtual_too_deep`, `repositories.max_virtual_depth` and the lock; the member picker offers virtual repositories
+(R-UI-022). Code: [effective.go](../../internal/repository/effective.go), `checkMember` of
+[members.go](../../internal/repository/members.go), the queries `ListVirtualEdgesBelow` and `ListVirtualEdgesAbove` of
+[virtual.sql](../../internal/meta/postgres/queries/virtual.sql). Not built: the resolution through a nested virtual repository (the
+last bullet below). Until it is, these readers read the flat member list, and the routing skips a virtual member, so nothing is
+served through one unchecked ([Q-REPO-583](#q-repo-583--membership-saves-take-the-lock-first-and-a-request-skips-a-virtual-member-until-the-resolution-is-built)):
+`linkVirtual` of [virtual.go](../../internal/repository/virtual.go), `ExposureSet` of
+[routing.go](../../internal/repository/routing.go), the vulnerability scope
+([scope.go](../../internal/vuln/evaluate/scope.go)), and the queries of `claims.sql`, `signature_trust.sql`, `upstream.sql`,
+`project.sql`, `bastion_feed.sql`, `bastion_downloads.sql` and `deb_virtual.sql`. The grant index already reaches through nested
+virtual repositories ([R-AUTHZ-009](authorization.md)). A deploy target is a direct local member, as before.
+
+```mermaid
+flowchart LR
+  all["npm-all (virtual)"] -->|1| team["npm-team (virtual)"]
+  all -->|2| remote["npm-remote"]
+  team -->|1| tl["npm-team-local"]
+  team -->|2| remote
+  subgraph eff["effectiveMembers of npm-all"]
+    e1["npm-team-local · chain npm-team"] --> e2["npm-remote · chain empty"]
+  end
+```
+
+A save of a member list that names a virtual repository reads, under the lock, the stored members below each new virtual member and
+the chains above the repository saved: a member from which the repository is reached closes a cycle; a member whose deepest chain,
+added to the deepest chain above, holds more virtual repositories than the limit nests too deep
+([Q-REPO-581](#q-repo-581--the-depth-counts-the-virtual-repositories-on-the-longest-chain-through-the-saved-one)). Both answer 422
+with the code at the top and `errors[]` at `/virtual/members/<i>` ([Q-API-554](api-and-ui.md#q-api-554--a-nesting-refusal-names-its-code-at-the-top-and-the-member-in-errors)).
+`effectiveMembers` is computed on every read and never stored
+([Q-REPO-582](#q-repo-582--the-effective-members-are-computed-on-read-and-list-local-and-remote-repositories-only)).
+
 - A virtual repository MAY list virtual repositories of the same format as members.
 - The effective member list MUST be computed by depth-first expansion in member order, keeping only
   the first occurrence of each repository. It is recomputed whenever a repository on the way
@@ -1261,7 +1293,7 @@ Configuration:
 
 ```yaml
 repositories:
-  max_virtual_depth: 5 # default (proposed)
+  max_virtual_depth: 5 # default; 1 to 16, 1 forbids nesting
 ```
 
 Acceptance criteria:
@@ -12500,6 +12532,66 @@ flow creates one format's set and keeps the three keys under **Advanced settings
 
 **Choice:** (b). The set decides the class and format of each part and the virtual repository's members and deployment target.
 **Applied in the spec:** R-REPO-015.
+
+### Q-REPO-581 · The depth counts the virtual repositories on the longest chain through the saved one
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-10) — selected from the options below; it stands until the owner
+objects. Built: `nesting.check` of [effective.go](../../internal/repository/effective.go), `MaxVirtualDepth` of
+[m1.go](../../internal/config/m1.go).
+
+Context: R-REPO-018 limits the nesting by `repositories.max_virtual_depth` and does not say what is counted, nor whether the chains
+above the saved repository count. A save changes only its own member list, yet it can deepen every chain that already contains it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Virtual repositories on the longest chain through the saved one, the outermost counted; above and below both count (chosen) | No save can leave a chain longer than the limit anywhere; 1 reads as "no nesting"; a member list without virtual members is never refused | A save of an inner repository can be refused for a chain that starts elsewhere; the detail names it |
+| (b) Only the chains below the saved repository | The refusal depends on the saved repository alone | A save of an inner repository makes the outer one too deep without a refusal |
+| (c) Edges instead of repositories | — | 0 would mean "no nesting", which reads as "no limit" |
+
+**Choice:** (a), default 5, at most 16, the depth authorization follows virtual members to (`maxReachDepth` of
+[reach.go](../../internal/authz/reach.go)). The detail of a
+refusal names the member and the limit.
+**Applied in the spec:** R-REPO-018.
+
+### Q-REPO-582 · The effective members are computed on read and list local and remote repositories only
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-10) — selected from the options below; it stands until the owner
+objects. Built: `expand`, `effectiveMembers` and `graphOfRels` of [effective.go](../../internal/repository/effective.go),
+`VirtualSettings.normalize` of [virtual.go](../../internal/repository/virtual.go).
+
+Context: R-REPO-018 asks for the effective member list read-only, recomputed whenever a repository on the way changes, each entry
+with the chain it was reached through.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Computed on every read from `virtual_members`, never stored (chosen) | Cannot go stale: a change on the way is seen by the next read; nothing to rebuild | One recursive query per single read; a list computes it from the rows it already holds |
+| (b) Stored per virtual repository and rebuilt on every membership change | No work on read | Every save rebuilds the lists of every repository above it; a missed rebuild serves a stale list |
+
+**Choice:** (a). An entry is a local or remote repository written as a member list writes it; a virtual repository appears only in
+the chain of what it contributed, outermost first, the requested one left out, so a direct member's chain is empty. A write ignores
+`effectiveMembers` it is sent.
+**Applied in the spec:** R-REPO-018.
+
+### Q-REPO-583 · Membership saves take the lock first, and a request skips a virtual member until the resolution is built
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-10) — selected from the options below; it stands until the owner
+objects. Built: `lockMembership`, `lockForCreate` and `lockForWrite` of [effective.go](../../internal/repository/effective.go), called from
+`createTx` and `updateTx` of [service.go](../../internal/repository/service.go); `linkVirtual` of
+[virtual.go](../../internal/repository/virtual.go).
+
+Context: two saves that together close a cycle each see the other's list uncommitted. R-REPO-018 names
+`pg_advisory_xact_lock(4, 1)`. The resolution through a nested virtual repository is a later package; until then a virtual member
+is stored and shown but resolves nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every create and update of a virtual repository takes the lock before it locks a repository row; routing skips a virtual member (chosen) | The second save waits and checks against what the first committed; no deadlock between the advisory lock and row locks; nothing is served through a virtual member whose patterns, gate and pins are not yet applied | Saves of unrelated virtual repositories wait for each other, for the length of one transaction |
+| (b) The lock only when the new list names a virtual member | Saves of flat lists never wait | A flat save that removes a member can race a nesting save that read the old list; the class of the list's members is known only after the rows are locked |
+| (c) Route through a virtual member with the flat list's rules | Members work at once | An inner virtual repository's patterns, gate and pins would not hold (R-REPO-018's last bullet) |
+
+**Choice:** (a). An update reads the class before it locks the row; a repository deleted and created again as a virtual one in
+between is caught after the row lock, which takes the lock then.
+**Applied in the spec:** R-REPO-018.
 
 ## What this does not cover
 

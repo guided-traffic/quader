@@ -1092,7 +1092,7 @@ func repositoryFields() []field {
 					name:        "members",
 					json:        "members",
 					kind:        kindStrings,
-					description: "The keys of the member repositories in resolution order: local and remote repositories of the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`. Virtual members arrive with nested virtual repositories (R-REPO-018).",
+					description: "The keys of the member repositories in resolution order: local, remote and virtual repositories of the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`. A virtual member that contains this repository answers `422 virtual_cycle`, one that nests more than `repositories.max_virtual_depth` virtual repositories inside each other `422 virtual_too_deep`, each at the member's pointer (R-REPO-018).",
 					item: &field{
 						kind:      kindString,
 						maxLength: 97,

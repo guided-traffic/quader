@@ -12705,10 +12705,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-212 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+213 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 212 questions</summary>
+<summary>Q-API: 213 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12924,6 +12924,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-551](spec/api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart) | The offline switch answers its own state and the configuration's apart | Decided by the development agent on 2026-12-14 (RS-2) | (a) `enabled` is the row, `fromConfiguration` the answering replica's key; `enabled: true` is accepted while configured, `enabled: false` is `409 offline_by_configuration` | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 | [Q-API-552](spec/api-and-ui.md#q-api-552--a-refused-part-of-a-quick-setup-is-named-by-its-part) | A refused part of a quick setup is named by its part | Decided by the development agent on 2026-12-14 (RS-8) | (a) The pointer of a part's field below the part (`/remote/remote/url`, `/virtual/key`); a taken key is `409 already_exists` with `/<part>/key`; the detail names the refused parts | [ADR-512](#adr-512--a-quick-setup-runs-the-three-creates-as-the-parts-of-one-batch) |
 | [Q-API-553](spec/api-and-ui.md#q-api-553--the-cache-flushs-body-is-optional-and-one-that-drops-nothing-is-refused) | The cache flush's body is optional, and one that drops nothing is refused | Decided by the development agent on 2026-12-14, building package RS-14 | (a) An optional body `{inProcess, negative}`, both `true` by default; a body that sets both `false` answers `422` at both fields | — |
+| [Q-API-554](spec/api-and-ui.md#q-api-554--a-nesting-refusal-names-its-code-at-the-top-and-the-member-in-errors) | A nesting refusal names its code at the top and the member in `errors[]` | Decided by the development agent on 2026-12-14 (RS-10) | (a) The problem's `code` is `virtual_cycle` or `virtual_too_deep`, and `errors[]` holds that code at `/virtual/members/<i>` for each member that causes it | — |
 
 </details>
 
@@ -16250,10 +16251,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-285 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+288 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 285 questions</summary>
+<summary>Q-REPO: 288 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16542,6 +16543,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-578](spec/repositories-and-proxy.md#q-repo-578--switching-on-is-journaled-switching-off-is-not) | Switching on is journaled, switching off is not | Decided by the development agent on 2026-12-14 (RS-2) | (a) The change that turns it on writes a journal entry; the replay turns it on again with the entry's reason, nothing if it is already on | [ADR-509](#adr-509--the-global-offline-switch-is-a-row-every-replica-holds-in-memory) |
 | [Q-REPO-579](spec/repositories-and-proxy.md#q-repo-579--quick-setup-creates-a-remote-repository-in-the-project) | Quick setup creates a remote repository in the project | Decided by the development agent on 2026-12-14 (RS-8) | (b) A local, a remote of the chosen upstream and a virtual over both, all in the project | [ADR-512](#adr-512--a-quick-setup-runs-the-three-creates-as-the-parts-of-one-batch) |
 | [Q-REPO-580](spec/repositories-and-proxy.md#q-repo-580--a-quick-setup-is-one-format-with-the-three-keys-suggested) | A quick setup is one format with the three keys suggested | Decided by the development agent on 2026-12-14 (RS-8) | (b) One format; per part the body of a create, every member optional, the keys of R-REPO-063 for a part without one | [ADR-512](#adr-512--a-quick-setup-runs-the-three-creates-as-the-parts-of-one-batch) |
+| [Q-REPO-581](spec/repositories-and-proxy.md#q-repo-581--the-depth-counts-the-virtual-repositories-on-the-longest-chain-through-the-saved-one) | The depth counts the virtual repositories on the longest chain through the saved one | Decided by the development agent on 2026-12-14 (RS-10) | (a), default 5, at most 16, the depth authorization follows virtual members to (`maxReachDepth` of [reach.go](../internal/authz/reach.go)). | — |
+| [Q-REPO-582](spec/repositories-and-proxy.md#q-repo-582--the-effective-members-are-computed-on-read-and-list-local-and-remote-repositories-only) | The effective members are computed on read and list local and remote repositories only | Decided by the development agent on 2026-12-14 (RS-10) | (a) Computed on every read from `virtual_members`, never stored | — |
+| [Q-REPO-583](spec/repositories-and-proxy.md#q-repo-583--membership-saves-take-the-lock-first-and-a-request-skips-a-virtual-member-until-the-resolution-is-built) | Membership saves take the lock first, and a request skips a virtual member until the resolution is built | Decided by the development agent on 2026-12-14 (RS-10) | (a) Every create and update of a virtual repository takes the lock before it locks a repository row; routing skips a virtual member | — |
 
 </details>
 
@@ -17300,10 +17304,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1038 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1039 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1038 questions</summary>
+<summary>Q-UI: 1039 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18345,6 +18349,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2097](spec/api-and-ui.md#q-ui-2097--remove-the-keys-of-a-debian-remote-is-asked-and-sent-at-once) | Remove the keys of a Debian remote is asked and sent at once | Decided by the development agent on 2026-12-14 (FC-38) | (a) A button **Remove the keys** under the list; a confirmation that names every key and what the remote does without them; then the patch `deb.upstreamKeys: null` alone with the loaded `ETag`, `[quaderBusy]` while it runs | — |
 | [Q-UI-2098](spec/api-and-ui.md#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise) | Invalidate cache is a closed section of the settings, and its question invalidates everything unless Advanced says otherwise | Decided by the development agent on 2026-12-14, building package RS-14 | (a) A closed section **Cache** with one button; the question invalidates the whole repository, metadata and misses (`all`); path prefix and scope under **Advanced** in the question | — |
 | [Q-UI-2099](spec/api-and-ui.md#q-ui-2099--no-screen-offers-the-installation-wide-cache-flush) | No screen offers the installation-wide cache flush | Decided by the development agent on 2026-12-14, building package RS-14 | (a); a screen follows when the owner asks for one. | — |
+| [Q-UI-2101](spec/api-and-ui.md#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) | The picker offers the virtual repositories of the format that do not contain this one | Decided by the development agent on 2026-12-14 (RS-10) | (a) The full view of the project's virtual repositories of the format; a virtual repository from which this one is reached is left out | — |
 
 </details>
 

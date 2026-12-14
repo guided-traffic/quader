@@ -22,9 +22,11 @@ import (
 // repositories and returns them as rows to write. It adds the violations of
 // R-REPO-008 that only the database can decide to v: a member that is missing,
 // being deleted, of another format (unless the virtual repository's format takes
-// members of every format, AnyFormatMembers) or itself virtual (nesting is
-// R-REPO-018, P1), a member of the project upstream that is no preset repository of
-// its format or is retired (R-REPO-071), and a deploy target that is not local. The members
+// members of every format, AnyFormatMembers; a virtual member is always of its own
+// format), a virtual member that closes a cycle or nests too deep (R-REPO-018,
+// checkNesting), a member of the project upstream that is no preset repository of
+// its format or is retired (R-REPO-071), and a deploy target that is not local. id is
+// the virtual repository's, 0 on a create. The members
 // are locked FOR SHARE in id order, both projects in one statement, so a
 // concurrent deletion of a member, or a switch of a member of upstream, waits for
 // this transaction instead of changing the repository after it was checked
@@ -33,7 +35,7 @@ import (
 // project (Q-AUTHZ-206, amended by Q-REPO-371). cur is the stored document of an
 // update, nil on a create: a member of upstream it lists that has been retired
 // since stays (R-REPO-071).
-func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validation, project string, d *Document, cur *Document) (*virtualRel, error) {
+func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validation, project string, id int64, d *Document, cur *Document) (*virtualRel, error) {
 	if d.Class != Virtual || d.Virtual == nil {
 		return nil, nil
 	}
@@ -53,6 +55,7 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 	anyFormat := AnyFormatMembers(info.Facts)
 	rel := &virtualRel{}
 	ref := func(k string) relRef { return relRef{id: byRef[k].ID, key: k} }
+	var edges []memberEdge
 	for i, k := range vs.Members {
 		ptr := "/virtual/members/" + strconv.Itoa(i)
 		if k == "" || k == d.Key || (strings.Contains(k, "/") && !isUpstreamRef(k)) {
@@ -68,6 +71,10 @@ func (s *Service) resolveVirtual(ctx context.Context, qs *q.Queries, v *validati
 			v.warnings = append(v.warnings, Warning{Code: WarningMemberInactive, Pointer: ptr, Detail: c.warning})
 		}
 		rel.members = append(rel.members, ref(k))
+		edges = append(edges, memberEdge{id: row.ID, key: k, virtual: Class(row.Class) == Virtual})
+	}
+	if err := s.checkNesting(ctx, qs, v, id, edges); err != nil {
+		return nil, err
 	}
 	if vs.DeployTarget != nil {
 		if row, found := byRef[*vs.DeployTarget]; found && !row.Upstream && slices.Contains(vs.Members, *vs.DeployTarget) {
@@ -204,8 +211,9 @@ func (s *Service) checkMember(c memberCheck) memberVerdict {
 		return memberVerdict{code: errs.CodeInvalidMember, detail: "the repository is being deleted"}
 	case otherFormat:
 		return memberVerdict{code: errs.CodeInvalidMember, detail: "the repository has the format " + row.Format + ", not " + c.format}
-	case Class(row.Class) == Virtual:
-		return memberVerdict{code: errs.CodeInvalidMember, detail: "a virtual repository takes local and remote members; nesting arrives with R-REPO-018"}
+	case Class(row.Class) == Virtual && row.Format != c.format:
+		// A virtual repository that takes members of every format nests only virtual repositories of its own format (R-REPO-018).
+		return memberVerdict{code: errs.CodeInvalidMember, detail: "a virtual member is of the virtual repository's own format: " + row.Format + ", not " + c.format}
 	case unverified:
 		return memberVerdict{code: errs.CodeDebMemberUnverified, detail: "a remote Debian repository without deb.upstreamKeys cannot be a member: the virtual repository signs what it merges with its own key and would hand on content nobody checked"}
 	}

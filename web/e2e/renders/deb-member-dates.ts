@@ -13,7 +13,7 @@ function before(now: number, hours: number): string {
 }
 
 /** The real answer of a GET, fetched without the browser's validator so that it has a body to change. */
-async function changeReal<K extends keyof Schemas = never>(route: Route, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
+export async function changeReal<K extends keyof Schemas = never>(route: Route, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
   if (route.request().method() !== 'GET') return route.fallback();
   const headers = { ...route.request().headers() };
   delete headers['if-none-match'];

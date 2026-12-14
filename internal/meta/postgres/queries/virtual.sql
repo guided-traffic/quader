@@ -17,6 +17,50 @@ SELECT m.virtual_id, m.position, m.member_id,
  WHERE m.virtual_id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY m.virtual_id, m.position;
 
+-- name: IsVirtualRepository :one
+-- Whether the repository is a virtual one, read without a lock before the write locks anything: the class never changes, so the
+-- write of a virtual repository takes the lock of virtual membership first (R-REPO-018, pg_advisory_xact_lock(4, 1)).
+SELECT EXISTS (
+  SELECT 1 FROM repositories r JOIN project p ON p.id = r.project_id
+   WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text AND r.class = 'virtual'
+)::boolean AS virtual;
+
+-- name: ListVirtualEdgesBelow :many
+-- The member rows of the virtual repositories ids and of every virtual repository reachable from them through virtual members
+-- (R-REPO-018): what the expansion into the effective members and the checks of a nested member list read. The recursion keeps
+-- each repository once (UNION), so it ends also on a cycle, which a save refuses. member_key is written as ListVirtualMembers
+-- writes it; member_virtual says whether the member is a virtual repository itself.
+WITH RECURSIVE reach(id) AS (
+    SELECT r.id FROM repositories r WHERE r.id = ANY(sqlc.arg(ids)::bigint[]) AND r.class = 'virtual'
+  UNION
+    SELECT m.member_id
+      FROM virtual_members m
+      JOIN reach ON reach.id = m.virtual_id
+      JOIN repositories r ON r.id = m.member_id
+     WHERE r.class = 'virtual'
+)
+SELECT m.virtual_id, m.position, m.member_id, (r.class = 'virtual')::boolean AS member_virtual,
+       (CASE WHEN r.project_id = v.project_id THEN r.key ELSE mp.key || '/' || r.key END)::text AS member_key
+  FROM virtual_members m
+  JOIN reach ON reach.id = m.virtual_id
+  JOIN repositories r ON r.id = m.member_id
+  JOIN repositories v ON v.id = m.virtual_id
+  JOIN project mp ON mp.id = r.project_id
+ ORDER BY m.virtual_id, m.position;
+
+-- name: ListVirtualEdgesAbove :many
+-- The member rows that lead to the repository id from the virtual repositories that contain it, directly or through other
+-- virtual repositories (R-REPO-018): the chains above a virtual repository whose depth a save of its members checks.
+WITH RECURSIVE up(id) AS (
+    SELECT sqlc.arg(id)::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.id = m.member_id
+)
+SELECT m.virtual_id, m.member_id
+  FROM virtual_members m
+  JOIN up ON up.id = m.member_id
+ ORDER BY m.virtual_id, m.member_id;
+
 -- name: ListVirtualDeployTargets :many
 SELECT t.virtual_id, t.target_id, r.key AS target_key
   FROM virtual_deploy_targets t

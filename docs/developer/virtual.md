@@ -13,8 +13,9 @@ What exists today: the model and its validation, the routing and the claim index
 claims API, the detach of R-REPO-013, the grant index reading the members from their rows, and the engine: the plan, the
 tiers of an artifact, the merged-metadata cache, the shadowing check, the deploy target and the explanation API, the binding of the
 proxy engine to the engine's `Remotes` seam ([below](#binding-the-proxy-engine)), and npm as the first format with package names and a
-virtual class ([npm.md](npm.md#remote-and-virtual-repositories)). What does not exist yet: nested virtual repositories (R-REPO-018, a
-member that is virtual answers `invalid_member`) and `effectiveMembers`. The engine's own tests use a format registered in a test
+virtual class ([npm.md](npm.md#remote-and-virtual-repositories)), and the model of nested virtual repositories (R-REPO-018,
+[below](#nested-virtual-repositories)). What does not exist yet: the resolution through a nested virtual repository; routing leaves a
+virtual member out until it does. The engine's own tests use a format registered in a test
 catalog and the fakes of [virtualtest](../../internal/virtual/virtualtest/); npm's virtual class is tested in
 [test/integration/npm](../../test/integration/npm/).
 
@@ -25,7 +26,8 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
 | File | Responsibility |
 |---|---|
 | [virtual.go](../../internal/repository/virtual.go) | `VirtualSettings`, `Pinning`, `PinRule`; the rows of a virtual repository (`virtualRel`) and how they are read (`loadVirtualRels`), rendered into the document and linked into the snapshot (`linkVirtual`); `Repository.Virtual`, `Members`, `DeployTarget` |
-| [members.go](../../internal/repository/members.go) | the checks that need PostgreSQL (`resolveVirtual`: member exists, of the virtual repository's format (any format where `AnyFormatMembers`), not being deleted, not virtual; a member of `upstream` is a preset repository that is not retired, `checkMember`, `memberFacts`; the Debian key check of a Debian virtual repository; deploy target local; the warnings `dependency_confusion_unprotected` and `member_inactive`), the replace of the rows (`writeVirtual`), the detach of a deleted repository (`detachReferences`) |
+| [members.go](../../internal/repository/members.go) | the checks that need PostgreSQL (`resolveVirtual`: member exists, of the virtual repository's format (any format where `AnyFormatMembers`, but a virtual member always of the own format), not being deleted; a member of `upstream` is a preset repository that is not retired, `checkMember`, `memberFacts`; the Debian key check of a Debian virtual repository; deploy target local; the warnings `dependency_confusion_unprotected` and `member_inactive`), the replace of the rows (`writeVirtual`), the detach of a deleted repository (`detachReferences`) |
+| [effective.go](../../internal/repository/effective.go) | nested virtual repositories (R-REPO-018): `memberGraph.expand` (the effective members with their chain), `nesting.check` (`virtual_cycle`, `virtual_too_deep`), `checkNesting`, `effectiveMembers`, `graphOfRels`, and the lock (`lockMembership`, taken by `lockForCreate` and `lockForWrite`) |
 | [validate_virtual.go](../../internal/repository/validate_virtual.go) | `AnyFormatMembers` (a format whose protocol is `/files/`, Q-REPO-543); the rules a document decides alone (`validateVirtual`: duplicates, a bare key or `upstream/<key>` and no other qualified name, not a key twice across the two projects, the deploy target among the members, pin-rule shape, no pin rule where `AnyFormatMembers`) and the warning `pattern_unscoped_only` (`warnUnscopedOnly`) |
 | [placeholder.go](../../internal/repository/placeholder.go) | members of the built-in project `upstream` (R-REPO-071, R-REPO-072): `MemberRef` (how a member is written), `Repository.Placeholder`, the sentences of a placeholder's 404 (`PlaceholderSentence`, `PlaceholderNotFound`) |
 | [pins.go](../../internal/repository/pins.go) | the prefix trie of claim and pin-rule patterns (`patTrie`) and the pin index of one virtual repository (`pinIndex.best`) |
@@ -56,6 +58,32 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
   `upstream/<key>` for a repository of the built-in project (R-REPO-071, Q-REPO-381). `ListVirtualMembers` and
   `ListVirtualPinMembers` compute that form (`member_key`), so the document, the pin rules, `Repository.Virtual()` and the journal
   entries of R-REPO-061 carry it; `MemberRef(project, name)` is the same rule in Go, which routing uses to match a pin rule's member.
+
+## Nested virtual repositories
+
+A virtual member is of the own format (`checkMember`). A save of a virtual repository takes `pg_advisory_xact_lock(4, 1)`
+(`cluster.ConfigVirtualMembership`) before it locks any repository row, so two saves run one after the other (Q-REPO-583). Under the
+lock, `checkNesting` reads the stored members below each new virtual member (`ListVirtualEdgesBelow`) and the chains above the saved
+repository (`ListVirtualEdgesAbove`), both recursive queries of [virtual.sql](../../internal/meta/postgres/queries/virtual.sql), and
+refuses a member that reaches the saved repository (`virtual_cycle`) or makes a chain longer than `max_virtual_depth`
+(`virtual_too_deep`, Q-REPO-581), each at `/virtual/members/<i>` and as the top-level code (Q-API-554).
+
+```mermaid
+sequenceDiagram
+  participant A as save of npm-x (replica a)
+  participant B as save of npm-y (replica b)
+  participant PG as PostgreSQL
+  A->>PG: pg_advisory_xact_lock(4, 1)
+  B->>PG: pg_advisory_xact_lock(4, 1) (waits)
+  A->>PG: edges below npm-y, above npm-x: no cycle; write; commit
+  PG-->>B: lock granted
+  B->>PG: edges below npm-x reach npm-y: virtual_cycle; roll back
+```
+
+`virtual.effectiveMembers` is computed on every read, never stored (Q-REPO-582): `stored` reads it with `effectiveMembers`, `List`
+from the rows it holds (`graphOfRels`). `linkVirtual` leaves a virtual member out of the routing view, so the readers of the flat list
+(the routing, the vulnerability scope and the query files R-REPO-018's Built line names) see a nested virtual repository as serving
+nothing until its resolution is built.
 
 ## Change areas and caches
 
@@ -256,6 +284,7 @@ last transaction notifies `claims` when the repository had any, so every replica
 | Key | Default | Meaning |
 |---|---|---|
 | `repositories.max_virtual_members` | `100` | the most members one virtual repository lists (`out_of_range` at `/virtual/members`) |
+| `repositories.max_virtual_depth` | `5` | the most virtual repositories standing inside each other, the outermost counted, 1 to 16; 1 forbids nesting (`virtual_too_deep`) |
 | `proxy.claims.remote_refusal` | `true` | read by `Routing.RemoteRefused` through `RoutingOptions.RemoteRefusal` |
 | `proxy.merged_metadata_cache_bytes` | `256MiB` | the size of the cache `merged_metadata` of one replica (`virtual.Options.CacheBytes`); `0` turns the cache off |
 | `virtual.mergedMetadataTtlSeconds` (a repository setting) | `7200` | the period of a merged entry, `0` to `86400`; `0` keeps nothing |
@@ -268,6 +297,8 @@ last transaction notifies `claims` when the repository had any, so every replica
 | [anyformat_test.go](../../internal/repository/anyformat_test.go), [virtual/anyformat_test.go](../../internal/virtual/anyformat_test.go), [formathost/virtual_anyformat_test.go](../../internal/formathost/virtual_anyformat_test.go) | a virtual repository of members of every format (Q-REPO-543), rows and fakes, no database, under 1 s together: `checkMember`, no pin rule, `routeAnyFormat`, the Debian signers; the engine's route request, coordinates, tiers and explanation per member format; the bridge's `MemberDescriptors` and the serve check of the member's format |
 | [placeholder_test.go](../../internal/repository/placeholder_test.go) | R-REPO-071 and R-REPO-072 as tables, no database, under 1 s: how a member is written, the document rules of `upstream/<key>`, `checkMember` per state, kind and format, the placeholders of a route under patterns, pin rules and claims, a pin rule naming `upstream/npmjs`, the sentences, the journal's qualified name |
 | [virtual_members_test.go](../../test/integration/upstream/virtual_members_test.go) | the integration area `upstream`, one test of about 3 s with the test upstream of `test/npmstub` and the issuer double of `test/oidcstub`, documents of the corpus (about 1 KiB): a create with `member_inactive`, the refused qualified names, the guard AI006, the 404 with the sentence and the explanation, the switch-on, the rows 1, 3, 5, 7 and 8 of R-AUTHZ-041 with a CI token, also one whose job requested the scope `read:web/npm-all`, a service account's token and an external user's token, the journal replay of a removed member, a move with the member |
+| [effective_test.go](../../internal/repository/effective_test.go) | R-REPO-018 on in-memory graphs, no database, about 0.3 s: the expansion with its chains, the first occurrence, a cycle that ends the walk, the cycle and depth faults of a member list (above, below, the limit 1), a write's `effectiveMembers` ignored |
+| [virtual/nested_test.go](../../test/integration/virtual/nested_test.go) | the integration area `virtual`, about 0.6 s, six repositories and no content: R-REPO-018's two acceptance cases, `effectiveMembers` with the chain, `virtual_cycle` at its member, and two concurrent saves of two replicas held behind the lock that together close a cycle, exactly one committed |
 | [virtual_test.go](../../test/integration/repository/virtual_test.go) | members and deploy target against PostgreSQL, order change on two replicas within 2 s without Valkey, detach, pin rules, warnings |
 | [journal_replay_test.go](../../internal/repository/journal_replay_test.go), [journal_narrowed_test.go](../../test/integration/repository/journal_narrowed_test.go), [journal_repository_narrowing_test.go](../../test/integration/backup/journal_repository_narrowing_test.go) | the narrowings and claims of R-REPO-061: the comparison of an update, the strict reader, the writer's transaction, the replay of each step into a restored copy, the fail-closed cases |
 | [claims_test.go](../../test/integration/repository/claims_test.go), [claims_http_test.go](../../test/integration/repository/claims_http_test.go) | claims service and API (428, 412, global permission), the auto claim and its skip rule, two replicas, the exposure set, the delete job |
