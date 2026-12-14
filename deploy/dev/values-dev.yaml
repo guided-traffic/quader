@@ -140,6 +140,10 @@ config:
   # the chart's grace period of 120 s leaves 100 s after the delay (Q-HA-112).
   health:
     shutdown_drain_delay: 15s           # default 5s; must exceed the edge's endpoint removal time (R-HA-059)
+  # The Hugging Face e2e set downloads a 2 MiB file by Xet (formats/huggingface.md R-HF-039): the HEAD of a larger file signals Xet. Its
+  # other files are of a few KiB, so every other download stays plain HTTP (R-HF-008).
+  huggingface:
+    xet_read_threshold: 1MiB            # default 50GB
   # The dev pods have 1Gi: smaller caches leave the memory slots to requests (Q-ARCH-243), about 860 instead of 90.
   cache:
     rendition_bytes: 64MiB              # default 256MiB

@@ -1,7 +1,8 @@
 # The hf client of the Hugging Face e2e set (formats/huggingface.md R-HF-017, Q-HF-14): the official Python image at its pinned digest,
 # huggingface_hub of the pinned release with its CLI `hf` and hf_xet, every package at the exact version of constraints-hf.txt, plus the
 # forwarder that lets the client use the repository URL unchanged. hf_xet is installed on purpose: the set shows that a client that can
-# speak Xet downloads by plain HTTP from Quader, which sends no Xet signal (R-HF-008). It is a test image, never pushed, built by
+# speak Xet downloads by plain HTTP from Quader below huggingface.xet_read_threshold (R-HF-008) and uploads and reads above it by Xet
+# (R-HF-039; HF_HUB_DISABLE_XET=1 takes the LFS path). It is a test image, never pushed, built by
 # test/e2e/huggingfaceclients/build.sh and loaded into kind by deploy/dev/e2e.sh. Not baked in: the dev CA (the pod mounts it; the pod's
 # environment points the client's TLS at it), the endpoint and any credential (the setup snippets set them per command).
 #

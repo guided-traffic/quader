@@ -115,7 +115,8 @@
 #   e2e.sh huggingface  the Hugging Face acceptance tests (every TestHuggingFace...): the counting Hub test upstream and one client pod per image
 #                       (hf of huggingface_hub with hf_xet, llama.cpp's llama-cli, in the namespace quader-e2e-huggingface); the default profile;
 #                       hf download of a model and of one file through a remote repository, a second download from the client's cache, llama-cli -hf
-#                       of a GGUF, with the environment the setup snippets render; CI: job e2e-huggingface
+#                       of a GGUF, hf upload into a local repository by LFS and by Xet, a branch and a tag, a download by Xet and through a
+#                       virtual repository, with the environment the setup snippets render; CI: job e2e-huggingface
 #   e2e.sh huggingface-clients  the smoke test of the Hugging Face client pods (every image runs the release its pin names, the CA is trusted,
 #                       the edge answers); builds the two images and starts the pods, which stay up
 #   e2e.sh huggingface-clients-down  removes the Hugging Face client pods and their namespace

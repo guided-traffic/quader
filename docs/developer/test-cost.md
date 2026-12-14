@@ -2455,3 +2455,16 @@ The areas the change touched ran green beside it: `huggingfacelocal` 11.7 s, `hu
 39.5 s, `conventions` 1.2 s for the package [V]. No e2e: what a client does through a virtual is what it does against a local or remote
 repository, which the format's set shows; the routing is proved in process. With 25 formats the cost stays the format's own: one area of a
 few seconds and nothing in another format's leg.
+
+## 47. What L3's client cases add (FC-20, 2026-12-14)
+
+`hf` writes into a local Hugging Face repository by both write paths, makes a branch and a tag, reads a file by Xet and reads through a
+virtual repository. Measured on the development machine (`darwin/arm64`, beside other sessions' runs, `make e2e SET=huggingface` on a
+fresh `make dev-up` of the worktree's own cluster) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| e2e, set `huggingface` | `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`: five steps of one `kubectl exec` each, seven `hf` commands; three repositories, one writer | the test 11.5 and 10.9 s in two runs (setup 1.1 s, the steps 1.1 to 2.8 s); the set's go test 21.4 and 20.6 s, 10.1 s before [V] | files of 0.1 to 4 KiB and one of 2 MiB written in the pod; the stub's `t/tiny` `config.json` | `e2e (huggingface)`: about 12 s locally, 15 to 20 s on a runner [I]; no other leg |
+
+The dev profile's `huggingface.xet_read_threshold: 1MiB` costs nothing: no other set holds a Hugging Face file above 1 MiB. With 25 formats
+the cost stays the format's own: one test in its own set, started only by its own files and in the nightly.

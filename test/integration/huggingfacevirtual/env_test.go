@@ -8,8 +8,8 @@
 // R-REPO-048). The resolution's tiers, a pin, the LFS and Xet URLs and the probe are the unit tests' (internal/formats/huggingface).
 // Payloads of a few dozen bytes. The stub runs in the test process on TLS; the replica reaches it through app.Options.DialOverride.
 //
-// What these tests do not prove, and who does: that hf itself downloads and uploads through a virtual repository, which an e2e case of
-// the set huggingface adds with FC-19.
+// What these tests do not prove, and who does: that hf itself downloads through a virtual repository, which the set huggingface shows
+// (test/e2e/huggingface_upload_test.go).
 package huggingfacevirtual
 
 import (

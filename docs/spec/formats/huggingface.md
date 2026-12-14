@@ -1038,8 +1038,9 @@ Acceptance criteria:
 ### R-HF-026 · Branches and tags
 Priority: **P2** · Covers: PKG-HF-005
 
-Status: **Built** (FC-12), but for the e2e case (FC-20): [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit
-`TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted`, the integration case of R-HF-025. A name's write is audited by its write decision.
+Status: **Built** (FC-12, FC-20 the e2e case): [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit
+`TestR_HF_026_BranchesAndTagsAreCreatedAndDeleted`, the integration case of R-HF-025, e2e
+`TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`. A name's write is audited by its write decision.
 
 | Request | Answer |
 |---|---|
@@ -1344,7 +1345,8 @@ Status: **Built** (FC-17): `xetReconstruction`, `xetNoV2`, `xetXorb` and `recons
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the 403 of an expired grant in
 [auth/grant.go](../../../internal/auth/grant.go); unit `TestR_HF_034_TheReconstructionIsArithmetic`,
 `TestR_HF_034_AXorbsBytesDecodeToTheFile`, `TestR_HF_034_AStoredFileIsReadByXet`, `TestR_HF_034_AnExpiredXorbLinkAnswers403`; integration
-`TestR_HF_034_ALocalFileIsReadByXet`, `TestR_HF_034_ARemotesFileIsReadByXet`. Not built: the e2e case with `hf download` (R-HF-039).
+`TestR_HF_034_ALocalFileIsReadByXet`, `TestR_HF_034_ARemotesFileIsReadByXet`; e2e (FC-20)
+`TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`: `hf download` of a 2 MiB file of a local repository by Xet.
 
 Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 ([Q-HF-98](#q-hf-98--the-read-tokens-casurl-names-the-commit)); every route has the kind `Volatile`
@@ -1518,16 +1520,20 @@ Acceptance criteria: unit per row; R-ARCH-028's fuzz targets over the NDJSON rea
 ### R-HF-039 · The test suites of L3
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (packages FC-11 to FC-20, each its share).
+Status: **Built** (FC-11 to FC-20), but for the renders (FC-19): the tiers below; the e2e case
+`TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`
+([huggingface_upload_test.go](../../../test/e2e/huggingface_upload_test.go), FC-20), with the threshold at 1 MiB in the dev profile
+([values-dev.yaml](../../../deploy/dev/values-dev.yaml)). Seconds measured on the development machine
+([test-cost.md](../../developer/test-cost.md#47-what-l3s-client-cases-add-fc-20-2026-12-14), sections 44 to 47).
 
 | Tier | What | Data | Seconds |
 |---|---|---|---|
-| Unit (`internal/formats/huggingface`, `…/xet`) | rows, routes, the NDJSON reader, the preupload rule, names, LFS answers and grants, Xet tokens and routes, reassembly, codecs, the reconstruction's arithmetic | JSON fixtures; Xet fixtures under 200 KiB | about 3 more package seconds |
-| Kit | `formattest.Run` with the class local | fixtures | about 2 |
-| Integration `huggingfacelocal` (new area) | R-HF-020, R-HF-022, R-HF-024 to R-HF-031, R-HF-034, R-HF-036 | files of a few KiB; one LFS object of 5 MiB and 1 KiB; one file of 2 MiB | about 10 |
-| Integration `huggingfacevirtual` (new area) | R-HF-035 | a few KiB | about 2 |
-| Integration `huggingfaceremote` | R-HF-033 and R-HF-034 for a remote | one file of 2 MiB | about 2 more |
-| e2e set `huggingface` | `hf upload` with `HF_HUB_DISABLE_XET=1` and with `hf_xet`; `--revision` creating a branch; a tag; `hf download` of a 2 MiB file by Xet with `huggingface.xet_read_threshold` at 1 MiB; a download through a virtual | files of a few KiB, one of 2 MiB | about 30 more |
+| Unit (`internal/formats/huggingface`, `…/xet`) | rows, routes, the NDJSON reader, the preupload rule, names, LFS answers and grants, Xet tokens and routes, reassembly, codecs, the reconstruction's arithmetic | JSON fixtures; Xet fixtures under 200 KiB | the package 0.9 to 1.1 (0.3 before L3) |
+| Kit | `formattest.Run` with the class local | fixtures | 0.16 |
+| Integration `huggingfacelocal` (new area) | R-HF-020, R-HF-022, R-HF-024 to R-HF-031, R-HF-034, R-HF-036 | files of a few KiB; one LFS object of 5 MiB and 1 KiB; one file of 2 MiB | the package 11.7 |
+| Integration `huggingfacevirtual` (new area) | R-HF-035 | a few KiB | the package 3.7 |
+| Integration `huggingfaceremote` | R-HF-033 and R-HF-034 for a remote | one file of 2 MiB | 4.1 more, 2.5 of it a token's expiry |
+| e2e set `huggingface` | `hf upload` with `HF_HUB_DISABLE_XET=1` (LFS) and with `hf_xet` (Xet) into a local repository, each read back; `hf upload --revision dev` creating the branch and `hf repos tag create` a tag on it, read back by the tag; `hf download` of the 2 MiB file by Xet; `hf download` through a virtual of its local member's model and its remote member's | files of 0.1 to 4 KiB, one of 2 MiB | 10.9 to 11.5 more |
 | Renders | R-HF-037 | one model of two branches and a tag | about 8 tests |
 
 With 25 formats nothing changes for another format: the cases stay in the format's own areas and its own leg, which no shared push starts.
@@ -1542,12 +1548,11 @@ With 25 formats nothing changes for another format: the cases stay in the format
 | Integration (`test/integration/huggingfacelocal`) | R-HF-020: the read routes over two commits seeded through the item store and the data port, by branch, tag and commit | four files of a few dozen bytes | 3.4 to 6.8 for the package [V], weight 7 |
 | Unit and integration, the class virtual (FC-18; `test/integration/huggingfacevirtual`) | R-HF-035: the resolution over a local and a remote member, a pin to the remote, the writes on the target and their addresses, the probe; R-HF-022's shadowing check; over HTTP a commit through the virtual, a remote's model read through it, a create a remote serves refused to `deploy` and audited for `manage` | the kit's twin; files of a few bytes | unit under 10 ms; the package 3.7 [V], weight 5 |
 | Integration (`test/integration/huggingfaceremote`, shard c) | R-HF-001, R-HF-004 to R-HF-011, R-HF-018 against the stack and `hfstub` in process, a cleanup rule that keeps `main`'s commit | bytes to KB; one declared size of 49 GB, 128 KiB streamed | 80; 15 measured [V] |
-| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN` | four files of 1.5 KB, one GGUF of 112 bytes | the set 9 to 10 s, the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
+| e2e (`e2e (huggingface)`) | `hf download` (snapshot and one file, a second run from the client's cache), llama.cpp `-hf` of a GGUF, each on a private remote with the snippet's `HF_TOKEN`; L3's case of R-HF-039 (FC-20, 10.9 to 11.5 s more) | four files of 1.5 KB, one GGUF of 112 bytes; L3's files of a few KiB and one of 2 MiB | the set 9 to 10 s (20.6 to 21.4 s with L3's case), the step 1 to 2 minutes, the leg 3.8 to 4.7 minutes locally [V]; the leg about 9 minutes in CI and in the nightly [I] |
 | Renders | creation form, model page, version page with its card, setup | one model of three commits | 40 tests |
 
-L3 adds R-HF-039's rows: about 3 unit package seconds, 14 integration seconds in two new areas and one existing, about 30 seconds in the
-format's own e2e set, and about 8 renders; no other format's leg gains a second. The plan states each package's share and what it adds to
-every leg.
+L3 adds R-HF-039's rows, measured: under 1 unit package second, about 20 integration seconds in two new areas and one existing, 11
+seconds in the format's own e2e set, and about 8 renders; no other format's leg gains a second.
 
 ## Catalog coverage
 
