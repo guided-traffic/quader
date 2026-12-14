@@ -2,9 +2,11 @@
 
 Status: built, except R-HA-053 (the Gateway the chart creates), R-HA-055 (the content host at the edge), R-HA-044's dual-stack values
 of the Services (`service.ipFamilyPolicy`, `service.ipFamilies`), R-HA-046's `initContainers`, `sidecars` and `lifecycle`, R-HA-030's
-`bootstrap.existingConfigMap`, R-HA-022's table `background_migration` with its pause, resume and shared runner, R-HA-013's CI matrix over
-the supported PostgreSQL versions, R-HA-014's start check of the backup role's grants and R-HA-026's drill
-with two clusters; the values of R-HA-031's block that the chart does not carry yet are those of `unbuiltPrefixes` in
+`bootstrap.existingConfigMap`, R-HA-014's start check of the backup role's grants and R-HA-026's drill
+with two clusters. Two parts are decided not to build for now: R-HA-013's CI matrix over the supported PostgreSQL versions (one version in
+every environment, [Q-ARCH-219](architecture.md#q-arch-219--which-postgresql-version-does-the-integration-tier-and-the-dev-profile-run)) and
+R-HA-022's table `background_migration` with its pause, resume and shared runner (no background migration is kept before the first stable
+release); the values of R-HA-031's block that the chart does not carry yet are those of `unbuiltPrefixes` in
 [values_reference_test.go](../../test/chart/values_reference_test.go).
 
 This page specifies how Quader stays available, scales out and is deployed. It covers:

@@ -1,6 +1,6 @@
 # Storage
 
-Status: built, except R-STOR-043 (build cleanup) and
+Status: built, except R-STOR-008 (deploy by checksum: `storage.deploy_by_checksum` is read by nothing), R-STOR-043 (build cleanup) and
 R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. R-STOR-029's quotas and capacity guard are built, and with
 them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no

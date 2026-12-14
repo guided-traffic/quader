@@ -7352,10 +7352,10 @@ not cut, above its bound, which falls from 2,048 to 1,024 bytes: a cut path is a
 `auth.rate_limit.max_pending_flows`, the problem `too_many_pending_logins` and the table `oidc_login_flow` go (migration
 `00186_oidc_login_flow_drop`).
 
-The command-line logins (R-AUTH-034, R-AUTH-036, not built) keep their rows in `cli_login`: the poller is a terminal that
-holds no cookie of the browser, and the approval that mints a token must be seen once by the poll on any replica. When they
-are built they need a bound of their own on pending rows, such as a count per address answered with 429; a filled table then
-costs those logins only, because the browser sign-in no longer shares a cap with them.
+The command-line logins (R-AUTH-034, R-AUTH-036, built since) keep their rows in `cli_login`: the poller is a terminal that
+holds no cookie of the browser, and the approval that mints a token must be seen once by the poll on any replica. Their pending
+rows are bounded per address by `auth.flow_starts`; a filled table costs those logins only, because the browser sign-in no longer
+shares a cap with them ([H-2721](#h-2721--distributed-starts-fill-cli_login-without-a-cap)).
 
 **Applied in the spec:** R-AUTH-005 (the flow cookie, the bound of `return_to`), R-AUTH-006 (steps 1 to 3), R-AUTH-015 (after
 a restore), R-AUTH-038, R-AUTH-042, R-AUTH-043; [backup-and-restore.md](backup-and-restore.md) R-BAK-004. Code:

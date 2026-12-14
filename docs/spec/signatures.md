@@ -1,7 +1,7 @@
 # Signatures on artifacts
 
 Status: built, all three stages, except what R-SIG-024 and R-SIG-025 leave to
-the trash can, retention and copy of [storage.md](storage.md), and the test cases R-SIG-028 and R-SIG-033 name as not built. Stage 1 is
+the trash can, retention and copy of [storage.md](storage.md), and R-SIG-033's Bastion case, which it names as not built. Stage 1 is
 built in four packages ([developer/signatures.md](../developer/signatures.md)): the format
 contract's declaration and detector of every format, kit check 18, the store of signature objects, signatures, attachments and origins
 with the commit hook and the fill hook that record them, and OCI's attachment tags without a version row (package 1); the read and the

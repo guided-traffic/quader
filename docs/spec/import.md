@@ -332,8 +332,11 @@ digest the file does not have and a token without the publish right for each for
 run cut short and resumed, and NuGet's unlisted state with a repository whose delete removes the version. The Galaxy format's unit
 tests also run against a small Galaxy and Quader target written in the test file, which is where the cases the stub cannot produce
 are, its conflict among them.
-No end-to-end test with the real clients is written: it needs the kind cluster, which the tooling run did not use; the e2e wave
-adds `npm install` and `dotnet restore` of imported packages to the sets of the two formats.
+
+**No end-to-end test** (decided by the development agent on 2026-12-14, by the owner's rule of 2026-11-20 that a behaviour is tested
+"once, at the cheapest tier"): an imported version is published through the target's own publish road (Q-IMP-2), so what a real client
+does with it is what it does with every published version, which the format's own end-to-end set already shows. An `npm install` or
+`dotnet restore` of an imported package would add a kind-cluster case to two formats' legs and show nothing the integration rows do not.
 
 ## Decisions
 

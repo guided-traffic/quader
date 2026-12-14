@@ -4,8 +4,8 @@ Status: built, except R-API-017 (response compression, the 30 s bound of a synch
 R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
-R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
-embedded in a README), R-UI-013 (copy and move dialog), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
+R-UI-002 (the session expiry warning), R-UI-008 (images
+embedded in a README), R-UI-013 (copy and move dialog), R-UI-032 (the page
 `/admin/settings/sign-in`), R-UI-034 (the UI-only limits shown read-only, the link to client certificates), R-UI-039 (webhooks) and R-UI-040 (builds); the
 decision blocks record the state at the time of their decision.
 
@@ -6184,9 +6184,6 @@ Built ([Q-UI-1810](#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-
 [Q-UI-1812](#q-ui-1812--the-no-access-state-says-not-found-or-no-access-and-never-which) to
 [Q-UI-1816](#q-ui-1816--the-claim-tester-explains-the-mapping-not-the-token-of-the-dry-run)), with the entry points below. What is
 not explained: the token of a claim tester's dry run, which does not exist (Q-UI-1816).
-[Q-UI-1811](#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail)), and the holders of a file listed in its
-Details with **Explain** in each row (R-UI-010, Q-UI-1904); not built: the no-access state (R-UI-003 has none yet) and the claim tester as
-entry points, and the holders of a repository listed on the page.
 
 - **Explain access**, `/admin/permissions/explain`, an entry of the admin area's group Access after **Permission policies**, for a
   holder of `policies:read` (the API decides: another principal needs `identities:read` too, another's token `tokens:read`,
