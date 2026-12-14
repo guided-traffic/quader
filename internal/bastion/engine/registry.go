@@ -60,7 +60,7 @@ func errTokenFormTooLarge() *errs.Error {
 // check without a credential so, whatever is public (Q-OCI-20). Nothing is sent.
 func (e *engine) versionChallenge(q *rq) {
 	e.refuse(q, errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "The registry needs a token; ask the token service of the challenge.",
-		errs.WithChallenge(e.registryChallenge(false))), "")
+		errs.WithChallenge(e.registryChallenge("", false))), "")
 }
 
 // The Bastion's anonymous registry token (R-BAS-094, Q-BAS-335): payload version 3 with the key ID "bastion", only the readable

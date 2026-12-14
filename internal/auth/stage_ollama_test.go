@@ -91,9 +91,16 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 	signer := testSigner(t)
 	s := New(Options{
 		Tokens: keys, Principals: fakeStore{}, Registry: signer, Now: func() time.Time { return regNow }, Limiter: lim,
-		ClientAddr:    func(*http.Request) netip.Addr { return netip.MustParseAddr("203.0.113.9") },
-		RegistryRealm: func(*http.Request) (string, string) { return registrytoken.Realm("https://models.test") },
-		SignInURL:     func(*http.Request) string { return "https://models.test/ui/" },
+		ClientAddr: func(*http.Request) netip.Addr { return netip.MustParseAddr("203.0.113.9") },
+		// The realm of the request's response base URL, as the chain resolves it from the host (R-EP-003); a Bastion's forward
+		// arrives on the main installation's host with the Bastion's base URL resolved (bastion.md R-BAS-017).
+		RegistryRealm: func(r *http.Request) (string, string) {
+			if r.Header.Get("Test-Base-Url") != "" {
+				return registrytoken.Realm(r.Header.Get("Test-Base-Url"))
+			}
+			return registrytoken.Realm("https://" + r.Host)
+		},
+		SignInURL: func(*http.Request) string { return "https://models.test/ui/" },
 	})
 	rules := defaultRules()
 	rules.TokenTypes = append(rules.TokenTypes, token.TypeOLK)
@@ -111,6 +118,14 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 		if res.Principal.ID != alice.ID || res.Credential.TokenID != "k1" || res.Credential.TokenType != token.TypeOLK ||
 			res.Credential.Method != MethodOllamaKey || res.Credential.ExpiresAt == nil || !res.Credential.ExpiresAt.Equal(exp) {
 			t.Fatalf("%+v", res.Credential)
+		}
+	})
+	t.Run("a request signed for a Bastion's host verifies on its forward, whose response base URL is the Bastion's", func(t *testing.T) {
+		r := signedTokenRequest(t, priv, regNow)
+		r.Host = "main.internal"
+		r.Header.Set("Test-Base-Url", "https://models.test")
+		if _, err := s.AuthenticateTokenRequest(r, rules, PresentedFrom(r)); err != nil {
+			t.Fatal(err)
 		}
 	})
 	t.Run("a forged request is refused before any lookup and counts as a failed credential", func(t *testing.T) {

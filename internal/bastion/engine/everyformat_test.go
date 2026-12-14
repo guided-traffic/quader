@@ -369,7 +369,7 @@ func TestR_BAS_052_RegistryTokensAtTheBastion(t *testing.T) {
 			before, failed := s.main.count(), s.guard.failedCount()
 			w := s.get(manifest, "Authorization", bearer(tok))
 			if w.Code != http.StatusUnauthorized || registryDetail(t, w) != "invalid_token" ||
-				w.Header().Get("Www-Authenticate") != `Bearer realm="https://packages.example.com/v2/_token",service="packages.example.com",error="invalid_token"` {
+				w.Header().Get("Www-Authenticate") != `Bearer realm="https://packages.example.com/v2/_token",service="packages.example.com",scope="repository:web/docker/app:pull",error="invalid_token"` {
 				t.Fatalf("%d %v %s", w.Code, w.Header(), w.Body)
 			}
 			if s.main.count() != before || s.guard.failedCount() != failed+1 {
@@ -700,7 +700,7 @@ func TestR_BAS_095_TheBastionRendersEveryFormatsErrorShape(t *testing.T) {
 func TestR_BAS_057_ABoundHostIsClassifiedAsItsRepository(t *testing.T) {
 	s := newSiteHarness(t, options{})
 	s.main.mu.Lock()
-	s.main.hs.BoundRepository = "web/docker-hub"
+	s.main.hs.BoundRepository, s.main.hs.BoundFormat = "web/docker-hub", "oci"
 	s.main.mu.Unlock()
 	s.link.RequestHandshake()
 	s.tick()
@@ -763,26 +763,5 @@ func TestR_BAS_059_ACountedEntryIsReportedOnEveryServe(t *testing.T) {
 	ev := s.dl.list()
 	if len(ev) != 1 || ev[0].Path != doc || ev[0].Repository != "web/docker" || ev[0].SHA256 != sha([]byte(`{"tag":1}`)) {
 		t.Fatalf("download events %+v, want the counted document's hit only", ev)
-	}
-}
-
-// TestR_BAS_057_ADeclaredBoundPathIsNotServed: a format's declared bound path below /.well-known/ reaches the Bastion in the
-// format table, and the handshake names a binding of the registry root's format alone, so a Bastion whose host is bound answers
-// the declared path 404 itself and asks the main installation nothing; only /v2/ of the bound host is the bound repository
-// (Q-BAS-562, H-3000).
-func TestR_BAS_057_ADeclaredBoundPathIsNotServed(t *testing.T) {
-	s := newSiteHarness(t, options{})
-	s.main.mu.Lock()
-	s.main.hs.BoundRepository = "web/docker-hub"
-	s.main.hs.Formats = append(slices.Clone(s.main.hs.Formats), iface.HandshakeFormat{
-		ID: "disco", ReplayHeaders: []string{}, RateLimitedStatus: http.StatusTooManyRequests, BoundPrefixes: []string{"/.well-known/x.json"},
-		ErrorShape: iface.ErrorShapeProblem, ReadWithBody: []iface.BodyRoute{},
-	})
-	s.main.mu.Unlock()
-	s.link.RequestHandshake()
-	s.tick()
-	before := s.main.count()
-	if w := s.get("/.well-known/x.json", "Authorization", bearer(s.full)); w.Code != http.StatusNotFound || problemCode(w) != "not_found" || s.main.count() != before {
-		t.Fatalf("%d %s, %d requests to the main installation", w.Code, w.Body, s.main.count()-before)
 	}
 }

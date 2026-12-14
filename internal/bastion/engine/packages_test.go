@@ -146,7 +146,7 @@ func (s *pkgSite) doFn(f mainclient.Forward) (*mainclient.Response, error) {
 		// and no shape (R-BAS-013, H-442); its realm is the Bastion's, as the main installation renders it for the host it answers
 		// for (R-BAS-017).
 		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", pkgRepo, iface.Subject{Kind: iface.SubjectInvalid}),
-			http.Header{"Www-Authenticate": {registryChallengeOfTheBastion}}, ""), nil
+			http.Header{"Www-Authenticate": {registryChallengeOfTheBastion + appScope}}, ""), nil
 	}
 	if !ok {
 		return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", "", sub), http.Header{"Www-Authenticate": {`Bearer realm="x"`}}, ""), nil

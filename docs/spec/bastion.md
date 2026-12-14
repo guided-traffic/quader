@@ -287,11 +287,12 @@ Priority: **MVP** · Covers: DIST-024
   [Q-BAS-14](#q-bas-14--no-web-interface-at-the-bastion)): the path families `/api/<format>/…` (every path below `/api/`
   except `/api/v1/…`) and `/files/…` of INV-6, and the registry root `/v2/…` at the host root of the Bastion's base URL, mirrored
   from the main installation (R-BAS-018), for every format (owner, 2026-11-22, [R-BAS-050](#r-bas-050--every-formats-read-paths-at-the-bastions-host),
-  [R-BAS-051](#r-bas-051--the-registry-root-at-a-bastion)); on a host the main installation binds to a repository of the registry root's
-  format, `/v2/` as that repository ([R-BAS-057](#r-bas-057--format-facts-at-the-bastion-the-handshakes-format-table-and-bound-hosts)).
+  [R-BAS-051](#r-bas-051--the-registry-root-at-a-bastion)); on a host the main installation binds to a repository of a format with
+  bound prefixes, those prefixes as that repository: `/v2/` of OCI and Ollama, a declared path such as Terraform's
+  `/.well-known/terraform.json` ([R-BAS-057](#r-bas-057--format-facts-at-the-bastion-the-handshakes-format-table-and-bound-hosts)).
   *Superseded in place on 2026-11-22: `/v2/…` was in the list below and answered `404`.* Every other path answers `404`
-  from the Bastion itself (R-BAS-029): `/`, `/ui/…`, `/auth/…`, `/api/v1/…`, `/-/…`, `/.well-known/…` (a format's declared bound path
-  included, [Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). The main
+  from the Bastion itself (R-BAS-029): `/`, `/ui/…`, `/auth/…`, `/api/v1/…`, `/-/…`, `/.well-known/…` (but the bound format's declared
+  path on a bound host, [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). The main
   installation's router decodes every segment before it compares it, so `/api/%761/users` is `/api/v1/users` there: a path
   whose family, format, project or key segment contains a percent-encoding, and a path with a `.` or `..` segment, answer `404`
   from the Bastion as well ([Q-BAS-121](#q-bas-121--a-path-is-classified-as-the-main-installations-router-will-read-it-and-a-token-refusal-on-a-forward-is-no-statement-about-the-bastions-token)).
@@ -3568,9 +3569,8 @@ Priority: **MVP** · Covers: DIST-024
 - A Bastion serves the read paths of every format of the main installation, exactly as the main installation's default endpoint
   serves them: `/api/<format>/<projectKey>/<repoKey>/…` of every format with routes below its prefix (npm, NuGet, Debian, Ansible
   Galaxy, the ClamAV definitions, and every format to come), `/files/<projectKey>/<repoKey>/…`, and the registry root `/v2/…` at the
-  host root of the Bastion's `server.base_url` (R-BAS-051). On a host the main installation binds to a repository of the registry root's format, the
-  Bastion whose base URL is that host serves `/v2/` as that repository (R-BAS-057); a format's declared bound paths it does not serve
-  yet ([H-3000](#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)).
+  host root of the Bastion's `server.base_url` (R-BAS-051). On a host the main installation binds to a repository of a format with bound
+  prefixes, the Bastion whose base URL is that host serves those prefixes as that repository (R-BAS-057).
 - **What stays.** The Bastion is read-only (R-BAS-014), has no web interface (R-BAS-003), keeps its own cache and reaches the main
   installation's object store only by a link handed for one blob (R-BAS-030, R-BAS-070), and its code holds no knowledge of a format: what is particular to a format reaches it as the
   main installation's marking of a response (R-BAS-013) or as the format's facts in the handshake (R-BAS-057). The registry root is a path
@@ -3619,8 +3619,13 @@ repository ([Q-BAS-165](#q-bas-165--the-registry-root-is-a-path-family-of-the-ba
   up to version 7 its probe was answered `204` with `Quader-Bastion-Route: read-with-body` (R-BAS-014). The request carries the form (at most 16 KiB,
   within `bastion.main.max_forwarded_body`). A `POST` whose form holds a `password` takes an authenticated slot and the authenticated
   limits; a malformed token in it is refused `401` without a forward and counted (R-BAS-036). The anonymous `GET` of a token
-  follows R-BAS-019: refused `401` by the Bastion itself while `anonymousReads` is false. The Bastion's own challenge below `/v2/` names no
-  scope ([Q-BAS-196](#q-bas-196--the-bastions-own-registry-challenge-names-no-scope)).
+  follows R-BAS-019: refused `401` by the Bastion itself while `anonymousReads` is false. The Bastion's own challenge below `/v2/` names the
+  scope of the path's name, `scope="repository:<name>:pull"` for a path with a read route (`/manifests/`, `/blobs/`, `/referrers/`,
+  `/tags/list`), and none on a core route ([Q-BAS-564](#q-bas-564--the-bastions-own-registry-challenge-names-the-scope-of-the-paths-name)). The signed token request of
+  [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-050 (Ollama's `GET /v2/_token` with an `Authorization` value
+  without a scheme) is a credential of the token service: the Bastion checks its form (`iface.SignedTokenRequestWellFormed`), refuses
+  another form `401 invalid_token` without a request and counts it (R-BAS-036), and forwards the value and the query unchanged; no answer
+  is kept for it, each one is new ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)).
 - **The catalog** is forwarded per request and `pass` (R-OCI-017 decides its names per caller).
 - **The main installation's side.** A forward below `/v2/` goes to `bastion.main.packages_url` like every forward, since the role
   `packages` serves the registry root, its token service included (R-HA-041, R-OCI-003). The backstop of Q-BAS-115 admits `/v2/…` as a
@@ -3928,7 +3933,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: quader-only
 
 - **The format table** ([Q-BAS-170](#q-bas-170--a-formats-facts-reach-the-bastion-in-the-handshake)). The handshake (R-BAS-010) gains
-  `formats`, one entry per registered format with routes, and `boundRepository`:
+  `formats`, one entry per registered format with routes, `boundRepository` and `boundFormat`:
 
 ```json
 {
@@ -3940,7 +3945,8 @@ Priority: **MVP** · Covers: quader-only
      "rateLimitedStatus": 429, "retryAfterMaxSeconds": 0, "boundPrefixes": ["/v2/"]},
     {"id": "clamav", "registryRoot": false, "replayHeaders": [], "rateLimitedStatus": 503, "retryAfterMaxSeconds": 0, "boundPrefixes": []}
   ],
-  "boundRepository": "web/docker-hub"
+  "boundRepository": "web/docker-hub",
+  "boundFormat": "oci"
 }
 ```
 
@@ -3960,11 +3966,14 @@ Priority: **MVP** · Covers: quader-only
   The Bastion knows the format of a request from its family: the format segment of `/api/<format>/`, the format whose entry says
   `registryRoot` for `/v2/`, none for `/files/`.
 - **Bound hosts** ([Q-BAS-178](#q-bas-178--a-host-the-main-installation-binds-is-served-by-a-bastion-whose-base-url-is-that-host)).
-  `boundRepository` is the qualified name the default endpoint's `host_roots` binds the Bastion's host to (R-EP-006), when that is a
-  repository of the registry root's format, and absent otherwise
-  ([Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding)). A Bastion with a bound repository
-  classifies every path below `/v2/` but the core routes as that repository (`/v2/library/alpine/manifests/3` is `web/docker-hub`, image
-  `library/alpine`), as the main installation's dispatcher reads it (R-OCI-029,
+  `boundRepository` is the qualified name the default endpoint's `host_roots` binds the Bastion's host to (R-EP-006), when the main
+  installation serves that repository there, and `boundFormat` its format; both are absent otherwise
+  ([Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding), [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). A handshake
+  that names one without the other, or a format the table does not list with a bound prefix, fails (`Handshake.ValidateBinding`). A
+  Bastion with a binding serves the bound format's `boundPrefixes` as that repository: a declared path on an exact match
+  (`/.well-known/terraform.json` of a Terraform repository; an escaped spelling is not served), and for a format with `/v2/` (OCI's
+  registry root, Ollama's `BoundRegistry`, [endpoints.md](endpoints.md) R-EP-022) every path below `/v2/` but the core routes
+  (`/v2/library/alpine/manifests/3` is `web/docker-hub`, image `library/alpine`), as the main installation's dispatcher reads it (R-OCI-029,
   [Q-BAS-195](#q-bas-195--on-a-bound-host-every-path-below-v2-but-the-core-routes-is-the-bound-repository-as-the-main-installation-reads-it)), so a Docker Engine with
   `registry-mirrors: ["https://mirror-bastion.example.com"]` *(example)* pulls through it (R-OCI-029). A Docker Engine mirror through
   Bastions is one release of the chart per bound host. A binding changed at the main installation reaches the Bastion at its next
@@ -3973,7 +3982,40 @@ Priority: **MVP** · Covers: quader-only
   address in its registration's `egress`, Q-BAS-430): the default endpoint without a host set binds by the request's own host, which for a
   forward is the main installation's (`bastionForwarded` in [wire_bastion.go](../../internal/app/wire_bastion.go); found by
   `TestR_BAS_057_ABoundHostThroughABastion` and fixed with the Bastion's side).
-- The members raise the interface to version 4 (R-BAS-009); `retryAfterMaxSeconds` raises it to version 7 (R-BAS-091).
+- **A download grant** ([endpoints.md](endpoints.md) R-EP-021, R-EP-023) in the query of a request without `Authorization` is a credential
+  of its own on every family, as at the main installation, and never the anonymous caller ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). The Bastion reads its
+  form and its expiry (`iface.DownloadGrantExpiry`), refuses another form `401 invalid_grant` without a request and counts it, refuses an
+  expired one without either, and forwards the query unchanged; the main installation verifies the MAC over the host of the response base
+  URL, the Bastion's (R-BAS-017). No answer is kept for a grant. Its read is kept under the path without the grant's parameters, marked as
+  a grant's, so the bytes one grant's read filled serve the next grant's read of the path, a range included, after the conditional request
+  in which the main installation verifies that grant; a read without a grant never reaches them. A `Location` that names one reader's
+  grant reaches that reader and is kept in no entry (R-BAS-022 keeps the representation headers only).
+- **Ollama through a bound Bastion.** The pull of an Ollama client on a host bound to an Ollama repository, every request through the
+  Bastion:
+
+```mermaid
+sequenceDiagram
+  participant C as ollama pull
+  participant B as Bastion (models.example.com)
+  participant M as main installation
+  C->>B: GET /v2/team/llama/manifests/3b
+  B-->>C: 401, Bearer realm=…/v2/_token, scope="repository:team/llama:pull"
+  C->>B: GET /v2/_token?…&scope=…&ts=… with Authorization: <key>:<signature>
+  B->>M: forward unchanged (form checked, nothing kept)
+  M-->>B: registry token (signature verified over models.example.com)
+  B-->>C: registry token
+  C->>B: GET manifest, blobs with Bearer <registry token>
+  B->>M: forward or conditional request, kept by the read flow
+  M-->>B: GGUF blob: 200 and Location …?qdr_exp&qdr_tid&qdr_sig
+  B-->>C: 200, Location passed to this reader only
+  C->>B: GET Location with Range, no Authorization (the grant)
+  B->>M: conditional request with the grant
+  M-->>B: 304 (grant verified)
+  B-->>C: 206 from the kept bytes
+```
+
+- The members raise the interface to version 4 (R-BAS-009); `retryAfterMaxSeconds` raises it to version 7 (R-BAS-091); `boundFormat`, the
+  signed token request's form and the grant's form raise it to version 26.
 - *Built on 2026-11-26 by E7 (interface version 8):* every entry carries `errorShape` and `readWithBody` (R-BAS-095), from
   `catalog.Facts.Bastion.ErrorShape` and `ReadWithBody` of the format; `BastionFormatTable` writes a declared pattern below
   `/api/<format>/{project}/{repo}` (and below `/v2/{project}/{repo}` for the format of the registry root) and adds the token service's
@@ -3986,6 +4028,18 @@ Priority: **MVP** · Covers: quader-only
   reads it for the host of the handshake request, which for a Bastion is its own (R-BAS-017): a binding to a repository that does not
   exist or is not of the format that declares the registry root is no binding there and is not named
   ([Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding)).
+- *Built on 2026-12-14 by RS-21 (interface version 26, [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)):* the main installation names a binding of every format
+  with bound prefixes and its format (`bastionBoundRepository` of [wire_bastion.go](../../internal/app/wire_bastion.go): the match of
+  `/v2/` first, then the format of each declared path), its backstop admits a declared bound path from a Bastion
+  (`RecognizeOptions.BoundPath` of [recognize.go](../../internal/bastionmain/recognize.go)), and the token service verifies R-AUTH-050's
+  signature over the realm's host, the Bastion's for a forward ([stage.go](../../internal/auth/stage.go)). The Bastion validates the
+  binding at the handshake (`ValidateBinding` of [wire.go](../../internal/bastion/iface/wire.go)), classifies the bound format's
+  prefixes (`classifyBound` and `classifyRegistry` of [family.go](../../internal/bastion/engine/family.go)) and reads the signed token
+  request and the download grant (`signedRequest`, `grantCredential` and `grantTarget` of
+  [credential.go](../../internal/bastion/engine/credential.go)). *Found while building:* before, a read with a grant and no
+  `Authorization` was the anonymous caller's: refused while `anonymousReads` was false, and while it was true the main installation's
+  marking of the token's read was kept as the anonymous caller's shape on the repository, which serves every cached item of it in full
+  (shown by a run of the engine's test with the grant's reading switched off; dormant, no installation runs a Bastion).
 
 Acceptance criteria:
 
@@ -4002,6 +4056,20 @@ Acceptance criteria:
   remote engine's time to a case about the binding.
 - Unit (`internal/bastion/engine`): with `boundRepository` the paths below `/v2/` are classified as the bound repository and its shape
   answer is kept for it (`TestR_BAS_057_ABoundHostIsClassifiedAsItsRepository`).
+- Unit (`internal/bastion/engine`, *built by RS-21*): on a host bound to a Terraform repository `/.well-known/terraform.json` is forwarded
+  once and kept, an escaped spelling and a host bound to another format answer `404` without a request
+  (`TestR_BAS_057_ADeclaredBoundPathIsServedAsTheBoundRepository`); on a host bound to an Ollama repository a manifest is that repository's,
+  the signed token request is forwarded unchanged and nothing of it kept, three values of another form are refused without a request and
+  counted, and the challenge names the path's scope (`TestR_BAS_057_ABoundRegistrysV2IsItsRepository`); a grant's read is forwarded with
+  anonymous reads off, a second grant's range is served from the kept bytes after a conditional request, nothing is kept for the anonymous
+  caller, a reader's `Location` is not replayed to the next, and a grant of another form or past its expiry is refused without a request
+  (`TestR_BAS_019_ADownloadGrantIsACredentialOfItsOwn`). Unit (`internal/bastion/iface`, `internal/bastionmain`): the form of a signed
+  request (`TestR_AUTH_050_ABastionReadsTheFormOfASignedTokenRequest`) and of every grant the main installation mints and refuses
+  (`TestR_BAS_019_ABastionReadsTheFormOfEveryGrantTheMainInstallationMints`).
+- Integration (area `bastion`, *built by RS-21*): `terraform.json` through a Bastion bound to a Terraform repository
+  (`TestR_BAS_057_TerraformsDiscoveryThroughABoundBastion`), and Ollama's pull of a model through a Bastion bound to an Ollama repository:
+  the challenge with the scope, the signed token request, the manifest, a blob and the GGUF's parts read with the grant
+  (`TestR_BAS_057_OllamaPullsThroughABoundBastion`).
 
 ### R-BAS-058 · What a format owes a Bastion, and kit check 19
 Priority: **MVP** · Covers: quader-only
@@ -8752,7 +8820,7 @@ Acceptance criteria:
 
 | Item | Note |
 |---|---|
-| Host-root bindings at the Bastion | *Superseded on 2026-11-22.* The registry root `/v2/` is served at the Bastion's own host root (R-BAS-051), and a host the main installation binds to one repository is served by a Bastion whose base URL is that host (R-BAS-057, Q-BAS-178). A format's declared bound paths (Terraform's discovery) reach the Bastion in the format table and are not served ([H-3000](#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)). |
+| Host-root bindings at the Bastion | *Superseded on 2026-11-22.* The registry root `/v2/` is served at the Bastion's own host root (R-BAS-051), and a host the main installation binds to one repository is served by a Bastion whose base URL is that host (R-BAS-057, Q-BAS-178). A format's declared bound paths (Terraform's discovery) and Ollama's bound `/v2/` are served since 2026-12-14 ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). |
 | Several base URLs per Bastion | One `server.base_url` per Bastion; a second host is a second release of the chart. |
 | A Bastion in front of a Bastion | Not supported: a Bastion's upstream is a main installation, which alone has the interface. |
 | An address binding of the Bastion token | The main installation accepts the token from any address (H-386); a list of allowed client addresses on the registration is not specified. |
@@ -12442,7 +12510,8 @@ the code: the dispatcher reads the registry root's binding from `catalog.Facts.R
 Status: **Decided by the development agent** on 2026-12-10, building package TF-1 of the Terraform registry — selected from the options
 below; it stands until the owner objects. Its entry in the decision log:
 [ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host). It revisits
-Q-BAS-183 and Q-BAS-188.
+Q-BAS-183 and Q-BAS-188. *Revisited on 2026-12-14 by [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on), which takes (b) with the Terraform format's
+Bastion support; the facts of (a) stand.*
 
 Context: a format now declares the paths it serves on a bound host (`catalog.Facts.BoundPaths`, endpoints.md Q-EP-101), and the main
 installation reads a binding per format. The handshake names one `boundRepository` without its format, and the Bastion classified a path
@@ -12451,7 +12520,7 @@ repository, `/.well-known/terraform.json` would have been keyed and forwarded as
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `BoundPrefixes()` is the derived `/v2/` and the declared paths; the handshake keeps naming a binding of the registry root's format only (Q-BAS-188); the Bastion serves `/v2/` of a bound host and answers a declared path `404` itself (chosen) | Facts only; the Bastion's classification outside `/v2/` is removed | No interface change; the Bastion never keys a request by a repository the main installation does not serve it from | `terraform init` through a Bastion's host fails discovery ([H-3000](#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)) |
+| (a) `BoundPrefixes()` is the derived `/v2/` and the declared paths; the handshake keeps naming a binding of the registry root's format only (Q-BAS-188); the Bastion serves `/v2/` of a bound host and answers a declared path `404` itself (chosen) | Facts only; the Bastion's classification outside `/v2/` is removed | No interface change; the Bastion never keys a request by a repository the main installation does not serve it from | `terraform init` through a Bastion's host fails discovery (H-3000, closed by Q-BAS-563) |
 | (b) The handshake names the bound repository's format (`boundFormat`, Q-BAS-188 (c)), and the Bastion serves the declared paths of that format | The Bastion forwards and caches the discovery document | Terraform through a Bastion | An interface version and a read flow for a document no test of the Bastion has seen; the format itself is not built |
 | (c) Leave the Bastion as it was | — | No change | The misclassification above |
 
@@ -12573,7 +12642,8 @@ the registry root, as no binding (`Dispatcher.BoundRepository` in [registry_targ
 **Choice:** (a). **Rationale:** one reading of the binding for the Bastion and the main installation. The builder would revisit (c)
 with the first format other than the registry root that declares bound-host prefixes (Terraform's discovery). *Revisited on 2026-12-10
 by [Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet), which keeps (a) until a Bastion
-serves a declared bound path.*
+serves a declared bound path. Revisited on 2026-12-14 by [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on), which takes (c) beside (a): the main installation
+names the binding as its dispatcher reads it, and its format.*
 
 **Applied in the spec:** R-BAS-057; code: [bastion_handshake_api.go](../../internal/api/v1/bastion_handshake_api.go), `bastionBoundRepository`
 in [wire_bastion.go](../../internal/app/wire_bastion.go), `TestR_BAS_057_TheHandshakeCarriesTheFormatTable`.
@@ -12634,7 +12704,8 @@ only for a binding to a repository that does not exist or is not of the format, 
 
 ### Q-BAS-196 · The Bastion's own registry challenge names no scope
 
-Status: **Decided by the builder** — selected from the options below; the owner reviews it.
+Status: **Superseded on 2026-12-14 by [Q-BAS-564](#q-bas-564--the-bastions-own-registry-challenge-names-the-scope-of-the-paths-name)**, which takes (b): Ollama takes the scope from the challenge
+alone. The text below is the record. Was: decided by the builder.
 
 Its entry in the decision log: [ADR-238](../decisions.md#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table).
 
@@ -17985,6 +18056,79 @@ was full. Content pulled only through a Bastion counted as not downloaded and a 
 **Applied in the spec:** R-BAS-016, R-BAS-039, R-BAS-040, R-BAS-140, H-2576 (narrowed), [storage.md](storage.md) R-STOR-015,
 R-STOR-038, R-STOR-042; [security/bastion.md](../security/bastion.md) H-2582. Interface version 24, migration `00205_bastion_served`.
 
+### Q-BAS-563 · A Bastion serves a bound host of every format and reads a signed token request and a download grant as credentials it passes on
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-21 of the rest plan — selected from the options below; it
+stands until the owner objects. Its entry in the decision log: [ADR-524](../decisions.md#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation). It revisits
+[Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet) (takes its (b)) and
+[Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding) (takes its (c)), and closes H-3000 and H-3118.
+
+Context: the handshake named a binding of the registry root's format only. A Bastion answered Terraform's `/.well-known/terraform.json`
+`404` (H-3000) and read `/v2/team/llama/manifests/3b` on a host bound to an Ollama repository as an OCI image by path (H-3118). Ollama's
+pull needs two more things of the Bastion. Its token request (R-AUTH-050) carries a signature without a scheme over the URL the client
+built on the Bastion's host. Its GGUF answer on the bound host names, in `Location`, the reader's download grant (endpoints.md R-EP-023),
+and the parts it then reads carry no `Authorization`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The handshake names `boundFormat` beside `boundRepository` for a binding of any format with bound prefixes, and the Bastion serves that format's prefixes as the repository. The signed token request is a credential of the token service, checked by its form and forwarded. A download grant in the query of a request without `Authorization` is a credential of its own, checked by its form and expiry and forwarded, with no answer kept for it. The main installation verifies the signature over the realm's host, and its backstop admits a declared bound path (chosen) | R-BAS-051, R-BAS-057 | Terraform and Ollama work through a Bastion with the clients' own flows. Nothing kept outlives a grant. The Bastion and the main installation read the binding one way | Interface version 26. Every read with a grant costs the main installation a request, at least the conditional one |
+| (b) Serve the bound paths and `/v2/`, and leave the signed request and the grant to the anonymous path | Classification only | Smaller | Ollama cannot pull while anonymous reads are off. A grant's read marked for the token would become the anonymous caller's shape on the repository |
+| (c) The Bastion's own configuration names a binding per format | A chart value | No interface change | Two sources of the binding. The main installation's binding decides what it serves, so a disagreement keys a request by a repository it is not served from |
+
+**Choice:** (a). The details:
+
+- **The binding.** Both members or neither. `boundFormat` is an entry of the format table with a bound prefix, or the handshake fails
+  (`Handshake.ValidateBinding`). The main installation names the match of `/v2/` first (the registry root, a `BoundRegistry` format), then
+  the format of each declared path whose binding its dispatcher honours.
+- **The classification.** The bound format's declared path is served on an exact match of the path as received. For a format with `/v2/`,
+  every path below `/v2/` but the core routes is served as the repository. The Recognize backstop of the main installation admits a declared
+  bound path from a Bastion (`RecognizeOptions.BoundPath`), because its families did not include `/.well-known/`.
+- **The signed token request.** It is read on `GET /v2/_token` only, as at the main installation. Its form is a 32-byte ed25519 key's SSH
+  wire blob and a 64-byte signature in standard base64 (`iface.SignedTokenRequestWellFormed`). Another form is refused `401 invalid_token`
+  without a request and counted. The value and the query are forwarded unchanged. No answer is kept, because each request is new (`ts`,
+  `nonce`). The forward arrives on the main installation's own host, so the token service verifies the signature over the host of the realm
+  it issued, the response base URL's. That is the Bastion's host for a recognized forward (R-BAS-017), and the request's host otherwise.
+- **The download grant.** It is a credential on every family, so a Terraform archive's grant (R-TF-005) is read the same way. Its form
+  (`iface.DownloadGrantExpiry`, held equal to the main installation's by a test over minted and refused grants) is checked, and so is its
+  expiry, which can only refuse: a changed expiry fails the MAC. No answer is kept: a grant names one reader and ends within the hour. Its
+  read is kept under the path without the grant, marked as a grant's (`grantTarget`), so one grant's bytes serve the next grant's range
+  after the conditional request in which the main installation verifies that grant. A read without a grant never reaches them, because
+  Ollama's blob answers it with the redirect. A `Location` that names a grant passes to the one reader whose answer carried it, and no
+  entry replays it.
+- **Found while building.** Before this decision a read with a grant and no `Authorization` was the anonymous caller's. While anonymous
+  reads were on, the main installation's marking of the token's read was kept as the anonymous caller's shape on the repository. A full
+  shape serves every cached item of the repository to every anonymous caller. This was shown by the engine's test run with the grant's
+  reading switched off, and it was dormant: no installation runs a Bastion.
+
+**Applied in the spec:** R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057, H-1248; [identity-and-authentication.md](identity-and-authentication.md)
+R-AUTH-050; [endpoints.md](endpoints.md) R-EP-022; [formats/ollama.md](formats/ollama.md) R-OLL-001. Code: `ValidateBinding` of
+[wire.go](../../internal/bastion/iface/wire.go), [signedrequest.go](../../internal/bastion/iface/signedrequest.go),
+[downloadgrant.go](../../internal/bastion/iface/downloadgrant.go), `classifyBound` of [family.go](../../internal/bastion/engine/family.go),
+`signedRequest` and `grantCredential` of [credential.go](../../internal/bastion/engine/credential.go), `bastionBoundRepository` of
+[wire_bastion.go](../../internal/app/wire_bastion.go), `signedURL` of [stage.go](../../internal/auth/stage.go). Interface version 26.
+
+### Q-BAS-564 · The Bastion's own registry challenge names the scope of the path's name
+
+Status: **Decided by the development agent** on 2026-12-14, building package RS-21 of the rest plan — selected from the options below; it
+stands until the owner objects. Its entry in the decision log: [ADR-524](../decisions.md#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation). It supersedes
+[Q-BAS-196](#q-bas-196--the-bastions-own-registry-challenge-names-no-scope).
+
+Context: Ollama takes the scope of its token request from the challenge alone and retries once (R-AUTH-050). With Q-BAS-196's challenge
+without a scope, a Bastion that refuses an anonymous read hands Ollama a token without the scope. The retry then draws the main
+installation's `insufficient_scope`, and the pull fails. Docker and containerd ask for the scope of their operation themselves.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The scope read from the path: the name between `/v2/` and the last `/manifests/`, `/blobs/` or `/referrers/`, or before `/tags/list`, of the distribution's characters (`[a-z0-9._/~-]`, no slash at either end); none on a core route or another path (chosen) | `scope="repository:team/llama:pull"` | The main installation's challenge, so Ollama pulls through a Bastion | The read routes of the registry's path grammar in the Bastion |
+| (b) No scope, as Q-BAS-196 chose | — | No change | Ollama cannot pull from a Bastion that refuses anonymous reads |
+| (c) Forward such a request and replay the main installation's challenge | No answer of its own | Exact | A malformed token costs the main installation a request and counts nothing at the Bastion |
+
+**Choice:** (a). **Rationale:** the four route suffixes are the distribution's, the same for every format with `/v2/`. A name that does not
+read cleanly gets no scope rather than a wrong one. The main installation still decides every request.
+
+**Applied in the spec:** R-BAS-051. Code: `registryScope` and `registryChallenge` in [family.go](../../internal/bastion/engine/family.go),
+`TestR_BAS_051_TheChallengeNamesTheScopeOfThePathsName`.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -18622,24 +18766,12 @@ external ClamAV installations admitted by certificate through a Bastion.
 Stage: R-BAS-057, the bound repository of a Bastion's host. Subject: what a Bastion of a bound host keys its answers and entries by.
 
 Dormant until a main installation binds a Bastion's host (the Bastion's side of R-BAS-057 is built). The Bastion learns `boundRepository` at the handshake (every
-`bastion.main.handshake_interval`); a binding changed at the main installation in between makes the Bastion key `/v2/<name>/…` by the
-old repository while the main installation serves the new one. A forward and a conditional request are decided by the main installation
+`bastion.main.handshake_interval`); a binding changed at the main installation in between makes the Bastion key `/v2/<name>/…` and a
+declared bound path by the old repository while the main installation serves the new one. A forward and a conditional request are decided by the main installation
 on the new binding, so nothing is read that the caller may not read; a `full` answer and a cached entry of the old repository can serve
 the old repository's bytes to a caller who reads it in full until the next handshake. What makes it real: an administrator who moves a
 bound host to another repository while clients pull through the Bastion. What closes it: a `settings` feed entry for a change of
 `host_roots`, which is configuration and journals nothing today.
-
-### H-3000 · A Bastion does not serve a format's declared bound paths
-
-Stage: R-BAS-057, a request on a Bastion's host for a path a format declares in `catalog.Facts.BoundPaths` (endpoints.md R-EP-006).
-Subject: Terraform's discovery document `/.well-known/terraform.json` once the format exists (formats/terraform.md R-TF-002).
-
-Dormant until the Terraform format is built and a Bastion's host is meant to serve a Terraform registry. The Bastion answers the path
-`404 not_found` itself, and the handshake names no binding of a repository of a format other than the registry root's
-([Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)), so `terraform init` and `tofu init`
-against a Bastion's host fail at discovery; the main installation's hosts serve them. Nothing is served that the caller may not read.
-What closes it: the binding's format in the handshake and the Bastion's classification of a declared path as the bound repository, with
-a case of the Bastion's tests.
 
 ### H-1290 · A miss passed through during an outage of the object store is marked as counted
 
@@ -18934,15 +19066,3 @@ overdue or lost one within the rule's days. What is left, per case:
   the stamp, but holds back for an overdue registration only where it asks `BastionServedUnknown` as the rules do.
 - A volume backend without a persistent volume loses the spooled reports with the pod, as the spooled events (H-391).
 
-### H-3118 · A Bastion does not serve Ollama's bound `/v2/`
-
-Stage: R-BAS-057, a request below `/v2/` on a Bastion's host whose binding names a repository of a format that declares `BoundRegistry`
-([endpoints.md](endpoints.md) R-EP-022). Subject: Ollama clients ([formats/ollama.md](formats/ollama.md) R-OLL-001).
-
-Dormant until the Ollama format is built (package OL-P1) and a Bastion's host is meant to serve Ollama clients. The handshake names a host's
-binding for the registry root's format alone (`bastionBoundRepository` of [wire_bastion.go](../../internal/app/wire_bastion.go)), so the
-Bastion reads `/v2/team/model/manifests/1` in the OCI format's path mode, as the image of project `team`, repository `model`
-(`classify` of [family.go](../../internal/bastion/engine/family.go)), which the main installation does not serve as the Ollama model: the
-client gets an error, never another repository's content the caller may not read [I: read in the code, not run]. The main installation's
-hosts serve Ollama. What closes it: the binding's format in the handshake (Q-BAS-562 (b)), the Bastion's classification of a bound
-format's `/v2/`, the token handshake of R-AUTH-050 passed to the main installation, and a case of the Bastion's tests.

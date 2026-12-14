@@ -605,8 +605,9 @@ flowchart LR
   links keep both.
 - **The route table** keeps the one pattern of the registry root below `/v2/` (R-ARCH-005, R-OCI-005): the dispatcher matches the bound
   format behind it, so the enforcement point of the registry tokens stays in front of every handler below `/v2/`.
-- **A Bastion** serves none of it yet ([bastion.md](bastion.md) H-3118): its handshake's `boundPrefixes` names `/v2/` for the format, and
-  a bound repository is named to it only for the registry root's format (R-BAS-057).
+- **A Bastion** whose host is bound to such a repository serves `/v2/` there as the repository: its handshake names the binding and
+  its format, and it passes the signed token request of R-AUTH-050 and a route's download grant to the main installation (R-BAS-057,
+  [bastion.md](bastion.md) Q-BAS-563).
 
 Acceptance criteria:
 
@@ -2990,7 +2991,7 @@ root and nothing for the others), and the dispatcher's `BoundRepository` reads a
 
 **Choice:** (a).
 
-**Applied in the spec:** R-EP-006; [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-3; [bastion.md](bastion.md) Q-BAS-562.
+**Applied in the spec:** R-EP-006; [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-3; [bastion.md](bastion.md) Q-BAS-562, revisited by Q-BAS-563.
 Built in package TF-1 ([ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host)):
 `catalog.Facts.BoundPaths` and `BoundPrefixes` of [bound.go](../../internal/formats/catalog/bound.go), `BoundRepository(r, f)` and the
 bound paths of [dispatch/bound.go](../../internal/api/dispatch/bound.go), the call of `httpserver.CheckRouter` in

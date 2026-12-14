@@ -36,17 +36,18 @@ func (s *Server) BastionHandshake(w http.ResponseWriter, r *http.Request, _ gen.
 		httpserver.Problem(w, r, err)
 		return
 	}
-	// The binding of the host the request names, which for a Bastion is its own (R-BAS-017): read as the match of /v2/
-	// reads it, so the Bastion classifies a bound path as the repository the main installation then serves (Q-BAS-188).
-	bound := ""
+	// The binding of the host the request names, which for a Bastion is its own (R-BAS-017): read as the dispatcher reads it, so
+	// the Bastion classifies a bound path as the repository and the format the main installation then serves (Q-BAS-188,
+	// Q-BAS-563).
+	bound, boundFormat := "", ""
 	if b.BoundRepository != nil {
-		repo, isBound, err := b.BoundRepository(r)
+		repo, format, isBound, err := b.BoundRepository(r)
 		if err != nil {
 			httpserver.Problem(w, r, err)
 			return
 		}
 		if isBound {
-			bound = repo.String()
+			bound, boundFormat = repo.String(), format
 		}
 	}
 	edge, kept, err := contactHeaders(r.Header)
@@ -92,6 +93,7 @@ func (s *Server) BastionHandshake(w http.ResponseWriter, r *http.Request, _ gen.
 		ServerTime:       time.Now().UTC(),
 		Formats:          table,
 		BoundRepository:  bound,
+		BoundFormat:      boundFormat,
 		Configuration:    configuration,
 	})
 }

@@ -247,10 +247,13 @@ func (e *engine) budgetClass(q *rq) mainclient.Class {
 // counts the failed authentication (R-BAS-020, R-BAS-036).
 func (e *engine) keepInvalid(q *rq, o time.Time) {
 	sub := iface.Subject{Kind: iface.SubjectInvalid}
-	if !q.cred.anonymous {
-		e.answers.put(q.ctx(), answers.Credential, q.cred.key, &answerVal{Answer: answerBase(answers.Credential, o, sub, ""), Subject: sub})
-		e.d.Guard.FailedAuth(q.ctx(), q.addr)
+	if q.cred.anonymous {
+		return
 	}
+	if q.cred.keeps() {
+		e.answers.put(q.ctx(), answers.Credential, q.cred.key, &answerVal{Answer: answerBase(answers.Credential, o, sub, ""), Subject: sub})
+	}
+	e.d.Guard.FailedAuth(q.ctx(), q.addr)
 }
 
 // conditional sends the conditional request of R-BAS-022 and R-BAS-023: the caller's own credential and the

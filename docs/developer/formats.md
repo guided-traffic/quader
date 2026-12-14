@@ -419,8 +419,8 @@ duties join the four above, and kit check 19 holds them with the first:
 | A text a handler writes on a read route that names a repository the caller did not address (a member of a virtual repository), a page of the web interface or an identifier of the installation carries the same sentence without it in `errs.WithForwardDetail`, and such an extension member is added with `errs.WithInstallationExtension`; a 5xx text that names only what the caller asked for vouches for itself with `errs.WithForwardDetail` | a caller of a Bastion reads the forward text, and every other 5xx the neutral text of its status; R-BAS-029's table of what a forward relays lists the places. No check finds a missing forward text of a 4xx (H-2323): the replays' scan of `test/integration/bastion` meets only what its replays reach |
 
 The facts reach every Bastion in the handshake's format table ([R-BAS-057](../spec/bastion.md#r-bas-057--format-facts-at-the-bastion-the-handshakes-format-table-and-bound-hosts)),
-with `catalog.Facts.BoundPrefixes()`: `/v2/` for the format that declares the registry root or `BoundRegistry`, then the declared `BoundPaths`, which a
-Bastion does not serve yet ([Q-BAS-562](../spec/bastion.md#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). A route whose answers
+with `catalog.Facts.BoundPrefixes()`: `/v2/` for the format that declares the registry root or `BoundRegistry`, then the declared `BoundPaths`; a
+Bastion whose host the main installation binds to one of the format's repositories serves them as that repository ([Q-BAS-563](../spec/bastion.md#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). A route whose answers
 cannot meet the content-address or the conditional duty is listed in the fixture's `NoBastion` with the reason. A document rendered per
 caller meets the conditional duty with an `ETag` of its body and `304` to `If-None-Match`, as npm's `writeTagged`
 ([publish.go](../../internal/formats/npm/publish.go)) and OCI's `tagsReply` ([handlers_tags.go](../../internal/formats/oci/handlers_tags.go)) do.
@@ -462,8 +462,8 @@ does two things and writes no dispatcher code:
 | has a GET route whose template is that path (`Template: "/.well-known/terraform.json"`) | serves the path on a host bound to one of the format's repositories through that route, with the repository fixed (`rq.Endpoint.Bound`), and answers the `404` problem on any other host; the route also answers by path below `/api/<id>/{project}/{key}/` |
 
 `Dispatcher.BoundRepository(r, f)` ([bound.go](../../internal/api/dispatch/bound.go)) is the one reading of a binding for a format; it
-is false for a repository of another format, so a binding leaves `/v2/` and every other format's routes as they are. A Bastion answers a
-declared path `404` until it serves them ([H-3000](../spec/bastion.md#h-3000--a-bastion-does-not-serve-a-formats-declared-bound-paths)).
+is false for a repository of another format, so a binding leaves `/v2/` and every other format's routes as they are. A Bastion on a bound
+host serves the declared path as the bound repository: the handshake names the binding and its format ([Q-BAS-563](../spec/bastion.md#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)).
 
 A request through a declared path is `rq.Endpoint.Bound`, but only the registry root's routes answer on a bound host without the project
 and the key: `Host.Links` drops them for the format that declares `RegistryRoot` alone, so the links a declared path's document hands out
@@ -484,7 +484,8 @@ A client that calls `/v2/<name>/…` on the host of a name and has no setting fo
 | builds a URL with `rq.Host.Links(rq)` | on the bound host `Registry()` is the host's `/v2/`, so an upload session's `Location` stays below the path a registry token is accepted on (`protocolBase` in [host.go](../../internal/formathost/host.go)) |
 
 The fixture `testformat.Registry` ([registry.go](../../internal/formats/formattest/testformat/registry.go)) declares it, so the platform's
-tests need no real format. A Bastion serves none of it yet ([H-3118](../spec/bastion.md#h-3118--a-bastion-does-not-serve-ollamas-bound-v2)).
+tests need no real format. A Bastion on the bound host serves `/v2/` as the repository and passes the signed token request and a route's
+download grant to the main installation ([Q-BAS-563](../spec/bastion.md#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)).
 
 ## What a signed link needs of a format
 

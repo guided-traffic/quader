@@ -48,7 +48,7 @@ func anonymousRefusal(q *rq, status int) bool {
 // learn that ended meanwhile stored it (R-BAS-020). The token string outlives its request for the duration of that check only
 // (H-447).
 func (e *engine) checkInBackground(q *rq) {
-	if (q.cred.anonymous && !e.anonymousReads()) || !e.d.Link.Reachable() || !e.shapeDue(q) {
+	if (q.cred.anonymous && !e.anonymousReads()) || !q.cred.keeps() || !e.d.Link.Reachable() || !e.shapeDue(q) {
 		return
 	}
 	key := "refresh|" + q.cred.key + "|" + q.repo

@@ -27,6 +27,12 @@ func (e *engine) errInvalidToken(q *rq) *errs.Error {
 	return errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.", errs.WithChallenge(e.challenge(q, true)))
 }
 
+// errInvalidGrant is the main installation's refusal of a download grant (endpoints.md R-EP-021): 401 invalid_grant with the
+// family's challenge.
+func (e *engine) errInvalidGrant(q *rq) *errs.Error {
+	return errs.E(errs.Unauthenticated, errs.CodeInvalidGrant, "The download grant is not valid.", errs.WithChallenge(e.challenge(q, false)))
+}
+
 func (e *engine) errCredentialsRequired(q *rq) *errs.Error {
 	return errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "The request carries no credential and anonymous access is off.", errs.WithChallenge(e.challenge(q, false)))
 }

@@ -95,4 +95,11 @@ package iface
 // Version 25 (formats/oci.md Q-OCI-282, Q-OCI-283): the readers of a registry token's claims read payload version 3 alone, the one the
 // main installation issues, whose keys it derives with its incarnation; versions 1 and 2 read as outside the form, and the Bastion's own
 // anonymous token takes the form of version 3.
-const InterfaceVersion = 25
+//
+// Version 26 (R-BAS-057, Q-BAS-563): the handshake's member boundFormat ([Handshake.BoundFormat]), the format of the bound repository,
+// which the main installation now names for a repository of any format that declares a bound prefix, so a Bastion serves a declared
+// bound path and a bound format's /v2/ as that repository; and the form of a signed token request
+// ([SignedTokenRequestWellFormed]), which a Bastion passes to the main installation's token service; and the form and expiry of a
+// download grant ([DownloadGrantPresent], [DownloadGrantExpiry]), the credential of a read without Authorization whose query carries
+// one.
+const InterfaceVersion = 26

@@ -73,6 +73,7 @@ type Main struct {
 	downloadsFail int
 	formats       iface.HandshakeFormats
 	bound         string
+	boundFormat   string
 	handover      bool
 	configure     func(*iface.Configuration)
 	// cat is the registration's public catalogue (catalogue.go).
@@ -243,9 +244,11 @@ func (m *Main) SetRecordDownloads(on bool) { m.lock(func() { m.record = on }) }
 // SetFormats sets the handshake's format table (R-BAS-057); the default is [Formats].
 func (m *Main) SetFormats(t iface.HandshakeFormats) { m.lock(func() { m.formats = t }) }
 
-// SetBoundRepository sets the handshake's boundRepository (R-BAS-057): the repository the main installation binds the
-// Bastion's host to; empty binds none, the default.
-func (m *Main) SetBoundRepository(repo string) { m.lock(func() { m.bound = repo }) }
+// SetBoundRepository sets the handshake's boundRepository and boundFormat (R-BAS-057, Q-BAS-563): the repository the main
+// installation binds the Bastion's host to and its format; empty binds none, the default.
+func (m *Main) SetBoundRepository(repo, format string) {
+	m.lock(func() { m.bound, m.boundFormat = repo, format })
+}
 
 // SetHandover sets the registration's switch of the handover per blob (R-BAS-071): the handshake's member handover, and
 // whether [Main.HandOver] hands anything over. Off by default, as for a new registration.
@@ -607,6 +610,7 @@ func (m *Main) handshake(w http.ResponseWriter, r *http.Request, rt *regToken) {
 		ServerTime:       m.now().UTC(),
 		Formats:          m.formats,
 		BoundRepository:  m.bound,
+		BoundFormat:      m.boundFormat,
 		Configuration:    cfg,
 	}
 	m.mu.Unlock()

@@ -12,7 +12,8 @@ import (
 // digest outside the grammar names no blob. A remote repository answers from its upstream (remote_handlers.go), a virtual one from its
 // members (virtual.go). On the bound host, where Ollama calls, a GET without Range answers 200 with the body and the Location Ollama
 // reads the parts from (discoveryLocation), in every class. By path the answer has none: that address is for tools and tests, which send their credential with every request
-// (R-OLL-001), and a Bastion, which serves the format by path alone (H-3118), keeps no answer whose Location names one reader's grant.
+// (R-OLL-001). A Bastion, which serves the bound host as its repository (bastion.md R-BAS-057), passes the Location to the one reader
+// it names and keeps it in no entry, and reads the grant in it as a credential of its own (Q-BAS-563).
 func (f *Format) handleBlobGet(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	switch rq.Repo.Class {
 	case formats.Remote:

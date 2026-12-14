@@ -171,7 +171,7 @@ func (a *App) bastionRecognize(ep *httpserver.Endpoint, forwarded func(*http.Req
 	}
 	return bastionmain.Recognize(bastionmain.RecognizeOptions{
 		Tokens: a.bastionAuthenticator(), Metrics: a.bastionMetrics(), Throttle: a.bastionThrottle(), Egress: snap.Egress,
-		Disabled: snap.Disabled, InFlight: inflight, Serves: serves,
+		Disabled: snap.Disabled, InFlight: inflight, Serves: serves, BoundPath: a.bastionBoundPath(),
 		Source: func(r *http.Request) (string, string) {
 			src := caller.SourceFrom(r.Context())
 			return src.ClientAddr, src.UserAgent
@@ -497,16 +497,53 @@ func (a *App) bastionCheckStage(rt *endpointRuntime) func(*http.Request) (caller
 	})
 }
 
-// bastionBoundRepository is the dispatcher's reading of the binding of a request's host root for the format of the registry
-// root (R-EP-006, R-OCI-029), which the handshake names as the Bastion's bound repository (R-BAS-057); nil on a replica without a
-// format host. A binding to a repository of a format with declared bound paths is not named: a Bastion serves no declared bound
-// path yet (bastion.md Q-BAS-562, H-3000).
-func (a *App) bastionBoundRepository() func(*http.Request) (qname.Repo, bool, error) {
+// bastionBoundRepository is the dispatcher's reading of the binding of a request's host root, which the handshake names as the
+// Bastion's bound repository and its format (R-BAS-057, Q-BAS-563): for /v2/ as its match reads it (dispatch.Dispatcher
+// .RegistryBinding: a repository of the registry root's format or of one that declares BoundRegistry, R-EP-022), else for each
+// format that declares bound paths as its bound path reads it (dispatch.Dispatcher.BoundRepository, R-EP-006). A binding to a
+// repository of any other format is none, as the main installation serves nothing of it at the host's root. Nil on a replica
+// without a format host.
+func (a *App) bastionBoundRepository() func(*http.Request) (qname.Repo, string, bool, error) {
 	disp := part[formatHostArea](a.parts).disp
 	if disp == nil {
 		return nil
 	}
-	return func(r *http.Request) (qname.Repo, bool, error) { return disp.BoundRepository(r, disp.RegistryFormat()) }
+	return func(r *http.Request) (qname.Repo, string, bool, error) {
+		repo, f, bound, err := disp.RegistryBinding(r)
+		if err != nil || bound {
+			return repo, formatID(f), bound, err
+		}
+		seen := map[formats.Format]bool{}
+		for _, p := range disp.BoundPaths() {
+			f := disp.BoundPathFormat(p)
+			if f == nil || seen[f] {
+				continue
+			}
+			seen[f] = true
+			if repo, bound, err := disp.BoundRepository(r, f); err != nil || bound {
+				return repo, formatID(f), bound, err
+			}
+		}
+		return qname.Repo{}, "", false, nil
+	}
+}
+
+// bastionBoundPath reports whether a path is a bound path a format declares (dispatch.Dispatcher.BoundPathFormat): the one path
+// outside the package families a Bastion forwards (R-BAS-057, Q-BAS-563); none on a replica without a format host. The dispatcher is
+// read per request: the endpoints' chains are built before the format host's area.
+func (a *App) bastionBoundPath() func(string) bool {
+	return func(p string) bool {
+		disp := part[formatHostArea](a.parts).disp
+		return disp != nil && disp.BoundPathFormat(p) != nil
+	}
+}
+
+// formatID is the ID of a format, "" for none.
+func formatID(f formats.Format) string {
+	if f == nil {
+		return ""
+	}
+	return string(f.Descriptor().ID)
 }
 
 // <<< package 2

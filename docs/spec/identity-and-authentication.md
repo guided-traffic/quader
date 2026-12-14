@@ -3759,8 +3759,10 @@ order; each failure answers 401 `UNAUTHORIZED` in the registry's error shape and
 2. `ts` is Unix seconds within 300 seconds of the server's clock either way
    ([Q-AUTH-682](#q-auth-682--the-timestamp-window-is-five-minutes-and-the-nonce-is-not-recorded)).
 3. The signature verifies with the presented key over `GET,<URL>,<base64(hex(sha256("")))>`, where `<URL>` is the URL the client
-   built: the scheme of the realm Quader issued, the request's host with its port, the path `/v2/_token` and the raw query as received,
-   byte for byte (Ollama signs `redirectURL.String()` after `values.Encode()`). A proxy that rewrites the host or the query breaks it.
+   built: the scheme and the host with its port of the realm Quader issued (the response base URL, R-EP-003), the path `/v2/_token` and
+   the raw query as received, byte for byte (Ollama signs `redirectURL.String()` after `values.Encode()`). A proxy that rewrites the
+   query breaks it. A Bastion's forward arrives on the main installation's own host, and its realm is the Bastion's host (bastion.md
+   R-BAS-017, Q-BAS-563), so the request a client signed for a Bastion verifies.
 4. Only then is the key looked up: its fingerprint names an active `olk` row (R-AUTH-049), through the cache of R-AUTH-023 as a token's
    hash. An unknown key answers 401 whose message names the fingerprint and says where the user adds it (`/user-settings/ollama-keys`, R-UI-284).
 5. The query's `service` and `scope` are read as in R-OCI-004; the registry token names the key as the credential it narrows (R-OCI-005).
@@ -3775,7 +3777,8 @@ Acceptance criteria:
 - Unit (`internal/auth`): the stage yields the key's owner for Ollama's request; a changed query, a late `ts` and a rewritten host are
   refused without a lookup and counted against the address; an unknown key's 401 names its fingerprint and the page that adds it; an
   endpoint without `olk` refuses it; on a repository route the value is no credential; the registry token issued for the key is checked by
-  the key's hash (`TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest`).
+  the key's hash; a request signed for a Bastion's host verifies on the main installation's host with the Bastion's base URL
+  (`TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest`).
 
 ## Anonymous access and abuse protection
 

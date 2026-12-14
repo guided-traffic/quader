@@ -138,8 +138,8 @@ type State struct {
 	// names no format; Formats.Lookup then gives the defaults.
 	Formats iface.HandshakeFormats
 	// BoundRepository is the repository the main installation binds the Bastion's host to (R-BAS-057, Q-BAS-178),
-	// empty when it binds none.
-	BoundRepository string
+	// empty when it binds none; BoundFormat is its format, whose bound prefixes are served as it (Q-BAS-563).
+	BoundRepository, BoundFormat string
 	// Handover is the handshake's member handover, the registration's switch at the main installation (R-BAS-071): the
 	// engine offers to take a handover only while it is true (R-BAS-072). False before the first handshake.
 	Handover bool
@@ -364,7 +364,7 @@ func (l *Link) handshake(ctx context.Context) {
 	if err == nil {
 		// The table is data the request flow acts on; one it cannot rely on is a broken answer, like a body that does
 		// not decode (R-BAS-057).
-		if verr := hs.Formats.Validate(); verr != nil {
+		if verr := errors.Join(hs.Formats.Validate(), hs.ValidateBinding()); verr != nil {
 			err = fmt.Errorf("%w: %w", mainclient.ErrBadAnswer, verr)
 		} else if _, verr := l.o.Configuration.Apply(ctx, hs.Configuration, hs.Formats); verr != nil {
 			// A configuration the Bastion's rules refuse fails the handshake as a format table does, and the replica keeps
@@ -390,7 +390,7 @@ func (l *Link) handshake(ctx context.Context) {
 	l.st.AnonymousReads, l.st.RecordDownloads = hs.AnonymousReads, hs.RecordDownloads
 	l.st.Registration, l.st.TokenID, l.st.TokenExpiresAt = hs.Bastion.Name, hs.Bastion.TokenID, hs.Bastion.TokenExpiresAt
 	l.st.Installation = hs.Installation
-	l.st.Formats, l.st.BoundRepository = hs.Formats, hs.BoundRepository
+	l.st.Formats, l.st.BoundRepository, l.st.BoundFormat = hs.Formats, hs.BoundRepository, hs.BoundFormat
 	l.st.Handover = hs.Configuration.Switches.Handover
 	l.st.InterfaceMismatch = false
 	l.nextHandshake = now.Add(l.cfg.HandshakeInterval)

@@ -22202,11 +22202,17 @@ export interface components {
             formats: components["schemas"]["BastionHandshakeFormat"][];
             /**
              * @description The qualified name `<projectKey>/<repoKey>` the default endpoint's `host_roots` binds the host of `responseBaseUrl` to
-             *     (R-EP-006, R-BAS-057), named as the registry root reads the binding: only a repository that exists and is of the format that
-             *     declares the registry root (Q-BAS-188); absent otherwise.
+             *     (R-EP-006, R-BAS-057), named as the main installation reads the binding: only a repository that exists and whose format
+             *     declares a bound prefix, the registry root, `BoundRegistry` or bound paths (Q-BAS-188, Q-BAS-563); absent otherwise.
              * @example web/docker-hub
              */
             boundRepository?: string;
+            /**
+             * @description The format of `boundRepository`, the `id` of its entry in `formats`, present exactly when `boundRepository` is (Q-BAS-563):
+             *     the Bastion serves that entry's `boundPrefixes` as the bound repository.
+             * @example oci
+             */
+            boundFormat?: string;
             configuration: components["schemas"]["BastionConfiguration"];
         };
         /**

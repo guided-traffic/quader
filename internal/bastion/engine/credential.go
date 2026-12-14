@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
@@ -32,7 +33,20 @@ type credential struct {
 	dropped  bool
 	// link is the link in the path of /files/-/ (R-BAS-139): the request's one credential there, whatever else it sends.
 	link bool
+	// signed is a signed token request on the token service (identity-and-authentication.md R-AUTH-050, Q-BAS-563): checked by
+	// its form only and verified by the main installation; each one is new, so no answer is kept for it.
+	signed bool
+	// grant is the download grant in the query of a request without Authorization (endpoints.md R-EP-021, Q-BAS-563): checked by
+	// its form and its expiry only, verified by the main installation, and the token's own request there; its answers are kept
+	// for no one, because a grant ends at its expiry and names one reader, so every read of one costs the main installation a request,
+	// the conditional request of a kept entry at least. expires is the expiry it names.
+	grant   bool
+	expires time.Time
 }
+
+// keeps reports whether the answers the main installation gives for the credential are kept (R-BAS-020): never for a signed token
+// request or a download grant, each of which stands for one request or one reader for minutes (Q-BAS-563).
+func (c credential) keeps() bool { return !c.signed && !c.grant }
 
 // hubSpellingFormat is the format whose routes read a token in the Hub's spelling (formats.Route.HubTokenSpelling, ADR-368); the Bastion
 // links no format's code (R-BAS-001), so it is named here and held equal to the routes' declarations by
@@ -124,6 +138,54 @@ func parseCredential(h http.Header, fam family, format string) (c credential, ok
 	return parseToken(token, method)
 }
 
+// signedRequest reads the signed token request of R-AUTH-050 on a GET of the token service (Q-BAS-563): an Authorization value
+// without a scheme of the form iface.SignedTokenRequestWellFormed checks. It is a credential there and nowhere else, as at the
+// main installation, which verifies its time, its signature over the URL the client built on the Bastion's host and its key; the
+// value is forwarded unchanged. ok is false for every other request, whose credential parseCredential has read.
+func signedRequest(h http.Header, core, method string) (credential, bool) {
+	v := strings.TrimSpace(h.Get("Authorization"))
+	if core != coreToken || method != http.MethodGet || !iface.SignedTokenRequestWellFormed(v) {
+		return credential{}, false
+	}
+	return credential{token: v, key: credentialKey("Signed " + v), method: "signed", signed: true}, true
+}
+
+// grantCredential reads the download grant of R-EP-021 in the query of a request without Authorization (Q-BAS-563), as the main
+// installation's authentication stage does: there such a query is the request's credential on a route that declares it and a 401
+// everywhere else, never the anonymous caller, so the Bastion never answers it from or for the anonymous caller's answers. present
+// is false for a request with Authorization or without a grant's parameter; ok is false for a grant that is not of the minted form.
+func grantCredential(r *http.Request, hasAuth bool) (c credential, present, ok bool) {
+	raw := r.URL.RawQuery
+	if hasAuth || !iface.DownloadGrantPresent(raw) {
+		return credential{}, false, false
+	}
+	exp, ok := iface.DownloadGrantExpiry(raw)
+	return credential{key: credentialKey("Grant " + r.URL.EscapedPath() + "?" + raw), method: "grant", grant: true, expires: exp}, true, ok
+}
+
+// grantMark ends the cache target of a read that carries a download grant (grantTarget): no path or query holds a NUL byte.
+const grantMark = "\x00grant"
+
+// grantTarget is the target a read that carries a download grant is kept under (R-BAS-018, Q-BAS-563): the path and the query
+// without the grant's parameters, marked as a grant's. The bytes one grant's read fills serve the next grant's read of the same path,
+// each after the conditional request in which the main installation verifies that grant, since no answer is kept for a grant; a read
+// without a grant never reaches them, because the main installation answers it at the same path otherwise (an Ollama blob with the
+// redirect that names a grant).
+func grantTarget(r *http.Request) string {
+	t := r.URL.EscapedPath()
+	var rest []string
+	for part := range strings.SplitSeq(r.URL.RawQuery, "&") {
+		name, _, _ := strings.Cut(part, "=")
+		if part != "" && !iface.DownloadGrantPresent(name+"=") {
+			rest = append(rest, part)
+		}
+	}
+	if len(rest) > 0 {
+		t += "?" + strings.Join(rest, "&")
+	}
+	return t + grantMark
+}
+
 // parseToken classifies a Quader token: the syntax and the checksum, never a Bastion token (R-BAS-019) and never a link, which is a
 // credential of its route's path only (R-BAS-139, storage.md R-STOR-112).
 func parseToken(token, method string) (credential, bool) {
@@ -140,7 +202,7 @@ func parseToken(token, method string) (credential, bool) {
 // browser, which Fetch Metadata headers reveal (the choice of internal/auth, Q-AUTH-173).
 func (e *engine) challenge(q *rq, rejected bool) string {
 	if q.fam == familyRegistry && q.core != coreToken {
-		return e.registryChallenge(rejected)
+		return e.registryChallenge(registryScope(q.r.URL.EscapedPath()), rejected)
 	}
 	if q.r.Header.Get("Sec-Fetch-Mode") != "" || q.r.Header.Get("Sec-Fetch-Dest") != "" {
 		return `Bearer realm="quader"`

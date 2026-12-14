@@ -246,7 +246,7 @@ func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time)
 	case iface.SubjectToken:
 		q.subject = sub
 		e.learnSubject(q, sub)
-		if !q.cred.anonymous {
+		if !q.cred.anonymous && q.cred.keeps() {
 			e.answers.put(ctx, answers.Credential, q.cred.key, &answerVal{Answer: answerBase(answers.Credential, sent, sub, ""), Subject: sub})
 		}
 	case iface.SubjectInvalid:
@@ -257,7 +257,7 @@ func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time)
 		}
 		e.keepInvalid(q, sent)
 	}
-	if m.Read.Valid() && q.repo != "" && m.Repository == q.repo && (sub.Kind == iface.SubjectToken || sub.Kind == iface.SubjectAnonymous) {
+	if q.cred.keeps() && m.Read.Valid() && q.repo != "" && m.Repository == q.repo && (sub.Kind == iface.SubjectToken || sub.Kind == iface.SubjectAnonymous) {
 		read := capRead(q.cred, m.Read)
 		status := 0
 		if read == iface.ReadNone {
@@ -279,8 +279,12 @@ func entryPackage(q *rq, m iface.Marking) string {
 	return m.Package
 }
 
-// putURL keeps the URL answer of this credential and cache key: allowed, or the refusal.
+// putURL keeps the URL answer of this credential and cache key: allowed, or the refusal; none for a credential whose answers are
+// not kept (credential.keeps).
 func (e *engine) putURL(q *rq, sent time.Time, allowed bool, ref *refusal) {
+	if !q.cred.keeps() {
+		return
+	}
 	sub := q.subject
 	if q.cred.anonymous {
 		sub = iface.Subject{Kind: iface.SubjectAnonymous}

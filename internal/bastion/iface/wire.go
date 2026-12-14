@@ -67,8 +67,14 @@ type Handshake struct {
 	Formats HandshakeFormats `json:"formats"`
 	// BoundRepository is the qualified name "<projectKey>/<repoKey>" the default
 	// endpoint's host_roots binds the host of [Handshake.ResponseBaseURL] to
-	// (R-EP-006, R-BAS-057, Q-BAS-178), absent when it binds none.
+	// (R-EP-006, R-BAS-057, Q-BAS-178), absent when it binds none or the
+	// repository's format declares no bound prefix.
 	BoundRepository string `json:"boundRepository,omitempty"`
+	// BoundFormat is the format of [Handshake.BoundRepository], the ID of its
+	// entry in [Handshake.Formats], present exactly when BoundRepository is
+	// (Q-BAS-563): the Bastion serves that entry's bound prefixes as the bound
+	// repository.
+	BoundFormat string `json:"boundFormat,omitempty"`
 	// Configuration is the registration's configuration (R-BAS-093): its switches, the handover per blob among them, and
 	// its limits. Always present; the Bastion refuses a handshake whose configuration breaks [Configuration.Validate].
 	Configuration Configuration `json:"configuration"`
@@ -283,6 +289,24 @@ func (t HandshakeFormats) Validate() error {
 		return errors.New("bastion handshake: more than one format declares the registry root")
 	}
 	return nil
+}
+
+// ValidateBinding checks the binding as the Bastion reads it (R-BAS-057, Q-BAS-563): [Handshake.BoundRepository] and
+// [Handshake.BoundFormat] come together, and the format is an entry of the table that declares a bound prefix. A binding the
+// Bastion could not classify by is a broken answer, like a format table it cannot rely on.
+func (h Handshake) ValidateBinding() error {
+	switch {
+	case h.BoundRepository == "" && h.BoundFormat == "":
+		return nil
+	case h.BoundRepository == "" || h.BoundFormat == "":
+		return fmt.Errorf("bastion handshake: the binding names the repository %q and the format %q; both or neither", h.BoundRepository, h.BoundFormat)
+	}
+	for _, f := range h.Formats {
+		if f.ID == h.BoundFormat && len(f.BoundPrefixes) > 0 {
+			return nil
+		}
+	}
+	return fmt.Errorf("bastion handshake: the bound format %q is no entry of the table with a bound prefix", h.BoundFormat)
 }
 
 // HandshakeBastion identifies the registration and the token in use.

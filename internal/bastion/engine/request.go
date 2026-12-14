@@ -380,10 +380,12 @@ func (e *engine) stepBlocked(q *rq) bool {
 }
 
 // readPath is step 3: only /api/<format>/<projectKey>/<repoKey>/…, /files/<projectKey>/<repoKey>/… and the registry root
-// /v2/…, on a bound host as the bound repository, are served (R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057, Q-BAS-562). A path that is not served is
-// answered 404 by stepRefusal, after the request limit; below /v2/ NAME_UNKNOWN in the distribution's shape. The credential
-// of the request is read once the family is known, because a registry token is a credential below /v2/ only (R-BAS-052); it is
-// read for a path that is not served too, because its syntax chooses the class of the limit that counts the request (Q-BAS-529).
+// /v2/…, and on a bound host the bound format's declared paths and /v2/ as the bound repository, are served (R-BAS-003, R-BAS-050,
+// R-BAS-051, R-BAS-057, Q-BAS-563). A path that is not served is answered 404 by stepRefusal, after the request limit; below /v2/
+// NAME_UNKNOWN in the distribution's shape. The credential of the request is read once the family is known, because a registry token
+// is a credential below /v2/ only (R-BAS-052); it is read for a path that is not served too, because its syntax chooses the class of
+// the limit that counts the request (Q-BAS-529). A signed token request on the token service and a download grant in the query of a
+// request without Authorization are credentials of their own (Q-BAS-563); a grant's read is kept under grantTarget.
 func (e *engine) readPath(q *rq) {
 	c, ok := e.classifyRq(q)
 	if !ok {
@@ -402,6 +404,13 @@ func (e *engine) readPath(q *rq) {
 		return
 	}
 	q.cred, q.credOK = parseCredential(q.r.Header, q.fam, q.format)
+	if c, ok := signedRequest(q.r.Header, q.core, q.r.Method); ok && !q.credOK {
+		q.cred, q.credOK = c, true
+	}
+	if c, present, ok := grantCredential(q.r, q.hasAuth); present {
+		q.cred, q.credOK, q.hasAuth = c, ok, true
+		q.target = grantTarget(q.r)
+	}
 	// An anonymous registry token is no credential: the request takes the anonymous limits and slots (Q-BAS-168).
 	q.hasAuth = q.hasAuth && !q.cred.dropped
 }
@@ -480,6 +489,10 @@ func (e *engine) stepCredentials(q *rq) bool {
 	c, ok := q.cred, q.credOK
 	if !ok {
 		e.d.Guard.FailedAuth(q.ctx(), q.addr)
+		if c.grant {
+			e.refuse(q, e.errInvalidGrant(q), metrics.RefusedInvalid)
+			return false
+		}
 		if c.link {
 			e.refuseLink(q, metrics.RefusedInvalid)
 			return false
@@ -491,6 +504,12 @@ func (e *engine) stepCredentials(q *rq) bool {
 		// The end of a registry token's life, which a client answers with a new token request: no request, and no
 		// failed authentication (R-BAS-052).
 		e.refuse(q, e.errInvalidToken(q), metrics.RefusedInvalid)
+		return false
+	}
+	if c.grant && !e.now().Before(c.expires) {
+		// An expired grant, which the client answers with a new request to the API that named it: no request, and no failed
+		// authentication (Q-BAS-563).
+		e.refuse(q, e.errInvalidGrant(q), metrics.RefusedInvalid)
 		return false
 	}
 	if c.anonymous {

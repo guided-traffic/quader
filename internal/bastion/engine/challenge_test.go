@@ -18,10 +18,13 @@ import (
 
 const registryChallengeOfTheBastion = `Bearer realm="https://packages.example.com/v2/_token",service="packages.example.com"`
 
-// wantChallenge fails unless the answer is the Bastion's own registry challenge.
-func wantChallenge(t *testing.T, what string, w *httptest.ResponseRecorder) {
+// appScope is the scope a read of the image team/app of the double's repository needs, which the challenge names (Q-BAS-564).
+const appScope = `,scope="repository:` + pkgRepo + `/team/app:pull"`
+
+// wantChallenge fails unless the answer is the Bastion's own registry challenge with the scope, "" or appScope.
+func wantChallenge(t *testing.T, what string, w *httptest.ResponseRecorder, scope string) {
 	t.Helper()
-	if w.Code != http.StatusUnauthorized || w.Header().Get("Www-Authenticate") != registryChallengeOfTheBastion {
+	if w.Code != http.StatusUnauthorized || w.Header().Get("Www-Authenticate") != registryChallengeOfTheBastion+scope {
 		t.Fatalf("%s: %d %v, want 401 with the Bastion's challenge", what, w.Code, w.Header())
 	}
 }
@@ -31,9 +34,9 @@ func wantChallenge(t *testing.T, what string, w *httptest.ResponseRecorder) {
 // HEAD of the tag with the registry token, then the blobs.
 func (p *pkgHarness) dockerPull(t *testing.T, tag string, blobs []string, reg string) {
 	t.Helper()
-	wantChallenge(t, "the version check", p.get("/v2/"))
+	wantChallenge(t, "the version check", p.get("/v2/"), "")
 	w := p.do(http.MethodHead, tag, nil)
-	wantChallenge(t, "the HEAD of the tag without a credential", w)
+	wantChallenge(t, "the HEAD of the tag without a credential", w, appScope)
 	form := "grant_type=password&username=alice&password=" + url.QueryEscape(p.full) +
 		"&service=packages.example.com&scope=repository%3Aweb%2Fdocker%2Fteam%2Fapp%3Apull"
 	w = p.do(http.MethodPost, "/v2/_token", strings.NewReader(form), "Content-Type", "application/x-www-form-urlencoded")
@@ -103,7 +106,7 @@ func TestR_BAS_022_TheAnonymousChallengeIsTheBastionsAfterTheFirst(t *testing.T)
 
 	m := p.mark()
 	w := p.do(http.MethodHead, tag, nil)
-	wantChallenge(t, "the first HEAD without a credential", w)
+	wantChallenge(t, "the first HEAD without a credential", w, appScope)
 	p.e.wg.Wait()
 	p.wantCost(t, "the first request without a credential", m, 1, 0, 1)
 	if r := p.main.requests()[m+1]; r.Check == nil || r.Check.Credential != nil || r.Class != mainclient.Anonymous {
@@ -125,7 +128,7 @@ func TestR_BAS_022_TheAnonymousChallengeIsTheBastionsAfterTheFirst(t *testing.T)
 			{"a HEAD with the Bastion's anonymous token", http.MethodHead, tag, []string{"Authorization", bearer(anonymousToken)}},
 		} {
 			w := p.do(c.method, c.path, nil, c.hdr...)
-			wantChallenge(t, c.what, w)
+			wantChallenge(t, c.what, w, appScope)
 			if c.method == http.MethodGet {
 				if code, detail := registryError(t, w); code != "UNAUTHORIZED" || detail != "credentials_required" {
 					t.Fatalf("%s: %s %s", c.what, code, detail)
@@ -143,7 +146,7 @@ func TestR_BAS_022_TheAnonymousChallengeIsTheBastionsAfterTheFirst(t *testing.T)
 		p.clock.advance(answersSkew)
 		m := p.mark()
 		w := p.do(http.MethodHead, tag, nil)
-		wantChallenge(t, "the HEAD after a grants entry", w)
+		wantChallenge(t, "the HEAD after a grants entry", w, appScope)
 		p.e.wg.Wait()
 		p.wantCost(t, "the HEAD after a grants entry", m, 1, 0, 1)
 	})
@@ -153,7 +156,7 @@ func TestR_BAS_022_TheAnonymousChallengeIsTheBastionsAfterTheFirst(t *testing.T)
 		p.site.mu.Unlock()
 		m := p.mark()
 		w := p.do(http.MethodHead, tag, nil)
-		wantChallenge(t, "the HEAD within the period", w)
+		wantChallenge(t, "the HEAD within the period", w, appScope)
 		p.wantCost(t, "the HEAD within the period", m, 0, 0, 0)
 		p.clock.advance(p.cfg.Bastion.Answers.Period)
 		m = p.mark()

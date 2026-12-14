@@ -50,6 +50,10 @@ type RecognizeOptions struct {
 	// (httpserver.Endpoint.ServesRequest, Q-ARCH-306). An interface path or a forward of a family it does not serve is answered
 	// like a path without a route, so the answers tell no replica's role (H-521). Nil serves every family.
 	Serves func(path string) bool
+	// BoundPath reports whether an unescaped path is a bound path a format declares (endpoints.md R-EP-006): a Bastion forwards it
+	// from a host the handshake names bound to a repository of that format (R-BAS-057, Q-BAS-563), and its route tells the marking
+	// its kind as a route below /api/<format>/ does. Nil admits none.
+	BoundPath func(path string) bool
 	// Problem renders an error as the problem details of the management API, whatever the path: the
 	// answers of this stage concern the Bastion, never the caller, so a package route does not render
 	// them in its format's shape (R-BAS-008). The composition root passes errs.Write with the request's ID
@@ -94,9 +98,10 @@ const maxReplicaName = 253
 //     answers 400 bastion_interface_mismatch with the member interfaceVersion, and is served in no other way.
 //   - An interface path of a family the endpoint does not serve ([RecognizeOptions.Serves]) is no interface call: the request
 //     stays ordinary.
-//   - A forward whose path is not one of the package clients' families (/api/<format>/, /files/ and the registry
-//     root /v2/, decoded as the router decodes it), or is one the endpoint does not serve, answers 404 not_found: a Bastion forwards nothing else, and no
-//     other route runs for it, with the caller's credential or without one (R-BAS-014, R-BAS-051, Q-BAS-115).
+//   - A forward whose path is not one of the package clients' families (/api/<format>/, /files/, the registry root /v2/ and a
+//     format's declared bound path, decoded as the router decodes it), or is one the endpoint does not serve, answers 404 not_found:
+//     a Bastion forwards nothing else, and no other route runs for it, with the caller's credential or without one (R-BAS-014,
+//     R-BAS-051, Q-BAS-115, Q-BAS-563).
 //   - Otherwise the request carries a [Recognition]; every answer to it has Quader-Bastion-Interface. On an
 //     interface route the validated token is taken out of Authorization, so no later stage sees it; on a
 //     forwarded request Quader-Bastion-Authorization is taken out of the request the stages behind receive
@@ -158,7 +163,7 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 				// (R-BAS-099, Q-BAS-321).
 				r = r.WithContext(errs.WithBastionForward(r.Context()))
 			}
-			if !route && (!forwardablePath(segs) || !o.serves(r.URL.Path)) {
+			if !route && ((!forwardablePath(segs) && !o.boundPath(r.URL.Path)) || !o.serves(r.URL.Path)) {
 				// The route-family backstop: whatever the Bastion sent, a forward reaches no route of the management
 				// API, the login tree or the UI, nor one of a family this endpoint does not serve. The answer is the one every
 				// path without a route gets.
@@ -299,6 +304,11 @@ func forwardablePath(segs []string) bool {
 		return true
 	}
 	return false
+}
+
+// boundPath reports whether path is a format's declared bound path ([RecognizeOptions.BoundPath]).
+func (o RecognizeOptions) boundPath(path string) bool {
+	return o.BoundPath != nil && o.BoundPath(path)
 }
 
 // serves reports whether the endpoint serves the family of path ([RecognizeOptions.Serves]).

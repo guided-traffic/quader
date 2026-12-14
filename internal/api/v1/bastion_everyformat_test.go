@@ -152,18 +152,18 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 	}
 	t.Run("an unbound host", func(t *testing.T) {
 		svc := base
-		svc.BoundRepository = func(*http.Request) (qname.Repo, bool, error) { return qname.Repo{}, false, nil }
+		svc.BoundRepository = func(*http.Request) (qname.Repo, string, bool, error) { return qname.Repo{}, "", false, nil }
 		h := handshake(t, svc)
-		if len(h.Formats) != len(table) || h.BoundRepository != "" {
+		if len(h.Formats) != len(table) || h.BoundRepository != "" || h.BoundFormat != "" {
 			t.Fatalf("%+v", h)
 		}
 	})
-	t.Run("a host bound to an OCI remote", func(t *testing.T) {
+	t.Run("a host bound to an OCI remote names the repository and its format", func(t *testing.T) {
 		svc := base
-		svc.BoundRepository = func(*http.Request) (qname.Repo, bool, error) {
-			return qname.Repo{Project: "web", Key: "docker-hub"}, true, nil
+		svc.BoundRepository = func(*http.Request) (qname.Repo, string, bool, error) {
+			return qname.Repo{Project: "web", Key: "docker-hub"}, "oci", true, nil
 		}
-		if h := handshake(t, svc); h.BoundRepository != "web/docker-hub" {
+		if h := handshake(t, svc); h.BoundRepository != "web/docker-hub" || h.BoundFormat != "oci" {
 			t.Fatalf("%+v", h)
 		}
 	})
@@ -176,7 +176,9 @@ func TestR_BAS_057_TheHandshakeCarriesTheFormatTable(t *testing.T) {
 	})
 	t.Run("a failed lookup of the binding is the handshake's error", func(t *testing.T) {
 		svc := base
-		svc.BoundRepository = func(*http.Request) (qname.Repo, bool, error) { return qname.Repo{}, false, errors.New("lookup failed") }
+		svc.BoundRepository = func(*http.Request) (qname.Repo, string, bool, error) {
+			return qname.Repo{}, "", false, errors.New("lookup failed")
+		}
 		s := newSetup(t, func(o *Options) { o.Bastion = svc }, nil)
 		r := httptest.NewRequest(http.MethodGet, iface.PathHandshake, nil)
 		r = r.WithContext(bastionmain.WithRecognition(r.Context(), bastionmain.Recognition{Bastion: "partners", Route: true, Interface: iface.InterfaceVersion}))

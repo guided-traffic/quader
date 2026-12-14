@@ -45,10 +45,11 @@ type BastionServices struct {
 	// Formats is the handshake's format table (R-BAS-057), [BastionFormatTable] of the registered formats; nil answers an
 	// empty table.
 	Formats iface.HandshakeFormats
-	// BoundRepository is the dispatcher's reading of the binding of the request's host root (dispatch.Dispatcher
-	// .BoundRepository): the repository of the format that declares the registry root which host_roots binds the host to,
-	// false for an unbound host (R-EP-006, R-BAS-057, Q-BAS-188). Nil binds nothing.
-	BoundRepository func(*http.Request) (qname.Repo, bool, error)
+	// BoundRepository is the dispatcher's reading of the binding of the request's host root: the repository host_roots binds the
+	// host to and its format's ID, when the repository exists and its format declares a bound prefix (the registry root, BoundRegistry
+	// or bound paths); false for an unbound host and every other binding (R-EP-006, R-BAS-057, Q-BAS-188, Q-BAS-563). Nil binds
+	// nothing.
+	BoundRepository func(*http.Request) (repo qname.Repo, format string, bound bool, err error)
 	// Configuration answers the configuration of the recognized registration (R-BAS-093): from the replica's snapshot of the
 	// registrations, read from the database for a registration the snapshot does not hold yet; nil answers 503.
 	Configuration func(ctx context.Context, rec bastionmain.Recognition) (iface.Configuration, error)

@@ -755,18 +755,21 @@ func (s *Stage) byOllamaKey(r *http.Request, path string, ep EndpointRules, valu
 	return s.accept(r, ep, info, Credential{Method: MethodOllamaKey, ExpiresAt: info.ExpiresAt}, reject)
 }
 
-// signedURL is the URL Ollama signs a token request with (R-AUTH-050 step 3): the scheme of the realm Quader issued, the request's
-// host with its port, the token service's path and the raw query as received, byte for byte.
+// signedURL is the URL Ollama signs a token request with (R-AUTH-050 step 3): the scheme and the host with its port of the realm
+// Quader issues for the request, the token service's path and the raw query as received, byte for byte. Ollama builds the URL from
+// the realm of the challenge, which names the request's response base URL (R-OCI-004); a Bastion's forward reaches this host with
+// the Bastion's base URL as its response base URL (bastion.md R-BAS-017), so the request a client signed for the Bastion's host
+// verifies here (Q-BAS-563). Without a realm the request's own host stands.
 func (s *Stage) signedURL(r *http.Request) string {
-	scheme := "https"
+	scheme, host := "https", r.Host
 	if s.o.RegistryRealm != nil {
 		if realm, _ := s.o.RegistryRealm(r); realm != "" {
-			if u, err := url.Parse(realm); err == nil && u.Scheme != "" {
-				scheme = u.Scheme
+			if u, err := url.Parse(realm); err == nil && u.Scheme != "" && u.Host != "" {
+				scheme, host = u.Scheme, u.Host
 			}
 		}
 	}
-	out := scheme + "://" + r.Host + registrytoken.TokenPath
+	out := scheme + "://" + host + registrytoken.TokenPath
 	if r.URL.RawQuery != "" {
 		out += "?" + r.URL.RawQuery
 	}

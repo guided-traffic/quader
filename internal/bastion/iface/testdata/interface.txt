@@ -1,4 +1,4 @@
-interface version 25
+interface version 26
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -195,6 +195,7 @@ func (HandoverKey) Present() bool
 func (HandoverKey) String() string
 func (HandoverOffer) Set(h http.Header)
 func (HandoverOffer) String() string
+func (Handshake) ValidateBinding() error
 func (HandshakeFormat) CapRetryAfter(d time.Duration) time.Duration
 func (HandshakeFormat) ReadsWithBody(method, escapedPath string) bool
 func (HandshakeFormats) Lookup(id string) HandshakeFormat
@@ -214,6 +215,8 @@ func (UsageReport) MarshalJSON() ([]byte, error)
 func (UsageReport) Validate() error
 func DecodeHandover(v string) (Handover, error)
 func DecodeStrict(r io.Reader, v any) error
+func DownloadGrantExpiry(rawQuery string) (exp time.Time, ok bool)
+func DownloadGrantPresent(rawQuery string) bool
 func ETagContentAddress(etag string) (string, bool)
 func EncodeHandover(h Handover) (string, error)
 func FigureNames() []string
@@ -238,6 +241,7 @@ func RegistryTokenExpiry(s string) (time.Time, bool)
 func RegistryTokenGrant(s string) (RegistryGrant, bool)
 func RegistryTokenWellFormed(s string) bool
 func SharingStates() []Sharing
+func SignedTokenRequestWellFormed(v string) bool
 func StripMarking(h http.Header)
 func TimeFormats() []string
 func ValidPackage(name string) bool
@@ -448,6 +452,7 @@ type HandoverState: field LastRead *time.Time `json:"lastRead"`
 type Handshake struct
 type Handshake: field AnonymousReads bool `json:"anonymousReads"`
 type Handshake: field Bastion HandshakeBastion `json:"bastion"`
+type Handshake: field BoundFormat string `json:"boundFormat,omitempty"`
 type Handshake: field BoundRepository string `json:"boundRepository,omitempty"`
 type Handshake: field Configuration Configuration `json:"configuration"`
 type Handshake: field Feed HandshakeFeed `json:"feed"`

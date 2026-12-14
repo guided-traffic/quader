@@ -56,7 +56,8 @@ type Client struct {
 	Tokens int
 }
 
-// New is an Ollama server with the key that sends every request to addr.
+// New is an Ollama server with the key that sends every request to addr, in plain HTTP whatever the scheme of its URL: a URL on
+// https names the host a TLS terminator in front of addr would answer for (a Bastion's base URL), and Ollama signs it as it is.
 func New(t *testing.T, addr string, key ssh.Signer) *Client {
 	d := &net.Dialer{Timeout: 5 * time.Second}
 	tr := &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
@@ -64,11 +65,26 @@ func New(t *testing.T, addr string, key ssh.Signer) *Client {
 	}}
 	t.Cleanup(tr.CloseIdleConnections)
 	hc := &http.Client{
-		Transport: tr, Timeout: 30 * time.Second,
+		Transport: plain{tr}, Timeout: 30 * time.Second,
 		// Ollama follows a same-origin redirect of a blob's discovery; Quader answers none, and a redirect is an answer to look at.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	return &Client{t: t, key: key, hc: hc}
+}
+
+// plain sends a request of either scheme in plain HTTP, with the URL's host as its Host; one on https carries X-Forwarded-Proto and
+// X-Forwarded-Host, as the TLS terminator in front of addr would send them.
+type plain struct{ rt http.RoundTripper }
+
+func (p plain) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme != "https" {
+		return p.rt.RoundTrip(r)
+	}
+	c := r.Clone(r.Context())
+	c.URL.Scheme = "http"
+	c.Header.Set("X-Forwarded-Proto", "https")
+	c.Header.Set("X-Forwarded-Host", r.URL.Host)
+	return p.rt.RoundTrip(c)
 }
 
 // Send is one request: with the registry token as Bearer when bearer is set, as makeRequest adds it; the body is read whole.
