@@ -298,6 +298,7 @@ func TestR_STOR_045_TheCacheCleanupRemovesWhatNoClientUsedForTheRepositorysPerio
 
 	c, err := remotecache.New(remotecache.Options{
 		DB: e.db, Repos: e.r.App.Repositories(), Items: func() remotecache.Remover { return e.r.App.Items() },
+		Documents: e.r.App.DocumentRows,
 	})
 	must(t, err)
 	res, err := c.Clean(ctx, remotecache.Checkpoint{}, func(remotecache.Checkpoint) error { return nil })

@@ -39,6 +39,9 @@ type twinStore struct {
 	Forgotten []int64
 	// Recorded are the cached files whose suites and components a fill recorded (R-DEB-025).
 	Recorded []int64
+	// Dropped are the removed index copies whose rows a removal asked to drop (storage.md R-STOR-045); the guard that keeps the rows
+	// of an index with another stored copy is the SQL's, tested against PostgreSQL.
+	Dropped []rows.RemovedIndex
 	// entries are the rows of a remote's parsed indexes by path, as EntryDigest reads them (R-DEB-022).
 	entries map[string]rows.Entry
 	// live, when set, says whether the item at a path is live in the host, so that the files of a version that remain are counted as the
@@ -93,6 +96,13 @@ func (t *twinStore) ForgetCached(_ context.Context, _ formats.Tx, _ int64, itemI
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.Forgotten = append(t.Forgotten, itemIDs...)
+	return nil
+}
+
+func (t *twinStore) DropIndexes(_ context.Context, _ formats.Tx, _ int64, gone []rows.RemovedIndex) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.Dropped = append(t.Dropped, gone...)
 	return nil
 }
 

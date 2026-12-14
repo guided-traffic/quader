@@ -187,6 +187,39 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 	return decision, ev.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(ev.Repo.ID, doc.Name))
 }
 
+// DropDocumentRows implements [formats.DocumentRowsDropper]: the package documents the cache cleanup removes take their records, the
+// versions' facts and the search columns, in the cleanup's transaction (storage.md R-STOR-045, Q-STOR-787). The facts of a version
+// whose tarball the repository holds stay (Q-STOR-788). The keys and the attestations own no row, and a path that is no package's
+// full document recorded none.
+func (a remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e formats.RemovedDocuments) error {
+	var names []string
+	for _, d := range e.Documents {
+		if _, _, _, sig := signaturePath(d.Path.Path); sig || d.Variant != documentVariant {
+			continue
+		}
+		if n, document, err := a.target(d.Path); err == nil && document {
+			names = append(names, n.String())
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	st, err := storeOf(e.Data)
+	if err != nil {
+		return err
+	}
+	if err := st.DropDocuments(ctx, tx, e.Repo.ID, names); err != nil {
+		return err
+	}
+	// The search and the merged documents read the records: a removed document leaves both at once (R-REPO-020).
+	for _, n := range names {
+		if err := e.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(e.Repo.ID, n)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Rewrite renders a stored full document for one response of the repository the links
 // belong to: every dist.tarball under its registry URL (R-NPM-025, R-REPO-043), every
 // other member unchanged (R-NPM-027).

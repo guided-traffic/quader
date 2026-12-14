@@ -561,7 +561,9 @@ func (a *App) wireFormats(_ context.Context, in infra, fp formatPortsArea, vr vi
 		}
 		return h, nil
 	}, d)
-	out := formatsArea{deps: d, hooks: mw.hooks(vz.hooks(formathost.NewHooks(d))), seam: seam}
+	hooks := formathost.NewHooks(d)
+	a.formatHooks.set(hooks)
+	out := formatsArea{deps: d, hooks: mw.hooks(vz.hooks(hooks)), seam: seam}
 	if sg.store != nil {
 		out.discoverer = &formathost.Discoverer{Deps: d, Items: sg.store, DB: in.db, Blobs: in.blobs}
 	}

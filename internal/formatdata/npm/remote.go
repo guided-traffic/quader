@@ -221,3 +221,20 @@ func (s *Store) HeldRemoved(ctx context.Context, repoID int64, name string) ([]r
 	})
 	return out, err
 }
+
+// DropDocuments drops the records of the package documents the cache cleanup removes, in its transaction (storage.md R-STOR-045,
+// Q-STOR-787): a package whose versions the repository holds no tarball of loses its record and its versions' facts; one that holds
+// such a tarball keeps its record and the facts of the held versions alone (Q-STOR-788).
+func (s *Store) DropDocuments(ctx context.Context, tx meta.Tx, repoID int64, names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	if err := qs.NPMRemoteDropPackages(ctx, q.NPMRemoteDropPackagesParams{RepoID: repoID, Names: names}); err != nil {
+		return err
+	}
+	return qs.NPMRemoteDropVersions(ctx, q.NPMRemoteDropVersionsParams{RepoID: repoID, Names: names})
+}

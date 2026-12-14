@@ -6,7 +6,9 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -30,6 +32,7 @@ import (
 //	                  PrepareFill: at most 32 MiB, the parse charged, the entries that changed: URL map charts/<name>/<archive>[.prov]
 //	                  OnFill: their rows written, the rows of entries the upstream dropped deleted, the revision raised
 //	                  the handler: Quader's index rendered from the rows (handlers_remote.go)
+//	                  remote-cache-cleanup: DropDocumentRows takes every row with the removed index (R-STOR-045)
 //	GET charts/<name>/<archive> ─▶ BeforeArtifact: the entry's digest ─▶ the URL map's address, the bytes checked
 //	                  OnCommit: the version row (remote_fill.go)
 
@@ -61,6 +64,9 @@ func remoteFacts(d *formats.Descriptor) {
 	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
 	d.VersionCanon = versionCanon{}              // the canonical SemVer of R-HELM-004: delivery rules and the catalogue
 	d.DownloadUnit = formats.DownloadUnitVersion // an archive and its .prov one caller fetches are one download (R-OPS-049)
+	// A remote's fill records the entries of the index; the cache cleanup takes them with the index (storage.md R-STOR-045,
+	// remote_store.go DropDocumentRows).
+	d.DocumentRows = true
 }
 
 // Remote returns the format's remote adapter.
@@ -324,6 +330,42 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 		}
 	}
 	return formats.FillByFetchTime, nil
+}
+
+// DropDocumentRows implements [formats.DocumentRowsDropper]: the cache cleanup that removes the stored upstream index takes its rows,
+// in the cleanup's transaction (storage.md R-STOR-045, Q-STOR-787). Every entry goes, the revision is raised so that Quader's index of
+// the remote is rendered anew from the versions the remote stored, which stay, and each chart is announced to the merges of virtual
+// repositories (R-REPO-020). The index is the remote's one document: any other path recorded no row.
+func (a remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e formats.RemovedDocuments) error {
+	if !slices.ContainsFunc(e.Documents, func(d formats.RemovedDocument) bool { return isIndex(d.Path) }) {
+		return nil
+	}
+	st, err := portOf(e.Data)
+	if err != nil {
+		return err
+	}
+	stored, err := st.RemoteEntrySums(ctx, tx, e.Repo.ID)
+	if err != nil || len(stored) == 0 {
+		return err
+	}
+	drop := make([]rows.EntryKey, 0, len(stored))
+	names := map[string]bool{}
+	for k := range stored {
+		drop = append(drop, k)
+		names[k.Name] = true
+	}
+	if err := st.DropRemoteEntries(ctx, tx, e.Repo.ID, drop); err != nil {
+		return err
+	}
+	if _, err := st.RaiseRevision(ctx, tx, e.Repo.ID); err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		if err := e.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(e.Repo.ID, name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Rewrite returns the stored upstream index unchanged: it is never served. Quader's index of a remote is rendered from its rows

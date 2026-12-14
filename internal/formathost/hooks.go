@@ -265,6 +265,34 @@ func (h *Hooks) OnItemsRestored(ctx context.Context, tx meta.Tx, e items.Restore
 	return r.OnItemsRestored(ctx, tx, ev)
 }
 
+// OnDocumentsRemoved is the format's [formats.DocumentRowsDropper] for the metadata entries the task remote-cache-cleanup removed, in
+// the transaction that removed them (storage.md R-STOR-045, Q-STOR-787): paths and variants are the entries', in the same order. A
+// repository whose format is not registered, or whose remote adapter writes no row of a document, has nothing to drop.
+func (h *Hooks) OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths, variants []string) error {
+	f, ok := h.d.lookup(repo.Format)
+	if !ok {
+		return nil
+	}
+	rd := formats.CapabilitiesOf(f).Remote.Rows
+	if rd == nil || len(paths) == 0 {
+		return nil
+	}
+	if len(variants) != len(paths) {
+		return errs.E(errs.Internal, errs.CodeInternal, "The removed documents name a variant per path.")
+	}
+	w, err := h.d.writerForEvent(tx, refOf(repo), repo.Format)
+	if err != nil {
+		return err
+	}
+	docs := make([]formats.RemovedDocument, len(paths))
+	for i, p := range paths {
+		docs[i] = formats.RemovedDocument{Path: formats.Path{Path: p}, Variant: variants[i]}
+	}
+	return rd.DropDocumentRows(ctx, tx, formats.RemovedDocuments{
+		Repo: refOf(repo), Documents: docs, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID),
+	})
+}
+
 // LockRemoval implements [items.RemovalLocker].
 func (h *Hooks) LockRemoval(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) error {
 	if _, ok := h.d.lookup(repo.Format); !ok {

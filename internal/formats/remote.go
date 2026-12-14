@@ -481,6 +481,36 @@ type RemoteCaps struct {
 	Index IndexReader
 	// Hint reads the answer of the upstream test's probe (R-REPO-024, ADR-329); nil for an adapter that adds nothing to the test.
 	Hint ProbeHinter
+	// Rows drops the rows the format parsed from metadata documents the cache cleanup removes (storage.md R-STOR-045, Q-STOR-787); nil for
+	// an adapter whose fill writes none (Descriptor.DocumentRows false).
+	Rows DocumentRowsDropper
+}
+
+// DocumentRowsDropper is an optional interface of a [RemoteAdapter] whose OnFill writes rows it parsed from a metadata document
+// ([Descriptor.DocumentRows]): npm's package and version records, a Helm index's entries, a Debian index's rows. The task
+// remote-cache-cleanup calls DropDocumentRows in the transaction that deletes the documents' cache entries, once per batch of at most 500
+// entries of one repository, so the entries and the rows they produced go together or not at all (storage.md R-STOR-045, Q-STOR-787). The
+// entries are gone when it runs and every other row of the repository is as it was: the format drops exactly the rows that came from the
+// removed documents and that no document or file the repository still stores needs, and leaves a path that produced none alone. The next
+// fill of a document writes its rows again. Register reads it off the adapter into RemoteCaps.Rows.
+type DocumentRowsDropper interface {
+	DropDocumentRows(ctx context.Context, tx Tx, e RemovedDocuments) error
+}
+
+// RemovedDocuments is what [DocumentRowsDropper.DropDocumentRows] learns: the metadata entries of one remote repository the cleanup removed
+// in the transaction of the call, each by its canonical path and variant, with the package writer of the transaction, through which the
+// format announces what changed to the merges of virtual repositories (R-REPO-020), and the format's data port.
+type RemovedDocuments struct {
+	Repo      RepoRef
+	Documents []RemovedDocument
+	Packages  PackageWriter
+	Data      any
+}
+
+// RemovedDocument is one removed metadata entry.
+type RemovedDocument struct {
+	Path    Path
+	Variant string
 }
 
 // ProbeHinter is an optional interface of a [RemoteAdapter]: the format reads the answer the upstream test received for its probe and

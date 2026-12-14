@@ -84,6 +84,8 @@ type Store struct {
 	Deprecations []rows.DeprecateInput
 	Cleared      []string
 	FoldClashes  int
+	// Dropped logs the names DropDocuments was called with, in order.
+	Dropped []string
 	// Fills logs the documents ApplyFill recorded, in order.
 	Fills       []rows.RemoteFill
 	remote      map[string]*remoteRec

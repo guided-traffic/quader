@@ -274,6 +274,51 @@ func (q *Queries) NPMPutCachedVersion(ctx context.Context, arg NPMPutCachedVersi
 	return result.RowsAffected(), nil
 }
 
+const nPMRemoteDropPackages = `-- name: NPMRemoteDropPackages :exec
+DELETE FROM npm_remote_packages rp
+ WHERE rp.repo_id = $1::bigint AND rp.name = ANY ($2::text[])
+   AND NOT EXISTS (SELECT 1
+                     FROM npm_remote_versions v
+                     JOIN packages p ON p.repo_id = v.repo_id AND p.name = v.name
+                     JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+                    WHERE v.repo_id = rp.repo_id AND v.name = rp.name)
+`
+
+type NPMRemoteDropPackagesParams struct {
+	RepoID int64
+	Names  []string
+}
+
+// The records of the package documents the cache cleanup removes (storage.md R-STOR-045, Q-STOR-787), in its transaction: a package
+// whose versions the repository holds no tarball of loses its record, and its versions' facts with it (ON DELETE CASCADE). A package
+// that holds such a tarball keeps its record (NPMRemoteDropVersions, Q-STOR-788).
+func (q *Queries) NPMRemoteDropPackages(ctx context.Context, arg NPMRemoteDropPackagesParams) error {
+	_, err := q.db.Exec(ctx, nPMRemoteDropPackages, arg.RepoID, arg.Names)
+	return err
+}
+
+const nPMRemoteDropVersions = `-- name: NPMRemoteDropVersions :exec
+DELETE FROM npm_remote_versions v
+ WHERE v.repo_id = $1::bigint AND v.name = ANY ($2::text[])
+   AND NOT EXISTS (SELECT 1
+                     FROM packages p
+                     JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+                    WHERE p.repo_id = v.repo_id AND p.name = v.name)
+`
+
+type NPMRemoteDropVersionsParams struct {
+	RepoID int64
+	Names  []string
+}
+
+// The facts of the versions of the removed documents that the repository holds no tarball of, for the packages
+// NPMRemoteDropPackages kept (storage.md R-STOR-045, Q-STOR-788): the facts of a held version stay, the serving of its tarball while
+// the upstream is unreachable, the held versions of a later document and the provenance check read them.
+func (q *Queries) NPMRemoteDropVersions(ctx context.Context, arg NPMRemoteDropVersionsParams) error {
+	_, err := q.db.Exec(ctx, nPMRemoteDropVersions, arg.RepoID, arg.Names)
+	return err
+}
+
 const nPMRemoteHeldRemoved = `-- name: NPMRemoteHeldRemoved :many
 SELECT v.version::text AS version,
        nv.manifest::text AS manifest,

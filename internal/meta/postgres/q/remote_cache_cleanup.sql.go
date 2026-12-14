@@ -168,7 +168,7 @@ WITH allowed AS (
 DELETE FROM remote_cache_entries e
  USING doomed d
  WHERE e.repo_id = $1::bigint AND e.path = d.path AND e.variant = d.variant
-RETURNING e.path::text AS path
+RETURNING e.path::text AS path, e.variant::text AS variant
 `
 
 type RemoteCacheUnusedEntriesDeleteParams struct {
@@ -177,25 +177,31 @@ type RemoteCacheUnusedEntriesDeleteParams struct {
 	MaxRows int32
 }
 
+type RemoteCacheUnusedEntriesDeleteRow struct {
+	Path    string
+	Variant string
+}
+
 // Deletes up to max_rows metadata entries of a remote repository whose last use is before the cut-off (repositories-and-proxy.md
-// R-REPO-046) and returns their paths. The last use is the later of the entry's recorded use (last_used_at, which the replicas write in
+// R-REPO-046) and returns their paths and variants, whose rows the format then drops in the same transaction (storage.md R-STOR-045,
+// Q-STOR-787). The last use is the later of the entry's recorded use (last_used_at, which the replicas write in
 // batches) and the creation of the repository's newest allowing delivery rule, as for files; the caller's cut-off already allows for the
 // lag of the recorded use (Q-REPO-600). An entry at a path an examination row names and one whose blob is the image scanning's database in
 // use stay, as files do. A row a fill holds is skipped and taken by a later run. The blob's reference is released by the table's trigger,
 // so R-STOR-024 collects it. Deleted rows leave the candidates, so the caller repeats it until it returns fewer rows than asked.
-func (q *Queries) RemoteCacheUnusedEntriesDelete(ctx context.Context, arg RemoteCacheUnusedEntriesDeleteParams) ([]string, error) {
+func (q *Queries) RemoteCacheUnusedEntriesDelete(ctx context.Context, arg RemoteCacheUnusedEntriesDeleteParams) ([]RemoteCacheUnusedEntriesDeleteRow, error) {
 	rows, err := q.db.Query(ctx, remoteCacheUnusedEntriesDelete, arg.RepoID, arg.Before, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []RemoteCacheUnusedEntriesDeleteRow{}
 	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
+		var i RemoteCacheUnusedEntriesDeleteRow
+		if err := rows.Scan(&i.Path, &i.Variant); err != nil {
 			return nil, err
 		}
-		items = append(items, path)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

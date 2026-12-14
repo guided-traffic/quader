@@ -44,6 +44,7 @@ const (
 	rRequire  = "deb-require"  // checksumPolicy require
 	rIgnore   = "deb-ignore"   // checksumPolicy ignore
 	rAbsent   = "deb-absent"   // no upstreamKeys, a not-found period of 2 s: an upstream 404 is asked again after 2 s
+	rUnused   = "deb-unused"   // no upstreamKeys, remote.cache.unusedRetentionHours 48 (remote-cache-cleanup, R-STOR-045)
 )
 
 // scratchRepos is how many repositories of each kind (keyed, plain) newEnv makes for cases that need an empty cache.
@@ -96,6 +97,8 @@ func newEnv(t *testing.T) *denv {
 	e.repo(rIgnore, "/debian/", e.keyA, 300, "ignore")
 	e.st.Repository(rAbsent, "remote", "deb", strings.Replace(e.remoteDoc("/debian/", "", 300, "verify-if-available"),
 		`"notFoundTtlSeconds":60`, `"notFoundTtlSeconds":2`, 1))
+	e.st.Repository(rUnused, "remote", "deb", strings.Replace(e.remoteDoc("/debian/", "", 300, "verify-if-available"),
+		`"unusedRetentionHours":0`, `"unusedRetentionHours":48`, 1))
 	// Repositories nothing has been fetched through, one per case that needs an empty cache.
 	for i := 1; i <= scratchRepos; i++ {
 		e.repo("deb-s"+strconv.Itoa(i), "/debian/", e.keyA, 300, "verify-if-available")

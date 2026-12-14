@@ -278,6 +278,11 @@ type Descriptor struct {
 	// group into the unit a person asked for, which the top bar's drawer and the last 100 show (operations-and-observability.md
 	// R-OPS-049, R-OPS-053). Required of a format with the class remote; Register refuses one without it.
 	DownloadUnit DownloadUnit
+	// DocumentRows states that the format's remote fill writes rows it parsed from a metadata document (npm's package and version
+	// records, a Helm index's entries, a Debian index's rows): rows that the task remote-cache-cleanup must take with the document's cache
+	// entry (storage.md R-STOR-045, Q-STOR-787). Kit check 34 holds a format that states it to a [DocumentRowsDropper] on its remote
+	// adapter, and a format with the hook to the statement.
+	DocumentRows bool
 }
 
 // DownloadUnit is what a format declares one download from an upstream to be (R-OPS-049, R-OPS-053). A queue row's run, a mirror pass's
@@ -576,6 +581,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.VersionProbe, _ = ra.(VersionProber)
 		c.Remote.Index, _ = ra.(IndexReader)
 		c.Remote.Hint, _ = ra.(ProbeHinter)
+		c.Remote.Rows, _ = ra.(DocumentRowsDropper)
 	}
 	return c
 }

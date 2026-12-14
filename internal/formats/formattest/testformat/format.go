@@ -333,6 +333,12 @@ const (
 	// of a version (Descriptor.FileProperties): the writer of package rows would refuse it. Check 33 (storage.md R-STOR-020); check 1 fails
 	// with it, as Register refuses such a declaration.
 	FileKeyOutsideNamespace Defect = "file-key-outside-namespace"
+	// KeepsDocumentRows states that the remote fill writes rows of a document (Descriptor.DocumentRows) and has no hook that drops them
+	// (formats.DocumentRowsDropper): the cache cleanup would remove a document and leave its rows. Check 34 (storage.md R-STOR-045).
+	KeepsDocumentRows Defect = "keeps-document-rows"
+	// DropsUndeclaredRows has the hook that drops the rows of removed documents without stating Descriptor.DocumentRows: the statement the
+	// kit holds a format's hook to says nothing. Check 34 (R-STOR-045).
+	DropsUndeclaredRows Defect = "drops-undeclared-rows"
 )
 
 // UndeclaredHeader is the protocol header the defect UndeclaredReplayHeader puts on the package document.
@@ -396,6 +402,11 @@ const PassesThrough Option = "passes-through"
 // DeclaresFileKey declares "tf.os", a key below the test format's property namespace, as a key that describes one file of a version
 // (Descriptor.FileProperties, storage.md R-STOR-020), so the variant passes check 33 instead of skipping it.
 const DeclaresFileKey Option = "declares-file-key"
+
+// DropsDocumentRows states Descriptor.DocumentRows and gives the remote adapter the hook that drops the rows of removed documents
+// (formats.DocumentRowsDropper, storage.md R-STOR-045), so the variant passes check 34 instead of skipping it. The test format's fill
+// writes no row, so its hook drops none.
+const DropsDocumentRows Option = "drops-document-rows"
 
 // ReadmeSample is the README text the format of WithWiki puts into the package document; its fixture lists it as a wiki sample.
 const ReadmeSample = "tf wiki sample: the README of this package"
@@ -648,6 +659,7 @@ func (f Format) Descriptor() formats.Descriptor {
 		MaxDocumentBytes: 4 << 20,
 		DataPort:         reflect.TypeFor[Store](),
 		NotifyAreas:      []string{catalog.MetadataChangedArea},
+		DocumentRows:     f.has(string(DropsDocumentRows)) || f.has(string(KeepsDocumentRows)),
 	}
 }
 
@@ -1166,7 +1178,22 @@ func (f Format) OnItemsRestored(ctx context.Context, _ formats.Tx, e formats.Ite
 }
 
 // Remote implements formats.Format.
-func (f Format) Remote() formats.RemoteAdapter { return remoteAdapter{f: f} }
+func (f Format) Remote() formats.RemoteAdapter {
+	if f.has(string(DropsDocumentRows)) || f.has(string(DropsUndeclaredRows)) {
+		return droppingRemote{remoteAdapter{f: f}}
+	}
+	return remoteAdapter{f: f}
+}
+
+// droppingRemote is the remote adapter with the hook that drops the rows of removed documents (DropsDocumentRows, DropsUndeclaredRows).
+type droppingRemote struct{ remoteAdapter }
+
+var _ formats.DocumentRowsDropper = droppingRemote{}
+
+// DropDocumentRows implements formats.DocumentRowsDropper: the test format's fill writes no row, so nothing is dropped.
+func (droppingRemote) DropDocumentRows(context.Context, formats.Tx, formats.RemovedDocuments) error {
+	return nil
+}
 
 // Virtual implements formats.Format.
 func (f Format) Virtual() formats.VirtualAdapter { return virtualAdapter{f} }

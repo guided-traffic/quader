@@ -131,6 +131,11 @@ type Store interface {
 	// package from the stored document and the cached tarball (R-NPM-050). With ifHeld it queues only while the repository holds a
 	// live version of the package.
 	QueueDescribe(ctx context.Context, tx formats.Tx, repoID int64, name string, ifHeld bool) error
+	// DropDocuments drops, in tx, the records of the package documents of a remote repository that the cache cleanup removes (storage.md
+	// R-STOR-045, Q-STOR-787): the facts of each version and the package's record with its search columns. The facts of a version whose
+	// tarball the repository holds stay, and with them the record of their package (Q-STOR-788): the offline serving of the tarball,
+	// the held versions of a later document and the provenance check read them.
+	DropDocuments(ctx context.Context, tx formats.Tx, repoID int64, names []string) error
 	// <<< M2 npm-remote
 
 	// >>> FC-1 npm-search

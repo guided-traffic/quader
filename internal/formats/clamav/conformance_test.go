@@ -96,7 +96,7 @@ func TestR_ARCH_010_Conformance(t *testing.T) {
 	formattest.Run(t, Format{}, conformance())
 }
 
-// TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut: the fourteen skipped checks are the ones the format has nothing to run
+// TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut: the fifteen skipped checks are the ones the format has nothing to run
 // over, and every other check runs and passes.
 func TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut(t *testing.T) {
 	rep := formattest.Evaluate(Format{}, conformance())
@@ -105,6 +105,7 @@ func TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut(t *testing.T) {
 		formattest.CheckAdmission: true, formattest.CheckMalware: true, formattest.CheckDelivery: true, formattest.CheckCatalogue: true,
 		formattest.CheckUpstreamDeleted: true, formattest.CheckWriteRefusals: true, formattest.CheckVersionPlan: true,
 		formattest.CheckCopy: true, formattest.CheckPassThrough: true, formattest.CheckFileProperties: true,
+		formattest.CheckDocumentRows: true,
 	}
 	for _, res := range rep {
 		switch {

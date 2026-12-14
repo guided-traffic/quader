@@ -13047,6 +13047,31 @@ Bastion's catalogue alone: the main installation's `downloadUrl` would stay one 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-005;
 [bastion.md](spec/bastion.md) Q-BAS-398.
 
+### ADR-551 · The format contract gains the hook that drops the rows of a removed document
+
+**Status:** Decided by the development agent on 2026-12-14, building package RS-28 of the rest plan. An addition: `ContractVersion`
+stays 24.
+
+**Context.** npm, Helm and Debian parse a metadata document at its fill into rows of their own tables. The task `remote-cache-cleanup`
+removes unused documents' cache entries and left those rows: the search and the name lists kept finding a package no client asked for
+(H-3627). Only the format knows which rows a document produced and which of them a file the repository still stores needs.
+
+**Decision.** `formats.DocumentRowsDropper` (`DropDocumentRows(ctx, tx, RemovedDocuments)`) is an optional interface of a remote adapter,
+found by `CapabilitiesOf` (`RemoteCaps.Rows`); `RemovedDocuments` names the repository, each removed entry by canonical path and variant
+(`RemovedDocument`), the transaction's package writer and the data port. The task calls it once per batch of at most 500 entries, in the
+transaction that deletes them. `Descriptor.DocumentRows` states that the fill writes such rows; kit check 34 holds the statement and the
+hook to each other.
+
+**Consequences.** npm, Helm and Debian drop their rows with the documents; what each keeps for a stored file is Q-STOR-788.
+`internal/formats/testdata/contract.txt` records the members. A format that writes such rows and states nothing is not caught by the kit
+(H-3650).
+
+**Alternatives considered.** A call per entry: up to 500 calls where one does. Tables and keys the platform deletes by: no key tells a row
+a stored file needs from one it does not. Readers that ignore rows without their document: every reader of every format needs the join.
+
+**Spec:** [storage.md](spec/storage.md) R-STOR-045, Q-STOR-787, Q-STOR-788; [architecture.md](spec/architecture.md) R-ARCH-008,
+R-ARCH-010.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17410,10 +17435,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-345 questions on [spec/storage.md](spec/storage.md).
+347 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 345 questions</summary>
+<summary>Q-STOR: 347 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17762,6 +17787,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-784](spec/storage.md#q-stor-784--where-a-deploy-by-checksum-does-not-apply) | Where a deploy by checksum does not apply | Decided by the development agent on 2026-12-14 (RS-12) | (a) `enabled: false` makes the explicit form answer `404 content_not_found` and the transparent one upload; the UI's content route takes neither form; a format that builds its rows from the body answers `409` as for every raw deploy without its handover; a folder, a request without a SHA-256 or with a body answers `400` | — |
 | [Q-STOR-785](spec/storage.md#q-stor-785--the-transparent-form-links-only-a-body-of-the-stored-length) | The transparent form links only a body of the stored length | Decided by the development agent on 2026-12-14 (RS-12) | (a) Link only when `Content-Length` is absent or equals the stored size, and a `sha-512` member matches; else upload, and the body's check answers | — |
 | [Q-STOR-786](spec/storage.md#q-stor-786--the-operator-check-ends-a-connection-that-proves-unreachable) | The operator check ends a connection that proves unreachable | Decided by the development agent on 2026-12-14 (RS-27) | (a) End the connection's checks after three copies in a row whose every attempt found the store unreachable (refused, DNS, no route, a timeout); report it `unreachable` with the copies not checked, no error of the run, exit `75` | — |
+| [Q-STOR-787](spec/storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes) | A format's hook drops the rows of the documents the cache cleanup removes | Decided by the development agent on 2026-12-14 (RS-28) | (a) An optional interface of the remote adapter, called once per batch of at most 500 entries of one repository in the transaction that deletes them, keyed by canonical path and variant; `Descriptor.DocumentRows` states it and kit check 34 holds the two to each other | [ADR-551](#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
+| [Q-STOR-788](spec/storage.md#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows) | What a format keeps of a removed document's rows | Decided by the development agent on 2026-12-14 (RS-28) | (a) for each. | [ADR-551](#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 
 </details>
 

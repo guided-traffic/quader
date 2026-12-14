@@ -47,6 +47,13 @@ type Remover interface {
 	RemoveIn(ctx context.Context, tx meta.Tx, spec items.RemoveSpec) error
 }
 
+// Documents drops, in the transaction that removed metadata entries of a repository, the rows the repository's format parsed from the
+// removed documents (storage.md R-STOR-045, Q-STOR-787): paths and variants are the removed entries', in the same order.
+// *formathost.Hooks implements it.
+type Documents interface {
+	OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths, variants []string) error
+}
+
 // Lister lists every repository with its resolved settings.
 type Lister interface {
 	List(ctx context.Context) ([]repository.Repository, error)
@@ -59,6 +66,8 @@ type Options struct {
 	Repos Lister
 	// Items gives the item store when a run starts (it is built after the task's registration); nil fails the run.
 	Items func() Remover
+	// Documents gives the format hooks when a run starts (they are built after the task's registration); nil fails the run.
+	Documents func() Documents
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	// Batch is the number of files, or of metadata entries, per transaction; 0 is 500.
@@ -73,8 +82,8 @@ type Cleaner struct{ o Options }
 
 // New creates the cleaner.
 func New(o Options) (*Cleaner, error) {
-	if o.DB == nil || o.Repos == nil || o.Items == nil {
-		return nil, errors.New("remote-cache-cleanup: the task needs a database, the repositories and the item store")
+	if o.DB == nil || o.Repos == nil || o.Items == nil || o.Documents == nil {
+		return nil, errors.New("remote-cache-cleanup: the task needs a database, the repositories, the item store and the format hooks")
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -130,6 +139,10 @@ func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoi
 	if rm == nil {
 		return res, errors.New("remote-cache-cleanup: this replica has not wired the item store")
 	}
+	docs := c.o.Documents()
+	if docs == nil {
+		return res, errors.New("remote-cache-cleanup: this replica has not wired the format hooks")
+	}
 	repos, err := c.o.Repos.List(ctx)
 	if err != nil {
 		return res, err
@@ -164,7 +177,7 @@ func (c *Cleaner) Clean(ctx context.Context, from Checkpoint, save func(Checkpoi
 		}
 		if err == nil && !paused {
 			// A document's recorded use trails its last use by up to proxy.UseLag (Q-REPO-600).
-			m, paused, err = c.cleanEntries(ctx, repo, before.Add(-proxy.UseLag))
+			m, paused, err = c.cleanEntries(ctx, docs, repo, before.Add(-proxy.UseLag))
 		}
 		res.Removed += n
 		res.Entries += m
@@ -236,14 +249,15 @@ func (c *Cleaner) cleanRepo(ctx context.Context, rm Remover, repo repository.Rep
 
 // cleanEntries removes the metadata entries of the repository unused since before, in batches of their own transactions, each read
 // after the deletion pause. An entry is a cache entry only: its removal is no artifact's, so it writes no audit event, and the blob of its
-// document is collected by R-STOR-024 once nothing else references it.
-func (c *Cleaner) cleanEntries(ctx context.Context, repo repository.Repository, before time.Time) (int, bool, error) {
+// document is collected by R-STOR-024 once nothing else references it. The rows the format parsed from the removed documents go in the
+// batch's transaction (docs, storage.md R-STOR-045): a format's failure rolls the batch back, and the entries stay for the next run.
+func (c *Cleaner) cleanEntries(ctx context.Context, docs Documents, repo repository.Repository, before time.Time) (int, bool, error) {
 	removed := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return removed, false, err
 		}
-		var paths []string
+		var gone []q.RemoteCacheUnusedEntriesDeleteRow
 		paused := false
 		err := c.o.DB.InTx(ctx, func(tx meta.Tx) error {
 			ptx, ok := postgres.Unwrap(tx)
@@ -258,16 +272,23 @@ func (c *Cleaner) cleanEntries(ctx context.Context, repo repository.Repository, 
 			if paused = len(p) > 0; paused {
 				return nil
 			}
-			paths, err = qs.RemoteCacheUnusedEntriesDelete(ctx, q.RemoteCacheUnusedEntriesDeleteParams{
+			gone, err = qs.RemoteCacheUnusedEntriesDelete(ctx, q.RemoteCacheUnusedEntriesDeleteParams{
 				RepoID: repo.NumericID(), Before: before.UTC().Format(time.RFC3339Nano), MaxRows: int32(c.o.Batch), //nolint:gosec // bounded by the option
 			})
-			return err
+			if err != nil || len(gone) == 0 {
+				return err
+			}
+			paths, variants := make([]string, len(gone)), make([]string, len(gone))
+			for i, g := range gone {
+				paths[i], variants[i] = g.Path, g.Variant
+			}
+			return docs.OnDocumentsRemoved(ctx, tx, items.RepoOf(repo), paths, variants)
 		})
 		if err != nil || paused {
 			return removed, paused, err
 		}
-		removed += len(paths)
-		if len(paths) < c.o.Batch {
+		removed += len(gone)
+		if len(gone) < c.o.Batch {
 			return removed, false, nil
 		}
 	}

@@ -396,6 +396,20 @@ type Release struct {
 	VerifiedBy  string
 	FloorDate   *time.Time
 	StoredAt    time.Time
+	// Stored is set by the read of one directory's release (RemoteStore.Release) when the document's cache entry is stored: the cache
+	// cleanup removes the entry and keeps the record, whose floor the anti-rollback rule needs (storage.md R-STOR-045, Q-STOR-788), and
+	// the parse fetches the release again before it reads the indexes a record without its document names.
+	Stored bool
+}
+
+// RemovedIndex is a copy of a parsed index the remote no longer holds (storage.md R-STOR-045, Q-STOR-788): a plain copy by the
+// canonical path of the index without its compression suffix (Base, "dists/bookworm/main/binary-amd64/Packages"), or a by-hash copy
+// by the directory that holds by-hash/ (Folder, "dists/bookworm/main/binary-amd64") and the SHA-256 its path names. The rows of the
+// index go when no other copy of it is stored.
+type RemovedIndex struct {
+	Base   string
+	Folder string
+	SHA256 [32]byte
 }
 
 // ReleaseFile is one file a release lists: its path relative to the release directory, its SHA-256 and its size.

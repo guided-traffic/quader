@@ -123,6 +123,29 @@ SELECT v.version::text AS version,
  WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND NOT v.listed
  ORDER BY v.version;
 
+-- name: NPMRemoteDropPackages :exec
+-- The records of the package documents the cache cleanup removes (storage.md R-STOR-045, Q-STOR-787), in its transaction: a package
+-- whose versions the repository holds no tarball of loses its record, and its versions' facts with it (ON DELETE CASCADE). A package
+-- that holds such a tarball keeps its record (NPMRemoteDropVersions, Q-STOR-788).
+DELETE FROM npm_remote_packages rp
+ WHERE rp.repo_id = sqlc.arg(repo_id)::bigint AND rp.name = ANY (sqlc.arg(names)::text[])
+   AND NOT EXISTS (SELECT 1
+                     FROM npm_remote_versions v
+                     JOIN packages p ON p.repo_id = v.repo_id AND p.name = v.name
+                     JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+                    WHERE v.repo_id = rp.repo_id AND v.name = rp.name);
+
+-- name: NPMRemoteDropVersions :exec
+-- The facts of the versions of the removed documents that the repository holds no tarball of, for the packages
+-- NPMRemoteDropPackages kept (storage.md R-STOR-045, Q-STOR-788): the facts of a held version stay, the serving of its tarball while
+-- the upstream is unreachable, the held versions of a later document and the provenance check read them.
+DELETE FROM npm_remote_versions v
+ WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = ANY (sqlc.arg(names)::text[])
+   AND NOT EXISTS (SELECT 1
+                     FROM packages p
+                     JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
+                    WHERE p.repo_id = v.repo_id AND p.name = v.name);
+
 -- name: NPMAuditNames :many
 -- What decides the forwarded set of an audit request (R-NPM-038), in one statement for the
 -- whole body: per distinct name, whether the forwarding remote holds a stored upstream document

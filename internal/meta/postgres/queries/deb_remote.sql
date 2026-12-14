@@ -4,15 +4,19 @@
 -- port may not import the driver's types (R-ARCH-002).
 
 -- name: DebRemoteReleases :many
--- The stored documents of a release directory.
+-- The stored documents of a release directory, each with whether its cache entry is stored: the cache cleanup removes the entry and
+-- keeps the record (storage.md R-STOR-045, Q-STOR-788).
 SELECT document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
        (floor_date IS NOT NULL)::boolean AS has_floor, to_char(COALESCE(floor_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS floor_date,
-       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at
-  FROM deb_remote_releases
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text
- ORDER BY document;
+       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at,
+       EXISTS (SELECT 1 FROM remote_cache_entries e
+                WHERE e.repo_id = r.repo_id AND e.kind = 'metadata'
+                  AND e.path = CASE WHEN r.dir = '' THEN r.document ELSE r.dir || '/' || r.document END)::boolean AS doc_stored
+  FROM deb_remote_releases r
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.dir = sqlc.arg(dir)::text
+ ORDER BY r.document;
 
 -- name: DebRemoteReleasesOfDirs :many
 -- The stored documents of several directories (the candidates of a path, the suites of a scope), 'absent' records included.
@@ -160,6 +164,38 @@ ON CONFLICT (repo_id, dir, index_path, md5) DO NOTHING;
 
 -- name: DebRemoteDeleteIndex :exec
 DELETE FROM deb_remote_indexes WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND path = sqlc.arg(path)::text;
+
+-- name: DebRemoteDropIndexes :execrows
+-- The rows of the indexes whose removed copies the arrays name and of which no other copy is stored (storage.md R-STOR-045,
+-- Q-STOR-788), in the transaction that removes the copies: a plain copy by the canonical path of the index without its compression
+-- suffix (bases, folders '' and sha256s empty), a by-hash copy by the directory that holds by-hash/ and the SHA-256 the parse read the
+-- index by (bases ''). Another copy is a metadata entry of the index under any of the suffixes, or the live by-hash item of the
+-- SHA-256 the rows were parsed from. The entries and the descriptions of an index go with it (ON DELETE CASCADE). Few rows: a remote
+-- holds an index per suite, component and architecture.
+WITH x AS (
+  SELECT i.dir, i.path, i.sha256,
+         CASE WHEN i.dir = '' THEN i.path ELSE i.dir || '/' || i.path END AS full_path,
+         CASE WHEN strpos(i.path, '/') = 0 THEN i.dir
+              WHEN i.dir = '' THEN regexp_replace(i.path, '/[^/]*$', '')
+              ELSE i.dir || '/' || regexp_replace(i.path, '/[^/]*$', '') END AS folder
+    FROM deb_remote_indexes i
+   WHERE i.repo_id = sqlc.arg(repo_id)::bigint
+), gone AS (
+  SELECT DISTINCT x.dir, x.path
+    FROM x
+    JOIN (SELECT (sqlc.arg(bases)::text[])[n] AS base, (sqlc.arg(folders)::text[])[n] AS folder, (sqlc.arg(sha256s)::bytea[])[n] AS sha256
+            FROM generate_series(1, cardinality(sqlc.arg(bases)::text[])) AS n) AS c
+      ON (c.base <> '' AND x.full_path = c.base) OR (c.base = '' AND x.folder = c.folder AND x.sha256 = c.sha256)
+   WHERE NOT EXISTS (SELECT 1 FROM remote_cache_entries e
+                      WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata'
+                        AND e.path = ANY (SELECT x.full_path || s FROM unnest(sqlc.arg(suffixes)::text[]) AS s))
+     AND NOT EXISTS (SELECT 1 FROM items it
+                      WHERE it.repo_id = sqlc.arg(repo_id)::bigint AND it.trashed_at IS NULL
+                        AND it.path = x.folder || '/by-hash/SHA256/' || encode(x.sha256, 'hex'))
+)
+DELETE FROM deb_remote_indexes i
+ USING gone g
+ WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.dir = g.dir AND i.path = g.path;
 
 -- name: DebRemoteEntryDigest :many
 -- What the newest parsed index lists for a path (R-DEB-022): the same ordering as the serve-facts kind deb_remote.

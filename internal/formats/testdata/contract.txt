@@ -188,6 +188,7 @@ formats.Descriptor: field Clients []Client
 formats.Descriptor: field ContractVersion int
 formats.Descriptor: field CopyRenames bool
 formats.Descriptor: field DataPort reflect.Type
+formats.Descriptor: field DocumentRows bool
 formats.Descriptor: field DownloadUnit DownloadUnit
 formats.Descriptor: field FileProperties []string
 formats.Descriptor: field Limits Limits
@@ -210,6 +211,7 @@ formats.Discoverer: method DiscoveryDocument() (Path, string, bool)
 formats.Discoverer: method ParseDiscovery(context.Context, RemoteContext, []byte) (any, error)
 formats.DocumentNamedArtifacts: method NamingDocument(Path) (Path, bool)
 formats.DocumentRewriter: method PackageDocumentRewrite() []catalog.Rewrite
+formats.DocumentRowsDropper: method DropDocumentRows(context.Context, Tx, RemovedDocuments) error
 formats.DownloadGrants: method URL(*Request, string) (string, error)
 formats.DownloadPather: method DownloadPath(string) (string, bool)
 formats.DownloadUnit: type uint8
@@ -542,6 +544,7 @@ formats.RemoteCaps: field Names NameServer
 formats.RemoteCaps: field Redirects RedirectNamer
 formats.RemoteCaps: field Refusal RefusalReader
 formats.RemoteCaps: field Revalidate Revalidator
+formats.RemoteCaps: field Rows DocumentRowsDropper
 formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Signs bool
@@ -573,6 +576,12 @@ formats.RemoteFetcher: method Metadata(context.Context, *Request, Path, string) 
 formats.RemoteFetcher: method Probed(context.Context, *Request, Probe)
 formats.RemoteFetcher: method Query(context.Context, *Request, Query) (*QueryResult, error)
 formats.RemovalLocker: method LockRemoval(context.Context, Tx, PackageWriter, RepoRef, []string) error
+formats.RemovedDocument: field Path Path
+formats.RemovedDocument: field Variant string
+formats.RemovedDocuments: field Data any
+formats.RemovedDocuments: field Documents []RemovedDocument
+formats.RemovedDocuments: field Packages PackageWriter
+formats.RemovedDocuments: field Repo RepoRef
 formats.RemovedItem: field Item ItemRef
 formats.RemovedItem: field SHA256 []byte
 formats.RemovedItem: field Version VersionID

@@ -10,6 +10,10 @@ import (
 // empty suffix is the plain file.
 func parseSuffixes() []string { return []string{".xz", ".gz", ".zst", ".bz2", ""} }
 
+// IndexSuffixes are the compressions an index is stored with, the empty suffix of the plain file among them: the copies of one index
+// whose rows the cache cleanup keeps while one of them is stored (storage.md R-STOR-045).
+func IndexSuffixes() []string { return parseSuffixes() }
+
 // IndexBase cuts the compression suffix off the path of a Packages or Sources index and reports the suffix. ok is false for every
 // other file. The directory part is kept: "main/binary-amd64/Packages.xz" is ("main/binary-amd64/Packages", ".xz").
 func IndexBase(p string) (base, suffix string, ok bool) {

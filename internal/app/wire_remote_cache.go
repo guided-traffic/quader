@@ -31,8 +31,8 @@ func (a *App) registerRemoteCacheCleanup(r *jobs.Registry) {
 }
 
 // startRemoteCacheCleanup builds the cleaner, with its counter, and the deleter of a disabled remote's cache on a replica that claims
-// jobs. The counter is the cleanup's alone: a deletion a person asks for is audited and its job says what it removed. The item store and the repositories are
-// built later, so it asks for them when a run starts.
+// jobs. The counter is the cleanup's alone: a deletion a person asks for is audited and its job says what it removed. The item store, the
+// format hooks and the repositories are built later, so it asks for them when a run starts.
 func (a *App) startRemoteCacheCleanup(in infra) error {
 	removed := a.tele.metrics.NewCounterVec("quader_remote_cache_files_removed_total",
 		"Cached files of remote repositories removed by remote-cache-cleanup after their repository's unused period.").WithLabelValues()
@@ -44,7 +44,8 @@ func (a *App) startRemoteCacheCleanup(in infra) error {
 			}
 			return nil
 		},
-		Removed: func(n int) { removed.Add(float64(n)) },
+		Documents: a.DocumentRows,
+		Removed:   func(n int) { removed.Add(float64(n)) },
 	})
 	if err != nil {
 		return err
@@ -63,6 +64,15 @@ func (a *App) startRemoteCacheCleanup(in infra) error {
 		return err
 	}
 	a.remoteCacheDelete.set(d)
+	return nil
+}
+
+// DocumentRows returns the format hooks that drop the rows of the documents remote-cache-cleanup removes (storage.md R-STOR-045), nil
+// before the formats are wired.
+func (a *App) DocumentRows() remotecache.Documents {
+	if h, ok := a.formatHooks.get(); ok && h != nil {
+		return h
+	}
 	return nil
 }
 

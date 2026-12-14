@@ -36,6 +36,7 @@ import (
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
+	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -199,6 +200,9 @@ type App struct {
 	objectStores late[*blob.Connections]
 	repoSvc      late[*repository.Service]
 	itemStore    late[*items.Store]
+	// formatHooks are the item store's hooks of the format contract, the task remote-cache-cleanup's for the rows of the documents it
+	// removes (wire_remote_cache.go).
+	formatHooks late[*formathost.Hooks]
 	// copyJob is the handler of the jobs items-copy and items-move, the files service's (wire_files.go).
 	copyJob late[jobs.Handler]
 	// restoreJob is the handler of the job trash-restore, the files service's (wire_files.go).

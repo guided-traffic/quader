@@ -99,6 +99,44 @@ func (s *Store) RemoteRepositories(_ context.Context, _ formats.Tx, repo int64, 
 	return out, nil
 }
 
+// DropDocuments drops the records of removed package documents like the statements: a package none of whose recorded versions is
+// stored (SetStored) loses its record; one that holds a stored version keeps the facts of its stored versions alone.
+func (s *Store) DropDocuments(_ context.Context, _ formats.Tx, repo int64, names []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, n := range names {
+		rec := s.remote[pkgKey(repo, n)]
+		if rec == nil {
+			continue
+		}
+		for v := range rec.versions {
+			if _, held := s.stored[key(repo, n, v)]; !held {
+				delete(rec.versions, v)
+			}
+		}
+		if len(rec.versions) == 0 {
+			delete(s.remote, pkgKey(repo, n))
+		}
+	}
+	s.Dropped = append(s.Dropped, names...)
+	return nil
+}
+
+// Remote reports whether the store holds the record of a package's document, and the versions it holds facts of, in order.
+func (s *Store) Remote(repo int64, name string) (versions []string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec := s.remote[pkgKey(repo, name)]
+	if rec == nil {
+		return nil, false
+	}
+	for v := range rec.versions {
+		versions = append(versions, v)
+	}
+	sort.Strings(versions)
+	return versions, true
+}
+
 // SetRemoteState sets what TarballFacts reports of the document's entry.
 func (s *Store) SetRemoteState(st RemoteState) {
 	s.mu.Lock()

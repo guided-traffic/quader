@@ -61,6 +61,7 @@ func TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed(t *testing.T)
 
 	c, err := remotecache.New(remotecache.Options{
 		DB: db, Repos: e.r.App.Repositories(), Items: func() remotecache.Remover { return e.r.App.Items() },
+		Documents: e.r.App.DocumentRows,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -7476,8 +7476,14 @@ Priority: **P1** · Covers: RET-036
 - The same task removes the metadata entries of such a repository whose recorded use (R-REPO-046) is older than the period plus 61
   minutes, the lag of that record ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-600), in batches of 500 after its
   files; the newest allowing rule, an examination row's path and the scanning's database in use keep an entry as they keep a file. An
-  entry is a cache entry, not an artifact: its removal writes no audit event, and its document's blob is collected by R-STOR-024. The
-  rows a format derived from a removed document stay ([H-3627](#h-3627--the-cache-cleanup-leaves-the-rows-a-format-derived-from-a-removed-document)).
+  entry is a cache entry, not an artifact: its removal writes no audit event, and its document's blob is collected by R-STOR-024. In the
+  batch's transaction the format drops the rows its fill parsed from the removed documents, those no document or file the repository
+  still stores needs (`formats.DocumentRowsDropper`, [Q-STOR-787](#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes)):
+  npm's package records and version facts, Helm's index entries, Debian's index rows with the index's last stored copy
+  ([Q-STOR-788](#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows)); the next fill writes them again. A format that states
+  `Descriptor.DocumentRows` without the hook, or has the hook without the statement, fails kit check 34
+  ([architecture.md](architecture.md) R-ARCH-010). Built on 2026-12-14 (RS-28): `OnDocumentsRemoved` of
+  [formathost/hooks.go](../../internal/formathost/hooks.go), the formats' `DropDocumentRows`.
   The run's result counts the files as `removed` and the entries as `entries`.
 - The task never removes the item of the layer that is the image scanning's database in use: the item
   `<image>/_blobs/<digest>` of the repository `vulnerabilities.images.database.repository` names, by the digest the source of the
@@ -7517,6 +7523,12 @@ Acceptance criteria:
   examination row names, a file of a repository whose allowing rule is younger than the period, and every file of a remote without a
   period stay (`TestR_STOR_045_TheCacheCleanupRemovesWhatNoClientUsedForTheRepositorysPeriod`, `test/integration/ocilocal`, about 4 s,
   bytes).
+- With period `48h` on `npm-up`, the removal of an unused package document takes the package's record and its versions' facts; a package
+  whose tarball the remote holds keeps the facts of that version alone; a document used an hour ago keeps its records
+  (`TestR_STOR_045_ARemovedDocumentTakesItsRows`, `test/integration/cleanup`, about 1 s, bytes).
+- A Debian remote's index rows stay while its by-hash copy is stored and go with the last copy; the release's record stays
+  (`TestR_STOR_045_AnIndexTakesItsRowsWithItsLastStoredCopy`, `test/integration/debremote`, about 5 s with its installation, the stub's
+  index).
 
 ## Roles, scale-out and backups
 
@@ -14413,6 +14425,62 @@ number of blobs.
 **Choice:** (a). The ended copies are counted (`Report.NotChecked`, the connection's `unchecked`), not listed, so a dead store adds no line
 per copy. **Applied in the spec:** R-STOR-058.
 
+### Q-STOR-787 · A format's hook drops the rows of the documents the cache cleanup removes
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-28) — selected from the options below; it stands until the owner
+objects. Built: `DocumentRowsDropper` and `Descriptor.DocumentRows` of [formats/remote.go](../../internal/formats/remote.go) and
+[formats.go](../../internal/formats/formats.go), `cleanEntries` of [cleanup.go](../../internal/remotecache/cleanup.go), kit check 34
+([checks_documents.go](../../internal/formats/formattest/checks_documents.go)), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document).
+
+Context: npm, Helm and Debian parse a document at its fill into rows of their own tables; the search, the name lists and the serving read
+them. The task removed the entry and left the rows (H-3627). Only the format knows which rows a document produced and which of them a
+stored file still needs.
+
+```mermaid
+sequenceDiagram
+    participant T as remote-cache-cleanup
+    participant DB as PostgreSQL (one transaction per batch)
+    participant F as the format's DropDocumentRows
+    T->>DB: delete up to 500 unused metadata entries, return path and variant
+    T->>F: the removed documents of one repository
+    F->>DB: delete the rows they produced and nothing a stored file needs
+    T->>DB: commit, or roll the batch back and keep the entries
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An optional interface of the remote adapter, called once per batch of at most 500 entries of one repository in the transaction that deletes them, keyed by canonical path and variant; `Descriptor.DocumentRows` states it and kit check 34 holds the two to each other (chosen) | The entries and their rows go together or not at all | One statement per table per batch; the format decides what a stored file still needs; a format that states the rows cannot ship without the hook | A format that writes such rows and states nothing passes the kit: the statement is the format's ([H-3650](#h-3650--ansibles-remote-keeps-the-rows-of-a-removed-document)) |
+| (b) The same interface called once per entry | — | The simplest signature | Up to 500 calls and statements per batch where one does |
+| (c) The format declares the tables and key columns of its document rows; the platform deletes by key | No code in the format | No hook to forget | A row a stored file still needs (npm's facts of a cached version, Debian's index with a by-hash copy) cannot be told apart by a key |
+| (d) The readers ignore rows whose document is not stored, and a sweep deletes them later | No change to the task | npm's search already joins the entry | Every reader of every format needs the join; the rows stay until the sweep |
+
+**Choice:** (a). The batch is the cleanup's transaction, so a format's failure keeps the entries for the next run instead of leaving rows
+without their document. The package writer of the transaction is given, so a format announces the change to the merges of virtual
+repositories (R-REPO-020). **Applied in the spec:** R-STOR-045; [architecture.md](architecture.md) R-ARCH-008, R-ARCH-010.
+
+### Q-STOR-788 · What a format keeps of a removed document's rows
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-28) — selected from the options below; it stands until the owner
+objects. Built: `DropDocumentRows` of [npm/remote.go](../../internal/formats/npm/remote.go),
+[helm/remote.go](../../internal/formats/helm/remote.go) and [deb/remote_rows.go](../../internal/formats/deb/remote_rows.go),
+`NPMRemoteDropPackages`, `NPMRemoteDropVersions` and `DebRemoteDropIndexes` of the queries, `usableRelease` of
+[remote_parse.go](../../internal/formatdata/deb/remote_parse.go).
+
+Context: a cached file outlives its document when the file was used within the period and the document was not, or the other way round.
+What the rows mean for a file the remote holds decides what stays.
+
+| Format | Option | For | Against |
+|---|---|---|---|
+| npm | (a) A version whose tarball the remote holds keeps its facts, and its package keeps its record; every other version's facts and a package with no such version go (chosen) | The tarball is served with its integrity while the upstream is unreachable, a later document still marks it removed (R-NPM-026), the provenance check reads its repository (R-SIG-084) | The kept record still counts as proxied for the audit's forwarding (R-NPM-038) of a package the remote holds a tarball of |
+| npm | (b) Every row of the package goes | One statement | A cached tarball is served offline without its announced integrity, and a version the upstream removed in between is no longer reported removed |
+| Helm | (a) Every entry of the removed `index.yaml` goes, the revision rises and each chart is announced (chosen) | The remote's index is rendered from the versions it stored (`helm_versions`), which stay with their archives | — |
+| Debian | (a) An index's rows go with its last stored copy: a metadata entry at its plain path under any compression, or the by-hash file of the SHA-256 the parse read it by (the file part of the task, through the item store's hook); the release records stay (chosen) | Debian's and Ubuntu's archives are read by hash, so a copy is mostly a file; the floor of the anti-rollback rule (R-DEB-019) stays | A package file fetched before a client's next update has no digest to be held to ([H-3651](#h-3651--a-debian-remote-holds-a-package-file-to-no-digest-after-its-index-rows-went)) |
+| Debian | (b) Only the plain copy's removal drops rows | No change to the file part | A remote that clients read by hash never loses a row |
+| Debian | (c) The rows go with the release document | One copy to watch | An index nobody reads keeps its rows while the suite is used |
+
+**Choice:** (a) for each. A Debian release record whose document's entry is gone is no longer used to read an index: the parse fetches the
+release again first, since the indexes an old record names may be gone from the upstream. **Applied in the spec:** R-STOR-045.
+
 ## What this does not cover
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
@@ -14527,6 +14595,10 @@ part. Closed when the batched write of a document's use (R-REPO-046) is built an
 
 ### H-3627 · The cache cleanup leaves the rows a format derived from a removed document
 
+**Closed on 2026-12-14** by RS-28: the task drops the rows in the transaction that removes the documents, through the format's
+`DocumentRowsDropper` (Q-STOR-787); npm, Helm and Debian implement it, and kit check 34 requires it of a format that states
+`Descriptor.DocumentRows` (Q-STOR-788).
+
 Component: the task `remote-cache-cleanup` (R-STOR-045). Subject: a remote of npm (`npm_remote_packages`, `npm_remote_versions`), Helm
 (`helm_remote_entries`) or Debian (`deb_remote_*`) whose `remote.cache.unusedRetentionHours` is above 0. The task removes a document's
 metadata entry, not the rows its format parsed from it at the fill; the next fill of the document rewrites them. Live since 2026-12-14
@@ -14534,6 +14606,27 @@ for every such remote; what makes it real is a package no client asks for any mo
 and a request for it fetches the document again, or answers as an uncached document when the upstream no longer has it. The rows are
 bytes per version, the bulk of a cache stays the files. What would close it: a hook of the format contract that drops a document's rows
 with its entry.
+
+### H-3650 · Ansible's remote keeps the rows of a removed document
+
+Component: the task `remote-cache-cleanup` (R-STOR-045) and the Ansible format's remote fill. Subject: an Ansible remote whose
+`remote.cache.unusedRetentionHours` is above 0. Its fill writes rows parsed from documents (the upstream's deprecation flag of a
+collection, R-ANS-060, the documentation rows of a version, the roles a lookup found), and the format does not state
+`Descriptor.DocumentRows`, so kit check 34 does not ask it for the hook and the cleanup leaves those rows when it removes the document. The
+digest a version document announced stays by design: the first one of a cached version is kept (R-ANS-018). Live since 2026-12-14; what
+makes it real is a collection no client asks for any more whose screens keep showing the upstream's flag of the day its document was
+fetched. The rows are bytes per collection. What would close it: the Ansible format states the rows and drops them in a
+`DocumentRowsDropper`, as npm does (Q-STOR-787).
+
+### H-3651 · A Debian remote holds a package file to no digest after its index rows went
+
+Component: the task `remote-cache-cleanup` (R-STOR-045) and the Debian remote's gate (formats/debian.md R-DEB-022). Subject: a Debian
+remote whose `remote.cache.unusedRetentionHours` is above 0, after the last copy of an index went with its rows (Q-STOR-788). Until a
+client fetches the index again, which enqueues its parse, a package file the index lists has no parsed digest: with
+`checksumPolicy: verify-if-available` its fill is stored unverified and counted (`quader_deb_unverified_fills_total`), with `require` it
+is refused. What makes it real is a client with package lists older than the period that installs without an update; APT updates first
+in the usual flow, and the release that names the index is verified either way. What would close it: the gate enqueues the parse of the
+indexes of the file's suite when it finds no row, and answers once it has run.
 
 ### H-2810 · Properties at deploy through a registry address need the header
 

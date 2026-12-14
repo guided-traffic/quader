@@ -291,8 +291,14 @@ func controlText(in *incoming) string {
 //
 // The ownership of the name was decided before, in the same transaction: by the delete route under the package row lock, and for a
 // delete through /files/ or the items API by the generic layer. The writer of this hook is bound to no request and decides none.
+//
+// In a remote repository the removal of a cached package file takes its version (removeCached), and that of the SHA-256 by-hash file
+// an index was parsed from takes the index's rows when no other copy of it is stored (remote_rows.go, storage.md R-STOR-045).
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class == formats.Remote && len(e.Items) > 0 {
+		if err := dropRemovedByHash(ctx, tx, e); err != nil {
+			return err
+		}
 		return f.removeCached(ctx, tx, e)
 	}
 	if e.Repo.Class != formats.Local || len(e.Items) == 0 {

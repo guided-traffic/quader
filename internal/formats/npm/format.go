@@ -133,6 +133,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// signals the early eviction of merged documents itself (R-REPO-020); every other
 		// change of a package is signalled by the writer (Q-ARCH-259).
 		NotifyAreas: []string{catalog.MetadataChangedArea},
+		// A remote's fill records each package document's versions and search columns; the cache cleanup takes them with the document
+		// (storage.md R-STOR-045, remote.go DropDocumentRows).
+		DocumentRows: true,
 	}
 }
 

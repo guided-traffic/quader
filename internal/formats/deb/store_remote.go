@@ -48,6 +48,10 @@ type RemoteStore interface {
 	// RecordCoordinates records, in tx, the suites and components the parsed indexes list a package file the remote just cached in with
 	// the digest it was stored with (R-DEB-025, Q-DEB-13): where a virtual repository lists the file after the upstream dropped it.
 	RecordCoordinates(ctx context.Context, tx formats.Tx, repoID, itemID int64) error
+	// DropIndexes deletes, in tx, the rows of the indexes whose removed copies gone names and of which no other copy is stored, with
+	// their entries and descriptions (storage.md R-STOR-045, Q-STOR-788): the cache cleanup's removal of an index's last copy takes the
+	// rows parsed from it.
+	DropIndexes(ctx context.Context, tx formats.Tx, repoID int64, gone []rows.RemovedIndex) error
 	// ForgetCached deletes, in tx, the rows of deb_binaries of package files the remote removed from its cache (R-DEB-037).
 	ForgetCached(ctx context.Context, tx formats.Tx, repoID int64, itemIDs []int64) error
 	// EnsureParsed enqueues the release fetch and the parse of every index of a scope that is not settled, through the background

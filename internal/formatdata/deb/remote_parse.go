@@ -253,10 +253,12 @@ func (j *RemoteJobs) fetchScope(ctx context.Context, up discover.Upstream, info 
 	})
 }
 
-// usableRelease returns the stored release of a directory, fetching it through the background path when none is stored or none is
-// verified; found is false when the upstream has none (the suite is then recorded absent) or no key verifies it.
+// usableRelease returns the stored release of a directory, fetching it through the background path when none is stored, none is
+// verified or the cache cleanup removed its document and kept the record (storage.md R-STOR-045, Q-STOR-788): the indexes a record
+// without its document names may be long gone from the upstream. found is false when the upstream has none (the suite is then
+// recorded absent) or no key verifies it.
 func (j *RemoteJobs) usableRelease(ctx context.Context, up discover.Upstream, info repoInfo, repoID int64, dir string) (rows.Release, bool, error) {
-	usable := func(r rows.Release) bool { return info.Keys == "" || r.VerifiedBy != "" }
+	usable := func(r rows.Release) bool { return r.Stored && (info.Keys == "" || r.VerifiedBy != "") }
 	rel, found, err := j.Store.Release(ctx, repoID, dir)
 	if err != nil {
 		return rows.Release{}, false, err

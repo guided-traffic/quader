@@ -1650,6 +1650,10 @@ type Descriptor struct {
 	// group into the unit a person asked for, which the top bar's drawer and the last 100 show (operations-and-observability.md
 	// R-OPS-049, R-OPS-053). Required of a format with the class remote and refused of any other.
 	DownloadUnit DownloadUnit
+	// DocumentRows states that the format's remote fill writes rows it parsed from a metadata document (npm's package and version records,
+	// a Helm index's entries, a Debian index's rows), which the task remote-cache-cleanup takes with the document's cache entry
+	// (storage.md R-STOR-045, Q-STOR-787). Kit check 34 holds the statement and a DocumentRowsDropper on the remote adapter to each other.
+	DocumentRows bool
 }
 
 // DownloadUnit is what a format declares one download from an upstream to be (R-OPS-049, R-OPS-053, ADR-295). A queue row's run, a
@@ -2063,9 +2067,33 @@ type RemoteCaps struct {
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
 	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
 	Index      IndexReader      // Read the index of a level (formats/debian.md R-DEB-036, remote-curation.md Q-CUR-270); nil for a catalogue that asks its upstream itself
+	Rows       DocumentRowsDropper // the rows parsed from the metadata documents remote-cache-cleanup removes (storage.md R-STOR-045); nil for a fill that writes none
 }
 
 func RemoteCapabilities(id ID) RemoteCaps
+
+// DocumentRowsDropper is the remote adapter's hook for the documents the task remote-cache-cleanup removes (storage.md R-STOR-045,
+// Q-STOR-787): called in the transaction that deletes their cache entries, once per batch of at most 500 entries of one repository, after
+// the delete. The format drops exactly the rows that came from the removed documents and that no document or file the repository still
+// stores needs; a path that produced none is left alone, and the next fill of a document writes its rows again. Kit check 34 requires it
+// of a format that states Descriptor.DocumentRows, and the statement of a format that has it.
+type DocumentRowsDropper interface {
+	DropDocumentRows(ctx context.Context, tx Tx, e RemovedDocuments) error
+}
+
+// RemovedDocuments are the removed entries of one remote repository, each by its canonical path and variant, with the package writer of
+// the transaction (the announcement to the merges of virtual repositories, R-REPO-020) and the format's data port.
+type RemovedDocuments struct {
+	Repo      RepoRef
+	Documents []RemovedDocument
+	Packages  PackageWriter
+	Data      any
+}
+
+type RemovedDocument struct {
+	Path    Path
+	Variant string
+}
 
 // ProbeHinter reads the answer of the upstream test's probe (ProbeAnswer = catalog.ProbeAnswer: the address asked, the status, the media
 // type, at most 64 KiB of the body and whether it held more) and gives a hint (ProbeHint = catalog.ProbeHint: a stable code and an
@@ -3200,7 +3228,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 54: 31 on the format and 23 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 55: 31 on the format and 24 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3264,6 +3292,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |
 | `IndexReader` | `Index` | **Read the index** of a level of the upstream the catalogue searches | R-DEB-036, Q-CUR-270 |
 | `ProbeHinter` | `Hint` | what the upstream test's answer says of the address; `Entry.Hint` | R-REPO-024, [ADR-329](../decisions.md#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address) |
+| `DocumentRowsDropper` | `Rows` | the rows a fill parsed from the metadata documents remote-cache-cleanup removes, dropped in its transaction; with `Descriptor.DocumentRows` | R-STOR-045, [Q-STOR-787](storage.md#q-stor-787--a-formats-hook-drops-the-rows-of-the-documents-the-cache-cleanup-removes), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document) |
 
 One optional interface of the contract lies outside this package: `match.QualifiedAdapter`, of a vulnerability adapter whose advisories
 name a package in a release (Debian), which the advisory decoder asserts
@@ -3955,6 +3984,13 @@ Check 33 is specified with the keys that describe one file of a version ([storag
     declared twice, and the catalog entry the properties read names its `fileKeys` from carries them as declared. A format that declares
     none skips with that reason. In process, no data, microseconds.
 
+Check 34 is specified with the rows of a removed document ([storage.md](storage.md) R-STOR-045, Q-STOR-787, built in
+`checks_documents.go`):
+
+34. Document rows, for a format that states `Descriptor.DocumentRows` or whose remote adapter is a `DocumentRowsDropper`: both are true,
+    and the hook, called on the kit's remote repository in a transaction with the `Remote` fixture's documents, twice, and with a path
+    that names no document, answers no error. A format that states neither skips with that reason. In process, no data, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -3963,7 +3999,8 @@ virtual adapter that merges a path of the format's (its `Strategy` answers `Merg
 answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
-`ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`. Checks 2, 18 and 29 are never
+`ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`, check 34 on one that states
+`DocumentRows`. Checks 2, 18 and 29 are never
 skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.
@@ -4040,6 +4077,9 @@ Acceptance criteria:
   and no other check; one that streams the engine's answer (`PassesThrough`) passes it (`TestR_REPO_044_KitCheck32`).
 - A test format that declares a file property outside its namespace (`FileKeyOutsideNamespace`) fails kit check 33 and check 1, whose
   `Validate` is Register's; one that declares `tf.os` (`DeclaresFileKey`) passes it (`TestR_STOR_020_KitCheck33`).
+- A test format that states `DocumentRows` without the hook (`KeepsDocumentRows`), or has the hook without the statement
+  (`DropsUndeclaredRows`), fails kit check 34 and no other check; one with both (`DropsDocumentRows`) passes it
+  (`TestR_STOR_045_KitCheck34`).
 
 ## Request paths
 

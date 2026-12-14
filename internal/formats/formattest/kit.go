@@ -52,76 +52,50 @@ var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
-	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties,
+	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties, CheckDocumentRows,
+}
+
+// checkNames are the short names of the checks, by number.
+var checkNames = [...]string{
+	CheckAmbiguity:       "route ambiguity",
+	CheckTraversal:       "path traversal",
+	CheckClassify:        "classification",
+	CheckRewrite:         "rewrite",
+	CheckMerge:           "merge",
+	CheckInspect:         "inspect limits",
+	CheckHeaders:         "content headers",
+	CheckSetup:           "setup templates",
+	CheckRevision:        "revision",
+	CheckNames:           "package names",
+	CheckView:            "package view",
+	CheckShared:          "shared documents",
+	CheckAuthzPaths:      "authorization",
+	CheckWiki:            "wiki content",
+	CheckAdmission:       "download admission",
+	CheckMalware:         "malware answers",
+	CheckSignatures:      "signatures",
+	CheckBastion:         "bastion",
+	CheckLinks:           "signed links",
+	CheckPackageShape:    "package shapes",
+	CheckCatalogue:       "upstream catalogue",
+	CheckDelivery:        "delivery rules",
+	CheckUpstreamDeleted: "upstream deleted",
+	CheckAbsent:          "absent answers",
+	CheckSidecars:        "checksum sidecars",
+	CheckWriteRefusals:   "write refusals",
+	CheckVersionPlan:     "version plan",
+	CheckExposure:        "exposure rules",
+	CheckHidden:          "hidden answers",
+	CheckCopy:            "copy",
+	CheckPassThrough:     "pass-through",
+	CheckFileProperties:  "file properties",
+	CheckDocumentRows:    "document rows",
 }
 
 // name is the short name of the check.
 func (c Check) name() string {
-	switch c {
-	case CheckAmbiguity:
-		return "route ambiguity"
-	case CheckTraversal:
-		return "path traversal"
-	case CheckClassify:
-		return "classification"
-	case CheckRewrite:
-		return "rewrite"
-	case CheckMerge:
-		return "merge"
-	case CheckInspect:
-		return "inspect limits"
-	case CheckHeaders:
-		return "content headers"
-	case CheckSetup:
-		return "setup templates"
-	case CheckRevision:
-		return "revision"
-	case CheckNames:
-		return "package names"
-	case CheckView:
-		return "package view"
-	case CheckShared:
-		return "shared documents"
-	case CheckAuthzPaths:
-		return "authorization"
-	case CheckWiki:
-		return "wiki content"
-	case CheckAdmission:
-		return "download admission"
-	case CheckMalware:
-		return "malware answers"
-	case CheckSignatures:
-		return "signatures"
-	case CheckBastion:
-		return "bastion"
-	case CheckLinks:
-		return "signed links"
-	case CheckPackageShape:
-		return "package shapes"
-	case CheckCatalogue:
-		return "upstream catalogue"
-	case CheckDelivery:
-		return "delivery rules"
-	case CheckUpstreamDeleted:
-		return "upstream deleted"
-	case CheckAbsent:
-		return "absent answers"
-	case CheckSidecars:
-		return "checksum sidecars"
-	case CheckWriteRefusals:
-		return "write refusals"
-	case CheckVersionPlan:
-		return "version plan"
-	case CheckExposure:
-		return "exposure rules"
-	case CheckHidden:
-		return "hidden answers"
-	case CheckCopy:
-		return "copy"
-	case CheckPassThrough:
-		return "pass-through"
-	case CheckFileProperties:
-		return "file properties"
+	if c >= 0 && int(c) < len(checkNames) && checkNames[c] != "" {
+		return checkNames[c]
 	}
 	return "unknown"
 }
@@ -615,6 +589,7 @@ func checkRun(c Check) func(*run) {
 		CheckCopy:            (*run).copyCheck,
 		CheckPassThrough:     (*run).passThrough,
 		CheckFileProperties:  (*run).fileProperties,
+		CheckDocumentRows:    (*run).documentRows,
 	}[c]
 }
 
@@ -723,7 +698,7 @@ func (r *run) remoteJudged(c Check) bool {
 
 // declarationContradicts says why a skip contradicts what the format declares of itself: a route whose clients check a digest
 // (check 20), checksum files beside a file (check 26), package names with a route that writes or repositories that take claims
-// (check 27). "" when nothing it declares contradicts the skip.
+// (check 27), rows its remote fill parses from a document (check 34). "" when nothing it declares contradicts the skip.
 func (r *run) declarationContradicts(c Check, reason string) string {
 	switch {
 	case c == CheckWriteRefusals && r.refusalsApply():
@@ -732,6 +707,8 @@ func (r *run) declarationContradicts(c Check, reason string) string {
 		return fmt.Sprintf("%s is skipped (%s) and route %q declares ClientDigest.Checks", c, reason, r.declaresClientDigest())
 	case c == CheckSidecars && r.d.ChecksumSidecars:
 		return fmt.Sprintf("%s is skipped (%s) and the format declares ChecksumSidecars", c, reason)
+	case c == CheckDocumentRows && r.d.DocumentRows:
+		return fmt.Sprintf("%s is skipped (%s) and the format states Descriptor.DocumentRows", c, reason)
 	}
 	return ""
 }

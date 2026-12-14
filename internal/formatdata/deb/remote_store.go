@@ -61,7 +61,7 @@ func sum32(b []byte) (out [32]byte) {
 func releaseOf(repoID int64, dir string, r q.DebRemoteReleasesRow) rows.Release {
 	out := rows.Release{
 		RepoID: repoID, Dir: dir, Document: r.Document, SHA256: sum32(r.Sha256), ByHash: r.ByHash, VerifiedBy: r.VerifiedBy,
-		StoredAt: parseStamp(r.StoredAt),
+		StoredAt: parseStamp(r.StoredAt), Stored: r.DocStored,
 	}
 	if r.HasDate {
 		t := parseStamp(r.ReleaseDate)
@@ -271,6 +271,31 @@ func (s remoteStore) Release(ctx context.Context, repoID int64, dir string) (row
 		}
 	}
 	return rows.Release{}, false, nil
+}
+
+// DropIndexes deletes, in the transaction that removes the copies, the rows of the indexes whose last stored copy the removal took
+// (storage.md R-STOR-045, Q-STOR-788): the entries and the descriptions go with their index. An index of which another copy is stored
+// keeps its rows.
+func (s remoteStore) DropIndexes(ctx context.Context, tx meta.Tx, repoID int64, gone []rows.RemovedIndex) error {
+	if len(gone) == 0 {
+		return nil
+	}
+	p := q.DebRemoteDropIndexesParams{
+		RepoID: repoID, Bases: make([]string, len(gone)), Folders: make([]string, len(gone)), Sha256s: make([][]byte, len(gone)),
+		Suffixes: rows.IndexSuffixes(),
+	}
+	for i, g := range gone {
+		p.Bases[i], p.Folders[i] = g.Base, g.Folder
+		if g.Base == "" {
+			p.Sha256s[i] = g.SHA256[:]
+		} else {
+			p.Sha256s[i] = []byte{}
+		}
+	}
+	return s.g().read(ctx, tx, func(qs *q.Queries) error {
+		_, err := qs.DebRemoteDropIndexes(ctx, p)
+		return err
+	})
 }
 
 // Releases reads every stored document, 'absent' records included, of the directories (the candidates of an index path, the suites of a
