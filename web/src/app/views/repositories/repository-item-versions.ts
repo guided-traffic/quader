@@ -84,7 +84,7 @@ export const OPENED_OTHER_TAGS = 4;
               />
               <quader-cleanup-badge [cleanup]="v.cleanup" [repositories]="v.repositories" [changed]="kept" [compact]="true" />
             } @else {
-              <a [routerLink]="versionLink(v.version)" translate="no">{{ model() ? commitName(v.refs, v.committedAt, v.publishedAt) : v.version }}</a>
+              <a [routerLink]="versionLink(v.version)" translate="no">{{ model() ? commitName(v.refs, v.committedAt, v.publishedAt, v.commitSummary) : v.version }}</a>
               @if (v.prerelease) {
                 <span class="badge" i18n="@@repo.content.prerelease">Pre-release</span>
               }

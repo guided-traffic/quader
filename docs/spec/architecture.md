@@ -2245,6 +2245,7 @@ type Capabilities struct {
 	ViewSizer     ViewSizer            // nil for a format whose versions are the sum of their files (ADR-177)
 	ViewEmbedder  ViewEmbedder         // nil for a format whose packages embed no file the screens show (formats/nuget.md R-NUGET-038, ADR-293)
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, ADR-293)
+	DownloadPather DownloadPather      // nil for a format whose clients download a file at its stored path (formats/huggingface.md R-HF-005, ADR-543)
 	RawDeployer   RawDeployer          // nil for a format whose repositories take nothing through /files/ (formats/npm.md R-NPM-036, ADR-337)
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, formats/debian.md R-DEB-006, ADR-293)
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
@@ -2320,6 +2321,14 @@ type ViewEmbedder interface {
 // the management API's createUploadToken answers them with the browser's short-lived token (ADR-293).
 type ScreenPublisher interface {
 	ScreenPublish() (pkg, symbols string)
+}
+
+// DownloadPather is the optional interface of a Format whose clients download a stored file at another path than the stored one
+// (formats/huggingface.md R-HF-005: models/{id}/{commit}/{file} at {id}/resolve/{commit}/{file}): DownloadPath answers that path below
+// the protocol base path, false for a stored path no route serves. A version's file's downloadUrl names it, and a Bastion's catalogue
+// takes it as the file's contentUrl (bastion.md Q-BAS-398, ADR-543).
+type DownloadPather interface {
+	DownloadPath(stored string) (string, bool)
 }
 
 // RawDeployer is the optional interface of a Format whose repositories take a file through /files/ and turn it into the format's own
@@ -3191,7 +3200,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 53: 30 on the format and 23 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 54: 31 on the format and 23 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from seven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3213,6 +3222,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewSizer` | `ViewSizer` | a version's size where it is not the sum of its files (an OCI tag) | R-API-080, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files) |
 | `ViewEmbedder` | `ViewEmbedder` | a file a package embeds for the screens, by its name `EmbeddedIcon` or `EmbeddedLicense` | R-NUGET-038, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens) |
 | `ScreenPublisher` | `ScreenPublisher` | the client's publish routes an upload on the screen sends a package to | R-ANS-061, R-NUGET-006, ADR-293 |
+| `DownloadPather` | `DownloadPather` | the path a client downloads a stored file at, where it is not the stored path (a model's file) | R-HF-005, [ADR-543](../decisions.md#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) |
 | `RawDeployer` | `RawDeployer` | a `PUT` through `/files/` turned into the format's own publish, answered as `Deployed` | R-NPM-036, [ADR-337](../decisions.md#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself) |
 | `ViewRanker` | `ViewRanker` | the ranks of what the package search finds | R-ANS-057, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package) |
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |

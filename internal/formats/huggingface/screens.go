@@ -57,7 +57,21 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 	if err != nil {
 		return nil, err
 	}
+	// The host names a version's repository by its name alone, not its class: a version row that holds a local commit is a local
+	// repository's.
+	local, err := st.LocalCommitViews(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	for _, v := range vs {
+		if lv, ok := local[int64(v.ID)]; ok {
+			d, err := describeLocal(ctx, st, v, lv, attrs[int64(v.ID)], want)
+			if err != nil {
+				return nil, err
+			}
+			out[v.ID] = d
+			continue
+		}
 		// The host names a version's repository by its name alone: the documents are read through the version's row, the refs once per
 		// repository and model.
 		key := v.Repo.Name.String() + "\x00" + v.Package
@@ -102,6 +116,44 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 		out[v.ID] = d
 	}
 	return out, nil
+}
+
+// describeLocal is the format's metadata of a local commit (R-HF-037): the branches and tags that name it now, its summary and the time
+// it was made always, and with ViewDetails the size of its files, with ViewFacts its files and the facts of its card, as describe gives
+// a remote's. A commit no name names any more is named by its summary and date, not by the branch it was made on.
+func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows.LocalView, raw []byte, want formats.ViewFields) (formats.ViewData, error) {
+	refs := make([]map[string]any, 0, len(lv.Names))
+	for _, r := range lv.Names {
+		refs = append(refs, map[string]any{"name": r.Name, "kind": r.Kind})
+	}
+	md := map[string]any{"refs": refs}
+	if lv.Summary != "" {
+		md["summary"] = lv.Summary
+	}
+	if a := attributesOf(raw); a.CommittedAt != "" {
+		md["committedAt"] = a.CommittedAt
+	}
+	d := formats.ViewData{Metadata: md}
+	if !want.Has(formats.ViewDetails) {
+		return d, nil
+	}
+	files, err := st.LocalFiles(ctx, int64(v.ID), MaxListingEntries)
+	if err != nil {
+		return formats.ViewData{}, err
+	}
+	l := &Listing{Commit: v.Version, Entries: make([]Entry, 0, len(files))}
+	for _, f := range files {
+		l.Entries = append(l.Entries, localEntry(f))
+	}
+	md["declaredSizeBytes"] = l.declaredSize()
+	if want.Has(formats.ViewFacts) {
+		files, count := l.screenFiles(MaxViewFiles)
+		md["filePrefix"], md["files"], md["fileCount"] = FilePath(v.Package, v.Version, ""), files, count
+	}
+	if want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme) {
+		addCard(ctx, st, &d, v, want)
+	}
+	return d, nil
 }
 
 // addCard adds what a stored commit's model card gives (R-HF-018, R-HF-019): whether there is a card to show, with ViewReadme its body
@@ -343,4 +395,23 @@ func orEmpty(refs []map[string]any) []map[string]any {
 func commitText(target string) string {
 	c, _ := CommitOf(target)
 	return c
+}
+
+var _ formats.ScreenPublisher = Format{}
+
+// ScreenPublish names the routes of the screen's Upload files (R-HF-037): the repository's protocol base, below which the browser asks
+// preupload how each chosen file travels, sends the LFS files through the batch and makes one commit of them all, as huggingface_hub
+// does (huggingface-api.ts). The commit's routes run every check of a client's upload.
+func (Format) ScreenPublish() (pkg, symbols string) { return "", "" }
+
+var _ formats.DownloadPather = Format{}
+
+// DownloadPath is the path a client downloads a stored file of a commit at (R-HF-005, ADR-543): {id}/resolve/{commit}/{file}, the
+// route huggingface_hub reads a file by its commit; a stored path that is no file of a commit (a document) has none.
+func (Format) DownloadPath(p string) (string, bool) {
+	s, ok := parseStored(p)
+	if !ok || s.kind != kindFile {
+		return "", false
+	}
+	return s.id + "/" + opResolve + "/" + s.commit + "/" + s.file, true
 }

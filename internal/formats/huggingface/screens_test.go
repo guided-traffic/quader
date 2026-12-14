@@ -301,3 +301,49 @@ func TestR_HF_014_AModelsLatestCommitIsTheOneItsDefaultBranchNames(t *testing.T)
 		t.Error("the format's capabilities lack the hook")
 	}
 }
+
+// TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary: a local commit's metadata names it by the branches and tags that
+// name it now, else by its summary and the time it was made, never by the branch it was made on once that moved (R-HF-037, R-UI-283);
+// with details the size and the files of its listing, as a remote's. The host names the repository by its name alone, as it does in
+// production. Unit tier, milliseconds; the twin's three files of a few dozen bytes per commit.
+func TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary(t *testing.T) {
+	h := localHost(t) // keptCommit then refusedCommit on main, the tag v1.0 on keptCommit
+	st := h.FormatData(ID).(*memStore)
+	repo := formats.RepoRef{Name: h.Ref().Name, Format: ID}
+	_, kept, _ := h.VersionRows(testModel, keptCommit)
+	_, head, _ := h.VersionRows(testModel, refusedCommit)
+	st.attrs = map[int64][]byte{int64(kept.ID): []byte(`{"kind":"commit","storedAs":"main","committedAt":"2026-12-13T10:00:00Z"}`)}
+	// The twin reads a card from its files; the port reads it from the version's item, a local commit's as a remote's.
+	st.files = map[string][]byte{FilePath(testModel, refusedCommit, CardFile): commitFiles(refusedCommit)[1].data}
+	if _, err := st.DeleteLocalRef(context.Background(), nil, h.Ref().ID, testModel, "v1.0"); err != nil {
+		t.Fatal(err)
+	}
+	vs := []formats.ViewVersion{
+		{ID: kept.ID, Repo: repo, Package: testModel, Version: keptCommit},
+		{ID: head.ID, Repo: repo, Package: testModel, Version: refusedCommit},
+	}
+	got, err := Format{}.View().Describe(context.Background(), portsOf{st}, vs, formats.ViewSummary, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := func(name, kind string) map[string]any { return map[string]any{"name": name, "kind": kind} }
+	want := map[formats.VersionID]map[string]any{
+		kept.ID: {"refs": []map[string]any{}, "summary": "Upload " + keptCommit[:8], "committedAt": "2026-12-13T10:00:00Z"},
+		head.ID: {"refs": []map[string]any{ref("main", refBranch)}, "summary": "Upload " + refusedCommit[:8]},
+	}
+	for id, md := range want {
+		if !reflect.DeepEqual(got[id].Metadata, md) {
+			t.Errorf("version %d: metadata %v, want %v", id, got[id].Metadata, md)
+		}
+	}
+	facts, err := Format{}.View().Describe(context.Background(), portsOf{st}, vs[1:], formats.ViewDetails|formats.ViewFacts|formats.ViewReadme, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := facts[head.ID]
+	files, _ := d.Metadata["files"].([]map[string]any)
+	if len(files) != 3 || d.Metadata["fileCount"] != 3 || files[1]["path"] != "config.json" || files[2]["digestKind"] != "sha256" ||
+		d.Metadata["declaredSizeBytes"].(int64) == 0 || !d.HasReadme || !strings.Contains(d.Readme, "tiny "+refusedCommit[:8]) {
+		t.Errorf("the head's details: %v, card %v %q", d.Metadata, d.HasReadme, d.Readme)
+	}
+}

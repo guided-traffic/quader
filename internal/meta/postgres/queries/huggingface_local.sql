@@ -96,6 +96,15 @@ SELECT version_id, name::text AS name, kind
  WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[])
  ORDER BY version_id, name;
 
+-- name: HuggingFaceLocalCommitViews :many
+-- The summaries of the given commits (their version rows) with the branches and tags that name each, by kind and name: what the screens
+-- name a local commit by (R-HF-037). A commit no name names has one row with an empty name; a version row of no local commit has none.
+SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.kind, '')::text AS kind
+  FROM huggingface_commits c
+  LEFT JOIN huggingface_refs r ON r.version_id = c.version_id
+ WHERE c.version_id = ANY(sqlc.arg(version_ids)::bigint[])
+ ORDER BY c.version_id, r.kind, r.name;
+
 -- name: HuggingFaceLocalModelNames :many
 -- The commits a model's branches and tags name, by name, at most max_rows: a cleanup rule's protection (R-HF-004).
 SELECT r.name::text AS name, r.kind, c.commit_id::text AS commit_id

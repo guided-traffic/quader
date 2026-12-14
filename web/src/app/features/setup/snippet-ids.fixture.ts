@@ -67,6 +67,7 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
   'huggingface:hf': [
     'hf.configure.env',
     'hf.install',
+    'hf.publish',
   ],
   'huggingface:llama.cpp': [
     'llama.cpp.configure.env',

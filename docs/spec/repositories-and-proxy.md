@@ -1912,7 +1912,9 @@ before the operation's transaction. No database transaction is held open during 
   claim's outcome and `shadowCheck: undetermined` through one function (`audit.PublishGuards`); the security event
   `repository.remote_package_shadowed` is written in the same transaction. In OCI the first version of a name is a new tag or the first
   manifest of the name pushed by its digest (a child of an index, pushed before the index's tag), in Debian the first package file of a
-  name an upload stores ([Q-REPO-431](#q-repo-431--oci-and-debian-record-packagepublished-with-the-guards-of-a-first-version)).
+  name an upload stores ([Q-REPO-431](#q-repo-431--oci-and-debian-record-packagepublished-with-the-guards-of-a-first-version)), in
+  Hugging Face the model's create, its first commit without a file
+  ([R-HF-022](formats/huggingface.md#r-hf-022--create_repo-and-delete_repo)).
 - The check comes in addition to `deploy` and package ownership ([R-AUTHZ-018](authorization.md));
   it never grants anything. A refusal is audited as a denial with reason `deny.shadowing`.
 - An unreachable upstream fails closed: it must not be a way around the check. Only first publishes

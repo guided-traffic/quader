@@ -103,6 +103,15 @@ type ScreenPublisher interface {
 	ScreenPublish() (pkg, symbols string)
 }
 
+// DownloadPather is the optional interface of a Format whose clients download a stored file at a path other than the one it is stored
+// at (formats/huggingface.md R-HF-005: a model's file is stored at models/{id}/{commit}/{file} and downloaded at
+// {id}/resolve/{commit}/{file}): DownloadPath answers that path below the repository's protocol base path, unescaped, and false for a
+// stored path the format serves at no route. The management API names it as a version's file's downloadUrl, which a Bastion's catalogue
+// takes as the file's contentUrl (bastion.md Q-BAS-398, ADR-543). A format without it is downloaded at the stored path.
+type DownloadPather interface {
+	DownloadPath(stored string) (string, bool)
+}
+
 // The names of the files a [ViewEmbedder] reads.
 const (
 	EmbeddedIcon    = "icon"

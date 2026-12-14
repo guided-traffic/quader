@@ -223,18 +223,21 @@ func TestR_HF_035_AWriteThroughTheVirtualRunsOnTheDeploymentTarget(t *testing.T)
 }
 
 // TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing: the first create of a model through a virtual repository asks the shadowing
-// check for the deployment target; a refusal is the answer and stores nothing, a check that cannot decide is 503 with Retry-After, a check
-// that proceeds on the strength of manage records repository.remote_package_shadowed with its pairs in the create's transaction, and a
-// create of a model that exists asks nothing (R-HF-022, R-REPO-048). Unit tier, milliseconds, no file.
+// check for the deployment target; a refusal is the answer and stores nothing, a check that cannot decide is 503 with Retry-After for
+// deploy alone; a check that proceeds on the strength of manage records the create with its pairs, and one that proceeds undetermined
+// records the create marked undetermined, both in the create's transaction (RecordCreated: package.published with the guards,
+// repository.remote_package_shadowed with the pairs); a create of a model that exists asks nothing (R-HF-022, R-REPO-048, H-3641 closed).
+// Unit tier, milliseconds, no file.
 func TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing(t *testing.T) {
 	refusal := errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "acme/fresh would shadow a model of it/hf.")
 	for name, c := range map[string]struct {
 		shadow formats.ShadowOutcome
 		want   int
 	}{
-		"refused":      {formats.ShadowOutcome{Code: errs.CodeShadowsRemotePackage, Refusal: refusal}, http.StatusForbidden},
-		"undetermined": {formats.ShadowOutcome{Code: errs.CodeShadowCheckUnavailable, RetryAfter: 30 * time.Second}, http.StatusServiceUnavailable},
-		"shadowed":     {formats.ShadowOutcome{Proceed: true, Shadowed: []formats.ShadowPair{{Virtual: "it/hf", Remote: "it/hf-hub"}}}, http.StatusOK},
+		"refused":                 {formats.ShadowOutcome{Code: errs.CodeShadowsRemotePackage, Refusal: refusal}, http.StatusForbidden},
+		"undetermined":            {formats.ShadowOutcome{Code: errs.CodeShadowCheckUnavailable, RetryAfter: 30 * time.Second}, http.StatusServiceUnavailable},
+		"shadowed":                {formats.ShadowOutcome{Proceed: true, Shadowed: []formats.ShadowPair{{Virtual: "it/hf", Remote: "it/hf-hub"}}}, http.StatusOK},
+		"undetermined, by manage": {formats.ShadowOutcome{Proceed: true, Undetermined: true}, http.StatusOK},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var asked []qname.Repo
@@ -253,10 +256,13 @@ func TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing(t *testing.T) {
 				}
 				return
 			}
-			want := []rows.Shadowed{{RepoKey: "it/hf-local", Model: "acme/fresh", Pairs: []rows.ShadowPair{{Virtual: "it/hf", Remote: "it/hf-hub"}}}}
-			if got := st.local().shadowed; len(got) != 1 || got[0].RepoKey != want[0].RepoKey || got[0].Model != want[0].Model ||
-				!slices.Equal(got[0].Pairs, want[0].Pairs) {
-				t.Errorf("the recorded events %+v, want %+v", got, want)
+			var pairs []rows.ShadowPair
+			for _, p := range c.shadow.Shadowed {
+				pairs = append(pairs, rows.ShadowPair{Virtual: p.Virtual, Remote: p.Remote})
+			}
+			if got := st.local().created; len(got) != 1 || got[0].RepoKey != "it/hf-local" || got[0].Model != "acme/fresh" || !IsCommit(got[0].Commit) ||
+				got[0].ShadowUndetermined != c.shadow.Undetermined || !slices.Equal(got[0].Shadowed, pairs) {
+				t.Errorf("the recorded creates %+v, want one of acme/fresh in it/hf-local, undetermined %v, pairs %v", got, c.shadow.Undetermined, pairs)
 			}
 			if resp := send(t, h, http.MethodPost, "api/repos/create", `{"name":"fresh","organization":"acme"}`); resp.Code != http.StatusConflict || len(asked) != 1 {
 				t.Errorf("a create of the existing model: %d, the check asked %d times", resp.Code, len(asked))

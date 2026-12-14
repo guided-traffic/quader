@@ -641,6 +641,9 @@ func versionSummaryOf(v view.VersionSummary, sig *gen.SignatureStatus) gen.Packa
 		summary.Refs = &refs
 	}
 	summary.CommittedAt = v.CommittedAt
+	if v.CommitSummary != "" {
+		summary.CommitSummary = &v.CommitSummary
+	}
 	summary.DeclaredSizeBytes = v.DeclaredSizeBytes
 	if v.Aliases != nil {
 		aliases, more := v.Aliases, v.AliasesMore
@@ -858,16 +861,23 @@ func metadataOf(m map[string]any) gen.PackageVersion_Metadata {
 }
 
 // downloadURL is the URL a client downloads a file from: the format's protocol
-// path of the repository when the format has one, else the raw file path. Every
-// segment is escaped once (R-ARCH-007).
+// path of the repository when the format has one, at the path the format names for
+// the stored one (formats.DownloadPather, a model's file's {id}/resolve/{commit}/{file})
+// or the stored one, else the raw file path. Every segment is escaped once (R-ARCH-007).
 func downloadURL(base, format string, repo qname.Repo, path string) string {
+	f, known := formats.Lookup(format)
+	if dp := formats.CapabilitiesOf(f).DownloadPather; known && dp != nil {
+		if p, ok := dp.DownloadPath(path); ok {
+			path = p
+		}
+	}
 	segs := strings.Split(path, "/")
 	for i, s := range segs {
 		segs[i] = url.PathEscape(s)
 	}
 	escaped := strings.Join(segs, "/")
 	base = strings.TrimSuffix(base, "/")
-	if f, ok := formats.Lookup(format); ok && len(f.Routes()) > 0 {
+	if known && len(f.Routes()) > 0 {
 		return base + qname.ProtocolBase(f.Descriptor().ProtocolBasePath, repo) + escaped
 	}
 	return base + qname.FilesBase(repo) + escaped

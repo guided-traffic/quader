@@ -22876,6 +22876,11 @@ type PackageVersionSummary struct {
 	// narrowed to one repository, that repository's row.
 	Cleanup *VersionCleanup `json:"cleanup,omitempty"`
 
+	// CommitSummary With `include=refs` only, the summary of the commit the version is, from the format's metadata (the member `summary` of its
+	// details): a local Hugging Face commit's, which names it where no branch or tag does (formats/huggingface.md R-HF-037); absent
+	// for a remote's commit and for a format without commits.
+	CommitSummary *string `json:"commitSummary,omitempty"`
+
 	// CommittedAt With `include=refs` only, when the upstream says the version was committed, from the format's metadata (the member
 	// `committedAt` of its details): a Hugging Face commit's `lastModified` as the remote stored it before the commit's first
 	// file (formats/huggingface.md R-HF-014). Absent where no stored document carried it.
@@ -31977,7 +31982,7 @@ type ListPackageVersionsParams struct {
 	// Repository Repeat the parameter for several repository keys.
 	Repository *[]string `form:"repository,omitempty" json:"repository,omitempty"`
 
-	// Include `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`) and when it was committed (`committedAt`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`).
+	// Include `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`), when it was committed (`committedAt`) and its summary (`commitSummary`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`).
 	Include *[]ListPackageVersionsParamsInclude `form:"include,omitempty" json:"include,omitempty"`
 	Sort    *ListPackageVersionsParamsSort      `form:"sort,omitempty" json:"sort,omitempty"`
 

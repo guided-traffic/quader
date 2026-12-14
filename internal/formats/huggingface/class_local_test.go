@@ -121,8 +121,7 @@ func TestR_HF_020_LocalReadsAnswerFromTheCommitRows(t *testing.T) {
 
 // TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual: every write route of R-HF-021 serves the classes local and virtual (R-HF-035),
 // so the dispatcher answers it 405 on a remote; on a local repository every write is built, none answers 501, and every write answers
-// 400 with create_pr; the pages answer 404 EntryNotFound on every class; git's smart HTTP and other paths below a model's .git match no
-// route (R-HF-021). Unit tier, milliseconds, no data.
+// 400 with create_pr; git's smart HTTP and other paths below a model's .git match no route (R-HF-021). Unit tier, milliseconds, no data.
 func TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual(t *testing.T) {
 	h := localHost(t)
 	writes, notBuilt := 0, 0
@@ -145,13 +144,6 @@ func TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual(t *testing.T) {
 	}
 	if writes != 16 || notBuilt != 0 {
 		t.Errorf("%d write routes of which %d answer 501, R-HF-021 has 16 and every one is built", writes, notBuilt)
-	}
-	remote := remoteHost(upstream(), formattest.HostOptions{})
-	for _, p := range []string{testModel, testModel + "/commit/" + keptCommit} {
-		resp := get(t, remote, http.MethodGet, p)
-		if resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != codeEntryNotFound {
-			t.Errorf("remote %s: %d %s, want 404 EntryNotFound", p, resp.Code, resp.Header().Get(headerErrorCode))
-		}
 	}
 	for _, p := range []string{
 		"acme/tiny.git/info/refs", "acme/tiny.git/info/lfs/objects/" + exampleSHA256, "acme/tiny.git/info/lfs/objects/nothex/12",
@@ -212,5 +204,28 @@ func TestR_HF_036_ACommitIsRemovedWholeAndNotWhileNamed(t *testing.T) {
 	}
 	if resp := get(t, h, http.MethodGet, "api/models/"+testModel); resp.Code != http.StatusNotFound || resp.Header().Get(headerErrorCode) != codeRepoNotFound {
 		t.Errorf("a trashed model: %d %v", resp.Code, resp.Header())
+	}
+}
+
+// TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages: the model's URL create_repo answers and the commit URL hf upload prints
+// redirect a browser to the model's and the commit's page of the addressed repository's project, on a local and on a remote repository,
+// whether or not the model exists (R-HF-021, R-HF-037). Unit tier, milliseconds, no data.
+func TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages(t *testing.T) {
+	remote := remoteHost(upstream(), formattest.HostOptions{})
+	for _, h := range []*formattest.Host{localHost(t), remote} {
+		base := "/projects/" + h.Ref().Name.Project + "/packages/huggingface/acme/tiny"
+		for p, want := range map[string]string{
+			testModel:                           base,
+			testModel + "/commit/" + keptCommit: base + "@" + keptCommit,
+			"acme/nope":                         "/projects/" + h.Ref().Name.Project + "/packages/huggingface/acme/nope",
+		} {
+			resp := get(t, h, http.MethodGet, p)
+			if loc := resp.Header().Get("Location"); resp.Code != http.StatusFound || !strings.HasSuffix(loc, want) {
+				t.Errorf("%s %s: %d to %q, want 302 to …%s", h.Ref().Class, p, resp.Code, loc, want)
+			}
+		}
+	}
+	if got := pageURL("https://q.example", "ml", "a b/c", ""); got != "https://q.example/projects/ml/packages/huggingface/a%20b/c" {
+		t.Errorf("pageURL escapes to %s", got)
 	}
 }

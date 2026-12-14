@@ -54,6 +54,9 @@ holds them.
   refuses a `deploy` holder with 403 `shadows_remote_package`, an undetermined check with 503 `shadow_check_unavailable`, and a `manage`
   holder's create writes the security event `repository.remote_package_shadowed` in the commit's transaction (R-HF-022). H-3617 closed on
   2026-12-14 with this check.
+- Every first create of a model ID writes `package.published` with its claim and, where a `manage` holder created it on a check no remote
+  could answer, `shadowCheck: undetermined` (R-REPO-048's outcome table), in the commit's transaction. H-3641 closed on 2026-12-14 with
+  this event (FC-19).
 
 ```mermaid
 flowchart LR
@@ -193,12 +196,3 @@ name. Live since FC-12 built `create_repo`. In Quader the first segment of `{org
 `deploy` on the repository can create `google/{name}`, and the model's page shows the name as created. Only the repository's members
 decide who writes; no rule ties a first segment to a principal. What makes it real: a repository with many writers whose readers choose
 a model by its organisation's name.
-
-### H-3641 · A create on an undetermined shadowing check is not recorded
-
-Component: `create_repo` (R-HF-022), the outcome table of R-REPO-048. Subject: a `manage` holder who creates a model while a remote member
-of a virtual repository cannot be asked whether it serves the ID (its circuit open, a timeout, a 401 or 5xx of its upstream). R-REPO-048
-asks the publish's audit event to record `shadowCheck: undetermined`; a create writes no `package.published` (its first commit holds no
-file, R-HF-022), so the create proceeds and nothing says the check was not decided. Live since FC-18. The create itself is audited by its
-write decision and its claim; what is missing is only the mark that the remote was not asked. What makes it real: an auditor who looks
-for creates that may shadow a remote's model and trusts the absence of `repository.remote_package_shadowed`.

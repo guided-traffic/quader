@@ -9,9 +9,10 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// Audit is what the port records its security events with: repository.remote_package_shadowed of a model's first create through the
-// shadowing check on the strength of manage (formats/huggingface.md R-HF-022, repositories-and-proxy.md R-REPO-048). A store without
-// one records none: an administrator's command and a test's seeding write no create.
+// Audit is what the port records a model's create with (formats/huggingface.md R-HF-022, repositories-and-proxy.md R-REPO-048):
+// package.published of its first commit with the guards of a first version, and repository.remote_package_shadowed when the create
+// shadows a remote member's model on the strength of manage. A store without one records none: an administrator's command and a test's
+// seeding write no create.
 type Audit struct {
 	Recorder audit.Recorder
 	// Source describes the request of an event; Actor its principal.
@@ -25,29 +26,45 @@ func (s *Store) Audited(a Audit) *Store {
 	return s
 }
 
-// RecordShadowed implements the port: the event with the model and the pairs of a virtual repository and the remote member that
-// serves the model, in the create's transaction.
-func (s *Store) RecordShadowed(ctx context.Context, tx meta.Tx, in rows.Shadowed) error {
-	if s.audit.Recorder == nil || len(in.Pairs) == 0 {
+// RecordCreated implements the port: package.published of the model's first commit, which holds no file, with the guards of a first
+// version (audit.PublishGuards: the auto claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed with
+// the model and the pairs of a virtual repository and the remote member that serves the model, in the create's transaction.
+func (s *Store) RecordCreated(ctx context.Context, tx meta.Tx, in rows.Created) error {
+	if s.audit.Recorder == nil {
 		return nil
 	}
-	exposure := make([]map[string]string, len(in.Pairs))
-	for i, p := range in.Pairs {
-		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
-	}
-	raw, err := json.Marshal(map[string]any{"package": in.Model, "exposure": exposure})
+	details := audit.Published{Package: in.Model, Version: in.Commit, Format: "huggingface", Unit: in.Model}
+	details.Guards(in.Claim, in.ShadowUndetermined)
+	raw, err := details.Data()
 	if err != nil {
 		return err
 	}
+	if err := s.audit.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventPackagePublished, in, raw)); err != nil {
+		return err
+	}
+	if len(in.Shadowed) == 0 {
+		return nil
+	}
+	exposure := make([]map[string]string, len(in.Shadowed))
+	for i, p := range in.Shadowed {
+		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
+	}
+	if raw, err = json.Marshal(map[string]any{"package": in.Model, "exposure": exposure}); err != nil {
+		return err
+	}
+	return s.audit.Recorder.RecordTx(ctx, tx, s.event(ctx, audit.EventRepositoryRemotePackageShadowed, in, raw))
+}
+
+// event is an event of a model's create with its details.
+func (s *Store) event(ctx context.Context, typ string, in rows.Created, details json.RawMessage) audit.Event {
 	ev := audit.Event{
-		Type: audit.EventRepositoryRemotePackageShadowed, Outcome: audit.Success,
-		Subject:    audit.Subject{Kind: "package", Name: in.RepoKey + "/" + in.Model},
-		Repository: in.RepoKey, Path: in.Model, Details: raw, Actor: s.actorOf(ctx, in.Actor),
+		Type: typ, Outcome: audit.Success, Subject: audit.Subject{Kind: "package", Name: in.RepoKey + "/" + in.Model},
+		Repository: in.RepoKey, Path: in.Model, Details: details, Actor: s.actorOf(ctx, in.Actor),
 	}
 	if s.audit.Source != nil {
 		ev.Source = s.audit.Source(ctx)
 	}
-	return s.audit.Recorder.RecordTx(ctx, tx, ev)
+	return ev
 }
 
 // actorOf describes the actor of an event by the principal's id: the actor of the request when it is that principal, else a user with

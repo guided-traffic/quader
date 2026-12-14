@@ -20469,6 +20469,12 @@ export interface components {
              */
             committedAt?: string;
             /**
+             * @description With `include=refs` only, the summary of the commit the version is, from the format's metadata (the member `summary` of its
+             *     details): a local Hugging Face commit's, which names it where no branch or tag does (formats/huggingface.md R-HF-037); absent
+             *     for a remote's commit and for a format without commits.
+             */
+            commitSummary?: string;
+            /**
              * Format: int64
              * @description With `include=declaredSize` only, the size the version's upstream declares of all its files, from the format's metadata (the
              *     member `declaredSizeBytes` of its details): a Hugging Face commit's listing, of which `sizeBytes` is what the repositories
@@ -43316,7 +43322,7 @@ export interface operations {
                 prerelease?: boolean;
                 /** @description Repeat the parameter for several repository keys. */
                 repository?: string[];
-                /** @description `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`) and when it was committed (`committedAt`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`). */
+                /** @description `digest`: also read each version's content digest from the format (`digest`); `state`: its state (`state`); `kind`: its kind (`kind`, an OCI artifact's); `refs`: the branches and tags that resolve to it (`refs`), when it was committed (`committedAt`) and its summary (`commitSummary`); `declaredSize`: the size its upstream declares (`declaredSizeBytes`). */
                 include?: ("digest" | "state" | "kind" | "refs" | "declaredSize")[];
                 sort?: "-publishedAt" | "publishedAt" | "-version" | "version";
                 /**

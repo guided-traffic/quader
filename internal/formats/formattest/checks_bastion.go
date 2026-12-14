@@ -31,6 +31,15 @@ func keptByABastion(status int) bool {
 	return status == http.StatusOK || status == http.StatusPartialContent || status == http.StatusNotModified
 }
 
+// redirect reports whether a status sends the client to another address: 301, 302, 303, 307 and 308.
+func redirect(status int) bool {
+	switch status {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		return true
+	}
+	return false
+}
+
 // keptKind reports whether a Bastion keeps answers of the route kind: a Download route's are artifacts, a Metadata or Computed
 // route's are documents; a Volatile route's are passed on per request and never kept (R-BAS-013).
 func keptKind(k formats.RouteKind) bool {
@@ -62,7 +71,8 @@ func keptKind(k formats.RouteKind) bool {
 //     refused at a Bastion, and a stale entry would forward a write's body.
 //
 // A route whose answers cannot meet the content-address or the conditional duty by design is listed in Fixture.NoBastion with the
-// reason; the header duty has no exemption, since a header is either declared or left out.
+// reason; the header duty has no exemption, since a header is either declared or left out. A route whose content case answers a redirect
+// needs no case a Bastion keeps: the redirect is no document, and its address has a route of its own.
 func (r *run) bastion() {
 	routes := r.f.Routes()
 	if len(routes) == 0 {
@@ -83,6 +93,9 @@ func (r *run) bastion() {
 		allowed[http.CanonicalHeaderKey(h)] = true
 	}
 	judged := map[string]bool{}
+	// redirected are the routes a case answered with a redirect: such an answer is no document a Bastion keeps, and the address it
+	// leads to has its own route (a model's URL to its page of the screens, formats/huggingface.md R-HF-037).
+	redirected := map[string]bool{}
 	exemptFailed := map[string]bool{}
 	for _, c := range r.fx.Content {
 		method := c.Method
@@ -104,6 +117,9 @@ func (r *run) bastion() {
 			continue // a case that matches no route is check 7's finding; a Volatile answer is never kept
 		}
 		resp := h.ServeRequest(rq, false)
+		if redirect(resp.Code) {
+			redirected[rq.Route.Name] = true
+		}
 		if !keptByABastion(resp.Code) {
 			continue // a case that does not serve is check 7's finding
 		}
@@ -124,7 +140,7 @@ func (r *run) bastion() {
 		}
 	}
 	for _, rt := range routes {
-		if !keptKind(rt.Kind) || judged[rt.Name] || rt.Identity {
+		if !keptKind(rt.Kind) || judged[rt.Name] || redirected[rt.Name] || rt.Identity {
 			continue
 		}
 		if _, listed := r.fx.NoContent[rt.Name]; listed {

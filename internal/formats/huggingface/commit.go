@@ -473,7 +473,7 @@ func buildCommit(ctx context.Context, rq *formats.Request, st Store, pc *pending
 		lc.Files = append(lc.Files, listing[p].file)
 	}
 	if len(paths) == 0 {
-		return lc.Commit, writeEmptyCommit(ctx, rq, st, pc.id, lc, false, nil)
+		return lc.Commit, writeEmptyCommit(ctx, rq, st, pc.id, lc, false, formats.ShadowOutcome{})
 	}
 	spools := make([]formats.Spooled, len(paths))
 	for i, p := range paths {
@@ -555,9 +555,9 @@ func spoolOf(ctx context.Context, rq *formats.Request, e listed) (formats.Spoole
 }
 
 // writeEmptyCommit writes a commit that lists no file (R-HF-020): the version row without an item, the commit and the branch, in one
-// transaction of its own, with the claim of the write; first is a model's first commit (create_repo), which claims the model, and
-// shadowed the pairs of its shadowing check the create records as repository.remote_package_shadowed (R-REPO-048).
-func writeEmptyCommit(ctx context.Context, rq *formats.Request, st Store, id string, lc *LocalCommit, first bool, shadowed []formats.ShadowPair) error {
+// transaction of its own, with the claim of the write; first is a model's first commit (create_repo), which claims the model and is
+// recorded with the outcome of its shadowing check (RecordCreated, R-REPO-048).
+func writeEmptyCommit(ctx context.Context, rq *formats.Request, st Store, id string, lc *LocalCommit, first bool, check formats.ShadowOutcome) error {
 	return rq.Host.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		pkg, _, err := w.EnsureLocked(ctx, rq.RepoRef(), id, id)
 		if err != nil {
@@ -570,20 +570,23 @@ func writeEmptyCommit(ctx context.Context, rq *formats.Request, st Store, id str
 		if first && len(live) > 0 {
 			return errModelExists
 		}
-		if err := claimCommit(ctx, w, id, lc.Commit, ModelInfoPath(id), len(live) == 0); err != nil {
+		claim, err := claimCommit(ctx, w, id, lc.Commit, ModelInfoPath(id), len(live) == 0)
+		if err != nil {
 			return err
 		}
 		if err := recordLocalCommit(ctx, tx, localWrite{w: w, st: st, repo: rq.RepoRef(), pkg: pkg, live: live, actor: rq.Subject.ID}, id, lc, nil); err != nil {
 			return err
 		}
-		if len(shadowed) == 0 {
+		if !first {
 			return nil
 		}
-		pairs := make([]rows.ShadowPair, len(shadowed))
-		for i, p := range shadowed {
-			pairs[i] = rows.ShadowPair{Virtual: p.Virtual, Remote: p.Remote}
+		c := rows.Created{
+			RepoKey: rq.RepoRef().Name.String(), Model: id, Commit: lc.Commit, Actor: rq.Subject.ID, Claim: claim, ShadowUndetermined: check.Undetermined,
 		}
-		return st.RecordShadowed(ctx, tx, rows.Shadowed{RepoKey: rq.RepoRef().Name.String(), Model: id, Actor: rq.Subject.ID, Pairs: pairs})
+		for _, p := range check.Shadowed {
+			c.Shadowed = append(c.Shadowed, rows.ShadowPair{Virtual: p.Virtual, Remote: p.Remote})
+		}
+		return st.RecordCreated(ctx, tx, c)
 	})
 }
 

@@ -13,9 +13,9 @@ import (
 // The routes of the classes local and virtual (R-HF-021): every request huggingface_hub, hf_xet and huggingface.js send to write a
 // model, and the Xet reads and pages every class answers. The table is whole: create_repo, delete_repo, the card's check, preupload, the
 // commit, the names, LFS, the Xet upload and the Xet reads are built (repos.go, preupload.go, commit.go, refs_write.go, lfs.go,
-// xet_token.go, xet_write.go, xet_read.go); a page answers 404 EntryNotFound (R-HF-008). A write route declares the class local; Routes
-// gives it the class virtual, which runs it on the deployment target (forVirtual, R-HF-035). The dispatcher answers it 405
-// method_not_allowed on a remote, which is read-only.
+// xet_token.go, xet_write.go, xet_read.go); the model's and the commit's URL redirect a browser to their pages (page). A write route
+// declares the class local; Routes gives it the class virtual, which runs it on the deployment target (forVirtual, R-HF-035). The
+// dispatcher answers it 405 method_not_allowed on a remote, which is read-only.
 
 // The route names of R-HF-021.
 const (
@@ -180,12 +180,12 @@ func (f Format) l3Routes() []formats.Route {
 		},
 		{
 			Name: RouteModelPage, Method: http.MethodGet, Template: "/{org}/{name}", Examples: []string{"acme/tiny"},
-			Action: formats.ActionRead, Kind: formats.Computed, PackageParam: paramModel, Handler: f.notServed, Match: matchPage(false),
+			Action: formats.ActionRead, Kind: formats.Computed, PackageParam: paramModel, Handler: f.page, Match: matchPage(false),
 		},
 		{
 			Name: RouteCommitPage, Method: http.MethodGet, Template: "/{org}/{name}/commit/{commit}",
 			Examples: []string{"acme/tiny/commit/" + refExampleCommit},
-			Action:   formats.ActionRead, Kind: formats.Computed, PackageParam: paramModel, Handler: f.notServed, Match: matchPage(true),
+			Action:   formats.ActionRead, Kind: formats.Computed, PackageParam: paramModel, Handler: f.page, Match: matchPage(true),
 		},
 	}
 }
@@ -197,10 +197,29 @@ const (
 	exampleSession   = "3f1d2c4b5a69788796a5b4c3d2e1f0aa3f1d2c4b5a69788796a5b4c3d2e1f0aa"
 )
 
-// notServed answers a Xet read or a page the format does not serve yet as a path the Hub does not have (R-HF-008): huggingface_hub
-// then downloads the file by plain HTTP.
-func (f Format) notServed(context.Context, *formats.Request, http.ResponseWriter) error {
-	return errs.NotFoundBecause("the format serves no Xet read and no page yet", errs.WithHeader(headerErrorCode, codeEntryNotFound))
+// page answers the model's URL and the commit URL a client prints (create_repo's url, the commit's commitUrl) with a redirect to the
+// model's and the commit's page of the addressed repository's project (R-HF-021, R-HF-037): what a browser that follows the URL a
+// person copied from hf upload's output wants. It reads nothing: the page says whether the model and the commit exist, to whoever may
+// read them, so the redirect tells nobody more than the URL they hold.
+func (f Format) page(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	w.Header().Set("Location", pageURL(rq.Host.Links(rq).Base(), rq.Addressed().Project, rq.Params.Get(paramModel), rq.Params.Get(paramRev)))
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusFound)
+	return nil
+}
+
+// pageURL is the address of a model's page in a project, "<base>/projects/<project>/packages/huggingface/<org>/<name>", and with a
+// commit the commit's page, "…/<name>@<commit>"; every segment escaped.
+func pageURL(base, project, id, commit string) string {
+	var b strings.Builder
+	b.WriteString(base + "/projects/" + url.PathEscape(project) + "/packages/" + string(ID))
+	for _, seg := range strings.Split(id, "/") {
+		b.WriteString("/" + url.PathEscape(seg))
+	}
+	if commit != "" {
+		b.WriteString("@" + commit)
+	}
+	return b.String()
 }
 
 // refusePullRequest answers 400 to create_pr on a write (R-HF-021): pull requests are not offered.

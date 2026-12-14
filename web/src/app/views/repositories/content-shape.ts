@@ -162,7 +162,9 @@ export function contentShapeOf(format: string, repositoryClass = ''): ContentSha
     };
   }
   if (format === 'huggingface') {
-    // A Hugging Face repository is a remote alone, and a version is a commit (formats/huggingface.md R-HF-002).
+    // A Hugging Face repository holds models, and a version is a commit (formats/huggingface.md R-HF-002): a remote fills as clients
+    // fetch, a local or a virtual one by hf upload or the screen's Upload files (R-HF-037).
+    const fill = remote ? fetched : $localize`:@@repo.content.hf.fill:Upload a model with hf upload or Upload files; Set up client shows how.`;
     return {
       ...contentShapeOf('', repositoryClass),
       itemsLabel: $localize`:@@repo.content.hf.items:Models`,
@@ -170,11 +172,13 @@ export function contentShapeOf(format: string, repositoryClass = ''): ContentSha
       versionsLabel: $localize`:@@repo.content.hf.versions:Commits`,
       versionLabel: $localize`:@@repo.content.hf.version:Commit`,
       filterLabel: $localize`:@@repo.content.hf.filter:Filter models`,
-      emptyText: $localize`:@@repo.content.hf.empty:This repository has cached no models yet.`,
-      fillText: fetched,
-      othersFillText: fetched,
+      emptyText: remote
+        ? $localize`:@@repo.content.hf.empty:This repository has cached no models yet.`
+        : $localize`:@@repo.content.ollama.empty:This repository holds no models yet.`,
+      fillText: fill,
+      othersFillText: remote ? fill : $localize`:@@repo.content.hf.fill-others:Members who may deploy to it upload models with hf upload.`,
       emptyFilteredText: $localize`:@@repo.content.hf.empty-filtered:No model matches the filter.`,
-      publishedLabel: $localize`:@@repo.content.oci.fetched:Fetched`,
+      publishedLabel: remote ? $localize`:@@repo.content.oci.fetched:Fetched` : $localize`:@@repo.content.published:Published`,
       commandVerb: $localize`:@@repo.content.files.verb:Download`,
       notScannedText: notScannedText(format),
       leadsWithDocumentation: leadsWithDocumentation(format),

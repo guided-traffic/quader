@@ -66,6 +66,7 @@ import { NuGetUploadData, NuGetUploadDialog } from './nuget-upload-dialog';
 import { DebUploadData, DebUploadDialog } from './deb-upload-dialog';
 import { HelmUploadData, HelmUploadDialog } from './helm-upload-dialog';
 import { GoUploadData, GoUploadDialog } from './go-upload-dialog';
+import { HuggingFaceUploadData, HuggingFaceUploadDialog } from './huggingface-upload-dialog';
 import { PypiUploadData, PypiUploadDialog } from './pypi-upload-dialog';
 import { MavenUploadData, MavenUploadDialog } from './maven-upload-dialog';
 import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
@@ -78,7 +79,7 @@ import { withoutPackageNames } from '../upstream-model';
 const SORTS: readonly ItemSort[] = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', '-grade'];
 
 /** The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006). */
-const UPLOAD_FORMATS: ReadonlySet<string> = new Set(['ansible', 'nuget', 'npm', 'deb', 'pypi', 'helm', 'go', 'maven']);
+const UPLOAD_FORMATS: ReadonlySet<string> = new Set(['ansible', 'nuget', 'npm', 'deb', 'pypi', 'helm', 'go', 'maven', 'huggingface']);
 
 /** A delete of a folder with more items than this asks for the folder name (R-UI-011). */
 export const TYPE_TO_CONFIRM_ABOVE = 100;
@@ -534,8 +535,8 @@ export class RepositoryContent {
   /**
    * **Upload collection** in the toolbar of the collections (R-ANS-061, Q-UI-1320), **Upload package** in a NuGet, npm, Debian, PyPI or Maven
    * repository's (R-NUGET-006, Q-UI-1364; R-NPM-036, Q-UI-1879; R-DEB-006, Q-DEB-152; R-PYPI-011; R-MVN-006), **Upload chart** in a Helm
-   * repository's (formats/helm.md R-HELM-011) and **Upload module** in a Go repository's (formats/go.md R-GO-006), where a generic repository's
-   * folder has **Upload files**: a repository of the eight that takes a publish, local or virtual (the decision point refuses the deploy of a virtual one without
+   * repository's (formats/helm.md R-HELM-011), **Upload module** in a Go repository's (formats/go.md R-GO-006) and **Upload files** in a Hugging
+   * Face repository's (formats/huggingface.md R-HF-037), where a generic repository's folder has **Upload files**: a repository of the nine that takes a publish, local or virtual (the decision point refuses the deploy of a virtual one without
    * a deployment target), for a caller who may deploy there; none in a disabled repository or a system one.
    */
   protected readonly collectionUpload = computed(() => {
@@ -549,13 +550,15 @@ export class RepositoryContent {
         ? { label: $localize`:@@repo.content.upload-chart:Upload chart`, icon: 'upload' }
         : r.format === 'go'
           ? { label: $localize`:@@repo.content.upload-module:Upload module`, icon: 'upload' }
-          : { label: $localize`:@@repo.content.upload-package:Upload package`, icon: 'upload' };
+          : r.format === 'huggingface'
+            ? { label: $localize`:@@repo.content.upload-model-files:Upload files`, icon: 'upload' }
+            : { label: $localize`:@@repo.content.upload-package:Upload package`, icon: 'upload' };
   });
 
   /**
    * Opens the format's upload for this repository: Upload collection (R-ANS-061), NuGet's Upload package (R-NUGET-006, Q-UI-1364) or
    * npm's (R-NPM-036, Q-UI-1879), Debian's (R-DEB-006, Q-DEB-152), PyPI's (R-PYPI-011) or Maven's (R-MVN-006), Upload chart (R-HELM-011)
-   * or Upload module (R-GO-006); a package published there reads the list again (R-UI-213).
+   * Upload module (R-GO-006) or a Hugging Face repository's Upload files (R-HF-037); a package published there reads the list again (R-UI-213).
    */
   protected async uploadCollection(): Promise<void> {
     const size = { width: '40rem', maxWidth: '95vw' };
@@ -575,7 +578,10 @@ export class RepositoryContent {
                   ? this.dialog.open<GoUploadDialog, GoUploadData, boolean>(GoUploadDialog, { data: { repository: this.ref() }, ...size }).closed
                   : format === 'maven'
                     ? this.dialog.open<MavenUploadDialog, MavenUploadData, boolean>(MavenUploadDialog, { data: { repository: this.ref() }, ...size }).closed
-                    : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
+                    : format === 'huggingface'
+                      ? this.dialog.open<HuggingFaceUploadDialog, HuggingFaceUploadData, boolean>(HuggingFaceUploadDialog, { data: { repository: this.ref() }, ...size })
+                          .closed
+                      : this.dialog.open<AnsibleUploadDialog, AnsibleUploadData, boolean>(AnsibleUploadDialog, { data: { repositories: [this.ref()] }, ...size }).closed;
     if (await firstValueFrom(closed)) this.revision.update((n) => n + 1);
   }
 

@@ -1915,7 +1915,9 @@ remain as their owners define them.)
   that holds it where the format has a protocol, else its `/files/` URL, built on the configured base URL of the
   endpoint and never on the `Host` of the request. Its `contentUrl` is the relative URL of the content route of R-API-025
   for the item that holds the file (Q-UI-106): `PackageFile.path` is the path of the file item in the repository that
-  holds it (`PackageFile.contentUrl` is built from the pair, and so is `downloadUrl`). `PackageFile.lead` is true on the version's lead
+  holds it (`PackageFile.contentUrl` is built from the pair, and so is `downloadUrl`, below the protocol URL at the path the format's
+`DownloadPath` answers where it stores a file at a path no route of its own matches, a Hugging Face file at its `resolve` URL by commit,
+[formats/huggingface.md](formats/huggingface.md#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit)). `PackageFile.lead` is true on the version's lead
   file, whose properties are the version's ([storage.md](storage.md) R-STOR-020, Q-STOR-621), and false on every other file and on a
   remote image tag's, which has none (H-2811).
 - The package summary, the version details and the README carry a strong `ETag` (a hash of the representation sent
@@ -40516,6 +40518,22 @@ was stale on a reused or day-old instance and green in CI, which seeds every job
 | (d) Purge the instance before every render | `make ui-dev-down PURGE=1` first | Fresh by construction | About two minutes a run, and a builder who reuses an instance still sees the stale shot |
 
 **Choice:** (a).
+
+### Q-UI-2124 · Upload files of a Hugging Face repository asks the model, the branch and the summary, each with its value in the field
+
+Status: **Decided by the development agent** on 2026-12-14 (FC-19) — selected from the options below; it stands until the owner
+objects. Built: [huggingface-upload-dialog.ts](../../web/src/app/features/repositories/content/huggingface-upload-dialog.ts).
+
+Context: R-HF-037 asks for one commit of chosen files on a branch, `main` in the field. A commit no branch or tag names any more is named
+by its summary (R-UI-283), so the summary is what a person later recognises it by; `hf upload` writes "Upload folder using huggingface_hub".
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) **Model** (no default: a model ID has none), **Branch** with `main`, **Summary** with `Upload files`, and the files or a folder (chosen) | Three fields and the drop area | Every value the commit needs is visible and editable; a folder keeps its paths, as `hf upload ./folder` does | One field more than the spec's table names |
+| (b) Model and branch only, the summary fixed | — | Shorter | Every screen upload is named alike once no branch names it |
+| (c) The model from the page the dialog opens on | — | No typing on a model's page | The dialog opens on the repository's list, where no model is chosen; a new model needs the field anyway |
+
+**Choice:** (a). **Applied in the spec:** [formats/huggingface.md](formats/huggingface.md) R-HF-037.
 
 ## What this does not cover
 

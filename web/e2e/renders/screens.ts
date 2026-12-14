@@ -704,6 +704,57 @@ async function* goUpload(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * Upload files of a Hugging Face repository (formats/huggingface.md R-HF-037): the seed's model repository answered as a local one in the
+ * browser, so its toolbar offers Upload files; the dialog with a model's ID, the branch main in its field and three files chosen, and the
+ * commit named by its branch (the walk answers the upload token and the format's calls, so the seed's repository stays as it is).
+ */
+async function* hfUpload(page: Page): AsyncGenerator<string> {
+  const doc = `**/api/v1/projects/${otherProject}/repositories/${hfModel.key}`;
+  await answerWith<'Repository'>(page, doc, (body) => ({ ...body, class: 'local', remote: undefined }));
+  const act = page.locator('quader-repository-items .files-actions button');
+  if ((await act.count()) === 0) return;
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-huggingface-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  await dialog.locator('#hf-upload-model').fill('acme/support-chat-1b');
+  await dialog.locator('[data-testid="hf-upload-chooser"]').setInputFiles([
+    { name: 'config.json', mimeType: 'application/json', buffer: Buffer.from('{"model_type":"llama","hidden_size":2048}\n') },
+    { name: 'README.md', mimeType: 'text/markdown', buffer: Buffer.from('# Support chat 1B\n') },
+    { name: 'tokenizer.json', mimeType: 'application/json', buffer: Buffer.from('{"version":"1.0"}\n') },
+  ]);
+  yield 'upload';
+  const at = '2026-12-14T09:41:07Z';
+  const tokens = '**/api/v1/projects/*/repositories/*/upload-tokens';
+  const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a9';
+  const protocol = `**/api/huggingface/${otherProject}/${hfModel.key}/**`;
+  await page.route(tokens, (r) =>
+    answer<'UploadToken'>(
+      r,
+      { id: '9c1e0000-0000-4000-8000-0000000000a9', token: 'qdr_pat_render', expiresAt: at, publishPath: `/api/huggingface/${otherProject}/${hfModel.key}/`, symbolsPath: null },
+      { status: 201 },
+    ),
+  );
+  await page.route(revoke, (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 204 }) : r.fallback()));
+  await page.route(protocol, (r) => {
+    const path = new URL(r.request().url()).pathname;
+    const asked = path.includes('/preupload/') ? (r.request().postDataJSON() as { files: { path: string }[] }).files : null;
+    const body = asked
+      ? { files: asked.map((f) => ({ path: f.path, uploadMode: 'regular', shouldIgnore: false })) }
+      : path.includes('/commit/')
+        ? { commitUrl: 'https://quader.example/', commitOid: '7d3e1f0a9b8c2d4e6f8a0b1c3d5e7f9a1b2c3d4e' }
+        : { url: 'https://quader.example/' };
+    // answer-untyped: the format's own write routes answer in the Hub's shape, which no schema of the API describes.
+    return r.fulfill({ json: body });
+  });
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="hf-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.keyboard.press('Escape');
+  for (const u of [protocol, tokens, revoke, doc]) await page.unroute(u);
+}
+
+/**
  * Upload package on a local Maven repository (formats/maven.md R-MVN-006, Q-MVN-50): the page with the act in the toolbar of its
  * packages, the dialog with a project's `pom.xml` (its group from its parent), the JAR, the sources and a checksum file chosen and each
  * file's path shown, the outcome of each (the walk answers the deploys, so the seed's repository stays as it is), and a POM without a group
@@ -2835,6 +2886,8 @@ const terraformCreate: Screen[] = [
   { id: 'new-huggingface-local', path: `/ui/projects/${mainProject}/repositories/new/huggingface`, kinds: ['power'], walk: createForm('Local'), de: true },
   // A Hugging Face remote (formats/huggingface.md R-HF-014): the Hub, the token and the largest file.
   { id: 'new-huggingface-remote', path: `/ui/projects/${mainProject}/repositories/new/huggingface`, kinds: ['power'], walk: modelCreateForm, de: true },
+  // A Hugging Face virtual over a local and a remote, with its deployment target (formats/huggingface.md R-HF-035, R-HF-037).
+  { id: 'new-huggingface-virtual', path: `/ui/projects/${otherProject}/repositories/new/huggingface`, kinds: ['admin'], walk: createForm('Virtual'), de: true },
   // An Ollama repository (formats/ollama.md R-OLL-011): a local one asks nothing else; a remote opens on the library and offers Hugging
   // Face's Ollama view beside it.
   { id: 'new-ollama-local', path: `/ui/projects/${mainProject}/repositories/new/ollama`, kinds: ['power'], walk: createForm('Local'), de: true },
@@ -5050,6 +5103,8 @@ export const screens: readonly Screen[] = [
   },
   // Helm's Upload chart (formats/helm.md R-HELM-011): an archive and its provenance file, the deploys answered by the walk.
   { id: 'repository-helm-upload', path: `${O}/repositories/${helmRepos.local}`, kinds: ['power'], walk: helmUpload, de: true },
+  // Hugging Face's Upload files (formats/huggingface.md R-HF-037): a model's ID, the branch main and three files; the calls answered by the walk.
+  { id: 'repository-huggingface-upload', path: `${O}/repositories/${hfModel.key}`, kinds: ['power'], walk: hfUpload, de: true },
   // Go's Upload module (formats/go.md R-GO-006): the zip of a tag, its module and version read from its prefix; the deploy answered by the walk.
   { id: 'repository-go-upload', path: `${O}/repositories/${goRepos.local}`, kinds: ['power'], walk: goUpload, de: true },
   // Maven's Upload package (formats/maven.md R-MVN-006): a POM and its files, each file's path shown; the deploys answered by the walk.

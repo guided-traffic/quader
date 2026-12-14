@@ -191,7 +191,8 @@ the remote adapter's part, `RemoteCaps`, with `RemoteCapabilities(id)`): every o
 [the tables of R-ARCH-008](../spec/architecture.md#r-arch-008--format-plug-in-contract) list with their fields and what each is for. From seven
 of them `Register` derives a fact of `catalog.Entry`: `Ecosystem`, `ImageEcosystem`, `Spellings`, `SpellingRewrite`, `DocumentRewrite`, `Mirror`
 and `Hint`. The host's view bridge (`formathost.NewViewAdapters`) takes `Deprecations`, `ViewRanker`, `ViewEmbedder` (the management API's
-`…/icon` and `…/license`), `DependencyRanges` and `ViewLatest`; `createUploadToken` answers from `ScreenPublisher`; the files handler
+`…/icon` and `…/license`), `DependencyRanges` and `ViewLatest`; `createUploadToken` answers from `ScreenPublisher`; a file's `downloadUrl` takes the path `DownloadPather` answers
+([packages_api.go](../../internal/api/v1/packages_api.go)); the files handler
 ([handler.go](../../internal/api/rawfiles/handler.go)) hands a `PUT` into a repository of a `RawDeployer` to the format dispatcher's route
 ([files.go](../../internal/api/dispatch/files.go)). A format
 whose names group declares `Facts.Namespaces` (`catalog.NamespaceRule`, R-UI-220); a format's audit routes read the scanning through

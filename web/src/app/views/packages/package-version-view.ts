@@ -105,7 +105,7 @@ import {
   VersionPropertiesInputs,
 } from '../acts';
 import { MODEL_FORMAT } from './model-commit';
-import { commitName, refsOf } from './commit-name';
+import { commitName, refsOf, summaryOf } from './commit-name';
 import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact } from '../../shared/ui/hash-details';
 import { ModelFileRow, modelFiles } from './model-files';
 import { modelFactsOf } from './model-facts';
@@ -580,7 +580,7 @@ export class PackageVersionView {
     const shown = this.shown();
     if (this.format() !== MODEL_FORMAT) return shown;
     const d = this.detail();
-    return d ? commitName(refsOf(d.metadata), this.committedAt(), d.publishedAt) : null;
+    return d ? commitName(refsOf(d.metadata), this.committedAt(), d.publishedAt, summaryOf(d.metadata)) : null;
   });
   /** The whole hash of the model's commit the page shows, a fact of its Details with its copy action; null for another format. */
   protected readonly commit = computed(() => (this.format() === MODEL_FORMAT ? this.shown() : null));

@@ -87,15 +87,25 @@ type LocalRef struct {
 	CreatedAt  time.Time
 }
 
+// LocalView is what the screens name a local commit by (formats/huggingface.md R-HF-037): its summary and the branches and tags that
+// name it now, by kind and name (Name and Kind of each LocalRef set).
+type LocalView struct {
+	Summary string
+	Names   []LocalRef
+}
+
 // MaxLocalRefs bounds the branches and tags of a model the routes read: the bound of a remote's refs (R-HF-016).
 const MaxLocalRefs = 10_000
 
-// Shadowed is a model's first create in a local repository that shadows a remote member's model in virtual repositories, on the
-// strength of manage (repositories-and-proxy.md R-REPO-048): the repository's key, the model, the actor's id and the pairs of a virtual
-// repository and its remote member that serves the model.
-type Shadowed struct {
-	RepoKey, Model, Actor string
-	Pairs                 []ShadowPair
+// Created is a model's create in a local repository, its first commit, which holds no file (formats/huggingface.md R-HF-022): the
+// repository's key, the model, the commit and the actor's id, and the guards of a first version (audit.PublishGuards): the outcome of the
+// repository's auto claim, whether the shadowing check could not be determined, and the pairs of a virtual repository and its remote
+// member that serves the model when the create shadows it on the strength of manage (repositories-and-proxy.md R-REPO-048).
+type Created struct {
+	RepoKey, Model, Commit, Actor string
+	Claim                         string
+	ShadowUndetermined            bool
+	Shadowed                      []ShadowPair
 }
 
 // ShadowPair names a virtual repository and the remote member of it that serves the model.

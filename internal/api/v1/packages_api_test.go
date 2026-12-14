@@ -343,6 +343,13 @@ func TestR_API_029_DownloadURLs(t *testing.T) {
 		{"npm", "it/npm-local", "left-pad/-/left-pad-1.0.0.tgz", "https://t.example/api/npm/it/npm-local/left-pad/-/left-pad-1.0.0.tgz"},
 		{"npm", "it/npm-local", "a b/-/a%b.tgz", "https://t.example/api/npm/it/npm-local/a%20b/-/a%25b.tgz"},
 		{"generic", "it/files", "tools/widget 2.3/w.bin", "https://t.example/files/it/files/tools/widget%202.3/w.bin"},
+		// A model's file is downloaded at its resolve route, not its stored path (formats/huggingface.md R-HF-005, ADR-543); a Bastion's
+		// catalogue takes the path as the file's contentUrl (bastion.md Q-BAS-398).
+		{
+			"huggingface", "it/hf", "models/acme/tiny/" + strings.Repeat("a", 40) + "/sub dir/model.gguf",
+			"https://t.example/api/huggingface/it/hf/acme/tiny/resolve/" + strings.Repeat("a", 40) + "/sub%20dir/model.gguf",
+		},
+		{"huggingface", "it/hf", "api/models/acme/tiny", "https://t.example/api/huggingface/it/hf/api/models/acme/tiny"},
 	} {
 		if got := downloadURL("https://t.example/", tc.format, mustRepo(t, tc.repo), tc.path); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.path, got, tc.want)

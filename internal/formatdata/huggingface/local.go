@@ -210,6 +210,28 @@ func (s *Store) LocalNames(ctx context.Context, tx meta.Tx, versionIDs []int64) 
 	return out, nil
 }
 
+// LocalCommitViews implements the port.
+func (s *Store) LocalCommitViews(ctx context.Context, versionIDs []int64) (map[int64]rows.LocalView, error) {
+	var found []q.HuggingFaceLocalCommitViewsRow
+	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
+		found, err = qs.HuggingFaceLocalCommitViews(ctx, versionIDs)
+		return err
+	})
+	if err != nil {
+		return nil, wrap(err, "the names of commits")
+	}
+	out := make(map[int64]rows.LocalView, len(found))
+	for _, r := range found {
+		v := out[r.VersionID]
+		v.Summary = r.Summary
+		if r.Name != "" {
+			v.Names = append(v.Names, rows.LocalRef{Name: r.Name, Kind: r.Kind})
+		}
+		out[r.VersionID] = v
+	}
+	return out, nil
+}
+
 // LocalModelNames implements the port.
 func (s *Store) LocalModelNames(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error) {
 	var found []q.HuggingFaceLocalModelNamesRow

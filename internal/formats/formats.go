@@ -405,6 +405,9 @@ type Capabilities struct {
 	// ScreenPublisher names the client's publish routes an upload on the screen sends a package to (R-ANS-061, R-NUGET-006); nil for
 	// a format whose packages are not uploaded on the screen.
 	ScreenPublisher ScreenPublisher
+	// DownloadPather names the path a client downloads a stored file at (formats/huggingface.md R-HF-005, ADR-543); nil for a format whose
+	// clients download a file at its stored path.
+	DownloadPather DownloadPather
 	// RawDeployer turns a deploy through /files/ into the format's own publish (formats/npm.md R-NPM-036); nil for a format whose
 	// repositories take nothing through /files/ (Q-ARCH-223).
 	RawDeployer RawDeployer
@@ -501,6 +504,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if sp, ok := f.(ScreenPublisher); ok {
 		c.ScreenPublisher = sp
 	}
+	c.DownloadPather, _ = f.(DownloadPather)
 	if rd, ok := f.(RawDeployer); ok {
 		c.RawDeployer = rd
 	}

@@ -263,6 +263,8 @@ type VersionSummary struct {
 	// CommittedAt is when the upstream says the version was committed (a Hugging Face commit's lastModified, R-HF-014), read with
 	// Refs; nil when it is not known.
 	CommittedAt *time.Time
+	// CommitSummary is the summary of the commit the version is (a local Hugging Face commit's, R-HF-037), read with Refs; "" for none.
+	CommitSummary string
 	// DeclaredSizeBytes is the size the version's upstream declares of all its files (a Hugging Face commit's listing), read when the
 	// caller asks (VersionFilter.WithDeclaredSize); nil when it is not known.
 	DeclaredSizeBytes *int64

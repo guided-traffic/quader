@@ -595,6 +595,23 @@ describe('Repository content page', () => {
     expect(act((await go('remote')).root)).toEqual([]);
   });
 
+  it('R-HF-037 a Hugging Face repository offers Upload files in its toolbar to who may deploy, and opens its dialog', async () => {
+    const hf = (cls: RepoDoc['class'], deploy = true) =>
+      open({ key: `hf-${cls}`, project: 'web', class: cls, format: 'huggingface' }, ({ catalog, session }) => {
+        catalog.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT, HUGGINGFACE_FORMAT];
+        session.allow = (c) => deploy || c.action !== 'deploy';
+      });
+    const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions button')];
+    const r = await hf('local');
+    expect(act(r.root).map((b) => text(b))).toEqual(['upload Upload files']);
+    act(r.root)[0]!.click();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-huggingface-upload-dialog .target')!)).toBe('web/hf-local');
+    // A reader and a remote repository have none.
+    expect(act((await hf('local', false)).root)).toEqual([]);
+    expect(act((await hf('remote')).root)).toEqual([]);
+  });
+
   it('R-MVN-006 a Maven repository offers Upload package in its toolbar to who may deploy, and opens its dialog', async () => {
     const maven = (cls: RepoDoc['class'], deploy = true) =>
       open({ key: `maven-${cls}`, project: 'web', class: cls, format: 'maven' }, ({ catalog, session }) => {

@@ -123,6 +123,48 @@ func (q *Queries) HuggingFaceLocalCommit(ctx context.Context, arg HuggingFaceLoc
 	return items, nil
 }
 
+const huggingFaceLocalCommitViews = `-- name: HuggingFaceLocalCommitViews :many
+SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.kind, '')::text AS kind
+  FROM huggingface_commits c
+  LEFT JOIN huggingface_refs r ON r.version_id = c.version_id
+ WHERE c.version_id = ANY($1::bigint[])
+ ORDER BY c.version_id, r.kind, r.name
+`
+
+type HuggingFaceLocalCommitViewsRow struct {
+	VersionID int64
+	Summary   string
+	Name      string
+	Kind      string
+}
+
+// The summaries of the given commits (their version rows) with the branches and tags that name each, by kind and name: what the screens
+// name a local commit by (R-HF-037). A commit no name names has one row with an empty name; a version row of no local commit has none.
+func (q *Queries) HuggingFaceLocalCommitViews(ctx context.Context, versionIds []int64) ([]HuggingFaceLocalCommitViewsRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceLocalCommitViews, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceLocalCommitViewsRow{}
+	for rows.Next() {
+		var i HuggingFaceLocalCommitViewsRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Summary,
+			&i.Name,
+			&i.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceLocalFileBySHA256 = `-- name: HuggingFaceLocalFileBySHA256 :many
 SELECT c.commit_id::text AS commit_id, f.path::text AS path
   FROM huggingface_commits c

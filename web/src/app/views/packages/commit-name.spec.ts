@@ -1,6 +1,6 @@
 import { PackageVersionSummary } from '../../api/packages-api';
 import { PageFetcher } from '../../api/pagination';
-import { commitName, latestName, newestCommitsFirst, refsOf } from './commit-name';
+import { commitName, latestName, newestCommitsFirst, refsOf, summaryOf } from './commit-name';
 import { formatTime } from '../../shared/time-format';
 
 describe('A Hugging Face commit is named as a person knows it, never by its hash (R-UI-283)', () => {
@@ -30,6 +30,14 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     expect(commitName(undefined, null, stored)).toBe(`Commit stored ${formatTime(stored, { part: 'stamp' })}`);
     expect(commitName([], null, null)).toBe('Commit');
     for (const name of [commitName([], at, stored), commitName([], null, stored)]) expect(name).not.toMatch(/[0-9a-f]{12}/);
+  });
+
+  it('R-HF-037 R-UI-283 a local commit no branch or tag names is named by its summary and its date', () => {
+    expect(commitName([], at, stored, 'Upload files')).toBe(`Upload files, ${formatTime(at, { part: 'stamp' })}`);
+    expect(commitName([], null, stored, 'Upload files')).toBe('Upload files');
+    expect(commitName([{ name: 'main', kind: 'branch' }], at, stored, 'Upload files')).toBe('main');
+    expect(summaryOf({ summary: 'Upload files' })).toBe('Upload files');
+    expect(summaryOf({ summary: 3 })).toBeNull();
   });
 
   it("R-UI-283 the refs are read from a version's metadata", () => {

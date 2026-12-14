@@ -160,6 +160,7 @@ export interface DocPages {
     | 'limits'
     | 'the-model-card'
     | 'through-a-virtual-repository'
+    | 'upload-files-on-the-screen'
     | 'upload-to-a-local-repository';
   'formats/ollama': 'a-models-page' | 'a-remotes-own-key' | 'configure-the-client';
   'formats/pypi':

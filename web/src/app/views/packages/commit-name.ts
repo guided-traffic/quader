@@ -9,19 +9,23 @@ import { formatTime } from '../../shared/time-format';
 
 /**
  * A commit's name: the branches and tags that resolve to it now ("main, v1.0"); else the ref it was stored through, which names another
- * commit now ("formerly main"); else the upstream's date of the commit ("Commit of 03.12.2026 10:00"); else when the remote stored it.
- * A date is written in the reader's form of a time, to the minute.
+ * commit now ("formerly main"); else its summary and its date ("Upload files, 03.12.2026 10:00", a local commit, R-HF-037); else the
+ * upstream's date of the commit ("Commit of 03.12.2026 10:00"); else when the remote stored it. A date is written in the reader's form of
+ * a time, to the minute.
  */
 export function commitName(
   refs: readonly PackageVersionRef[] | null | undefined,
   committedAt: string | null | undefined,
   storedAt: string | null | undefined,
+  summary?: string | null,
 ): string {
   const current = (refs ?? []).filter((r) => r.kind !== 'former').map((r) => r.name);
   if (current.length > 0) return current.join(', ');
   const former = (refs ?? []).find((r) => r.kind === 'former');
   if (former) return $localize`:@@pkg.commit.formerly:formerly ${former.name}:ref:`;
   const dated = formatTime(committedAt, { part: 'stamp' });
+  const said = summary?.trim() ?? '';
+  if (said !== '') return dated !== '' ? $localize`:@@pkg.commit.summary:${said}:summary:, ${dated}:date:` : said;
   if (dated !== '') return $localize`:@@pkg.commit.of:Commit of ${dated}:date:`;
   const stored = formatTime(storedAt, { part: 'stamp' });
   return stored !== '' ? $localize`:@@pkg.commit.stored:Commit stored ${stored}:date:` : $localize`:@@pkg.commit.plain:Commit`;
@@ -74,4 +78,10 @@ export function refsOf(metadata: Readonly<Record<string, unknown>> | null | unde
  */
 export function latestName(p: Pick<PackageSummary, 'latestVersion' | 'latestRefs' | 'latestCommittedAt' | 'updatedAt'>): string {
   return p.latestRefs === undefined ? p.latestVersion : commitName(p.latestRefs, p.latestCommittedAt, p.updatedAt);
+}
+
+/** The summary of a local commit from a version's metadata (`summary`, R-HF-037); null where there is none. */
+export function summaryOf(metadata: Readonly<Record<string, unknown>> | null | undefined): string | null {
+  const s = metadata?.['summary'];
+  return typeof s === 'string' && s !== '' ? s : null;
 }

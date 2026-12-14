@@ -865,8 +865,8 @@ Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 Status: **Built** (FC-11, FC-12, FC-13, FC-15): [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row;
 each write declares the class local, to which `Routes` adds the class virtual (R-HF-035), `create_pr` 400 on every one. FC-12 built the
 rows of R-HF-022 to R-HF-026, FC-13 the LFS rows of R-HF-027 and R-HF-028, FC-15 the Xet write rows of R-HF-029 and R-HF-030; the Xet
-token and the Xet reads answer since FC-17 (R-HF-029, R-HF-034); the pages answer 404 `EntryNotFound` until theirs
-([Q-HF-88](#q-hf-88--a-route-of-l3-not-yet-built-answers-501-a-xet-read-or-a-page-404)); unit
+token and the Xet reads answer since FC-17 (R-HF-029, R-HF-034); the pages redirect since FC-19
+([Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)); unit
 `TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual` and the kit's route checks, whose check 9 drives every built write. The class
 virtual's half of each row is R-HF-035's (FC-18).
 
@@ -905,12 +905,14 @@ Priority: **P2** · Covers: PKG-HF-005
 Status: **Built** (FC-12): [repos.go](../../../internal/formats/huggingface/repos.go); unit `TestR_HF_022_CreateRepoAndDeleteRepo`,
 integration `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes` ([huggingfacelocal](../../../test/integration/huggingfacelocal)). Two
 creates of one ID meet at the package row's lock, where the second finds the first's version and answers the 409. A create is audited by
-its write decision and its claim, since its first commit holds no file; a delete by the removal of each file. The shadowing check of the
+its write decision, its claim and `package.published`, though its first commit holds no file; a delete by the removal of each file. The shadowing check of the
 first create (FC-18): `shadowCheck` in [repos.go](../../../internal/formats/huggingface/repos.go), the event in
 [audit.go](../../../internal/formatdata/huggingface/audit.go); unit `TestR_HF_022_TheFirstCreateOfAModelIsCheckedForShadowing`,
 integration `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers`
-([huggingfacevirtual](../../../test/integration/huggingfacevirtual)). A `manage` holder's create on an undetermined check is recorded
-nowhere ([H-3641](../../security/huggingface.md#h-3641--a-create-on-an-undetermined-shadowing-check-is-not-recorded)).
+([huggingfacevirtual](../../../test/integration/huggingfacevirtual)). Every first create writes `package.published` with its claim and,
+on an undetermined check a `manage` holder passed, `shadowCheck: undetermined` (FC-19, `RecordCreated` in
+[audit.go](../../../internal/formatdata/huggingface/audit.go)); unit `TestR_HF_022_R_REPO_048_ACreateIsRecordedWithItsGuards`. H-3641 is
+closed.
 
 `POST api/repos/create` with `{"name", "organization", "type", "visibility"}`, all but `name` optional:
 
@@ -1478,7 +1480,16 @@ gone from every route, its restore, and a restore refused once the ID exists aga
 ### R-HF-037 · Screens and setup of the classes local and virtual
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-005, PKG-HF-014
 
-Status: **Not built** (package FC-19).
+Status: **Built** (FC-19). The creation form offers the three classes from the descriptor. A local commit's metadata (`describeLocal` in
+[screens.go](../../../internal/formats/huggingface/screens.go)) carries its refs, its summary and its date; the list's `include=refs`
+carries `commitSummary`; `commitName` in [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) names it. **Upload files**:
+[huggingface-upload-dialog.ts](../../../web/src/app/features/repositories/content/huggingface-upload-dialog.ts) over
+[huggingface-api.ts](../../../web/src/app/api/huggingface-api.ts)
+([Q-HF-113](#q-hf-113--the-screens-upload-files-drives-the-formats-own-write-routes-with-an-upload-token)). The snippet `hf.publish` and
+the guide's section `publish` in [setup.go](../../../internal/formats/huggingface/setup.go); the redirects in
+[routes_l3.go](../../../internal/formats/huggingface/routes_l3.go). Unit `TestR_HF_037_TheUploadSnippetOfALocalAndAVirtualRepository`,
+`TestR_HF_037_TheModelsAndTheCommitsURLRedirectToTheirPages`, `TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary`; web
+unit `huggingface-api.spec.ts`, `huggingface-upload-dialog.spec.ts`, `commit-name.spec.ts`, `repository-content.spec.ts`.
 
 By the owner's product rules ("simple by default, details on demand", R-UI-067):
 
@@ -1486,11 +1497,16 @@ By the owner's product rules ("simple by default, details on demand", R-UI-067):
 |---|---|---|
 | "New Hugging Face repository" | the class (remote, local, virtual), the key, members and visibility | a virtual's members and deployment target; a remote's as today |
 | A local model | its files, branches and tags by name, its card; **Upload files** makes one commit of the chosen files on a branch, `main` in the field | a commit's hash with its copy action (R-UI-283) |
-| A local commit | named by its branches and tags, else by its summary and date ("Upload folder using huggingface_hub, 13 Dec 2026") | the hash in **Details** |
+| A local commit | named by its branches and tags, else by its summary and date ("Upload folder using huggingface_hub, 13.12.2026 10:00"), the same on its branch's list | the hash in **Details** |
 | Setup of a local or virtual repository | `export HF_ENDPOINT=<repo URL>`, `HF_TOKEN` as R-HF-013, `hf upload <org>/<name> ./folder`, and `hf download` as for a remote | `HF_HUB_DISABLE_XET=1` for an upload by LFS |
 
-- The model's URL and the commit URL `hf upload` prints answer a browser with a redirect to the model's and the commit's page (R-HF-021).
+- The model's URL and the commit URL `hf upload` prints answer a browser with a redirect to the model's and the commit's page (R-HF-021,
+  [Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)).
 - The guide names both ways a file travels and that Xet needs nothing set.
+- **Upload files** asks the model's ID, the branch (`main` in the field) and the summary (`Upload files` in the field), takes files or a
+  folder, whose files keep their paths below it, and makes one commit; a file above 1 GB is left to `hf upload` (Q-HF-113).
+- A stored file's download URL in the API (`downloadUrl`, R-API-029) and a Bastion's `contentUrl` are its `resolve` URL by commit
+  ([Q-HF-116](#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit)).
 
 Acceptance criteria: web unit tests (about 1 s); renders in both schemes, wide and narrow (about 8 tests): the creation form with each
 class, a local model with two branches and a tag, the upload dialog, the setup.
@@ -1546,6 +1562,7 @@ Status: **Built** (FC-11 to FC-20), but for the renders (FC-19): the tiers below
 | Integration `huggingfaceremote` | R-HF-033 and R-HF-034 for a remote | one file of 2 MiB | 4.1 more, 2.5 of it a token's expiry |
 | e2e set `huggingface` | `hf upload` with `HF_HUB_DISABLE_XET=1` (LFS) and with `hf_xet` (Xet) into a local repository, each read back; `hf upload --revision dev` creating the branch and `hf repos tag create` a tag on it, read back by the tag; `hf download` of the 2 MiB file by Xet; `hf download` through a virtual of its local member's model and its remote member's | files of 0.1 to 4 KiB, one of 2 MiB | 10.9 to 11.5 more |
 | Renders | R-HF-037 | one model of two branches and a tag | about 8 tests |
+| Web unit (FC-19) | R-HF-037: the upload's calls, the dialog, the commit's name, the toolbar | bytes | about 1 |
 
 With 25 formats nothing changes for another format: the cases stay in the format's own areas and its own leg, which no shared push starts.
 
@@ -2565,7 +2582,7 @@ R-HF-021's table is declared whole by FC-11 so that the packages beside it own o
 target with the commit and a Bastion refuses it as a write.
 
 **Choice:** (a). **Applied in the spec:** R-HF-021. The Xet token and the Xet reads answer since package FC-17 (R-HF-029, R-HF-034); the
-pages still answer 404.
+pages redirect since FC-19 ([Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)).
 
 ### Q-HF-97 · Only a file in LFS signals Xet
 
@@ -2797,6 +2814,69 @@ shares), and R-HF-030 answers 404 to another principal's request into a session,
 
 **Choice:** (a). **Applied in the spec:** R-HF-029, R-HF-030; [security/huggingface.md](../../security/huggingface.md).
 
+
+### Q-HF-113 · The screen's Upload files drives the format's own write routes with an upload token
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-19) — selected from the options below; it stands until the owner
+objects.
+
+R-HF-037 asks for one commit of chosen files from the screen. The screen's other uploads send a client's publish to the format's routes
+with the caller's upload token of five minutes (Q-ANS-140); a Hugging Face repository has no `/files/` address.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The browser calls create, branch, preupload, the LFS batch and its grants, and the commit, as `hf upload` does, with the upload token (chosen) | `huggingface-api.ts`; `ScreenPublish` of the format answers its protocol base | Every check of a commit is the client's: no second write path; a virtual sends it to its deployment target as it sends a client's | A file by LFS is hashed in the browser, whole in memory: the screen takes up to 1 GB a file and names `hf upload` above it |
+| (b) A management API route that takes the files and commits on the server | One request | Any size, streamed | A second write path whose checks, audit and claims must stay the commit's |
+| (c) The Xet upload from the browser | — | The client's default way | Needs FC-15's routes and a Xet client in the browser |
+
+**Choice:** (a). **Applied in the spec:** R-HF-037.
+
+### Q-HF-114 · A file above the Xet threshold stays out of a Bastion's reach until the Bastion serves Xet
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-19) — selected from the options below; it stands until the owner
+objects.
+
+H-3626: `huggingface_hub` reads a file above the threshold by Xet alone, and a Bastion reads no Xet token. The brief asked whether plain
+HTTP is the simplest correct answer.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The Bastion drops the Xet signals and serves the file by plain HTTP | As for a file below the threshold | Nothing new in the Bastion | The client refuses a plain download above 50,000,000,000 bytes [V-code] `constants.py` `MAX_HTTP_DOWNLOAD_SIZE`: it answers only an installation that lowered the threshold, never the default |
+| (b) The Bastion serves Xet: it reads the Xet token, forwards the read token's question, and serves the reconstruction and the xorbs from the file it keeps | R-HF-034 at the Bastion | Closes H-3626 for every size | More than a day: a credential kind of the Bastion's own, grants it mints, a new interface version (bastion.md R-BAS-019, R-BAS-052) |
+| (c) The gap stays, stated exactly, and (b) is a package of its own (chosen) | H-3626's text names what ends it | No half answer ships | A file above 50 GB is read from the main installation |
+
+**Choice:** (c), with (b) the recommendation for a package of its own. **Applied in the spec:** H-3626.
+
+### Q-HF-115 · A model's and a commit's URL answer 302 to its page and read nothing
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-19) — selected from the options below; it stands until the owner
+objects. It ends Q-HF-88's 404 of the pages.
+
+`hf upload` prints `<repo URL>/{org}/{name}/commit/{commit}` [V-code], and a person opens it in a browser.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) 302 to the model's or the commit's page in the addressed repository's project, `Cache-Control: no-store`, without reading the model (chosen) | The dispatcher's read decision is the only check | The page decides what the reader sees, a model that does not exist included; no read beside the page's | A model that does not exist redirects first and answers on its page |
+| (b) Read the model first, 404 `RepoNotFound` for none | — | A client gets the Hub's answer | One read more for an address only a browser opens; the page reads it again |
+| (c) An HTML page at the protocol address | — | No second request | A second UI beside the screens |
+
+**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-037.
+
+### Q-HF-116 · A stored file's download URL is its resolve URL by commit
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-19) — selected from the options below; it stands until the owner
+objects.
+
+The API built a file's `downloadUrl` as the protocol base and the stored path, `{id}/{commit}/{file}` (Q-HF-78), which no route matches;
+a Bastion copies that URL's path into its `contentUrl`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An optional method of the format contract, `DownloadPath`, answers the path a client downloads a stored file at: `{id}/resolve/{commit}/{file}` (chosen) | [ADR-543](../../decisions.md#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) | The shared API stays free of a format's paths; the Bastion is fixed with the API | One more optional capability |
+| (b) A case for the format in `packages_api.go` | — | Short | A format's layout in shared code |
+| (c) Store files at the path of their `resolve` route | — | No mapping | Changes Q-HF-78's layout and every reader of it |
+
+**Choice:** (a). **Applied in the spec:** R-HF-037; [architecture.md](../architecture.md) R-ARCH-008.
 ## What this does not cover
 
 ### H-2921 · Files over 50 GB are out of reach for `huggingface_hub`
@@ -2889,7 +2969,10 @@ below `/v2/`, so it refuses the Xet token of a reconstruction as a token of unkn
 answers from what it keeps carries neither signal (a Bastion replays no undeclared header), and `huggingface_hub` reads a file above the
 threshold by Xet alone. Live since FC-16 and FC-17, for files above
 `huggingface.xet_read_threshold` (50 GB by default); every file at or below it reads through a Bastion as before. What makes it real: a
-model file above 50 GB read through a Bastion; the client reads it from the main installation.
+model file above 50 GB read through a Bastion; the client reads it from the main installation. Plain HTTP at the Bastion is no answer:
+the client refuses a plain download above 50,000,000,000 bytes [V-code]
+([Q-HF-114](#q-hf-114--a-file-above-the-xet-threshold-stays-out-of-a-bastions-reach-until-the-bastion-serves-xet)). What would end it: the
+Bastion serving Xet itself, Q-HF-114's option (b).
 
 ### H-3523 · A local model's gross size counts an unchanged file once per commit
 

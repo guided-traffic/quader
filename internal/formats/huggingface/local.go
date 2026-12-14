@@ -87,7 +87,7 @@ func onLocalCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) er
 		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
 	}
 	if !seeded {
-		if err := claimCommit(ctx, c.Packages, s.id, s.commit, c.Path.Path, len(live) == 0); err != nil {
+		if _, err := claimCommit(ctx, c.Packages, s.id, s.commit, c.Path.Path, len(live) == 0); err != nil {
 			return err
 		}
 	}
@@ -180,17 +180,20 @@ func attributesOf(raw json.RawMessage) versionAttributes {
 }
 
 // claimCommit decides the ownership of a commit's write (R-AUTHZ-018): the claim of the model as a publish, and the repository's auto claim
-// with the model's first commit.
-func claimCommit(ctx context.Context, w formats.PackageWriter, id, commit, path string, first bool) error {
+// with the model's first commit, whose outcome it returns for the create's event ("" for any other commit).
+func claimCommit(ctx context.Context, w formats.PackageWriter, id, commit, path string, first bool) (string, error) {
 	target := formats.Target{Package: id, Version: commit, Path: path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := w.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
-		return err
+		return "", err
 	}
 	if !first {
-		return nil
+		return "", nil
 	}
-	_, err := w.AutoClaim(ctx, id)
-	return err
+	res, err := w.AutoClaim(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return res.String(), nil
 }
 
 // refuseLocalFile is the answer to a file of a local repository that no commit brings.

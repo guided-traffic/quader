@@ -49,11 +49,6 @@ func canonicalOf(example string) (string, bool) {
 	return "", false
 }
 
-// The reasons of the routes of R-HF-021 that answer before their packages build them.
-const (
-	notServedYet = "a page the format does not serve yet answers 404 EntryNotFound (R-HF-021, R-HF-008); its package adds the case"
-)
-
 // serveChange is a change case's request through the format's route: it fails unless the route answers 200.
 func serveChange(method, path, body string) func(ctx context.Context, h *formattest.Host) error {
 	return func(ctx context.Context, h *formattest.Host) error {
@@ -151,6 +146,8 @@ func localContent(file func(commit, path string) string) []formattest.ContentCas
 	}
 	return []formattest.ContentCase{
 		{Name: "local model info", Path: "api/models/" + testModel, Seed: seed},
+		{Name: "model's page", Path: testModel, Seed: seed, Status: http.StatusFound},
+		{Name: "commit's page", Path: testModel + "/commit/" + keptCommit, Seed: seed, Status: http.StatusFound},
 		{Name: "local model info of a tag", Path: "api/models/" + testModel + "/revision/v1.0", Seed: seed},
 		{Name: "local model info of a commit", Path: "api/models/" + testModel + "/revision/" + keptCommit, Seed: seed},
 		{Name: "local model info of an unknown model", Path: "api/models/acme/nope", Seed: seed, Status: http.StatusNotFound},
@@ -168,8 +165,6 @@ func localContent(file func(commit, path string) string) []formattest.ContentCas
 		{Name: "local Xet reconstruction of a SHA-256 the commit lacks", Path: xetCase(keptCommit, "v1/reconstructions/"+exampleSHA256), Seed: seed, Status: http.StatusNotFound},
 		{Name: "local Xet xorb", Path: xetCase(keptCommit, "xorbs/"+weightsSHA256(keptCommit)+"/0"), Seed: seed},
 		{Name: "local Xet xorb past the file's last", Path: xetCase(keptCommit, "xorbs/"+weightsSHA256(keptCommit)+"/1"), Seed: seed, Status: http.StatusNotFound},
-		{Name: "model page", Path: testModel, Seed: seed, Status: http.StatusNotFound},
-		{Name: "commit page", Path: testModel + "/commit/" + keptCommit, Seed: seed, Status: http.StatusNotFound},
 	}
 }
 
@@ -261,7 +256,6 @@ func conformance() formattest.Fixture {
 			RoutePathsInfo:  "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_PathsInfoAnswersFromTheListing serves it",
 			RouteWhoami:     "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller serves it signed in",
 			RouteXetReconV2: "answers 501 alone, on which hf_xet asks v1 (R-HF-034); its case is local Xet reconstruction by v2",
-			RouteModelPage:  notServedYet, RouteCommitPage: notServedYet,
 		},
 		NoRevision: map[string]string{
 			RoutePreupload:     "the preupload reads the branch's head and answers each file's upload mode, and writes nothing (R-HF-024)",

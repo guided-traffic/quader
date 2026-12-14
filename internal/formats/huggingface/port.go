@@ -72,15 +72,19 @@ type LocalStore interface {
 	LocalModelExists(ctx context.Context, repoID int64, model string) (bool, error)
 	// LocalNames reads, in tx, the names of the commits of the given version rows, by version row: what a removal refuses (R-HF-036).
 	LocalNames(ctx context.Context, tx formats.Tx, versionIDs []int64) (map[int64][]string, error)
+	// LocalCommitViews reads what the screens name the commits of the given version rows by (R-HF-037): each local commit's summary and
+	// the branches and tags that name it; a version row that holds no local commit is absent, so a remote's commits read none.
+	LocalCommitViews(ctx context.Context, versionIDs []int64) (map[int64]rows.LocalView, error)
 	// LocalModelNames reads the commits a model's branches and tags name, by name, at most rows.MaxLocalRefs + 1: a cleanup rule's
 	// protection (R-HF-004).
 	LocalModelNames(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error)
 	// LiveVersionFiles reads, in tx, the paths of the live files of a version row, at most max: what a removal of some of a commit's
 	// files leaves (R-HF-036).
 	LiveVersionFiles(ctx context.Context, tx formats.Tx, versionID int64, max int) ([]string, error)
-	// RecordShadowed records the security event repository.remote_package_shadowed of a model's first create that shadows a remote
-	// member's model on the strength of manage, in tx, the create's transaction (R-HF-022, R-REPO-048).
-	RecordShadowed(ctx context.Context, tx formats.Tx, s rows.Shadowed) error
+	// RecordCreated records a model's create in tx, the create's transaction (R-HF-022, R-REPO-048): package.published of its first
+	// commit with the guards of a first version, and repository.remote_package_shadowed when the create shadows a remote member's model
+	// on the strength of manage.
+	RecordCreated(ctx context.Context, tx formats.Tx, c rows.Created) error
 }
 
 // storeOf is the format's port among the bound ports.

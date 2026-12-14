@@ -351,6 +351,9 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     // The endpoint and the token in the environment (formats/huggingface.md R-HF-013): huggingface_hub and llama.cpp read them at every run.
     case 'hf.configure.env':
       return text($localize`:@@setup.caption.hf-env:hf and huggingface_hub read the address and the token from these variables; put them in your shell's profile.`);
+    // The upload of a local or a virtual repository (formats/huggingface.md R-HF-037): one commit, by Xet or by LFS, neither with a setting.
+    case 'hf.publish':
+      return text($localize`:@@setup.caption.hf-publish:One commit on main; the first upload creates the model. Files go by LFS instead of Xet with HF_HUB_DISABLE_XET=1.`);
     case 'llama.cpp.configure.env':
       return text($localize`:@@setup.caption.llama-cpp-env:llama.cpp reads the address and the token from these variables; put them in your shell's profile.`);
     // The token of the bound host (formats/terraform.md R-TF-009, R-TF-012): the variable of each shell, or the credentials block a shell

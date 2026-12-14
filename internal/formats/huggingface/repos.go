@@ -85,12 +85,12 @@ func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.Resp
 			return errs.E(errs.Invalid, errs.CodeInvalid, "Who reads a model is the repository's members and visibility, and this repository is "+
 				rq.Repo.Visibility.Artifacts+": a private model goes into a private repository.")
 		}
-		var shadowed []formats.ShadowPair
-		if shadowed, err = shadowCheck(ctx, rq, id); err != nil {
+		var check formats.ShadowOutcome
+		if check, err = shadowCheck(ctx, rq, id); err != nil {
 			return err
 		}
 		lc := &LocalCommit{Commit: newCommitID(), Summary: firstSummary, Branch: defaultRevision}
-		err = writeEmptyCommit(ctx, rq, st, id, lc, true, shadowed)
+		err = writeEmptyCommit(ctx, rq, st, id, lc, true, check)
 	}
 	if exists || errors.Is(err, errModelExists) {
 		return writeJSON(w, http.StatusConflict, map[string]string{"error": "The model " + quote(id) + " exists already.", "url": url})
@@ -103,21 +103,22 @@ func (f Format) repoCreate(ctx context.Context, rq *formats.Request, w http.Resp
 
 // shadowCheck is the shadowing check of a model's first create (R-HF-022, R-REPO-048), with no transaction open: where a remote member of
 // a virtual repository that holds the local one serves the model, a caller with deploy alone is refused 403 shadows_remote_package and a
-// caller with manage creates it, the pairs returned for the create's audit event; a check that cannot decide is 503
-// shadow_check_unavailable. A create through a virtual repository is checked for its deployment target (onTarget).
-func shadowCheck(ctx context.Context, rq *formats.Request, id string) ([]formats.ShadowPair, error) {
+// caller with manage creates it; a check that cannot decide refuses deploy alone with 503 shadow_check_unavailable and lets manage create.
+// The outcome goes to the create's audit events: the pairs, and whether the check was undetermined (RecordCreated). A create through a
+// virtual repository is checked for its deployment target (onTarget).
+func shadowCheck(ctx context.Context, rq *formats.Request, id string) (formats.ShadowOutcome, error) {
 	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, id)
 	if err != nil {
-		return nil, err
+		return formats.ShadowOutcome{}, err
 	}
 	if !out.Proceed {
 		if out.Refusal != nil {
-			return nil, out.Refusal
+			return formats.ShadowOutcome{}, out.Refusal
 		}
-		return nil, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+		return formats.ShadowOutcome{}, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			"Whether a remote repository serves the model "+quote(id)+" could not be determined; try again.", errs.WithRetryAfter(out.RetryAfter))
 	}
-	return out.Shadowed, nil
+	return out, nil
 }
 
 // levelPrivate is the visibility level of a repository only its members read (R-AUTHZ-033).

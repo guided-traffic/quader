@@ -13024,6 +13024,29 @@ answer is gone: an install of the wrong tree.
 **Spec:** [terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-60, Q-TF-62; [security/terraform.md](security/terraform.md) H-2963,
 H-3632.
 
+### ADR-543 · The format contract gains the path a client downloads a stored file at
+
+**Status:** Decided by the development agent on 2026-12-14, building package FC-19 of the formats completion plan. An addition:
+`ContractVersion` stays 24.
+
+**Context.** A version's file names the URL a client downloads it from (`downloadUrl`, R-API-029), the protocol base of its repository and
+the stored path, and a Bastion's catalogue takes that path as the file's `contentUrl` (Q-BAS-398). A Hugging Face model's file is stored at
+`models/{id}/{commit}/{file}` and downloaded at `{id}/resolve/{commit}/{file}` (R-HF-005): no route matched the URL, on the main
+installation and at a Bastion.
+
+**Decision.** `formats.DownloadPather` (`DownloadPath(stored) (path, ok)`) is an optional interface of a `Format`, found by
+`CapabilitiesOf` (`Capabilities.DownloadPather`). The management API's `downloadURL` asks it and names the answer below the protocol base;
+false, and a format without it, keep the stored path. Hugging Face answers a commit's file and nothing else.
+
+**Consequences.** A model's file links to its `resolve` route, which a Bastion serves from its kept answer; every other format is
+unchanged. `internal/formats/testdata/contract.txt` records the method.
+
+**Alternatives considered.** A route that serves the stored path: a second address of every file, which no client asks. A rewrite in the
+Bastion's catalogue alone: the main installation's `downloadUrl` would stay one no route serves.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/huggingface.md](spec/formats/huggingface.md) R-HF-005;
+[bastion.md](spec/bastion.md) Q-BAS-398.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -14524,7 +14547,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-395](spec/bastion.md#q-bas-395--the-lookup-finds-a-package-by-its-name-then-by-its-key) | The lookup finds a package by its name, then by its key | Decided by the development agent on 2026-11-26 | (a) `Reader.Lookup(format, name)` over two maps of the index, the name first, then the key | — |
 | [Q-BAS-396](spec/bastion.md#q-bas-396--the-versions-are-paged-in-the-main-installations-order-and-sorted-in-the-browser) | The versions are paged in the main installation's order and sorted in the browser | Decided by the development agent on 2026-11-26 | (a) Only `cursor` and `limit`; the application reads every page and sorts, filters and groups in the browser | — |
 | [Q-BAS-397](spec/bastion.md#q-bas-397--a-document-is-answered-compressed-as-stored-with-its-sha-256-as-its-etag) | A document is answered compressed as stored, with its SHA-256 as its ETag | Decided by the development agent on 2026-11-26 | (a) The stored gzip to a client that takes it (`"<sha>-gzip"`), the raw bytes otherwise (`"<sha>"`), `Vary: Accept-Encoding` | [ADR-305](#adr-305--a-bastion-serves-a-read-only-web-interface-of-its-own-from-the-public-catalogue-never-from-the-main-installation) |
-| [Q-BAS-398](spec/bastion.md#q-bas-398--a-versions-file-downloads-through-the-bastions-package-route) | A version's file downloads through the Bastion's package route | Decided by the development agent on 2026-11-26 | (a) The builder writes `contentUrl` as the path of `downloadUrl` when that is on the Bastion's base URL, `null` otherwise; the page's repository of a file reads a package route too | — |
+| [Q-BAS-398](spec/bastion.md#q-bas-398--a-versions-file-downloads-through-the-bastions-package-route) | A version's file downloads through the Bastion's package route | Decided by the development agent on 2026-11-26 | (a) The builder writes `contentUrl` as the path of `downloadUrl` when that is on the Bastion's base URL, `null` otherwise; the page's repository of a file reads a package route too | [ADR-543](#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) |
 | [Q-BAS-399](spec/bastion.md#q-bas-399--the-start-page-offers-a-project-only-while-it-shows-a-package) | The start page offers a project only while it shows a package | Decided by the development agent on 2026-11-26 | (a) `projects` lists a project of the public set only when a search of it finds a package | — |
 | [Q-BAS-400](spec/bastion.md#q-bas-400--the-repositories-with-files-are-an-address-of-their-own-and-they-count-for-the-start) | The repositories with files are an address of their own, and they count for the start | Decided by the development agent on 2026-11-26 | (a) `files` answers the public repositories whose root folder the catalogue holds (`Reader.Files`, from the snapshot's paths, no document read); `projects` counts such a project too | — |
 | [Q-BAS-401](spec/bastion.md#q-bas-401--a-page-set-up-client-of-the-bastion-is-found-and-never-indexed) | A page Set up client of the Bastion is found and never indexed | Decided by the development agent on 2026-11-27 | (a) The address is a page of its own: `200` while the public set holds the repository, `noindex`, its canonical address without the client | — |
@@ -15667,10 +15690,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-76 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+80 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 76 questions</summary>
+<summary>Q-HF: 80 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15750,6 +15773,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-108](spec/formats/huggingface.md#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them) | A Xet upload's xorbs are held sessions of one group, removed by the shard that reads them | Decided by the development agent on 2026-12-14 | (a) Each xorb an upload session of its own, held under the binding of the model, the session and its hash, joined by a unit separator, and found by it; the sessions of one group count once toward `max_open_sessions`; the shard removes the xorbs it read once its files are held | [ADR-541](#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back) |
 | [Q-HF-109](spec/formats/huggingface.md#q-hf-109--the-xet-tokens-binding-and-the-casurls-session-id) | The Xet token's binding and the casUrl's session ID | Decided by the development agent on 2026-12-14 | (a) The token is bound to the SHA-256 of the PAT, SAT or CI token the token route's request presents; the session ID is 128 random bits and a 128-bit tag, the SHA-256 of the caller (as its upload sessions are scoped), the model and the nonce | [ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) |
 | [Q-HF-112](spec/formats/huggingface.md#q-hf-112--a-write-through-a-virtual-runs-on-the-target-and-keeps-the-virtual-as-the-addressed-repository) | A write through a virtual runs on the target and keeps the virtual as the addressed repository | Decided by the development agent on 2026-12-14 | (a) The local handler on the target as a member of the virtual: `Request.Member`, the virtual stays the addressed repository | — |
+| [Q-HF-113](spec/formats/huggingface.md#q-hf-113--the-screens-upload-files-drives-the-formats-own-write-routes-with-an-upload-token) | The screen's Upload files drives the format's own write routes with an upload token | Decided by the development agent on 2026-12-14 | (a) The browser calls create, branch, preupload, the LFS batch and its grants, and the commit, as `hf upload` does, with the upload token | — |
+| [Q-HF-114](spec/formats/huggingface.md#q-hf-114--a-file-above-the-xet-threshold-stays-out-of-a-bastions-reach-until-the-bastion-serves-xet) | A file above the Xet threshold stays out of a Bastion's reach until the Bastion serves Xet | Decided by the development agent on 2026-12-14 | (c), with (b) the recommendation for a package of its own. | — |
+| [Q-HF-115](spec/formats/huggingface.md#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing) | A model's and a commit's URL answer 302 to its page and read nothing | Decided by the development agent on 2026-12-14 | (a) 302 to the model's or the commit's page in the addressed repository's project, `Cache-Control: no-store`, without reading the model | — |
+| [Q-HF-116](spec/formats/huggingface.md#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit) | A stored file's download URL is its resolve URL by commit | Decided by the development agent on 2026-12-14 | (a) An optional method of the format contract, `DownloadPath`, answers the path a client downloads a stored file at: `{id}/resolve/{commit}/{file}` | [ADR-543](#adr-543--the-format-contract-gains-the-path-a-client-downloads-a-stored-file-at) |
 
 </details>
 
@@ -17858,10 +17885,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1052 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1053 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1052 questions</summary>
+<summary>Q-UI: 1053 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18915,6 +18942,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2116](spec/api-and-ui.md#q-ui-2116--the-property-field-stands-in-the-drawer-after-the-path) | The property field stands in the drawer, after the path | Decided by the development agent on 2026-12-14 (RS-12) | (a) One text field **Property** in the drawer after **Path**, `key=value` with the example as placeholder, a parameter of the address and a chip; it searches without a name | — |
 | [Q-UI-2117](spec/api-and-ui.md#q-ui-2117--the-client-certificate-field-offers-the-certificates-that-fit-the-upstreams-host-with-their-hosts) | The client certificate field offers the certificates that fit the upstream's host, with their hosts | Decided by the development agent on 2026-12-14 (RS-23) | (a) The select offers **None** and, by name, every certificate whose hosts match the URL's host by the server's rule, its hosts in brackets after its name; while the URL names no host, every certificate; a stored choice that fits none stays selected, marked "not for <host>", with a warning under the field that names its hosts and the upstream's host | — |
 | [Q-UI-2118](spec/api-and-ui.md#q-ui-2118--a-format-settings-choice-is-as-wide-as-its-longest-value) | A format setting's choice is as wide as its longest value | Decided by the development agent on 2026-12-14 (RS-23) | (a) The form's choice takes `field-w-fit`: the browser sizes it to its longest value and the arrow, never wider than its column | — |
+| [Q-UI-2124](spec/api-and-ui.md#q-ui-2124--upload-files-of-a-hugging-face-repository-asks-the-model-the-branch-and-the-summary-each-with-its-value-in-the-field) | Upload files of a Hugging Face repository asks the model, the branch and the summary, each with its value in the field | Decided by the development agent on 2026-12-14 (FC-19) | (a) **Model** (no default: a model ID has none), **Branch** with `main`, **Summary** with `Upload files`, and the files or a folder | — |
 | [Q-UI-2128](spec/api-and-ui.md#q-ui-2128--a-docs-shot-that-no-render-compares-fails-its-screen) | A docs shot that no render compares fails its screen | Decided by the development agent on 2026-12-14 (RS-24) | (a), and the walk of `admin-upstream` names its first state `''`. | — |
 | [Q-UI-2129](spec/api-and-ui.md#q-ui-2129--the-render-seed-seeds-a-cleanup-rule-again-when-it-no-longer-stands-as-seeded) | The render seed seeds a cleanup rule again when it no longer stands as seeded | Decided by the development agent on 2026-12-14 (RS-24) | (a) A found rule is kept only with one run, the seed's, started today, and its next scheduled run more than six hours ahead; any other is deleted (its marks with it) and seeded again | — |
 

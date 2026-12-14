@@ -23,8 +23,8 @@ import (
 type memLocal struct {
 	commits map[int64]*memCommit // by version row
 	refs    map[string]rows.LocalRef
-	// shadowed are the events RecordShadowed recorded, in order.
-	shadowed []rows.Shadowed
+	// created are the creates RecordCreated recorded, in order.
+	created []rows.Created
 }
 
 type memCommit struct {
@@ -198,6 +198,28 @@ func (m *memStore) LocalNames(_ context.Context, _ formats.Tx, versionIDs []int6
 	return out, nil
 }
 
+func (m *memStore) LocalCommitViews(_ context.Context, versionIDs []int64) (map[int64]rows.LocalView, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[int64]rows.LocalView{}
+	for _, v := range versionIDs {
+		if c, ok := m.local().commits[v]; ok {
+			out[v] = rows.LocalView{Summary: c.c.Summary}
+		}
+	}
+	for _, r := range m.local().refs {
+		if lv, ok := out[r.VersionID]; ok {
+			lv.Names = append(lv.Names, rows.LocalRef{Name: r.Name, Kind: r.Kind})
+			out[r.VersionID] = lv
+		}
+	}
+	for v, lv := range out {
+		slices.SortFunc(lv.Names, func(a, b rows.LocalRef) int { return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Name, b.Name)) })
+		out[v] = lv
+	}
+	return out, nil
+}
+
 func (m *memStore) LocalModelNames(ctx context.Context, repoID int64, model string) ([]rows.LocalRef, error) {
 	return m.LocalRefs(ctx, repoID, model)
 }
@@ -217,10 +239,10 @@ func (m *memStore) LiveVersionFiles(_ context.Context, _ formats.Tx, versionID i
 	return out[:min(len(out), max)], nil
 }
 
-func (m *memStore) RecordShadowed(_ context.Context, _ formats.Tx, s rows.Shadowed) error {
+func (m *memStore) RecordCreated(_ context.Context, _ formats.Tx, c rows.Created) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.local().shadowed = append(m.local().shadowed, s)
+	m.local().created = append(m.local().created, c)
 	return nil
 }
 

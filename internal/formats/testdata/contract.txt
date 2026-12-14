@@ -51,6 +51,7 @@ formats.Capabilities: field DependencyRanges DependencyRanges
 formats.Capabilities: field Deprecations DeprecationFinder
 formats.Capabilities: field Deprecator Deprecator
 formats.Capabilities: field DocumentRewriter DocumentRewriter
+formats.Capabilities: field DownloadPather DownloadPather
 formats.Capabilities: field ImageScanned ImageScanned
 formats.Capabilities: field ItemsCopier ItemsCopier
 formats.Capabilities: field ItemsRestorer ItemsRestorer
@@ -210,6 +211,7 @@ formats.Discoverer: method ParseDiscovery(context.Context, RemoteContext, []byte
 formats.DocumentNamedArtifacts: method NamingDocument(Path) (Path, bool)
 formats.DocumentRewriter: method PackageDocumentRewrite() []catalog.Rewrite
 formats.DownloadGrants: method URL(*Request, string) (string, error)
+formats.DownloadPather: method DownloadPath(string) (string, bool)
 formats.DownloadUnit: type uint8
 formats.EndpointFacts: field Bound bool
 formats.EndpointFacts: field BoundRepo qname.Repo

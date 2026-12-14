@@ -22823,9 +22823,17 @@
         <source>Download a model</source>
       </segment>
     </unit>
-    <unit id="guide.title.huggingface.troubleshooting">
+    <unit id="guide.title.huggingface.publish">
       <notes>
         <note category="location">src/app/features/guides/guide-titles.ts:131</note>
+      </notes>
+      <segment>
+        <source>Upload a model</source>
+      </segment>
+    </unit>
+    <unit id="guide.title.huggingface.troubleshooting">
+      <notes>
+        <note category="location">src/app/features/guides/guide-titles.ts:132</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -22833,7 +22841,7 @@
     </unit>
     <unit id="guide.title.ollama.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:133</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:134</note>
       </notes>
       <segment>
         <source>What this repository is</source>
@@ -22841,7 +22849,7 @@
     </unit>
     <unit id="guide.title.ollama.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:134</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:135</note>
       </notes>
       <segment>
         <source>Name the registry&apos;s host in a model&apos;s name</source>
@@ -22849,7 +22857,7 @@
     </unit>
     <unit id="guide.title.ollama.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:135</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:136</note>
       </notes>
       <segment>
         <source>Register the Ollama server&apos;s key</source>
@@ -22857,7 +22865,7 @@
     </unit>
     <unit id="guide.title.ollama.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:136</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:137</note>
       </notes>
       <segment>
         <source>Pull a model</source>
@@ -22865,7 +22873,7 @@
     </unit>
     <unit id="guide.title.ollama.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:137</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:138</note>
       </notes>
       <segment>
         <source>Push a model</source>
@@ -22873,7 +22881,7 @@
     </unit>
     <unit id="guide.title.ollama.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:138</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:139</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -22881,7 +22889,7 @@
     </unit>
     <unit id="guide.title.pypi.local.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:140</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:141</note>
       </notes>
       <segment>
         <source>What a local repository is</source>
@@ -22889,7 +22897,7 @@
     </unit>
     <unit id="guide.title.pypi.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:141</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:142</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -22897,7 +22905,7 @@
     </unit>
     <unit id="guide.title.pypi.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:142</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:143</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -22905,7 +22913,7 @@
     </unit>
     <unit id="guide.title.pypi.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:143</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:144</note>
       </notes>
       <segment>
         <source>Point the client at the index</source>
@@ -22913,7 +22921,7 @@
     </unit>
     <unit id="guide.title.pypi.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:144</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:145</note>
       </notes>
       <segment>
         <source>Where the client keeps the token</source>
@@ -22921,7 +22929,7 @@
     </unit>
     <unit id="guide.title.pypi.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:145</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:146</note>
       </notes>
       <segment>
         <source>Install packages</source>
@@ -22929,7 +22937,7 @@
     </unit>
     <unit id="guide.title.pypi.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:146</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:147</note>
       </notes>
       <segment>
         <source>Publish a package</source>
@@ -22937,7 +22945,7 @@
     </unit>
     <unit id="guide.title.pypi.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:147</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:148</note>
       </notes>
       <segment>
         <source>Yank and delete</source>
@@ -22945,7 +22953,7 @@
     </unit>
     <unit id="guide.title.pypi.lockfiles">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:148</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:149</note>
       </notes>
       <segment>
         <source>Lock files and hashes</source>
@@ -22953,7 +22961,7 @@
     </unit>
     <unit id="guide.title.pypi.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:149</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:150</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -22961,7 +22969,7 @@
     </unit>
     <unit id="guide.title.helm.local.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:151</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:152</note>
       </notes>
       <segment>
         <source>What a local repository is</source>
@@ -22969,7 +22977,7 @@
     </unit>
     <unit id="guide.title.helm.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:152</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:153</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -22977,7 +22985,7 @@
     </unit>
     <unit id="guide.title.helm.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:153</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:154</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -22985,7 +22993,7 @@
     </unit>
     <unit id="guide.title.helm.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:154</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:155</note>
       </notes>
       <segment>
         <source>Add the repository</source>
@@ -22993,7 +23001,7 @@
     </unit>
     <unit id="guide.title.helm.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:155</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:156</note>
       </notes>
       <segment>
         <source>Where the client keeps the token</source>
@@ -23001,7 +23009,7 @@
     </unit>
     <unit id="guide.title.helm.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:156</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:157</note>
       </notes>
       <segment>
         <source>Install charts</source>
@@ -23009,7 +23017,7 @@
     </unit>
     <unit id="guide.title.helm.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:157</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:158</note>
       </notes>
       <segment>
         <source>Publish a chart</source>
@@ -23017,7 +23025,7 @@
     </unit>
     <unit id="guide.title.helm.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:158</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:159</note>
       </notes>
       <segment>
         <source>Deprecate and delete</source>
@@ -23025,7 +23033,7 @@
     </unit>
     <unit id="guide.title.helm.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:159</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:160</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -23033,7 +23041,7 @@
     </unit>
     <unit id="guide.title.go.local.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:161</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:162</note>
       </notes>
       <segment>
         <source>What a local repository is</source>
@@ -23041,7 +23049,7 @@
     </unit>
     <unit id="guide.title.go.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:162</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:163</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -23049,7 +23057,7 @@
     </unit>
     <unit id="guide.title.go.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:163</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:164</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -23057,7 +23065,7 @@
     </unit>
     <unit id="guide.title.go.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:164</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:165</note>
       </notes>
       <segment>
         <source>Point the go command at the repository</source>
@@ -23065,7 +23073,7 @@
     </unit>
     <unit id="guide.title.go.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:165</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:166</note>
       </notes>
       <segment>
         <source>Where the go command reads the token</source>
@@ -23073,7 +23081,7 @@
     </unit>
     <unit id="guide.title.go.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:166</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:167</note>
       </notes>
       <segment>
         <source>Add modules</source>
@@ -23081,7 +23089,7 @@
     </unit>
     <unit id="guide.title.go.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:167</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:168</note>
       </notes>
       <segment>
         <source>Publish a module version</source>
@@ -23089,7 +23097,7 @@
     </unit>
     <unit id="guide.title.go.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:168</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:169</note>
       </notes>
       <segment>
         <source>Retract, deprecate and delete</source>
@@ -23097,7 +23105,7 @@
     </unit>
     <unit id="guide.title.go.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:169</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:170</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -23105,7 +23113,7 @@
     </unit>
     <unit id="guide.title.maven.local.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:171</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:172</note>
       </notes>
       <segment>
         <source>What a local repository is</source>
@@ -23113,7 +23121,7 @@
     </unit>
     <unit id="guide.title.maven.remote.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:172</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:173</note>
       </notes>
       <segment>
         <source>What a remote repository is</source>
@@ -23121,7 +23129,7 @@
     </unit>
     <unit id="guide.title.maven.virtual.what">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:173</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:174</note>
       </notes>
       <segment>
         <source>What a virtual repository is</source>
@@ -23129,7 +23137,7 @@
     </unit>
     <unit id="guide.title.maven.configure">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:174</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:175</note>
       </notes>
       <segment>
         <source>Point the build at the repository</source>
@@ -23137,7 +23145,7 @@
     </unit>
     <unit id="guide.title.maven.authenticate">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:175</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:176</note>
       </notes>
       <segment>
         <source>Where the build reads the token</source>
@@ -23145,7 +23153,7 @@
     </unit>
     <unit id="guide.title.maven.install">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:176</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:177</note>
       </notes>
       <segment>
         <source>Add dependencies</source>
@@ -23153,7 +23161,7 @@
     </unit>
     <unit id="guide.title.maven.publish">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:177</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:178</note>
       </notes>
       <segment>
         <source>Deploy releases and snapshots</source>
@@ -23161,7 +23169,7 @@
     </unit>
     <unit id="guide.title.maven.maintain">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:178</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:179</note>
       </notes>
       <segment>
         <source>Delete versions and bound earlier builds</source>
@@ -23169,7 +23177,7 @@
     </unit>
     <unit id="guide.title.maven.troubleshooting">
       <notes>
-        <note category="location">src/app/features/guides/guide-titles.ts:179</note>
+        <note category="location">src/app/features/guides/guide-titles.ts:180</note>
       </notes>
       <segment>
         <source>Troubleshooting</source>
@@ -35786,6 +35794,199 @@
         <source>The upload was refused.</source>
       </segment>
     </unit>
+    <unit id="hf.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:39,40</note>
+      </notes>
+      <segment>
+        <source>Upload files</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:42,43</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:48</note>
+      </notes>
+      <segment>
+        <source>The files are committed to</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.completed-branch">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:50</note>
+      </notes>
+      <segment>
+        <source>on the branch</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.model">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:55,57</note>
+      </notes>
+      <segment>
+        <source>Model</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.model-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:69,72</note>
+      </notes>
+      <segment>
+        <source>The model&apos;s ID, organization/name. A model that does not exist yet is created.</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.branch">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:73,75</note>
+      </notes>
+      <segment>
+        <source>Branch</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.branch-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:85,87</note>
+      </notes>
+      <segment>
+        <source>A branch that does not exist yet starts from main.</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.summary">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:88,90</note>
+      </notes>
+      <segment>
+        <source>Summary</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.more">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:114,115</note>
+      </notes>
+      <segment>
+        <source>and <ph id="0" equiv="INTERPOLATION" disp="{{ unlisted() }}"/> more</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:119,120</note>
+      </notes>
+      <segment>
+        <source>Choose other files</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.choose-folder">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:120,122</note>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:127,129</note>
+      </notes>
+      <segment>
+        <source>Choose a folder</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:124,125</note>
+      </notes>
+      <segment>
+        <source>Drop the files here, or</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:126,127</note>
+      </notes>
+      <segment>
+        <source>Choose files</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.too-large">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:155,156</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ big }}"/> is larger than 1 GB: upload it with hf upload, which the setup of this repository shows.</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:159,161</note>
+      </notes>
+      <segment>
+        <source>One commit of the files. A file above 10 MB goes by LFS; a file at a path the branch holds is replaced.</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:170,171</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:171,173</note>
+      </notes>
+      <segment>
+        <source>Open commit</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:174,176</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:176,178</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:179,181</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:278</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.announce.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:345</note>
+      </notes>
+      <segment>
+        <source>The files are committed to <ph id="0" equiv="model" disp="this.model().trim()"/>.</source>
+      </segment>
+    </unit>
+    <unit id="hf.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/huggingface-upload-dialog.ts:353</note>
+      </notes>
+      <segment>
+        <source>The upload was refused.</source>
+      </segment>
+    </unit>
     <unit id="npm.upload.title">
       <notes>
         <note category="location">src/app/features/repositories/content/maven-upload-dialog.ts:45,46</note>
@@ -36658,7 +36859,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:235</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:236</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -36666,7 +36867,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:237</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:238</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -36674,7 +36875,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:239</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:240</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -36682,7 +36883,7 @@
     </unit>
     <unit id="repo.badge.bound-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:318</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:319</note>
       </notes>
       <segment>
         <source>Bound host: clients read this repository at the root of this host, without its project and key in the address.</source>
@@ -36690,7 +36891,7 @@
     </unit>
     <unit id="repo.badge.no-host.tip">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:319</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:320</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read a registry only at the root of a host. An operator binds a host to this repository in the installation&apos;s endpoints; publishing works without one.</source>
@@ -36698,7 +36899,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:422</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:423</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -36706,7 +36907,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:423</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:424</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -36714,7 +36915,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:436</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:437</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -36722,7 +36923,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:547</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:548</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -36730,7 +36931,7 @@
     </unit>
     <unit id="repo.content.upload-chart">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:549</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:550</note>
       </notes>
       <segment>
         <source>Upload chart</source>
@@ -36738,15 +36939,23 @@
     </unit>
     <unit id="repo.content.upload-module">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:551</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:552</note>
       </notes>
       <segment>
         <source>Upload module</source>
       </segment>
     </unit>
+    <unit id="repo.content.upload-model-files">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:554</note>
+      </notes>
+      <segment>
+        <source>Upload files</source>
+      </segment>
+    </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:552</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:555</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -36754,7 +36963,7 @@
     </unit>
     <unit id="files.file-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:594</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:600</note>
       </notes>
       <segment>
         <source>More actions for this file</source>
@@ -36762,7 +36971,7 @@
     </unit>
     <unit id="files.copy.pending">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:610</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:616</note>
       </notes>
       <segment>
         <source>The operation goes on in the background.</source>
@@ -36770,7 +36979,7 @@
     </unit>
     <unit id="files.moved">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:612</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:618</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> moved to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -36778,7 +36987,7 @@
     </unit>
     <unit id="files.copied">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:615</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:621</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> copied to <ph id="1" equiv="target" disp="to"/>.</source>
@@ -36786,7 +36995,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:625</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:631</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -36794,7 +37003,7 @@
     </unit>
     <unit id="files.delete.folder-many-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:722</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:728</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items.</source>
@@ -36802,7 +37011,7 @@
     </unit>
     <unit id="files.delete.folder-one-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:724</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:730</note>
       </notes>
       <segment>
         <source>The folder holds 1 item.</source>
@@ -36810,7 +37019,7 @@
     </unit>
     <unit id="files.delete.folder-count">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:725</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:731</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items.</source>
@@ -36818,7 +37027,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:737</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:743</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -36826,7 +37035,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:739</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:745</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -36834,8 +37043,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:747</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:757</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:753</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:763</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -36843,7 +37052,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:758</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:764</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>
@@ -64457,9 +64666,17 @@
         <source>hf and huggingface_hub read the address and the token from these variables; put them in your shell&apos;s profile.</source>
       </segment>
     </unit>
+    <unit id="setup.caption.hf-publish">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:356</note>
+      </notes>
+      <segment>
+        <source>One commit on main; the first upload creates the model. Files go by LFS instead of Xet with HF_HUB_DISABLE_XET=1.</source>
+      </segment>
+    </unit>
     <unit id="setup.caption.llama-cpp-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:355</note>
+        <note category="location">src/app/features/setup/clients.ts:358</note>
       </notes>
       <segment>
         <source>llama.cpp reads the address and the token from these variables; put them in your shell&apos;s profile.</source>
@@ -64467,7 +64684,7 @@
     </unit>
     <unit id="setup.caption.tf-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:370</note>
+        <note category="location">src/app/features/setup/clients.ts:373</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu read the token of this host from this variable.</source>
@@ -64475,8 +64692,8 @@
     </unit>
     <unit id="setup.fold.cmd">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:376</note>
-        <note category="location">src/app/features/setup/clients.ts:582</note>
+        <note category="location">src/app/features/setup/clients.ts:379</note>
+        <note category="location">src/app/features/setup/clients.ts:585</note>
       </notes>
       <segment>
         <source>In cmd</source>
@@ -64484,7 +64701,7 @@
     </unit>
     <unit id="setup.caption.tf-credentials-block">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:380</note>
+        <note category="location">src/app/features/setup/clients.ts:383</note>
       </notes>
       <segment>
         <source>The way for a host with a port, which no variable can name. Only you can read the file.</source>
@@ -64492,7 +64709,7 @@
     </unit>
     <unit id="setup.fold.tofurc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:381</note>
+        <note category="location">src/app/features/setup/clients.ts:384</note>
       </notes>
       <segment>
         <source>In .tofurc</source>
@@ -64500,7 +64717,7 @@
     </unit>
     <unit id="setup.fold.terraformrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:381</note>
+        <note category="location">src/app/features/setup/clients.ts:384</note>
       </notes>
       <segment>
         <source>In .terraformrc</source>
@@ -64508,7 +64725,7 @@
     </unit>
     <unit id="setup.caption.tf-module2">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:386</note>
+        <note category="location">src/app/features/setup/clients.ts:389</note>
       </notes>
       <segment>
         <source>A module: add the call to one of your `.tf` files.</source>
@@ -64516,7 +64733,7 @@
     </unit>
     <unit id="setup.caption.tf-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:389</note>
+        <note category="location">src/app/features/setup/clients.ts:392</note>
       </notes>
       <segment>
         <source>A provider: add the requirement to one of your `.tf` files.</source>
@@ -64524,7 +64741,7 @@
     </unit>
     <unit id="setup.caption.tf-init2">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:392</note>
+        <note category="location">src/app/features/setup/clients.ts:395</note>
       </notes>
       <segment>
         <source>Run it in the directory of your `.tf` files: it installs the modules and providers.</source>
@@ -64532,7 +64749,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:398</note>
+        <note category="location">src/app/features/setup/clients.ts:401</note>
       </notes>
       <segment>
         <source>Installs every provider through this repository&apos;s network mirror. Only you can read the file.</source>
@@ -64540,7 +64757,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:402</note>
+        <note category="location">src/app/features/setup/clients.ts:405</note>
       </notes>
       <segment>
         <source>A provider of the upstream: add the requirement under its own address to one of your `.tf` files.</source>
@@ -64548,7 +64765,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror-init">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:408</note>
+        <note category="location">src/app/features/setup/clients.ts:411</note>
       </notes>
       <segment>
         <source>Run it in the directory of your `.tf` files: it installs the providers through the mirror.</source>
@@ -64556,7 +64773,7 @@
     </unit>
     <unit id="setup.caption.tf-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:411</note>
+        <note category="location">src/app/features/setup/clients.ts:414</note>
       </notes>
       <segment>
         <source>Packs the module&apos;s directory and uploads it as one version. Replace the marked values.</source>
@@ -64564,7 +64781,7 @@
     </unit>
     <unit id="setup.caption.tf-publish-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:414</note>
+        <note category="location">src/app/features/setup/clients.ts:417</note>
       </notes>
       <segment>
         <source>A provider: uploads the files of its release in the directory as one version. Replace the marked values.</source>
@@ -64572,7 +64789,7 @@
     </unit>
     <unit id="setup.caption.publish-dir">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:418</note>
+        <note category="location">src/app/features/setup/clients.ts:421</note>
       </notes>
       <segment>
         <source>Run in the directory of the package.</source>
@@ -64580,7 +64797,7 @@
     </unit>
     <unit id="setup.caption.publish-berry">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:420</note>
+        <note category="location">src/app/features/setup/clients.ts:423</note>
       </notes>
       <segment>
         <source>Add to `.yarnrc.yml`, then run `yarn npm publish`.</source>
@@ -64588,7 +64805,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-generic">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:422</note>
+        <note category="location">src/app/features/setup/clients.ts:425</note>
       </notes>
       <segment>
         <source>For npm 10, pnpm 10 on npm 10 and Yarn 1. A pipeline step exchanges the job&apos;s ID token for a short-lived Quader token and revokes it again as its last step.</source>
@@ -64596,7 +64813,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-native">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:424</note>
+        <note category="location">src/app/features/setup/clients.ts:427</note>
       </notes>
       <segment>
         <source>For npm 11.5.1 and later, pnpm 11 and 12 and Yarn 4. The client exchanges the job&apos;s ID token itself.</source>
@@ -64604,7 +64821,7 @@
     </unit>
     <unit id="setup.caption.nuget-source-argument">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:429</note>
+        <note category="location">src/app/features/setup/clients.ts:432</note>
       </notes>
       <segment>
         <source>The client takes the token only as an argument, which the process list shows; nuget.config keeps it in the variable.</source>
@@ -64612,8 +64829,8 @@
     </unit>
     <unit id="setup.caption.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:441</note>
-        <note category="location">src/app/features/setup/clients.ts:443</note>
+        <note category="location">src/app/features/setup/clients.ts:444</note>
+        <note category="location">src/app/features/setup/clients.ts:446</note>
       </notes>
       <segment>
         <source>Save next to your solution. Every package then comes through this repository.</source>
@@ -64621,7 +64838,7 @@
     </unit>
     <unit id="setup.fold.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:441</note>
+        <note category="location">src/app/features/setup/clients.ts:444</note>
       </notes>
       <segment>
         <source>As a nuget.config file</source>
@@ -64629,7 +64846,7 @@
     </unit>
     <unit id="setup.caption.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:446</note>
+        <note category="location">src/app/features/setup/clients.ts:449</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: put this line there in place of another `source`.</source>
@@ -64637,7 +64854,7 @@
     </unit>
     <unit id="setup.fold.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:447</note>
+        <note category="location">src/app/features/setup/clients.ts:450</note>
       </notes>
       <segment>
         <source>In paket.dependencies</source>
@@ -64645,7 +64862,7 @@
     </unit>
     <unit id="setup.caption.vs-packagereference">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:450</note>
+        <note category="location">src/app/features/setup/clients.ts:453</note>
       </notes>
       <segment>
         <source>Add to the project file inside an `ItemGroup`, then restore.</source>
@@ -64653,7 +64870,7 @@
     </unit>
     <unit id="setup.caption.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:454</note>
+        <note category="location">src/app/features/setup/clients.ts:457</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: add this repository there as a `source`.</source>
@@ -64661,7 +64878,7 @@
     </unit>
     <unit id="setup.fold.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:454</note>
+        <note category="location">src/app/features/setup/clients.ts:457</note>
       </notes>
       <segment>
         <source>With Paket</source>
@@ -64669,7 +64886,7 @@
     </unit>
     <unit id="setup.caption.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:456</note>
+        <note category="location">src/app/features/setup/clients.ts:459</note>
       </notes>
       <segment>
         <source>A directive of an F# script or a .NET notebook.</source>
@@ -64677,7 +64894,7 @@
     </unit>
     <unit id="setup.fold.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:456</note>
+        <note category="location">src/app/features/setup/clients.ts:459</note>
       </notes>
       <segment>
         <source>In a script or a notebook</source>
@@ -64685,7 +64902,7 @@
     </unit>
     <unit id="setup.caption.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:458</note>
+        <note category="location">src/app/features/setup/clients.ts:461</note>
       </notes>
       <segment>
         <source>The first lines of a C# file that `dotnet run` runs on its own, from .NET 10.</source>
@@ -64693,7 +64910,7 @@
     </unit>
     <unit id="setup.fold.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:458</note>
+        <note category="location">src/app/features/setup/clients.ts:461</note>
       </notes>
       <segment>
         <source>In a file-based app</source>
@@ -64701,8 +64918,8 @@
     </unit>
     <unit id="setup.caption.cake">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:460</note>
-        <note category="location">src/app/features/setup/clients.ts:462</note>
+        <note category="location">src/app/features/setup/clients.ts:463</note>
+        <note category="location">src/app/features/setup/clients.ts:465</note>
       </notes>
       <segment>
         <source>A directive of a Cake script.</source>
@@ -64710,7 +64927,7 @@
     </unit>
     <unit id="setup.fold.cake-addin">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:460</note>
+        <note category="location">src/app/features/setup/clients.ts:463</note>
       </notes>
       <segment>
         <source>As a Cake add-in</source>
@@ -64718,7 +64935,7 @@
     </unit>
     <unit id="setup.fold.cake-tool">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:462</note>
+        <note category="location">src/app/features/setup/clients.ts:465</note>
       </notes>
       <segment>
         <source>As a Cake tool</source>
@@ -64726,7 +64943,7 @@
     </unit>
     <unit id="setup.fold.pmc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:464</note>
+        <note category="location">src/app/features/setup/clients.ts:467</note>
       </notes>
       <segment>
         <source>In the Package Manager console</source>
@@ -64734,7 +64951,7 @@
     </unit>
     <unit id="setup.caption.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:466</note>
+        <note category="location">src/app/features/setup/clients.ts:469</note>
       </notes>
       <segment>
         <source>The version goes into `Directory.Packages.props`, the reference into the project file.</source>
@@ -64742,7 +64959,7 @@
     </unit>
     <unit id="setup.fold.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:466</note>
+        <note category="location">src/app/features/setup/clients.ts:469</note>
       </notes>
       <segment>
         <source>With Central Package Management</source>
@@ -64750,7 +64967,7 @@
     </unit>
     <unit id="setup.caption.curl-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:480</note>
+        <note category="location">src/app/features/setup/clients.ts:483</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The function sends no credential: this repository can be read without signing in.</source>
@@ -64758,7 +64975,7 @@
     </unit>
     <unit id="setup.caption.curl-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:481</note>
+        <note category="location">src/app/features/setup/clients.ts:484</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The token stays off curl&apos;s command line.</source>
@@ -64766,7 +64983,7 @@
     </unit>
     <unit id="setup.caption.wget-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:486</note>
+        <note category="location">src/app/features/setup/clients.ts:489</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The function sends no credential: this repository can be read without signing in.</source>
@@ -64774,7 +64991,7 @@
     </unit>
     <unit id="setup.caption.wget-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:487</note>
+        <note category="location">src/app/features/setup/clients.ts:490</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The token stays off wget&apos;s command line.</source>
@@ -64782,7 +64999,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:492</note>
+        <note category="location">src/app/features/setup/clients.ts:495</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. No credential is sent: this repository can be read without signing in.</source>
@@ -64790,7 +65007,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:493</note>
+        <note category="location">src/app/features/setup/clients.ts:496</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. The token stays in the session, off every command line.</source>
@@ -64798,7 +65015,7 @@
     </unit>
     <unit id="setup.caption.file-checksum">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:498</note>
+        <note category="location">src/app/features/setup/clients.ts:501</note>
       </notes>
       <segment>
         <source>Checks the download against the SHA-256 on the file&apos;s page.</source>
@@ -64806,7 +65023,7 @@
     </unit>
     <unit id="setup.caption.curl-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:505</note>
+        <note category="location">src/app/features/setup/clients.ts:508</note>
       </notes>
       <segment>
         <source>Replacing a file also needs the overwrite permission.</source>
@@ -64814,8 +65031,8 @@
     </unit>
     <unit id="setup.caption.oci-login-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:516</note>
-        <note category="location">src/app/features/setup/clients.ts:548</note>
+        <note category="location">src/app/features/setup/clients.ts:519</note>
+        <note category="location">src/app/features/setup/clients.ts:551</note>
       </notes>
       <segment>
         <source>Not needed to pull: this repository can be read without signing in.</source>
@@ -64823,7 +65040,7 @@
     </unit>
     <unit id="setup.caption.oci-login">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:517</note>
+        <note category="location">src/app/features/setup/clients.ts:520</note>
       </notes>
       <segment>
         <source>Sign in once on each machine.</source>
@@ -64831,7 +65048,7 @@
     </unit>
     <unit id="setup.caption.oci-pull-secret">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:521</note>
+        <note category="location">src/app/features/setup/clients.ts:524</note>
       </notes>
       <segment>
         <source>Creates an image pull secret. Name it under `imagePullSecrets` of your pods.</source>
@@ -64839,7 +65056,7 @@
     </unit>
     <unit id="setup.fold.kubernetes">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:522</note>
+        <note category="location">src/app/features/setup/clients.ts:525</note>
       </notes>
       <segment>
         <source>For a Kubernetes cluster</source>
@@ -64847,7 +65064,7 @@
     </unit>
     <unit id="setup.caption.oci-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:527</note>
+        <note category="location">src/app/features/setup/clients.ts:530</note>
       </notes>
       <segment>
         <source>Name a local image below this repository, then push it.</source>
@@ -64855,7 +65072,7 @@
     </unit>
     <unit id="setup.caption.helm-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:529</note>
+        <note category="location">src/app/features/setup/clients.ts:532</note>
       </notes>
       <segment>
         <source>Package the chart, then push it below this repository.</source>
@@ -64863,7 +65080,7 @@
     </unit>
     <unit id="setup.caption.model-runner-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:533</note>
+        <note category="location">src/app/features/setup/clients.ts:536</note>
       </notes>
       <segment>
         <source>Model Runner then pulls Docker Hub&apos;s models through this repository. Set it where Model Runner runs, before it starts.</source>
@@ -64871,7 +65088,7 @@
     </unit>
     <unit id="setup.fold.model-runner-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:534</note>
+        <note category="location">src/app/features/setup/clients.ts:537</note>
       </notes>
       <segment>
         <source>As Model Runner&apos;s mirror</source>
@@ -64879,7 +65096,7 @@
     </unit>
     <unit id="setup.caption.model-runner-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:537</note>
+        <note category="location">src/app/features/setup/clients.ts:540</note>
       </notes>
       <segment>
         <source>Packs a GGUF file into a model and pushes it below this repository. The path must be absolute.</source>
@@ -64887,7 +65104,7 @@
     </unit>
     <unit id="setup.caption.modctl-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:539</note>
+        <note category="location">src/app/features/setup/clients.ts:542</note>
       </notes>
       <segment>
         <source>Builds the model a `Modelfile` names, then pushes it below this repository.</source>
@@ -64895,7 +65112,7 @@
     </unit>
     <unit id="setup.caption.kit-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:541</note>
+        <note category="location">src/app/features/setup/clients.ts:544</note>
       </notes>
       <segment>
         <source>Packs the folder of a `Kitfile`, then pushes it below this repository.</source>
@@ -64903,7 +65120,7 @@
     </unit>
     <unit id="setup.caption.oras-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:543</note>
+        <note category="location">src/app/features/setup/clients.ts:546</note>
       </notes>
       <segment>
         <source>Pushes the file as an artifact below this repository.</source>
@@ -64911,7 +65128,7 @@
     </unit>
     <unit id="setup.caption.wkg-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:549</note>
+        <note category="location">src/app/features/setup/clients.ts:552</note>
       </notes>
       <segment>
         <source>Run in the shell that runs wkg. The token stays in the shell, off every command line.</source>
@@ -64919,7 +65136,7 @@
     </unit>
     <unit id="setup.caption.wkg-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:552</note>
+        <note category="location">src/app/features/setup/clients.ts:555</note>
       </notes>
       <segment>
         <source>Pushes a WebAssembly component or module below this repository.</source>
@@ -64927,7 +65144,7 @@
     </unit>
     <unit id="setup.caption.cache-from">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:554</note>
+        <note category="location">src/app/features/setup/clients.ts:557</note>
       </notes>
       <segment>
         <source>Builds with the layers of this cache that still match.</source>
@@ -64935,7 +65152,7 @@
     </unit>
     <unit id="setup.caption.cache-to">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:557</note>
+        <note category="location">src/app/features/setup/clients.ts:560</note>
       </notes>
       <segment>
         <source>Builds with this cache and writes it back with every layer. Needs a builder of the `docker-container` driver.</source>
@@ -64943,7 +65160,7 @@
     </unit>
     <unit id="setup.caption.oci-buildx">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:560</note>
+        <note category="location">src/app/features/setup/clients.ts:563</note>
       </notes>
       <segment>
         <source>Or build for two platforms and push in one go.</source>
@@ -64951,7 +65168,7 @@
     </unit>
     <unit id="setup.caption.apt-configure">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:563</note>
+        <note category="location">src/app/features/setup/clients.ts:566</note>
       </notes>
       <segment>
         <source>Installs the signing key and adds the repository as a verified source. Run it again after a key rotation.</source>
@@ -64959,7 +65176,7 @@
     </unit>
     <unit id="setup.caption.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:567</note>
+        <note category="location">src/app/features/setup/clients.ts:570</note>
       </notes>
       <segment>
         <source>Verifies against the archive&apos;s own keyring instead of a key of Quader&apos;s.</source>
@@ -64967,7 +65184,7 @@
     </unit>
     <unit id="setup.fold.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:568</note>
+        <note category="location">src/app/features/setup/clients.ts:571</note>
       </notes>
       <segment>
         <source>Remote without upstream keys</source>
@@ -64975,7 +65192,7 @@
     </unit>
     <unit id="setup.caption.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:572</note>
+        <note category="location">src/app/features/setup/clients.ts:575</note>
       </notes>
       <segment>
         <source>Install the key file as above first.</source>
@@ -64983,7 +65200,7 @@
     </unit>
     <unit id="setup.fold.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:572</note>
+        <note category="location">src/app/features/setup/clients.ts:575</note>
       </notes>
       <segment>
         <source>As a one-line .list file</source>
@@ -64991,7 +65208,7 @@
     </unit>
     <unit id="setup.caption.apt-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:574</note>
+        <note category="location">src/app/features/setup/clients.ts:577</note>
       </notes>
       <segment>
         <source>The package is in the index within moments.</source>
@@ -64999,7 +65216,7 @@
     </unit>
     <unit id="setup.caption.ansible-cfg">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:576</note>
+        <note category="location">src/app/features/setup/clients.ts:579</note>
       </notes>
       <segment>
         <source>Save next to your playbooks, or as `~/.ansible.cfg`.</source>
@@ -65007,7 +65224,7 @@
     </unit>
     <unit id="setup.caption.ansible-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:578</note>
+        <note category="location">src/app/features/setup/clients.ts:581</note>
       </notes>
       <segment>
         <source>`ansible.cfg` does not expand variables, so the token comes from this one.</source>
@@ -65015,7 +65232,7 @@
     </unit>
     <unit id="setup.caption.ansible-netrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:585</note>
+        <note category="location">src/app/features/setup/clients.ts:588</note>
       </notes>
       <segment>
         <source>A role download falls back to `~/.netrc`. One line serves every repository on this host.</source>
@@ -65023,7 +65240,7 @@
     </unit>
     <unit id="setup.fold.roles">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:586</note>
+        <note category="location">src/app/features/setup/clients.ts:589</note>
       </notes>
       <segment>
         <source>To install roles</source>
@@ -65031,7 +65248,7 @@
     </unit>
     <unit id="setup.caption.ansible-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:591</note>
+        <note category="location">src/app/features/setup/clients.ts:594</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy collection install -r requirements.yml`.</source>
@@ -65039,8 +65256,8 @@
     </unit>
     <unit id="setup.fold.requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:592</note>
-        <note category="location">src/app/features/setup/clients.ts:602</note>
+        <note category="location">src/app/features/setup/clients.ts:595</note>
+        <note category="location">src/app/features/setup/clients.ts:605</note>
       </notes>
       <segment>
         <source>With a requirements.yml</source>
@@ -65048,7 +65265,7 @@
     </unit>
     <unit id="setup.caption.freshclam-conf">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:595</note>
+        <note category="location">src/app/features/setup/clients.ts:598</note>
       </notes>
       <segment>
         <source>Put this line into `freshclam.conf` of each ClamAV installation. `PrivateMirror` replaces ClamAV&apos;s own network.</source>
@@ -65056,7 +65273,7 @@
     </unit>
     <unit id="setup.caption.freshclam-run">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:597</note>
+        <note category="location">src/app/features/setup/clients.ts:600</note>
       </notes>
       <segment>
         <source>Run it once: it fetches each database whole, then reports each as up to date.</source>
@@ -65064,7 +65281,7 @@
     </unit>
     <unit id="setup.caption.ansible-role-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:601</note>
+        <note category="location">src/app/features/setup/clients.ts:604</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy role install -r requirements.yml`.</source>
@@ -65072,7 +65289,7 @@
     </unit>
     <unit id="setup.caption.ansible-publish-server">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:605</note>
+        <note category="location">src/app/features/setup/clients.ts:608</note>
       </notes>
       <segment>
         <source>Publishes an archive built with `ansible-galaxy collection build` to the server of `ansible.cfg`, with the token in its variable.</source>
@@ -65080,7 +65297,7 @@
     </unit>
     <unit id="setup.caption.verify-npm-signatures">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:607</note>
+        <note category="location">src/app/features/setup/clients.ts:610</note>
       </notes>
       <segment>
         <source>Run it in your project: checks the registry signatures of every installed package, this installation&apos;s of your own packages included.</source>
@@ -65088,7 +65305,7 @@
     </unit>
     <unit id="setup.caption.verify-attestation">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:611</note>
+        <note category="location">src/app/features/setup/clients.ts:614</note>
       </notes>
       <segment>
         <source>Checks with cosign, offline, that this installation received the artifact and what its checks found. Replace the marked values.</source>
@@ -84086,15 +84303,23 @@
     </unit>
     <unit id="pkg.commit.formerly">
       <notes>
-        <note category="location">src/app/views/packages/commit-name.ts:23</note>
+        <note category="location">src/app/views/packages/commit-name.ts:25</note>
       </notes>
       <segment>
         <source>formerly <ph id="0" equiv="ref" disp="former.name"/></source>
       </segment>
     </unit>
+    <unit id="pkg.commit.summary">
+      <notes>
+        <note category="location">src/app/views/packages/commit-name.ts:28</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="summary" disp="said"/>, <ph id="1" equiv="date" disp="dated"/></source>
+      </segment>
+    </unit>
     <unit id="pkg.commit.of">
       <notes>
-        <note category="location">src/app/views/packages/commit-name.ts:25</note>
+        <note category="location">src/app/views/packages/commit-name.ts:29</note>
       </notes>
       <segment>
         <source>Commit of <ph id="0" equiv="date" disp="dated"/></source>
@@ -84102,7 +84327,7 @@
     </unit>
     <unit id="pkg.commit.stored">
       <notes>
-        <note category="location">src/app/views/packages/commit-name.ts:27</note>
+        <note category="location">src/app/views/packages/commit-name.ts:31</note>
       </notes>
       <segment>
         <source>Commit stored <ph id="0" equiv="date" disp="stored"/></source>
@@ -84110,7 +84335,7 @@
     </unit>
     <unit id="pkg.commit.plain">
       <notes>
-        <note category="location">src/app/views/packages/commit-name.ts:27</note>
+        <note category="location">src/app/views/packages/commit-name.ts:31</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -86459,7 +86684,7 @@
     <unit id="repo.content.hf.version">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:318</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:171</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:173</note>
       </notes>
       <segment>
         <source>Commit</source>
@@ -86508,7 +86733,7 @@
     <unit id="repo.content.hf.versions">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:358</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:170</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:172</note>
       </notes>
       <segment>
         <source>Commits</source>
@@ -89124,7 +89349,7 @@
     <unit id="repo.content.versions">
       <notes>
         <note category="location">src/app/views/repositories/clamav-databases.ts:148</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:203</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:207</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -89277,7 +89502,7 @@
     <unit id="repo.content.oci.fetched">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:132</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:177</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:181</note>
       </notes>
       <segment>
         <source>Fetched</source>
@@ -89334,7 +89559,7 @@
     <unit id="repo.content.hf.items">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:150</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:168</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:170</note>
       </notes>
       <segment>
         <source>Models</source>
@@ -89343,7 +89568,7 @@
     <unit id="repo.content.hf.item">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:151</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:169</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:171</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -89352,7 +89577,7 @@
     <unit id="repo.content.hf.filter">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:152</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:172</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:174</note>
       </notes>
       <segment>
         <source>Filter models</source>
@@ -89361,7 +89586,7 @@
     <unit id="repo.content.hf.empty">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:154</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:173</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:176</note>
       </notes>
       <segment>
         <source>This repository has cached no models yet.</source>
@@ -89370,6 +89595,7 @@
     <unit id="repo.content.ollama.empty">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:155</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:177</note>
       </notes>
       <segment>
         <source>This repository holds no models yet.</source>
@@ -89386,16 +89612,41 @@
     <unit id="repo.content.hf.empty-filtered">
       <notes>
         <note category="location">src/app/views/repositories/content-shape.ts:158</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:176</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:180</note>
       </notes>
       <segment>
         <source>No model matches the filter.</source>
       </segment>
     </unit>
+    <unit id="repo.content.hf.fill">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:167</note>
+      </notes>
+      <segment>
+        <source>Upload a model with hf upload or Upload files; Set up client shows how.</source>
+      </segment>
+    </unit>
+    <unit id="repo.content.hf.fill-others">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:179</note>
+      </notes>
+      <segment>
+        <source>Members who may deploy to it upload models with hf upload.</source>
+      </segment>
+    </unit>
+    <unit id="repo.content.published">
+      <notes>
+        <note category="location">src/app/views/repositories/content-shape.ts:181</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:216</note>
+      </notes>
+      <segment>
+        <source>Published</source>
+      </segment>
+    </unit>
     <unit id="repo.content.files.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:178</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:194</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:182</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:198</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -89403,7 +89654,7 @@
     </unit>
     <unit id="repo.content.hf.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:181</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:185</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> commits</source>
@@ -89411,7 +89662,7 @@
     </unit>
     <unit id="repo.content.files.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:185</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:189</note>
       </notes>
       <segment>
         <source>Upload files with your client; Set up client shows how.</source>
@@ -89419,7 +89670,7 @@
     </unit>
     <unit id="repo.content.files">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:188</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:192</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -89427,7 +89678,7 @@
     </unit>
     <unit id="repo.content.files.empty-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:190</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:194</note>
       </notes>
       <segment>
         <source>This repository has cached no files yet.</source>
@@ -89435,7 +89686,7 @@
     </unit>
     <unit id="repo.content.files.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:191</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:195</note>
       </notes>
       <segment>
         <source>This repository holds no files yet.</source>
@@ -89443,7 +89694,7 @@
     </unit>
     <unit id="repo.content.files.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:193</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:197</note>
       </notes>
       <segment>
         <source>Members who may upload to it fill it with their client.</source>
@@ -89451,7 +89702,7 @@
     </unit>
     <unit id="repo.content.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:199</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:203</note>
       </notes>
       <segment>
         <source>Publish a package with your client; Set up client shows how.</source>
@@ -89459,7 +89710,7 @@
     </unit>
     <unit id="repo.content.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:201</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:205</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -89467,7 +89718,7 @@
     </unit>
     <unit id="repo.content.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:202</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:206</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -89475,7 +89726,7 @@
     </unit>
     <unit id="repo.content.version">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:204</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:208</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -89483,7 +89734,7 @@
     </unit>
     <unit id="repo.content.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:205</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:209</note>
       </notes>
       <segment>
         <source>Filter packages</source>
@@ -89491,7 +89742,7 @@
     </unit>
     <unit id="repo.content.empty-remote3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:207</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:211</note>
       </notes>
       <segment>
         <source>This repository has cached no packages yet.</source>
@@ -89499,7 +89750,7 @@
     </unit>
     <unit id="repo.content.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:208</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:212</note>
       </notes>
       <segment>
         <source>This repository holds no packages yet.</source>
@@ -89507,7 +89758,7 @@
     </unit>
     <unit id="repo.content.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:210</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:214</note>
       </notes>
       <segment>
         <source>Members who may publish to it fill it with their client.</source>
@@ -89515,23 +89766,15 @@
     </unit>
     <unit id="repo.content.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:211</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:215</note>
       </notes>
       <segment>
         <source>No package matches the filter.</source>
       </segment>
     </unit>
-    <unit id="repo.content.published">
-      <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:212</note>
-      </notes>
-      <segment>
-        <source>Published</source>
-      </segment>
-    </unit>
     <unit id="repo.content.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:214</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:218</note>
       </notes>
       <segment>
         <source>Install</source>
@@ -89539,7 +89782,7 @@
     </unit>
     <unit id="repo.content.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:217</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:221</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> versions</source>

@@ -1564,6 +1564,7 @@ func (s *Service) fillFromMetadata(ctx context.Context, sc Scope, a Adapter, for
 		if f.WithRefs {
 			page[i].Refs = refsOf(md["refs"])
 			page[i].CommittedAt = committedAtOf(md)
+			page[i].CommitSummary, _ = md["summary"].(string)
 		}
 		if n, ok := md["declaredSizeBytes"].(int64); ok && f.WithDeclaredSize {
 			page[i].DeclaredSizeBytes = &n
