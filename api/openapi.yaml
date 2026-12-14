@@ -10692,6 +10692,261 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/batch-create:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+    post:
+      operationId: batchCreateRepositories
+      tags: [repositories]
+      summary: Create several repositories at once
+      description: |
+        Creates the repositories of `repositories` in the project of the path in one transaction, all or nothing (R-REPO-014,
+        R-API-023, Q-REPO-574). Each document is the body of a create and passes its checks, its audit event and its change-log row
+        (R-REPO-009); the local and remote repositories are created first, so a virtual repository's members may be repositories of
+        the same batch wherever they stand in it. More entries than `repositories.batch_limit` answer `400 batch_too_large`. A refused
+        entry creates nothing: the answer has the status and code of the first refused entry, and `errors` points into every refused
+        entry (`/repositories/2/format`; `/repositories/2` itself for a refusal without a field, such as `409 already_exists`,
+        Q-API-542). An entry whose change shadows names answers `409 shadowing_unconfirmed` for that entry at once, its pointer in
+        `errors`; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048). The answer is the stored documents
+        in request order.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: repositories:write-config
+        project: path.projectKey
+        projectRole: owner
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepositoryBatchCreate"
+            example:
+              repositories:
+                - {key: npm-all, class: virtual, format: npm, virtual: {members: [npm-local, npm-remote], deployTarget: npm-local}}
+                - {key: npm-local, class: local, format: npm}
+                - {key: npm-remote, class: remote, format: npm, remote: {url: "https://registry.npmjs.org"}}
+      responses:
+        "201":
+          description: Every repository was created.
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/IdempotencyReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryBatchStored"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/batch-update:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+    post:
+      operationId: batchUpdateRepositories
+      tags: [repositories]
+      summary: Change several repositories at once
+      description: |
+        Applies the merge patch of each entry of `updates` to the repository of the project that `key` names, in request order and
+        in one transaction, all or nothing (R-REPO-014, R-API-023, Q-REPO-574). Each entry is a `PATCH` of R-REPO-011 with its checks
+        and its audit event. `ifMatch` is required per entry (R-API-012): the `config_version` the caller read, as digits or as the
+        `ETag` of the read, or `*` to overwrite deliberately; an entry without it answers `428 precondition_required`, a stale one
+        `412`, both pointing at the entry (Q-API-543). A key named twice is `422`. The refusals are reported as in batch-create, under
+        `/updates/<index>`. A batch in the project `upstream` answers `409 managed_by_product` for every entry (R-REPO-069). More
+        entries than `repositories.batch_limit` answer `400 batch_too_large`.
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: repositories:write-config
+        project: path.projectKey
+        projectRole: owner
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepositoryBatchUpdate"
+            example:
+              updates:
+                - {key: npm-local, ifMatch: "3", patch: {description: Team packages}}
+                - {key: npm-remote, ifMatch: "*", patch: {disabled: true}}
+      responses:
+        "200":
+          description: Every repository was changed.
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/IdempotencyReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryBatchStored"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/batch-get:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+    post:
+      operationId: batchGetRepositories
+      x-quader-maintenance: allowed
+      tags: [repositories]
+      summary: Read several repositories at once
+      description: |
+        Reads the repositories of the project that `keys` names, each as `GET` of R-REPO-010 answers it to the caller: the full
+        document to a holder of `repositories:read-config` or an Owner of the project, the consumer view to a caller who may read
+        the repository (R-REPO-014, R-API-023). A key without a repository and a key the caller may not see are listed under
+        `missing` alike (R-AUTHZ-016). `configVersions` holds each returned repository's `config_version`, the `ifMatch` of a
+        batch-update. A read: it takes no `Idempotency-Key` (R-API-014). More keys than `repositories.batch_limit` answer
+        `400 batch_too_large`.
+      x-quader-permission:
+        public: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepositoryKeys"
+            example:
+              keys: [npm-local, npm-remote, gone]
+      responses:
+        "200":
+          description: The repositories the caller sees, and the keys it does not.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryBatchRead"
+              example:
+                repositories:
+                  npm-local: {key: npm-local, class: local, format: npm, project: web}
+                configVersions: {npm-local: 3}
+                missing: [npm-remote, gone]
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/batch-delete:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+    post:
+      operationId: batchDeleteRepositories
+      tags: [repositories]
+      summary: Delete several repositories at once
+      description: |
+        Deletes the repositories of the project that `keys` names, in request order and best effort: each key is a delete of
+        R-REPO-013 in a savepoint of one transaction, and a refused key is rolled back alone (R-REPO-014, R-API-023, Q-REPO-576).
+        The answer is `202` with one result per key in request order: `202` and the deletion job of a local or remote repository,
+        `204` for a virtual repository that is gone, or the refusal's status and problem (`404`, `409 repository_referenced`,
+        `409 shadowing_unconfirmed` with its `confirmation`, which `confirmShadowing` takes under the key). `detach` acts as on the
+        single delete. As the single delete, the job removes the items for good and bypasses the trash can (storage.md R-STOR-018).
+        More keys than `repositories.batch_limit` answer `400 batch_too_large`.
+      x-quader-recent-auth: true
+      x-quader-ci: provisioning
+      x-quader-permission:
+        permission: repositories:write-config
+        project: path.projectKey
+        projectRole: owner
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepositoryBatchDelete"
+            example:
+              keys: [npm-all, npm-local, gone]
+              detach: false
+      responses:
+        "202":
+          description: One result per key.
+          headers:
+            Idempotency-Replayed:
+              $ref: "#/components/headers/IdempotencyReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryBatchDeleted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
@@ -13731,6 +13986,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: path
         in: query
@@ -13858,6 +14114,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: path
         in: query
@@ -14070,6 +14327,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
     get:
       operationId: listRepositoryPropertySets
@@ -14383,6 +14641,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
     get:
       operationId: listFileLinks
@@ -14517,6 +14776,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: linkId
         in: path
@@ -14593,6 +14853,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: linkId
         in: path
@@ -14666,6 +14927,7 @@ paths:
           in: path
           required: true
           schema:
+            x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
             type: string
         - name: path
           in: query
@@ -14757,6 +15019,7 @@ paths:
           in: path
           required: true
           schema:
+            x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
             type: string
         - name: path
           in: query
@@ -15148,6 +15411,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: path
         in: path
@@ -17494,6 +17758,7 @@ paths:
           required: true
           description: The repository key (R-REPO-002).
           schema:
+            x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
             type: string
             pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
             minLength: 2
@@ -17660,6 +17925,7 @@ paths:
           required: true
           description: The repository key (R-REPO-002).
           schema:
+            x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
             type: string
             pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
             minLength: 2
@@ -17888,6 +18154,7 @@ paths:
           in: path
           required: true
           schema:
+            x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
             type: string
       requestBody:
         required: true
@@ -17948,6 +18215,7 @@ paths:
           in: path
           required: true
           schema:
+            x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
             type: string
         - name: pathPrefix
           in: query
@@ -19153,6 +19421,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
     get:
       operationId: getRepositoryClaims
@@ -19304,6 +19573,7 @@ paths:
         required: true
         description: The key of a virtual repository (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
     get:
       operationId: getRepositoryResolution
@@ -19376,6 +19646,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: packageName
         in: path
@@ -19456,6 +19727,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: packageName
         in: path
@@ -19582,6 +19854,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: packageName
         in: path
@@ -19693,6 +19966,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: packageName
         in: path
@@ -19826,6 +20100,7 @@ paths:
         in: path
         required: true
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
       - name: packageName
         in: path
@@ -21496,6 +21771,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -23741,6 +24017,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -23823,6 +24100,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -23901,6 +24179,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24051,6 +24330,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24115,6 +24395,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24204,6 +24485,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24255,6 +24537,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24315,6 +24598,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24366,6 +24650,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24505,6 +24790,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24584,6 +24870,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24657,6 +24944,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -24713,6 +25001,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -28706,6 +28995,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -28781,6 +29071,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -28916,6 +29207,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -28973,6 +29265,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29020,6 +29313,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29080,6 +29374,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29136,6 +29431,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29186,6 +29482,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29232,6 +29529,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29286,6 +29584,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29390,6 +29689,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29437,6 +29737,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29494,6 +29795,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29548,6 +29850,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29604,6 +29907,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29667,6 +29971,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29768,6 +30073,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29858,6 +30164,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -29970,6 +30277,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -30046,6 +30354,7 @@ paths:
         required: true
         description: The repository key (R-REPO-002).
         schema:
+          x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
           type: string
           pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
           minLength: 2
@@ -31426,6 +31735,7 @@ components:
       required: true
       description: The repository key (R-REPO-002).
       schema:
+        x-quader-reserved-names: [batch-create, batch-update, batch-get, batch-delete, quick-setup]
         type: string
         pattern: "^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$"
         minLength: 2
@@ -40414,6 +40724,141 @@ components:
       anyOf:
         - $ref: "#/components/schemas/Repository"
         - $ref: "#/components/schemas/RepositoryConsumerView"
+    RepositoryBatchCreate:
+      type: object
+      description: The documents of a batch-create (R-REPO-014).
+      additionalProperties: false
+      required: [repositories]
+      properties:
+        repositories:
+          type: array
+          minItems: 1
+          description: The documents, each the body of a create; at most `repositories.batch_limit`.
+          items:
+            $ref: "#/components/schemas/Repository"
+        confirmShadowing:
+          $ref: "#/components/schemas/RepositoryBatchConfirmations"
+    RepositoryBatchConfirmations:
+      type: object
+      description: |
+        By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
+        change shadows nothing ignores it.
+      additionalProperties:
+        type: string
+        maxLength: 64
+    RepositoryBatchUpdate:
+      type: object
+      description: The entries of a batch-update (R-REPO-014).
+      additionalProperties: false
+      required: [updates]
+      properties:
+        updates:
+          type: array
+          minItems: 1
+          description: At most `repositories.batch_limit` entries.
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, ifMatch, patch]
+            properties:
+              key:
+                type: string
+                maxLength: 64
+                description: A bare key of the path's project.
+              ifMatch:
+                type: string
+                maxLength: 64
+                description: |
+                  The `config_version` the caller read, as digits (`"3"`) or as the `ETag` of the read (`"\"3\""`), or `*` to
+                  overwrite whatever is stored (R-API-012, Q-API-543).
+              patch:
+                type: object
+                description: The merge patch of the entry (RFC 7396), as the body of `PATCH` (R-REPO-011).
+        confirmShadowing:
+          $ref: "#/components/schemas/RepositoryBatchConfirmations"
+    RepositoryBatchStored:
+      type: object
+      description: The documents a batch-create or batch-update stored, in request order, each with the `warnings` of its write.
+      required: [repositories]
+      properties:
+        repositories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Repository"
+    RepositoryKeys:
+      type: object
+      description: The keys of a batch-get (R-REPO-014).
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          description: Bare keys of the path's project; at most `repositories.batch_limit`.
+          items:
+            type: string
+            maxLength: 64
+    RepositoryBatchRead:
+      type: object
+      description: The answer of a batch-get (R-REPO-014).
+      required: [repositories, configVersions, missing]
+      properties:
+        repositories:
+          type: object
+          description: By key, the read as `GET` of R-REPO-010 answers it to the caller.
+          additionalProperties:
+            $ref: "#/components/schemas/RepositoryRead"
+        configVersions:
+          type: object
+          description: By key, the `config_version` of each repository of `repositories`.
+          additionalProperties:
+            type: integer
+            format: int64
+            minimum: 1
+        missing:
+          type: array
+          description: The keys without a repository the caller sees, in request order.
+          items:
+            type: string
+    RepositoryBatchDelete:
+      type: object
+      description: The keys of a batch-delete (R-REPO-014).
+      additionalProperties: false
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          description: Bare keys of the path's project; at most `repositories.batch_limit`.
+          items:
+            type: string
+            maxLength: 64
+        detach:
+          type: boolean
+          default: false
+          description: As `detach` of the single delete (R-REPO-013).
+        confirmShadowing:
+          $ref: "#/components/schemas/RepositoryBatchConfirmations"
+    RepositoryBatchDeleted:
+      type: object
+      description: The answer of a batch-delete, one result per key in request order (R-REPO-014, Q-REPO-576).
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [key, status]
+            properties:
+              key:
+                type: string
+              status:
+                type: integer
+                description: "`202` the deletion job runs, `204` the virtual repository is gone, else the refusal's status."
+              job:
+                $ref: "#/components/schemas/JobReference"
+              problem:
+                $ref: "#/components/schemas/Problem"
     RepositorySummary:
       type: object
       required: [key, class, format, description, addresses, disabled, lastActivityAt, project, visibility, bastions, logicalBytes]

@@ -4246,6 +4246,14 @@
     "repositories": {
       "additionalProperties": false,
       "properties": {
+        "batch_limit": {
+          "default": 100,
+          "description": "The most entries one batch operation on repositories may name: batch-create, batch-update, batch-get and batch-delete answer 400 batch_too_large above it (R-REPO-014).",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+          "x-quader-env": "QUADER_REPOSITORIES_BATCH_LIMIT"
+        },
         "lookup_wait": {
           "default": "5s",
           "description": "How long a request for a repository key that PostgreSQL knows and the snapshot does not waits for the change-log poll before it answers 503 (R-ARCH-011 step 2).",

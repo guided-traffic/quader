@@ -215,6 +215,8 @@ type replicaOpts struct {
 	catalog *catalog.Registry
 	// maxMembers is repositories.max_virtual_members; zero is the default.
 	maxMembers int
+	// batchLimit is repositories.batch_limit; zero is the default.
+	batchLimit int
 }
 
 // replica is one in-process replica with pools and components of its own.
@@ -323,7 +325,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 	r.svc, err = repository.NewService(repository.Options{
 		Runner: r.db, Catalog: cat, Recorder: o.rec, Notifier: r.changes, Jobs: r.queue,
-		DeleteBatch: o.deleteBatch, Hooks: hooks, Log: quiet, MaxVirtualMembers: o.maxMembers,
+		DeleteBatch: o.deleteBatch, Hooks: hooks, Log: quiet, MaxVirtualMembers: o.maxMembers, BatchLimit: o.batchLimit,
 	})
 	if err != nil {
 		t.Fatal(err)

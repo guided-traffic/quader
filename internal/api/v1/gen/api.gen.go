@@ -23855,6 +23855,84 @@ type RepositoryBastion1 struct {
 // project off the Bastion's list, delete the choices.
 type RepositoryBastions = []RepositoryBastion
 
+// RepositoryBatchConfirmations By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
+// change shadows nothing ignores it.
+type RepositoryBatchConfirmations map[string]string
+
+// RepositoryBatchCreate The documents of a batch-create (R-REPO-014).
+type RepositoryBatchCreate struct {
+	// ConfirmShadowing By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
+	// change shadows nothing ignores it.
+	ConfirmShadowing *RepositoryBatchConfirmations `json:"confirmShadowing,omitempty"`
+
+	// Repositories The documents, each the body of a create; at most `repositories.batch_limit`.
+	Repositories []Repository `json:"repositories"`
+}
+
+// RepositoryBatchDelete The keys of a batch-delete (R-REPO-014).
+type RepositoryBatchDelete struct {
+	// ConfirmShadowing By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
+	// change shadows nothing ignores it.
+	ConfirmShadowing *RepositoryBatchConfirmations `json:"confirmShadowing,omitempty"`
+
+	// Detach As `detach` of the single delete (R-REPO-013).
+	Detach *bool `json:"detach,omitempty"`
+
+	// Keys Bare keys of the path's project; at most `repositories.batch_limit`.
+	Keys []string `json:"keys"`
+}
+
+// RepositoryBatchDeleted The answer of a batch-delete, one result per key in request order (R-REPO-014, Q-REPO-576).
+type RepositoryBatchDeleted struct {
+	Results []struct {
+		Job *JobReference `json:"job,omitempty"`
+		Key string        `json:"key"`
+
+		// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
+		Problem *Problem `json:"problem,omitempty"`
+
+		// Status `202` the deletion job runs, `204` the virtual repository is gone, else the refusal's status.
+		Status int `json:"status"`
+	} `json:"results"`
+}
+
+// RepositoryBatchRead The answer of a batch-get (R-REPO-014).
+type RepositoryBatchRead struct {
+	// ConfigVersions By key, the `config_version` of each repository of `repositories`.
+	ConfigVersions map[string]int64 `json:"configVersions"`
+
+	// Missing The keys without a repository the caller sees, in request order.
+	Missing []string `json:"missing"`
+
+	// Repositories By key, the read as `GET` of R-REPO-010 answers it to the caller.
+	Repositories map[string]RepositoryRead `json:"repositories"`
+}
+
+// RepositoryBatchStored The documents a batch-create or batch-update stored, in request order, each with the `warnings` of its write.
+type RepositoryBatchStored struct {
+	Repositories []Repository `json:"repositories"`
+}
+
+// RepositoryBatchUpdate The entries of a batch-update (R-REPO-014).
+type RepositoryBatchUpdate struct {
+	// ConfirmShadowing By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
+	// change shadows nothing ignores it.
+	ConfirmShadowing *RepositoryBatchConfirmations `json:"confirmShadowing,omitempty"`
+
+	// Updates At most `repositories.batch_limit` entries.
+	Updates []struct {
+		// IfMatch The `config_version` the caller read, as digits (`"3"`) or as the `ETag` of the read (`"\"3\""`), or `*` to
+		// overwrite whatever is stored (R-API-012, Q-API-543).
+		IfMatch string `json:"ifMatch"`
+
+		// Key A bare key of the path's project.
+		Key string `json:"key"`
+
+		// Patch The merge patch of the entry (RFC 7396), as the body of `PATCH` (R-REPO-011).
+		Patch map[string]interface{} `json:"patch"`
+	} `json:"updates"`
+}
+
 // RepositoryClaim defines model for RepositoryClaim.
 type RepositoryClaim struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -23977,6 +24055,12 @@ type RepositoryDefaults struct {
 	// SuggestedKey `<format>-<class>`, or the first of `<format>-<class>-2` to `<format>-<class>-9` that no repository of the project holds;
 	// `null` when all ten are taken (R-REPO-063).
 	SuggestedKey *string `json:"suggestedKey"`
+}
+
+// RepositoryKeys The keys of a batch-get (R-REPO-014).
+type RepositoryKeys struct {
+	// Keys Bare keys of the path's project; at most `repositories.batch_limit`.
+	Keys []string `json:"keys"`
 }
 
 // RepositoryList defines model for RepositoryList.
@@ -31347,6 +31431,24 @@ type CreateProjectRepositoryParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// BatchCreateRepositoriesParams defines parameters for BatchCreateRepositories.
+type BatchCreateRepositoriesParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// BatchDeleteRepositoriesParams defines parameters for BatchDeleteRepositories.
+type BatchDeleteRepositoriesParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// BatchUpdateRepositoriesParams defines parameters for BatchUpdateRepositories.
+type BatchUpdateRepositoriesParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // DeleteRepositoryParams defines parameters for DeleteRepository.
 type DeleteRepositoryParams struct {
 	Detach *bool `form:"detach,omitempty" json:"detach,omitempty"`
@@ -33616,6 +33718,18 @@ type ReplaceProjectPermissionPolicyJSONRequestBody = PermissionPolicyInput
 // CreateProjectRepositoryJSONRequestBody defines body for CreateProjectRepository for application/json ContentType.
 type CreateProjectRepositoryJSONRequestBody = Repository
 
+// BatchCreateRepositoriesJSONRequestBody defines body for BatchCreateRepositories for application/json ContentType.
+type BatchCreateRepositoriesJSONRequestBody = RepositoryBatchCreate
+
+// BatchDeleteRepositoriesJSONRequestBody defines body for BatchDeleteRepositories for application/json ContentType.
+type BatchDeleteRepositoriesJSONRequestBody = RepositoryBatchDelete
+
+// BatchGetRepositoriesJSONRequestBody defines body for BatchGetRepositories for application/json ContentType.
+type BatchGetRepositoriesJSONRequestBody = RepositoryKeys
+
+// BatchUpdateRepositoriesJSONRequestBody defines body for BatchUpdateRepositories for application/json ContentType.
+type BatchUpdateRepositoriesJSONRequestBody = RepositoryBatchUpdate
+
 // UpdateRepositoryApplicationMergePatchPlusJSONRequestBody defines body for UpdateRepository for application/merge-patch+json ContentType.
 type UpdateRepositoryApplicationMergePatchPlusJSONRequestBody UpdateRepositoryApplicationMergePatchPlusJSONBody
 
@@ -35695,6 +35809,18 @@ type ServerInterface interface {
 	// CreateProjectRepository Create a repository
 	// (POST /api/v1/projects/{projectKey}/repositories)
 	CreateProjectRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params CreateProjectRepositoryParams)
+	// BatchCreateRepositories Create several repositories at once
+	// (POST /api/v1/projects/{projectKey}/repositories/batch-create)
+	BatchCreateRepositories(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params BatchCreateRepositoriesParams)
+	// BatchDeleteRepositories Delete several repositories at once
+	// (POST /api/v1/projects/{projectKey}/repositories/batch-delete)
+	BatchDeleteRepositories(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params BatchDeleteRepositoriesParams)
+	// BatchGetRepositories Read several repositories at once
+	// (POST /api/v1/projects/{projectKey}/repositories/batch-get)
+	BatchGetRepositories(w http.ResponseWriter, r *http.Request, projectKey ProjectKey)
+	// BatchUpdateRepositories Change several repositories at once
+	// (POST /api/v1/projects/{projectKey}/repositories/batch-update)
+	BatchUpdateRepositories(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, params BatchUpdateRepositoriesParams)
 	// DeleteRepository Delete a repository
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey})
 	DeleteRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params DeleteRepositoryParams)
@@ -47590,6 +47716,182 @@ func (siw *ServerInterfaceWrapper) CreateProjectRepository(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateProjectRepository(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BatchCreateRepositories operation middleware
+func (siw *ServerInterfaceWrapper) BatchCreateRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BatchCreateRepositoriesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BatchCreateRepositories(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BatchDeleteRepositories operation middleware
+func (siw *ServerInterfaceWrapper) BatchDeleteRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BatchDeleteRepositoriesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BatchDeleteRepositories(w, r, projectKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BatchGetRepositories operation middleware
+func (siw *ServerInterfaceWrapper) BatchGetRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BatchGetRepositories(w, r, projectKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BatchUpdateRepositories operation middleware
+func (siw *ServerInterfaceWrapper) BatchUpdateRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BatchUpdateRepositoriesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BatchUpdateRepositories(w, r, projectKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -65210,6 +65512,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repository-defaults", wrapper.GetRepositoryDefaults)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories", wrapper.ListProjectRepositories)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories", wrapper.CreateProjectRepository)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/batch-create", wrapper.BatchCreateRepositories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/batch-update", wrapper.BatchUpdateRepositories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/batch-get", wrapper.BatchGetRepositories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/batch-delete", wrapper.BatchDeleteRepositories)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.DeleteRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.GetRepository)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}", wrapper.UpdateRepository)

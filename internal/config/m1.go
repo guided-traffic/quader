@@ -139,14 +139,16 @@ type APIRateLimitPackageWrite struct {
 	Burst             int     `yaml:"burst" default:"1600" validate:"min=1" doc:"Most writes one window admits: a registry push sends three per blob, an image has at most 127 layers per platform, and the default holds four platforms."`
 }
 
-// Repositories is the repositories section (R-REPO-009 to R-REPO-015): batch
-// limits, virtual depth. WP1.4 owns it.
+// Repositories is the repositories section (R-REPO-009 to R-REPO-015): the batch
+// limit, virtual depth. WP1.4 owns it.
 type Repositories struct {
 	// >>> M1 repository
 
 	LookupWait time.Duration `yaml:"lookup_wait" default:"5s" validate:"min=100ms" doc:"How long a request for a repository key that PostgreSQL knows and the snapshot does not waits for the change-log poll before it answers 503 (R-ARCH-011 step 2)."`
 
 	// <<< M1 repository
+
+	BatchLimit int `yaml:"batch_limit" default:"100" validate:"min=1,max=1000" doc:"The most entries one batch operation on repositories may name: batch-create, batch-update, batch-get and batch-delete answer 400 batch_too_large above it (R-REPO-014)."`
 
 	// >>> M2 virtual
 

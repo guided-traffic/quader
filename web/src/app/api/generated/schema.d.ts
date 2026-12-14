@@ -3884,6 +3884,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/batch-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create several repositories at once
+         * @description Creates the repositories of `repositories` in the project of the path in one transaction, all or nothing (R-REPO-014,
+         *     R-API-023, Q-REPO-574). Each document is the body of a create and passes its checks, its audit event and its change-log row
+         *     (R-REPO-009); the local and remote repositories are created first, so a virtual repository's members may be repositories of
+         *     the same batch wherever they stand in it. More entries than `repositories.batch_limit` answer `400 batch_too_large`. A refused
+         *     entry creates nothing: the answer has the status and code of the first refused entry, and `errors` points into every refused
+         *     entry (`/repositories/2/format`; `/repositories/2` itself for a refusal without a field, such as `409 already_exists`,
+         *     Q-API-542). An entry whose change shadows names answers `409 shadowing_unconfirmed` for that entry at once, its pointer in
+         *     `errors`; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048). The answer is the stored documents
+         *     in request order.
+         */
+        post: operations["batchCreateRepositories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/batch-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change several repositories at once
+         * @description Applies the merge patch of each entry of `updates` to the repository of the project that `key` names, in request order and
+         *     in one transaction, all or nothing (R-REPO-014, R-API-023, Q-REPO-574). Each entry is a `PATCH` of R-REPO-011 with its checks
+         *     and its audit event. `ifMatch` is required per entry (R-API-012): the `config_version` the caller read, as digits or as the
+         *     `ETag` of the read, or `*` to overwrite deliberately; an entry without it answers `428 precondition_required`, a stale one
+         *     `412`, both pointing at the entry (Q-API-543). A key named twice is `422`. The refusals are reported as in batch-create, under
+         *     `/updates/<index>`. A batch in the project `upstream` answers `409 managed_by_product` for every entry (R-REPO-069). More
+         *     entries than `repositories.batch_limit` answer `400 batch_too_large`.
+         */
+        post: operations["batchUpdateRepositories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/batch-get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read several repositories at once
+         * @description Reads the repositories of the project that `keys` names, each as `GET` of R-REPO-010 answers it to the caller: the full
+         *     document to a holder of `repositories:read-config` or an Owner of the project, the consumer view to a caller who may read
+         *     the repository (R-REPO-014, R-API-023). A key without a repository and a key the caller may not see are listed under
+         *     `missing` alike (R-AUTHZ-016). `configVersions` holds each returned repository's `config_version`, the `ifMatch` of a
+         *     batch-update. A read: it takes no `Idempotency-Key` (R-API-014). More keys than `repositories.batch_limit` answer
+         *     `400 batch_too_large`.
+         */
+        post: operations["batchGetRepositories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete several repositories at once
+         * @description Deletes the repositories of the project that `keys` names, in request order and best effort: each key is a delete of
+         *     R-REPO-013 in a savepoint of one transaction, and a refused key is rolled back alone (R-REPO-014, R-API-023, Q-REPO-576).
+         *     The answer is `202` with one result per key in request order: `202` and the deletion job of a local or remote repository,
+         *     `204` for a virtual repository that is gone, or the refusal's status and problem (`404`, `409 repository_referenced`,
+         *     `409 shadowing_unconfirmed` with its `confirmation`, which `confirmShadowing` takes under the key). `detach` acts as on the
+         *     single delete. As the single delete, the job removes the items for good and bypasses the trash can (storage.md R-STOR-018).
+         *     More keys than `repositories.batch_limit` answer `400 batch_too_large`.
+         */
+        post: operations["batchDeleteRepositories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}": {
         parameters: {
             query?: never;
@@ -18607,6 +18724,78 @@ export interface components {
         };
         /** @description The answer of a read, by the caller's view. */
         RepositoryRead: components["schemas"]["Repository"] | components["schemas"]["RepositoryConsumerView"];
+        /** @description The documents of a batch-create (R-REPO-014). */
+        RepositoryBatchCreate: {
+            /** @description The documents, each the body of a create; at most `repositories.batch_limit`. */
+            repositories: components["schemas"]["Repository"][];
+            confirmShadowing?: components["schemas"]["RepositoryBatchConfirmations"];
+        };
+        /**
+         * @description By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
+         *     change shadows nothing ignores it.
+         */
+        RepositoryBatchConfirmations: {
+            [key: string]: string;
+        };
+        /** @description The entries of a batch-update (R-REPO-014). */
+        RepositoryBatchUpdate: {
+            /** @description At most `repositories.batch_limit` entries. */
+            updates: {
+                /** @description A bare key of the path's project. */
+                key: string;
+                /**
+                 * @description The `config_version` the caller read, as digits (`"3"`) or as the `ETag` of the read (`"\"3\""`), or `*` to
+                 *     overwrite whatever is stored (R-API-012, Q-API-543).
+                 */
+                ifMatch: string;
+                /** @description The merge patch of the entry (RFC 7396), as the body of `PATCH` (R-REPO-011). */
+                patch: Record<string, never>;
+            }[];
+            confirmShadowing?: components["schemas"]["RepositoryBatchConfirmations"];
+        };
+        /** @description The documents a batch-create or batch-update stored, in request order, each with the `warnings` of its write. */
+        RepositoryBatchStored: {
+            repositories: components["schemas"]["Repository"][];
+        };
+        /** @description The keys of a batch-get (R-REPO-014). */
+        RepositoryKeys: {
+            /** @description Bare keys of the path's project; at most `repositories.batch_limit`. */
+            keys: string[];
+        };
+        /** @description The answer of a batch-get (R-REPO-014). */
+        RepositoryBatchRead: {
+            /** @description By key, the read as `GET` of R-REPO-010 answers it to the caller. */
+            repositories: {
+                [key: string]: components["schemas"]["RepositoryRead"];
+            };
+            /** @description By key, the `config_version` of each repository of `repositories`. */
+            configVersions: {
+                [key: string]: number;
+            };
+            /** @description The keys without a repository the caller sees, in request order. */
+            missing: string[];
+        };
+        /** @description The keys of a batch-delete (R-REPO-014). */
+        RepositoryBatchDelete: {
+            /** @description Bare keys of the path's project; at most `repositories.batch_limit`. */
+            keys: string[];
+            /**
+             * @description As `detach` of the single delete (R-REPO-013).
+             * @default false
+             */
+            detach: boolean;
+            confirmShadowing?: components["schemas"]["RepositoryBatchConfirmations"];
+        };
+        /** @description The answer of a batch-delete, one result per key in request order (R-REPO-014, Q-REPO-576). */
+        RepositoryBatchDeleted: {
+            results: {
+                key: string;
+                /** @description `202` the deletion job runs, `204` the virtual repository is gone, else the refusal's status. */
+                status: number;
+                job?: components["schemas"]["JobReference"];
+                problem?: components["schemas"]["Problem"];
+            }[];
+        };
         RepositorySummary: {
             key: string;
             /** @enum {string} */
@@ -36239,6 +36428,258 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    batchCreateRepositories: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "repositories": [
+                 *         {
+                 *           "key": "npm-all",
+                 *           "class": "virtual",
+                 *           "format": "npm",
+                 *           "virtual": {
+                 *             "members": [
+                 *               "npm-local",
+                 *               "npm-remote"
+                 *             ],
+                 *             "deployTarget": "npm-local"
+                 *           }
+                 *         },
+                 *         {
+                 *           "key": "npm-local",
+                 *           "class": "local",
+                 *           "format": "npm"
+                 *         },
+                 *         {
+                 *           "key": "npm-remote",
+                 *           "class": "remote",
+                 *           "format": "npm",
+                 *           "remote": {
+                 *             "url": "https://registry.npmjs.org"
+                 *           }
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["RepositoryBatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Every repository was created. */
+            201: {
+                headers: {
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryBatchStored"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    batchUpdateRepositories: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "updates": [
+                 *         {
+                 *           "key": "npm-local",
+                 *           "ifMatch": "3",
+                 *           "patch": {
+                 *             "description": "Team packages"
+                 *           }
+                 *         },
+                 *         {
+                 *           "key": "npm-remote",
+                 *           "ifMatch": "*",
+                 *           "patch": {
+                 *             "disabled": true
+                 *           }
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["RepositoryBatchUpdate"];
+            };
+        };
+        responses: {
+            /** @description Every repository was changed. */
+            200: {
+                headers: {
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryBatchStored"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    batchGetRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "keys": [
+                 *         "npm-local",
+                 *         "npm-remote",
+                 *         "gone"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["RepositoryKeys"];
+            };
+        };
+        responses: {
+            /** @description The repositories the caller sees, and the keys it does not. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repositories": {
+                     *         "npm-local": {
+                     *           "key": "npm-local",
+                     *           "class": "local",
+                     *           "format": "npm",
+                     *           "project": "web"
+                     *         }
+                     *       },
+                     *       "configVersions": {
+                     *         "npm-local": 3
+                     *       },
+                     *       "missing": [
+                     *         "npm-remote",
+                     *         "gone"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepositoryBatchRead"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    batchDeleteRepositories: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "keys": [
+                 *         "npm-all",
+                 *         "npm-local",
+                 *         "gone"
+                 *       ],
+                 *       "detach": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["RepositoryBatchDelete"];
+            };
+        };
+        responses: {
+            /** @description One result per key. */
+            202: {
+                headers: {
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryBatchDeleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];

@@ -288,6 +288,7 @@ export interface DocPages {
     | 'a-project-in-one-block'
     | 'choose-the-pipeline'
     | 'remove-a-choice'
+    | 'several-repositories-in-one-request'
     | 'the-jobs-exchange'
     | 'the-pipelines-job'
     | 'what-the-token-may-do';

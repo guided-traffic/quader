@@ -1,7 +1,7 @@
 # API and UI
 
-Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-023 (batch operations and
-quick setup; their keys are reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum; the item properties are built),
+Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-023 (quick setup; its key is
+reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum; the item properties are built),
 R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (diagnostics),
@@ -371,7 +371,7 @@ operations that require it when called with a session; the OpenAPI document mark
 | Package ownership | Adding and removing package owners, releasing a name ([authorization.md](authorization.md) R-AUTHZ-019, Q-AUTHZ-157); writing a repository's claims, whose reservations decide who starts a name (`putRepositoryClaims`, R-AUTHZ-018 rule 1, Q-AUTHZ-344) |
 | CI identity | Creating, replacing and deleting CI issuers, identity mappings and delegations (R-API-035) |
 | Settings | Changing authentication settings (R-API-037); changing the mode or the block time of the download limits (`updateLimitSettings`, [usage-and-limits.md](usage-and-limits.md) R-LIM-026: the whole operation is marked, the block time with the mode, [Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)) |
-| Repositories | Deleting a repository (R-API-022); setting and resetting the address and setting and removing the account of a well-known repository, and raising its level ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073, R-API-083) |
+| Repositories | Deleting a repository (R-API-022), one or several (`batchDeleteRepositories`, R-API-023); setting and resetting the address and setting and removing the account of a well-known repository, and raising its level ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073, R-API-083) |
 | Endpoints | Creating, replacing, changing and deleting exposure rules ([endpoints.md](endpoints.md) R-EP-016) |
 | Links | Making a link and showing it again (`createFileLink`, `revealFileLink`; R-API-088, [storage.md](storage.md) R-STOR-112) |
 | Configuration | Applying configuration as code (R-API-044) |
@@ -1480,6 +1480,9 @@ Acceptance criteria:
 ### R-API-023 · Repository batch operations and quick setup
 Priority: **P1** · Covers: API-053, API-055, API-064
 
+Built: the four batch operations (package RS-7, [repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go));
+quick setup is not built (package RS-8).
+
 Owned by [repositories-and-proxy.md](repositories-and-proxy.md):
 
 | Method | Path | Purpose | Permission |
@@ -1491,8 +1494,10 @@ Owned by [repositories-and-proxy.md](repositories-and-proxy.md):
 | POST | `/api/v1/projects/{projectKey}/repositories/quick-setup` | Create a local and a virtual repository of the project per format from a prefix, the virtual one over the local one and the format's default well-known repository of `upstream` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-015, R-UI-023) | as create |
 
 The sub-path verbs follow R-API-004 (Q-API-7); `batch-create`, `batch-update`, `batch-get`,
-`batch-delete` and `quick-setup` are therefore reserved repository keys in every project. All of them accept
-`Idempotency-Key` (R-API-014).
+`batch-delete` and `quick-setup` are therefore reserved repository keys in every project. All of them but batch-get, a read, accept
+`Idempotency-Key` (R-API-014). A refused entry of an all-or-nothing batch is answered as
+[Q-API-542](#q-api-542--a-refused-batch-points-into-every-refused-entry) says; batch-update's `ifMatch` is read as
+[Q-API-543](#q-api-543--ifmatch-of-a-batch-entry-is-the-config_version-or-the-etag-of-a-read) says.
 
 Acceptance criteria:
 
@@ -23017,6 +23022,40 @@ default of `repositories` or `system` carries every remote's or every system req
 | (b) Everything admitted as configuration | One rule | A changed default reaches every remote at once, with no repository write to review |
 
 **Choice:** (a). **Applied in the spec:** [authorization.md](authorization.md) Q-AUTHZ-448.
+
+### Q-API-542 · A refused batch points into every refused entry
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-7) — selected from the options below; it stands until the owner
+objects. Built: `batchFailure.err` of [batch.go](../../internal/repository/batch.go).
+
+Context: a refused entry fails batch-create and batch-update as a whole (R-REPO-014), which "answers 422 (or 404, 412, 428) naming the
+index of every failing entry". The entries may be refused for different reasons, and the problem form has one status.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The status and code of the first refused entry; `errors` holds the field errors of every refused entry below `/repositories/<i>` (`/updates/<i>`), and a refusal without a field error names the entry itself with its code and detail (chosen) | A client reads the entries from `errors`, as from any 422; the single call's code and pointer stay recognisable | The entries' extensions (`currentEtag`) are not carried; a 412 entry's detail says to reload |
+| (b) 207 with a status per entry | One status per entry | Nothing was stored, which 207 does not say; a body form the API uses nowhere else |
+| (c) Always 422 | One status | A missing `ifMatch` would not answer 428, which R-API-012 asks for |
+
+**Choice:** (a). A shadowing refusal is answered alone (repositories-and-proxy.md Q-REPO-575). **Applied in the spec:**
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-014.
+
+### Q-API-543 · `ifMatch` of a batch entry is the config_version or the ETag of a read
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-7) — selected from the options below; it stands until the owner
+objects. Built: `batchIfMatch` and `BatchGetRepositories` of [repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go).
+
+Context: R-REPO-014 asks each batch-update entry for "the config_version the caller read, or `*`". The single read gives the version
+only as its `ETag` (with an activity suffix, R-API-012), and the repository document carries none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A string: `*`, the version as digits, or an entity tag as the read's `ETag` carries it; batch-get answers `configVersions` beside the documents (chosen) | A client of batch-get and a client of the single read both have a value to send; the documents keep the form of the single read | Two spellings of the same version |
+| (b) Digits only | One form | A client that read one repository first has to take its `ETag` apart |
+| (c) A member `configVersion` in every document | One place | Changes the document of every read and write |
+
+**Choice:** (a). Another value is `422` at `/updates/<i>/ifMatch`, a missing one `428`. **Applied in the spec:**
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-014.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

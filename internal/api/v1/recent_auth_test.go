@@ -53,7 +53,7 @@ var recentAuthOperations = []string{
 	"deleteCiIssuer", "deleteCiMapping", "deleteProjectCiMapping", "deleteProjectPermissionPolicy", "putCiEveryJob", "deleteCiEveryJob",
 	// R-CI-040: the provisioning choices.
 	"putCiProvisioning", "deleteCiProvisioning",
-	"deleteExposureRule", "deletePermissionPolicy", "deleteProject", "deleteRepository", "moveRepository", "patchExposureRule", "patchPermissionPolicy", "patchProjectPermissionPolicy",
+	"deleteExposureRule", "deletePermissionPolicy", "deleteProject", "deleteRepository", "batchDeleteRepositories", "moveRepository", "patchExposureRule", "patchPermissionPolicy", "patchProjectPermissionPolicy",
 	"putRepositoryClaims", "removePackageOwner", "removeProjectMember", "replaceCiIssuer", "replaceCiMapping", "replaceProjectCiMapping", "replaceExposureRule",
 	"replacePermissionPolicy", "replaceProjectPermissionPolicy", "replaceProject", "rotateToken", "setProjectMember", "unbindRole", "updateAuthSettings",
 	"setProjectVisibility", "updateVisibilitySettings", "updateLimitSettings",

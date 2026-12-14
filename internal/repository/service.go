@@ -135,6 +135,10 @@ type Options struct {
 
 	// <<< M2 virtual
 
+	// BatchLimit is repositories.batch_limit (R-REPO-014): the most entries one batch operation names; zero means
+	// DefaultBatchLimit.
+	BatchLimit int
+
 	// UpstreamAccounts are the accounts of the project upstream that the replica's configuration declares (R-REPO-077,
 	// repositories.upstream_accounts): the item shows them read-only, and the account's writes refuse them.
 	UpstreamAccounts ConfiguredAccounts
@@ -162,6 +166,8 @@ type Service struct {
 
 	// maxMembers bounds the member list of a virtual repository (R-REPO-017).
 	maxMembers int
+	// batchLimit bounds the entries of a batch operation (R-REPO-014).
+	batchLimit int
 	// publicOK is Options.PublicAvailable.
 	publicOK func() bool
 	// accounts and readFile are Options.UpstreamAccounts and Options.ReadFile.
@@ -191,12 +197,15 @@ func NewService(o Options) (*Service, error) {
 	if o.MaxVirtualMembers <= 0 {
 		o.MaxVirtualMembers = DefaultMaxVirtualMembers
 	}
+	if o.BatchLimit <= 0 {
+		o.BatchLimit = DefaultBatchLimit
+	}
 	if o.ReadFile == nil {
 		o.ReadFile = ReadSecretFile
 	}
 	s := &Service{
 		run: o.Runner, cat: catalog.Or(o.Catalog), rec: o.Recorder, notif: o.Notifier, jobs: o.Jobs,
-		hooks: o.Hooks, log: o.Log, batch: o.DeleteBatch, maxMembers: o.MaxVirtualMembers, publicOK: o.PublicAvailable,
+		hooks: o.Hooks, log: o.Log, batch: o.DeleteBatch, maxMembers: o.MaxVirtualMembers, batchLimit: o.BatchLimit, publicOK: o.PublicAvailable,
 		accounts: o.UpstreamAccounts, readFile: o.ReadFile,
 	}
 	s.Bind(o.Remote)
@@ -475,17 +484,20 @@ type Patcher func(current []byte) ([]byte, error)
 // stored document under the row lock. The result is read strictly like a
 // document of a PUT, so a patch cannot introduce an unknown member.
 func (s *Service) Patch(ctx context.Context, c Caller, name qname.Repo, pre Precondition, apply Patcher) (Stored, error) {
-	return s.update(ctx, c, name, pre, func(cur Document) (Document, error) {
-		base, err := json.Marshal(cur)
-		if err != nil {
-			return Document{}, err
-		}
-		merged, err := apply(base)
-		if err != nil {
-			return Document{}, err
-		}
-		return DecodeDocument(merged)
-	})
+	return s.update(ctx, c, name, pre, func(cur Document) (Document, error) { return patchedDocument(cur, apply) })
+}
+
+// patchedDocument is the document apply makes of cur, read strictly like a document of a PUT.
+func patchedDocument(cur Document, apply Patcher) (Document, error) {
+	base, err := json.Marshal(cur)
+	if err != nil {
+		return Document{}, err
+	}
+	merged, err := apply(base)
+	if err != nil {
+		return Document{}, err
+	}
+	return DecodeDocument(merged)
 }
 
 func (s *Service) update(ctx context.Context, c Caller, name qname.Repo, pre Precondition,

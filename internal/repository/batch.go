@@ -1,0 +1,365 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/wellknown"
+)
+
+// The batch operations on the repositories of one project (R-REPO-014). Every entry is the single call's write, with its
+// validation, its audit event and its change-log row: batch-create and batch-update run their entries in one transaction, all or
+// nothing (Q-REPO-574); batch-delete runs each key in a savepoint of one transaction, best effort (Q-REPO-576). An entry runs in a
+// savepoint of its own, so a refused entry leaves nothing a later entry decides on, and every refused entry is reported.
+
+// DefaultBatchLimit is the default of repositories.batch_limit.
+const DefaultBatchLimit = 100
+
+// CheckBatchSize answers 400 batch_too_large for a batch of more than repositories.batch_limit entries and 422 for one without
+// entries; member is the request's member that holds them, the pointer of the 422.
+func (s *Service) CheckBatchSize(member string, n int) error {
+	switch {
+	case n > s.batchLimit:
+		return errs.E(errs.Invalid, errs.CodeBatchTooLarge,
+			fmt.Sprintf("The batch names %d entries; repositories.batch_limit allows %d.", n, s.batchLimit))
+	case n == 0:
+		return errs.E(errs.Invalid, errs.CodeValidation, "The batch names no entry.",
+			errs.WithFields(errs.FieldError{Pointer: "/" + member, Code: codeOutOfRange, Detail: "at least one entry"}))
+	}
+	return nil
+}
+
+// BatchCreate is one entry of batch-create: the document, or the refusal the caller found in the entry before (its body).
+type BatchCreate struct {
+	Body []byte
+	Err  error
+}
+
+// BatchUpdate is one entry of batch-update: the bare key of the path's project, its precondition (the zero value is the missing
+// ifMatch: 428), its merge patch, or the refusal the caller found in the entry before.
+type BatchUpdate struct {
+	Key   string
+	Pre   Precondition
+	Apply Patcher
+	Err   error
+}
+
+// BatchDeleted is the outcome of one key of batch-delete: the single delete's result, or the refusal of the key.
+type BatchDeleted struct {
+	Key    string
+	Result DeleteResult
+	Err    *errs.Error
+}
+
+// BatchCreateTx creates the repositories of entries in project in tx, all or nothing (R-REPO-014). The local and remote repositories
+// are created first and the virtual ones after them, each group in request order, so a virtual repository's members may be
+// repositories of the same batch wherever they stand in it. confirm holds, by key, the confirmation of an entry's shadowing
+// (R-REPO-048). The answer is in request order; a refused entry fails the batch with the refusals of every entry ([batchFailure]).
+func (s *Service) BatchCreateTx(ctx context.Context, tx meta.Tx, c Caller, project string, entries []BatchCreate, confirm map[string]string) ([]Stored, error) {
+	if err := s.CheckBatchSize("repositories", len(entries)); err != nil {
+		return nil, err
+	}
+	decoded := make([]Document, len(entries))
+	fail := batchFailure{member: "repositories", total: len(entries), verb: "created"}
+	for i, en := range entries {
+		err := en.Err
+		if err == nil {
+			decoded[i], err = DecodeDocument(en.Body)
+		}
+		if err := fail.add(i, err); err != nil {
+			return nil, err
+		}
+	}
+	order := createOrder(decoded)
+	out := make([]Stored, len(entries))
+	for _, i := range order {
+		if fail.failed(i) {
+			continue
+		}
+		ec := c
+		ec.ConfirmShadowing = confirm[decoded[i].Key]
+		err := inEntry(ctx, tx, func() error {
+			var err error
+			out[i], err = s.createTx(ctx, tx, ec, project, decoded[i], "")
+			return err
+		})
+		if err := fail.add(i, err); err != nil {
+			return nil, err
+		}
+	}
+	if err := fail.err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// createOrder is the order of a batch's creates: the entries that are not virtual repositories first, then the virtual ones, each
+// in request order. A virtual repository's members are local and remote repositories (R-REPO-017).
+func createOrder(docs []Document) []int {
+	order := make([]int, 0, len(docs))
+	for i, d := range docs {
+		if d.Class != Virtual {
+			order = append(order, i)
+		}
+	}
+	for i, d := range docs {
+		if d.Class == Virtual {
+			order = append(order, i)
+		}
+	}
+	return order
+}
+
+// BatchUpdateTx applies the merge patches of updates to repositories of project in tx, in request order and all or nothing
+// (R-REPO-014). An entry without a precondition answers 428 and one that names a key twice 422; a batch in the project upstream
+// fails every entry with 409 managed_by_product (R-REPO-069), although an administrator patches such a repository one at a time.
+func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, project string, updates []BatchUpdate, confirm map[string]string) ([]Stored, error) {
+	if err := s.CheckBatchSize("updates", len(updates)); err != nil {
+		return nil, err
+	}
+	fail := batchFailure{member: "updates", total: len(updates), verb: "changed"}
+	seen := make(map[string]bool, len(updates))
+	out := make([]Stored, len(updates))
+	for i, u := range updates {
+		var err error
+		switch {
+		case u.Err != nil:
+			err = u.Err
+		case wellknown.IsProject(project):
+			err = managedByProduct("A batch changes no repository of the project upstream: change one at a time with a merge patch.")
+		case seen[u.Key]:
+			err = errs.E(errs.Invalid, errs.CodeValidation, "The batch names the key twice.",
+				errs.WithFields(errs.FieldError{Pointer: "/key", Code: "duplicate", Detail: "the batch names the key twice"}))
+		case !u.Pre.Any && u.Pre.Version < 1:
+			err = errs.E(errs.PreconditionRequired, errs.CodePreconditionRequired,
+				"Every entry of a batch-update needs ifMatch: the config_version you loaded, or * to overwrite deliberately.",
+				errs.WithFields(errs.FieldError{Pointer: "/ifMatch", Code: "required", Detail: "the entry needs ifMatch"}))
+		default:
+			ec := c
+			ec.ConfirmShadowing = confirm[u.Key]
+			err = inEntry(ctx, tx, func() error {
+				var err error
+				out[i], err = s.updateTx(ctx, tx, ec, qname.Repo{Project: project, Key: u.Key}, u.Pre,
+					func(cur Document) (Document, error) { return patchedDocument(cur, u.Apply) })
+				return err
+			})
+		}
+		seen[u.Key] = true
+		if err := fail.add(i, err); err != nil {
+			return nil, err
+		}
+	}
+	if err := fail.err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// BatchGet reads the repositories of project that keys name, in one transaction (R-REPO-010 per key). A key without a repository
+// is absent from the answer; the caller reports it as missing, as it does a key the caller may not see. No key reads nothing: the
+// caller passes the keys its caller may see, which may be none.
+func (s *Service) BatchGet(ctx context.Context, project string, keys []string) (map[string]Stored, error) {
+	out := make(map[string]Stored, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+	if err := s.CheckBatchSize("keys", len(keys)); err != nil {
+		return nil, err
+	}
+	err := s.run.InTx(ctx, func(tx meta.Tx) error {
+		clear(out)
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		for _, k := range keys {
+			if _, done := out[k]; done {
+				continue
+			}
+			rows, err := qs.GetRepositoryByName(ctx, q.GetRepositoryByNameParams{Project: project, Key: k})
+			if err != nil {
+				return err
+			}
+			if len(rows) == 0 {
+				continue
+			}
+			if out[k], err = s.stored(ctx, qs, rows[0], project, nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// BatchDeleteTx deletes the repositories of project that keys name, in request order and best effort (R-REPO-014): each key is the
+// single delete (DeleteTx, without If-Match) in a savepoint of tx, and a refused key is rolled back alone and reported with its
+// refusal. As the single delete, it bypasses the trash can: the deletion job removes the items for good (R-REPO-013). An error
+// that is no refusal of the key (the database, the shadowing check's question) fails the whole batch.
+func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, project string, keys []string, detach bool, confirm map[string]string) ([]BatchDeleted, error) {
+	if err := s.CheckBatchSize("keys", len(keys)); err != nil {
+		return nil, err
+	}
+	out := make([]BatchDeleted, len(keys))
+	for i, k := range keys {
+		ec := c
+		ec.ConfirmShadowing = confirm[k]
+		out[i].Key = k
+		err := inEntry(ctx, tx, func() error {
+			var err error
+			out[i].Result, err = s.DeleteTx(ctx, tx, ec, qname.Repo{Project: project, Key: k}, detach, nil)
+			return err
+		})
+		if err == nil {
+			continue
+		}
+		refusal, ok := entryRefusal(err)
+		if !ok {
+			return nil, err
+		}
+		out[i].Err = refusal
+	}
+	return out, nil
+}
+
+// entryHooks is what a transaction of internal/meta/postgres offers to undo the hooks and values of an entry rolled back to its
+// savepoint (meta.TxState.Mark, Discard).
+type entryHooks interface {
+	Mark() meta.HookMark
+	Discard(meta.HookMark)
+}
+
+// inEntry runs fn in a savepoint of tx. When fn fails, what it wrote is rolled back to the savepoint, the hooks and values it
+// registered with it (its audit events, its change-log rows, a pending claim), and tx goes on.
+func inEntry(ctx context.Context, tx meta.Tx, fn func() error) error {
+	ptx, ok := postgres.Unwrap(tx)
+	scope, scoped := tx.(entryHooks)
+	if !ok || !scoped {
+		return errForeignTx
+	}
+	sp, err := ptx.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	mark := scope.Mark()
+	if err := fn(); err != nil {
+		if rerr := sp.Rollback(ctx); rerr != nil {
+			return rerr
+		}
+		scope.Discard(mark)
+		return err
+	}
+	return sp.Commit(ctx)
+}
+
+// entryRefusal reports whether err is the refusal of one entry, which the batch reports beside the other entries: a problem of
+// status 4xx that is neither the caller's authentication (401, the recent sign-in a raised level asks, R-API-007) nor a rate
+// limit (429). Anything else ends the batch.
+func entryRefusal(err error) (*errs.Error, bool) {
+	e, ok := errs.As(err)
+	if !ok {
+		return nil, false
+	}
+	switch st := e.Status(); {
+	case st < 400 || st >= 500, st == 401, st == 429:
+		return nil, false
+	}
+	return e, true
+}
+
+// batchFailure collects the refused entries of an all-or-nothing batch.
+type batchFailure struct {
+	member string // the request's member that holds the entries: repositories, updates
+	total  int
+	verb   string // what nothing was: created, changed
+	byIdx  map[int]*errs.Error
+}
+
+// add records err as the refusal of entry i. It returns err itself when err is no refusal of an entry ([entryRefusal]), and the
+// refusal at once when it is shadowing_unconfirmed: its confirmation is the caller's way on, and a merged answer would drop it.
+func (f *batchFailure) add(i int, err error) error {
+	if err == nil {
+		return nil
+	}
+	e, ok := entryRefusal(err)
+	if !ok {
+		return err
+	}
+	if e.Code == errs.CodeShadowingUnconfirmed {
+		return f.at(i, e)
+	}
+	if f.byIdx == nil {
+		f.byIdx = map[int]*errs.Error{}
+	}
+	f.byIdx[i] = e
+	return nil
+}
+
+func (f *batchFailure) failed(i int) bool { _, ok := f.byIdx[i]; return ok }
+
+// at is e as the refusal of entry i of the batch: its field errors point into the entry, and a refusal without one names the
+// entry itself with its code and detail.
+func (f *batchFailure) at(i int, e *errs.Error) *errs.Error {
+	cp := *e
+	cp.Fields = f.fields(i, e)
+	return &cp
+}
+
+// fields are the field errors of entry i's refusal e, their pointers prefixed with the entry's.
+func (f *batchFailure) fields(i int, e *errs.Error) []errs.FieldError {
+	base := "/" + f.member + "/" + strconv.Itoa(i)
+	if len(e.Fields) == 0 {
+		return []errs.FieldError{{Pointer: base, Code: e.Code, Detail: e.Detail}}
+	}
+	out := make([]errs.FieldError, len(e.Fields))
+	for j, fe := range e.Fields {
+		fe.Pointer = base + fe.Pointer
+		out[j] = fe
+	}
+	return out
+}
+
+// err is the batch's answer when an entry was refused: the status and the code of the first refused entry, the field errors of
+// every refused entry pointing into it, and a detail that names the entries. Nil when none was refused.
+func (f *batchFailure) err() error {
+	if len(f.byIdx) == 0 {
+		return nil
+	}
+	idx := make([]int, 0, len(f.byIdx))
+	for i := range f.byIdx {
+		idx = append(idx, i)
+	}
+	slices.Sort(idx)
+	first := f.byIdx[idx[0]]
+	names := make([]string, len(idx))
+	var fields []errs.FieldError
+	for j, i := range idx {
+		names[j] = strconv.Itoa(i)
+		fields = append(fields, f.fields(i, f.byIdx[i])...)
+	}
+	detail := fmt.Sprintf("Nothing was %s: %d of the %d entries were refused (%s %s). %s", f.verb, len(idx), f.total,
+		plural(len(idx), "entry", "entries"), strings.Join(names, ", "), first.Detail)
+	opts := []errs.Option{errs.WithFields(fields...)}
+	if first.Status() == 400 {
+		opts = append(opts, errs.WithBadRequest())
+	}
+	return errs.E(first.Kind, first.Code, detail, opts...)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}

@@ -1,6 +1,6 @@
 # Repositories and pull-through proxy
 
-Status: built, except R-REPO-014 (batch operations), R-REPO-015 (quick setup), R-REPO-018 (nested virtual
+Status: built, except R-REPO-015 (quick setup), R-REPO-018 (nested virtual
 repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
 entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031
 and R-REPO-036 (custom upstream headers), all P1.
@@ -988,33 +988,56 @@ Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: 
 ### R-REPO-014 · Batch operations
 Priority: **P1** · Covers: REPO-059, REPO-061, REPO-062, REPO-064, API-053, API-055, API-059, API-064
 
+Built: the four operations (package RS-7). Code: [internal/repository/batch.go](../../internal/repository/batch.go),
+[repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go).
+
 | Request | Semantics | Success | Permission |
 |---|---|---|---|
-| `POST /api/v1/projects/{projectKey}/repositories/batch-create` `{"repositories": [doc, …]}` | All or nothing, one transaction; members may reference repositories created in the same batch | 201 with the stored documents | as create |
-| `POST /api/v1/projects/{projectKey}/repositories/batch-update` `{"updates": [{"key", "ifMatch", "patch"}, …]}` | All or nothing, one transaction, merge patch per entry; `ifMatch` required per entry | 200 with the stored documents | as update |
-| `POST /api/v1/projects/{projectKey}/repositories/batch-get` `{"keys": [...]}` | R-REPO-010 per key | 200 `{"repositories": {"<key>": doc}, "missing": [...]}` | as read, per key |
-| `POST /api/v1/projects/{projectKey}/repositories/batch-delete` `{"keys": [...], "detach": false}` | Best effort per key, in request order | 202 with one result per key (job reference or error) | as delete |
+| `POST /api/v1/projects/{projectKey}/repositories/batch-create` `{"repositories": [doc, …], "confirmShadowing": {…}}` | All or nothing, one transaction; members may reference repositories created in the same batch | 201 `{"repositories": [doc, …]}`, the stored documents in request order | as create |
+| `POST /api/v1/projects/{projectKey}/repositories/batch-update` `{"updates": [{"key", "ifMatch", "patch"}, …], "confirmShadowing": {…}}` | All or nothing, one transaction, merge patch per entry; `ifMatch` required per entry | 200 `{"repositories": [doc, …]}` | as update |
+| `POST /api/v1/projects/{projectKey}/repositories/batch-get` `{"keys": [...]}` | R-REPO-010 per key | 200 `{"repositories": {"<key>": doc}, "configVersions": {"<key>": n}, "missing": [...]}` | as read, per key |
+| `POST /api/v1/projects/{projectKey}/repositories/batch-delete` `{"keys": [...], "detach": false, "confirmShadowing": {…}}` | Best effort per key, in request order | 202 `{"results": [{"key", "status", "job" or "problem"}, …]}` | as delete, with its recent sign-in |
+
+```mermaid
+flowchart LR
+  B[batch body] --> E{each entry, own savepoint}
+  E -->|create / update| W[single call's write: checks, audit event, change-log row]
+  W -->|refused| R[rolled back to the savepoint, refusal kept]
+  E -->|delete| D[single delete]
+  D -->|refused| K[rolled back to the savepoint, result of the key]
+  R --> F[any refusal: whole batch rolls back]
+  K --> A[202 with one result per key]
+```
 
 - The actions are sub-path verbs ([api-and-ui.md](api-and-ui.md) R-API-004, Q-API-7); their names
-  are reserved repository keys (R-REPO-002). All of them accept `Idempotency-Key`
-  ([api-and-ui.md](api-and-ui.md) R-API-014).
+  are reserved repository keys (R-REPO-002). batch-create, batch-update and batch-delete accept `Idempotency-Key`
+  ([api-and-ui.md](api-and-ui.md) R-API-014); batch-get is a read and takes none.
+- **Every entry is its single call** ([Q-REPO-574](#q-repo-574--the-entries-of-a-batch-run-in-savepoints-of-one-transaction)): the
+  same checks, audit event and change-log row, each in a savepoint of the batch's one transaction. The local and remote repositories
+  of a batch-create are created before its virtual ones. A batch-delete bypasses the trash can as the single delete does (R-REPO-013).
 - Every `batch-update` entry MUST carry `ifMatch` ([api-and-ui.md](api-and-ui.md) R-API-012): the
-  `config_version` the caller read, or `*` to overwrite whatever is stored, so a blind write is an
-  explicit choice. An entry without it fails the batch with 428 `precondition_required` naming its
-  index; a stale value fails it with 412.
+  `config_version` the caller read (digits, or the `ETag` of its read; batch-get returns it under `configVersions`), or `*` to
+  overwrite whatever is stored, so a blind write is an explicit choice. An entry without it fails the batch with 428
+  `precondition_required` naming its index; a stale value fails it with 412.
 - The batch size is limited by `repositories.batch_limit`; larger batches answer 400
-  `batch_too_large`. A failing create or update entry answers 422 (or 404, 412, 428) naming the
-  index of every failing entry.
+  `batch_too_large`. The whole body is bounded by `api.max_configuration_body_bytes`. A refused create or update entry fails the
+  batch with the status and code of the first refused entry, `errors` pointing into every refused entry
+  ([api-and-ui.md](api-and-ui.md) Q-API-542).
+- An entry whose change shadows names answers 409 `shadowing_unconfirmed` for that entry at once; `confirmShadowing` takes its
+  `confirmation` under the entry's key (R-REPO-048,
+  [Q-REPO-575](#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key)).
 - Keys are bare keys of the path's project; members may name repositories of that project and of the project `upstream`
   (R-REPO-017, R-REPO-071). A batch in the project `upstream`, and an entry of `batch-update` or `batch-delete` that names one of
   its repositories, fails with 409 `managed_by_product` naming the index (R-REPO-069).
 - A key the caller may not see is reported under `missing`, like a key that does not exist.
+- A batch-delete answers 202 whatever each key's outcome: `202` with the job, `204` for a virtual repository that is gone, or the
+  refusal's status and problem ([Q-REPO-576](#q-repo-576--a-batch-delete-answers-one-result-per-key)).
 
 Configuration:
 
 ```yaml
 repositories:
-  batch_limit: 100  # default (proposed)
+  batch_limit: 100  # default; 1 to 1000
 ```
 
 Acceptance criteria:
@@ -12300,6 +12323,58 @@ Bastion's two), and a purpose is declared where the client is built.
 
 **Choice:** (a). The object store keeps its own proxy of [storage.md](storage.md) R-STOR-034. **Applied in the spec:** R-REPO-037;
 [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-32; [ci-federation.md](ci-federation.md) (`use_outbound_proxy`).
+
+### Q-REPO-574 · The entries of a batch run in savepoints of one transaction
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-7) — selected from the options below; it stands until the owner
+objects. Built: `BatchCreateTx`, `BatchUpdateTx` and `inEntry` of [batch.go](../../internal/repository/batch.go).
+
+Context: R-REPO-014 makes batch-create and batch-update all or nothing and asks for the index of every refused entry. An entry is the
+single call's write ([ADR-500](../decisions.md#adr-500--a-batch-runs-its-entries-as-savepoints-of-the-requests-transaction)), which
+runs in the transaction of the request's `Idempotency-Key` (R-API-014).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One transaction, each entry in a savepoint; a refused entry rolls back to its savepoint with its hooks, the next entry runs, any refusal fails the batch (chosen) | Every refused entry is reported; a later entry decides on what the earlier ones stored, so a virtual repository's members may be in the batch; the outcome and the idempotency row commit together | A batch holds its row locks until its last entry ([H-3555](../security/repository-model.md#h-3555--a-batch-holds-the-locks-of-its-entries-until-its-last-entry)) |
+| (b) One transaction, stop at the first refusal | Simplest | Names one refused entry, not every one |
+| (c) A transaction per entry | Short locks | Not all or nothing |
+
+**Choice:** (a). The local and remote repositories of a batch-create are created before its virtual ones, each group in request
+order; the answer stays in request order. **Applied in the spec:** R-REPO-014.
+
+### Q-REPO-575 · A batch confirms the shadowing of each entry under its key
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-7) — selected from the options below; it stands until the owner
+objects. Built: `batchFailure.add` of [batch.go](../../internal/repository/batch.go).
+
+Context: an entry's change may shadow names (R-REPO-048); the single call takes the confirmation of exactly that change in
+`confirmShadowing`, and the batch has several changes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `confirmShadowing` is an object, by repository key, of the confirmations; an entry's `shadowing_unconfirmed` ends the batch at once with its own problem and a pointer to the entry (chosen) | The answer keeps the names and the `confirmation` of the entry; each confirmation still confirms one change | A batch with two shadowing entries is sent three times |
+| (b) One confirmation over the names of every entry | One resend | A new token form beside the single call's |
+| (c) No confirmation in a batch | Nothing new | A shadowing change can never be part of a batch |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-014.
+
+### Q-REPO-576 · A batch-delete answers one result per key
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-7) — selected from the options below; it stands until the owner
+objects. Built: `BatchDeleteTx` of [batch.go](../../internal/repository/batch.go), `batchDeleteOutcome` of
+[repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go).
+
+Context: R-REPO-014 makes batch-delete best effort with "202 with one result per key (job reference or error)". The single delete
+answers 202 with the job of a local or remote repository and 204 for a virtual one, which is gone at once; it bypasses the trash can.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One transaction, each key in a savepoint; 202 with `{"key", "status", "job"}`, `{"key", "status": 204}` or `{"key", "status", "problem"}` per key, also when every key was refused (chosen) | The outcome of every key in one answer, stored under the `Idempotency-Key`; a key's problem is the single delete's, its `confirmation` included | 202 although nothing may have been accepted |
+| (b) A transaction per key | Shorter locks | The answer and the idempotency row are no longer one commit |
+| (c) 207 Multi-Status | A status per key by WebDAV's convention | A WebDAV body the API uses nowhere else |
+
+**Choice:** (a). An error that is no refusal of a key (the database) fails the batch. Like the single delete it removes the items
+for good and bypasses the trash can ([storage.md](storage.md) R-STOR-018). **Applied in the spec:** R-REPO-014.
 
 ## What this does not cover
 

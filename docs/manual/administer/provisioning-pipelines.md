@@ -91,6 +91,18 @@ module "web" {
 Its output `repositories` holds each format's repository keys and client address. A mapping it creates that is disabled on the screen
 stays disabled through the next apply.
 
+## Several repositories in one request
+
+Four operations of the [Management API](../reference/api.md#repositories) act on many repositories of one project, each entry as
+its single call with the same permission and audit event. At most `repositories.batch_limit` entries (100 by default).
+
+| Operation | Outcome |
+|---|---|
+| `POST …/repositories/batch-create` | All or nothing; a virtual repository may name members of the same batch. A refusal points into every refused entry (`/repositories/2/format`) |
+| `POST …/repositories/batch-update` | All or nothing; each entry carries `ifMatch`: the `config_version` you read, or `*` |
+| `POST …/repositories/batch-get` | Each repository you may see, its `config_version`, and the rest under `missing` |
+| `POST …/repositories/batch-delete` | Each key on its own: a deletion job, gone at once (virtual), or the reason it was refused. Final, as a single delete |
+
 ## What the token may do
 
 | | With **All configuration** | With **Only these projects** |

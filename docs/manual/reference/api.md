@@ -577,7 +577,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>27 operations</summary>
+<summary>31 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -586,6 +586,10 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Read the defaults of a new repository | `GET` `/api/v1/projects/{projectKey}/repository-defaults` | `repositories:write-config`, or Owner of the project |
 | List the repositories of a project | `GET` `/api/v1/projects/{projectKey}/repositories` | Anyone |
 | Create a repository | `POST` `/api/v1/projects/{projectKey}/repositories` | `repositories:write-config`, or Owner of the project |
+| Create several repositories at once | `POST` `/api/v1/projects/{projectKey}/repositories/batch-create` | `repositories:write-config`, or Owner of the project |
+| Change several repositories at once | `POST` `/api/v1/projects/{projectKey}/repositories/batch-update` | `repositories:write-config`, or Owner of the project |
+| Read several repositories at once | `POST` `/api/v1/projects/{projectKey}/repositories/batch-get` | Anyone |
+| Delete several repositories at once | `POST` `/api/v1/projects/{projectKey}/repositories/batch-delete` | `repositories:write-config`, or Owner of the project; a recent sign-in |
 | Read a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}` | Anyone |
 | Replace a repository configuration | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}` | `repositories:write-config`, or Owner of the project |
 | Update a repository configuration | `PATCH` `/api/v1/projects/{projectKey}/repositories/{repoKey}` | `repositories:write-config`, or Owner of the project |

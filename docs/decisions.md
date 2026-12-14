@@ -7536,6 +7536,36 @@ fetch. A proxy setting per caller: every caller changes, and a new client would 
 [Q-REPO-573](spec/repositories-and-proxy.md#q-repo-573--the-scope-system-is-every-outbound-client-but-the-remotes-and-the-object-stores);
 [vulnerability-scanning.md](spec/vulnerability-scanning.md) Q-VULN-32.
 
+### ADR-500 · A batch runs its entries as savepoints of the request's transaction
+
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-014 (package RS-7) — it stands until the owner
+objects. Built: [internal/repository/batch.go](../internal/repository/batch.go),
+[repositories_batch_api.go](../internal/api/v1/repositories_batch_api.go).
+
+**Context.** The batch operations on repositories must give every entry the checks, the audit event and the change-log row of its
+single call, report every refused entry, and keep batch-create and batch-update all or nothing while batch-delete is best effort. The
+single calls already run as `CreateTx`, `updateTx` and `DeleteTx` in a transaction the caller owns, inside the transaction of the
+request's `Idempotency-Key` (R-API-014) and the shadowing check's reruns (R-REPO-048).
+
+**Decision.** One transaction per request, the idempotency row's. Each entry calls its single call's `…Tx` function in a savepoint
+(`inEntry`): `postgres.Unwrap` gives the pgx transaction, whose nested `Begin` is the savepoint, and `Mark`/`Discard` of the
+transaction's hook state drop the audit records, change-log rows and values a refused entry registered. A refusal (a problem of status
+4xx but 401 and 429) is kept beside the other entries; any other error ends the request. batch-create and batch-update then fail with
+every refusal ([Q-API-542](spec/api-and-ui.md#q-api-542--a-refused-batch-points-into-every-refused-entry)); batch-delete commits the
+keys that went through and answers a result per key.
+
+**Consequences.** No second path for a write: a change to a single call's checks or events reaches the batch. The answer and the
+idempotency row commit with the writes. A batch holds the locks its entries took until its last entry
+([security/repository-model.md](security/repository-model.md#h-3555--a-batch-holds-the-locks-of-its-entries-until-its-last-entry)).
+
+**Alternatives considered.** A transaction per entry: batch-create would not be all or nothing, and the idempotency row could not
+commit with every write. Validating every entry first and writing after: a second validation path beside the write's, which misses
+what an earlier entry of the batch changes.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-014,
+[Q-REPO-574](spec/repositories-and-proxy.md#q-repo-574--the-entries-of-a-batch-run-in-savepoints-of-one-transaction);
+[api-and-ui.md](spec/api-and-ui.md) R-API-023.
+
 ## Storage
 
 ### ADR-041 · The database row decides whether a blob exists
@@ -12545,10 +12575,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-202 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+204 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 202 questions</summary>
+<summary>Q-API: 204 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12754,6 +12784,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-536](spec/api-and-ui.md#q-api-536--an-outbound-proxy-is-read-alone-and-changed-with-if-match) | An outbound proxy is read alone and changed with `If-Match` | Decided by the development agent on 2026-12-14 (RS-1) | (a) `GET …/{name}` with `ETag`; `PATCH` requires `If-Match` (`428` without, `412` stale); `DELETE` honours it when sent | — |
 | [Q-API-537](spec/api-and-ui.md#q-api-537--a-scope-another-proxy-holds-is-409-proxy_default_taken-naming-that-proxy) | A scope another proxy holds is `409 proxy_default_taken`, naming that proxy | Decided by the development agent on 2026-12-14 (RS-1) | (a) `409 proxy_default_taken` with the member `defaults` (scope → the proxy that holds it); the write moves nothing | — |
 | [Q-API-538](spec/api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them) | A CI provisioning token reads the outbound proxies and does not write them | Decided by the development agent on 2026-12-14 (RS-1) | (a) Reads admitted, writes listed in Q-AUTHZ-448's guard | — |
+| [Q-API-542](spec/api-and-ui.md#q-api-542--a-refused-batch-points-into-every-refused-entry) | A refused batch points into every refused entry | Decided by the development agent on 2026-12-14 (RS-7) | (a) The status and code of the first refused entry; `errors` holds the field errors of every refused entry below `/repositories/<i>` (`/updates/<i>`), and a refusal without a field error names the entry itself with its code and detail | [ADR-500](#adr-500--a-batch-runs-its-entries-as-savepoints-of-the-requests-transaction) |
+| [Q-API-543](spec/api-and-ui.md#q-api-543--ifmatch-of-a-batch-entry-is-the-config_version-or-the-etag-of-a-read) | `ifMatch` of a batch entry is the config_version or the ETag of a read | Decided by the development agent on 2026-12-14 (RS-7) | (a) A string: `*`, the version as digits, or an entity tag as the read's `ETag` carries it; batch-get answers `configVersions` beside the documents | — |
 
 </details>
 
@@ -16063,10 +16095,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-278 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+281 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 278 questions</summary>
+<summary>Q-REPO: 281 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -16348,6 +16380,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-571](spec/repositories-and-proxy.md#q-repo-571--a-proxys-references-are-read-from-the-repository-documents) | A proxy's references are read from the repository documents | Decided by the development agent on 2026-12-14 (RS-1) | (a) The delete locks the proxy's row (`FOR UPDATE`) and reads the remote documents that name it; a repository's write holds the row `FOR KEY SHARE` while it names the proxy | — |
 | [Q-REPO-572](spec/repositories-and-proxy.md#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-host) | A proxy's kept password does not follow a change of its host | Decided by the development agent on 2026-12-14 (RS-1) | (a) A change of the host that keeps a sealed password answers `422 secret_value_required` at `/password`; a reference stays when its folder binds the new host | — |
 | [Q-REPO-573](spec/repositories-and-proxy.md#q-repo-573--the-scope-system-is-every-outbound-client-but-the-remotes-and-the-object-stores) | The scope `system` is every outbound client but the remotes' and the object store's | Decided by the development agent on 2026-12-14 (RS-1) | (a) `remote` takes `repositories`, `objectstore` none, every other purpose `system`; a client that must go direct says so with `WithDirect` | [ADR-490](#adr-490--the-outbound-factory-picks-a-named-proxy-per-request-from-the-replicas-snapshot) |
+| [Q-REPO-574](spec/repositories-and-proxy.md#q-repo-574--the-entries-of-a-batch-run-in-savepoints-of-one-transaction) | The entries of a batch run in savepoints of one transaction | Decided by the development agent on 2026-12-14 (RS-7) | (a) One transaction, each entry in a savepoint; a refused entry rolls back to its savepoint with its hooks, the next entry runs, any refusal fails the batch | [ADR-500](#adr-500--a-batch-runs-its-entries-as-savepoints-of-the-requests-transaction) |
+| [Q-REPO-575](spec/repositories-and-proxy.md#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key) | A batch confirms the shadowing of each entry under its key | Decided by the development agent on 2026-12-14 (RS-7) | (a) `confirmShadowing` is an object, by repository key, of the confirmations; an entry's `shadowing_unconfirmed` ends the batch at once with its own problem and a pointer to the entry | — |
+| [Q-REPO-576](spec/repositories-and-proxy.md#q-repo-576--a-batch-delete-answers-one-result-per-key) | A batch-delete answers one result per key | Decided by the development agent on 2026-12-14 (RS-7) | (a) One transaction, each key in a savepoint; 202 with `{"key", "status", "job"}`, `{"key", "status": 204}` or `{"key", "status", "problem"}` per key, also when every key was refused | — |
 
 </details>
 

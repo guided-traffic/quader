@@ -73,6 +73,17 @@ in-process copy of PostgreSQL rows, rebuilt in full when a change of the area `r
   its key stays taken, and the items go in batches before the row (R-REPO-013). A deleted key can be created again and
   is empty.
 
+## Batch operations
+
+The batch operations of R-REPO-014 ([batch.go](../../internal/repository/batch.go)) add no path of their own past a check:
+
+| What | How |
+|---|---|
+| Authorization | Each operation declares its single call's permission on the path's project (`repositories:write-config` or Owner; batch-delete also the recent sign-in); every key is a bare key of that project, so the decision holds for each entry |
+| Checks and audit | Each entry is the single call's `…Tx` write, with its validation, its audit event and its change-log row; a refused entry is rolled back to its savepoint with what it recorded |
+| Reads | batch-get filters the keys as the list does (`Readable`, or the endpoint's exposure for a configuration reader); a key the caller may not see is under `missing` beside a key that does not exist (R-AUTHZ-016) |
+| Size | `repositories.batch_limit` entries (100 by default, at most 1000) and `api.max_configuration_body_bytes` for the whole body |
+
 ## Virtual repositories: members, claims and pin rules
 
 The routing of virtual repositories ([virtual.md](../developer/virtual.md)) decides which member a name resolves from, and
@@ -269,6 +280,23 @@ index skips it and logs `a stored claim does not parse and protects nothing` at 
 as unclaimed (tier order, then the remote members) until the row is fixed. The pattern of a repository document that does not compile,
 by contrast, disables the repository. What makes it real: a restore from a dump that was edited by hand. The remedy is to
 read the log line after a restore and to replace the claim through the API.
+
+### H-3555 · A batch holds the locks of its entries until its last entry
+
+Component: batch-create, batch-update and batch-delete (R-REPO-014, Q-REPO-574). Subject: the writes of the project the batch names.
+Live with RS-7. Every entry locks what its single call locks (the project `FOR SHARE`, the repository's row, a virtual repository a
+detach changes), and the batch's one transaction holds them all until its last entry, up to `repositories.batch_limit` entries. While
+it runs, a change of the project's level and every write of a locked repository waits. Each statement is bounded by the statement
+timeout, the transaction as a whole is not. What makes it real: a holder of `repositories:write-config` or an Owner of the project
+who sends large batches back to back; the waits stay inside that caller's own project and the repositories it may write.
+
+### H-3556 · A batch-get looks up as many unknown keys as it names
+
+Component: batch-get (R-REPO-014). Subject: the lookup of keys the snapshot does not hold (R-ARCH-011 step 2). Live with RS-7. The
+decision point looks up every key of the request the grant index does not hold, so a batch-get of `repositories.batch_limit` invented
+keys costs that many indexed queries where a single read costs one, for one request of the rate limit. The negative cache
+(`cache.unknown_repo_keys`, 60 s) still bounds each distinct key to one query per lifetime. What makes it real: a caller who sends
+batch-gets of fresh invented keys; anonymous callers reach it only while a `public` level opens something.
 
 ### H-132 · A replica enforces the previous repository settings until its snapshot is rebuilt
 
