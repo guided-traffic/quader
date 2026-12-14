@@ -446,10 +446,7 @@ func (s *Server) fileHits(ctx context.Context, svc *files.Service, sc searchScop
 	}
 	for i, h := range page {
 		repo, _ := sc.topo.Repository(h.RepoID)
-		mt := h.MediaType
-		if mt == "" {
-			mt = "application/octet-stream"
-		}
+		mt := s.o.ContentTypes.Served(h.Path, h.MediaType) // the type a raw download serves the file with (R-OPS-034)
 		out[i] = gen.FileHit{
 			Project: repo.Name.Project, Repository: repo.Name.Key, Format: repo.Format, Path: h.Path, Name: h.Name, Size: h.Size,
 			MediaType: mt, CreatedAt: h.CreatedAt, ModifiedAt: h.ModifiedAt, Sha256: h.SHA256, Match: nameMatch(h.Match),

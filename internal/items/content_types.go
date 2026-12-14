@@ -1,19 +1,14 @@
-package rawfiles
+package items
 
 import (
 	"maps"
 	"path"
 	"strings"
-
-	"github.com/guided-traffic/quader/internal/items"
+	"sync"
 )
 
-// formEncoded is the type of an HTML form's body, which wget and PowerShell's Invoke-WebRequest put on a request body they were not
-// given a type for. A file uploaded with them is no form, so a deploy that carries it stores no type (formats/generic.md
-// R-GENERIC-017, Q-GENERIC-12).
-const formEncoded = "application/x-www-form-urlencoded"
-
-// octetStream is the type of bytes nobody named; a stored file of this type takes the table's type for its name when it is served.
+// octetStream is the type of bytes nobody named; a stored file of this type takes the table's type for its name when it is served or
+// described.
 const octetStream = "application/octet-stream"
 
 // builtinTypes is Quader's own part of the table of content types (operations-and-observability.md R-OPS-034, Q-OPS-486): text a
@@ -43,12 +38,15 @@ func builtinTypes() map[string]string {
 	}
 }
 
-// ContentTypes is the table of content types of raw downloads (R-OPS-034): Quader's own part with the configuration's
-// content_types.overrides on top, keyed by a lower-case file-name suffix.
+// ContentTypes is the table of content types of stored files (R-OPS-034): Quader's own part with the configuration's
+// content_types.overrides on top, keyed by a lower-case file-name suffix. A nil table is Quader's own part alone.
 type ContentTypes struct {
 	bySuffix map[string]string
 	longest  int // the most dots of a suffix in the table
 }
+
+// builtin is the table without overrides, what a nil *ContentTypes answers with.
+var builtin = sync.OnceValue(func() *ContentTypes { return NewContentTypes(nil) })
 
 // NewContentTypes builds the table: the built-in part, then overrides (content_types.overrides, validated at load), which add
 // suffixes and replace built-in ones.
@@ -66,6 +64,9 @@ func NewContentTypes(overrides map[string]string) *ContentTypes {
 // Lookup returns the type the table gives the last segment of a path, by the longest suffix that matches without case
 // (".tar.gz" before ".gz"), or "" when no suffix matches.
 func (t *ContentTypes) Lookup(p string) string {
+	if t == nil {
+		t = builtin()
+	}
 	name := strings.ToLower(path.Base(p))
 	if name == "." || name == "/" {
 		return ""
@@ -85,13 +86,14 @@ func (t *ContentTypes) Lookup(p string) string {
 	return best
 }
 
-// served is the Content-Type a stored file is served with on /files/ (R-OPS-034, Q-OPS-487): the type its deploy stored, unless that
-// says nothing (none, or application/octet-stream), then the table's type for its name, else application/octet-stream.
-func (t *ContentTypes) served(it items.Item) string {
-	if it.MediaType != "" && it.MediaType != octetStream {
-		return it.MediaType
+// Served is the type of a stored file at path whose deploy stored the type stored (R-OPS-034, Q-OPS-487): stored, unless that says
+// nothing (empty, or application/octet-stream), then the table's type for the name, else application/octet-stream. A raw download's
+// Content-Type and every description of the file name this one type.
+func (t *ContentTypes) Served(path, stored string) string {
+	if stored != "" && stored != octetStream {
+		return stored
 	}
-	if v := t.Lookup(it.Path); v != "" {
+	if v := t.Lookup(path); v != "" {
 		return v
 	}
 	return octetStream

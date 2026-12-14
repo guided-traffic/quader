@@ -787,6 +787,7 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// The status badges of public packages (wire_status_badges.go).
 		StatusBadges: part[statusBadgesArea](a.parts).services,
 		Files:        part[filesArea](a.parts).service, FilesDecider: part[filesArea](a.parts).decider,
+		ContentTypes: a.contentTypes(), // the table of content types (R-OPS-034)
 		// The links to one stored file (wire_file_links.go).
 		FileLinks: part[identityArea](a.parts).links, FileLinkCreators: part[identityArea](a.parts).principals,
 		Cache: a.cacheAPI(),

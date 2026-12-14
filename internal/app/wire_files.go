@@ -155,7 +155,7 @@ func (a *App) registerFiles(r *httpserver.Router) {
 	// The replica's side of the signed links decides a handover per blob to a Bastion's forward of a file (storage.md R-STOR-095).
 	o := rawfiles.Options{
 		Service: fa.service, Decider: fa.decider, Download: a.cfg.Storage.Download, API: a.cfg.API, Links: part[downloadLinksArea](a.parts).links,
-		ContentTypes: rawfiles.NewContentTypes(a.cfg.ContentTypes.Overrides), // the table of content types (R-OPS-034)
+		ContentTypes: a.contentTypes(), // the table of content types (R-OPS-034)
 	}
 	if links := part[identityArea](a.parts).links; links != nil {
 		o.LinkUses = links // the downloads of a link, for its publisher, and the mark of a link that opened its file (R-STOR-113)
@@ -220,4 +220,10 @@ func changeUnits(format, path string) items.DownloadUnit {
 		return items.DownloadUnit{}
 	}
 	return formathost.UnitOf(f, path, "")
+}
+
+// contentTypes is the table of content types of stored files (operations-and-observability.md R-OPS-034): Quader's own part with the
+// configuration's content_types.overrides on top. /files/ serves with it and the management API describes a file with it.
+func (a *App) contentTypes() *items.ContentTypes {
+	return items.NewContentTypes(a.cfg.ContentTypes.Overrides)
 }

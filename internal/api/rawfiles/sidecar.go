@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/sidecar"
@@ -40,7 +41,7 @@ type pendingSidecar struct {
 // writeSidecar answers the upload of a checksum file (R-STOR-010): 201 with the description of the file it was checked against and
 // recorded with, or 202 when no file lives at its path yet, with the file's path and the time the declaration expires. Location is
 // the checksum file's own address, which a read answers from now on.
-func writeSidecar(w http.ResponseWriter, r *http.Request, l edge.Links, key qname.Repo, p repository.Cleaned, res files.DeployResult) {
+func writeSidecar(w http.ResponseWriter, r *http.Request, l edge.Links, types *items.ContentTypes, key qname.Repo, p repository.Cleaned, res files.DeployResult) {
 	w.Header().Set("Location", l.File(key, p.Path, false))
 	sc := res.Sidecar
 	if sc.Pending {
@@ -49,5 +50,5 @@ func writeSidecar(w http.ResponseWriter, r *http.Request, l edge.Links, key qnam
 		})
 		return
 	}
-	edge.WriteJSON(w, r, http.StatusCreated, edge.DescribeItem(res.Item, l))
+	edge.WriteJSON(w, r, http.StatusCreated, edge.DescribeItem(res.Item, l, types))
 }

@@ -4442,7 +4442,7 @@ endpoint delivers one message whose `From` and subject prefix match the configur
 Priority: **P1** · Covers: OPS-050
 
 Raw file downloads (`/files/<projectKey>/<repoKey>/<path>`, INV-6) and the UI's file viewer take their
-`Content-Type` from one table.
+`Content-Type` from one table, and a file's description (R-STOR-016) and its file search hit name the type a download serves.
 
 **Building the table.** The table is Quader's own list, then `content_types.overrides` from the configuration file on top
 (restart required). The own list names text a browser shows passively (`.md`, `.txt`, `.json`, `.yaml`, `.toml`, `.csv`, …) and
@@ -4498,11 +4498,12 @@ content_types:
   `Content-Disposition: attachment; filename*=UTF-8''ui-2.4.0.tgz`.
 - With `content_types.overrides: {".txt": "text/plain"}`, `curl -sI …/files/web/generic-local/notes.txt`
   still shows `Content-Disposition: attachment` and the sandbox CSP.
-- A file stored as `application/octet-stream` under the name `README.md` is served as `text/markdown`; `index.html` stays
-  `application/octet-stream`.
+- A file stored as `application/octet-stream` under the name `README.md` is served as `text/markdown` and its description says
+  `text/markdown`; `index.html` stays `application/octet-stream`.
 
-Built: `ContentTypes` in [guess.go](../../internal/api/rawfiles/guess.go) and `serveFile` of
-[handler.go](../../internal/api/rawfiles/handler.go); `content_types` in
+Built: `ContentTypes.Served` of [content_types.go](../../internal/items/content_types.go), read by `serveFile` of
+[handler.go](../../internal/api/rawfiles/handler.go), `DescribeItem` of [links.go](../../internal/api/edge/links.go) and the file search's
+hits; `content_types` in
 [content_types.go](../../internal/config/content_types.go). A remote or virtual repository whose format's protocol is `/files/` (generic) is
 answered by its format's route, which serves the type it stored and does not consult the table.
 

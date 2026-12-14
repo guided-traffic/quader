@@ -96,7 +96,7 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 			it, err = svc.ItemInfo(r.Context(), c, repoKey, path)
 		}
 	}
-	view := edge.DescribeItem(it, s.links(r))
+	view := edge.DescribeItem(it, s.links(r), s.o.ContentTypes)
 	if err == nil && it.Repository != repoKey {
 		// The item of the member a read through the virtual repository is served from (R-STOR-016), named as the member list names it.
 		from := repository.MemberRef(repoKey.Project, it.Repository)

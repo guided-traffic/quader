@@ -410,7 +410,7 @@ theirs, and the server writes each of them (R-API-030).
   `application/gzip`, `.zip` as `application/zip`, and the operator's `content_types.overrides`. Any other name records none and is
   served as `application/octet-stream`. Another deployed type wins. Quader's own part of the table holds no type a browser renders as a
   document or runs (HTML, SVG, XML, JavaScript, CSS, PDF, images); it lives in one place, `builtinTypes` of
-  [guess.go](../../../internal/api/rawfiles/guess.go). Whatever the type, a file is served
+  [content_types.go](../../../internal/items/content_types.go). Whatever the type, a file is served
   as an attachment with `nosniff` and the sandboxing policy (R-ARCH-007), so the guess adds no way to get a script to run on
   Quader's origin ([file-transfer.md](../../security/file-transfer.md#content-isolation-r-arch-007)).
 - The file's page names the type in a word a person knows where the product has one, with the media type beside it ("Markdown

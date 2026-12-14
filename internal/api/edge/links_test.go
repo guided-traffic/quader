@@ -22,7 +22,7 @@ func TestDescribeItem(t *testing.T) {
 	}
 
 	t.Run("R-STOR-016 a file is described with digests, urls, package null and the content address as ETag", func(t *testing.T) {
-		raw, err := json.Marshal(DescribeItem(file, links))
+		raw, err := json.Marshal(DescribeItem(file, links, nil))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,14 +60,33 @@ func TestDescribeItem(t *testing.T) {
 		}
 	})
 
+	// A file stored as application/octet-stream before the table knew its name, or without a type, is described with the type a raw
+	// download serves it with; a stored type that says something stands, and an operator's override reaches the description too.
+	t.Run("R-OPS-034 the description names the type a raw download serves the file with", func(t *testing.T) {
+		types := items.NewContentTypes(map[string]string{".sbom.json": "application/vnd.cyclonedx+json"})
+		for _, c := range []struct{ path, stored, want string }{
+			{"pkg/ui-2.4.0.tgz", "application/octet-stream", "application/gzip"},
+			{"README.md", "", "text/markdown"},
+			{"README.md", "text/plain", "text/plain"},
+			{"out/app.sbom.json", "", "application/vnd.cyclonedx+json"},
+			{"tool.bin", "", "application/octet-stream"},
+		} {
+			it := file
+			it.Path, it.MediaType = c.path, c.stored
+			if got := *DescribeItem(it, links, types).MediaType; got != c.want || got != types.Served(c.path, c.stored) {
+				t.Errorf("%s stored as %q: described as %q, want %q", c.path, c.stored, got, c.want)
+			}
+		}
+	})
+
 	t.Run("R-API-025 a file carries the relative content route, a folder none", func(t *testing.T) {
-		raw, _ := json.Marshal(DescribeItem(file, links))
+		raw, _ := json.Marshal(DescribeItem(file, links, nil))
 		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		if m["contentUrl"] != "/api/v1/projects/it/repositories/generic-local/content/tools/wid%20get/widget%202.3.bin" {
 			t.Errorf("contentUrl = %v", m["contentUrl"])
 		}
-		raw, _ = json.Marshal(DescribeItem(items.Item{Repository: qr("generic-local"), Path: "tools", Kind: items.KindFolder}, links))
+		raw, _ = json.Marshal(DescribeItem(items.Item{Repository: qr("generic-local"), Path: "tools", Kind: items.KindFolder}, links, nil))
 		m = map[string]any{}
 		_ = json.Unmarshal(raw, &m)
 		if _, has := m["contentUrl"]; has {
@@ -78,7 +97,7 @@ func TestDescribeItem(t *testing.T) {
 	t.Run("R-STOR-016 the upstream url of an item a remote repository cached is carried", func(t *testing.T) {
 		cached := file
 		cached.UpstreamURL = "https://registry.example.org/widget/-/widget-2.3.tgz"
-		raw, _ := json.Marshal(DescribeItem(cached, links))
+		raw, _ := json.Marshal(DescribeItem(cached, links, nil))
 		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		if m["upstreamUrl"] != cached.UpstreamURL {
@@ -88,7 +107,7 @@ func TestDescribeItem(t *testing.T) {
 
 	t.Run("R-STOR-016 a folder carries explicit and the listing, no size and no digests", func(t *testing.T) {
 		folder := items.Item{Repository: qr("generic-local"), Path: "tools", Kind: items.KindFolder, Explicit: true}
-		raw, _ := json.Marshal(DescribeItem(folder, links))
+		raw, _ := json.Marshal(DescribeItem(folder, links, nil))
 		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		if m["kind"] != "folder" || m["explicit"] != true || m["listingUrl"] != "https://quader.example.com/api/v1/projects/it/repositories/generic-local/children?path=tools" {

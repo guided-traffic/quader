@@ -120,8 +120,9 @@ func nonEmpty(s string) *string {
 	return &s
 }
 
-// DescribeItem renders the description of the item.
-func DescribeItem(it items.Item, l Links) ItemView {
+// DescribeItem renders the description of the item. Its media type is the one a raw download serves it with, by the table of content
+// types (types.Served, R-OPS-034); a nil table is Quader's own part.
+func DescribeItem(it items.Item, l Links, types *items.ContentTypes) ItemView {
 	v := ItemView{
 		Repository: it.Repository, Path: it.Path, Kind: it.Kind,
 		Created:   Stamp{At: it.CreatedAt, By: nonEmpty(it.CreatedBy)},
@@ -135,10 +136,7 @@ func DescribeItem(it items.Item, l Links) ItemView {
 		v.Explicit, v.ListingURL = &ex, &listing
 		return v
 	}
-	size, mt := it.Size, it.MediaType
-	if mt == "" {
-		mt = "application/octet-stream"
-	}
+	size, mt := it.Size, types.Served(it.Path, it.MediaType)
 	v.Size, v.MediaType = &size, &mt
 	v.Digests = &Digests{SHA256: it.Digest.Hex(), SHA512: hex.EncodeToString(it.SHA512), SHA1: hex.EncodeToString(it.SHA1), MD5: hex.EncodeToString(it.MD5)}
 	if d := declared(it); d != nil {

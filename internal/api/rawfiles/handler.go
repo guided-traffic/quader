@@ -69,8 +69,9 @@ type Options struct {
 	// format's route (architecture.md Q-ARCH-1172); nil hands none over, and /files/ answers from what such a repository stored.
 	Reads FormatReads
 	// ContentTypes is the table of content types (operations-and-observability.md R-OPS-034): a deploy without a type stores the
-	// table's type for the file's name, and a stored file whose type says nothing is served with it. Nil is Quader's own part alone.
-	ContentTypes *ContentTypes
+	// table's type for the file's name, and a stored file whose type says nothing is served and described with it. Nil is Quader's
+	// own part alone.
+	ContentTypes *items.ContentTypes
 }
 
 // FormatReads serves a file's GET or HEAD through /files/ of a remote or virtual repository whose format's protocol is /files/
@@ -107,18 +108,14 @@ type Handler struct {
 	uses    LinkUses
 	deploys FormatDeploys
 	reads   FormatReads
-	types   *ContentTypes
+	types   *items.ContentTypes
 }
 
 // New creates the handler.
 func New(o Options) *Handler {
 	api := o.API
 	api.PageSizeDefault, api.PageSizeMax = 1000, 10_000
-	types := o.ContentTypes
-	if types == nil {
-		types = NewContentTypes(nil)
-	}
-	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys, reads: o.Reads, types: types}
+	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys, reads: o.Reads, types: o.ContentTypes}
 }
 
 // Register mounts the routes of the files family on the router: the four methods
@@ -450,7 +447,7 @@ func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, caller files
 		})
 	}
 	// The Content-Type of the file: its stored type, or the table's for its name where the stored one says nothing (R-OPS-034).
-	res.Item.MediaType = h.types.served(res.Item)
+	res.Item.MediaType = h.types.Served(res.Item.Path, res.Item.MediaType)
 	// An object that cannot be opened is the error: 503 content_unavailable when it is missing, 500 when it failed verification,
 	// 503 object_store_unavailable during an outage (R-STOR-012, R-STOR-036). The files service never contacts an upstream, so an item
 	// of a remote repository answers the same here; its own route fills it again (R-STOR-027), which a format whose protocol is /files/
@@ -511,7 +508,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 	// (R-REPO-021, Q-REPO-544).
 	l := h.links(r)
 	if res.Sidecar != nil {
-		writeSidecar(w, r, l, res.Repo, p, res)
+		writeSidecar(w, r, l, h.types, res.Repo, p, res)
 		return
 	}
 	status := http.StatusOK
@@ -522,7 +519,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 	if res.Item.Kind == items.KindFile {
 		w.Header().Set("ETag", res.Item.ETag())
 	}
-	edge.WriteJSON(w, r, status, edge.DescribeItem(res.Item, l))
+	edge.WriteJSON(w, r, status, edge.DescribeItem(res.Item, l, h.types))
 }
 
 // formatDeploy hands a PUT through /files/ to the format dispatcher when the repository's format publishes the file itself
@@ -569,7 +566,7 @@ func (h *Handler) deployed(w http.ResponseWriter, r *http.Request, repo qname.Re
 	l := h.links(r)
 	w.Header().Set("Location", l.File(repo, it.Path, false))
 	w.Header().Set("ETag", it.ETag())
-	edge.WriteJSON(w, r, status, edge.DescribeItem(it, l))
+	edge.WriteJSON(w, r, status, edge.DescribeItem(it, l, h.types))
 	return nil
 }
 
@@ -599,6 +596,15 @@ func checksumMode(r *http.Request, expect items.Expected, literal bool) (files.C
 	}
 	return files.ChecksumNone, nil
 }
+
+// formEncoded is the type of an HTML form's body, which wget and PowerShell's Invoke-WebRequest put on a request body they were not
+// given a type for. A file uploaded with them is no form, so a deploy that carries it stores no type (formats/generic.md
+// R-GENERIC-017, Q-GENERIC-12).
+const formEncoded = "application/x-www-form-urlencoded"
+
+// octetStream is the type of bytes nobody named: a deploy that sends it stores no type, and the table of content types names one at read
+// (items.ContentTypes, Q-OPS-487).
+const octetStream = "application/octet-stream"
 
 // mediaType reads the Content-Type to store with the item: a well-formed media
 // type, kept as sent, at most 255 bytes. An absent header, the type of a form's
