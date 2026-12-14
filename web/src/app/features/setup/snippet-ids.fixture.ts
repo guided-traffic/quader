@@ -214,6 +214,7 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'uv.publish',
   ],
   'terraform:terraform': [
+    'terraform.configure.login',
     'terraform.configure.mirror',
     'terraform.configure.terraformrc',
     'terraform.configure.token-env',
@@ -232,6 +233,7 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'terraform.publish.provider',
   ],
   'terraform:tofu': [
+    'tofu.configure.login',
     'tofu.configure.mirror',
     'tofu.configure.tofurc',
     'tofu.configure.token-env',

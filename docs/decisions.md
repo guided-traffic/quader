@@ -13072,6 +13072,35 @@ a stored file needs from one it does not. Readers that ignore rows without their
 **Spec:** [storage.md](spec/storage.md) R-STOR-045, Q-STOR-787, Q-STOR-788; [architecture.md](spec/architecture.md) R-ARCH-008,
 R-ARCH-010.
 
+### ADR-550 · The format contract gains a route an anonymous caller may reach and the host's authorization code login
+
+**Status:** Decided by the development agent on 2026-12-14, building package FC-30 of the formats completion plan. An addition:
+`ContractVersion` stays 24.
+
+**Context.** `terraform login` reads the service `login.v1` from a host's discovery document before it holds a token (R-TF-002). The
+discovery route is a read of the repository, so the dispatcher's coarse check answered an anonymous caller of a private repository 401,
+which both clients take as an error, and the login could never start where it is needed. The format also needs to know whether the host
+offers the login: the endpoint must serve the API, take personal access tokens and not be a Bastion's forward.
+
+**Decision.** `formats.Route.AnswersAnonymous`: on a `GET` of `ActionRead` whose kind is `Computed`, a coarse check that refuses only for
+want of a credential (`DenyUnauthenticated`) does not answer; the handler runs and must ask `Allow` again, which refuses the same caller,
+so the handler serves only what it chooses to serve without a right. `Register` refuses the flag on any other route. Terraform's discovery
+route sets it and answers a refused caller the document with `login.v1` alone (Q-TF-92). `CommandLineLogins.CodeLogin(ctx, request)`
+returns the client, the two endpoint paths and the loopback ports of the authorization code login, and whether the request's host offers it
+(Q-ARCH-1276).
+
+**Consequences.** An anonymous caller of a private Terraform repository learns that its host offers a login, which its 401 told before;
+it learns nothing of the repository. A hidden repository (`DenyHidden`) and a refusal of a signed-in caller still answer before the
+handler. `internal/formats/testdata/contract.txt` records the field and the method; every fake of `CommandLineLogins` gains the method.
+
+**Alternatives considered.** An identity route (ADR-334): it skips every coarse check, the hidden repository's 404 and the kit's read
+checks with it, and is meant for `Volatile` routes. A discovery route outside the dispatcher: breaks the rule that only the dispatcher
+serves below a package family (R-BAS-013). A public discovery document with every service: names the module and provider paths of a
+repository the caller may not read.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-009, Q-ARCH-1276; [formats/terraform.md](spec/formats/terraform.md)
+R-TF-002, Q-TF-92; [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-036.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -13224,10 +13253,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-223 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+225 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 223 questions</summary>
+<summary>Q-API: 225 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13454,15 +13483,17 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-563](spec/api-and-ui.md#q-api-563--the-support-bundles-download-is-a-transfer-and-no-secret) | The support bundle's download is a transfer and no secret | Decided by the development agent on 2026-12-14 (RS-16) | (a) `x-quader-duration: transfer`, no `x-quader-secret` | — |
 | [Q-API-564](spec/api-and-ui.md#q-api-564--a-bundle-names-its-parts-and-their-files-and-a-download-waits-for-the-collection) | A bundle names its parts and their files, and a download waits for the collection | Decided by the development agent on 2026-12-14 (RS-16) | (a) The part list is `cluster` and every expected `replica/<name>`, each `collected` (size, SHA-256, `collectedAt`, its files), `pending` or `missing`; every file is `included`, `excluded`, `absent` with a reason or `failed`; the `409` has its own code `support_bundle_collecting` | — |
 | [Q-API-565](spec/api-and-ui.md#q-api-565--the-handler-timeout-may-not-exceed-the-shutdown-timeout-it-has-to-fit-in) | The handler timeout may not exceed the shutdown timeout it has to fit in | Decided by the development agent on 2026-12-14 (RS-6) | (a) Refuse a bound above the timeout on a role that serves `/api/v1/` and in `config validate`, where the timeout is set or derived; the 25 s guess is not held | — |
+| [Q-API-566](spec/api-and-ui.md#q-api-566--terraforms-login-has-two-endpoints-of-its-own-below-apiv1authcode) | Terraform's login has two endpoints of its own below /api/v1/auth/code | Decided by the development agent on 2026-12-14 (FC-30) | (a) `GET /api/v1/auth/code/authorize` (302 to the approval page) and `POST /api/v1/auth/code/token`, public, in the OAuth error shape, the authorization taking one start of `auth.flow_starts` | — |
+| [Q-API-567](spec/api-and-ui.md#q-api-567--the-approval-answers-200-and-names-a-terraform-logins-redirect) | The approval answers 200 and names a Terraform login's redirect | Decided by the development agent on 2026-12-14 (FC-30) | (a) `200 CliLoginApproved` for every kind, `redirectUrl` only for a Terraform login | — |
 
 </details>
 
 ### Q-ARCH
 
-338 questions on [spec/architecture.md](spec/architecture.md).
+339 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 338 questions</summary>
+<summary>Q-ARCH: 339 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13804,15 +13835,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1261](spec/architecture.md#q-arch-1261--a-readme-names-the-base-its-relative-images-resolve-against) | A README names the base its relative images resolve against | Decided by the development agent on 2026-12-13 | (a) `ViewData.ReadmeBase` names the canonical path the card's relative images resolve against; the core resolves each among the version's stored files the reader may read, links it to the content route through the renderer's images resolver, and puts the `alt` text in the place of one it does not find | [ADR-476](#adr-476--a-formats-not-found-follows-its-route-and-a-readme-names-the-base-of-its-relative-images) |
 | [Q-ARCH-1270](spec/architecture.md#q-arch-1270--the-harnesss-advisory-sources-name-a-closed-port-on-the-loopback-address) | The harness's advisory sources name a closed port on the loopback address | Decided by the development agent on 2026-12-13 | (a) The URLs name `127.0.0.1:1` | — |
 | [Q-ARCH-1271](spec/architecture.md#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next) | CI keeps the lint's cache from one run to the next | Decided by the development agent on 2026-12-13 | (a) The lint job restores the newest cache of its golangci-lint, Go and runner from the Actions cache and saves it under a key of the day | — |
+| [Q-ARCH-1276](spec/architecture.md#q-arch-1276--the-hosts-command-line-login-says-whether-a-requests-host-offers-the-authorization-code-login) | The host's command-line login says whether a request's host offers the authorization code login | Decided by the development agent on 2026-12-14 | (a) `CommandLineLogins.CodeLogin(ctx, request) (CodeLogin, bool)`: the client, the two paths and the ports, true where the endpoint's configured surface has `api`, it takes `pat` tokens and the request is no Bastion's forward | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
 
 </details>
 
 ### Q-AUTH
 
-142 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+145 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 142 questions</summary>
+<summary>Q-AUTH: 145 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13958,6 +13990,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-685](spec/identity-and-authentication.md#q-auth-685--the-token-lists-show-an-ollama-key-only-when-its-type-is-asked-for) | The token lists show an Ollama key only when its type is asked for | Decided by the development agent on 2026-12-12 | (a) `GET /api/v1/tokens` without `type` leaves `olk` out; `type=olk` lists keys | [ADR-382](#adr-382--an-ollama-servers-public-key-is-a-users-credential) |
 | [Q-AUTH-686](spec/identity-and-authentication.md#q-auth-686--whoami-states-a-sessions-end-without-another-request) | whoami states a session's end without another request | Decided by the development agent on 2026-12-14 | (a) `credential.expiresAt` holds the earlier deadline as of the answer | — |
 | [Q-AUTH-687](spec/identity-and-authentication.md#q-auth-687--the-status-names-the-local-administrator-and-its-lockout-rule) | The status names the local administrator and its lockout rule | Decided by the development agent on 2026-12-14 | (a) `status.breakGlass` adds `username` and `lockout` (`threshold`, `windowSeconds`, `durationSeconds`) from the configuration | — |
+| [Q-AUTH-688](spec/identity-and-authentication.md#q-auth-688--a-terraform-logins-token-is-a-pat-that-reads-every-terraform-repository-of-the-person) | A Terraform login's token is a PAT that reads every Terraform repository of the person | Decided by the development agent on 2026-12-14 | (a) A PAT of `createdVia: terraform-login`, scope read on `@any:terraform`, lifetime `auth.cli_login.token_ttl` capped by the PAT maximum, which the approver may shorten | — |
+| [Q-AUTH-689](spec/identity-and-authentication.md#q-auth-689--a-terraform-logins-code-is-256-random-bits-in-place-of-the-poll-secret-and-a-wrong-exchange-spends-it) | A Terraform login's code is 256 random bits in place of the poll secret, and a wrong exchange spends it | Decided by the development agent on 2026-12-14 | (a) The approval issues 256 random bits, whose SHA-256 replaces `poll_secret_sha256` in its transaction; the code lives until the row expires (`auth.cli_login.ttl`); a known code with a wrong verifier or redirect ends the login | — |
+| [Q-AUTH-690](spec/identity-and-authentication.md#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url) | A Terraform login's redirect is the loopback of the announced ports, and its approval page opens on server.base_url | Decided by the development agent on 2026-12-14 | (a) `http`, the host `localhost`, `127.0.0.1` or `[::1]`, a port from 10000 to 10010, the path `/login`, nothing else; the approval page opens on `server.base_url`, or the request's base URL where none is set | — |
 
 </details>
 
@@ -17794,10 +17829,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-59 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+62 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 59 questions</summary>
+<summary>Q-TF: 62 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17860,6 +17895,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-85](spec/formats/terraform.md#q-tf-85--a-move-leaves-a-tombstone-and-the-publishs-signature-file-in-the-source) | A move leaves a tombstone and the publish's signature file in the source | Decided by the development agent on 2026-12-14 (package M8-11) | (a), as NuGet decides it ([nuget.md](spec/formats/nuget.md) R-NUGET-006). | [ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason) |
 | [Q-TF-86](spec/formats/terraform.md#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest) | A provider's zip is a route of its own, the one that declares a client digest | Decided by the development agent | (a) The zip on `terraform.provider.zip`, which declares; `SHA256SUMS` and its signatures stay on `terraform.provider.file` | — |
 | [Q-TF-87](spec/formats/terraform.md#q-tf-87--a-virtual-repositorys-archive-address-names-the-member-whose-download-answer-named-it) | A virtual repository's archive address names the member whose download answer named it | Decided by the development agent | (a) The member in a query parameter `qdr_member` of the archive address, served by that member's own handler | — |
+| [Q-TF-91](spec/formats/terraform.md#q-tf-91--loginv1-announces-the-client-terraform-cli-the-ports-10000-to-10010-and-the-two-endpoints-on-the-host-asked) | login.v1 announces the client terraform-cli, the ports 10000 to 10010 and the two endpoints on the host asked | Decided by the development agent on 2026-12-14 | (a) `client: terraform-cli`, `grant_types: ["authz_code"]`, the paths `/api/v1/auth/code/authorize` and `/api/v1/auth/code/token`, `ports: [10000, 10010]`; offered where the endpoint's configured surface has `api`, it takes `pat` tokens and the request is no Bastion's forward | — |
+| [Q-TF-92](spec/formats/terraform.md#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone) | An anonymous caller who may not read the repository gets login.v1 alone | Decided by the development agent on 2026-12-14 | (a) A refusal for want of a credential reaches the handler, which answers `{"login.v1":…}` alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
+| [Q-TF-93](spec/formats/terraform.md#q-tf-93--the-setup-offers-the-clients-login-of-the-host-as-a-fold-beside-the-variable) | The setup offers the client's login of the host as a fold beside the variable | Decided by the development agent on 2026-12-14 | (a) `terraform login <host>` as a snippet of its own behind the fold "With terraform login", only for a bound host whose repository needs a credential | — |
 
 </details>
 
@@ -17912,10 +17950,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1053 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1055 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1053 questions</summary>
+<summary>Q-UI: 1055 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18972,6 +19010,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2124](spec/api-and-ui.md#q-ui-2124--upload-files-of-a-hugging-face-repository-asks-the-model-the-branch-and-the-summary-each-with-its-value-in-the-field) | Upload files of a Hugging Face repository asks the model, the branch and the summary, each with its value in the field | Decided by the development agent on 2026-12-14 (FC-19) | (a) **Model** (no default: a model ID has none), **Branch** with `main`, **Summary** with `Upload files`, and the files or a folder | — |
 | [Q-UI-2128](spec/api-and-ui.md#q-ui-2128--a-docs-shot-that-no-render-compares-fails-its-screen) | A docs shot that no render compares fails its screen | Decided by the development agent on 2026-12-14 (RS-24) | (a), and the walk of `admin-upstream` names its first state `''`. | — |
 | [Q-UI-2129](spec/api-and-ui.md#q-ui-2129--the-render-seed-seeds-a-cleanup-rule-again-when-it-no-longer-stands-as-seeded) | The render seed seeds a cleanup rule again when it no longer stands as seeded | Decided by the development agent on 2026-12-14 (RS-24) | (a) A found rule is kept only with one run, the seed's, started today, and its next scheduled run more than six hours ahead; any other is deleted (its marks with it) and seeded again | — |
+| [Q-UI-2132](spec/api-and-ui.md#q-ui-2132--the-approval-page-of-a-terraform-login-names-the-host-and-opens-the-loopback-when-approved) | The approval page of a Terraform login names the host and opens the loopback when approved | Decided by the development agent on 2026-12-14 (FC-30) | (a) "Approve Terraform login" with the facts Host, Started from, Started, Waits until; the access as one line; approving opens the redirect in the same tab, which `loopbackRedirect` accepts only for `http` on `localhost`, `127.0.0.1` or `[::1]` | — |
+| [Q-UI-2133](spec/api-and-ui.md#q-ui-2133--a-terraform-logins-token-is-listed-as-a-terraform-login-on-its-time) | A Terraform login's token is listed as a Terraform login on its time | Decided by the development agent on 2026-12-14 (FC-30) | (a) **Terraform login on <time>** from `createdVia: terraform-login` | — |
 
 </details>
 

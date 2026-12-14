@@ -4807,7 +4807,7 @@ export const screens: readonly Screen[] = [
   },
   { id: 'security-key-register', path: '/ui/login/security-key', kinds: ['anonymous'], walk: registerKeyWalk, expected: noSession, de: true },
   { id: 'logged-out', path: '/ui/logged-out', kinds: ['anonymous'] },
-  // The approval pages of the command-line login (R-UI-004, R-AUTH-034, R-AUTH-036): npm's and the device grant's, every state, as the
+  // The approval pages of the command-line login (R-UI-004, R-AUTH-034, R-AUTH-036): npm's, the device grant's and terraform login's, as the
   // plain user who approves a login of their own (cli-login.ts).
   {
     id: 'cli-login',

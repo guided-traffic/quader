@@ -95,6 +95,12 @@ formats.ClientDigest: field Evidence string
 formats.ClosureItem: field Refusal error
 formats.ClosureItem: field Source string
 formats.ClosureItem: field Target string
+formats.CodeLogin: field AuthorizationPath string
+formats.CodeLogin: field Client string
+formats.CodeLogin: field PortMax int
+formats.CodeLogin: field PortMin int
+formats.CodeLogin: field TokenPath string
+formats.CommandLineLogins: method CodeLogin(context.Context, *Request) (CodeLogin, bool)
 formats.CommandLineLogins: method Legacy(context.Context, *Request, string) (string, error)
 formats.CommandLineLogins: method Logout(context.Context, *Request, string)
 formats.CommandLineLogins: method StartWeb(context.Context, *Request) (string, string, error)
@@ -635,6 +641,7 @@ formats.Revision: field Digest [32]byte
 formats.Revision: field RevSeq RevSeq
 formats.Route: field APIKey bool
 formats.Route: field Action authz.Action
+formats.Route: field AnswersAnonymous bool
 formats.Route: field Classes []Class
 formats.Route: field ClientDigest ClientDigest
 formats.Route: field DownloadGrant bool

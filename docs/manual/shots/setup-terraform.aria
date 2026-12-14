@@ -27,6 +27,7 @@
     - text: "$ export TF_TOKEN_tf_nordwind__logistik_de=\"${QUADER_TOKEN}\""
   - button "In PowerShell"
   - button "In cmd"
+  - button "With terraform login"
   - button "In .terraformrc"
 - region "Install":
   - heading "Install" [level=2]

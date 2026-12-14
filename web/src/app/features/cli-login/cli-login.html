@@ -6,6 +6,13 @@
     description="npm asks for a token of yours to sign in to the registry below."
     i18n-description="@@cli-login.description.npm"
   />
+} @else if (phase() === 'pending' && terraform()) {
+  <quader-page-header
+    heading="Approve Terraform login"
+    i18n-heading="@@cli-login.heading.terraform"
+    description="terraform login or tofu login asks for a token of yours to sign in to the host below."
+    i18n-description="@@cli-login.description.terraform"
+  />
 } @else if (phase() === 'pending') {
   <quader-page-header
     heading="Approve command-line login"
@@ -15,6 +22,8 @@
   />
 } @else if (npm() && phase() !== 'gone' && phase() !== 'failed') {
   <quader-page-header heading="npm login" i18n-heading="@@cli-login.heading.npm.decided" />
+} @else if (terraform() && phase() !== 'gone' && phase() !== 'failed') {
+  <quader-page-header heading="Terraform login" i18n-heading="@@cli-login.heading.terraform.decided" />
 } @else {
   <!-- A device login once decided, and a login the page could not read or that is gone: the page names what it is about. -->
   <quader-page-header heading="Command-line login" i18n-heading="@@cli-login.heading.device.decided" />
@@ -84,6 +93,9 @@
         @if (npm()) {
           <dt i18n="@@cli-login.fact.registry">Registry</dt>
           <dd><code translate="no">{{ l.registryUrl }}</code></dd>
+        } @else if (terraform()) {
+          <dt i18n="@@cli-login.fact.host">Host</dt>
+          <dd><code translate="no">{{ l.host }}</code></dd>
         } @else {
           <dt i18n="@@cli-login.fact.tool">Tool</dt>
           <dd translate="no">{{ l.client }}</dd>
@@ -92,8 +104,11 @@
         }
         <dt i18n="@@cli-login.fact.address">Started from</dt>
         <dd translate="no">{{ l.requestedAddress ?? '—' }}</dd>
-        <dt i18n="@@cli-login.fact.program">Program</dt>
-        <dd translate="no">{{ l.requestedUserAgent ?? '—' }}</dd>
+        @if (!terraform()) {
+          <!-- A Terraform login is started by the browser the client opened: its user agent is the browser's, not the client's. -->
+          <dt i18n="@@cli-login.fact.program">Program</dt>
+          <dd translate="no">{{ l.requestedUserAgent ?? '—' }}</dd>
+        }
         <dt i18n="@@cli-login.fact.started">Started</dt>
         <dd>{{ l.requestedAt | time }}</dd>
         @if (l.status === 'pending') {

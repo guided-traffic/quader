@@ -1,11 +1,19 @@
 import { Router } from '@angular/router';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
-import { FakeCliLoginApi, cliLoginProblem, sampleDeviceLogin, sampleNpmLogin } from '../../api/testing/fakes-cli-login';
+import { BrowserNavigation } from '../../core/browser-navigation';
+import {
+  FakeCliLoginApi,
+  TERRAFORM_REDIRECT,
+  cliLoginProblem,
+  sampleDeviceLogin,
+  sampleNpmLogin,
+  sampleTerraformLogin,
+} from '../../api/testing/fakes-cli-login';
 import { CliLoginApi } from '../../api/cli-login-api';
 import { formatTime } from '../../shared/time-format';
 import { button, expectAccessible, renderScreen, settle, text, typeInto } from '../../testing/screen';
-import { CLI_LOGIN_REFRESH_MS, CliLoginPage, approvalOf, lifetimeOptions } from './cli-login';
+import { CLI_LOGIN_REFRESH_MS, CliLoginPage, approvalOf, lifetimeOptions, loopbackRedirect } from './cli-login';
 import { DeviceCodePage } from './device-code';
 
 type Setup = (fake: FakeCliLoginApi, session: FakeSessionApi) => void;
@@ -88,6 +96,40 @@ describe('the approval page of a command-line login (R-UI-004, R-AUTH-034, R-AUT
     await settle(fixture);
     expect(fake.calls.find((c) => c.op === 'approve')?.approval).toEqual({ selfRotatable: false });
     expect(state(root)).toContain('The tool collects its token with its next request.');
+  });
+
+  it('R-UI-004 R-AUTH-036 a Terraform login names its host and what its token reads, and Approve opens the loopback with the code', async () => {
+    const { root, fixture, fake, get } = await approvalPage('pub-terraform-1', (f) => f.logins.set('pub-terraform-1', sampleTerraformLogin()));
+    const assign = vi.spyOn(get(BrowserNavigation), 'assign').mockImplementation(() => undefined);
+    expect(text(root.querySelector('h1')!)).toBe('Approve Terraform login');
+    expect(facts(root)).toContain('tf-registry.example.com');
+    expect(facts(root)).not.toContain('Firefox');
+    expect(text(root)).toContain('Read every Terraform repository you can read');
+    await expectAccessible(root);
+
+    button(root, 'Approve').click();
+    await settle(fixture);
+    expect(fake.calls.find((c) => c.op === 'approve')).toEqual({ op: 'approve', publicId: 'pub-terraform-1', approval: {} });
+    expect(assign).toHaveBeenCalledWith(TERRAFORM_REDIRECT);
+    expect(text(root.querySelector('h1')!)).toBe('Terraform login');
+  });
+
+  it('R-UI-004 R-AUTH-036 a denied Terraform login opens nothing and says how to end the waiting client', async () => {
+    const { root, fixture, get } = await approvalPage('pub-terraform-1', (f) => f.logins.set('pub-terraform-1', sampleTerraformLogin()));
+    const assign = vi.spyOn(get(BrowserNavigation), 'assign').mockImplementation(() => undefined);
+    button(root, 'Deny').click();
+    await settle(fixture);
+    expect(assign).not.toHaveBeenCalled();
+    expect(state(root)).toBe('blockDenied. No token: stop the waiting terraform login or tofu login with Ctrl+C.');
+  });
+
+  it('R-AUTH-036 the page opens only a loopback address of a Terraform login', () => {
+    expect(loopbackRedirect('http://localhost:10003/login?code=c&state=s')).toBe(true);
+    expect(loopbackRedirect('http://127.0.0.1:10010/login?code=c')).toBe(true);
+    expect(loopbackRedirect('http://[::1]:10000/login?code=c')).toBe(true);
+    for (const bad of [undefined, '', 'https://localhost:10003/login', 'http://evil.example/login', 'http://localhost:10003/other', 'javascript:alert(1)']) {
+      expect(loopbackRedirect(bad), String(bad)).toBe(false);
+    }
   });
 
   it('R-UI-004 warns prominently when the browser connects from another address', async () => {

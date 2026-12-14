@@ -108,6 +108,12 @@ Open the `verification_uri` in your browser, enter the `user_code` and press **C
 compare before you **Approve**. Approve only a login you just started: whoever made the page can receive the token. `npm login --auth-type=legacy`
 and `yarn npm login` take an existing token as password instead ([npm, per client](../formats/npm.md#configure-the-client)).
 
+`terraform login <host>` and `tofu login <host>` ask to proceed (`yes`) and open **Approve Terraform login**, which names the host
+([Terraform](../formats/terraform.md#configure-the-client)). After **Approve** the client stores a token in `~/.terraform.d/credentials.tfrc.json`
+that lasts 30 days, or the shorter lifetime you choose. It reads every Terraform repository you can read and writes nothing: publishing takes a
+token you create. **Personal tokens** lists it as "Terraform login on" with the time of the login; revoke it there. After **Deny**, stop the
+waiting client with Ctrl+C. Terraform saves the token only into an existing `~/.terraform.d`; without it, it reports "Failed to save API token".
+
 ## Personal and service-account tokens
 
 | | Personal token | Service-account token |

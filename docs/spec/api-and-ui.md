@@ -360,7 +360,7 @@ operations that require it when called with a session; the OpenAPI document mark
 | Operation family | Operations |
 |---|---|
 | Tokens | Creating and rotating personal and service-account tokens (R-API-032); registering an Ollama key ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-049, `createOllamaKey`); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`); issuing the SCIM connector's token ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039, `issueScimToken`) |
-| Command-line login | Approving or denying an `npm login` or a device-code login (`approveCliLogin`, `denyCliLogin`; R-AUTH-034, R-AUTH-036) |
+| Command-line login | Approving or denying an `npm login`, a device-code login or a `terraform login` (`approveCliLogin`, `denyCliLogin`; R-AUTH-034, R-AUTH-036) |
 | Permissions | Creating, replacing and deleting permission policies; binding and unbinding system roles (R-API-033) |
 | Identities | Adding and removing members of a group or groups of a user (`patchGroupMembers`, `patchUserGroups`); changing a user (pending links, `external`) or a group (rename, return to synchronization, `membersExternal`); enabling a user or a service account of any tier; changing the actions of a repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-018, R-AUTH-020, R-AUTH-044, R-AUTH-046) |
 | Projects | Creating, replacing and deleting a project, adding a member, changing a member's role and removing a member ([authorization.md](authorization.md) R-AUTHZ-026); moving a repository to another project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060) |
@@ -465,9 +465,9 @@ The Go error model behind it is R-ARCH-023 in [architecture.md](architecture.md)
 Package-manager protocol endpoints keep their ecosystem's error formats (format pages); SCIM keeps
 SCIM errors (R-API-046). The OAuth token endpoints answer OAuth error responses
 ([RFC 6749 §5.2](https://www.rfc-editor.org/rfc/rfc6749#section-5.2), `application/json`) instead:
-the CI exchange `POST /api/v1/auth/oidc/token` (R-API-035, with `reason` and `requestId`) and the
-device token endpoint `POST /api/v1/auth/device/token` (R-AUTH-036 in
-[identity-and-authentication.md](identity-and-authentication.md)).
+the CI exchange `POST /api/v1/auth/oidc/token` (R-API-035, with `reason` and `requestId`), the
+device token endpoint `POST /api/v1/auth/device/token` and Terraform's login, `GET /api/v1/auth/code/authorize` and
+`POST /api/v1/auth/code/token` (R-AUTH-036 in [identity-and-authentication.md](identity-and-authentication.md), Q-API-566).
 
 | Member | Content |
 |---|---|
@@ -1361,7 +1361,7 @@ Priority: **MVP** · Covers: quader-only
 | `/api/v1/vulnerabilities/…` | Vulnerability findings, triage, export, advisories, summary, trend, sources, claimed-name matches (from M4b) | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, R-VULN-020, R-VULN-021 | [vulnerability-scanning.md](vulnerability-scanning.md) |
 | `/api/v1/users`, `/api/v1/groups`, `/api/v1/service-accounts`, `/api/v1/projects/{projectKey}/service-accounts…`, `/api/v1/tokens` | Identities and tokens | R-API-031, R-API-032 | [identity-and-authentication.md](identity-and-authentication.md) |
 | `/api/v1/permission-policies`, `/api/v1/projects/{projectKey}/policies…`, `/api/v1/roles`, `/api/v1/role-bindings`, `/api/v1/authz/…` | Authorization | R-API-033, R-API-034 | [authorization.md](authorization.md) |
-| `/api/v1/auth/cli-logins/…`, `/api/v1/auth/device/…` | Command-line login approval and device flow (screens in R-UI-004) | R-AUTH-034, R-AUTH-036 | [identity-and-authentication.md](identity-and-authentication.md) |
+| `/api/v1/auth/cli-logins/…`, `/api/v1/auth/device/…`, `/api/v1/auth/code/…` | Command-line login approval, the device flow and Terraform's login (screens in R-UI-004) | R-AUTH-034, R-AUTH-036 | [identity-and-authentication.md](identity-and-authentication.md) |
 | `/api/v1/ci/…`, `/api/v1/projects/{projectKey}/ci/…`, `/api/v1/auth/oidc/token` | CI identity | R-API-035 | [ci-federation.md](ci-federation.md) |
 | `/api/v1/settings/…`, `/api/v1/system/banner`, `/api/v1/system/maintenance`, `/api/v1/system/proxy-offline` | Settings | R-API-037 | the page per setting |
 | `/api/v1/system/…` | Version, information, replicas, jobs, tasks, diagnostics, cache flush (P1), stored-secret key ring, backup runs | R-API-038, R-API-024, R-API-045, R-API-049, R-API-050 | [operations-and-observability.md](operations-and-observability.md), [architecture.md](architecture.md), [backup-and-restore.md](backup-and-restore.md) |
@@ -4584,7 +4584,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/login` (`?auto_sign_in=false`), `/logged-out` | Sign-in, signed out | R-UI-004 |
 | `/login/security-key` | Registration of the local administrator's security key, public | R-UI-004, R-AUTH-048 |
 | `/legal/imprint`, `/legal/privacy` | The imprint and the privacy notice: no session needed; in the shell for a caller who runs the application, alone otherwise; Page not found while no language has a text | R-UI-225 |
-| `/cli-login/{publicId}` | The approval page of a command-line login: `npm login`'s `loginUrl`, and where `/device` leads after its code (R-AUTH-034, Q-UI-1790) | R-UI-004 |
+| `/cli-login/{publicId}` | The approval page of a command-line login: `npm login`'s `loginUrl`, where `/device` leads after its code (R-AUTH-034, Q-UI-1790), and where Terraform's authorization endpoint sends the browser (R-AUTH-036) | R-UI-004 |
 | `/device` (`?code=`) | The device page of the device grant: the code of another command-line tool, filled in from `?code=` (R-AUTH-036, Q-UI-1791) | R-UI-004 |
 | anything else | Not found, with a search field | — |
 
@@ -4725,16 +4725,19 @@ The flow and its security properties are owned by
   Both screens stand in the shell and need a session: without one the UI starts the sign-in with `returnTo` set to the screen, also
   where public content lets a visitor in (Q-UI-1792). Approve and deny send the CSRF header and need recent authentication
   (R-API-007); a decision that needs it opens the dialog "Confirm it is you" and shows its answer (R-UI-216).
-  - `/cli-login/{publicId}` is the `loginUrl` that `npm login` opens, and where `/device` leads. It renders
-    `GET /api/v1/auth/cli-logins/{publicId}` under the heading "Approve npm login" or "Approve command-line login" ("npm login" or
-    "Command-line login" once decided): the registry URL, or
-    the tool's `client_id` and its code; the requesting address, user agent and request time, and until when the login waits; the
+  - `/cli-login/{publicId}` is the `loginUrl` that `npm login` opens, where `/device` leads, and where the authorization endpoint of
+    `terraform login` and `tofu login` sends the browser. It renders
+    `GET /api/v1/auth/cli-logins/{publicId}` under the heading "Approve npm login", "Approve command-line login" or "Approve Terraform
+    login" ("npm login", "Command-line login" or "Terraform login" once decided): the registry URL, the host a Terraform login signs in
+    to, or the tool's `client_id` and its code; the requesting address, user agent (not for a Terraform login, which the browser started)
+    and request time, and until when the login waits; the
     warning to approve only a login the user just started; a prominent warning when the browser's address differs from the
     requesting address; and the refused polls with their count, the address and time of the last one and the text of R-AUTH-034.
     While the login is undecided or waits for its client the screen reads it every 2 seconds (R-UI-213), so a refusal before or after
     the decision appears without a reload; leaving the screen stops the refresh. Under **The token**: for npm the access "All your
-    repository permissions, without administration" or "Only this registry" (Q-AUTH-641), for a device the scope it asked for, and the
-    lifetime as a choice (Q-UI-1793). "Approve" and "Deny" are final; after them one calm line says what was decided, by whom when it
+    repository permissions, without administration" or "Only this registry" (Q-AUTH-641), for a device the scope it asked for, for a
+    Terraform login "Read every Terraform repository you can read" (Q-AUTH-688), and the lifetime as a choice (Q-UI-1793). Approving a
+    Terraform login opens the loopback redirect the answer names, where the waiting client takes the code (Q-UI-2132). "Approve" and "Deny" are final; after them one calm line says what was decided, by whom when it
     was not the viewer, and what the client does now, and the facts show the token's access and lifetime. A login that is gone (never
     started, expired, decided and collected) is the server's 404 with every fact and no Retry. The local administrator sees the login
     and the reason in place of the decision (Q-UI-1794).
@@ -4786,6 +4789,9 @@ Acceptance criteria:
 - A visitor of an installation with public content who opens `/ui/en/cli-login/{publicId}` or `/ui/en/device?code=…` lands on the
   sign-in screen with the page as `returnTo`. Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts). The render walks
   `cli-login` and `device` ([cli-login.ts](../../web/e2e/renders/cli-login.ts), English and German) picture every state.
+- Approving a Terraform login on `/ui/en/cli-login/{publicId}` opens the loopback redirect of the answer; denying it opens nothing. Tests:
+  [cli-login.spec.ts](../../web/src/app/features/cli-login/cli-login.spec.ts) (`loopbackRedirect` refuses an address off the loopback);
+  the render walk `cli-login` pictures its pending, approved and denied states.
 
 ### R-UI-005 · Permission-driven rendering
 Priority: **MVP** · Covers: UI-005
@@ -11576,8 +11582,9 @@ server knows, it sends as a code with its parameters
   description, and the token lists name it **Upload from the screen** ("Upload über die Oberfläche", `tokenName` of
   [token-table.ts](../../web/src/app/shared/access/token-table.ts)), its scope naming the repository; the token of the npm web login
   (`npm-web-login`, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-034) and of a command-line tool's browser
-  login (`device-login`, R-AUTH-036) have none either, and the lists name them **npm login on <time>** ("npm-Anmeldung am <time>") and
-  **Command-line login on <time>** ("Anmeldung von der Kommandozeile am <time>"), the time `createdAt` in the reader's format, which tells
+  login (`device-login`, R-AUTH-036) and of Terraform's login (`terraform-login`, R-AUTH-036) have none either, and the lists name them
+  **npm login on <time>** ("npm-Anmeldung am <time>"), **Command-line login on <time>** ("Anmeldung von der Kommandozeile am <time>") and
+  **Terraform login on <time>** ("Terraform-Anmeldung am <time>", Q-UI-2133), the time `createdAt` in the reader's format, which tells
   one login's token from the next; a Bastion's declared token has none
   and its card names it from `declared` ([bastion.md](bastion.md) R-BAS-127); the technical token `quader admin token create` makes has
   none, its name (`admin-cli` unless `--name` says another) says where it came from; a group `quader migrate` creates for
@@ -23622,6 +23629,40 @@ announced.
 | (c) Cut the bound to the timeout silently | Nothing refused | The operator's 30 s is not what runs, and nothing says so |
 
 **Choice:** (a). **Applied in the spec:** R-API-017.
+
+### Q-API-566 · Terraform's login has two endpoints of its own below /api/v1/auth/code
+
+Status: **Decided by the development agent** on 2026-12-14 (FC-30) — selected from the options below; it stands until the owner
+objects. Built: `AuthorizeCode` and `ExchangeAuthorizationCode` of [cli_login_api.go](../../internal/api/v1/cli_login_api.go).
+
+Context: `login.v1` names an authorization and a token endpoint, which both clients open relative to the host they log in to
+([formats/terraform.md](formats/terraform.md) Q-TF-91). The device grant's endpoints are `POST` and answer in the OAuth error shape.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `GET /api/v1/auth/code/authorize` (302 to the approval page) and `POST /api/v1/auth/code/token`, public, in the OAuth error shape, the authorization taking one start of `auth.flow_starts` (chosen) | Two operations of the tag `cli-login` | The grant's own names; the same limiter and error shape as the device grant; served on every host whose endpoint serves the API | Two paths more |
+| (b) The authorization on the approval page's address `/ui/cli-login` | The browser opens the UI | No redirect | The UI would create the row; a static page cannot answer the client's errors |
+| (c) Below the format, `/api/terraform/…` | The format's prefix | Beside the discovery document | The flow is the platform's, shared with every login, and the dispatcher would decide a right on a repository the caller does not hold yet |
+
+**Choice:** (a). The exchange is allowed in the read-only mode as the device grant's is (R-OPS-024). **Applied in the spec:** R-API-009,
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-036.
+
+### Q-API-567 · The approval answers 200 and names a Terraform login's redirect
+
+Status: **Decided by the development agent** on 2026-12-14 (FC-30) — selected from the options below; it stands until the owner
+objects. Built: `ApproveCliLogin` of [cli_login_api.go](../../internal/api/v1/cli_login_api.go), `CliLoginApproved` of
+[api/openapi.yaml](../../api/openapi.yaml).
+
+Context: the approval of a Terraform login issues the code the browser must carry to the client's loopback (Q-AUTH-689). The approval
+answered `204`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `200 CliLoginApproved` for every kind, `redirectUrl` only for a Terraform login (chosen) | One answer shape | The page navigates to what the server answers; the code is in one answer, never in a read of the record | npm's and the device's approval answer `{}` |
+| (b) `204` and the redirect in the record | `GET` names it | No change of the approval | The code would stand in every read of the record, which the page repeats every 2 seconds |
+| (c) `303` to the loopback | The browser follows | No script | A `fetch` with a CSRF header follows a redirect itself, so the page never leaves |
+
+**Choice:** (a). **Applied in the spec:** R-UI-004, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-036.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
@@ -40534,6 +40575,40 @@ by its summary (R-UI-283), so the summary is what a person later recognises it b
 | (c) The model from the page the dialog opens on | — | No typing on a model's page | The dialog opens on the repository's list, where no model is chosen; a new model needs the field anyway |
 
 **Choice:** (a). **Applied in the spec:** [formats/huggingface.md](formats/huggingface.md) R-HF-037.
+
+### Q-UI-2132 · The approval page of a Terraform login names the host and opens the loopback when approved
+
+Status: **Decided by the development agent** on 2026-12-14 (FC-30) — selected from the options below; it stands until the owner
+objects. Built: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts) (`loopbackRedirect`, `approve`),
+[cli-login.html](../../web/src/app/features/cli-login/cli-login.html).
+
+Context: a Terraform login is started by the browser the client opened, so its user agent is the browser's; what the person must
+recognise is the host they ran `terraform login` against. The approval's answer names the loopback redirect (Q-API-567).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) "Approve Terraform login" with the facts Host, Started from, Started, Waits until; the access as one line; approving opens the redirect in the same tab, which `loopbackRedirect` accepts only for `http` on `localhost`, `127.0.0.1` or `[::1]` (chosen) | The page of the other kinds with the host in place of the registry | The person sees which host the token is for; the browser lands on the client's own page of success, as with every Terraform host | The page's own approved state is seen only when the person comes back |
+| (b) Open the redirect in a hidden frame and stay | The page shows its approved state | No navigation | A frame of `http://localhost` from an `https` page is mixed content, which browsers may block |
+| (c) A link "Hand the code to terraform" after the approval | One click more | The person sees the state first | A step the other Terraform hosts do not ask for |
+
+**Choice:** (a). The decided page says what the client does: it collects its token, or after a denial is stopped with Ctrl+C. **Applied
+in the spec:** R-UI-004.
+
+### Q-UI-2133 · A Terraform login's token is listed as a Terraform login on its time
+
+Status: **Decided by the development agent** on 2026-12-14 (FC-30) — selected from the options below; it stands until the owner
+objects. Built: `tokenName` of [token-table.ts](../../web/src/app/shared/access/token-table.ts).
+
+Context: the server stores no description it would have to word (Q-UI-1653); the token lists word a command-line login's token from
+`createdVia` and `createdAt`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Terraform login on <time>** from `createdVia: terraform-login` (chosen) | Names what the person ran; one login's token is told from the next by its time; OpenTofu's login writes the same | Does not say tofu |
+| (b) **Command-line login on <time>**, as the device grant's | No new text | Not told apart from a script's token |
+| (c) The host in the name | Says where it was used | The token is not bound to the host (H-3655), so the name would promise a limit it does not have |
+
+**Choice:** (a). **Applied in the spec:** R-UI-214, [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-688.
 
 ## What this does not cover
 

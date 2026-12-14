@@ -426,15 +426,17 @@ ON CONFLICT (challenge_sha256) DO NOTHING
 RETURNING challenge_sha256;
 
 -- name: CLILoginInsert :many
--- A pending command-line login of npm's web login or of the device grant (R-AUTH-034, R-AUTH-036). A device login's user code is
+-- A pending command-line login of npm's web login, of the device grant or of Terraform's login (R-AUTH-034, R-AUTH-036). A device login's user code is
 -- unique among the pending logins: the statement inserts nothing while a pending login holds the code, and the caller draws another.
 INSERT INTO cli_login (id, public_id_sha256, poll_secret_sha256, client_kind, client_name, repository_key, user_code,
-                       requested_addr, requested_ua, status, token_scope, token_self_rotatable, expires_at)
+                       requested_addr, requested_ua, status, token_scope, token_self_rotatable, redirect_uri, code_challenge,
+                       oauth_state, login_host, expires_at)
 SELECT sqlc.arg(id)::text::uuid, sqlc.arg(public_id_sha256)::bytea, sqlc.arg(poll_secret_sha256)::bytea, sqlc.arg(client_kind)::text,
        NULLIF(sqlc.arg(client_name)::text, ''), NULLIF(sqlc.arg(repository_key)::text, ''), NULLIF(sqlc.arg(user_code)::text, ''),
        NULLIF(sqlc.arg(requested_addr)::text, '')::inet, NULLIF(sqlc.arg(requested_ua)::text, ''), 'pending',
        NULLIF(sqlc.arg(token_scope)::text, '')::jsonb, sqlc.arg(self_rotatable)::boolean,
-       now() + make_interval(secs => sqlc.arg(ttl_secs)::float8)
+       NULLIF(sqlc.arg(redirect_uri)::text, ''), NULLIF(sqlc.arg(code_challenge)::text, ''), NULLIF(sqlc.arg(oauth_state)::text, ''),
+       NULLIF(sqlc.arg(login_host)::text, ''), now() + make_interval(secs => sqlc.arg(ttl_secs)::float8)
  WHERE sqlc.arg(user_code)::text = ''
     OR NOT EXISTS (SELECT 1 FROM cli_login
                     WHERE user_code = sqlc.arg(user_code)::text AND status = 'pending' AND expires_at > now())
@@ -447,7 +449,8 @@ SELECT c.id::text AS id, c.client_kind, coalesce(c.client_name, '')::text AS cli
        coalesce(host(c.requested_addr), '')::text AS requested_addr, coalesce(c.requested_ua, '')::text AS requested_ua, c.status,
        coalesce(d.name, '')::text AS decided_by_name, coalesce(c.token_scope::text, '')::text AS token_scope,
        coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs, c.token_self_rotatable, c.refused_poll_count,
-       coalesce(host(c.last_refused_addr), '')::text AS last_refused_addr, c.last_refused_at, c.created_at, c.expires_at
+       coalesce(host(c.last_refused_addr), '')::text AS last_refused_addr, c.last_refused_at, c.created_at, c.expires_at,
+       coalesce(c.login_host, '')::text AS login_host
   FROM cli_login c LEFT JOIN principal d ON d.id = c.decided_by
  WHERE c.public_id_sha256 = sqlc.arg(public_id_sha256)::bytea AND c.expires_at > now();
 
@@ -523,3 +526,22 @@ UPDATE cli_login SET status = 'consumed'
 -- name: CLILoginDecider :many
 -- The approver of a login as the actor of the token it mints.
 SELECT id::text AS id, kind, name FROM principal WHERE id = sqlc.arg(id)::text::uuid;
+-- name: CLILoginIssueCode :many
+-- The authorization code of an approved Terraform login (R-AUTH-036, Q-AUTH-689): in the transaction of the approval, its SHA-256 takes
+-- the place of the random poll secret no one knew, and the redirect the browser follows comes back with the client's state.
+UPDATE cli_login SET poll_secret_sha256 = sqlc.arg(code_sha256)::bytea
+ WHERE id = sqlc.arg(id)::text::uuid AND client_kind = 'terraform' AND status = 'approved' AND expires_at > now()
+RETURNING coalesce(redirect_uri, '')::text AS redirect_uri, coalesce(oauth_state, '')::text AS oauth_state;
+-- name: CLILoginLockByCode :many
+-- One exchange of a Terraform login's authorization code (R-AUTH-036) under the row's lock: the checks of the exchange read what the
+-- authorization request named, and the approved login is consumed in the transaction that mints its token.
+SELECT c.id::text AS id, c.status, (c.expires_at <= now())::boolean AS expired, coalesce(c.redirect_uri, '')::text AS redirect_uri,
+       coalesce(c.code_challenge, '')::text AS code_challenge, coalesce(c.decided_by::text, '')::text AS decided_by,
+       coalesce(c.token_scope::text, '')::text AS token_scope, coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs,
+       c.token_self_rotatable
+  FROM cli_login c
+ WHERE c.poll_secret_sha256 = sqlc.arg(code_sha256)::bytea AND c.client_kind = 'terraform'
+   FOR UPDATE OF c;
+-- name: CLILoginEnd :exec
+-- A refused exchange of a known code ends its login (Q-AUTH-689): the code is spent, the record is gone, and session-cleanup deletes the row.
+UPDATE cli_login SET expires_at = now() WHERE id = sqlc.arg(id)::text::uuid;

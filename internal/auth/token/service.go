@@ -167,7 +167,7 @@ type CreateRequest struct {
 	Scope         []byte
 	TTL           TTLRequest
 	SelfRotatable bool
-	// Via is created_via: ui, api, npm-web-login, device-login, admin-cli, upload.
+	// Via is created_via: ui, api, npm-web-login, device-login, terraform-login, admin-cli, upload.
 	Via string
 	// Admin says the caller is an administrator (a session with recent
 	// authentication, a token with admin: true, or the admin CLI): only an
@@ -255,21 +255,22 @@ func notTechnical(r CreateRequest) error {
 	return nil
 }
 
-// ViaNpmWebLogin is created_via of the token npm's web login mints (R-AUTH-034), and ViaDeviceLogin of the token a command-line
-// tool's browser login mints (R-AUTH-036): both are stored without a description, which the screen words from this value and the
-// token's creation time (R-UI-214, Q-UI-1653).
+// ViaNpmWebLogin is created_via of the token npm's web login mints (R-AUTH-034), ViaDeviceLogin of the token a command-line tool's
+// browser login mints and ViaTerraformLogin of the token terraform login and tofu login mint (R-AUTH-036, Q-AUTH-688): all are stored
+// without a description, which the screen words from this value and the token's creation time (R-UI-214, Q-UI-1653).
 const (
-	ViaNpmWebLogin = "npm-web-login"
-	ViaDeviceLogin = "device-login"
+	ViaNpmWebLogin    = "npm-web-login"
+	ViaDeviceLogin    = "device-login"
+	ViaTerraformLogin = "terraform-login"
 )
 
 // checkDescription refuses a description of more than 1024 characters, and an empty one except for a token the server makes for a
-// purpose of its own, which has none: the token of an upload from the screen and the tokens of the npm web login and of the device
-// login, which the screen words from created_via (R-UI-214, Q-UI-1653). The description is what a token list names the token by, so it
+// purpose of its own, which has none: the token of an upload from the screen and the tokens of the npm web login, of the device login
+// and of Terraform's login, which the screen words from created_via (R-UI-214, Q-UI-1653). The description is what a token list names the token by, so it
 // holds no bidirectional control, which would show it in another order than its characters have (R-AUTH-022).
 func checkDescription(r CreateRequest) error {
 	n := utf8.RuneCountInString(r.Description)
-	if (n < 1 && r.Via != ViaUpload && r.Via != ViaNpmWebLogin && r.Via != ViaDeviceLogin) || n > 1024 {
+	if (n < 1 && r.Via != ViaUpload && r.Via != ViaNpmWebLogin && r.Via != ViaDeviceLogin && r.Via != ViaTerraformLogin) || n > 1024 {
 		return errs.E(errs.Invalid, errs.CodeDescriptionRequired, "A description of 1 to 1024 characters is required.")
 	}
 	if bidi.Contains(r.Description) {

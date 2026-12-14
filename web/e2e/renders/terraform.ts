@@ -29,7 +29,7 @@ async function bindHost(page: Page): Promise<void> {
   await page.route(repositoryRead, (route) => (route.request().method() === 'GET' ? amend<'Repository'>(route, { boundHost }) : route.fallback()));
 }
 
-/** The setup's answer as the API gives it for a bound host: the token per shell and in the CLI configuration, the module and init. */
+/** The setup's answer as the API gives it for a bound host: the token per shell, the client's login and in the CLI configuration, the module and init. */
 function bound(body: Schema<'ClientSetup'>): Schema<'ClientSetup'> {
   const c = body.client;
   const rc = c === 'tofu' ? '~/.tofurc' : '~/.terraformrc';
@@ -48,6 +48,7 @@ function bound(body: Schema<'ClientSetup'>): Schema<'ClientSetup'> {
       snippet(`${c}.configure.token-env`, 'configure', 'shell', `export ${tokenVariable}="\${QUADER_TOKEN}"\n`, token('${QUADER_TOKEN}')),
       snippet(`${c}.configure.token-env-powershell`, 'configure', 'powershell', `$env:${tokenVariable} = "$env:QUADER_TOKEN"\n`, token('$env:QUADER_TOKEN')),
       snippet(`${c}.configure.token-env-cmd`, 'configure', 'cmd', `set ${tokenVariable}=%QUADER_TOKEN%\n`, token('%QUADER_TOKEN%')),
+      snippet(`${c}.configure.login`, 'configure', 'shell', `${c} login ${boundHost}\n`, []),
       snippet(
         `${c}.configure.${c === 'tofu' ? 'tofurc' : 'terraformrc'}`,
         'configure',

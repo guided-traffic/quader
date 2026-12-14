@@ -377,6 +377,14 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'terraform.configure.token-env-cmd':
     case 'tofu.configure.token-env-cmd':
       return text(null, $localize`:@@setup.fold.cmd:In cmd`, true);
+    // The client's own login (R-TF-009, Q-TF-93): the browser approves, the client keeps the token it is handed.
+    case 'terraform.configure.login':
+    case 'tofu.configure.login':
+      return text(
+        $localize`:@@setup.caption.tf-login:Approve in the browser that opens: the client keeps a read token for this host.`,
+        id.startsWith('tofu.') ? $localize`:@@setup.fold.tofu-login:With tofu login` : $localize`:@@setup.fold.terraform-login:With terraform login`,
+        true,
+      );
     case 'terraform.configure.terraformrc':
     case 'tofu.configure.tofurc':
       return text(

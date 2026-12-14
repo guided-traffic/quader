@@ -1009,8 +1009,8 @@ func checkRoutes(f Format, d Descriptor) error {
 		if err := checkFilesRoute(d, r); err != nil {
 			return err
 		}
-		if r.Identity && (r.Action != ActionRead || r.Kind != Volatile) {
-			return fmt.Errorf("%q: identity route %q must have the action read and the kind volatile: it skips the coarse check, so it serves no content and writes nothing of the repository (ADR-334)", d.ID, r.Name)
+		if err := checkCoarseCheckExceptions(d, r); err != nil {
+			return err
 		}
 		names[r.Name] = true
 		for _, c := range r.Classes {
@@ -1044,6 +1044,19 @@ func checkRoutes(f Format, d Descriptor) error {
 				}
 			}
 		}
+	}
+	return nil
+}
+
+// checkCoarseCheckExceptions holds the two kinds of route the dispatcher's coarse check lets through to what they may serve: an identity
+// route skips the check, so it serves no content and writes nothing of the repository (ADR-334); a route that answers an anonymous caller
+// sees only a refusal for want of a credential, so it is a computed read whose handler decides the document itself (ADR-550).
+func checkCoarseCheckExceptions(d Descriptor, r *Route) error {
+	if r.Identity && (r.Action != ActionRead || r.Kind != Volatile) {
+		return fmt.Errorf("%q: identity route %q must have the action read and the kind volatile: it skips the coarse check, so it serves no content and writes nothing of the repository (ADR-334)", d.ID, r.Name)
+	}
+	if r.AnswersAnonymous && (r.Method != http.MethodGet || r.Action != ActionRead || r.Kind != Computed) {
+		return fmt.Errorf("%q: route %q answers an anonymous caller past the coarse check and must be a GET of the kind computed with the action read: its handler decides the document itself (ADR-550)", d.ID, r.Name)
 	}
 	return nil
 }

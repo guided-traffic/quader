@@ -5168,6 +5168,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/code/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start terraform login or tofu login (authorization code grant)
+         * @description The authorization request of RFC 6749 section 4.1.1 with PKCE (RFC 7636), which `terraform login` and `tofu login` open in
+         *     the browser from the `login.v1` service of a host's discovery document (R-AUTH-036, formats/terraform.md R-TF-002). No
+         *     credential is needed and a session is ignored; the start is limited per client address by `auth.flow_starts`
+         *     (R-AUTH-038). `response_type` is `code`, `client_id` the announced `terraform-cli`, `redirect_uri` a loopback address
+         *     `http://localhost:<port>/login` (or `127.0.0.1`, `[::1]`) with a port of the announced range 10000 to 10010,
+         *     `code_challenge_method` `S256` with its `code_challenge`, and `state` what the redirect echoes (Q-AUTH-690). The answer
+         *     is `302` to the approval page `/ui/cli-login/{publicId}` on the installation's base URL. A refused request is never
+         *     redirected to the loopback: it answers `400` with the OAuth error response (Q-AUTH-689).
+         */
+        get: operations["authorizeCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/code/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange the code of an approved terraform login for its token
+         * @description The access token request of RFC 6749 section 4.1.3 with PKCE (R-AUTH-036): `grant_type` `authorization_code`, the `code`
+         *     the approval sent to the loopback, `client_id` `terraform-cli`, the `redirect_uri` of the authorization request and the
+         *     `code_verifier` whose S256 digest is its `code_challenge`. No credential is needed and a session is ignored. A code is
+         *     exchanged once: every exchange of a known code spends it, so a wrong verifier or redirect ends the login, and a second
+         *     exchange answers `400 invalid_grant` (Q-AUTH-689). The answer is a personal access token (`createdVia: terraform-login`,
+         *     read on every Terraform repository, Q-AUTH-688) and never a refresh token. Answers carry `Cache-Control: no-store` and
+         *     `Pragma: no-cache`.
+         */
+        post: operations["exchangeAuthorizationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/cli-logins/{publicId}": {
         parameters: {
             query?: never;
@@ -5203,8 +5256,9 @@ export interface paths {
         put?: never;
         /**
          * Approve a command-line login
-         * @description Approves the login for the caller, who owns the personal access token the client's next poll collects (R-AUTH-034,
-         *     R-AUTH-036). The decision is final and recorded as `cli_login.approved`. The body may narrow what the login offers: a
+         * @description Approves the login for the caller, who owns the personal access token the client's next poll or exchange collects
+         *     (R-AUTH-034, R-AUTH-036). The decision is final and recorded as `cli_login.approved`. The answer of a Terraform login names
+         *     the loopback address with the authorization code and the client's state, which the page opens (Q-API-567). The body may narrow what the login offers: a
          *     `scope` (R-AUTH-024; none keeps the requested scope of a device, or the caller's own rights), a shorter `ttlSeconds`
          *     (at least 60, at most the offered `token.ttlSeconds`), and `selfRotatable: false` to decline a device's request. The
          *     token's creation is checked now (`400`/`422` for a scope or lifetime the token could not have, `403 pat_not_allowed`
@@ -5231,7 +5285,7 @@ export interface paths {
         /**
          * Deny a command-line login
          * @description Denies the login (R-AUTH-034, R-AUTH-036): final, recorded as `cli_login.denied`; npm's next poll answers `403` and the
-         *     device's `access_denied`. Only a UI session with a recent sign-in; the local administrator answers `403
+         *     device's `access_denied`. A Terraform login is not redirected: its client waits until the person stops it (Q-AUTH-689). Only a UI session with a recent sign-in; the local administrator answers `403
          *     break_glass_restricted`. A login decided before answers `409`, an unknown or expired one `404`.
          */
         post: operations["denyCliLogin"];
@@ -16821,10 +16875,31 @@ export interface components {
             /** @description Seconds until the token expires. */
             expires_in: number;
         };
+        /** @description The access token request of RFC 6749 section 4.1.3 with the `code_verifier` of RFC 7636 (R-AUTH-036). */
+        CodeTokenRequest: {
+            /** @description `authorization_code`. */
+            grant_type?: string;
+            code?: string;
+            /** @description `terraform-cli`, the client of `login.v1`. */
+            client_id?: string;
+            /** @description The `redirect_uri` of the authorization request. */
+            redirect_uri?: string;
+            /** @description 43 to 128 characters whose S256 digest is the `code_challenge`. */
+            code_verifier?: string;
+        };
+        /** @description The answer of an approval (Q-API-567). */
+        CliLoginApproved: {
+            /**
+             * Format: uri
+             * @description A Terraform login's loopback address with `code` and `state`, which the approval page opens so that the client receives
+             *     the code; left out for npm and the device grant, whose clients collect the token by polling.
+             */
+            redirectUrl?: string;
+        };
         /** @description The OAuth error response of RFC 6749 section 5.2 with Quader's `requestId`. */
         DeviceGrantError: {
             /** @enum {string} */
-            error: "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "invalid_grant" | "invalid_request" | "invalid_scope" | "unsupported_grant_type" | "server_error";
+            error: "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "invalid_grant" | "invalid_request" | "invalid_scope" | "unsupported_grant_type" | "unsupported_response_type" | "unauthorized_client" | "invalid_client" | "server_error";
             /** @description A sentence that names no secret. */
             error_description?: string;
             /** @description Equals the `X-Request-Id` response header. */
@@ -16850,16 +16925,16 @@ export interface components {
             /** @description The login's address on the approval page. */
             publicId: string;
             /**
-             * @description `npm`: npm's web login; `device`: the device grant of another tool.
+             * @description `npm`: npm's web login; `device`: the device grant of another tool; `terraform`: terraform login or tofu login.
              * @enum {string}
              */
-            kind: "npm" | "device";
+            kind: "npm" | "device" | "terraform";
             /**
              * @description `consumed`: approved, and the client collected its token.
              * @enum {string}
              */
             status: "pending" | "approved" | "denied" | "consumed";
-            /** @description The tool's `client_id` of a device login. */
+            /** @description The tool's `client_id` of a device login; `terraform-cli` for a Terraform login. */
             client: string | null;
             /** @description The repository npm's login started at, `<projectKey>/<repoKey>`. */
             registry: string | null;
@@ -16870,6 +16945,8 @@ export interface components {
             registryUrl: string | null;
             /** @description The user code of a device login, as the tool shows it. */
             userCode: string | null;
+            /** @description The host a Terraform login logs in to, with its port when it has one. */
+            host: string | null;
             /** @description The client address that started the login. */
             requestedAddress: string | null;
             requestedUserAgent: string | null;
@@ -17378,7 +17455,7 @@ export interface components {
              *     (Q-AUTH-428).
              */
             ownerIsAdmin?: boolean;
-            /** @description What the token's creator wrote, 1 to 1024 characters; empty for a token the server makes for a purpose of its own (`createdVia` `upload`, `npm-web-login`, `device-login`). */
+            /** @description What the token's creator wrote, 1 to 1024 characters; empty for a token the server makes for a purpose of its own (`createdVia` `upload`, `npm-web-login`, `device-login`, `terraform-login`). */
             description: string;
             scope: components["schemas"]["TokenScope"];
             /**
@@ -17392,9 +17469,9 @@ export interface components {
             /** @description The ID of the principal that created the token. */
             createdBy: string | null;
             /**
-             * @description How the token was made: `ui`, `api`, `npm-web-login`, `device-login`, `admin-cli`, `rotation`, `ci-exchange`, or `upload`, the
-             *     token of an upload from the screen. A token of `upload`, `npm-web-login` or `device-login` has no `description`; a screen words
-             *     it by this value and, for a login, `createdAt` (Q-UI-1653).
+             * @description How the token was made: `ui`, `api`, `npm-web-login`, `device-login`, `terraform-login`, `admin-cli`, `rotation`,
+             *     `ci-exchange`, or `upload`, the token of an upload from the screen. A token of `upload`, `npm-web-login`, `device-login` or
+             *     `terraform-login` has no `description`; a screen words it by this value and, for a login, `createdAt` (Q-UI-1653).
              */
             createdVia: string;
             /** Format: date-time */
@@ -39988,6 +40065,94 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    authorizeCode: {
+        parameters: {
+            query?: {
+                response_type?: string;
+                client_id?: string;
+                redirect_uri?: string;
+                state?: string;
+                code_challenge?: string;
+                code_challenge_method?: string;
+                /** @description Ignored: the token's scope is the login's own (Q-AUTH-688). */
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approval page of the new login. */
+            302: {
+                headers: {
+                    Location?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The OAuth error response (`invalid_request`, `unauthorized_client`, `unsupported_response_type`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceGrantError"];
+                };
+            };
+            /** @description `slow_down` with `Retry-After`: the address started too many logins (`auth.flow_starts`). */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceGrantError"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    exchangeAuthorizationCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["CodeTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The personal access token. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    Pragma?: "no-cache";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceToken"];
+                };
+            };
+            /** @description The OAuth error response (`invalid_grant`, `invalid_request`, `invalid_client`, `unsupported_grant_type`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceGrantError"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     getCliLogin: {
         parameters: {
             query?: never;
@@ -40034,12 +40199,15 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Approved; the client's next poll collects the token. */
-            204: {
+            /** @description Approved; the client's next poll collects the token, or its exchange of the code the redirect carries. */
+            200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["CliLoginApproved"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];

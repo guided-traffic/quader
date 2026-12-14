@@ -27,6 +27,8 @@ type row struct {
 	selfRotatable                                  bool
 	// userCode draws a user code (the device grant).
 	userCode bool
+	// redirectURI, codeChallenge, state and host are what a Terraform login's authorization request named.
+	redirectURI, codeChallenge, state, host string
 }
 
 // insert writes a pending login and returns its user code, "" for npm. Only hashes of the public ID and the poll secret are stored.
@@ -45,7 +47,8 @@ func (s *Service) insert(ctx context.Context, r row) (string, error) {
 			rows, err := principal.Queries(tx).CLILoginInsert(ctx, q.CLILoginInsertParams{
 				ID: principal.NewID(), PublicIDSha256: hashOf(r.publicID), PollSecretSha256: hashOf(r.pollSecret), ClientKind: r.kind,
 				ClientName: r.client, RepositoryKey: r.repository, UserCode: code, RequestedAddr: addr, RequestedUa: truncate(r.userAgent, 512),
-				TokenScope: string(r.scope), SelfRotatable: r.selfRotatable, TtlSecs: s.o.Config.TTL.Seconds(),
+				TokenScope: string(r.scope), SelfRotatable: r.selfRotatable, RedirectUri: r.redirectURI, CodeChallenge: r.codeChallenge,
+				OauthState: r.state, LoginHost: r.host, TtlSecs: s.o.Config.TTL.Seconds(),
 			})
 			n = len(rows)
 			return err
@@ -99,7 +102,7 @@ func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 	m := &metrics{
 		logins: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_auth_cli_logins_total",
-			Help: "Command-line logins by kind (npm, device) and step: started, approved, denied, issued (the token was collected).",
+			Help: "Command-line logins by kind (npm, device, terraform) and step: started, approved, denied, issued (the token was collected).",
 		}, []string{"kind", "outcome"}),
 		pollRefused: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "quader_auth_cli_poll_refused_total",

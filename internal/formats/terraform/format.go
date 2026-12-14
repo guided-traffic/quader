@@ -187,7 +187,7 @@ func (f Format) Routes() []formats.Route {
 	routes := []formats.Route{
 		{
 			Name: RouteDiscovery, Method: http.MethodGet, Template: "/.well-known/terraform.json", Examples: []string{DiscoveryPath},
-			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.discovery,
+			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.discovery, AnswersAnonymous: true,
 		},
 		{
 			Name: RouteModuleVersions, Method: http.MethodGet, Template: "/v1/modules/{namespace}/{name}/{system}/versions",

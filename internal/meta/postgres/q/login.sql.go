@@ -151,7 +151,8 @@ SELECT c.id::text AS id, c.client_kind, coalesce(c.client_name, '')::text AS cli
        coalesce(host(c.requested_addr), '')::text AS requested_addr, coalesce(c.requested_ua, '')::text AS requested_ua, c.status,
        coalesce(d.name, '')::text AS decided_by_name, coalesce(c.token_scope::text, '')::text AS token_scope,
        coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs, c.token_self_rotatable, c.refused_poll_count,
-       coalesce(host(c.last_refused_addr), '')::text AS last_refused_addr, c.last_refused_at, c.created_at, c.expires_at
+       coalesce(host(c.last_refused_addr), '')::text AS last_refused_addr, c.last_refused_at, c.created_at, c.expires_at,
+       coalesce(c.login_host, '')::text AS login_host
   FROM cli_login c LEFT JOIN principal d ON d.id = c.decided_by
  WHERE c.public_id_sha256 = $1::bytea AND c.expires_at > now()
 `
@@ -174,6 +175,7 @@ type CLILoginByPublicIDRow struct {
 	LastRefusedAt      pgtype.Timestamptz
 	CreatedAt          pgtype.Timestamptz
 	ExpiresAt          pgtype.Timestamptz
+	LoginHost          string
 }
 
 // The record the approval page shows (R-AUTH-034 step 2). An expired login is not found: it can no longer be decided or polled.
@@ -204,6 +206,7 @@ func (q *Queries) CLILoginByPublicID(ctx context.Context, publicIDSha256 []byte)
 			&i.LastRefusedAt,
 			&i.CreatedAt,
 			&i.ExpiresAt,
+			&i.LoginHost,
 		); err != nil {
 			return nil, err
 		}
@@ -402,14 +405,26 @@ func (q *Queries) CLILoginDevicePoll(ctx context.Context, pollSecretSha256 []byt
 	return items, nil
 }
 
+const cLILoginEnd = `-- name: CLILoginEnd :exec
+UPDATE cli_login SET expires_at = now() WHERE id = $1::text::uuid
+`
+
+// A refused exchange of a known code ends its login (Q-AUTH-689): the code is spent, the record is gone, and session-cleanup deletes the row.
+func (q *Queries) CLILoginEnd(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, cLILoginEnd, id)
+	return err
+}
+
 const cLILoginInsert = `-- name: CLILoginInsert :many
 INSERT INTO cli_login (id, public_id_sha256, poll_secret_sha256, client_kind, client_name, repository_key, user_code,
-                       requested_addr, requested_ua, status, token_scope, token_self_rotatable, expires_at)
+                       requested_addr, requested_ua, status, token_scope, token_self_rotatable, redirect_uri, code_challenge,
+                       oauth_state, login_host, expires_at)
 SELECT $1::text::uuid, $2::bytea, $3::bytea, $4::text,
        NULLIF($5::text, ''), NULLIF($6::text, ''), NULLIF($7::text, ''),
        NULLIF($8::text, '')::inet, NULLIF($9::text, ''), 'pending',
        NULLIF($10::text, '')::jsonb, $11::boolean,
-       now() + make_interval(secs => $12::float8)
+       NULLIF($12::text, ''), NULLIF($13::text, ''), NULLIF($14::text, ''),
+       NULLIF($15::text, ''), now() + make_interval(secs => $16::float8)
  WHERE $7::text = ''
     OR NOT EXISTS (SELECT 1 FROM cli_login
                     WHERE user_code = $7::text AND status = 'pending' AND expires_at > now())
@@ -428,6 +443,10 @@ type CLILoginInsertParams struct {
 	RequestedUa      string
 	TokenScope       string
 	SelfRotatable    bool
+	RedirectUri      string
+	CodeChallenge    string
+	OauthState       string
+	LoginHost        string
 	TtlSecs          float64
 }
 
@@ -436,7 +455,7 @@ type CLILoginInsertRow struct {
 	ExpiresAt pgtype.Timestamptz
 }
 
-// A pending command-line login of npm's web login or of the device grant (R-AUTH-034, R-AUTH-036). A device login's user code is
+// A pending command-line login of npm's web login, of the device grant or of Terraform's login (R-AUTH-034, R-AUTH-036). A device login's user code is
 // unique among the pending logins: the statement inserts nothing while a pending login holds the code, and the caller draws another.
 func (q *Queries) CLILoginInsert(ctx context.Context, arg CLILoginInsertParams) ([]CLILoginInsertRow, error) {
 	rows, err := q.db.Query(ctx, cLILoginInsert,
@@ -451,6 +470,10 @@ func (q *Queries) CLILoginInsert(ctx context.Context, arg CLILoginInsertParams) 
 		arg.RequestedUa,
 		arg.TokenScope,
 		arg.SelfRotatable,
+		arg.RedirectUri,
+		arg.CodeChallenge,
+		arg.OauthState,
+		arg.LoginHost,
 		arg.TtlSecs,
 	)
 	if err != nil {
@@ -461,6 +484,98 @@ func (q *Queries) CLILoginInsert(ctx context.Context, arg CLILoginInsertParams) 
 	for rows.Next() {
 		var i CLILoginInsertRow
 		if err := rows.Scan(&i.CreatedAt, &i.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginIssueCode = `-- name: CLILoginIssueCode :many
+UPDATE cli_login SET poll_secret_sha256 = $1::bytea
+ WHERE id = $2::text::uuid AND client_kind = 'terraform' AND status = 'approved' AND expires_at > now()
+RETURNING coalesce(redirect_uri, '')::text AS redirect_uri, coalesce(oauth_state, '')::text AS oauth_state
+`
+
+type CLILoginIssueCodeParams struct {
+	CodeSha256 []byte
+	ID         string
+}
+
+type CLILoginIssueCodeRow struct {
+	RedirectUri string
+	OauthState  string
+}
+
+// The authorization code of an approved Terraform login (R-AUTH-036, Q-AUTH-689): in the transaction of the approval, its SHA-256 takes
+// the place of the random poll secret no one knew, and the redirect the browser follows comes back with the client's state.
+func (q *Queries) CLILoginIssueCode(ctx context.Context, arg CLILoginIssueCodeParams) ([]CLILoginIssueCodeRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginIssueCode, arg.CodeSha256, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginIssueCodeRow{}
+	for rows.Next() {
+		var i CLILoginIssueCodeRow
+		if err := rows.Scan(&i.RedirectUri, &i.OauthState); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cLILoginLockByCode = `-- name: CLILoginLockByCode :many
+SELECT c.id::text AS id, c.status, (c.expires_at <= now())::boolean AS expired, coalesce(c.redirect_uri, '')::text AS redirect_uri,
+       coalesce(c.code_challenge, '')::text AS code_challenge, coalesce(c.decided_by::text, '')::text AS decided_by,
+       coalesce(c.token_scope::text, '')::text AS token_scope, coalesce(extract(epoch FROM c.token_ttl), 0)::bigint AS token_ttl_secs,
+       c.token_self_rotatable
+  FROM cli_login c
+ WHERE c.poll_secret_sha256 = $1::bytea AND c.client_kind = 'terraform'
+   FOR UPDATE OF c
+`
+
+type CLILoginLockByCodeRow struct {
+	ID                 string
+	Status             string
+	Expired            bool
+	RedirectUri        string
+	CodeChallenge      string
+	DecidedBy          string
+	TokenScope         string
+	TokenTtlSecs       int64
+	TokenSelfRotatable bool
+}
+
+// One exchange of a Terraform login's authorization code (R-AUTH-036) under the row's lock: the checks of the exchange read what the
+// authorization request named, and the approved login is consumed in the transaction that mints its token.
+func (q *Queries) CLILoginLockByCode(ctx context.Context, codeSha256 []byte) ([]CLILoginLockByCodeRow, error) {
+	rows, err := q.db.Query(ctx, cLILoginLockByCode, codeSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CLILoginLockByCodeRow{}
+	for rows.Next() {
+		var i CLILoginLockByCodeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Expired,
+			&i.RedirectUri,
+			&i.CodeChallenge,
+			&i.DecidedBy,
+			&i.TokenScope,
+			&i.TokenTtlSecs,
+			&i.TokenSelfRotatable,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

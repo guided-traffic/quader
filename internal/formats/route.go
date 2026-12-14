@@ -177,6 +177,12 @@ type Route struct {
 	// [Host.Logins] alone. The repository must still exist and be of the format. Register refuses it on a route whose action is not
 	// read or whose kind is not Volatile, so an identity route never serves content and is never a write of the repository.
 	Identity bool
+	// AnswersAnonymous marks a document route whose handler answers an anonymous caller who may not read the repository with what the
+	// caller needs to log in and with nothing of the repository (terraform's service discovery with login.v1 alone, formats/terraform.md
+	// R-TF-002, ADR-550). The dispatcher's coarse check passes an anonymous caller it refuses on to the handler, whose own Authorize
+	// decides the document; every other refusal stands. Register refuses it on a route that is no GET of the kind Computed with the
+	// action read.
+	AnswersAnonymous bool
 	// ClientDigest says whether every client of the format checks the whole body of the route's answer against a digest it knew
 	// before the request (storage.md R-STOR-071, Q-STOR-286); only a route that declares it hands a download to a signed link of the
 	// object store (R-STOR-070). Register refuses a declaration on a route that is no GET of the kind Download, or without Against

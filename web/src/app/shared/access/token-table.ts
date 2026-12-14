@@ -33,9 +33,9 @@ export function scopeSummary(scope: TokenScope): string {
 /**
  * What a token is called on the screen: its description, as its owner wrote it, or for a token the server stores without one the
  * screen's words from how it was created (Q-UI-1653): the token of an upload from the screen (`createdVia` `upload`, R-ANS-061,
- * R-NUGET-006), whose scope names the repository; the token of npm's web login (`npm-web-login`, R-AUTH-034) and of a command-line
- * tool's browser login (`device-login`, R-AUTH-036), each with its creation time in the reader's format, which tells one login's
- * token from the next.
+ * R-NUGET-006), whose scope names the repository; the token of npm's web login (`npm-web-login`, R-AUTH-034), of a command-line
+ * tool's browser login (`device-login`, R-AUTH-036) and of terraform login or tofu login (`terraform-login`, Q-UI-2133), each with its
+ * creation time in the reader's format, which tells one login's token from the next.
  */
 export function tokenName(token: Pick<Token, 'description' | 'createdVia' | 'createdAt'>): string {
   if (token.description !== '') return token.description;
@@ -47,6 +47,8 @@ export function tokenName(token: Pick<Token, 'description' | 'createdVia' | 'cre
       return $localize`:@@token-table.name.npm-web-login:npm login on ${at}:time:`;
     case 'device-login':
       return $localize`:@@token-table.name.device-login:Command-line login on ${at}:time:`;
+    case 'terraform-login':
+      return $localize`:@@token-table.name.terraform-login:Terraform login on ${at}:time:`;
     default:
       return '';
   }

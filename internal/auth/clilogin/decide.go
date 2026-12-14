@@ -61,24 +61,31 @@ func (s *Service) Verify(ctx context.Context, a Approver, typed string) (Record,
 	return rec, pub, err
 }
 
+// Approved is what an approval answers: for a Terraform login, the loopback address with the code and the client's state, which the
+// approval page opens (Q-API-567); empty for the logins whose clients poll.
+type Approved struct {
+	RedirectURL string
+}
+
 // Approve decides a pending login for the approver (R-AUTH-034 step 2, R-AUTH-036): final, bound to the approver, who owns the token
-// the next poll mints. The token's creation is checked now (scope, lifetime, the groups a personal token is restricted to), so a
-// login the tool could not receive is refused here. A login decided before answers 409, an unknown or expired one 404; the local
-// administrator answers 403 break_glass_restricted.
-func (s *Service) Approve(ctx context.Context, a Approver, publicID string, in Approval) error {
+// the next poll or exchange mints. The token's creation is checked now (scope, lifetime, the groups a personal token is restricted to),
+// so a login the tool could not receive is refused here. A Terraform login gets its authorization code in the same transaction, and its
+// redirect comes back (Q-AUTH-689). A login decided before answers 409, an unknown or expired one 404; the local administrator answers
+// 403 break_glass_restricted.
+func (s *Service) Approve(ctx context.Context, a Approver, publicID string, in Approval) (Approved, error) {
 	if a.BreakGlass {
-		return breakGlass()
+		return Approved{}, breakGlass()
 	}
 	rec, err := s.Record(ctx, publicID)
 	if err != nil {
-		return err
+		return Approved{}, err
 	}
 	if rec.Status != StatusPending {
-		return decided(rec.Status)
+		return Approved{}, decided(rec.Status)
 	}
 	secs, err := chosenTTL(rec.OfferedTTL, in.TTLSeconds)
 	if err != nil {
-		return err
+		return Approved{}, err
 	}
 	sc := rec.Scope
 	if in.Scope != nil {
@@ -89,9 +96,11 @@ func (s *Service) Approve(ctx context.Context, a Approver, publicID string, in A
 		Caller: a.Caller, Type: token.TypePAT, OwnerID: a.ID, Scope: sc, TTL: token.TTLRequest{Seconds: &secs},
 		SelfRotatable: rec.SelfRotatable && keep, Via: via(rec.Kind),
 	}); err != nil {
-		return err
+		return Approved{}, err
 	}
-	return s.decide(ctx, publicID, func(tx meta.Tx, qs *q.Queries) (bool, error) {
+	var out Approved
+	err = s.decide(ctx, publicID, func(tx meta.Tx, qs *q.Queries) (bool, error) {
+		out = Approved{}
 		rows, err := qs.CLILoginApprove(ctx, q.CLILoginApproveParams{
 			DecidedBy: a.ID, TokenScope: string(in.Scope), TtlSecs: float64(secs), KeepSelfRotation: keep, PublicIDSha256: hashOf(publicID),
 		})
@@ -104,15 +113,39 @@ func (s *Service) Approve(ctx context.Context, a Approver, publicID string, in A
 		if r.TokenScope != "" {
 			d["scope"] = json.RawMessage(r.TokenScope)
 		}
+		if r.ClientKind == KindTerraform {
+			if out, err = s.issueCode(ctx, qs, r.ID); err != nil {
+				return false, err
+			}
+		}
 		s.m.logins.WithLabelValues(r.ClientKind, "approved").Inc()
 		return true, s.o.Audit.RecordTx(ctx, tx, audit.Event{
 			Type: audit.EventCLILoginApproved, Outcome: audit.Success, Actor: a.Caller.Actor, Source: a.Caller.Source,
 			Subject: audit.Subject{Kind: "cli_login", ID: r.ID}, Repository: r.RepositoryKey, Details: mustJSON(d),
 		})
 	})
+	if err != nil {
+		return Approved{}, err
+	}
+	return out, nil
 }
 
-// Deny decides a pending login as denied for the approver: final; npm's next poll answers 403 and the device's access_denied.
+// issueCode gives an approved Terraform login its authorization code (Q-AUTH-689): 256 random bits whose hash takes the place of the
+// poll secret, handed to the browser in the redirect and stored nowhere else.
+func (s *Service) issueCode(ctx context.Context, qs *q.Queries, id string) (Approved, error) {
+	code := randomSecret(32)
+	rows, err := qs.CLILoginIssueCode(ctx, q.CLILoginIssueCodeParams{ID: id, CodeSha256: hashOf(code)})
+	if err != nil {
+		return Approved{}, err
+	}
+	if len(rows) == 0 {
+		return Approved{}, notFound()
+	}
+	return Approved{RedirectURL: redirectWithCode(rows[0].RedirectUri, code, rows[0].OauthState)}, nil
+}
+
+// Deny decides a pending login as denied for the approver: final; npm's next poll answers 403 and the device's access_denied. A
+// Terraform login is not redirected to its loopback (Q-AUTH-689): its client waits until the person stops it.
 func (s *Service) Deny(ctx context.Context, a Approver, publicID string) error {
 	if a.BreakGlass {
 		return breakGlass()

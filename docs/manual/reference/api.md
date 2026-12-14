@@ -402,16 +402,18 @@ The sign-in options and the caller's principal and credential.
 
 ## `cli-login`
 
-The browser login of command-line tools, npm's web login and the device grant.
+The browser login of command-line tools, npm's web login, the device grant and Terraform's login.
 
 <details>
-<summary>6 operations</summary>
+<summary>8 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | Start the browser login of a command-line tool (device grant) | `POST` `/api/v1/auth/device/authorize` | Anyone |
 | Collect the token of an approved device login | `POST` `/api/v1/auth/device/token` | Anyone |
 | Find the device login of a typed user code | `POST` `/api/v1/auth/device/verify` | Signed in |
+| Start terraform login or tofu login (authorization code grant) | `GET` `/api/v1/auth/code/authorize` | Anyone |
+| Exchange the code of an approved terraform login for its token | `POST` `/api/v1/auth/code/token` | Anyone |
 | Read a command-line login waiting for its approval | `GET` `/api/v1/auth/cli-logins/{publicId}` | Signed in |
 | Approve a command-line login | `POST` `/api/v1/auth/cli-logins/{publicId}/approve` | Signed in; a recent sign-in |
 | Deny a command-line login | `POST` `/api/v1/auth/cli-logins/{publicId}/deny` | Signed in; a recent sign-in |

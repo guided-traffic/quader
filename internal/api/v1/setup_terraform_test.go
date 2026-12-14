@@ -84,6 +84,7 @@ func TestR_TF_012_TheSetupOfATerraformRepository(t *testing.T) {
 		"terraform.configure.token-env":            "export TF_TOKEN_tf__registry_example_com=\"${QUADER_TOKEN}\"\n",
 		"terraform.configure.token-env-powershell": "$env:TF_TOKEN_tf__registry_example_com = \"$env:QUADER_TOKEN\"\n",
 		"terraform.configure.token-env-cmd":        "set TF_TOKEN_tf__registry_example_com=%QUADER_TOKEN%\n",
+		"terraform.configure.login":                "terraform login tf-registry.example.com\n",
 		"terraform.configure.terraformrc":          credentials("~/.terraformrc", "tf-registry.example.com"),
 		"terraform.install.module":                 module("tf-registry.example.com", "<version>"),
 		"terraform.install.provider":               provider("tf-registry.example.com", "inventory", "acme/inventory", "<version>"),
@@ -92,6 +93,7 @@ func TestR_TF_012_TheSetupOfATerraformRepository(t *testing.T) {
 		"terraform.publish.provider":               publishProvider,
 	})
 	want("OpenTofu on a bound host with a port: no variable names it", render(terraform.ClientTofu, credEnv, "tf.example.com:8443"), map[string]string{
+		"tofu.configure.login":  "tofu login tf.example.com:8443\n",
 		"tofu.configure.tofurc": credentials("~/.tofurc", "tf.example.com:8443"),
 		"tofu.install.module":   module("tf.example.com:8443", "<version>"),
 		"tofu.install.provider": provider("tf.example.com:8443", "inventory", "acme/inventory", "<version>"),

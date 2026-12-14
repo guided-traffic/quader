@@ -827,6 +827,10 @@ type CliLogin struct {
 	LastPolledAt       pgtype.Timestamptz
 	CreatedAt          pgtype.Timestamptz
 	ExpiresAt          pgtype.Timestamptz
+	RedirectUri        pgtype.Text
+	CodeChallenge      pgtype.Text
+	OauthState         pgtype.Text
+	LoginHost          pgtype.Text
 }
 
 type ClientCertificate struct {

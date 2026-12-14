@@ -8,7 +8,7 @@ Publish and install modules and providers with Terraform and OpenTofu, cache pub
 | Remote | the providers of a public registry, each version verified before it is fetched | through the network mirror of the CLI configuration; the provider keeps its address, such as `registry.terraform.io/hashicorp/null` |
 | Virtual | one address for a team's modules and providers: those of its members, in their order | as a local repository by its bound host, and as a remote through its network mirror |
 
-**Set up client** renders the snippets of both clients for the repository you look at. Terraform reads `~/.terraformrc`, OpenTofu `~/.tofurc`.
+**Set up client** renders the snippets of both clients for the repository you look at.
 
 ![Set up client of a Terraform repository bound to a host: the host as its address, the client, the token and the step Configure with the host's token variable](../shots/setup-terraform.light.png)
 
@@ -40,6 +40,13 @@ terraform {
 ```
 
 A host with a port takes no variable; **Set up client** then shows the `credentials` block a shell appends to `~/.terraformrc` or `~/.tofurc`. In a CI job, the job's snippet exports the variable after the token exchange.
+
+Or let the client log in through the browser ([From a command-line tool](../use/access-tokens.md#from-a-command-line-tool-through-the-browser)):
+
+```sh
+mkdir -p ~/.terraform.d                    # Terraform saves the token only into an existing directory
+terraform login tf.nordwind-logistik.de    # example; tofu login likewise
+```
 
 ## Install and publish
 
@@ -145,7 +152,6 @@ A reindex (`POST …/reindex` in the [API](../reference/api.md#repositories), wi
 
 ## Not available
 
-- `terraform login` and `tofu login`: use the token variable.
 - A state backend: keep the state in a bucket of its own.
 - A reindex from the repository's page: use the API.
 - The inputs and outputs of a module as a table: read them in its README.

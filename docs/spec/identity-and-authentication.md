@@ -2289,7 +2289,8 @@ matched by the scanner pattern above. Consequences for the Quader tokens:
 - ID (UUIDv7), type, owner principal, description: what the token's creator wrote, the name the token lists show, without a
   bidirectional control ([architecture.md](architecture.md) R-ARCH-005, 400 `validation_failed`); a token the server makes for a purpose of its own
   has none, and the screen words it from `createdVia` (the token of an upload from the screen, `upload`; a Bastion's declared token,
-  `configuration`; the token of the npm web login, `npm-web-login`, and of the device login, `device-login`, with its creation time),
+  `configuration`; the token of the npm web login, `npm-web-login`, of the device login, `device-login`, and of Terraform's login,
+  `terraform-login`, with its creation time),
   as the server stores no phrase it makes up
   ([api-and-ui.md](api-and-ui.md#q-ui-1653--the-server-stores-no-phrase-it-makes-up-the-screen-words-the-thing-from-a-fact-of-the-api) Q-UI-1653);
 - scope (R-AUTH-024);
@@ -2542,12 +2543,12 @@ CREATE TABLE api_token (
   description        text        NOT NULL CHECK (char_length(description) <= 1024
                                                  AND (char_length(description) >= 1
                                                       OR created_via IN ('upload', 'configuration', 'npm-web-login',
-                                                                         'device-login'))),
+                                                                         'device-login', 'terraform-login'))),
   scope              jsonb       NOT NULL,                          -- R-AUTH-024
   self_rotatable     boolean     NOT NULL DEFAULT false,            -- R-AUTH-030
   created_at         timestamptz NOT NULL DEFAULT now(),
   created_by         uuid        REFERENCES principal (id) ON DELETE SET NULL,
-  created_via        text        NOT NULL CHECK (created_via IN ('ui', 'api', 'npm-web-login', 'device-login',
+  created_via        text        NOT NULL CHECK (created_via IN ('ui', 'api', 'npm-web-login', 'device-login', 'terraform-login',
                                                                 'admin-cli', 'rotation', 'ci-exchange', 'configuration',
                                                                 'upload')),
   expires_at         timestamptz,                                    -- NULL only for an allowed non-expiring SAT
@@ -3520,8 +3521,8 @@ Data model (shared with R-AUTH-036):
 CREATE TABLE cli_login (
   id                 uuid        PRIMARY KEY,
   public_id_sha256   bytea       NOT NULL UNIQUE,
-  poll_secret_sha256 bytea       NOT NULL UNIQUE,
-  client_kind        text        NOT NULL CHECK (client_kind IN ('npm', 'device')),
+  poll_secret_sha256 bytea       NOT NULL UNIQUE,  -- terraform: a value no one learns, replaced by the code's hash at the approval
+  client_kind        text        NOT NULL CHECK (client_kind IN ('npm', 'device', 'terraform')),
   client_name        text,                         -- device flow: client_id given by the tool
   repository_key     text,                         -- npm: the registry the login started on, '<projectKey>/<repoKey>'
   user_code          text,                         -- device flow only
@@ -3536,6 +3537,10 @@ CREATE TABLE cli_login (
   last_refused_addr  inet,
   last_refused_at    timestamptz,
   last_polled_at     timestamptz,                  -- device flow: slow_down across replicas (R-AUTH-036)
+  redirect_uri       text,                         -- terraform: the loopback redirect of the authorization request
+  code_challenge     text,                         -- terraform: the S256 challenge
+  oauth_state        text,                         -- terraform: the state the redirect echoes
+  login_host         text,                         -- terraform: the host the client logs in to, as the page names it
   created_at         timestamptz NOT NULL DEFAULT now(),
   expires_at         timestamptz NOT NULL
 );
@@ -3678,6 +3683,51 @@ ways:
   `self_rotatable=true`. The approval page shows that request, the approver may decline it, and
   the PAT records the outcome as `selfRotatable`.
 
+**Terraform's login.** `terraform login <host>` and `tofu login <host>` take the authorization code grant of
+[RFC 6749 §4.1](https://www.rfc-editor.org/rfc/rfc6749#section-4.1) with PKCE ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)), which
+the service `login.v1` of the host's discovery document announces ([formats/terraform.md](formats/terraform.md) R-TF-002,
+[Q-TF-91](formats/terraform.md#q-tf-91--loginv1-announces-the-client-terraform-cli-the-ports-10000-to-10010-and-the-two-endpoints-on-the-host-asked)).
+The login is a third `client_kind`, `terraform`, of the same table and the same approval page; the browser carries the code from the
+approval to the client's loopback listener, so no poll is needed.
+
+```mermaid
+sequenceDiagram
+  participant C as terraform login / tofu login
+  participant B as Browser
+  participant Q as Quader
+  C->>Q: GET /.well-known/terraform.json (anonymous)
+  Q-->>C: login.v1: client, authz, token, ports
+  Note over C: listens on 127.0.0.1, a port of 10000-10010
+  C->>B: opens authz with client_id, redirect_uri, state, S256 challenge
+  B->>Q: GET /api/v1/auth/code/authorize
+  Q-->>B: 302 to server.base_url/ui/cli-login/{publicId}
+  B->>Q: POST /api/v1/auth/cli-logins/{publicId}/approve (session, CSRF, recent sign-in)
+  Q-->>B: 200 redirectUrl = http://localhost:port/login?code&state
+  B->>C: GET the redirect
+  C->>Q: POST /api/v1/auth/code/token (code, code_verifier, client_id, redirect_uri)
+  Q-->>C: 200 access_token qdr_pat_…, once
+```
+
+| Method and path | Request | Response |
+|---|---|---|
+| `GET /api/v1/auth/code/authorize` | query `response_type=code`, `client_id=terraform-cli`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method=S256` | 302 to the approval page on `server.base_url` ([Q-AUTH-690](#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url)); 400 `invalid_request`, `unauthorized_client` or `unsupported_response_type`, shown in the browser and never sent to the redirect; 429 `slow_down` over `auth.flow_starts` |
+| `POST /api/v1/auth/code/token` | form `grant_type=authorization_code`, `code`, `code_verifier`, `client_id`, `redirect_uri` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `invalid_grant` for a code that is unknown, spent or expired or whose verifier or redirect does not match, `invalid_client`, `unsupported_grant_type`, `invalid_request` |
+
+Both endpoints need no credential, ignore a session and answer in the OAuth error shape of the device endpoints
+([Q-API-566](api-and-ui.md#q-api-566--terraforms-login-has-two-endpoints-of-its-own-below-apiv1authcode)). The approval answers 200 with
+`redirectUrl`, which the page opens ([Q-API-567](api-and-ui.md#q-api-567--the-approval-answers-200-and-names-a-terraform-logins-redirect)).
+A denial sends nothing to the loopback: both clients ignore an `error` there and keep waiting, so the page tells the person to stop the
+client. The code, its single use and its refusals are
+[Q-AUTH-689](#q-auth-689--a-terraform-logins-code-is-256-random-bits-in-place-of-the-poll-secret-and-a-wrong-exchange-spends-it); the token
+is [Q-AUTH-688](#q-auth-688--a-terraform-logins-token-is-a-pat-that-reads-every-terraform-repository-of-the-person). A wrong verifier or
+redirect writes `cli_login.poll_refused` with the reason `code_verifier` once, since it ends the login; the decisions write
+`cli_login.approved` and `cli_login.denied` as for the other kinds.
+
+Built in [code.go](../../internal/auth/clilogin/code.go) (`StartCode`, `ExchangeCode`, `CheckRedirect`), the approval's code in
+[decide.go](../../internal/auth/clilogin/decide.go), the endpoints in [cli_login_api.go](../../internal/api/v1/cli_login_api.go)
+(`AuthorizeCode`, `ExchangeAuthorizationCode`) and the host's offer in [wire_clilogin.go](../../internal/app/wire_clilogin.go)
+(`CodeLogin`).
+
 Acceptance criteria:
 
 - A test client using a standard RFC 8628 library (for example `golang.org/x/oauth2`
@@ -3689,6 +3739,11 @@ Acceptance criteria:
 - The token response contains no `refresh_token`. A PAT from a request with
   `self_rotatable=true` that the approver kept can call `POST /api/v1/tokens/current/rotate`; one
   whose approver declined it gets 403.
+- `golang.org/x/oauth2` with `AuthCodeURL`, an S256 challenge and `Exchange` with the verifier obtains a PAT after the approval; a second
+  exchange of the code gets `invalid_grant`, and so does the right verifier after a wrong one. A redirect off the loopback, a port outside
+  10000 to 10010, a plain challenge and another `client_id` get 400 without a `Location`.
+- `terraform login` and `tofu login` of a bound host whose repository is private complete through the approval page and store a
+  `qdr_pat_` token that signs the approver in.
 
 ## Ollama keys
 
@@ -4283,7 +4338,7 @@ API, retention and log emission (INV-16).
 **Warnings.** An event has no severity. `warning` is the one way the model says that something happened and that an
 administrator should look at it, and the outcome filter of the audit log lists all of it. The events recorded with it:
 `user.groups.claim_missing` and `user.groups.result_skipped` (R-AUTH-008); a sign-in with the local administrator, its lock
-and its unlock (R-AUTH-014, R-AUTH-038); `cli_login.poll_refused`, reason `address_binding` (R-AUTH-034); and
+and its unlock (R-AUTH-014, R-AUTH-038); `cli_login.poll_refused`, reason `address_binding` (R-AUTH-034) or `code_verifier` (R-AUTH-036); and
 `system.backup.completed` of a run that ended `completed_with_warnings`
 ([backup-and-restore.md](backup-and-restore.md) R-BAK-014).
 
@@ -4314,8 +4369,8 @@ or authorization codes.
 | `technicaltoken.created`, `technicaltoken.updated`, `technicaltoken.deleted` | R-AUTH-045: the account, the token's ID and name; `token.created` and `token.revoked` of its secrets carry `technicalToken` | yes |
 | `bastion.created`, `bastion.updated`, `bastion.disabled`, `bastion.enabled`, `bastion.deleted` | R-BAS-004 ([bastion.md](bastion.md)); the token events of a Bastion token (`token.created`, `token.revoked`) carry `resource_type` `bastion` | yes; `bastion.disabled` and `bastion.deleted` carry a journal entry (Q-BAS-145, R-BAS-133), `bastion.updated` one when it removed networks (R-BAS-017) |
 | `bastion.handover.enabled`, `bastion.handover.disabled` | R-BAS-071 ([bastion.md](bastion.md)): the switch of a registration's handover per blob | yes; `bastion.handover.disabled` carries a journal entry |
-| `cli_login.approved`, `cli_login.denied` | R-AUTH-034, R-AUTH-036: `kind`, `client` or `registry`, the requesting address; an approval also `ttlSeconds`, `selfRotatable` and `scope`; the approver as actor | yes |
-| `cli_login.poll_refused` | R-AUTH-034 address binding, with the refused and the requesting address; outcome `warning` | yes, once per change of the refused address within a login, decided under the row's lock (R-AUTH-034) |
+| `cli_login.approved`, `cli_login.denied` | R-AUTH-034, R-AUTH-036: `kind` (`npm`, `device`, `terraform`), `client` or `registry`, the requesting address; an approval also `ttlSeconds`, `selfRotatable` and `scope`; the approver as actor | yes |
+| `cli_login.poll_refused` | R-AUTH-034 address binding, with the refused and the requesting address; R-AUTH-036 a Terraform login's code exchanged with a wrong verifier or redirect (reason `code_verifier`), with the refused address; outcome `warning` | yes, once per change of the refused address within a login, decided under the row's lock (R-AUTH-034); once per Terraform login, which the refusal ends |
 | `settings.auth.changed` | R-AUTH-040 | yes |
 | `user.external_changed` | R-AUTH-044: the user's ID and name, `external` before and after | yes |
 | `group.external_changed` | R-AUTH-044: the group's ID and name, `membersExternal` before and after; the members are not each logged | yes |
@@ -7954,6 +8009,60 @@ owner objects. Built: `authSettings` of [authsettings_api.go](../../internal/api
 **Choice:** (a). The name is no secret of the account (its password and keys are); a reader of the settings is an administrator or holds
 `settings:read`. **Applied in the spec:** R-AUTH-040.
 
+### Q-AUTH-688 · A Terraform login's token is a PAT that reads every Terraform repository of the person
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+owner objects. Built: `TerraformScope` of [code.go](../../internal/auth/clilogin/code.go), `ViaTerraformLogin` of
+[token/service.go](../../internal/auth/token/service.go).
+
+Both clients use the token they store for everything they do with the host: discovery, module and provider versions, downloads. Neither
+publishes; Quader's upload is curl's (R-TF-004). The authorization endpoint is one path of the installation, which knows the host but not
+the repository bound to it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A PAT of `createdVia: terraform-login`, scope read on `@any:terraform`, lifetime `auth.cli_login.token_ttl` capped by the PAT maximum, which the approver may shorten (chosen) | One token per login, listed and revoked with the person's tokens as "Terraform login on <time>" ([Q-UI-2133](api-and-ui.md#q-ui-2133--a-terraform-logins-token-is-listed-as-a-terraform-login-on-its-time)) | Covers what the clients do on every host of the installation with one login; no write right leaves the browser; the person's existing token page revokes it | Reads every Terraform repository the person reads, not only the one bound to the host (H-3655) |
+| (b) Scope read on the one repository bound to the host | The narrowest token (a virtual repository's members are read through it, R-AUTHZ-009) | Least privilege | The repository must travel through the authorization request, a parameter of the announced endpoint the client keeps; every host needs a login of its own |
+| (c) The person's whole rights, as npm's default | The device grant's default | Nothing to explain | A Terraform client never writes; a stored file with write rights on every repository is a gift |
+
+**Choice:** (a). No refresh token, as for the device grant (Q-AUTH-3): the person runs the login again. **Applied in the spec:** R-AUTH-036,
+[formats/terraform.md](formats/terraform.md) R-TF-009, [api-and-ui.md](api-and-ui.md) R-UI-004.
+
+### Q-AUTH-689 · A Terraform login's code is 256 random bits in place of the poll secret, and a wrong exchange spends it
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+owner objects. Built: `issueCode` of [decide.go](../../internal/auth/clilogin/decide.go), `ExchangeCode` of
+[code.go](../../internal/auth/clilogin/code.go).
+
+RFC 6749 §4.1.2 asks for a short-lived code of single use and §10.5 for its revocation when it is used twice. The row already has a
+column whose hash finds it under a lock and whose consumption mints exactly one token.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The approval issues 256 random bits, whose SHA-256 replaces `poll_secret_sha256` in its transaction; the code lives until the row expires (`auth.cli_login.ttl`); a known code with a wrong verifier or redirect ends the login (chosen) | The poll secret of a pending terraform row is a random value no one learns | One lock and one conditional consumption for every kind; an intercepted code is spent by its first wrong try and yields nothing; the code is never stored in plain | The code may be exchanged until the login's end, not within a minute |
+| (b) A column of its own with a lifetime of 60 s | A separate code | Closer to the RFC's "maximum of 10 minutes", narrower window | A column and an index more for the same lock; a slow client loses a login the person approved |
+| (c) A failed exchange counts but leaves the code valid | A counter per row | A client's mistake can be retried | Gives an attacker who holds the code tries at the verifier, which PKCE is meant to make useless |
+
+**Choice:** (a). A refusal of the authorization request and a denial are never sent to the loopback: the browser shows them, and an
+`error` at the loopback would only name the refusal to a listener that may not be the client. **Applied in the spec:** R-AUTH-036.
+
+### Q-AUTH-690 · A Terraform login's redirect is the loopback of the announced ports, and its approval page opens on server.base_url
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+owner objects. Built: `CheckRedirect` and `StartCode` of [code.go](../../internal/auth/clilogin/code.go).
+
+Both clients listen on `127.0.0.1` on a free port of the announced range and send `http://localhost:<port>/login` (their
+`command/login.go`). The host a client logs in to may be a bound host (R-EP-006) where the person has no session.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `http`, the host `localhost`, `127.0.0.1` or `[::1]`, a port from 10000 to 10010, the path `/login`, nothing else; the approval page opens on `server.base_url`, or the request's base URL where none is set (chosen) | The redirect must name the machine the browser runs on | The code never leaves that machine; the page opens where the person's session lives | A client with another path or port is refused |
+| (b) Any loopback port and path (RFC 8252 §7.3) | The native-app rule | Every loopback client | Nothing announces such a client; a wider door for no client |
+| (c) The approval page on the host asked | The page beside the client's host | One address | A bound host carries no UI session (R-EP-006), so the person signs in again or cannot |
+
+**Choice:** (a). The approval page names the host the client asked, so the person sees which host the token is for. **Applied in the
+spec:** R-AUTH-036, [api-and-ui.md](api-and-ui.md) R-UI-004.
+
 ## What this does not cover
 
 ### H-15 · Consent phishing of command-line browser login
@@ -7965,6 +8074,9 @@ approves. The approval page shows the requesting address and user agent and warn
 address differs, and R-AUTH-036's device flow requires a typed user code. Both reduce the risk
 but do not remove it; RFC 8628 §5.4 describes the same residual risk for device codes. Users
 must still recognise a login they did not start.
+
+Terraform's login (R-AUTH-036) is not open to it from afar: its code goes to the loopback of the machine the approving browser runs on,
+not to whoever started the login. What is left of it there is H-3654.
 
 ### H-16 · IdP-side deactivation without SCIM
 
@@ -8066,3 +8178,24 @@ Whoever obtains a signed request (its URL and its `Authorization` header) within
 scope it names, with the key's rights, because the nonce is not recorded (Q-AUTH-682). It gives no more than the response it was sent for:
 a registry token of that scope, which lives 300 seconds. What makes it real: a proxy in front of Quader that terminates TLS and logs request
 headers, read by someone other than the key's owner within the window.
+
+### H-3654 · A Terraform login's code reaches whatever listens on the loopback of the approving browser's machine
+
+Stage: the approval of a Terraform login (R-AUTH-036, Q-AUTH-690). Subject: a person who approves a login on a machine others share. Live
+on every installation; the login is on wherever a host offers `login.v1`.
+
+The approval sends the browser to `http://localhost:<port>/login` with the code. A second user of the same machine (a shared jump host,
+a terminal server) can start a Terraform login of their own, listen on its port and send its approval page to the person; if the person
+approves a login they did not start, the listener receives the code and exchanges it with its own verifier. PKCE does not help, since the
+verifier is the starter's. The approval page names the host and the starting address and warns to approve only a login one started; on a
+single-user machine a listener of the person's own programs is already inside their account.
+
+### H-3655 · A Terraform login's token reads every Terraform repository of the person, not only the host's
+
+Stage: the token a Terraform login mints (Q-AUTH-688). Subject: the person who approves it. Live on every installation where a host offers
+`login.v1`.
+
+The approval page names the host the client asked, but the token is not bound to it: it reads every Terraform repository its owner reads,
+on every endpoint that accepts personal access tokens, until it expires (30 days by default). What makes it real: the client stores it in
+plain text in `credentials.tfrc.json` of the person's home, where a backup or a copied home directory carries it. The person narrows it
+only by the lifetime on the approval page and revokes it with their tokens.

@@ -2,6 +2,7 @@ import { Component, LOCALE_ID, computed, effect, inject, input, signal, untracke
 import { RouterLink } from '@angular/router';
 import { CliLogin, CliLoginApi, CliLoginApproval } from '../../api/cli-login-api';
 import { ApiError } from '../../api/problem';
+import { BrowserNavigation } from '../../core/browser-navigation';
 import { live } from '../../core/live-refresh';
 import { SessionStore } from '../../core/session-store';
 import { formatDuration } from '../../shared/access/duration';
@@ -24,6 +25,25 @@ export const CLI_LOGIN_REFRESH_MS = 2_000;
 /** The shorter lifetimes the page offers below the one the login offers, in seconds (Q-UI-1793). */
 const SHORTER_LIFETIMES: readonly number[] = [7 * 86_400, 86_400, 3_600];
 
+/** What a decided login's line says of its client, per kind: approved (the client collects), consumed (it has its token), denied. */
+const CLI_LOGIN_STATE_TEXTS: Record<CliLogin['kind'], { approved: () => string; consumed: () => string; denied: () => string }> = {
+  npm: {
+    approved: () => $localize`:@@cli-login.approved.npm:npm collects its token with its next request.`,
+    consumed: () => $localize`:@@cli-login.consumed.npm:npm has its token. You can close this tab.`,
+    denied: () => $localize`:@@cli-login.denied.npm:npm gets no token.`,
+  },
+  device: {
+    approved: () => $localize`:@@cli-login.approved.device:The tool collects its token with its next request.`,
+    consumed: () => $localize`:@@cli-login.consumed.device:The tool has its token. You can close this tab.`,
+    denied: () => $localize`:@@cli-login.denied.device:The tool gets no token.`,
+  },
+  terraform: {
+    approved: () => $localize`:@@cli-login.approved.terraform:Your browser hands the code to the waiting terraform login or tofu login, which collects its token.`,
+    consumed: () => $localize`:@@cli-login.consumed.terraform:terraform login or tofu login has its token. You can close this tab.`,
+    denied: () => $localize`:@@cli-login.denied.terraform:No token: stop the waiting terraform login or tofu login with Ctrl+C.`,
+  },
+};
+
 /** What the page shows: its first read, a read that failed, a login that is gone (404), or the login's own state. */
 export type CliLoginPhase = 'loading' | 'failed' | 'gone' | CliLogin['status'];
 
@@ -45,11 +65,27 @@ export function approvalOf(login: CliLogin, choice: { lifetime: number; onlyRegi
 }
 
 /**
- * The approval page of a command-line login (R-UI-004, R-AUTH-034, R-AUTH-036): `/cli-login/{publicId}`, npm's `loginUrl`, and where the
- * device page leads after its code (Q-UI-1790). It says what asks (npm and its registry, or the tool and its code), from where and when,
+ * Whether an approval's redirect is the loopback address of a Terraform login (Q-AUTH-690): http on localhost, 127.0.0.1 or [::1] with
+ * the path /login. The page opens nothing else, whatever the answer names.
+ */
+export function loopbackRedirect(url: string | undefined): url is string {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) && u.pathname === '/login';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The approval page of a command-line login (R-UI-004, R-AUTH-034, R-AUTH-036): `/cli-login/{publicId}`, npm's `loginUrl`, where the
+ * device page leads after its code (Q-UI-1790), and where Terraform's authorization request sends the browser (Q-UI-2132). It says what asks (npm and its registry, or the tool and its code), from where and when,
  * and what the token will be able to do; the warning to approve only a login just started, the prominent one when the browser's address
  * differs from the start's, and the polls the address binding refused with R-AUTH-034's sentence. **Approve** (with the lifetime in its
- * field, "only this registry" for npm, the self-rotation a device asked for, Q-UI-1793) and **Deny** are final. The page reads the login
+ * field, "only this registry" for npm, the self-rotation a device asked for, Q-UI-1793) and **Deny** are final. A Terraform login names
+ * the host it logs in to and what its token reads; its approval opens the loopback address the answer names, where terraform login or
+ * tofu login takes the code. The page reads the login
  * again every 2 seconds while it is undecided or waits for its client (R-UI-213); a login that is gone (expired, never started, decided
  * and collected) is the server's 404 with every fact (R-UI-216). The local administrator holds no tokens: it sees the login and the
  * reason, no decision (Q-UI-1794). A decision that needs a recent sign-in opens the session's dialog (R-UI-004) and shows its answer.
@@ -67,6 +103,7 @@ export class CliLoginPage {
   private readonly api = inject(CliLoginApi);
   private readonly session = inject(SessionStore);
   private readonly locale = inject(LOCALE_ID);
+  private readonly navigation = inject(BrowserNavigation);
 
   protected readonly login = signal<CliLogin | null>(null);
   /** The failure of the first read, or the 404 that says the login is gone. */
@@ -85,6 +122,7 @@ export class CliLoginPage {
     return this.login()?.status ?? 'loading';
   });
   protected readonly npm = computed(() => this.login()?.kind === 'npm');
+  protected readonly terraform = computed(() => this.login()?.kind === 'terraform');
   /** The local administrator, who holds no tokens and so approves and denies nothing (Q-AUTH-644). */
   protected readonly breakGlass = computed(() => this.session.whoami()?.principal.kind === 'break_glass');
   /** Whoever decided, when it was not the viewer: "Approved by bob". */
@@ -104,6 +142,7 @@ export class CliLoginPage {
   protected readonly accessText = computed(() => {
     const t = this.login()?.token;
     if (!t) return '';
+    if (this.terraform()) return $localize`:@@cli-login.access.terraform:Read every Terraform repository you can read`;
     return t.scope ? scopeSummary(t.scope) : $localize`:@@cli-login.access.all:All your repository permissions, without administration`;
   });
 
@@ -112,27 +151,14 @@ export class CliLoginPage {
     const l = this.login();
     if (!l || l.status === 'pending') return null;
     const by = this.decidedByOther();
-    const npm = l.kind === 'npm';
+    const said = CLI_LOGIN_STATE_TEXTS[l.kind];
     switch (l.status) {
       case 'approved':
-        return [
-          by ? $localize`:@@cli-login.approved.by:Approved by ${by}:name:.` : $localize`:@@cli-login.approved:Approved.`,
-          npm
-            ? $localize`:@@cli-login.approved.npm:npm collects its token with its next request.`
-            : $localize`:@@cli-login.approved.device:The tool collects its token with its next request.`,
-        ].join(' ');
+        return [by ? $localize`:@@cli-login.approved.by:Approved by ${by}:name:.` : $localize`:@@cli-login.approved:Approved.`, said.approved()].join(' ');
       case 'consumed':
-        return [
-          by ? $localize`:@@cli-login.approved.by:Approved by ${by}:name:.` : '',
-          npm
-            ? $localize`:@@cli-login.consumed.npm:npm has its token. You can close this tab.`
-            : $localize`:@@cli-login.consumed.device:The tool has its token. You can close this tab.`,
-        ].join(' ').trim();
+        return [by ? $localize`:@@cli-login.approved.by:Approved by ${by}:name:.` : '', said.consumed()].join(' ').trim();
       case 'denied':
-        return [
-          by ? $localize`:@@cli-login.denied.by:Denied by ${by}:name:.` : $localize`:@@cli-login.denied:Denied.`,
-          npm ? $localize`:@@cli-login.denied.npm:npm gets no token.` : $localize`:@@cli-login.denied.device:The tool gets no token.`,
-        ].join(' ');
+        return [by ? $localize`:@@cli-login.denied.by:Denied by ${by}:name:.` : $localize`:@@cli-login.denied:Denied.`, said.denied()].join(' ');
     }
   });
 
@@ -178,7 +204,12 @@ export class CliLoginPage {
     const l = this.login();
     if (!l) return;
     const body = approvalOf(l, { lifetime: Number(this.lifetime()), onlyRegistry: this.onlyRegistry(), selfRotatable: this.selfRotatable() });
-    await this.decide('approve', () => this.api.approve(l.publicId, body));
+    let redirect: string | undefined;
+    await this.decide('approve', async () => {
+      redirect = (await this.api.approve(l.publicId, body)).redirectUrl;
+    });
+    // A Terraform login's client waits on its loopback for the code (Q-UI-2132).
+    if (loopbackRedirect(redirect)) this.navigation.assign(redirect);
   }
 
   protected async deny(): Promise<void> {

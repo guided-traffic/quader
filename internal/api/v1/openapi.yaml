@@ -95,7 +95,7 @@ tags:
   - name: auth
     description: The sign-in options and the caller's principal and credential (R-AUTH-009, R-API-021).
   - name: cli-login
-    description: The browser login of command-line tools, npm's web login and the device grant (R-AUTH-034, R-AUTH-036).
+    description: The browser login of command-line tools, npm's web login, the device grant and Terraform's login (R-AUTH-034, R-AUTH-036).
   - name: sessions
     description: The UI sessions of a user (R-AUTH-010).
   - name: ci-accounts
@@ -13748,6 +13748,116 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
 
+  /api/v1/auth/code/authorize:
+    get:
+      operationId: authorizeCode
+      tags: [cli-login]
+      summary: Start terraform login or tofu login (authorization code grant)
+      description: |
+        The authorization request of RFC 6749 section 4.1.1 with PKCE (RFC 7636), which `terraform login` and `tofu login` open in
+        the browser from the `login.v1` service of a host's discovery document (R-AUTH-036, formats/terraform.md R-TF-002). No
+        credential is needed and a session is ignored; the start is limited per client address by `auth.flow_starts`
+        (R-AUTH-038). `response_type` is `code`, `client_id` the announced `terraform-cli`, `redirect_uri` a loopback address
+        `http://localhost:<port>/login` (or `127.0.0.1`, `[::1]`) with a port of the announced range 10000 to 10010,
+        `code_challenge_method` `S256` with its `code_challenge`, and `state` what the redirect echoes (Q-AUTH-690). The answer
+        is `302` to the approval page `/ui/cli-login/{publicId}` on the installation's base URL. A refused request is never
+        redirected to the loopback: it answers `400` with the OAuth error response (Q-AUTH-689).
+      security: []
+      x-quader-permission:
+        public: true
+      parameters:
+        - {name: response_type, in: query, schema: {type: string, maxLength: 64}}
+        - {name: client_id, in: query, schema: {type: string, maxLength: 256}}
+        - {name: redirect_uri, in: query, schema: {type: string, maxLength: 2048}}
+        - {name: state, in: query, schema: {type: string, maxLength: 2048}}
+        - {name: code_challenge, in: query, schema: {type: string, maxLength: 256}}
+        - {name: code_challenge_method, in: query, schema: {type: string, maxLength: 64}}
+        - {name: scope, in: query, description: "Ignored: the token's scope is the login's own (Q-AUTH-688).", schema: {type: string, maxLength: 2048}}
+      responses:
+        "302":
+          description: The approval page of the new login.
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+        "400":
+          description: The OAuth error response (`invalid_request`, `unauthorized_client`, `unsupported_response_type`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceGrantError"
+        "429":
+          description: '`slow_down` with `Retry-After`: the address started too many logins (`auth.flow_starts`).'
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceGrantError"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
+  /api/v1/auth/code/token:
+    post:
+      operationId: exchangeAuthorizationCode
+      x-quader-maintenance: allowed
+      tags: [cli-login]
+      summary: Exchange the code of an approved terraform login for its token
+      description: |
+        The access token request of RFC 6749 section 4.1.3 with PKCE (R-AUTH-036): `grant_type` `authorization_code`, the `code`
+        the approval sent to the loopback, `client_id` `terraform-cli`, the `redirect_uri` of the authorization request and the
+        `code_verifier` whose S256 digest is its `code_challenge`. No credential is needed and a session is ignored. A code is
+        exchanged once: every exchange of a known code spends it, so a wrong verifier or redirect ends the login, and a second
+        exchange answers `400 invalid_grant` (Q-AUTH-689). The answer is a personal access token (`createdVia: terraform-login`,
+        read on every Terraform repository, Q-AUTH-688) and never a refresh token. Answers carry `Cache-Control: no-store` and
+        `Pragma: no-cache`.
+      security: []
+      x-quader-permission:
+        public: true
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/CodeTokenRequest"
+      responses:
+        "200":
+          description: The personal access token.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+            Pragma:
+              schema:
+                type: string
+                enum: [no-cache]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceToken"
+        "400":
+          description: The OAuth error response (`invalid_grant`, `invalid_request`, `invalid_client`, `unsupported_grant_type`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceGrantError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/auth/cli-logins/{publicId}:
     get:
       operationId: getCliLogin
@@ -13796,8 +13906,9 @@ paths:
       tags: [cli-login]
       summary: Approve a command-line login
       description: |
-        Approves the login for the caller, who owns the personal access token the client's next poll collects (R-AUTH-034,
-        R-AUTH-036). The decision is final and recorded as `cli_login.approved`. The body may narrow what the login offers: a
+        Approves the login for the caller, who owns the personal access token the client's next poll or exchange collects
+        (R-AUTH-034, R-AUTH-036). The decision is final and recorded as `cli_login.approved`. The answer of a Terraform login names
+        the loopback address with the authorization code and the client's state, which the page opens (Q-API-567). The body may narrow what the login offers: a
         `scope` (R-AUTH-024; none keeps the requested scope of a device, or the caller's own rights), a shorter `ttlSeconds`
         (at least 60, at most the offered `token.ttlSeconds`), and `selfRotatable: false` to decline a device's request. The
         token's creation is checked now (`400`/`422` for a scope or lifetime the token could not have, `403 pat_not_allowed`
@@ -13815,8 +13926,17 @@ paths:
             schema:
               $ref: "#/components/schemas/CliLoginApproval"
       responses:
-        "204":
-          description: Approved; the client's next poll collects the token.
+        "200":
+          description: Approved; the client's next poll collects the token, or its exchange of the code the redirect carries.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CliLoginApproved"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -13849,7 +13969,7 @@ paths:
       summary: Deny a command-line login
       description: |
         Denies the login (R-AUTH-034, R-AUTH-036): final, recorded as `cli_login.denied`; npm's next poll answers `403` and the
-        device's `access_denied`. Only a UI session with a recent sign-in; the local administrator answers `403
+        device's `access_denied`. A Terraform login is not redirected: its client waits until the person stops it (Q-AUTH-689). Only a UI session with a recent sign-in; the local administrator answers `403
         break_glass_restricted`. A login decided before answers `409`, an unknown or expired one `404`.
       x-quader-permission:
         authenticated: true
@@ -38360,6 +38480,26 @@ components:
         access_token: {type: string, description: "A personal access token, `qdr_pat_…`, shown once.", x-quader-secret: true}
         token_type: {type: string, enum: [Bearer]}
         expires_in: {type: integer, description: "Seconds until the token expires."}
+    CodeTokenRequest:
+      type: object
+      description: The access token request of RFC 6749 section 4.1.3 with the `code_verifier` of RFC 7636 (R-AUTH-036).
+      properties:
+        grant_type: {type: string, maxLength: 64, description: "`authorization_code`."}
+        code: {type: string, maxLength: 64}
+        client_id: {type: string, maxLength: 256, description: "`terraform-cli`, the client of `login.v1`."}
+        redirect_uri: {type: string, maxLength: 2048, description: "The `redirect_uri` of the authorization request."}
+        code_verifier: {type: string, maxLength: 128, description: "43 to 128 characters whose S256 digest is the `code_challenge`."}
+    CliLoginApproved:
+      type: object
+      additionalProperties: false
+      description: The answer of an approval (Q-API-567).
+      properties:
+        redirectUrl:
+          type: string
+          format: uri
+          description: |
+            A Terraform login's loopback address with `code` and `state`, which the approval page opens so that the client receives
+            the code; left out for npm and the device grant, whose clients collect the token by polling.
     DeviceGrantError:
       type: object
       description: The OAuth error response of RFC 6749 section 5.2 with Quader's `requestId`.
@@ -38369,7 +38509,7 @@ components:
         error:
           type: string
           enum: [authorization_pending, slow_down, access_denied, expired_token, invalid_grant, invalid_request, invalid_scope,
-                 unsupported_grant_type, server_error]
+                 unsupported_grant_type, unsupported_response_type, unauthorized_client, invalid_client, server_error]
         error_description: {type: string, description: "A sentence that names no secret."}
         requestId: {type: string, description: "Equals the `X-Request-Id` response header."}
     DeviceVerification:
@@ -38393,19 +38533,23 @@ components:
       description: |
         A command-line login as the approval page shows it (R-AUTH-034 step 2, R-AUTH-036). It holds no secret: neither the poll
         secret nor a token.
-      required: [publicId, kind, status, client, registry, registryUrl, userCode, requestedAddress, requestedUserAgent, requestedAt,
+      required: [publicId, kind, status, client, registry, registryUrl, userCode, host, requestedAddress, requestedUserAgent, requestedAt,
                  expiresAt, viewerAddress, addressDiffers, decidedBy, token, refusedPolls]
       properties:
         publicId: {type: string, description: "The login's address on the approval page."}
-        kind: {type: string, enum: [npm, device], description: "`npm`: npm's web login; `device`: the device grant of another tool."}
+        kind:
+          type: string
+          enum: [npm, device, terraform]
+          description: "`npm`: npm's web login; `device`: the device grant of another tool; `terraform`: terraform login or tofu login."
         status:
           type: string
           enum: [pending, approved, denied, consumed]
           description: "`consumed`: approved, and the client collected its token."
-        client: {type: [string, "null"], description: "The tool's `client_id` of a device login."}
+        client: {type: [string, "null"], description: "The tool's `client_id` of a device login; `terraform-cli` for a Terraform login."}
         registry: {type: [string, "null"], description: "The repository npm's login started at, `<projectKey>/<repoKey>`."}
         registryUrl: {type: [string, "null"], format: uri, description: "The registry URL npm logs in to."}
         userCode: {type: [string, "null"], description: "The user code of a device login, as the tool shows it."}
+        host: {type: [string, "null"], description: "The host a Terraform login logs in to, with its port when it has one."}
         requestedAddress: {type: [string, "null"], description: "The client address that started the login."}
         requestedUserAgent: {type: [string, "null"]}
         requestedAt: {type: string, format: date-time}
@@ -39072,7 +39216,7 @@ components:
             (Q-AUTH-428).
         description:
           type: string
-          description: What the token's creator wrote, 1 to 1024 characters; empty for a token the server makes for a purpose of its own (`createdVia` `upload`, `npm-web-login`, `device-login`).
+          description: What the token's creator wrote, 1 to 1024 characters; empty for a token the server makes for a purpose of its own (`createdVia` `upload`, `npm-web-login`, `device-login`, `terraform-login`).
         scope:
           $ref: "#/components/schemas/TokenScope"
         unknownEndpoints:
@@ -39092,9 +39236,9 @@ components:
         createdVia:
           type: string
           description: |
-            How the token was made: `ui`, `api`, `npm-web-login`, `device-login`, `admin-cli`, `rotation`, `ci-exchange`, or `upload`, the
-            token of an upload from the screen. A token of `upload`, `npm-web-login` or `device-login` has no `description`; a screen words
-            it by this value and, for a login, `createdAt` (Q-UI-1653).
+            How the token was made: `ui`, `api`, `npm-web-login`, `device-login`, `terraform-login`, `admin-cli`, `rotation`,
+            `ci-exchange`, or `upload`, the token of an upload from the screen. A token of `upload`, `npm-web-login`, `device-login` or
+            `terraform-login` has no `description`; a screen words it by this value and, for a login, `createdAt` (Q-UI-1653).
         expiresAt:
           type: [string, "null"]
           format: date-time

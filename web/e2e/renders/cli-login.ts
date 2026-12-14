@@ -1,5 +1,5 @@
 import { APIRequestContext, Page, Route, expect, request } from '@playwright/test';
-import { Schema, amend, problem } from './answer';
+import { Schema, amend, answer, problem } from './answer';
 import { mainProject } from './seed';
 
 /**
@@ -62,6 +62,29 @@ async function startDeviceLogin(page: Page): Promise<string> {
   return user_code;
 }
 
+/**
+ * Starts `terraform login` as the client opens it, with an S256 challenge and its loopback redirect, and answers the public ID of the
+ * approval page the server sends the browser to (R-AUTH-036, Terraform's login).
+ */
+async function startTerraformLogin(page: Page): Promise<string> {
+  const tf = await terminal(page, 'Terraform/1.14.2 (+https://www.terraform.io)');
+  const res = await tf.get('/api/v1/auth/code/authorize', {
+    maxRedirects: 0,
+    params: {
+      response_type: 'code',
+      client_id: 'terraform-cli',
+      redirect_uri: 'http://localhost:10003/login',
+      state: '0b9e1c5a-6f2d-4e8b-9a31-7c5d2e8f4a10',
+      code_challenge: '1d-dUh0DM2TrW3Inj-roPfEuhEzmPIPJzCYMIeQDL5Q',
+      code_challenge_method: 'S256',
+    },
+  });
+  expect(res.status(), await res.text()).toBe(302);
+  const location = res.headers()['location'] ?? '';
+  await tf.dispose();
+  return location.slice(location.lastIndexOf('/') + 1);
+}
+
 /** Answers every read of the login's record with the server's, changed by `change`, from now on. */
 async function recordAs(page: Page, change: (login: Schema<'CliLogin'>) => Schema<'CliLogin'>): Promise<void> {
   await page.unroute(isRecord);
@@ -77,8 +100,9 @@ async function opened(page: Page): Promise<void> {
 /**
  * `/cli-login/{publicId}`: a login that is gone (404, every fact of the answer); npm's login as it waits for the decision; with the warning
  * of another address and the refused polls of R-AUTH-034; **Approve** that needs a recent sign-in (the session's dialog over the page
- * and the answer under the buttons); approved and waiting for npm; npm has its token; another login denied; and as the local
- * administrator, who sees the login and the reason.
+ * and the answer under the buttons); approved and waiting for npm; npm has its token; another login denied; as the local
+ * administrator, who sees the login and the reason; and `terraform login` as it waits for the decision, approved and denied. Approving
+ * a terraform login sends the browser to the client's loopback, which no client listens on here: its decided states are the record's.
  */
 export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-error-notice')).toBeVisible();
@@ -117,7 +141,7 @@ export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
   // before the click took the form away under it (CI, 2026-12-11).
   await page.route(isApprove, async (route: Route) => {
     await recordAs(page, (l) => ({ ...l, status: 'approved', decidedBy: viewer.principal.name }));
-    await route.fulfill({ status: 204 });
+    await answer<'CliLoginApproved'>(route, {});
   });
   await page.locator('main form.decision button.btn-confirm').click();
   await expect(page.locator('main [data-testid="cli-login-state"]')).toBeVisible();
@@ -149,6 +173,24 @@ export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="cli-login-break-glass"]')).toBeVisible();
   yield 'break-glass';
   await page.unroute(isWhoami);
+
+  // The host a terraform login names is the one the client asked: a registry's own host, not the profile's address.
+  await recordAs(page, (l) => ({ ...l, host: 'tf.example.com' }));
+  await page.goto(`/ui/cli-login/${await startTerraformLogin(page)}`);
+  await opened(page);
+  await expect(page.locator('main form.decision button.btn-confirm')).toBeEnabled();
+  yield 'terraform-pending';
+
+  await recordAs(page, (l) => ({ ...l, host: 'tf.example.com', status: 'approved', decidedBy: viewer.principal.name }));
+  await expect(page.locator('main [data-testid="cli-login-state"]')).toBeVisible();
+  yield 'terraform-approved';
+
+  // The state's line stands already, so the denial is a page opened anew rather than the next read of the approved one.
+  await recordAs(page, (l) => ({ ...l, host: 'tf.example.com', status: 'denied', decidedBy: viewer.principal.name }));
+  await page.reload();
+  await expect(page.locator('main [data-testid="cli-login-state"]')).toBeVisible();
+  yield 'terraform-denied';
+  await page.unroute(isRecord);
 }
 
 /**

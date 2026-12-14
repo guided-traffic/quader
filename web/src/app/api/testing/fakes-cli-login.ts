@@ -1,5 +1,5 @@
 import { Injectable, Provider } from '@angular/core';
-import { CliLogin, CliLoginApi, CliLoginApproval } from '../cli-login-api';
+import { CliLogin, CliLoginApi, CliLoginApproval, CliLoginApproved } from '../cli-login-api';
 import { ApiError } from '../problem';
 
 /** A pending npm login as the approval page reads it: started a minute ago from the viewer's own address, nothing refused yet. */
@@ -12,6 +12,7 @@ export function sampleNpmLogin(over: Partial<CliLogin> = {}): CliLogin {
     registry: 'web/npm-all',
     registryUrl: 'https://quader.example.com/api/npm/web/npm-all/',
     userCode: null,
+    host: null,
     requestedAddress: '198.51.100.10',
     requestedUserAgent: 'npm/10.9.2 node/v22.12.0 linux x64 workspaces/false',
     requestedAt: '2026-12-06T20:38:00Z',
@@ -45,6 +46,30 @@ export function sampleDeviceLogin(over: Partial<CliLogin> = {}): CliLogin {
     ...over,
   });
 }
+
+/** A pending Terraform login: terraform login or tofu login for the registry host, opened in the browser on the viewer's machine. */
+export function sampleTerraformLogin(over: Partial<CliLogin> = {}): CliLogin {
+  return sampleNpmLogin({
+    publicId: 'pub-terraform-1',
+    kind: 'terraform',
+    client: 'terraform-cli',
+    registry: null,
+    registryUrl: null,
+    host: 'tf-registry.example.com',
+    requestedUserAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    token: {
+      ttlSeconds: 30 * 86_400,
+      ttlCapped: false,
+      scope: { repositories: [{ repositories: ['@any:terraform'], actions: ['read'] }] },
+      registryScope: null,
+      selfRotatable: false,
+    },
+    ...over,
+  });
+}
+
+/** The loopback address the fake's approval of a Terraform login answers, as the server builds it. */
+export const TERRAFORM_REDIRECT = 'http://localhost:10003/login?code=c0de&state=0b9e1c5a';
 
 /** A problem answer as the server writes it, with a request ID. */
 export function cliLoginProblem(status: number, code: string, detail: string, retryAfterSeconds: number | null = null): ApiError {
@@ -100,7 +125,7 @@ export class FakeCliLoginApi extends CliLoginApi {
     return login;
   }
 
-  override async approve(publicId: string, approval: CliLoginApproval): Promise<void> {
+  override async approve(publicId: string, approval: CliLoginApproval): Promise<CliLoginApproved> {
     this.calls.push({ op: 'approve', publicId, approval });
     this.fail();
     const login = this.decidable(publicId);
@@ -116,6 +141,7 @@ export class FakeCliLoginApi extends CliLoginApi {
         selfRotatable: login.token.selfRotatable && approval.selfRotatable !== false,
       },
     });
+    return login.kind === 'terraform' ? { redirectUrl: TERRAFORM_REDIRECT } : {};
   }
 
   override async deny(publicId: string): Promise<void> {

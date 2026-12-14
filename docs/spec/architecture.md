@@ -1710,6 +1710,7 @@ type Route struct {
 	UploadGrant bool // a client writes to the route's URLs without its credential, at a URL another route's answer put the request's upload grant on (Host.UploadGrants, ADR-486): Hugging Face's LFS objects, their parts and their completion (formats/huggingface.md R-HF-028); the stage accepts an upload grant only there, from the dispatcher's own match, under the upload grant's own keys; Register requires a PUT or POST of the kind Upload, not beside DownloadGrant and outside the registry root
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki; kit check 15 requires the kind Metadata or Computed and the action read
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
+	AnswersAnonymous bool // a document whose handler answers an anonymous caller who may not read the repository with what logs in and nothing of the repository (terraform's discovery with login.v1 alone, ADR-550): the coarse check passes that caller on, every other refusal stands; Register requires a GET of the kind Computed with the action read
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
 }
 
@@ -2611,16 +2612,25 @@ type Markup interface {
 // NoMarkup returns the Markup of a host that has not wired the renderer: it returns the empty string, never its input.
 func NoMarkup() Markup
 
-// CommandLineLogins is the login of a client's own login command (identity-and-authentication.md R-AUTH-034, R-AUTH-035, ADR-334): the
-// core owns the logins, the tokens and the approval; a format's identity routes read the protocol and write its answer.
+// CommandLineLogins is the login of a client's own login command (identity-and-authentication.md R-AUTH-034, R-AUTH-035, R-AUTH-036,
+// ADR-334): the core owns the logins, the tokens and the approval; a format's identity routes read the protocol and write its answer,
+// and a discovery document names the code login's endpoints (Q-ARCH-1276).
 type CommandLineLogins interface {
 	StartWeb(ctx context.Context, rq *Request) (loginURL, doneURL string, err error) // a web login at rq's repository: the page to open and the address to poll
 	Legacy(ctx context.Context, rq *Request, password string) (string, error)        // the token a password is, unchanged; errs.Unauthenticated otherwise
 	Logout(ctx context.Context, rq *Request, token string)                           // revokes the token that authenticates rq when it is token; never fails the request
+	CodeLogin(ctx context.Context, rq *Request) (login CodeLogin, ok bool)            // the authorization code login rq's endpoint offers; false where it serves no management API or takes no personal token
+}
+
+// CodeLogin is what a client needs for an authorization code login with PKCE and a loopback redirect (terraform's login.v1).
+type CodeLogin struct {
+	Client                       string // the client ID the client sends
+	AuthorizationPath, TokenPath string // the two endpoints, as paths on the host of the request
+	PortMin, PortMax             int    // the loopback ports the redirect may name
 }
 
 // NoCommandLineLogins returns the logins of a host that has not wired them: a start is not found, a legacy login refused, a logout
-// does nothing.
+// does nothing, and no code login is offered.
 func NoCommandLineLogins() CommandLineLogins
 
 // DownloadGrants puts the download grant of endpoints.md R-EP-021 on a URL of a route that declares Route.DownloadGrant (ADR-340): the
@@ -15894,6 +15904,23 @@ cache can miss but never give a stale finding; it removes the cold run that grew
 request of the small runner class stays the owner's question.
 
 **Applied:** [release.yml](../../.github/workflows/release.yml) (job `lint`); [build-and-test.md](../developer/build-and-test.md#the-lints-cache).
+
+### Q-ARCH-1276 · The host's command-line login says whether a request's host offers the authorization code login
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+owner objects. Built: `hostLogins.CodeLogin` of [wire_clilogin.go](../../internal/app/wire_clilogin.go), `CodeLogin` of
+[logins.go](../../internal/formats/logins.go). [ADR-550](../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login).
+
+Context: Terraform's discovery document announces `login.v1` only where the login can complete: its endpoints answer on the host asked,
+and the token it mints is accepted there.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `CommandLineLogins.CodeLogin(ctx, request) (CodeLogin, bool)`: the client, the two paths and the ports, true where the endpoint's configured surface has `api`, it takes `pat` tokens and the request is no Bastion's forward (chosen) | The host decides from the endpoint the request came on | The format holds no endpoint or Bastion knowledge; a packages-role replica of an endpoint that serves the API announces it too, since the API is answered on another replica of the same host; the values live beside the flow in `clilogin` | One method more on the frozen port |
+| (b) The format reads the endpoint itself | `formats.EndpointFrom` and the surfaces | No port change | The format would know the token types and the Bastion's recognition, which are the host's |
+| (c) Always announce it | A constant in the format | Simplest | A host that cannot complete the login sends the client into a 404 or a refused token after the person approved |
+
+**Choice:** (a). **Applied in the spec:** R-ARCH-008, R-ARCH-009, [formats/terraform.md](formats/terraform.md) R-TF-002.
 
 ## What this does not cover
 

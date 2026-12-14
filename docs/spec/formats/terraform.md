@@ -169,7 +169,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-007
 
 Status: **Built**: the dispatch of a bound path (TF-1), the format's declaration and the document (TF-3); a bound virtual repository's
-document (TF-8).
+document (TF-8); the service `login.v1` and the document an anonymous caller gets (FC-30).
 
 - On a host that `host_roots` binds to a Terraform repository R ([endpoints.md](../endpoints.md) R-EP-006, R-EP-007),
   `GET /.well-known/terraform.json` answers `200`, `Content-Type: application/json`, `Cache-Control: no-cache`:
@@ -179,9 +179,19 @@ document (TF-8).
   ```
 
   The service URLs are paths; the client resolves them against the discovery URL, so every later request stays on the bound host.
-  `login.v1` is not announced ([Deferred](#deferred)). A bound virtual repository's document names its own address (R-TF-020).
-- The request is a `read` of R and is decided like every read of R (R-AUTHZ-007, R-EP-010, exposure): an anonymous caller where R is not
-  public gets the challenge of R-AUTH-002, so the document does not tell a stranger which repository a host serves.
+  Where the host offers Terraform's login, the document adds the service `login.v1`
+  ([Q-TF-91](#q-tf-91--loginv1-announces-the-client-terraform-cli-the-ports-10000-to-10010-and-the-two-endpoints-on-the-host-asked)):
+
+  ```json
+  "login.v1":{"client":"terraform-cli","grant_types":["authz_code"],"authz":"/api/v1/auth/code/authorize","token":"/api/v1/auth/code/token","ports":[10000,10010]}
+  ```
+
+  A bound virtual repository's document names its own address (R-TF-020).
+- The request is a `read` of R and is decided like every read of R (R-AUTHZ-007, R-EP-010, exposure). An anonymous caller where R is not
+  public gets the document with `login.v1` alone where the host offers the login, so that `terraform login` can start, and the challenge
+  of R-AUTH-002 where it does not
+  ([Q-TF-92](#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone)); neither tells a stranger which repository
+  the host serves. A hidden repository's `404` and a signed-in caller's refusal stand as for every read.
 - A host binds one repository; a second Terraform registry needs a second host. The main host may be bound
   ([Q-TF-3](#q-tf-3--the-main-host-may-be-bound-so-the-first-registry-needs-no-new-name-or-certificate)), and a binding is the only
   way to address a repository by module or provider address
@@ -197,6 +207,12 @@ Acceptance criteria:
 - Bound to `infra/tf-local`, `GET /.well-known/terraform.json` reaches the format with the repository fixed; bound to an OCI repository
   it answers `404`; `GET /v2/` on a host bound to a Terraform repository keeps path mode; an anonymous request where `infra/tf-local` is
   private gets `401` (unit, `internal/api/dispatch`, TF-1).
+- Where the endpoint offers the login, a reader's document ends with `login.v1` byte for byte as above, an anonymous caller of the private
+  repository gets `{` and `login.v1` and `}`, and without the login the same caller gets `401`
+  (`TestR_TF_002_TheDiscoveryDocumentAnnouncesTheLogin`, unit); the dispatcher lets a refusal for want of a credential reach a route that
+  answers anonymous callers and answers a hidden repository's `404` itself (`TestR_TF_002_TheDiscoveryRouteAnswersAnAnonymousCaller`,
+  unit); the default endpoint announces the login by path and the packages-only endpoint `tf` does not
+  (`TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal`).
 - `terraform init` and `tofu init` of a configuration with a module `<host>/acme/network/aws` and a provider `<host>/acme/inventory`
   succeed with the host the set's values bind, a second name of the default endpoint
   ([Q-TF-34](#q-tf-34--the-dev-profile-binds-a-second-name-of-the-default-endpoint-not-the-main-host)) (e2e `terraform`).
@@ -208,6 +224,10 @@ Acceptance criteria:
   `TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal` reads the document on a bound endpoint, `401` anonymously, `404` on
   the unbound host. **Built** (TF-5, modules): `TestTerraformModules` of the e2e set installs modules with the three clients through
   `tf-registry.quader.localhost`; the provider's half comes with TF-4.
+- **Built** (FC-30): `discovery` of [handlers.go](../../../internal/formats/terraform/handlers.go) adds `login.v1` from
+  `CommandLineLogins.CodeLogin` of the host and answers a refusal for want of a credential with `login.v1` alone; the route is declared
+  `AnswersAnonymous` ([ADR-550](../../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login)).
+  `TestTerraformLogin` of the e2e set logs both clients in through the bound host of a private repository.
 
 ### R-TF-003 · Names, versions and immutability
 Priority: **P2** · Covers: PKG-TF-004, PKG-TF-005, PKG-TF-007, PKG-TF-009
@@ -521,7 +541,11 @@ the CI snippet and the CI token's case (TF-5).
   its members). Which pipeline may provision Quader, and with which rights, is the provider's design (`docs/spec/terraform-provider.md`,
   planned beside this page); the registry asks nothing more of the token.
 - A request without a credential to a repository that is not public gets the `401` challenge of R-AUTH-002.
-- `terraform login` and `tofu login` (`login.v1`) are not offered in this phase ([Deferred](#deferred)).
+- `terraform login <host>` and `tofu login <host>` read `login.v1` (R-TF-002), open the approval page in the browser and store the token
+  they receive in `credentials.tfrc.json` of the user's home: a PAT that reads every Terraform repository its owner reads, for
+  `auth.cli_login.token_ttl` (identity-and-authentication.md R-AUTH-036, "Terraform's login";
+  [Q-AUTH-688](../identity-and-authentication.md#q-auth-688--a-terraform-logins-token-is-a-pat-that-reads-every-terraform-repository-of-the-person)).
+  The person sees and revokes it with their tokens as "Terraform login on <time>".
 
 Acceptance criteria:
 
@@ -660,7 +684,9 @@ Status: **Built**: steps 1 to 4 and the CI snippet (TF-5); step 5 (TF-6).
 
 The setup of a Terraform repository, for the clients `terraform` and `tofu`, in the order a user needs it:
 
-1. The token: `export TF_TOKEN_<host>=…` (shell), `$env:TF_TOKEN_<host> = …` (PowerShell), `set TF_TOKEN_<host>=…` (cmd); or the
+1. The token: `export TF_TOKEN_<host>=…` (shell), `$env:TF_TOKEN_<host> = …` (PowerShell), `set TF_TOKEN_<host>=…` (cmd); or
+   `terraform login <host>` (`tofu login <host>`) behind a fold of its own
+   ([Q-TF-93](#q-tf-93--the-setup-offers-the-clients-login-of-the-host-as-a-fold-beside-the-variable)); or the
    `credentials "<host>"` block of `~/.terraformrc` or `%APPDATA%\terraform.rc` (Terraform), `~/.tofurc` or `%APPDATA%\tofu.rc`
    (OpenTofu).
 2. A module: `module "network" { source = "<host>/acme/network/aws" version = "~> 1.2" }`.
@@ -692,6 +718,9 @@ Acceptance criteria:
   host and a host with a port (`boundHosts` of [checks.go](../../../internal/formats/formattest/checks.go));
   `TestR_TF_012_TheSetupOfATerraformRepository` (unit, the API's rendering); the CI snippet's job runs `terraform init -input=false`
   after the export of R-TF-009 in all three kinds (`stages: [provision]`, the image `hashicorp/terraform` with its entrypoint cleared).
+- **Built** (FC-30): `<client>.configure.login` renders `terraform login <host>` or `tofu login <host>` for a bound host whose
+  repository needs a credential, shown behind the fold "With terraform login" ("With tofu login") after the variable's forms
+  (`loginTemplate` of [setup.go](../../../internal/formats/terraform/setup.go); `TestR_TF_012_TheSetupOfATerraformRepository`).
 - **Built** (TF-5, step 3 and the provider's publish): `<client>.install.provider` writes the provider's requirement into
   `versions.tf`, its local name the last segment of its address through the core's placeholder `<package-leaf>`
   ([Q-TF-36](#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core)), and
@@ -1330,7 +1359,7 @@ FULL.md; "Not offered" means Quader decided against it.
 | PKG-TF-013 Include and exclude patterns | Phase B | R-TF-019 |
 | PKG-TF-014 Virtual repositories | Phase B | R-TF-020 |
 | PKG-TF-015 Recalculate index | Phase A as the reindex of R-REPO-016 | R-TF-011 |
-| PKG-TF-016 Interactive login | Deferred | [Deferred](#deferred) |
+| PKG-TF-016 Interactive login | Built: `terraform login` and `tofu login` through `login.v1` and the approval page | R-TF-002, R-TF-009, Q-TF-91 |
 | PKG-TF-017 Manually configured token | Phase A, `TF_TOKEN_<host>` and the `credentials` block | R-TF-009, R-TF-012 |
 | PKG-TF-018 to PKG-TF-022 State storage, locking, encryption, history, client configuration | Deferred with PKG-TF-003 | [Deferred](#deferred) |
 | PKG-TF-023 Companion CLI | Not offered: Quader has no companion CLI; `curl` publishes | Q-TF-18 |
@@ -1363,7 +1392,6 @@ code by tests; the decision IDs below are reserved for those edits:
 | What | Why |
 |---|---|
 | A state backend (PKG-TF-003, PKG-TF-018 to PKG-TF-022) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader (Q-TF-19); a backend in Quader stays in FULL.md block D |
-| `terraform login` and `tofu login` (`login.v1`, PKG-TF-016) | A pipeline uses `TF_TOKEN_<host>`; an OAuth flow with loopback redirects for people comes after phase B |
 | OpenTofu's `packages` and `use_registry_credentials` in the download answer | Optional; Terraform does not read them |
 | A binding made at run time in the administration | `host_roots` is Helm configuration today (R-EP-006); a second registry needs a values change and a rollout |
 | Runtime end of life from a module's `required_version` | Needs the HCL parsed (Q-TF-16) |
@@ -1729,7 +1757,7 @@ Status: **Decided by the development agent** (TF-5) — selected from the option
 |---|---|---|---|---|
 | (a) The variable `TF_TOKEN_<host>` in a line per shell (sh, PowerShell, cmd), and as a fold a shell's heredoc that appends the `credentials "<host>"` block to `~/.terraformrc` or `~/.tofurc` with the token expanded, the file made the reader's alone first (chosen) | The setup data names the bound host (`SetupData.BoundHost`, ADR-346), a template function writes the variable's name | One field, one function | The variable is what a pipeline sets too (Q-TF-10); a host with a port, which no variable names, still has a way | The token stands in a file when the block is used |
 | (b) The `credentials` block with `${QUADER_TOKEN}` in the file, TF-3's first setup | The reader replaces the reference | None | One snippet | The CLI configuration expands no variable, so the file as shown holds a reference the client sends as the token |
-| (c) `terraform login` | The login protocol | `login.v1` and an OAuth client ([Deferred](#deferred)) | No token handled by hand | Not offered in this phase |
+| (c) `terraform login` | The login protocol | `login.v1` and an OAuth client | No token handled by hand | Not offered in this phase; offered since FC-30 as a fold beside the variable ([Q-TF-93](#q-tf-93--the-setup-offers-the-clients-login-of-the-host-as-a-fold-beside-the-variable)) |
 
 **Choice:** (a). Without a bound host the shell's snippet says how an operator binds one, and the snippets of the module and of `init`
 are left out; the publish needs no bound host and stays.
@@ -2312,6 +2340,59 @@ already fetch; what matters is that the client following the answer gets that me
 naming a member the plan does not admit (a claim or pin rule written since), answers 404 and the client asks the download answer again.
 **Applied in the spec:** R-TF-020. Code: `archiveLocation`, `virtualArchive` of
 [virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go).
+
+### Q-TF-91 · login.v1 announces the client terraform-cli, the ports 10000 to 10010 and the two endpoints on the host asked
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+owner objects. Built: `loginOf` of [handlers.go](../../../internal/formats/terraform/handlers.go), the constants of
+[clilogin/code.go](../../../internal/auth/clilogin/code.go).
+
+Both clients read `client`, `grant_types`, `authz`, `token` and `ports` of `login.v1`, resolve the two URLs against the discovery URL, need
+ports of 1024 and above, and listen on a free port of the range for the redirect (their `internal/command/login.go`; the login protocol).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `client: terraform-cli`, `grant_types: ["authz_code"]`, the paths `/api/v1/auth/code/authorize` and `/api/v1/auth/code/token`, `ports: [10000, 10010]`; offered where the endpoint's configured surface has `api`, it takes `pat` tokens and the request is no Bastion's forward (chosen) | The values HCP Terraform announces; paths relative to the host asked | A person who knows the protocol recognises them; the client stays on the host it was given; a host that cannot complete the login announces none | A machine that uses all eleven ports for something else cannot log in |
+| (b) Absolute URLs on `server.base_url` | The endpoints on the main address | The approval page's host | The client would leave the host it was given for a second name and certificate |
+| (c) The protocol's defaults (no `ports`) | The clients pick any port from 1024 | Shortest document | The redirect check would have to take every port (Q-AUTH-690) |
+
+**Choice:** (a). **Applied in the spec:** R-TF-002, R-TF-009, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-036.
+
+### Q-TF-92 · An anonymous caller who may not read the repository gets login.v1 alone
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+owner objects. Built: `discovery` of [handlers.go](../../../internal/formats/terraform/handlers.go), `AnswersAnonymous` of
+[route.go](../../../internal/formats/route.go) and [dispatcher.go](../../../internal/api/dispatch/dispatcher.go).
+[ADR-550](../../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login).
+
+`terraform login` reads the discovery document before it holds a token, and both clients take any answer but `200` and `404` as an error
+(`svchost/disco`). The repositories people log in to are rarely public.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A refusal for want of a credential reaches the handler, which answers `{"login.v1":…}` alone (chosen) | The route flag `AnswersAnonymous` | The login starts on a private repository's host; a stranger learns only that the host offers a login, which the `401` told before; module and provider paths stay hidden | A change of the frozen contract |
+| (b) The whole document to everyone | No check | Simplest | Names the service paths of a repository the caller may not read |
+| (c) Keep the `401` | No change | — | `terraform login` stops with "Host does not support Terraform login" wherever it is needed |
+
+**Choice:** (a). A hidden repository answers `404` and a signed-in caller without the right is refused before the handler, as before.
+**Applied in the spec:** R-TF-002.
+
+### Q-TF-93 · The setup offers the client's login of the host as a fold beside the variable
+
+Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+owner objects. Built: `loginTemplate` of [setup.go](../../../internal/formats/terraform/setup.go), the caption in
+[clients.ts](../../../web/src/app/features/setup/clients.ts).
+
+The plain path of the setup page is one snippet per step (the owner's rule "simple by default", R-UI-067); the token step shows `TF_TOKEN_<host>` with
+the other shells and the credentials block behind folds (Q-TF-35).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `terraform login <host>` as a snippet of its own behind the fold "With terraform login", only for a bound host whose repository needs a credential (chosen) | One fold more in the token step | The variable stays the plain path that works in a pipeline as on a laptop; a person who prefers the browser finds the login one click away | A person who would rather never handle a token sees the variable first |
+| (b) The login as the plain path, the variable behind a fold | The login first | No token handled by hand | A pipeline cannot run the login; the CI snippet and the variable would part ways |
+| (c) Only in the guide | No snippet | Nothing on the page changes | Not found where people set up the client |
+
+**Choice:** (a). **Applied in the spec:** R-TF-012, Q-TF-35.
 
 ## What this does not cover
 

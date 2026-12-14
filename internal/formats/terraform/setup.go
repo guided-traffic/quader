@@ -59,6 +59,14 @@ func tokenEnv(set, ref, comment string, sayNotes bool) string {
 {{end}}` + notes + `{{end}}`
 }
 
+// loginTemplate is the second way to the token of the bound host (R-TF-009, Q-TF-93): the client's own login, which opens the approval page
+// in the browser and stores the token it is handed in its credentials file (R-AUTH-036). It needs no token the reader created first; a
+// repository open to anonymous readers needs none at all, and without a bound host there is nothing to log in to.
+func loginTemplate(client string) string {
+	return `{{if and .BoundHost .RequiresAuth}}` + client + ` login {{.BoundHost}}
+{{end}}`
+}
+
 // credentialsFile appends the credentials block of the CLI configuration file for the bound host (R-TF-009): the file expands no
 // variable, so the shell writes the block and expands the token's reference itself; the file is the reader's alone. It is the way for
 // a host with a port, which no TF_TOKEN_<host> names, and the one OpenTofu's e2e case takes.
@@ -177,6 +185,10 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 			formats.SetupTemplate{
 				ID: c.client + ".token-env-cmd.configure", Client: c.client, Section: "configure", Lang: "cmd", Classes: local,
 				Template: tokenEnv("set ", "="+formats.SetupTokenRefWin, "REM", false),
+			},
+			formats.SetupTemplate{
+				ID: c.client + ".login.configure", Client: c.client, Section: "configure", Lang: "shell", Classes: local,
+				Template: loginTemplate(c.client),
 			},
 			formats.SetupTemplate{
 				ID: c.client + "." + rc + ".configure", Client: c.client, Section: "configure", Lang: "shell", Classes: local,

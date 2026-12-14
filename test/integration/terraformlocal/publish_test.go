@@ -50,8 +50,15 @@ func TestR_TF_004_AModuleIsPublishedAndReadByPath(t *testing.T) {
 	e.mustPublish("1.1.0", zip)
 
 	discovery := `{"modules.v1":"` + base + `v1/modules/","providers.v1":"` + base + `v1/providers/"}`
-	if a := e.get(e.tokC, ".well-known/terraform.json"); a.Status != http.StatusOK || string(a.Body) != discovery {
+	// The default endpoint serves the API and takes personal access tokens, so its document announces the login (R-TF-002, Q-TF-91); the
+	// endpoint "tf" serves packages alone and announces none.
+	login := `"login.v1":{"client":"terraform-cli","grant_types":["authz_code"],"authz":"/api/v1/auth/code/authorize",` +
+		`"token":"/api/v1/auth/code/token","ports":[10000,10010]}`
+	if a := e.get(e.tokC, ".well-known/terraform.json"); a.Status != http.StatusOK || string(a.Body) != strings.TrimSuffix(discovery, "}")+","+login+"}" {
 		t.Errorf("the discovery document by path: %d %s", a.Status, a.Body)
+	}
+	if a := e.get("", ".well-known/terraform.json"); a.Status != http.StatusOK || string(a.Body) != "{"+login+"}" {
+		t.Errorf("an anonymous discovery by path of the private repository: %d %s, want login.v1 alone (Q-TF-92)", a.Status, a.Body)
 	}
 	if a := e.bound(http.MethodGet, "/.well-known/terraform.json", e.tokC); a.Status != http.StatusOK || string(a.Body) != discovery {
 		t.Errorf("the discovery document at the root of the bound host: %d %s", a.Status, a.Body)

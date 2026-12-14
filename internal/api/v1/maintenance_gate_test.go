@@ -25,7 +25,7 @@ var maintenanceAllowed = []string{
 	// R-AUTH-049: the Ollama keys are credentials like the tokens.
 	"createOllamaKey", "revokeOllamaKey",
 	// The command-line login: a sign-in of a tool, which reading needs in the read-only mode too (R-AUTH-034, R-AUTH-036).
-	"authorizeDevice", "exchangeDeviceCode", "verifyDeviceCode", "approveCliLogin", "denyCliLogin",
+	"authorizeDevice", "exchangeDeviceCode", "verifyDeviceCode", "approveCliLogin", "denyCliLogin", "exchangeAuthorizationCode",
 	// R-OPS-024: the log-level override is a diagnosis the read-only mode needs most (R-OPS-012).
 	"putLogLevelOverride", "deleteLogLevelOverride",
 	// R-REPO-031: the global offline switch is an incident's lever, which does not wait for the maintenance to end.

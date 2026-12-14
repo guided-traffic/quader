@@ -440,10 +440,12 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 	// read and before the repository is looked up. The exposure ceiling of the
 	// subject's endpoint applies first (R-EP-013). An identity route has none: its caller
 	// logs in and holds no right on the repository yet, and the route answers through
-	// the host's logins alone (ADR-334).
+	// the host's logins alone (ADR-334). A route that answers an anonymous caller gets that
+	// caller past the check, and its handler decides what it shows (ADR-550).
 	if !route.Identity {
 		dec := acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: route.Kind.RequestKind(), Actions: []authz.Action{route.Action}, Part: partOf(route)})
-		if !dec.Allowed() {
+		anonymousPasses := route.AnswersAnonymous && dec.Outcome == authz.DenyUnauthenticated
+		if !dec.Allowed() && !anonymousPasses {
 			// A refusal of the decision point is a refused request of the subject; the challenge is none (R-LIM-008).
 			if dec.Outcome == authz.DenyHidden || dec.Outcome == authz.DenyVisible {
 				limits.FromContext(ctx).MarkRefused()

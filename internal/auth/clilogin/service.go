@@ -1,7 +1,8 @@
 // Package clilogin is the browser login of command-line tools (identity-and-authentication.md R-AUTH-034, R-AUTH-035, R-AUTH-036):
-// npm's web login, npm's legacy login and logout, and the OAuth 2.0 device grant of RFC 8628. Both browser flows share one row of
-// cli_login, one approval in a signed-in browser and one minting of a personal access token; npm's poll is bound to the network that
-// started the login, the device grant to the user code the user types.
+// npm's web login, npm's legacy login and logout, the OAuth 2.0 device grant of RFC 8628, and terraform login and tofu login, the
+// authorization code grant with PKCE and a loopback redirect. The three browser flows share one row of cli_login, one approval in a
+// signed-in browser and one minting of a personal access token; npm's poll is bound to the network that started the login, the device
+// grant to the user code the user types, and Terraform's code to the loopback of the machine that started it and to its verifier.
 //
 // Every step reads its state from PostgreSQL and changes it with a conditional statement, so the steps of one login may reach any
 // replica and two polls of one approval mint one token (R-AUTH-042). No replica keeps a login's state, and Valkey holds only the count
@@ -29,8 +30,9 @@ import (
 
 // The kinds of a command-line login, the client_kind of its row.
 const (
-	KindNpm    = "npm"
-	KindDevice = "device"
+	KindNpm       = "npm"
+	KindDevice    = "device"
+	KindTerraform = "terraform"
 )
 
 // The states of a login (cli_login.status).
@@ -100,6 +102,9 @@ type Options struct {
 	DB     principal.DB
 	Tokens Tokens
 	Audit  audit.Recorder
+	// UIBaseURL is server.base_url, on which a Terraform login's approval page opens: the host a client logs in to may be a bound
+	// host, which holds no session of the person (Q-AUTH-690). Empty (development) opens it on the request's base URL.
+	UIBaseURL string
 	// Config is auth.cli_login and Clients auth.clients (npm_legacy_login, npm_logout_revokes).
 	Config  config.AuthCLILogin
 	Clients config.AuthClients
@@ -170,7 +175,9 @@ type Record struct {
 	Client   string
 	Registry string
 	// UserCode is the stored user code of a device login, without its hyphen.
-	UserCode      string
+	UserCode string
+	// Host is the host a Terraform login logs in to.
+	Host          string
 	RequestedAddr string
 	RequestedUA   string
 	Status        string
@@ -216,7 +223,7 @@ func (s *Service) Record(ctx context.Context, publicID string) (Record, error) {
 
 func recordOf(r q.CLILoginByPublicIDRow) Record {
 	rec := Record{
-		ID: r.ID, Kind: r.ClientKind, Client: r.ClientName, Registry: r.RepositoryKey, UserCode: r.UserCode,
+		ID: r.ID, Kind: r.ClientKind, Client: r.ClientName, Registry: r.RepositoryKey, UserCode: r.UserCode, Host: r.LoginHost,
 		RequestedAddr: r.RequestedAddr, RequestedUA: r.RequestedUa, Status: r.Status, DecidedBy: r.DecidedByName,
 		SelfRotatable: r.TokenSelfRotatable, TokenTTL: time.Duration(r.TokenTtlSecs) * time.Second,
 		RefusedPolls: int(r.RefusedPollCount), LastRefusedAddr: r.LastRefusedAddr,
@@ -253,8 +260,11 @@ func RegistryScope(repository string) []byte {
 
 // via is the created_via of the token a login of the kind mints.
 func via(kind string) string {
-	if kind == KindNpm {
+	switch kind {
+	case KindNpm:
 		return token.ViaNpmWebLogin
+	case KindTerraform:
+		return token.ViaTerraformLogin
 	}
 	return token.ViaDeviceLogin
 }

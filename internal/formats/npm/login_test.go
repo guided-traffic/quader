@@ -30,6 +30,10 @@ func (l *fakeLogins) Logout(_ context.Context, _ *formats.Request, token string)
 	l.loggedOut = append(l.loggedOut, token)
 }
 
+func (l *fakeLogins) CodeLogin(context.Context, *formats.Request) (formats.CodeLogin, bool) {
+	return formats.CodeLogin{}, false
+}
+
 func TestR_NPM_020_TheLoginRoutesAnswerThroughTheHostsLogins(t *testing.T) {
 	f := New()
 	logins := &fakeLogins{token: "qdr_pat_valid"}

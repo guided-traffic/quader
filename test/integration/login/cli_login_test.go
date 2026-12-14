@@ -5,6 +5,7 @@ package login
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -20,9 +21,9 @@ import (
 )
 
 // The command-line login (identity-and-authentication.md R-AUTH-034, R-AUTH-035, R-AUTH-036) on two replicas of the full stack: npm's
-// web login with its address binding, its legacy login and logout, and the device grant through golang.org/x/oauth2, with the steps of
-// one login on alternating replicas. The approval is the API's, from a browser session. Data: bytes; about 12 s, most of it the
-// 5 s interval of the device grant's first poll.
+// web login with its address binding, its legacy login and logout, the device grant and Terraform's authorization code grant through
+// golang.org/x/oauth2, with the steps of one login on alternating replicas. The approval is the API's, from a browser session. Data:
+// bytes; about 12 s, most of it the 5 s interval of the device grant's first poll.
 
 const npmLogin = "/api/npm/it/npm-local/-/v1/login"
 
@@ -89,7 +90,7 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 	if a := e.st.Do(e.a, "GET", "/api/v1/auth/cli-logins/"+pub, e.tokA, nil); a.Status != 403 {
 		t.Fatalf("a token reads the record: %d %s", a.Status, a.Body)
 	}
-	if a := e.approve(e.b, pub, ""); a.Status != 204 {
+	if a := e.approve(e.b, pub, ""); a.Status != 200 {
 		t.Fatalf("approve: %d %s", a.Status, a.Body)
 	}
 	if a := e.approve(e.a, pub, ""); a.Status != 409 {
@@ -155,7 +156,7 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 	t.Run("R-AUTH-034 the approver narrows the token to the registry and a shorter lifetime", func(t *testing.T) {
 		pub, done := e.startNpm()
 		body := `{"ttlSeconds":3600,"scope":{"inherit":false,"repositories":[{"repositories":["it/npm-local"],"actions":["read","deploy"]}]}}`
-		if a := e.approve(e.a, pub, body); a.Status != 204 {
+		if a := e.approve(e.a, pub, body); a.Status != 200 {
 			t.Fatalf("approve: %d %s", a.Status, a.Body)
 		}
 		if a := e.st.Do(e.b, "GET", done, "", nil); a.Status != 200 {
@@ -269,7 +270,7 @@ func TestR_AUTH_036_DeviceGrantWithAStandardClient(t *testing.T) {
 	if v.Status != 200 || json.Unmarshal(v.Body, &rec) != nil || rec.Client != "release-script" {
 		t.Fatalf("verify: %d %s", v.Status, v.Body)
 	}
-	if a := e.approve(e.a, rec.PublicID, ""); a.Status != 204 {
+	if a := e.approve(e.a, rec.PublicID, ""); a.Status != 200 {
 		t.Fatalf("approve: %d %s", a.Status, a.Body)
 	}
 	tok, err := conf.DeviceAccessToken(ctx, da)
@@ -288,4 +289,137 @@ func TestR_AUTH_036_DeviceGrantWithAStandardClient(t *testing.T) {
 	if n := e.st.Number(`SELECT count(*) FROM api_token WHERE created_via = 'device-login'`); n != 1 {
 		t.Fatalf("%d device-login tokens", n)
 	}
+}
+
+// TestR_AUTH_036_TerraformLoginWithAStandardClient is the authorization code grant of `terraform login` (R-AUTH-036, "Terraform's
+// login") through golang.org/x/oauth2, as both clients drive it: the authorization request with an S256 challenge and a loopback redirect,
+// the approval page's decision, the redirect with the code, and the exchange with the verifier, on alternating replicas. The loopback
+// itself is not listened on: the test reads the code from the approval's answer, which is where the page sends the browser.
+func TestR_AUTH_036_TerraformLoginWithAStandardClient(t *testing.T) {
+	e := newCLIEnv(t)
+	client := &http.Client{
+		Transport: &replicaTransport{st: e.st, reps: []*testenv.Replica{e.a, e.b}}, Timeout: 30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, client)
+	conf := &oauth2.Config{ClientID: "terraform-cli", RedirectURL: "http://localhost:10003/login", Endpoint: oauth2.Endpoint{
+		AuthURL: "https://quader.test/api/v1/auth/code/authorize", TokenURL: "https://quader.test/api/v1/auth/code/token",
+		AuthStyle: oauth2.AuthStyleInParams,
+	}}
+	// authorize opens an authorization request as the browser does, without following the redirect: the status, the headers and the
+	// error of an OAuth refusal.
+	authorize := func(u string) (int, http.Header, string) {
+		t.Helper()
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("authorize: %v", err)
+		}
+		defer res.Body.Close()
+		var b struct{ Error string }
+		_ = json.NewDecoder(res.Body).Decode(&b)
+		return res.StatusCode, res.Header, b.Error
+	}
+	// start opens the authorization request and returns the public ID of the approval page it is sent to.
+	start := func(verifier, state string) string {
+		t.Helper()
+		status, hdr, _ := authorize(conf.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)))
+		loc := hdr.Get("Location")
+		if status != http.StatusFound || !strings.HasPrefix(loc, "https://quader.test/ui/cli-login/") || hdr.Get("Cache-Control") != "no-store" {
+			t.Fatalf("authorize: %d %v", status, hdr)
+		}
+		return strings.TrimPrefix(loc, "https://quader.test/ui/cli-login/")
+	}
+	// approve decides the login and returns the code of the loopback redirect the answer names.
+	approve := func(pub, state string) string {
+		t.Helper()
+		a := e.approve(e.b, pub, "")
+		var out struct {
+			RedirectURL string `json:"redirectUrl"`
+		}
+		if a.Status != 200 || json.Unmarshal(a.Body, &out) != nil {
+			t.Fatalf("approve: %d %s", a.Status, a.Body)
+		}
+		u, err := url.Parse(out.RedirectURL)
+		if err != nil || u.Scheme != "http" || u.Host != "localhost:10003" || u.Path != "/login" || u.Query().Get("state") != state ||
+			len(u.Query().Get("code")) < 43 {
+			t.Fatalf("the redirect: %q", out.RedirectURL)
+		}
+		return u.Query().Get("code")
+	}
+	verifier := oauth2.GenerateVerifier()
+	pub := start(verifier, "9d2c4e1a-state")
+	rec := e.st.Do(e.a, "GET", "/api/v1/auth/cli-logins/"+pub, "", nil, e.aliceB.Headers()...)
+	var view map[string]any
+	if rec.Status != 200 || json.Unmarshal(rec.Body, &view) != nil || view["kind"] != "terraform" || view["client"] != "terraform-cli" ||
+		view["host"] != "quader.test" || view["status"] != "pending" {
+		t.Fatalf("the record: %d %s", rec.Status, rec.Body)
+	}
+	code := approve(pub, "9d2c4e1a-state")
+	tok, err := conf.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	if err != nil {
+		t.Fatalf("Exchange: %v", err)
+	}
+	if !strings.HasPrefix(tok.AccessToken, "qdr_pat_") || tok.RefreshToken != "" || tok.TokenType != "Bearer" || tok.Expiry.IsZero() {
+		t.Fatalf("the token: %+v", tok)
+	}
+	if a := e.st.Do(e.a, "GET", "/api/v1/auth/whoami", tok.AccessToken, nil); a.Status != 200 || !strings.Contains(string(a.Body), "alice") {
+		t.Fatalf("whoami with the terraform token: %d %s", a.Status, a.Body)
+	}
+	invalidGrant := func(err error) bool {
+		var re *oauth2.RetrieveError
+		return errors.As(err, &re) && re.ErrorCode == "invalid_grant"
+	}
+	if _, err := conf.Exchange(ctx, code, oauth2.VerifierOption(verifier)); !invalidGrant(err) {
+		t.Fatalf("a second exchange: %v", err)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM api_token WHERE created_via = 'terraform-login' AND description = ''`); n != 1 {
+		t.Fatalf("%d terraform-login tokens", n)
+	}
+	t.Run("R-AUTH-036 a wrong verifier spends the code", func(t *testing.T) {
+		v := oauth2.GenerateVerifier()
+		code := approve(start(v, "s2"), "s2")
+		if _, err := conf.Exchange(ctx, code, oauth2.VerifierOption(oauth2.GenerateVerifier())); !invalidGrant(err) {
+			t.Fatalf("a wrong verifier: %v", err)
+		}
+		if _, err := conf.Exchange(ctx, code, oauth2.VerifierOption(v)); !invalidGrant(err) {
+			t.Fatalf("the right verifier after a wrong one: %v", err)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'cli_login.poll_refused' AND reason = 'code_verifier'`); n != 1 {
+			t.Fatalf("%d cli_login.poll_refused events of the verifier, want 1", n)
+		}
+	})
+	t.Run("R-AUTH-036 a denied login sends nothing to the loopback", func(t *testing.T) {
+		pub := start(oauth2.GenerateVerifier(), "s3")
+		if a := e.st.Do(e.a, "POST", "/api/v1/auth/cli-logins/"+pub+"/deny", "", nil, e.aliceB.Headers()...); a.Status != 204 {
+			t.Fatalf("deny: %d %s", a.Status, a.Body)
+		}
+	})
+	t.Run("R-AUTH-036 the authorization request is refused in the browser, never redirected", func(t *testing.T) {
+		challenge := oauth2.S256ChallengeFromVerifier(verifier)
+		base := url.Values{
+			"response_type": {"code"}, "client_id": {"terraform-cli"}, "redirect_uri": {"http://localhost:10003/login"},
+			"state": {"s4"}, "code_challenge": {challenge}, "code_challenge_method": {"S256"},
+		}
+		for _, c := range []struct{ name, key, value, want string }{
+			{"a redirect off the machine", "redirect_uri", "https://login.example/login", "invalid_request"},
+			{"a port outside the range", "redirect_uri", "http://localhost:10011/login", "invalid_request"},
+			{"a plain challenge", "code_challenge_method", "plain", "invalid_request"},
+			{"no challenge", "code_challenge", "", "invalid_request"},
+			{"another client", "client_id", "release-script", "unauthorized_client"},
+		} {
+			q := url.Values{}
+			for k, v := range base {
+				q[k] = v
+			}
+			q.Set(c.key, c.value)
+			status, hdr, code := authorize(conf.Endpoint.AuthURL + "?" + q.Encode())
+			if status != http.StatusBadRequest || hdr.Get("Location") != "" || code != c.want {
+				t.Errorf("%s: %d %q %v", c.name, status, code, hdr)
+			}
+		}
+		if n := e.st.Number(`SELECT count(*) FROM cli_login WHERE client_kind = 'terraform'`); n != 3 {
+			t.Fatalf("%d terraform logins, want the three started", n)
+		}
+	})
 }

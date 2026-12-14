@@ -21553,9 +21553,27 @@
         <target>npm bittet um ein Token von Ihnen, um sich an der unten genannten Registry anzumelden.</target>
       </segment>
     </unit>
-    <unit id="cli-login.heading.device">
+    <unit id="cli-login.heading.terraform">
       <notes>
         <note category="location">src/app/features/cli-login/cli-login.html:11,12</note>
+      </notes>
+      <segment>
+        <source>Approve Terraform login</source>
+        <target>Terraform-Anmeldung genehmigen</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.description.terraform">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:13,14</note>
+      </notes>
+      <segment>
+        <source>terraform login or tofu login asks for a token of yours to sign in to the host below.</source>
+        <target>terraform login oder tofu login bittet um ein Token von Ihnen, um sich am Host unten anzumelden.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.heading.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:18,19</note>
       </notes>
       <segment>
         <source>Approve command-line login</source>
@@ -21564,7 +21582,7 @@
     </unit>
     <unit id="cli-login.description.device">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:13,14</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:20,21</note>
       </notes>
       <segment>
         <source>A command-line tool asks for a token of yours.</source>
@@ -21573,16 +21591,25 @@
     </unit>
     <unit id="cli-login.heading.npm.decided">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:17</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:24</note>
       </notes>
       <segment>
         <source>npm login</source>
         <target>npm-Anmeldung</target>
       </segment>
     </unit>
+    <unit id="cli-login.heading.terraform.decided">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:26</note>
+      </notes>
+      <segment>
+        <source>Terraform login</source>
+        <target>Terraform-Anmeldung</target>
+      </segment>
+    </unit>
     <unit id="cli-login.heading.device.decided">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:20</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:29</note>
       </notes>
       <segment>
         <source>Command-line login</source>
@@ -21591,7 +21618,7 @@
     </unit>
     <unit id="cli-login.loading">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:26,28</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:35,37</note>
       </notes>
       <segment>
         <source>Loading the login.</source>
@@ -21600,7 +21627,7 @@
     </unit>
     <unit id="cli-login.gone">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:34,38</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:43,47</note>
       </notes>
       <segment>
         <source>Start the login again in your terminal if you still need it.</source>
@@ -21609,7 +21636,7 @@
     </unit>
     <unit id="cli-login.consumed.tokens">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:50,53</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:59,62</note>
       </notes>
       <segment>
         <source>Your personal tokens</source>
@@ -21618,7 +21645,7 @@
     </unit>
     <unit id="cli-login.address-differs">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:60,63</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:69,72</note>
       </notes>
       <segment>
         <source> This login was started from <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong translate=&quot;no&quot;&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ l.requestedAddress }}"/></pc>, and your browser connects from <pc id="2" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong translate=&quot;no&quot;&gt;" dispEnd="&lt;/strong&gt;"><ph id="3" equiv="INTERPOLATION_1" disp="{{ l.viewerAddress }}"/></pc>. Approve it only if you started it yourself on another machine. </source>
@@ -21627,7 +21654,7 @@
     </unit>
     <unit id="cli-login.refused.count">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:71,73</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:80,82</note>
       </notes>
       <segment>
         <source> Refused polls: <ph id="0" equiv="INTERPOLATION" disp="{{ l.refusedPolls.count }}"/>, the last at <ph id="1" equiv="INTERPOLATION_1" disp="{{ l.refusedPolls.lastAt | time }}"/> </source>
@@ -21636,7 +21663,7 @@
     </unit>
     <unit id="cli-login.refused.text">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:74,78</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:83,87</note>
       </notes>
       <segment>
         <source> Quader refused to hand the token to a poll from <pc id="0" equivStart="START_TAG_STRONG" equivEnd="CLOSE_TAG_STRONG" type="other" dispStart="&lt;strong translate=&quot;no&quot;&gt;" dispEnd="&lt;/strong&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ l.refusedPolls.lastAddress }}"/></pc>, outside the network that started this login. If that was your own npm, your network uses several egress addresses: create a token in your <pc id="2" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a routerLink=&quot;/user-settings/tokens&quot;&gt;" dispEnd="&lt;/a&gt;">profile</pc> and enter it at npm&apos;s password prompt, or ask an administrator to list the address range. If it was not you, deny this login. </source>
@@ -21645,16 +21672,25 @@
     </unit>
     <unit id="cli-login.fact.registry">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:85,86</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:94,95</note>
       </notes>
       <segment>
         <source>Registry</source>
         <target>Registry</target>
       </segment>
     </unit>
+    <unit id="cli-login.fact.host">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.html:97,98</note>
+      </notes>
+      <segment>
+        <source>Host</source>
+        <target>Host</target>
+      </segment>
+    </unit>
     <unit id="cli-login.fact.tool">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:88,89</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:100,101</note>
       </notes>
       <segment>
         <source>Tool</source>
@@ -21663,7 +21699,7 @@
     </unit>
     <unit id="cli-login.fact.code">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:90,91</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:102,103</note>
       </notes>
       <segment>
         <source>Code</source>
@@ -21672,7 +21708,7 @@
     </unit>
     <unit id="cli-login.fact.address">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:93,94</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:105,106</note>
       </notes>
       <segment>
         <source>Started from</source>
@@ -21681,7 +21717,7 @@
     </unit>
     <unit id="cli-login.fact.program">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:95,96</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:109,110</note>
       </notes>
       <segment>
         <source>Program</source>
@@ -21690,7 +21726,7 @@
     </unit>
     <unit id="cli-login.fact.started">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:97,98</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:112,113</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -21699,7 +21735,7 @@
     </unit>
     <unit id="cli-login.fact.waits">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:100,101</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:115,116</note>
       </notes>
       <segment>
         <source>Waits until</source>
@@ -21708,7 +21744,7 @@
     </unit>
     <unit id="cli-login.fact.access">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:103,104</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:118,119</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -21717,7 +21753,7 @@
     </unit>
     <unit id="cli-login.fact.lifetime">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:106,107</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:121,122</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -21726,7 +21762,7 @@
     </unit>
     <unit id="cli-login.break-glass">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:117,119</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:132,134</note>
         <note category="location">src/app/features/cli-login/device-code.ts:36,38</note>
       </notes>
       <segment>
@@ -21736,7 +21772,7 @@
     </unit>
     <unit id="cli-login.token.heading">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:123,125</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:138,140</note>
       </notes>
       <segment>
         <source>The token</source>
@@ -21745,8 +21781,8 @@
     </unit>
     <unit id="cli-login.access.legend">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:126,127</note>
-        <note category="location">src/app/features/cli-login/cli-login.html:140,141</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:141,142</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:155,156</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -21755,8 +21791,8 @@
     </unit>
     <unit id="cli-login.access.all">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:129,131</note>
-        <note category="location">src/app/features/cli-login/cli-login.ts:107</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:144,146</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:146</note>
       </notes>
       <segment>
         <source>All your repository permissions, without administration</source>
@@ -21765,7 +21801,7 @@
     </unit>
     <unit id="cli-login.access.registry">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:134,135</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:149,150</note>
       </notes>
       <segment>
         <source>Only this registry: install and publish in <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ l.registry }}"/></pc></source>
@@ -21774,7 +21810,7 @@
     </unit>
     <unit id="cli-login.lifetime">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:145,146</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:160,161</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -21783,7 +21819,7 @@
     </unit>
     <unit id="cli-login.lifetime.capped">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:153,155</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:168,170</note>
       </notes>
       <segment>
         <source>The installation&apos;s maximum for personal tokens shortens it.</source>
@@ -21792,7 +21828,7 @@
     </unit>
     <unit id="cli-login.rotate">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:157,158</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:172,173</note>
       </notes>
       <segment>
         <source>Let the tool renew its token itself</source>
@@ -21801,7 +21837,7 @@
     </unit>
     <unit id="cli-login.rotate.hint">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:160,162</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:175,177</note>
       </notes>
       <segment>
         <source> The tool asked for it. It can then replace the token before it expires, without you. </source>
@@ -21810,7 +21846,7 @@
     </unit>
     <unit id="cli-login.caution">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:165,167</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:180,182</note>
       </notes>
       <segment>
         <source>Approve only a login you started yourself just now: whoever started it receives the token.</source>
@@ -21819,7 +21855,7 @@
     </unit>
     <unit id="cli-login.approve">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:169,170</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:184,185</note>
       </notes>
       <segment>
         <source>Approve</source>
@@ -21828,17 +21864,107 @@
     </unit>
     <unit id="cli-login.deny">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.html:171,173</note>
+        <note category="location">src/app/features/cli-login/cli-login.html:186,188</note>
       </notes>
       <segment>
         <source>Deny</source>
         <target>Ablehnen</target>
       </segment>
     </unit>
+    <unit id="cli-login.approved.npm">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:31</note>
+      </notes>
+      <segment>
+        <source>npm collects its token with its next request.</source>
+        <target>npm holt sein Token mit seiner nächsten Anfrage ab.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.consumed.npm">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:32</note>
+      </notes>
+      <segment>
+        <source>npm has its token. You can close this tab.</source>
+        <target>npm hat sein Token. Sie können diesen Tab schließen.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.denied.npm">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:33</note>
+      </notes>
+      <segment>
+        <source>npm gets no token.</source>
+        <target>npm erhält kein Token.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.approved.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:36</note>
+      </notes>
+      <segment>
+        <source>The tool collects its token with its next request.</source>
+        <target>Das Werkzeug holt sein Token mit seiner nächsten Anfrage ab.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.consumed.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:37</note>
+      </notes>
+      <segment>
+        <source>The tool has its token. You can close this tab.</source>
+        <target>Das Werkzeug hat sein Token. Sie können diesen Tab schließen.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.denied.device">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:38</note>
+      </notes>
+      <segment>
+        <source>The tool gets no token.</source>
+        <target>Das Werkzeug erhält kein Token.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.approved.terraform">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:41</note>
+      </notes>
+      <segment>
+        <source>Your browser hands the code to the waiting terraform login or tofu login, which collects its token.</source>
+        <target>Ihr Browser gibt den Code an das wartende terraform login oder tofu login weiter, das sein Token abholt.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.consumed.terraform">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:42</note>
+      </notes>
+      <segment>
+        <source>terraform login or tofu login has its token. You can close this tab.</source>
+        <target>terraform login oder tofu login hat sein Token. Sie können diesen Tab schließen.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.denied.terraform">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:43</note>
+      </notes>
+      <segment>
+        <source>No token: stop the waiting terraform login or tofu login with Ctrl+C.</source>
+        <target>Kein Token: Beenden Sie das wartende terraform login oder tofu login mit Strg+C.</target>
+      </segment>
+    </unit>
+    <unit id="cli-login.access.terraform">
+      <notes>
+        <note category="location">src/app/features/cli-login/cli-login.ts:145</note>
+      </notes>
+      <segment>
+        <source>Read every Terraform repository you can read</source>
+        <target>Jedes Terraform-Repository lesen, das Sie lesen dürfen</target>
+      </segment>
+    </unit>
     <unit id="cli-login.approved.by">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:119</note>
-        <note category="location">src/app/features/cli-login/cli-login.ts:126</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:157</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:159</note>
       </notes>
       <segment>
         <source>Approved by <ph id="0" equiv="name" disp="by"/>.</source>
@@ -21847,52 +21973,16 @@
     </unit>
     <unit id="cli-login.approved">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:119</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:157</note>
       </notes>
       <segment>
         <source>Approved.</source>
         <target>Genehmigt.</target>
       </segment>
     </unit>
-    <unit id="cli-login.approved.npm">
-      <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:121</note>
-      </notes>
-      <segment>
-        <source>npm collects its token with its next request.</source>
-        <target>npm holt sein Token mit seiner nächsten Anfrage ab.</target>
-      </segment>
-    </unit>
-    <unit id="cli-login.approved.device">
-      <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:122</note>
-      </notes>
-      <segment>
-        <source>The tool collects its token with its next request.</source>
-        <target>Das Werkzeug holt sein Token mit seiner nächsten Anfrage ab.</target>
-      </segment>
-    </unit>
-    <unit id="cli-login.consumed.npm">
-      <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:128</note>
-      </notes>
-      <segment>
-        <source>npm has its token. You can close this tab.</source>
-        <target>npm hat sein Token. Sie können diesen Tab schließen.</target>
-      </segment>
-    </unit>
-    <unit id="cli-login.consumed.device">
-      <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:129</note>
-      </notes>
-      <segment>
-        <source>The tool has its token. You can close this tab.</source>
-        <target>Das Werkzeug hat sein Token. Sie können diesen Tab schließen.</target>
-      </segment>
-    </unit>
     <unit id="cli-login.denied.by">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:133</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:161</note>
       </notes>
       <segment>
         <source>Denied by <ph id="0" equiv="name" disp="by"/>.</source>
@@ -21901,29 +21991,11 @@
     </unit>
     <unit id="cli-login.denied">
       <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:133</note>
+        <note category="location">src/app/features/cli-login/cli-login.ts:161</note>
       </notes>
       <segment>
         <source>Denied.</source>
         <target>Abgelehnt.</target>
-      </segment>
-    </unit>
-    <unit id="cli-login.denied.npm">
-      <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:134</note>
-      </notes>
-      <segment>
-        <source>npm gets no token.</source>
-        <target>npm erhält kein Token.</target>
-      </segment>
-    </unit>
-    <unit id="cli-login.denied.device">
-      <notes>
-        <note category="location">src/app/features/cli-login/cli-login.ts:134</note>
-      </notes>
-      <segment>
-        <source>The tool gets no token.</source>
-        <target>Das Werkzeug erhält kein Token.</target>
       </segment>
     </unit>
     <unit id="device.heading">
@@ -34702,7 +34774,7 @@
     <unit id="token-table.soon">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:120,121</note>
-        <note category="location">src/app/shared/access/token-table.ts:140,141</note>
+        <note category="location">src/app/shared/access/token-table.ts:142,143</note>
       </notes>
       <segment>
         <source>Expires soon</source>
@@ -34712,7 +34784,7 @@
     <unit id="token-table.never">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:124,126</note>
-        <note category="location">src/app/shared/access/token-table.ts:144,146</note>
+        <note category="location">src/app/shared/access/token-table.ts:146,148</note>
       </notes>
       <segment>
         <source>Never</source>
@@ -34722,7 +34794,7 @@
     <unit id="token-table.not-used">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:131,133</note>
-        <note category="location">src/app/shared/access/token-table.ts:151,153</note>
+        <note category="location">src/app/shared/access/token-table.ts:153,155</note>
       </notes>
       <segment>
         <source>Not used yet</source>
@@ -34732,7 +34804,7 @@
     <unit id="token-table.revoke">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:138,139</note>
-        <note category="location">src/app/shared/access/token-table.ts:183,184</note>
+        <note category="location">src/app/shared/access/token-table.ts:185,186</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -34742,7 +34814,7 @@
     <unit id="token-table.state.expired">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:143,144</note>
-        <note category="location">src/app/shared/access/token-table.ts:189,191</note>
+        <note category="location">src/app/shared/access/token-table.ts:191,193</note>
       </notes>
       <segment>
         <source>Expired</source>
@@ -34752,7 +34824,7 @@
     <unit id="token-table.state.revoked">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:146,147</note>
-        <note category="location">src/app/shared/access/token-table.ts:192,194</note>
+        <note category="location">src/app/shared/access/token-table.ts:194,196</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -34817,7 +34889,7 @@
     <unit id="token-table.scope">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:190</note>
-        <note category="location">src/app/shared/access/token-table.ts:243</note>
+        <note category="location">src/app/shared/access/token-table.ts:245</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -34827,7 +34899,7 @@
     <unit id="token-table.expires">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:191</note>
-        <note category="location">src/app/shared/access/token-table.ts:247</note>
+        <note category="location">src/app/shared/access/token-table.ts:249</note>
       </notes>
       <segment>
         <source>Expires</source>
@@ -34837,7 +34909,7 @@
     <unit id="token-table.last-used">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:192</note>
-        <note category="location">src/app/shared/access/token-table.ts:250</note>
+        <note category="location">src/app/shared/access/token-table.ts:252</note>
       </notes>
       <segment>
         <source>Last used</source>
@@ -34847,7 +34919,7 @@
     <unit id="token-table.actions">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:193</note>
-        <note category="location">src/app/shared/access/token-table.ts:258</note>
+        <note category="location">src/app/shared/access/token-table.ts:260</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -72647,16 +72719,43 @@
     <unit id="setup.fold.cmd">
       <notes>
         <note category="location">src/app/features/setup/clients.ts:379</note>
-        <note category="location">src/app/features/setup/clients.ts:585</note>
+        <note category="location">src/app/features/setup/clients.ts:593</note>
       </notes>
       <segment>
         <source>In cmd</source>
         <target>In cmd</target>
       </segment>
     </unit>
+    <unit id="setup.caption.tf-login">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:384</note>
+      </notes>
+      <segment>
+        <source>Approve in the browser that opens: the client keeps a read token for this host.</source>
+        <target>Im Browser, der sich öffnet, bestätigen: Der Client behält ein Lese-Token für diesen Host.</target>
+      </segment>
+    </unit>
+    <unit id="setup.fold.tofu-login">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:385</note>
+      </notes>
+      <segment>
+        <source>With tofu login</source>
+        <target>Mit tofu login</target>
+      </segment>
+    </unit>
+    <unit id="setup.fold.terraform-login">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:385</note>
+      </notes>
+      <segment>
+        <source>With terraform login</source>
+        <target>Mit terraform login</target>
+      </segment>
+    </unit>
     <unit id="setup.caption.tf-credentials-block">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:383</note>
+        <note category="location">src/app/features/setup/clients.ts:391</note>
       </notes>
       <segment>
         <source>The way for a host with a port, which no variable can name. Only you can read the file.</source>
@@ -72665,7 +72764,7 @@
     </unit>
     <unit id="setup.fold.tofurc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:384</note>
+        <note category="location">src/app/features/setup/clients.ts:392</note>
       </notes>
       <segment>
         <source>In .tofurc</source>
@@ -72674,7 +72773,7 @@
     </unit>
     <unit id="setup.fold.terraformrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:384</note>
+        <note category="location">src/app/features/setup/clients.ts:392</note>
       </notes>
       <segment>
         <source>In .terraformrc</source>
@@ -72683,7 +72782,7 @@
     </unit>
     <unit id="setup.caption.tf-module2">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:389</note>
+        <note category="location">src/app/features/setup/clients.ts:397</note>
       </notes>
       <segment>
         <source>A module: add the call to one of your `.tf` files.</source>
@@ -72692,7 +72791,7 @@
     </unit>
     <unit id="setup.caption.tf-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:392</note>
+        <note category="location">src/app/features/setup/clients.ts:400</note>
       </notes>
       <segment>
         <source>A provider: add the requirement to one of your `.tf` files.</source>
@@ -72701,7 +72800,7 @@
     </unit>
     <unit id="setup.caption.tf-init2">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:395</note>
+        <note category="location">src/app/features/setup/clients.ts:403</note>
       </notes>
       <segment>
         <source>Run it in the directory of your `.tf` files: it installs the modules and providers.</source>
@@ -72710,7 +72809,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:401</note>
+        <note category="location">src/app/features/setup/clients.ts:409</note>
       </notes>
       <segment>
         <source>Installs every provider through this repository&apos;s network mirror. Only you can read the file.</source>
@@ -72719,7 +72818,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:405</note>
+        <note category="location">src/app/features/setup/clients.ts:413</note>
       </notes>
       <segment>
         <source>A provider of the upstream: add the requirement under its own address to one of your `.tf` files.</source>
@@ -72728,7 +72827,7 @@
     </unit>
     <unit id="setup.caption.tf-mirror-init">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:411</note>
+        <note category="location">src/app/features/setup/clients.ts:419</note>
       </notes>
       <segment>
         <source>Run it in the directory of your `.tf` files: it installs the providers through the mirror.</source>
@@ -72737,7 +72836,7 @@
     </unit>
     <unit id="setup.caption.tf-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:414</note>
+        <note category="location">src/app/features/setup/clients.ts:422</note>
       </notes>
       <segment>
         <source>Packs the module&apos;s directory and uploads it as one version. Replace the marked values.</source>
@@ -72746,7 +72845,7 @@
     </unit>
     <unit id="setup.caption.tf-publish-provider">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:417</note>
+        <note category="location">src/app/features/setup/clients.ts:425</note>
       </notes>
       <segment>
         <source>A provider: uploads the files of its release in the directory as one version. Replace the marked values.</source>
@@ -72755,7 +72854,7 @@
     </unit>
     <unit id="setup.caption.publish-dir">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:421</note>
+        <note category="location">src/app/features/setup/clients.ts:429</note>
       </notes>
       <segment>
         <source>Run in the directory of the package.</source>
@@ -72764,7 +72863,7 @@
     </unit>
     <unit id="setup.caption.publish-berry">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:423</note>
+        <note category="location">src/app/features/setup/clients.ts:431</note>
       </notes>
       <segment>
         <source>Add to `.yarnrc.yml`, then run `yarn npm publish`.</source>
@@ -72773,7 +72872,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-generic">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:425</note>
+        <note category="location">src/app/features/setup/clients.ts:433</note>
       </notes>
       <segment>
         <source>For npm 10, pnpm 10 on npm 10 and Yarn 1. A pipeline step exchanges the job&apos;s ID token for a short-lived Quader token and revokes it again as its last step.</source>
@@ -72782,7 +72881,7 @@
     </unit>
     <unit id="setup.snippet.gitlab-native">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:427</note>
+        <note category="location">src/app/features/setup/clients.ts:435</note>
       </notes>
       <segment>
         <source>For npm 11.5.1 and later, pnpm 11 and 12 and Yarn 4. The client exchanges the job&apos;s ID token itself.</source>
@@ -72791,7 +72890,7 @@
     </unit>
     <unit id="setup.caption.nuget-source-argument">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:432</note>
+        <note category="location">src/app/features/setup/clients.ts:440</note>
       </notes>
       <segment>
         <source>The client takes the token only as an argument, which the process list shows; nuget.config keeps it in the variable.</source>
@@ -72800,8 +72899,8 @@
     </unit>
     <unit id="setup.caption.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:444</note>
-        <note category="location">src/app/features/setup/clients.ts:446</note>
+        <note category="location">src/app/features/setup/clients.ts:452</note>
+        <note category="location">src/app/features/setup/clients.ts:454</note>
       </notes>
       <segment>
         <source>Save next to your solution. Every package then comes through this repository.</source>
@@ -72810,7 +72909,7 @@
     </unit>
     <unit id="setup.fold.nuget-config">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:444</note>
+        <note category="location">src/app/features/setup/clients.ts:452</note>
       </notes>
       <segment>
         <source>As a nuget.config file</source>
@@ -72819,7 +72918,7 @@
     </unit>
     <unit id="setup.caption.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:449</note>
+        <note category="location">src/app/features/setup/clients.ts:457</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: put this line there in place of another `source`.</source>
@@ -72828,7 +72927,7 @@
     </unit>
     <unit id="setup.fold.paket-source">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:450</note>
+        <note category="location">src/app/features/setup/clients.ts:458</note>
       </notes>
       <segment>
         <source>In paket.dependencies</source>
@@ -72837,7 +72936,7 @@
     </unit>
     <unit id="setup.caption.vs-packagereference">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:453</note>
+        <note category="location">src/app/features/setup/clients.ts:461</note>
       </notes>
       <segment>
         <source>Add to the project file inside an `ItemGroup`, then restore.</source>
@@ -72846,7 +72945,7 @@
     </unit>
     <unit id="setup.caption.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:457</note>
+        <note category="location">src/app/features/setup/clients.ts:465</note>
       </notes>
       <segment>
         <source>Paket reads its sources from `paket.dependencies`: add this repository there as a `source`.</source>
@@ -72855,7 +72954,7 @@
     </unit>
     <unit id="setup.fold.paket">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:457</note>
+        <note category="location">src/app/features/setup/clients.ts:465</note>
       </notes>
       <segment>
         <source>With Paket</source>
@@ -72864,7 +72963,7 @@
     </unit>
     <unit id="setup.caption.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:459</note>
+        <note category="location">src/app/features/setup/clients.ts:467</note>
       </notes>
       <segment>
         <source>A directive of an F# script or a .NET notebook.</source>
@@ -72873,7 +72972,7 @@
     </unit>
     <unit id="setup.fold.script">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:459</note>
+        <note category="location">src/app/features/setup/clients.ts:467</note>
       </notes>
       <segment>
         <source>In a script or a notebook</source>
@@ -72882,7 +72981,7 @@
     </unit>
     <unit id="setup.caption.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:461</note>
+        <note category="location">src/app/features/setup/clients.ts:469</note>
       </notes>
       <segment>
         <source>The first lines of a C# file that `dotnet run` runs on its own, from .NET 10.</source>
@@ -72891,7 +72990,7 @@
     </unit>
     <unit id="setup.fold.file-based-app">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:461</note>
+        <note category="location">src/app/features/setup/clients.ts:469</note>
       </notes>
       <segment>
         <source>In a file-based app</source>
@@ -72900,8 +72999,8 @@
     </unit>
     <unit id="setup.caption.cake">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:463</note>
-        <note category="location">src/app/features/setup/clients.ts:465</note>
+        <note category="location">src/app/features/setup/clients.ts:471</note>
+        <note category="location">src/app/features/setup/clients.ts:473</note>
       </notes>
       <segment>
         <source>A directive of a Cake script.</source>
@@ -72910,7 +73009,7 @@
     </unit>
     <unit id="setup.fold.cake-addin">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:463</note>
+        <note category="location">src/app/features/setup/clients.ts:471</note>
       </notes>
       <segment>
         <source>As a Cake add-in</source>
@@ -72919,7 +73018,7 @@
     </unit>
     <unit id="setup.fold.cake-tool">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:465</note>
+        <note category="location">src/app/features/setup/clients.ts:473</note>
       </notes>
       <segment>
         <source>As a Cake tool</source>
@@ -72928,7 +73027,7 @@
     </unit>
     <unit id="setup.fold.pmc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:467</note>
+        <note category="location">src/app/features/setup/clients.ts:475</note>
       </notes>
       <segment>
         <source>In the Package Manager console</source>
@@ -72937,7 +73036,7 @@
     </unit>
     <unit id="setup.caption.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:469</note>
+        <note category="location">src/app/features/setup/clients.ts:477</note>
       </notes>
       <segment>
         <source>The version goes into `Directory.Packages.props`, the reference into the project file.</source>
@@ -72946,7 +73045,7 @@
     </unit>
     <unit id="setup.fold.cpm">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:469</note>
+        <note category="location">src/app/features/setup/clients.ts:477</note>
       </notes>
       <segment>
         <source>With Central Package Management</source>
@@ -72955,7 +73054,7 @@
     </unit>
     <unit id="setup.caption.curl-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:483</note>
+        <note category="location">src/app/features/setup/clients.ts:491</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The function sends no credential: this repository can be read without signing in.</source>
@@ -72964,7 +73063,7 @@
     </unit>
     <unit id="setup.caption.curl-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:484</note>
+        <note category="location">src/app/features/setup/clients.ts:492</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The token stays off curl&apos;s command line.</source>
@@ -72973,7 +73072,7 @@
     </unit>
     <unit id="setup.caption.wget-function-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:489</note>
+        <note category="location">src/app/features/setup/clients.ts:497</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The function sends no credential: this repository can be read without signing in.</source>
@@ -72982,7 +73081,7 @@
     </unit>
     <unit id="setup.caption.wget-function">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:490</note>
+        <note category="location">src/app/features/setup/clients.ts:498</note>
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The token stays off wget&apos;s command line.</source>
@@ -72991,7 +73090,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:495</note>
+        <note category="location">src/app/features/setup/clients.ts:503</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. No credential is sent: this repository can be read without signing in.</source>
@@ -73000,7 +73099,7 @@
     </unit>
     <unit id="setup.caption.powershell-headers">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:496</note>
+        <note category="location">src/app/features/setup/clients.ts:504</note>
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. The token stays in the session, off every command line.</source>
@@ -73009,7 +73108,7 @@
     </unit>
     <unit id="setup.caption.file-checksum">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:501</note>
+        <note category="location">src/app/features/setup/clients.ts:509</note>
       </notes>
       <segment>
         <source>Checks the download against the SHA-256 on the file&apos;s page.</source>
@@ -73018,7 +73117,7 @@
     </unit>
     <unit id="setup.caption.curl-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:508</note>
+        <note category="location">src/app/features/setup/clients.ts:516</note>
       </notes>
       <segment>
         <source>Replacing a file also needs the overwrite permission.</source>
@@ -73027,8 +73126,8 @@
     </unit>
     <unit id="setup.caption.oci-login-anonymous">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:519</note>
-        <note category="location">src/app/features/setup/clients.ts:551</note>
+        <note category="location">src/app/features/setup/clients.ts:527</note>
+        <note category="location">src/app/features/setup/clients.ts:559</note>
       </notes>
       <segment>
         <source>Not needed to pull: this repository can be read without signing in.</source>
@@ -73037,7 +73136,7 @@
     </unit>
     <unit id="setup.caption.oci-login">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:520</note>
+        <note category="location">src/app/features/setup/clients.ts:528</note>
       </notes>
       <segment>
         <source>Sign in once on each machine.</source>
@@ -73046,7 +73145,7 @@
     </unit>
     <unit id="setup.caption.oci-pull-secret">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:524</note>
+        <note category="location">src/app/features/setup/clients.ts:532</note>
       </notes>
       <segment>
         <source>Creates an image pull secret. Name it under `imagePullSecrets` of your pods.</source>
@@ -73055,7 +73154,7 @@
     </unit>
     <unit id="setup.fold.kubernetes">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:525</note>
+        <note category="location">src/app/features/setup/clients.ts:533</note>
       </notes>
       <segment>
         <source>For a Kubernetes cluster</source>
@@ -73064,7 +73163,7 @@
     </unit>
     <unit id="setup.caption.oci-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:530</note>
+        <note category="location">src/app/features/setup/clients.ts:538</note>
       </notes>
       <segment>
         <source>Name a local image below this repository, then push it.</source>
@@ -73073,7 +73172,7 @@
     </unit>
     <unit id="setup.caption.helm-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:532</note>
+        <note category="location">src/app/features/setup/clients.ts:540</note>
       </notes>
       <segment>
         <source>Package the chart, then push it below this repository.</source>
@@ -73082,7 +73181,7 @@
     </unit>
     <unit id="setup.caption.model-runner-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:536</note>
+        <note category="location">src/app/features/setup/clients.ts:544</note>
       </notes>
       <segment>
         <source>Model Runner then pulls Docker Hub&apos;s models through this repository. Set it where Model Runner runs, before it starts.</source>
@@ -73091,7 +73190,7 @@
     </unit>
     <unit id="setup.fold.model-runner-mirror">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:537</note>
+        <note category="location">src/app/features/setup/clients.ts:545</note>
       </notes>
       <segment>
         <source>As Model Runner&apos;s mirror</source>
@@ -73100,7 +73199,7 @@
     </unit>
     <unit id="setup.caption.model-runner-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:540</note>
+        <note category="location">src/app/features/setup/clients.ts:548</note>
       </notes>
       <segment>
         <source>Packs a GGUF file into a model and pushes it below this repository. The path must be absolute.</source>
@@ -73109,7 +73208,7 @@
     </unit>
     <unit id="setup.caption.modctl-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:542</note>
+        <note category="location">src/app/features/setup/clients.ts:550</note>
       </notes>
       <segment>
         <source>Builds the model a `Modelfile` names, then pushes it below this repository.</source>
@@ -73118,7 +73217,7 @@
     </unit>
     <unit id="setup.caption.kit-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:544</note>
+        <note category="location">src/app/features/setup/clients.ts:552</note>
       </notes>
       <segment>
         <source>Packs the folder of a `Kitfile`, then pushes it below this repository.</source>
@@ -73127,7 +73226,7 @@
     </unit>
     <unit id="setup.caption.oras-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:546</note>
+        <note category="location">src/app/features/setup/clients.ts:554</note>
       </notes>
       <segment>
         <source>Pushes the file as an artifact below this repository.</source>
@@ -73136,7 +73235,7 @@
     </unit>
     <unit id="setup.caption.wkg-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:552</note>
+        <note category="location">src/app/features/setup/clients.ts:560</note>
       </notes>
       <segment>
         <source>Run in the shell that runs wkg. The token stays in the shell, off every command line.</source>
@@ -73145,7 +73244,7 @@
     </unit>
     <unit id="setup.caption.wkg-push">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:555</note>
+        <note category="location">src/app/features/setup/clients.ts:563</note>
       </notes>
       <segment>
         <source>Pushes a WebAssembly component or module below this repository.</source>
@@ -73154,7 +73253,7 @@
     </unit>
     <unit id="setup.caption.cache-from">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:557</note>
+        <note category="location">src/app/features/setup/clients.ts:565</note>
       </notes>
       <segment>
         <source>Builds with the layers of this cache that still match.</source>
@@ -73163,7 +73262,7 @@
     </unit>
     <unit id="setup.caption.cache-to">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:560</note>
+        <note category="location">src/app/features/setup/clients.ts:568</note>
       </notes>
       <segment>
         <source>Builds with this cache and writes it back with every layer. Needs a builder of the `docker-container` driver.</source>
@@ -73172,7 +73271,7 @@
     </unit>
     <unit id="setup.caption.oci-buildx">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:563</note>
+        <note category="location">src/app/features/setup/clients.ts:571</note>
       </notes>
       <segment>
         <source>Or build for two platforms and push in one go.</source>
@@ -73181,7 +73280,7 @@
     </unit>
     <unit id="setup.caption.apt-configure">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:566</note>
+        <note category="location">src/app/features/setup/clients.ts:574</note>
       </notes>
       <segment>
         <source>Installs the signing key and adds the repository as a verified source. Run it again after a key rotation.</source>
@@ -73190,7 +73289,7 @@
     </unit>
     <unit id="setup.caption.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:570</note>
+        <note category="location">src/app/features/setup/clients.ts:578</note>
       </notes>
       <segment>
         <source>Verifies against the archive&apos;s own keyring instead of a key of Quader&apos;s.</source>
@@ -73199,7 +73298,7 @@
     </unit>
     <unit id="setup.fold.apt-upstream">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:571</note>
+        <note category="location">src/app/features/setup/clients.ts:579</note>
       </notes>
       <segment>
         <source>Remote without upstream keys</source>
@@ -73208,7 +73307,7 @@
     </unit>
     <unit id="setup.caption.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:575</note>
+        <note category="location">src/app/features/setup/clients.ts:583</note>
       </notes>
       <segment>
         <source>Install the key file as above first.</source>
@@ -73217,7 +73316,7 @@
     </unit>
     <unit id="setup.fold.apt-list">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:575</note>
+        <note category="location">src/app/features/setup/clients.ts:583</note>
       </notes>
       <segment>
         <source>As a one-line .list file</source>
@@ -73226,7 +73325,7 @@
     </unit>
     <unit id="setup.caption.apt-publish">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:577</note>
+        <note category="location">src/app/features/setup/clients.ts:585</note>
       </notes>
       <segment>
         <source>The package is in the index within moments.</source>
@@ -73235,7 +73334,7 @@
     </unit>
     <unit id="setup.caption.ansible-cfg">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:579</note>
+        <note category="location">src/app/features/setup/clients.ts:587</note>
       </notes>
       <segment>
         <source>Save next to your playbooks, or as `~/.ansible.cfg`.</source>
@@ -73244,7 +73343,7 @@
     </unit>
     <unit id="setup.caption.ansible-token-env">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:581</note>
+        <note category="location">src/app/features/setup/clients.ts:589</note>
       </notes>
       <segment>
         <source>`ansible.cfg` does not expand variables, so the token comes from this one.</source>
@@ -73253,7 +73352,7 @@
     </unit>
     <unit id="setup.caption.ansible-netrc">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:588</note>
+        <note category="location">src/app/features/setup/clients.ts:596</note>
       </notes>
       <segment>
         <source>A role download falls back to `~/.netrc`. One line serves every repository on this host.</source>
@@ -73262,7 +73361,7 @@
     </unit>
     <unit id="setup.fold.roles">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:589</note>
+        <note category="location">src/app/features/setup/clients.ts:597</note>
       </notes>
       <segment>
         <source>To install roles</source>
@@ -73271,7 +73370,7 @@
     </unit>
     <unit id="setup.caption.ansible-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:594</note>
+        <note category="location">src/app/features/setup/clients.ts:602</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy collection install -r requirements.yml`.</source>
@@ -73280,8 +73379,8 @@
     </unit>
     <unit id="setup.fold.requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:595</note>
-        <note category="location">src/app/features/setup/clients.ts:605</note>
+        <note category="location">src/app/features/setup/clients.ts:603</note>
+        <note category="location">src/app/features/setup/clients.ts:613</note>
       </notes>
       <segment>
         <source>With a requirements.yml</source>
@@ -73290,7 +73389,7 @@
     </unit>
     <unit id="setup.caption.freshclam-conf">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:598</note>
+        <note category="location">src/app/features/setup/clients.ts:606</note>
       </notes>
       <segment>
         <source>Put this line into `freshclam.conf` of each ClamAV installation. `PrivateMirror` replaces ClamAV&apos;s own network.</source>
@@ -73299,7 +73398,7 @@
     </unit>
     <unit id="setup.caption.freshclam-run">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:600</note>
+        <note category="location">src/app/features/setup/clients.ts:608</note>
       </notes>
       <segment>
         <source>Run it once: it fetches each database whole, then reports each as up to date.</source>
@@ -73308,7 +73407,7 @@
     </unit>
     <unit id="setup.caption.ansible-role-requirements">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:604</note>
+        <note category="location">src/app/features/setup/clients.ts:612</note>
       </notes>
       <segment>
         <source>Install it with `ansible-galaxy role install -r requirements.yml`.</source>
@@ -73317,7 +73416,7 @@
     </unit>
     <unit id="setup.caption.ansible-publish-server">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:608</note>
+        <note category="location">src/app/features/setup/clients.ts:616</note>
       </notes>
       <segment>
         <source>Publishes an archive built with `ansible-galaxy collection build` to the server of `ansible.cfg`, with the token in its variable.</source>
@@ -73326,7 +73425,7 @@
     </unit>
     <unit id="setup.caption.verify-npm-signatures">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:610</note>
+        <note category="location">src/app/features/setup/clients.ts:618</note>
       </notes>
       <segment>
         <source>Run it in your project: checks the registry signatures of every installed package, this installation&apos;s of your own packages included.</source>
@@ -73335,7 +73434,7 @@
     </unit>
     <unit id="setup.caption.verify-attestation">
       <notes>
-        <note category="location">src/app/features/setup/clients.ts:614</note>
+        <note category="location">src/app/features/setup/clients.ts:622</note>
       </notes>
       <segment>
         <source>Checks with cosign, offline, that this installation received the artifact and what its checks found. Replace the marked values.</source>
@@ -77135,7 +77234,7 @@
     <unit id="token-table.empty">
       <notes>
         <note category="location">src/app/features/tokens/token-admin.ts:82</note>
-        <note category="location">src/app/shared/access/token-table.ts:205</note>
+        <note category="location">src/app/shared/access/token-table.ts:207</note>
       </notes>
       <segment>
         <source>No token matches.</source>
@@ -86603,9 +86702,18 @@
         <target>Anmeldung von der Kommandozeile am <ph id="0" equiv="time" disp="at"/></target>
       </segment>
     </unit>
+    <unit id="token-table.name.terraform-login">
+      <notes>
+        <note category="location">src/app/shared/access/token-table.ts:51</note>
+      </notes>
+      <segment>
+        <source>Terraform login on <ph id="0" equiv="time" disp="at"/></source>
+        <target>Terraform-Anmeldung am <ph id="0" equiv="time" disp="at"/></target>
+      </segment>
+    </unit>
     <unit id="tokens.list.loading">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:82,83</note>
+        <note category="location">src/app/shared/access/token-table.ts:84,85</note>
       </notes>
       <segment>
         <source>Loading the tokens.</source>
@@ -86614,7 +86722,7 @@
     </unit>
     <unit id="token-table.admin-inactive">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:119,121</note>
+        <note category="location">src/app/shared/access/token-table.ts:121,123</note>
       </notes>
       <segment>
         <source>Administrator rights inactive: the owner is no administrator now</source>
@@ -86623,7 +86731,7 @@
     </unit>
     <unit id="token-table.unknown-endpoints">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:127,129</note>
+        <note category="location">src/app/shared/access/token-table.ts:129,131</note>
       </notes>
       <segment>
         <source>Bound to an endpoint that is not configured:</source>
@@ -86632,7 +86740,7 @@
     </unit>
     <unit id="token-table.check">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:165,166</note>
+        <note category="location">src/app/shared/access/token-table.ts:167,168</note>
       </notes>
       <segment>
         <source>Check access</source>
@@ -86641,7 +86749,7 @@
     </unit>
     <unit id="token-table.explain">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:171,172</note>
+        <note category="location">src/app/shared/access/token-table.ts:173,174</note>
       </notes>
       <segment>
         <source>Explain</source>
@@ -86650,7 +86758,7 @@
     </unit>
     <unit id="token-table.rotate">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:177,178</note>
+        <note category="location">src/app/shared/access/token-table.ts:179,180</note>
       </notes>
       <segment>
         <source>Rotate</source>
@@ -86659,7 +86767,7 @@
     </unit>
     <unit id="token-table.caption">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:226</note>
+        <note category="location">src/app/shared/access/token-table.ts:228</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -86668,7 +86776,7 @@
     </unit>
     <unit id="token-table.rotate-tip">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:227</note>
+        <note category="location">src/app/shared/access/token-table.ts:229</note>
       </notes>
       <segment>
         <source>Rotate: a new value now, the old one ends after the overlap you choose</source>
@@ -86677,7 +86785,7 @@
     </unit>
     <unit id="token-table.select">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:237</note>
+        <note category="location">src/app/shared/access/token-table.ts:239</note>
       </notes>
       <segment>
         <source>Select</source>
@@ -86686,7 +86794,7 @@
     </unit>
     <unit id="token-table.token">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:239</note>
+        <note category="location">src/app/shared/access/token-table.ts:241</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -86695,7 +86803,7 @@
     </unit>
     <unit id="token-table.owner">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:240</note>
+        <note category="location">src/app/shared/access/token-table.ts:242</note>
       </notes>
       <segment>
         <source>Owner</source>
@@ -86704,7 +86812,7 @@
     </unit>
     <unit id="token-table.help.scope">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:244</note>
+        <note category="location">src/app/shared/access/token-table.ts:246</note>
       </notes>
       <segment>
         <source>What the token may do: all permissions of its owner, or only the listed repository grants.</source>
@@ -86713,7 +86821,7 @@
     </unit>
     <unit id="token-table.help.last-used">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:251</note>
+        <note category="location">src/app/shared/access/token-table.ts:253</note>
       </notes>
       <segment>
         <source>The last time the token authenticated a request. Not every use is recorded immediately.</source>
@@ -86722,7 +86830,7 @@
     </unit>
     <unit id="token-table.created">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:256</note>
+        <note category="location">src/app/shared/access/token-table.ts:258</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -86731,7 +86839,7 @@
     </unit>
     <unit id="token-table.select-one">
       <notes>
-        <note category="location">src/app/shared/access/token-table.ts:290</note>
+        <note category="location">src/app/shared/access/token-table.ts:292</note>
       </notes>
       <segment>
         <source>Select <ph id="0" equiv="description" disp="description"/></source>

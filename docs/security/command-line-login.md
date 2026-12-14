@@ -1,7 +1,7 @@
 # Command-line login
 
-Built ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-034, R-AUTH-035, R-AUTH-036; the approval pages
-are R-UI-004's). This page answers who takes part in a command-line login, what binds the token it mints to the person who started
+Built ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-034, R-AUTH-035, R-AUTH-036 with Terraform's
+login; the approval pages are R-UI-004's). This page answers who takes part in a command-line login, what binds the token it mints to the person who started
 it, what an anonymous caller can do with its routes, and where its secrets travel.
 
 ## The parties and what each holds
@@ -21,6 +21,8 @@ it, what an anonymous caller can do with its routes, and where its secrets trave
 | Secret | Who holds it | Stored | What it opens |
 |---|---|---|---|
 | poll secret (npm's `doneUrl`, the device code) | the terminal | its SHA-256 only | the token of an approved login, once; npm's poll only from the starting network |
+| authorization code (Terraform's login) | the approving browser, which hands it to the client's loopback | its SHA-256 only, in place of the poll secret, from the approval on | the token, once, with the verifier of the S256 challenge and the redirect of the start; a wrong try spends it |
+| PKCE verifier (Terraform's login) | the client alone | never: Quader stores the challenge | proves at the exchange that the client which started the login is the one that exchanges |
 | public ID (npm's `loginUrl`, the ID `verify` issues) | the terminal and the browser | its SHA-256 only | the record and the decision, for a signed-in user |
 | user code (device grant) | the terminal, typed by the user | plain, while the login is pending | the public ID of the pending login, for a signed-in user, five wrong codes per user and `auth.cli_login.ttl` |
 | the minted PAT | the terminal | as every PAT (R-AUTH-022) | the approver's rights, or what the approver narrowed it to |
@@ -29,6 +31,45 @@ The table `cli_login` is transient: a restore ends every login in progress, and 
 ([session/cleanup.go](../../internal/auth/session/cleanup.go)). The code is [internal/auth/clilogin](../../internal/auth/clilogin), the npm
 routes [handlers_login.go](../../internal/formats/npm/handlers_login.go), the poll [api/login/cli.go](../../internal/api/login/cli.go) and the
 device grant and approval [cli_login_api.go](../../internal/api/v1/cli_login_api.go).
+
+## Terraform's login and its loopback
+
+```mermaid
+sequenceDiagram
+  participant C as terraform / tofu login
+  participant B as Browser of the user
+  participant Q as Quader
+  C->>Q: GET /.well-known/terraform.json
+  Q-->>C: login.v1 (anonymous: login.v1 alone)
+  Note over C: listens on 127.0.0.1, a port of 10000-10010
+  C->>B: opens authz with redirect http://localhost:port/login, state, S256 challenge
+  B->>Q: GET /api/v1/auth/code/authorize
+  Note over Q: checks; row terraform keeps challenge, redirect, state
+  Q-->>B: 302 server.base_url/ui/cli-login/{publicId}
+  B->>Q: POST approve (session, CSRF, recent sign-in)
+  Note over Q: code's SHA-256 replaces the poll secret
+  Q-->>B: 200 redirectUrl
+  B->>C: GET http://localhost:port/login?code&state
+  C->>Q: POST /api/v1/auth/code/token (code, verifier, client_id, redirect_uri)
+  Note over Q: under the row's lock: challenge, redirect, consume and mint
+  Q-->>C: qdr_pat_… once
+```
+
+- **The code never leaves the browser's machine.** The authorization request is refused unless its redirect is `http` on `localhost`,
+  `127.0.0.1` or `[::1]`, a port of the announced range and the path `/login`; a refused request is shown in the browser and never
+  redirected, and a denial sends nothing to the loopback. So the consent phishing of H-15 does not reach a Terraform login from afar: the
+  person approving receives the code on their own machine, not the one who started the login.
+- **The loopback is plain `http` on the machine.** Whatever listens on the port when the browser arrives receives the code. PKCE makes a
+  code useless to a listener that did not start the login; a listener that started one itself and has its page approved by another user
+  of the same machine gets that user's token
+  ([H-3654](../spec/identity-and-authentication.md#h-3654--a-terraform-logins-code-reaches-whatever-listens-on-the-loopback-of-the-approving-browsers-machine)).
+- **A wrong exchange spends the code.** An exchange of a known code with a wrong verifier or redirect ends the login in the same
+  transaction and writes `cli_login.poll_refused` with the reason `code_verifier`; a second exchange of a spent code gets `invalid_grant`.
+- **The token is scoped to Terraform reads.** It reads every Terraform repository its owner reads and writes nothing; it is not bound to
+  the host the page names
+  ([H-3655](../spec/identity-and-authentication.md#h-3655--a-terraform-logins-token-reads-every-terraform-repository-of-the-person-not-only-the-hosts)).
+- **The host decides whether it offers the login.** Only an endpoint that serves the API and takes personal access tokens announces
+  `login.v1`; a Bastion's forward never does.
 
 ## What binds the token to the person who started the login
 
@@ -48,11 +89,12 @@ device grant and approval [cli_login_api.go](../../internal/api/v1/cli_login_api
 
 ## What an anonymous caller can do
 
-- Start a login: npm's start and the device authorization need no credential, take one start of `auth.flow_starts` per address (an IPv6
-  `/64` as one) and write one row each.
+- Start a login: npm's start, the device authorization and Terraform's authorization request need no credential, take one start of
+  `auth.flow_starts` per address (an IPv6 `/64` as one) and write one row each.
 - Try a password at npm's legacy login: the route is reachable without a credential and accepts only a valid PAT or SAT, which comes
   back unchanged, so it creates no credential. A refused password counts against `auth.credential_failures` of the address.
-- Poll: a poll secret or a device code is 256 random bits; a wrong one answers 404 or `invalid_grant` after one indexed read.
+- Poll: a poll secret, a device code or an authorization code is 256 random bits; a wrong one answers 404 or `invalid_grant` after one
+  indexed read.
 
 None of these routes reaches a Bastion: it refuses every `POST`, `PUT` and `DELETE` of npm's login as a write before it reads a byte
 (R-BAS-095), so a Bastion takes no password and starts no login.
@@ -61,7 +103,9 @@ None of these routes reaches a Bastion: it refuses every `POST`, `PUT` and `DELE
 
 The poll secret is in npm's `doneUrl` path, which every proxy between npm and Quader logs; Quader's own request log shows the path as
 `/auth/cli/[REDACTED]` ([observability/redact.go](../../internal/observability/redact.go)), and the logout path's token is redacted as
-every `qdr_` value. The device code travels in a POST body. No audit event carries a poll secret, a public ID or a token value.
+every `qdr_` value. The device code travels in a POST body. A Terraform login's code travels in the approval's answer and in the query
+of the loopback redirect, which stays on the machine; the exchange sends it in a POST body. No audit event carries a poll secret, a code,
+a public ID or a token value.
 
 ## What this does not cover
 
@@ -75,3 +119,7 @@ every `qdr_` value. The device code travels in a POST body. No audit event carri
   `cli_login` without a cap across addresses.
 - [H-2760](../spec/api-and-ui.md#h-2760--the-approval-pages-warning-of-another-address-compares-exact-addresses): the approval page warns
   of another address by an exact comparison, so a dual-stack or pooled network gets a warning for its own login.
+- [H-3654](../spec/identity-and-authentication.md#h-3654--a-terraform-logins-code-reaches-whatever-listens-on-the-loopback-of-the-approving-browsers-machine):
+  a Terraform login's code reaches whatever listens on the loopback port of the approving browser's machine.
+- [H-3655](../spec/identity-and-authentication.md#h-3655--a-terraform-logins-token-reads-every-terraform-repository-of-the-person-not-only-the-hosts):
+  a Terraform login's token reads every Terraform repository of the person, on every host, and the client stores it in plain text.

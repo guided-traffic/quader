@@ -175,8 +175,14 @@ sequenceDiagram
 
 `/.well-known/terraform.json` is the only path the format declares at a host's root (`catalog.Facts.BoundPaths`). It answers only on a
 host whose `host_roots` binds a Terraform repository, with that repository fixed; on any other host it is the `404` problem, so a host
-bound to another format's repository is not opened to it. The document is a `read` of the bound repository, decided like every read: an
-anonymous caller of a repository that is not public gets the `401` challenge and learns nothing about which repository the host serves.
+bound to another format's repository is not opened to it. The document is a `read` of the bound repository, decided like every read.
+An anonymous caller of a repository that is not public gets the document with the service `login.v1` alone where the host offers
+Terraform's login, and the `401` challenge where it does not
+([Q-TF-92](../spec/formats/terraform.md#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone)): either way it
+learns nothing about which repository the host serves, only that a login is offered. The route reaches its handler for that caller only
+because it is declared `AnswersAnonymous`, which the format contract allows on a computed `GET` read alone, and the handler asks the
+decision again, so a hidden repository's `404` and a signed-in caller's refusal never reach it
+([ADR-550](../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login)).
 The service paths it names are the repository's full path, `/api/terraform/<project>/<key>/v1/modules/` and `…/v1/providers/`, which
 every later request is decided on as on the shared host.
 
@@ -210,6 +216,12 @@ expanded to `~/.terraformrc` or `~/.tofurc`, after `touch` and `chmod 600`, so t
 The CI snippet does the same in the job: the variable after the exchange, the block in the job's home for a port (never in the
 workspace an artifact upload carries), and the revocation of the token as the job's last step (R-CI-017). A token written into the
 block outlives the shell; removing it is the reader's ([H-3024](#h-3024--a-token-the-setup-writes-into-the-cli-configuration-stays-there)).
+
+`terraform login <host>`, which the setup offers behind a fold, takes the token without the reader handling it: the approval page in the
+browser mints a PAT that reads every Terraform repository the person reads, and the client stores it in plain text in
+`~/.terraform.d/credentials.tfrc.json`. How the code travels and what the loopback exposes is
+[command-line-login.md](command-line-login.md#terraforms-login-and-its-loopback); that the token is not bound to the host is
+[H-3655](../spec/identity-and-authentication.md#h-3655--a-terraform-logins-token-reads-every-terraform-repository-of-the-person-not-only-the-hosts).
 
 ## Immutability and the tombstone
 

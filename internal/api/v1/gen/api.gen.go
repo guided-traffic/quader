@@ -1998,8 +1998,9 @@ func (e CleanupWarningCode) Valid() bool {
 
 // Defines values for CliLoginKind.
 const (
-	CliLoginKindDevice CliLoginKind = "device"
-	CliLoginKindNpm    CliLoginKind = "npm"
+	CliLoginKindDevice    CliLoginKind = "device"
+	CliLoginKindNpm       CliLoginKind = "npm"
+	CliLoginKindTerraform CliLoginKind = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the CliLoginKind enum.
@@ -2008,6 +2009,8 @@ func (e CliLoginKind) Valid() bool {
 	case CliLoginKindDevice:
 		return true
 	case CliLoginKindNpm:
+		return true
+	case CliLoginKindTerraform:
 		return true
 	default:
 		return false
@@ -2826,15 +2829,18 @@ func (e DeviceAuthorizationRequestSelfRotatable) Valid() bool {
 
 // Defines values for DeviceGrantErrorError.
 const (
-	DeviceGrantErrorErrorAccessDenied         DeviceGrantErrorError = "access_denied"
-	DeviceGrantErrorErrorAuthorizationPending DeviceGrantErrorError = "authorization_pending"
-	DeviceGrantErrorErrorExpiredToken         DeviceGrantErrorError = "expired_token"
-	DeviceGrantErrorErrorInvalidGrant         DeviceGrantErrorError = "invalid_grant"
-	DeviceGrantErrorErrorInvalidRequest       DeviceGrantErrorError = "invalid_request"
-	DeviceGrantErrorErrorInvalidScope         DeviceGrantErrorError = "invalid_scope"
-	DeviceGrantErrorErrorServerError          DeviceGrantErrorError = "server_error"
-	DeviceGrantErrorErrorSlowDown             DeviceGrantErrorError = "slow_down"
-	DeviceGrantErrorErrorUnsupportedGrantType DeviceGrantErrorError = "unsupported_grant_type"
+	DeviceGrantErrorErrorAccessDenied            DeviceGrantErrorError = "access_denied"
+	DeviceGrantErrorErrorAuthorizationPending    DeviceGrantErrorError = "authorization_pending"
+	DeviceGrantErrorErrorExpiredToken            DeviceGrantErrorError = "expired_token"
+	DeviceGrantErrorErrorInvalidClient           DeviceGrantErrorError = "invalid_client"
+	DeviceGrantErrorErrorInvalidGrant            DeviceGrantErrorError = "invalid_grant"
+	DeviceGrantErrorErrorInvalidRequest          DeviceGrantErrorError = "invalid_request"
+	DeviceGrantErrorErrorInvalidScope            DeviceGrantErrorError = "invalid_scope"
+	DeviceGrantErrorErrorServerError             DeviceGrantErrorError = "server_error"
+	DeviceGrantErrorErrorSlowDown                DeviceGrantErrorError = "slow_down"
+	DeviceGrantErrorErrorUnauthorizedClient      DeviceGrantErrorError = "unauthorized_client"
+	DeviceGrantErrorErrorUnsupportedGrantType    DeviceGrantErrorError = "unsupported_grant_type"
+	DeviceGrantErrorErrorUnsupportedResponseType DeviceGrantErrorError = "unsupported_response_type"
 )
 
 // Valid indicates whether the value is a known member of the DeviceGrantErrorError enum.
@@ -2846,6 +2852,8 @@ func (e DeviceGrantErrorError) Valid() bool {
 		return true
 	case DeviceGrantErrorErrorExpiredToken:
 		return true
+	case DeviceGrantErrorErrorInvalidClient:
+		return true
 	case DeviceGrantErrorErrorInvalidGrant:
 		return true
 	case DeviceGrantErrorErrorInvalidRequest:
@@ -2856,7 +2864,11 @@ func (e DeviceGrantErrorError) Valid() bool {
 		return true
 	case DeviceGrantErrorErrorSlowDown:
 		return true
+	case DeviceGrantErrorErrorUnauthorizedClient:
+		return true
 	case DeviceGrantErrorErrorUnsupportedGrantType:
+		return true
+	case DeviceGrantErrorErrorUnsupportedResponseType:
 		return true
 	default:
 		return false
@@ -17008,14 +17020,17 @@ type CliLogin struct {
 	// AddressDiffers Whether the browser's address differs from the one that started the login; the page then warns prominently.
 	AddressDiffers bool `json:"addressDiffers"`
 
-	// Client The tool's `client_id` of a device login.
+	// Client The tool's `client_id` of a device login; `terraform-cli` for a Terraform login.
 	Client *string `json:"client"`
 
 	// DecidedBy The username of the user who approved or denied the login.
 	DecidedBy *string   `json:"decidedBy"`
 	ExpiresAt time.Time `json:"expiresAt"`
 
-	// Kind `npm`: npm's web login; `device`: the device grant of another tool.
+	// Host The host a Terraform login logs in to, with its port when it has one.
+	Host *string `json:"host"`
+
+	// Kind `npm`: npm's web login; `device`: the device grant of another tool; `terraform`: terraform login or tofu login.
 	Kind CliLoginKind `json:"kind"`
 
 	// PublicId The login's address on the approval page.
@@ -17068,7 +17083,7 @@ type CliLogin struct {
 	ViewerAddress *string `json:"viewerAddress"`
 }
 
-// CliLoginKind `npm`: npm's web login; `device`: the device grant of another tool.
+// CliLoginKind `npm`: npm's web login; `device`: the device grant of another tool; `terraform`: terraform login or tofu login.
 type CliLoginKind string
 
 // CliLoginStatus `consumed`: approved, and the client collected its token.
@@ -17084,6 +17099,13 @@ type CliLoginApproval struct {
 
 	// TtlSeconds A lifetime of at least 60 seconds and at most the offered `token.ttlSeconds`.
 	TtlSeconds *int `json:"ttlSeconds,omitempty"`
+}
+
+// CliLoginApproved The answer of an approval (Q-API-567).
+type CliLoginApproved struct {
+	// RedirectUrl A Terraform login's loopback address with `code` and `state`, which the approval page opens so that the client receives
+	// the code; left out for npm and the device grant, whose clients collect the token by polling.
+	RedirectUrl *string `json:"redirectUrl,omitempty"`
 }
 
 // ClientCertificate A named client certificate (R-REPO-034); never its private key.
@@ -17183,6 +17205,22 @@ type ClientSnippetLanguage string
 
 // ClientSnippetTab defines model for ClientSnippet.Tab.
 type ClientSnippetTab string
+
+// CodeTokenRequest The access token request of RFC 6749 section 4.1.3 with the `code_verifier` of RFC 7636 (R-AUTH-036).
+type CodeTokenRequest struct {
+	// ClientId `terraform-cli`, the client of `login.v1`.
+	ClientId *string `json:"client_id,omitempty"`
+	Code     *string `json:"code,omitempty"`
+
+	// CodeVerifier 43 to 128 characters whose S256 digest is the `code_challenge`.
+	CodeVerifier *string `json:"code_verifier,omitempty"`
+
+	// GrantType `authorization_code`.
+	GrantType *string `json:"grant_type,omitempty"`
+
+	// RedirectUri The `redirect_uri` of the authorization request.
+	RedirectUri *string `json:"redirect_uri,omitempty"`
+}
 
 // ConnectedAccount defines model for ConnectedAccount.
 type ConnectedAccount struct {
@@ -28022,12 +28060,12 @@ type Token struct {
 	// CreatedBy The ID of the principal that created the token.
 	CreatedBy *string `json:"createdBy"`
 
-	// CreatedVia How the token was made: `ui`, `api`, `npm-web-login`, `device-login`, `admin-cli`, `rotation`, `ci-exchange`, or `upload`, the
-	// token of an upload from the screen. A token of `upload`, `npm-web-login` or `device-login` has no `description`; a screen words
-	// it by this value and, for a login, `createdAt` (Q-UI-1653).
+	// CreatedVia How the token was made: `ui`, `api`, `npm-web-login`, `device-login`, `terraform-login`, `admin-cli`, `rotation`,
+	// `ci-exchange`, or `upload`, the token of an upload from the screen. A token of `upload`, `npm-web-login`, `device-login` or
+	// `terraform-login` has no `description`; a screen words it by this value and, for a login, `createdAt` (Q-UI-1653).
 	CreatedVia string `json:"createdVia"`
 
-	// Description What the token's creator wrote, 1 to 1024 characters; empty for a token the server makes for a purpose of its own (`createdVia` `upload`, `npm-web-login`, `device-login`).
+	// Description What the token's creator wrote, 1 to 1024 characters; empty for a token the server makes for a purpose of its own (`createdVia` `upload`, `npm-web-login`, `device-login`, `terraform-login`).
 	Description string     `json:"description"`
 	ExpiresAt   *time.Time `json:"expiresAt"`
 
@@ -31112,6 +31150,19 @@ type GetAuditTimelineParams struct {
 
 	// TraceId The trace ID the client received as `X-Request-Id`.
 	TraceId *string `form:"traceId,omitempty" json:"traceId,omitempty"`
+}
+
+// AuthorizeCodeParams defines parameters for AuthorizeCode.
+type AuthorizeCodeParams struct {
+	ResponseType        *string `form:"response_type,omitempty" json:"response_type,omitempty"`
+	ClientId            *string `form:"client_id,omitempty" json:"client_id,omitempty"`
+	RedirectUri         *string `form:"redirect_uri,omitempty" json:"redirect_uri,omitempty"`
+	State               *string `form:"state,omitempty" json:"state,omitempty"`
+	CodeChallenge       *string `form:"code_challenge,omitempty" json:"code_challenge,omitempty"`
+	CodeChallengeMethod *string `form:"code_challenge_method,omitempty" json:"code_challenge_method,omitempty"`
+
+	// Scope Ignored: the token's scope is the login's own (Q-AUTH-688).
+	Scope *string `form:"scope,omitempty" json:"scope,omitempty"`
 }
 
 // GetAuthzEffectiveParams defines parameters for GetAuthzEffective.
@@ -34563,6 +34614,9 @@ type GetVulnerabilityTrendParams struct {
 // ApproveCliLoginJSONRequestBody defines body for ApproveCliLogin for application/json ContentType.
 type ApproveCliLoginJSONRequestBody = CliLoginApproval
 
+// ExchangeAuthorizationCodeFormdataRequestBody defines body for ExchangeAuthorizationCode for application/x-www-form-urlencoded ContentType.
+type ExchangeAuthorizationCodeFormdataRequestBody = CodeTokenRequest
+
 // AuthorizeDeviceFormdataRequestBody defines body for AuthorizeDevice for application/x-www-form-urlencoded ContentType.
 type AuthorizeDeviceFormdataRequestBody = DeviceAuthorizationRequest
 
@@ -36305,6 +36359,12 @@ type ServerInterface interface {
 	// DenyCliLogin Deny a command-line login
 	// (POST /api/v1/auth/cli-logins/{publicId}/deny)
 	DenyCliLogin(w http.ResponseWriter, r *http.Request, publicId CliLoginPublicId)
+	// AuthorizeCode Start terraform login or tofu login (authorization code grant)
+	// (GET /api/v1/auth/code/authorize)
+	AuthorizeCode(w http.ResponseWriter, r *http.Request, params AuthorizeCodeParams)
+	// ExchangeAuthorizationCode Exchange the code of an approved terraform login for its token
+	// (POST /api/v1/auth/code/token)
+	ExchangeAuthorizationCode(w http.ResponseWriter, r *http.Request)
 	// AuthorizeDevice Start the browser login of a command-line tool (device grant)
 	// (POST /api/v1/auth/device/authorize)
 	AuthorizeDevice(w http.ResponseWriter, r *http.Request)
@@ -39039,6 +39099,131 @@ func (siw *ServerInterfaceWrapper) DenyCliLogin(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DenyCliLogin(w, r, publicId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthorizeCode operation middleware
+func (siw *ServerInterfaceWrapper) AuthorizeCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AuthorizeCodeParams
+
+	// ------------- Optional query parameter "response_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "response_type", r.URL.Query(), &params.ResponseType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "response_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "response_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "client_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "client_id", r.URL.Query(), &params.ClientId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "client_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "redirect_uri" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "redirect_uri", r.URL.Query(), &params.RedirectUri, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "redirect_uri"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "redirect_uri", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "code_challenge" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code_challenge", r.URL.Query(), &params.CodeChallenge, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code_challenge"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code_challenge", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "code_challenge_method" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code_challenge_method", r.URL.Query(), &params.CodeChallengeMethod, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code_challenge_method"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code_challenge_method", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthorizeCode(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExchangeAuthorizationCode operation middleware
+func (siw *ServerInterfaceWrapper) ExchangeAuthorizationCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExchangeAuthorizationCode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -67540,6 +67725,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/device/authorize", wrapper.AuthorizeDevice)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/device/token", wrapper.ExchangeDeviceCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/device/verify", wrapper.VerifyDeviceCode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/code/authorize", wrapper.AuthorizeCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/code/token", wrapper.ExchangeAuthorizationCode)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/cli-logins/{publicId}", wrapper.GetCliLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/cli-logins/{publicId}/approve", wrapper.ApproveCliLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/cli-logins/{publicId}/deny", wrapper.DenyCliLogin)

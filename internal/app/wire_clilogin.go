@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"sync"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/clilogin"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -43,7 +45,7 @@ func (a *App) cliLoginService() *clilogin.Service {
 		cfg := a.cfg.Auth
 		exempt := cfg.RateLimit.ExemptPrefixes()
 		svc, err := clilogin.New(clilogin.Options{
-			DB: db, Tokens: id.tokens, Audit: a.auditRecorder(), Config: cfg.CLILogin, Clients: cfg.Clients,
+			DB: db, Tokens: id.tokens, Audit: a.auditRecorder(), UIBaseURL: a.cfg.Server.BaseURL, Config: cfg.CLILogin, Clients: cfg.Clients,
 			Scope: TokenScopeOptions(a.cfg), CodeFailures: lim.deviceCodes, AuthMetrics: id.metrics, Metrics: reg,
 			Starts: takeLimiter{lim.flowStarts},
 			// The legacy login's password is a token: a refused one counts against the address's failed-credential budget, as one the
@@ -107,4 +109,22 @@ func (h hostLogins) Logout(ctx context.Context, _ *formats.Request, tok string) 
 	if err := svc.Logout(ctx, p.Credential.TokenID, caller, tok); err != nil {
 		httpserver.Logger(ctx).Warn("npm logout could not revoke its token; the client was answered 200 as always", "error", err)
 	}
+}
+
+// CodeLogin implements formats.CommandLineLogins: terraform login's authorization code login (R-AUTH-036), offered where the request's
+// endpoint is configured with the management API, which holds both endpoints (the replicas of the role api serve it, whichever replica
+// answers the discovery document), and takes the personal access token the login mints (Q-TF-91). A Bastion's forward gets none: the
+// Bastion's host serves no login, and a Bastion keeps the document for every caller (bastion.md R-BAS-005, R-BAS-013).
+func (h hostLogins) CodeLogin(ctx context.Context, _ *formats.Request) (formats.CodeLogin, bool) {
+	ep := httpserver.EndpointFrom(ctx)
+	if ep == nil || h.a.cliLoginService() == nil || !slices.Contains(ep.ConfiguredSurface(), "api") || !slices.Contains(ep.TokenTypes(), "pat") {
+		return formats.CodeLogin{}, false
+	}
+	if _, bastion := bastionmain.RecognitionFrom(ctx); bastion {
+		return formats.CodeLogin{}, false
+	}
+	return formats.CodeLogin{
+		Client: clilogin.TerraformClient, AuthorizationPath: clilogin.CodeAuthorizePath, TokenPath: clilogin.CodeTokenPath,
+		PortMin: clilogin.TerraformPortMin, PortMax: clilogin.TerraformPortMax,
+	}, true
 }

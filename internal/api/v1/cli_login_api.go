@@ -19,8 +19,8 @@ import (
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
-// The browser login of command-line tools (identity-and-authentication.md R-AUTH-034, R-AUTH-036): the device grant of RFC 8628 and
-// the approval API both flows share. The device endpoints need no credential and answer in the OAuth error shape of RFC 6749 §5.2,
+// The browser login of command-line tools (identity-and-authentication.md R-AUTH-034, R-AUTH-036): the device grant of RFC 8628, the
+// authorization code grant of terraform login, and the approval API the flows share. The device and code endpoints need no credential and answer in the OAuth error shape of RFC 6749 §5.2,
 // not problem details; the approval operations take a UI session only, because the token they mint belongs to the person in the
 // browser, so a personal access token, a service-account token or a CI token gets 403 session_required before anything is read.
 
@@ -102,6 +102,71 @@ func (s *Server) ExchangeDeviceCode(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Pragma", "no-cache")
 	// The token response of RFC 8628 is the one place the minted token appears.
+	writeDevice(w, http.StatusOK, map[string]any{"access_token": tok.AccessToken, "token_type": "Bearer", "expires_in": tok.ExpiresIn})
+}
+
+// AuthorizeCode implements GET /api/v1/auth/code/authorize (RFC 6749 §4.1.1 with PKCE, R-AUTH-036): the browser terraform login and tofu
+// login open. It answers 302 to the approval page; a refusal answers 400 in the OAuth shape and is never redirected to the loopback
+// (Q-AUTH-689).
+func (s *Server) AuthorizeCode(w http.ResponseWriter, r *http.Request, _ gen.AuthorizeCodeParams) {
+	svc, ok := s.cliLogins(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	for k, vs := range q {
+		if len(vs) > 1 {
+			writeDeviceError(w, r, http.StatusBadRequest, &clilogin.OAuthError{
+				Code:        clilogin.ErrInvalidRequest,
+				Description: "the parameter " + strconv.Quote(k) + " is sent more than once (RFC 6749 section 3.1)",
+			}, 0)
+			return
+		}
+	}
+	info := httpserver.InfoFrom(r.Context())
+	page, err := svc.StartCode(r.Context(), clilogin.CodeStart{
+		ResponseType: q.Get("response_type"), ClientID: q.Get("client_id"), RedirectURI: q.Get("redirect_uri"), State: q.Get("state"),
+		CodeChallenge: q.Get("code_challenge"), ChallengeMethod: q.Get("code_challenge_method"), Host: hostOf(info.BaseURL),
+		BaseURL: info.BaseURL, Addr: info.Client, UserAgent: r.UserAgent(),
+	})
+	if err != nil {
+		s.deviceFailure(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, page, http.StatusFound)
+}
+
+// hostOf is the host and port of a base URL, as the approval page names the host a Terraform login logs in to.
+func hostOf(base string) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	return u.Host
+}
+
+// ExchangeAuthorizationCode implements POST /api/v1/auth/code/token (RFC 6749 §4.1.3 with PKCE, R-AUTH-036).
+func (s *Server) ExchangeAuthorizationCode(w http.ResponseWriter, r *http.Request) {
+	svc, ok := s.cliLogins(w, r)
+	if !ok {
+		return
+	}
+	form, refusal := readDeviceForm(w, r)
+	if refusal != nil {
+		writeDeviceError(w, r, http.StatusBadRequest, refusal, 0)
+		return
+	}
+	tok, err := svc.ExchangeCode(r.Context(), clilogin.CodeExchange{
+		GrantType: form.Get("grant_type"), Code: form.Get("code"), ClientID: form.Get("client_id"), RedirectURI: form.Get("redirect_uri"),
+		Verifier: form.Get("code_verifier"),
+	}, httpcaller.SourceFrom(r.Context()))
+	if err != nil {
+		s.deviceFailure(w, r, err)
+		return
+	}
+	w.Header().Set("Pragma", "no-cache")
+	// The token response is the one place the minted token appears.
 	writeDevice(w, http.StatusOK, map[string]any{"access_token": tok.AccessToken, "token_type": "Bearer", "expires_in": tok.ExpiresIn})
 }
 
@@ -247,11 +312,14 @@ func (s *Server) ApproveCliLogin(w http.ResponseWriter, r *http.Request, publicI
 		v := int64(*in.TtlSeconds)
 		ap.TTLSeconds = &v
 	}
-	if err := svc.Approve(r.Context(), a, publicID, ap); err != nil {
+	out, err := svc.Approve(r.Context(), a, publicID, ap)
+	if err != nil {
 		failIdentity(w, r, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	// The redirect of a Terraform login carries its authorization code (Q-API-567).
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, r, http.StatusOK, gen.CliLoginApproved{RedirectUrl: optString(out.RedirectURL)})
 }
 
 // DenyCliLogin implements POST /api/v1/auth/cli-logins/{publicId}/deny.
@@ -298,6 +366,7 @@ func cliLoginBody(r *http.Request, publicID string, rec clilogin.Record) gen.Cli
 	if rec.UserCode != "" {
 		out.UserCode = refTo(clilogin.FormatUserCode(rec.UserCode))
 	}
+	out.Host = optString(rec.Host)
 	if rec.Registry != "" {
 		out.RegistryUrl = refTo(strings.TrimSuffix(info.BaseURL, "/") + "/api/npm/" + rec.Registry + "/")
 		if sc, err := scope.ParseStored(clilogin.RegistryScope(rec.Registry)); err == nil {

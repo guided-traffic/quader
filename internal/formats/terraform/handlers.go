@@ -17,23 +17,54 @@ import (
 
 // discoveryDocument is the service discovery document of R-TF-002: the service URLs are paths below the repository's address, which
 // the client resolves against the discovery URL, so that every later request stays on the host the client asked: modules.v1 for the
-// module protocol (R-TF-005), providers.v1 for the provider protocol (R-TF-007). login.v1 is not announced. A service a repository does
-// not serve is left out.
+// module protocol (R-TF-005), providers.v1 for the provider protocol (R-TF-007), login.v1 for terraform login and tofu login where the
+// endpoint offers the login (R-TF-009, Q-TF-91). A service a repository does not serve is left out.
 type discoveryDocument struct {
-	Modules   string `json:"modules.v1,omitempty"`
-	Providers string `json:"providers.v1,omitempty"`
+	Modules   string        `json:"modules.v1,omitempty"`
+	Providers string        `json:"providers.v1,omitempty"`
+	Login     *loginService `json:"login.v1,omitempty"`
 }
 
-// discovery is GET .well-known/terraform.json (R-TF-002): a read of the repository, decided like every read of it.
+// loginService is login.v1 as the login protocol defines it and both clients read it (ServiceOAuthClient of their svchost): the client
+// ID, the authorization code grant, the two endpoints as paths on the host the client asked, and the loopback ports.
+type loginService struct {
+	Client     string   `json:"client"`
+	GrantTypes []string `json:"grant_types"`
+	Authz      string   `json:"authz"`
+	Token      string   `json:"token"`
+	Ports      [2]int   `json:"ports"`
+}
+
+// discovery is GET .well-known/terraform.json (R-TF-002): a read of the repository, decided like every read of it. An anonymous caller
+// who may not read the repository gets login.v1 alone where the endpoint offers the login, so that terraform login reaches the login
+// of a private repository's host and learns nothing of the repository (the route answers anonymous callers, Q-TF-92, ADR-550).
 func (f Format) discovery(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	login := loginOf(ctx, rq)
+	doc := discoveryDocument{Login: login}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: DiscoveryPath, Actions: readAction()}); err != nil {
-		return err
+		if login == nil || errs.KindOf(err) != errs.Unauthenticated {
+			return err
+		}
+	} else {
+		doc = servicesOf(rq.Repo.Class, repositoryPath(rq.Host.Links(rq).Repository()))
+		doc.Login = login
 	}
-	body, err := json.Marshal(servicesOf(rq.Repo.Class, repositoryPath(rq.Host.Links(rq).Repository())))
+	body, err := json.Marshal(doc)
 	if err != nil {
 		return err
 	}
 	return writeDocument(rq, w, http.StatusOK, body)
+}
+
+// loginOf is login.v1 of the request's endpoint, nil where it offers no login.
+func loginOf(ctx context.Context, rq *formats.Request) *loginService {
+	l, ok := rq.Host.Logins().CodeLogin(ctx, rq)
+	if !ok {
+		return nil
+	}
+	return &loginService{
+		Client: l.Client, GrantTypes: []string{"authz_code"}, Authz: l.AuthorizationPath, Token: l.TokenPath, Ports: [2]int{l.PortMin, l.PortMax},
+	}
 }
 
 // servicesOf names the services a repository of the class serves below its address base. A local repository serves both registry
