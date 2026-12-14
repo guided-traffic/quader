@@ -1408,6 +1408,7 @@ paths:
   /api/v1/audit/events/export:
     get:
       operationId: exportAuditEvents
+      x-quader-duration: transfer
       tags: [audit]
       summary: Export the audit trail
       description: |
@@ -16153,6 +16154,7 @@ paths:
           type: string
     get:
       operationId: downloadContent
+      x-quader-duration: transfer
       tags: [files]
       summary: Download a file for the UI
       description: |
@@ -16299,6 +16301,7 @@ paths:
           $ref: "#/components/responses/Unavailable"
     put:
       operationId: deployContent
+      x-quader-duration: transfer
       tags: [files]
       summary: Deploy a file or create a folder for the UI
       description: |
@@ -21979,6 +21982,7 @@ paths:
   /api/v1/vulnerabilities/findings/export:
     get:
       operationId: exportVulnerabilityFindings
+      x-quader-duration: transfer
       tags: [vulnerabilities]
       summary: Export the findings of a filter as CSV
       description: |
@@ -29511,6 +29515,7 @@ paths:
   /api/v1/usage/export:
     get:
       operationId: exportUsage
+      x-quader-duration: transfer
       tags: [limits]
       summary: Every subject's usage as CSV
       description: |
@@ -29713,6 +29718,7 @@ paths:
         - $ref: "#/components/parameters/ProjectKey"
     get:
       operationId: exportProjectUsage
+      x-quader-duration: transfer
       tags: [limits]
       summary: Usage in a project as CSV
       description: |
@@ -32481,6 +32487,7 @@ paths:
       - $ref: "#/components/parameters/CleanupRunId"
     get:
       operationId: getCleanupRunReport
+      x-quader-duration: transfer
       tags: [cleanup]
       summary: Download a cleanup run's report
       description: |
@@ -37904,7 +37911,7 @@ components:
       additionalProperties: false
       required: [access_token, issued_token_type, token_type, expires_in, scope, ci_issuer, mappings]
       properties:
-        access_token: {type: string, description: "A `qdr_cit_` token."}
+        access_token: {type: string, description: "A `qdr_cit_` token.", x-quader-secret: true}
         issued_token_type: {type: string, enum: ["urn:ietf:params:oauth:token-type:access_token"]}
         token_type: {type: string, enum: [Bearer]}
         expires_in: {type: integer, format: int64}
@@ -37925,7 +37932,7 @@ components:
       additionalProperties: false
       required: [device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval]
       properties:
-        device_code: {type: string, description: "The secret the tool polls with; it exists nowhere else."}
+        device_code: {type: string, description: "The secret the tool polls with; it exists nowhere else.", x-quader-secret: true}
         user_code: {type: string, description: "Eight letters of BCDFGHJKLMNPQRSTVWXZ in two groups, `WDJB-MJHT`; compared case-insensitively."}
         verification_uri: {type: string, format: uri, description: "The device page, `<base>/ui/device`."}
         verification_uri_complete: {type: string, format: uri, description: "The device page with the code filled in, `<base>/ui/device?code=…`."}
@@ -37945,7 +37952,7 @@ components:
       additionalProperties: false
       required: [access_token, token_type, expires_in]
       properties:
-        access_token: {type: string, description: "A personal access token, `qdr_pat_…`, shown once."}
+        access_token: {type: string, description: "A personal access token, `qdr_pat_…`, shown once.", x-quader-secret: true}
         token_type: {type: string, enum: [Bearer]}
         expires_in: {type: integer, description: "Seconds until the token expires."}
     DeviceGrantError:
@@ -38522,6 +38529,7 @@ components:
         token:
           type: string
           description: The secret. Shown once.
+          x-quader-secret: true
         secretId:
           type: string
           format: uuid
@@ -38739,6 +38747,7 @@ components:
         token:
           type: string
           description: The secret. Shown once.
+          x-quader-secret: true
         hint:
           type: string
         owner:
@@ -39185,6 +39194,7 @@ components:
         value:
           type: string
           description: The token, `qdr_sat_` and 49 characters; give it to the identity provider as its bearer token.
+          x-quader-secret: true
         hint:
           type: string
         expiresAt:
@@ -42711,9 +42721,11 @@ components:
         url:
           type: [string, "null"]
           description: The link at the main installation's base URL of the request.
+          x-quader-secret: true
         address:
           type: [string, "null"]
           description: "The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well."
+          x-quader-secret: true
     FileLinkList:
       type: object
       additionalProperties: false
@@ -46376,6 +46388,7 @@ components:
         token:
           type: string
           description: The secret, 57 characters with the prefix `qdr_bst_`. Shown once.
+          x-quader-secret: true
         hint:
           type: string
         description:
@@ -52384,6 +52397,7 @@ components:
         token:
           type: string
           description: "The secret, shown once; sent as `Authorization: Bearer <token>` to `publishPath`."
+          x-quader-secret: true
         expiresAt:
           type: string
           format: date-time

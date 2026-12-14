@@ -20,11 +20,12 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `api`
 
 <details>
-<summary>16 keys</summary>
+<summary>17 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `api.cors.allowed_origins` `QUADER_API_CORS_ALLOWED_ORIGINS` | list; default `[]` | Exact origins (scheme://host\[:port\]), no wildcards. Empty: CORS is off and no Access-Control-Allow-\* header is sent. |
+| `api.handler_timeout` `QUADER_API_HANDLER_TIMEOUT` | duration, at least 1s; default `30s` | Longest a synchronous /api/v1/ handler may take before its answer starts; a longer one is cut off with 503 handler\_timeout. Event streams and transfers whose length decides their time are exempt. |
 | `api.idempotency_retention` `QUADER_API_IDEMPOTENCY_RETENTION` | duration, at least 1m; default `24h` | How long the outcome of an Idempotency-Key is replayed. |
 | `api.max_configuration_body_bytes` `QUADER_API_MAX_CONFIGURATION_BODY_BYTES` | size, at least 1KiB; default `4MiB` | Largest YAML configuration body. |
 | `api.max_request_body_bytes` `QUADER_API_MAX_REQUEST_BODY_BYTES` | size, at least 1KiB; default `1MiB` | Largest JSON request body of /api/v1/; larger answers 413. |

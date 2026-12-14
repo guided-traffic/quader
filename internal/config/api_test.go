@@ -46,6 +46,17 @@ func TestAPISection(t *testing.T) {
 		}
 		containsAll(t, msgs, "api.cors.allowed_origins")
 	})
+	t.Run("R-API-017 handler_timeout is 30 s by default and at least a second", func(t *testing.T) {
+		l, err := load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := l.Config.API.HandlerTimeout; d.Seconds() != 30 {
+			t.Fatalf("handler_timeout %s", d)
+		}
+		_, err = load("QUADER_API_HANDLER_TIMEOUT=500ms")
+		containsAll(t, issuesOf(t, err), "api.handler_timeout")
+	})
 	t.Run("R-API-010 page_size_default must not exceed page_size_max", func(t *testing.T) {
 		_, err := load("QUADER_API_PAGE_SIZE_DEFAULT=600")
 		containsAll(t, issuesOf(t, err), "api.page_size_default")

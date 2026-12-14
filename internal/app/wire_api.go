@@ -85,8 +85,8 @@ func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) 
 	}, nil
 }
 
-// wireAPI is the api area: the CORS and header stage and the request limits that
-// form the chain's stage 7 (R-API-016, R-API-017, R-API-018).
+// wireAPI is the api area: the CORS and header stage, the request limits, the bound of a synchronous handler and the compression of
+// its answer, which form the chain's stage 7 (R-API-016, R-API-017, R-API-018).
 func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downloadLimitsArea) (apiArea, error) {
 	if err := requireInputs(AreaAPI, given("limiter set", lim.set), given("authorizer", az.engine)); err != nil {
 		return apiArea{}, err
@@ -117,8 +117,15 @@ func (a *App) wireAPI(_ context.Context, lim limitsArea, az authzArea, dl downlo
 	if err != nil {
 		return apiArea{}, err
 	}
+	doc, err := a.apiDocument()
+	if err != nil {
+		return apiArea{}, err
+	}
+	edge := v1.EdgeStage(v1.CORS(cfg.CORS.AllowedOrigins), limit, a.uiBuild())
+	// Inside the limits, next to the router: the bound of a synchronous handler and the compression of its answer (R-API-017).
+	answer := v1.AnswerStage(doc, cfg.HandlerTimeout)
 	return apiArea{
-		rateLimit: v1.EdgeStage(v1.CORS(cfg.CORS.AllowedOrigins), limit, a.uiBuild()),
+		rateLimit: func(next http.Handler) http.Handler { return edge(answer(next)) },
 		preflight: v1.Preflight(cfg.CORS.AllowedOrigins),
 	}, nil
 }

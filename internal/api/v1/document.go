@@ -75,6 +75,12 @@ type Operation struct {
 	// carries: the authentication stage reads no token, cookie or certificate on it (a status badge, R-API-087), so that another site's
 	// page that embeds it learns nothing of who views it. Only a public GET declares it.
 	CredentialsIgnored bool
+	// SecretAnswer is derived: a success answer of the operation can carry a property marked x-quader-secret, so it is never
+	// compressed (R-API-017, Q-API-560).
+	SecretAnswer bool
+	// Duration is x-quader-duration: [DurationTransfer] or [DurationStream] for an operation whose data decides its time, which the
+	// bound of a synchronous handler exempts (R-API-017, Q-API-562); "" for every other operation.
+	Duration string
 	// bodies are the bounds of the strings of the operation's request body per media type (R-API-017), which the body reader
 	// enforces; nil for an operation without a body of members.
 	bodies map[string]*stringBounds
@@ -136,6 +142,7 @@ func LoadDocument(raw []byte) (*Document, error) {
 	}
 	paths, _ := tree["paths"].(map[string]any)
 	bounds := newBoundsBuilder(tree)
+	secrets := newSecretFinder(tree)
 	var problems []error
 	for path, item := range paths {
 		methods, _ := item.(map[string]any)
@@ -190,10 +197,15 @@ func LoadDocument(raw []byte) (*Document, error) {
 			if err != nil {
 				problems = append(problems, fmt.Errorf("%s (%s): x-quader-credentials: %w", pattern, id, err))
 			}
+			duration, err := parseDuration(op)
+			if err != nil {
+				problems = append(problems, fmt.Errorf("%s (%s): x-quader-duration: %w", pattern, id, err))
+			}
 			o := Operation{
 				ID: id, Pattern: pattern, Permission: perm, Requirement: req, RecentAuth: recent, OwnerRights: ownerRights,
 				IfMatchRequired: op["x-quader-if-match"] == "required", CIAdmitted: admitted, CIProvisioning: provisioning, MaintenanceAllowed: allowed,
-				BastionInterface: bastionVersion, Part: part, CredentialsIgnored: ignored, bodies: bounds.requestBodies(op, pattern),
+				BastionInterface: bastionVersion, Part: part, CredentialsIgnored: ignored, SecretAnswer: secrets.answersSecret(op), Duration: duration,
+				bodies: bounds.requestBodies(op, pattern),
 			}
 			if isFilesPattern(pattern) {
 				d.files[pattern] = o
@@ -204,6 +216,7 @@ func LoadDocument(raw []byte) (*Document, error) {
 			}
 		}
 	}
+	problems = append(problems, secrets.problems...)
 	if err := errors.Join(problems...); err != nil {
 		return nil, fmt.Errorf("openapi document: %w", err)
 	}

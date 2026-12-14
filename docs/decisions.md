@@ -10572,6 +10572,50 @@ the build-time check of missing translations would have to be rebuilt as a separ
 
 **Spec:** [R-UI-045](spec/api-and-ui.md#r-ui-045--internationalization), [R-UI-001](spec/api-and-ui.md#r-ui-001--technology-baseline-and-delivery); decided: [Q-UI-5](spec/api-and-ui.md#q-ui-5--internationalization-mechanism).
 
+### ADR-534 · The management API's answers are shaped at the edge by marks in the document
+
+**Status:** Decided by the development agent on 2026-12-14 while building package RS-15 — it stands until the owner objects. Built:
+[internal/httpserver/compress.go](../internal/httpserver/compress.go), [internal/httpserver/bound.go](../internal/httpserver/bound.go),
+`AnswerStage` and `secretFinder` of [internal/api/v1/answer_marks.go](../internal/api/v1/answer_marks.go), wired inside the limiter by
+[wire_api.go](../internal/app/wire_api.go).
+
+**Context.** R-API-017 asks for compressed JSON answers, never for an answer that carries a secret (BREACH), and for a 30 s bound on a
+synchronous handler that exempts exports and streams. Both need to know, per operation, something a handler author can forget: whether the
+answer carries a secret, and whether its data decides its time. A list beside the code is forgotten the day an operation is added.
+
+**Decision.**
+
+- **The document carries the marks.** `x-quader-secret: true` sits on the response property that carries a secret; every operation whose
+  success answer can reach such a property (through `$ref`, items, maps and compositions) is `Operation.SecretAnswer`. `x-quader-duration:
+  transfer|stream` on an operation exempts it from the bound. `LoadDocument` refuses any other value.
+- **One stage reads them.** `v1.AnswerStage` finds the operation by the request's pattern and wraps the handler in `Bound(Compress(…))`.
+- **The bytes are the second check.** An answer of an unmarked operation that holds a Quader token is sent uncompressed and the defect is
+  logged; a test fails for an operation whose `no-store` note says it holds a secret but that reaches no mark.
+
+```mermaid
+flowchart LR
+  D["openapi.yaml<br/>x-quader-secret, x-quader-duration"] --> L[LoadDocument]
+  L --> O["Operation.SecretAnswer, .Duration"]
+  O --> S[AnswerStage]
+  S --> B[Bound] --> C[Compress] --> H[handler]
+```
+
+**Consequences.** A new operation that answers an existing secret schema is uncompressed without a line of its own; a new secret schema
+needs its mark, which the review of the document sees. An operation whose answer schema can carry a secret is uncompressed even where a given
+answer does not carry it (the list and read of file links answer the `FileLink` schema). A cut handler runs on until it notices its
+cancelled context ([H-3623](security/api-edge.md#h-3623--a-handler-cut-off-by-its-bound-runs-on-outside-the-in-flight-limit-and-the-memory-guard)).
+
+**Alternatives considered.** A list of secret operations in code: the forgotten case is the new one. A flag the handler sets on its
+answer: the compressor must decide before the first byte, and a handler that forgets it is the BREACH case. Compressing everything and
+relying on the byte check alone: it knows only Quader's own token shape. The standard library's `TimeoutHandler`: it buffers the whole
+answer and cannot be exempted per route.
+
+**Spec:** [R-API-017](spec/api-and-ui.md#r-api-017--request-limits-timeouts-and-response-headers),
+[Q-API-560](spec/api-and-ui.md#q-api-560--a-json-answer-is-gzip-compressed-from-1-kib-and-a-secrets-answer-is-found-by-a-mark-on-its-property-and-by-its-bytes),
+[Q-API-561](spec/api-and-ui.md#q-api-561--a-handler-past-its-bound-is-answered-503-handler_timeout-and-runs-on-alone),
+[Q-API-562](spec/api-and-ui.md#q-api-562--the-operations-whose-data-decides-their-time-declare-x-quader-duration);
+[security/api-edge.md](security/api-edge.md#compressed-answers).
+
 ## Foundation (M0)
 
 ### ADR-125 · GNU Make and one pin file for every tool
@@ -12974,10 +13018,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-217 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+220 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 217 questions</summary>
+<summary>Q-API: 220 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13198,6 +13242,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-556](spec/api-and-ui.md#q-api-556--a-client-certificate-is-stored-and-deleted-never-changed-and-its-bundle-is-bounded-as-a-ca-bundle) | A client certificate is stored and deleted, never changed, and its bundle is bounded as a CA bundle | Decided by the development agent on 2026-12-14 (RS-3) | (a) No change operation; a renewed certificate is stored under a new name and chosen in the repositories, then the old one deleted; the bundle at most 64 KiB and 10 certificates, refused at `/pem/value` | [ADR-518](#adr-518--a-named-client-certificate-is-read-from-the-replicas-snapshot-at-the-handshake) |
 | [Q-API-558](spec/api-and-ui.md#q-api-558--a-client-certificates-hosts-are-required-at-its-creation-and-fixed-with-it) | A client certificate's hosts are required at its creation and fixed with it | Decided by the development agent on 2026-12-14 (RS-26) | (a) `hosts` required in the create's body, 1 to 20 patterns (the spelling of `sendCredentials`), lowercased and without duplicates, refused at `/hosts` or `/hosts/<i>`; no change operation, so a new host is a new certificate under a new name | [ADR-526](#adr-526--a-client-certificate-goes-only-to-its-hosts-and-each-decision-has-a-connection-pool-of-its-own) |
 | [Q-API-559](spec/api-and-ui.md#q-api-559--a-property-selects-files-by-itself-every-pair-exactly) | A property selects files by itself, every pair exactly | Decided by the development agent on 2026-12-14 (RS-12) | (a) `property=key=value` selects by itself; repeated, every pair must hold; the value exact; cut at the first `=`; at most 10 distinct pairs | — |
+| [Q-API-560](spec/api-and-ui.md#q-api-560--a-json-answer-is-gzip-compressed-from-1-kib-and-a-secrets-answer-is-found-by-a-mark-on-its-property-and-by-its-bytes) | A JSON answer is gzip-compressed from 1 KiB, and a secret's answer is found by a mark on its property and by its bytes | Decided by the development agent on 2026-12-14 (RS-15) | (a) gzip from 1 KiB on `application/json` and `+json`; `x-quader-secret: true` on the property that carries a secret, every operation whose success answer can reach it uncompressed; an unmarked answer that holds a token Quader issued (`qdr_`, its checksum) goes out plain and the replica logs the defect | [ADR-534](#adr-534--the-management-apis-answers-are-shaped-at-the-edge-by-marks-in-the-document) |
+| [Q-API-561](spec/api-and-ui.md#q-api-561--a-handler-past-its-bound-is-answered-503-handler_timeout-and-runs-on-alone) | A handler past its bound is answered `503 handler_timeout` and runs on alone | Decided by the development agent on 2026-12-14 (RS-15) | (a) The handler runs on a goroutine of its own; at the bound, if its status line is not out, the client gets `503 handler_timeout`, the handler's context is cancelled, its later writes and body reads are refused | [ADR-534](#adr-534--the-management-apis-answers-are-shaped-at-the-edge-by-marks-in-the-document) |
+| [Q-API-562](spec/api-and-ui.md#q-api-562--the-operations-whose-data-decides-their-time-declare-x-quader-duration) | The operations whose data decides their time declare `x-quader-duration` | Decided by the development agent on 2026-12-14 (RS-15) | (a) `x-quader-duration: transfer` on the exports and both content routes, `stream` on an operation that answers `text/event-stream` (the document refuses it elsewhere) | [ADR-534](#adr-534--the-management-apis-answers-are-shaped-at-the-edge-by-marks-in-the-document) |
 
 </details>
 

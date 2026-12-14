@@ -1,9 +1,9 @@
-# The management API's edge: rate limits, cross-origin access, stored outcomes
+# The management API's edge: rate limits, cross-origin access, compression, the handler bound, stored outcomes
 
 Perspective: what stops one caller from taking the capacity of the others, which origins a browser script may call from, and
 which parts of a response Quader keeps. The mechanisms are the cluster limiter ([R-ARCH-034](../spec/architecture.md)), the
 general rate-limit classes ([R-API-016](../spec/api-and-ui.md)), CORS ([R-API-018](../spec/api-and-ui.md)), the response
-headers of R-API-017 and the idempotency keys of R-API-014. How to use them is in
+headers, the compression and the handler bound of R-API-017 and the idempotency keys of R-API-014. How to use them is in
 [http-api.md](../developer/http-api.md) and [valkey.md](../developer/valkey.md#rate-limit-counters).
 
 ## Rate limits
@@ -70,6 +70,24 @@ Every `/api/v1/` answer carries `Cache-Control: no-store`, `Content-Security-Pol
 returns something cacheable replaces `Cache-Control` (the problem catalog does, and the legal pages answer `no-cache` with their ETag,
 [legal-pages.md](legal-pages.md#who-can-read-them)).
 
+## Compressed answers
+
+A JSON answer of at least 1 KiB is gzip-compressed for a client that accepts it ([compress.go](../../internal/httpserver/compress.go)).
+Compression next to a secret lets an attacker who can add his own text to the same answer read the secret from its length (the
+BREACH class), so an answer that carries a secret is never compressed:
+
+| Layer | What it catches | Where |
+|---|---|---|
+| `x-quader-secret: true` on the property that carries the secret | every operation whose success answer can reach the property: 19 today, the 17 that create or rotate a token, a device code or a link, and the list and read of links, whose schema can carry one | `secretFinder` in [answer_marks.go](../../internal/api/v1/answer_marks.go), Q-API-560 |
+| The bytes of the answer | a token Quader issued (`qdr_`, the length and the checksum of `token.Check`) in an answer of an unmarked operation: sent plain, the defect logged | `HoldsSecret` of `AnswerStage` |
+| The document's own words | an operation whose `Cache-Control` note says its answer holds a secret but that reaches no mark | `TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked` |
+
+## The bound of a synchronous handler
+
+A handler of `/api/v1/` that has not answered within `api.handler_timeout` (30 s) is cut off with `503 handler_timeout`; its context
+is cancelled and its later writes and reads of the body are refused ([bound.go](../../internal/httpserver/bound.go), Q-API-561).
+The exports and the UI's content routes are exempt by `x-quader-duration` (Q-API-562); they keep the stall bound of the listener.
+
 ## Request bodies
 
 A JSON body is read up to `api.max_request_body_bytes` (1 MiB by default, `413` beyond) and decoded strictly
@@ -104,6 +122,21 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-323](../spec/architecture.md#h-323--a-replica-that-retains-memory-above-the-low-water-mark-refuses-every-request): a replica that retains memory above the low-water mark, beyond the cache budgets the chart checks, refuses every request.
 - [H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges): a cache that grows after a request was admitted is outside the memory charges.
 - [H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard): where the replica's cgroup is not its own, the kernel's memory is outside the guard.
+
+### H-3623 · A handler cut off by its bound runs on outside the in-flight limit and the memory guard
+
+Component: `Bound` ([bound.go](../../internal/httpserver/bound.go)). At the bound the request ends and frees its in-flight slot and its
+memory charge, while the handler's goroutine runs on until it notices its cancelled context. A handler that waits on the database or an
+upstream ends within moments; one that computes without looking at its context keeps its CPU and memory unaccounted until it returns.
+Dormant: no handler of `/api/v1/` is known to compute for 30 s without a context check. What makes it real: such a handler, called
+repeatedly.
+
+### H-3624 · A secret that is no Quader token relies on the mark of its property
+
+Component: `AnswerStage` ([answer_marks.go](../../internal/api/v1/answer_marks.go)). The check of an answer's bytes recognises tokens
+Quader issued only. A secret of another shape in an answer of an operation whose schema does not mark it would be compressed. Dormant:
+the one such secret today, the device login's `device_code`, is marked. What makes it real: a new kind of secret in an answer without
+`x-quader-secret`.
 
 ### H-2543 · The connection cap derives from `max_in_flight`, not from memory
 

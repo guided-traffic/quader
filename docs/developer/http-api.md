@@ -343,7 +343,7 @@ The helpers live in [internal/api/v1](../../internal/api/v1). A handler calls th
 | JSON merge patch (R-API-013) | `ReadMergePatch`, `MergePatch`, `MergePatcher`, `ApplyMergePatch`, `CheckImmutable` | [patch.go](../../internal/api/v1/patch.go) | RFC 7396, the one implementation (Q-API-157): numbers keep their literal (an integer beyond 2^53 survives), a duplicate member and a nesting beyond 64 levels are 400, `ReadMergePatch` refuses a body that is not an object (`null` included). An immutable member that differs is 422 `validation_failed` with its pointer, compared by literal. An area that stores the resource takes the merge as a function: `MergePatcher(patch)` is the `repository.Patcher`. |
 | Idempotency keys, stored in PostgreSQL (R-API-014, R-API-051) | `Idempotency.Do`, `IdempotentOp`, `Outcome` | [idempotency.go](../../internal/api/v1/idempotency.go) | The row is inserted in the transaction of the change. |
 | Item paths and reserved names (R-API-004) | `CheckItemPath`, `CheckReservedName` | [path.go](../../internal/api/v1/path.go) | The rules of `repository.CleanPath` on the decoded path: no backslash, at most 4096 bytes and 255 per segment, the length checked first. `invalid_path` is registered by the files area. |
-| Rate limits, CORS, response headers (R-API-016, R-API-017, R-API-018) | `NewRateLimit`, `CORS`, `EdgeStage` | [ratelimit.go](../../internal/api/v1/ratelimit.go), [cors.go](../../internal/api/v1/cors.go) | The chain's stage 7; wired by [wire_api.go](../../internal/app/wire_api.go). |
+| Rate limits, CORS, response headers, compression, the handler bound (R-API-016, R-API-017, R-API-018) | `NewRateLimit`, `CORS`, `EdgeStage`, `AnswerStage` | [ratelimit.go](../../internal/api/v1/ratelimit.go), [cors.go](../../internal/api/v1/cors.go), [answer_marks.go](../../internal/api/v1/answer_marks.go) | The chain's stage 7; wired by [wire_api.go](../../internal/app/wire_api.go). |
 | A value set in YAML cannot be changed through the API | `errs.CodeManagedByConfig` (409 `managed_by_config`) | [codes.go](../../internal/errs/codes.go) | R-API-037. M1 has no settings resource of its own; the owner of a settings document uses the code (Q-API-19). |
 
 Problem extensions: `errs.WithExtension(name, value)` adds a member (`currentEtag`, `job`, `tokenId`); `errs.WithBadRequest()`
@@ -462,7 +462,12 @@ they call `pre.Require()` themselves, where a resource behind the generated wrap
    - creating `POST` and `DELETE` with 202: `x-quader-idempotency-key: optional`, parameter `IdempotencyKey`, response header
      `Idempotency-Replayed`, and `Location` on 201/202;
    - a collection whose key sits next to a literal route (`/users/me`): list the literals as `x-quader-reserved-names` in the
-     key schema; `TestOpenAPIDocument` derives them from the paths and fails on a missing one.
+     key schema; `TestOpenAPIDocument` derives them from the paths and fails on a missing one;
+   - a response property that carries a secret (a token, a device code, a secret link) gets `x-quader-secret: true`: every
+     operation whose success answer can reach it is never compressed (`TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked`
+     fails for a `no-store` secret note that reaches no mark);
+   - an export or a download whose size decides its time gets `x-quader-duration: transfer`, an event stream `stream`; any other
+     operation is cut off after `api.handler_timeout`.
    Run `make generate`.
 4. **Handlers** in `internal/api/v1/<resource>_api.go` (they implement the generated method; the authorization step has run):
 
@@ -609,6 +614,15 @@ it without credentials, and authentication would refuse it (R-API-018, Q-API-138
 without that stage. Each of these rules applies only where the endpoint serves the family of the path (`familyServed`,
 `apiRequest`; Q-ARCH-306): on `packages`, `OPTIONS /api/v1/x` from an allowed origin is decided like `OPTIONS /does-not-exist`,
 and on `api` a request to `/files/` or `/api/<format>/` carries no `RateLimit-Policy`.
+
+Inside the limiter, `v1.AnswerStage` shapes the answer of an `/api/v1/` request by the marks of its operation (found by `r.Pattern`):
+
+```mermaid
+flowchart LR
+  L[limiter] --> B["Bound (httpserver/bound.go)<br/>api.handler_timeout unless x-quader-duration"]
+  B --> C["Compress (httpserver/compress.go)<br/>gzip ≥ 1 KiB JSON unless SecretAnswer or a qdr_ token"]
+  C --> H[handler]
+```
 
 The classes are `api_read`, `api_write` and `api_anonymous` for `/api/v1/`, and `api_package_write` for the unsafe methods of
 every protocol path (`/api/<format>/`, `/files/`, `/v2/`) in mode `enforce` only ([ratelimit.go](../../internal/api/v1/ratelimit.go)

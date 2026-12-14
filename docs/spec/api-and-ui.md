@@ -1,6 +1,6 @@
 # API and UI
 
-Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-024 (the reindex of npm and NuGet),
+Status: built, except R-API-024 (the reindex of npm and NuGet),
 R-API-027 (copy, move, trash can), R-API-029 (the README cache table), R-API-036
 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
 cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (the support bundles of the diagnostics),
@@ -534,6 +534,7 @@ R-UI-045); API text stays English.
 | 500 | `internal` | Unexpected failure (R-ARCH-023) |
 | 502 | `upstream_error` | A synchronous action that calls an upstream or issuer failed |
 | 503 | `unavailable` | A dependency is unreachable or maintenance mode refuses the write; `Retry-After` set. An unavailable Valkey never causes it: every use of Valkey has a fallback ([architecture.md](architecture.md) R-ARCH-031) |
+| 503 | `handler_timeout` | A synchronous handler did not answer within `api.handler_timeout` (R-API-017) |
 | 503 | `authz_stale` | The replica could not confirm a grant index that is current, or at least as new as `Quader-Authz-Min-Epoch`, within the wait of [authorization.md](authorization.md) R-AUTHZ-028; the request was refused and changed nothing; `Retry-After` set (R-AUTHZ-016, R-AUTHZ-032) |
 
 Success statuses used: 200, 201 (with `Location`), 202 (with `Location` of the job), 204, 304.
@@ -1039,24 +1040,43 @@ Priority: **MVP** · Covers: quader-only
   | Key material | the material's own bound: a CA bundle 64 KiB, a client certificate's bundle with its key 64 KiB (Q-API-556), OpenPGP certificates 256 KiB, one PEM key 16 KiB, a CI subject token 64 KiB |
 
   `TestR_API_017_every_request_string_is_bounded` walks every request body of the document and fails on a string member without one.
-- A synchronous `/api/v1/` handler MUST finish within 30 seconds; work that can take longer is a
-  job (R-API-015). Server-wide timeouts are owned by [architecture.md](architecture.md). The bound
-  is far below the `web` shutdown timeout the chart derives from the grace period (110 s with the
-  defaults, R-HA-011 in [ha-and-helm.md](ha-and-helm.md)), so a node drain never cuts a management
-  request that keeps it. Two kinds of response may last longer, and R-API-051 states how each
-  survives a drain: event streams, which a draining replica ends at once so the client reconnects
-  elsewhere, and streamed downloads whose length depends on the data (the audit export of
-  R-API-039; from P1 retention reports and the support-bundle download), which a client resumes or
-  repeats when a drain cuts them.
+- A synchronous `/api/v1/` handler MUST start its answer within `api.handler_timeout` (30 s); work that can take longer is a job
+  (R-API-015). A handler that has not answered by then is cut off: `503 handler_timeout`, its context cancelled, whatever it writes
+  later dropped; an answer whose status line left in time is not cut (Q-API-561). Server-wide timeouts are owned by
+  [architecture.md](architecture.md). The bound is far below the `web` shutdown timeout the chart derives from the grace period
+  (110 s with the defaults, R-HA-011 in [ha-and-helm.md](ha-and-helm.md)), so a node drain never cuts a management request that keeps
+  it. An operation whose data decides its time declares `x-quader-duration` in the document and is exempt (Q-API-562); R-API-051
+  states how each kind survives a drain:
+
+  | `x-quader-duration` | Operations | A drain |
+  |---|---|---|
+  | `stream` | event streams (none yet; the webhook delivery log of R-API-041) | ends them at once; the client reconnects elsewhere |
+  | `transfer` | the exports (audit events, vulnerability findings, usage, a cleanup run's report) and the UI's content routes (a file's download and upload) | cuts them; the client resumes or repeats |
 - Response headers on `/api/v1/`: `Cache-Control: no-store` (personal data and secrets must not be
   cached by browsers or intermediaries), `X-Content-Type-Options: nosniff`,
   `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` (a JSON answer can never
   render as a page), `Referrer-Policy: no-referrer`, `X-Request-Id`, and `Quader-Build`, the build of the web interface the
   replica serves (R-UI-213; none from a binary without one; it names nothing the page's own script names do not). Content
   responses on `/files` carry the content headers of R-ARCH-007 instead.
-- JSON answers are compressed when the client accepts it, except answers that contain a secret
-  (token creation and rotation), which are sent uncompressed so that their length cannot leak the
-  secret through compression.
+- A JSON answer (`application/json`, `+json`) of at least 1 KiB is gzip-compressed when `Accept-Encoding` accepts gzip, and every
+  JSON answer carries `Vary: Accept-Encoding`. Files, exports, images and an answer already encoded are not touched (Q-API-560).
+- An answer that carries a secret is never compressed, so that its length cannot leak the secret (the BREACH class of attack). The
+  document marks the property that carries it, `x-quader-secret: true`; every operation whose success answer can reach such a property
+  answers uncompressed, today the creation and rotation of tokens, technical tokens, a SCIM token, a Bastion token and an upload token,
+  the device login's code and token, the CI exchange's token and a file's link. An answer of an unmarked operation that holds a token
+  Quader issued (R-AUTH-022) leaves uncompressed too, and the replica logs the defect (Q-API-560).
+
+```mermaid
+flowchart LR
+  A[JSON answer] --> S{operation reaches<br/>x-quader-secret?}
+  S -- yes --> P[plain, no Vary]
+  S -- no --> V[Vary: Accept-Encoding]
+  V --> G{gzip accepted<br/>and at least 1 KiB?}
+  G -- no --> P2[plain]
+  G -- yes --> T{holds a Quader token?}
+  T -- yes --> P3[plain, defect logged]
+  T -- no --> Z[gzip]
+```
 
 Configuration:
 
@@ -1064,6 +1084,7 @@ Configuration:
 api:
   max_request_body_bytes: 1048576          # default (proposed), 1 MiB
   max_configuration_body_bytes: 4194304    # default (proposed), 4 MiB
+  handler_timeout: 30s                     # default
 ```
 
 Acceptance criteria:
@@ -1074,6 +1095,17 @@ Acceptance criteria:
 - A trust anchor whose `ca.subject.CN` has 513 characters (twice its bound of 256, and one) is refused by the body reader: 422
   `validation_failed` with `errors[0]` at `/ca/subject/CN`, code `too_long`
   (`TestR_API_017_a_string_over_its_bound_answers_422_at_its_pointer`).
+- A 2 KiB JSON answer is gzip-compressed for `Accept-Encoding: gzip` and carries `Vary: Accept-Encoding`; one below 1 KiB, a file and
+  an export are not (`TestR_API_017_AJSONAnswerIsCompressedWhenTheClientAcceptsIt`). The creation of a token is never compressed,
+  and an unmarked answer that holds a Quader token neither (`TestR_API_017_TheAnswerStageReadsTheMarks`,
+  `TestR_API_017_AnAnswerThatCarriesASecretIsNeverCompressed`).
+- A handler that waits past its bound answers `503 handler_timeout`; an exempt stream and the audit export run past it
+  (`TestR_API_017_ASlowHandlerIsCutOffAtItsBound`).
+
+Built: the compression and the bound in package RS-15: `Compress` of [compress.go](../../internal/httpserver/compress.go), `Bound` of
+[bound.go](../../internal/httpserver/bound.go), placed by `AnswerStage` of [answer_marks.go](../../internal/api/v1/answer_marks.go)
+inside the chain's stage 7, which reads `x-quader-secret` and `x-quader-duration` into `Operation.SecretAnswer` and
+`Operation.Duration`.
 
 ### R-API-018 · Cross-origin access
 Priority: **MVP** · Covers: quader-only
@@ -23472,6 +23504,63 @@ delete unless the hosts have to be changeable.
 
 **Choice:** (a). The development agent revisits (b) if adding a host to a certificate in use turns out common. **Applied in the spec:**
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034.
+
+### Q-API-560 · A JSON answer is gzip-compressed from 1 KiB, and a secret's answer is found by a mark on its property and by its bytes
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-15) — selected from the options below; it stands until the owner
+objects. Built: `Compress` of [compress.go](../../internal/httpserver/compress.go), `secretFinder` and `AnswerStage` of
+[answer_marks.go](../../internal/api/v1/answer_marks.go). R-API-017.
+
+Context: R-API-017 asks for compressed JSON answers and names the creation and rotation of tokens as answers that stay uncompressed.
+A reading of the document (every success property named or described as a token, a secret or a password, the `Cache-Control` notes
+that say an answer holds a secret), of `Outcome.SecretID` and of the handlers that write a value of `token.Generate` found 17 such
+operations; a list of them would miss the 18th.
+
+| Option | For | Against |
+|---|---|---|
+| (a) gzip from 1 KiB on `application/json` and `+json`; `x-quader-secret: true` on the property that carries a secret, every operation whose success answer can reach it uncompressed; an unmarked answer that holds a token Quader issued (`qdr_`, its checksum) goes out plain and the replica logs the defect (chosen) | An operation that answers an existing schema inherits the mark; a forgotten mark on a new token property still leaks nothing, because every secret Quader issues is such a token; the mark tells a client of the document too | A secret of another shape relies on its mark (H-3624); a list of links (`listFileLinks`) is uncompressed, because its schema can carry a link |
+| (b) A mark on the operation | Exact per operation | An operation that answers a token schema needs a second thing to remember |
+| (c) A list of operations in the code | Simple | The list someone must remember |
+| (d) gzip and Brotli or zstd | Smaller answers | Not in the standard library; gzip is accepted by every client |
+
+**Choice:** (a). Below 1 KiB the gzip header and trailer and the work cost more than they save. The check of the bytes looks at every
+write before it is compressed; the JSON writers write an answer at once, so the whole body is seen before the status line leaves.
+`TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked` holds the marks to the document's own `Cache-Control` notes.
+**Applied in the spec:** R-API-017.
+
+### Q-API-561 · A handler past its bound is answered `503 handler_timeout` and runs on alone
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-15) — selected from the options below; it stands until the owner
+objects. Built: `Bound` of [bound.go](../../internal/httpserver/bound.go), `api.handler_timeout`. R-API-017.
+
+Context: R-API-017 bounds a synchronous handler at 30 s and names no answer. The bound exists so that a drain never waits for a
+management request and a slow handler does not hold its client.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The handler runs on a goroutine of its own; at the bound, if its status line is not out, the client gets `503 handler_timeout`, the handler's context is cancelled, its later writes and body reads are refused (chosen) | The answer leaves at the bound whatever the handler does; `503` is what the standard library's own timeout answers; an answer already on its way is never broken | A handler that ignores its context runs on after the request ended, outside the in-flight limit and the memory guard (H-3623) |
+| (b) Only a context deadline | No goroutine | A handler that does not watch its context answers when it pleases |
+| (c) `504` | Says "timeout" | A gateway's status; the client did reach the server that failed |
+
+**Choice:** (a). The answer carries no `Retry-After`: the same request is likely to take as long again; the detail says that longer
+work runs as a job. **Applied in the spec:** R-API-017, R-API-009's table.
+
+### Q-API-562 · The operations whose data decides their time declare `x-quader-duration`
+
+Status: **Decided by the development agent** on 2026-12-14 (RS-15) — selected from the options below; it stands until the owner
+objects. Built: `parseDuration` of [answer_marks.go](../../internal/api/v1/answer_marks.go), the marks in
+[openapi.yaml](../../api/openapi.yaml). R-API-017.
+
+Context: R-API-017 exempts event streams and downloads whose length decides their time. The document holds no event stream yet; it
+holds five exports (`text/csv`, JSON Lines) and the UI's content routes, whose download and upload are as long as the file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `x-quader-duration: transfer` on the exports and both content routes, `stream` on an operation that answers `text/event-stream` (the document refuses it elsewhere) (chosen) | The mark sits on the route, read with the document; an upload is a transfer as much as a download; the 1 MiB avatar and the bounded catalogue documents of a Bastion stay bounded | One more extension |
+| (b) Exempt every non-JSON answer | Nothing to mark | An avatar or a status badge would escape the bound |
+| (c) Downloads only | The spec's words | The UI's upload of a large file would be cut at 30 s |
+
+**Choice:** (a). **Applied in the spec:** R-API-017.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 
