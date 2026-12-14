@@ -15639,10 +15639,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-169 questions on [spec/formats/oci.md](spec/formats/oci.md).
+170 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 169 questions</summary>
+<summary>Q-OCI: 170 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15815,6 +15815,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-337](spec/formats/oci.md#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name) | A copied manifest's rows are the source's under the target name | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) One statement copies each row and its references under the target's repository and name; a row the target holds stays | — |
 | [Q-OCI-338](spec/formats/oci.md#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them) | The target name and tag are checked as a push checks them | Decided by the development agent on 2026-12-13 in building package OC-8 | (a) A target name or tag a push would refuse answers the push's code (`oci_name_invalid`, `oci_tag_invalid`); an attachment tag is neither a source nor a target version (`404`, `oci_tag_invalid`): it comes with its subject at its own name | — |
 | [Q-OCI-339](spec/formats/oci.md#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) | A restore from the trash journals the manifests it brings back | Decided by the development agent on 2026-12-14 in building package M8-P2 | (a), as Ansible's `ansible.tombstone.cleared` does for its tombstone. | — |
+| [Q-OCI-340](spec/formats/oci.md#q-oci-340--a-manifest-in-the-trash-can-holds-nothing-against-a-deletion) | A manifest in the trash can holds nothing against a deletion | Decided by the development agent on 2026-12-14 after CI's conformance run of v0.287.0 | (a) The refusals count only live manifests; a restore of a manifest whose config, layer or child is not live, or of a tag whose manifest is not, is refused with `oci_manifest_blob_unknown` and the unit stays in the trash | — |
 
 </details>
 

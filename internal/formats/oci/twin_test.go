@@ -182,7 +182,7 @@ func (t *twin) Manifest(_ context.Context, repo int64, name string, d [32]byte) 
 	return m, ok, nil
 }
 
-func (t *twin) References(_ context.Context, repo int64, name string, d [32]byte) ([]rows.Reference, error) {
+func (t *twin) References(_ context.Context, _ formats.Tx, repo int64, name string, d [32]byte) ([]rows.Reference, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return append([]rows.Reference(nil), t.refs[mkey{repo, name, d}]...), nil
@@ -240,6 +240,10 @@ func (t *twin) ExistingItems(ctx context.Context, tx formats.Tx, repo int64, pat
 	t.note("ExistingItems")
 	out := map[string]int64{}
 	for _, p := range paths {
+		if t.host == nil { // a twin seeded without a host (graph) holds every item its rows name
+			out[p] = 0
+			continue
+		}
 		if tx != nil && t.hideInTx[p] {
 			continue
 		}
@@ -249,6 +253,16 @@ func (t *twin) ExistingItems(ctx context.Context, tx formats.Tx, repo int64, pat
 		}
 		if ok && !it.Folder {
 			out[p] = it.Size
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) TrashedOnly(_ context.Context, _ formats.Tx, _ int64, paths []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, p := range paths {
+		if t.host != nil && t.host.Trashed(p) {
+			out[p] = true
 		}
 	}
 	return out, nil

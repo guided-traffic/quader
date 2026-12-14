@@ -234,7 +234,7 @@ func TestR_OCI_059_ACopiedTagIsAVersionOfTheTargetWithTheSourcesRows(t *testing.
 			t.Errorf("the target records no row of %s: %+v", d, m)
 		}
 	}
-	if refs, _ := fx.twin.References(t.Context(), 2, "release/app", hexOf(p.index)); len(refs) != 2 {
+	if refs, _ := fx.twin.References(t.Context(), nil, 2, "release/app", hexOf(p.index)); len(refs) != 2 {
 		t.Errorf("the target's index names %d children, want 2", len(refs))
 	}
 	var versions []string

@@ -333,6 +333,9 @@ func (f *Format) onLocalRemoved(ctx context.Context, tx formats.Tx, st Store, e 
 		if err != nil {
 			return err
 		}
+		if holders, err = liveHolders(ctx, tx, st, e.Repo.ID, name, holders); err != nil {
+			return err
+		}
 		if len(holders) > 0 {
 			return errs.E(errs.Conflict, errs.CodeOCIReferenced,
 				"The blob "+digestText(d)+" is referenced by the manifest "+digestText(holders[0])+" of "+name+" and cannot be deleted.")
@@ -378,6 +381,9 @@ func (f *Format) manifestRemoved(ctx context.Context, tx formats.Tx, st Store, e
 	}
 	holders, scoped, err := outside(ctx, e, name, refs, g.manifests)
 	if err != nil {
+		return err
+	}
+	if holders, err = liveHolders(ctx, tx, st, e.Repo.ID, name, holders); err != nil {
 		return err
 	}
 	if len(holders) > 0 {
@@ -495,6 +501,32 @@ func outside(ctx context.Context, e formats.ItemsEvent, name string, refs [][32]
 		held = append(held, r)
 	}
 	return held, scoped, nil
+}
+
+// liveHolders drops those of the holding manifests whose item is in the trash can and not live: such a manifest is gone for the
+// registry's clients (its pull answers 404), so it refuses the deletion of no blob and of no manifest it lists (Q-OCI-340). Its rows stay
+// for a restore, which brings it back only with everything it names (OnItemsRestored). A row whose item is missing altogether still
+// holds, as does a push in flight. The cascades still count a trashed manifest: a child or a referrer that a trashed index names stays
+// live, so the index's restore finds it.
+func liveHolders(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, holders [][32]byte) ([][32]byte, error) {
+	if len(holders) == 0 {
+		return nil, nil
+	}
+	paths := make([]string, len(holders))
+	for i, h := range holders {
+		paths[i] = ManifestPath(name, digestText(h))
+	}
+	trashed, err := st.TrashedOnly(ctx, tx, repoID, paths)
+	if err != nil {
+		return nil, err
+	}
+	out := holders[:0:0]
+	for i, h := range holders {
+		if !trashed[paths[i]] {
+			out = append(out, h)
+		}
+	}
+	return out, nil
 }
 
 // removeWithThis removes, in the transaction of the event, the manifests that the same delete takes later: a blob or a manifest that

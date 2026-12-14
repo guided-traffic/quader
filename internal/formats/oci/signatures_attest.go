@@ -70,7 +70,7 @@ func (signatureAdapter) AttestationSubjects(ctx context.Context, h formats.Host,
 // scannedBlobs are the blobs of an image whose malware verdicts its statement names: the config and the layers of a manifest, and of
 // each manifest an index lists, at most maxScannedBlobs.
 func scannedBlobs(ctx context.Context, st Store, repoID int64, name string, digest [32]byte) ([][32]byte, error) {
-	refs, err := st.References(ctx, repoID, name, digest)
+	refs, err := st.References(ctx, nil, repoID, name, digest)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func scannedBlobs(ctx context.Context, st Store, repoID int64, name string, dige
 		case rows.KindBlob:
 			add(r.Target)
 		case rows.KindManifest:
-			children, err := st.References(ctx, repoID, name, r.Target)
+			children, err := st.References(ctx, nil, repoID, name, r.Target)
 			if err != nil {
 				return nil, err
 			}

@@ -648,6 +648,15 @@ func (h *Host) liveVersions(name string) []string {
 	return out
 }
 
+// Trashed reports whether the item at p is in the trash can (removed with the reason "trash") and no live item holds the path: what a
+// format's data port reads of the item store's trashed rows.
+func (h *Host) Trashed(p string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	rec, ok := h.items[p]
+	return ok && rec.removed && rec.op != 0
+}
+
 // PutItem stores an item without running any hook: the state a case starts from.
 func (h *Host) PutItem(p, mediaType string, data []byte) formats.ItemRef {
 	h.mu.Lock()

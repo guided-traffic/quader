@@ -34,10 +34,11 @@ type Store interface {
 
 	// Manifest reads the row of a manifest; found is false for one that is not recorded.
 	Manifest(ctx context.Context, repoID int64, name string, digest [32]byte) (m rows.Manifest, found bool, err error)
-	// References lists what a manifest names.
-	References(ctx context.Context, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error)
-	// ReferencedBy lists the manifests of the name that name target: the check of a deletion that must not leave a dangling
-	// reference (R-OCI-018). With a transaction it reads in it.
+	// References lists what a manifest names. With a transaction it reads in it.
+	References(ctx context.Context, tx formats.Tx, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error)
+	// ReferencedBy lists the manifests of the name that name target, those in the trash can included: the check of a deletion that
+	// must not leave a dangling reference (R-OCI-018) keeps only the live ones (liveHolders, Q-OCI-340). With a transaction it reads in
+	// it.
 	ReferencedBy(ctx context.Context, tx formats.Tx, repoID int64, name string, target [32]byte) ([][32]byte, error)
 	// SharedBlob names a live blob item of another image name of the repository with the digest's content: what a remote links to
 	// a name whose manifest names the digest instead of fetching it again (R-OCI-023, Q-OCI-280). found is false when no other name
@@ -68,6 +69,9 @@ type Store interface {
 	// 4). With a transaction it reads in it and holds the rows against a concurrent removal until the transaction ends, so a blob
 	// cannot go between the check and the manifest's rows.
 	ExistingItems(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]int64, error)
+	// TrashedOnly returns those of the item paths whose file is in the trash can and that hold no live file: a manifest there refuses no
+	// deletion (Q-OCI-340). A path that holds no file at all is not returned. With a transaction it reads in it.
+	TrashedOnly(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]bool, error)
 	// WithheldAmong returns those of the digests that carry a withheld mark under the image name (R-OCI-033). With a transaction it
 	// reads in it: the commit transaction takes no second connection of the pool.
 	WithheldAmong(ctx context.Context, tx formats.Tx, repoID int64, name string, digests [][32]byte) ([][32]byte, error)

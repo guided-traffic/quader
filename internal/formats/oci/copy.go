@@ -135,7 +135,7 @@ func (w *closureWalk) walk(ctx context.Context, root [32]byte) error {
 // attachment tags name.
 func (w *closureWalk) edges(ctx context.Context, m rows.Manifest) ([][32]byte, error) {
 	var next [][32]byte
-	refs, err := w.st.References(ctx, w.repo.ID, w.name, m.Digest)
+	refs, err := w.st.References(ctx, nil, w.repo.ID, w.name, m.Digest)
 	if err != nil {
 		return nil, err
 	}

@@ -393,7 +393,7 @@ func changes() []formattest.ChangeCase {
 			return err
 		}
 	}
-	// seedImage stores the item of a tagged manifest and the version the tag leads, as a push does.
+	// seedImage stores the item of a tagged manifest, the tag's row and the version the tag leads, as a push does.
 	seedImage := func(tagged bool) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
 			ctx := context.Background()
@@ -403,6 +403,7 @@ func changes() []formattest.ChangeCase {
 				return nil
 			}
 			tag := h.PutItem(TagPath("app", "1"), manifestType, []byte("m"))
+			bind(h).putTag("app", "1", digestN(1)) // the push records the manifest the tag names
 			return h.Seed(ctx, func(w formats.PackageWriter) error {
 				pkg, _, err := w.EnsureLocked(ctx, h.Ref(), "app", "app")
 				if err != nil {

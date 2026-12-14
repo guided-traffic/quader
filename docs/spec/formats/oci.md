@@ -806,13 +806,14 @@ The content-management category of the distribution specification is supported (
 | `DELETE …/manifests/<digest>` | removes the manifest, every tag of the name that points at it, its referrers, and, for an index, every child manifest that no other manifest or tag of the name references | 202 |
 | `DELETE …/manifests/<digest>` of a manifest that an index of the name lists | refused, the index must go first | 409 `DENIED` |
 | `DELETE …/blobs/<digest>` of a blob no manifest of the name references | removes the blob item | 202 |
-| `DELETE …/blobs/<digest>` of a referenced blob | refused | 409 `DENIED` |
+| `DELETE …/blobs/<digest>` of a blob a live manifest references | refused (a manifest in the trash can is no reference, [Q-OCI-340](#q-oci-340--a-manifest-in-the-trash-can-holds-nothing-against-a-deletion)) | 409 `DENIED` |
 | `DELETE` of a manifest or a blob on a remote or a virtual repository | not offered: a remote's cache is evicted through `/files/` or the management API (R-REPO-045), a virtual repository routes no deletes (cancelling an upload session is not a deletion, R-OCI-011) | 405 `UNSUPPORTED` |
 
 - Removals go through the item store and the hook `OnItemsRemoved`, so a removal through the package screens, `/files/` or a
   retention policy (R-STOR-039) applies the same cascade and the same refusals.
 - Removed items go to the trash can when it is enabled (R-STOR-022). The format's rows stay while an item is in the trash (R-OCI-007),
-  so a restore from it brings the item back with its rows and needs no hook. A hook that cascades follows the reason of its
+  so a restore from it brings the item back with its rows. A manifest in the trash holds nothing against a deletion, and its restore is
+  refused with `oci_manifest_blob_unknown` while what it names is not live (Q-OCI-340). A hook that cascades follows the reason of its
   event: a manifest that goes to the trash takes its tags to the trash with it and not out of the repository for good
   (`ItemsEvent.Cascade`, Q-OCI-24, [Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)). The trash writes `oci.manifest.deleted` with its journal entry
   ([Q-STOR-760](../storage.md#q-stor-760--the-trash-is-the-deletion-a-purge-frees-what-an-operation-holds)); the purge removes the rows,
@@ -6107,6 +6108,28 @@ restored on purpose [V, `replayManifestDeleted`].
 `TestR_OCI_033_ARestoreFromTheTrashJournalsTheManifestsItBringsBack` and the registration's `TestR_OCI_033_TheReplayHandlerIsRegisteredForTheRestoreEvent`
 hold the event, the integration case the replay. The Bastion feed yields no entry for the event: a restore widens what is served, as a
 publish does, and a Bastion's negative entry for the name ends after `negative_period` (bastion.md R-BAS-024, H-384). **Applied in the spec:** R-OCI-033; [storage.md](../storage.md) R-STOR-023.
+
+### Q-OCI-340 · A manifest in the trash can holds nothing against a deletion
+
+Status: **Decided by the development agent on 2026-12-14** after CI's conformance run of v0.287.0 — selected from the options below; it
+stands until the owner objects. **Built.**
+
+Context: since the trash can (storage.md R-STOR-022, Q-STOR-745), a client's manifest `DELETE` in a local repository moves the manifest
+to the trash and keeps its rows (R-OCI-007), and the refusal of R-OCI-018 read every row: the distribution specification's content
+management sequence (the manifest's `DELETE`, then its blobs' `DELETE`) answered `409 DENIED` for the blobs, and the blobs stayed
+served [V, CI run 49182205359, `TestOCIConformance/local`].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The refusals count only live manifests; a restore of a manifest whose config, layer or child is not live, or of a tag whose manifest is not, is refused with `oci_manifest_blob_unknown` and the unit stays in the trash (chosen) | The registry answers as the specification asks; a restore never serves a manifest over a missing item; the person restores what it names first | A restore can be refused, and the order matters |
+| (b) A client's `DELETE` removes for good | The protocol unchanged | A person's delete loses the trash can (Q-STOR-745 sends it there) |
+| (c) Keep refusing | Nothing to build | Not conformant: a client cannot delete the blobs of an image it deleted |
+
+**Choice:** (a). Only a manifest whose item is in the trash can and not live releases what it names; a row whose item is missing
+altogether still holds, as a push in flight does. The cascades still count a trashed manifest: a child or a referrer that a trashed index names stays live, so the
+index's restore finds it. A foreign layer (R-OCI-056) is no item and holds no restore. The twin's cases in
+`internal/formats/oci/trash_refs_test.go` hold the four paths; the conformance suite (R-OCI-035) the protocol. **Applied in the spec:**
+R-OCI-018's table, the trash bullet of R-OCI-007.
 
 ## What this does not cover
 

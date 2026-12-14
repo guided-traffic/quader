@@ -152,6 +152,15 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]
 ORDER BY path
 FOR SHARE;
 
+-- name: OCITrashedOnly :many
+-- The paths among the given ones whose file is in the trash can and that hold no live file (Q-OCI-340): a manifest there refuses no
+-- deletion. A path that holds no file at all is not listed, so a row whose item is missing still holds.
+SELECT DISTINCT t.path::text AS path
+FROM items t
+WHERE t.repo_id = sqlc.arg(repo_id)::bigint AND t.path = ANY(sqlc.arg(paths)::text[]) AND t.kind = 'file' AND t.trashed_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM items l WHERE l.repo_id = t.repo_id AND l.path = t.path AND l.kind = 'file' AND l.trashed_at IS NULL)
+ORDER BY 1;
+
 -- name: OCIWithheldAmong :many
 -- The digests among the given ones that the journal replay withheld under the name (R-OCI-033).
 SELECT digest

@@ -137,7 +137,7 @@ func TestARecordedManifestAndItsReferencesReadBack(t *testing.T) {
 	if err := json.Unmarshal(got.Annotations, &ann); err != nil || ann["a"] != "1" || ann["b"] != "2" {
 		t.Fatalf("annotations = %s (%v)", got.Annotations, err)
 	}
-	refs, err := e.store.References(ctx, e.repoID, "team/app", sum("m1"))
+	refs, err := e.store.References(ctx, nil, e.repoID, "team/app", sum("m1"))
 	if err != nil || len(refs) != 3 {
 		t.Fatalf("References = %+v, %v", refs, err)
 	}

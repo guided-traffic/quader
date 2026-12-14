@@ -223,9 +223,9 @@ func (s *Store) Manifest(ctx context.Context, repoID int64, name string, digest 
 }
 
 // References lists what a manifest names.
-func (s *Store) References(ctx context.Context, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error) {
+func (s *Store) References(ctx context.Context, tx meta.Tx, repoID int64, name string, manifest [32]byte) ([]rows.Reference, error) {
 	var out []rows.Reference
-	err := s.read(ctx, nil, func(qs *q.Queries) error {
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
 		out = out[:0]
 		rs, err := qs.OCIListReferences(ctx, q.OCIListReferencesParams{RepoID: repoID, Name: name, Manifest: manifest[:]})
 		if err != nil {
@@ -278,6 +278,23 @@ func (s *Store) ExistingItems(ctx context.Context, tx meta.Tx, repoID int64, pat
 		rs, err := qs.OCIExistingItems(ctx, q.OCIExistingItemsParams{RepoID: repoID, Paths: paths})
 		for _, r := range rs {
 			out[r.Path] = r.Size.Int64
+		}
+		return err
+	})
+	return out, err
+}
+
+// TrashedOnly returns those of the paths whose file is in the trash can and that hold no live file, reading in the transaction when
+// there is one.
+func (s *Store) TrashedOnly(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(paths) == 0 {
+		return out, nil
+	}
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.OCITrashedOnly(ctx, q.OCITrashedOnlyParams{RepoID: repoID, Paths: paths})
+		for _, p := range rs {
+			out[p] = true
 		}
 		return err
 	})

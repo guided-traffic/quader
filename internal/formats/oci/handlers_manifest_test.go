@@ -221,7 +221,7 @@ func TestPushByTagCommitsTheTagItemTheManifestItemAndTheRows(t *testing.T) {
 	if !ok || row.MediaType != ctImage || row.Size != int64(len(m)) || row.ContentSize != 4 || row.ArtifactType != "application/vnd.oci.image.config.v1+json" {
 		t.Fatalf("row = %+v %v", row, ok)
 	}
-	refs, _ := fx.twin.References(ctx, fx.h.Ref().ID, "team/app", hexOf(d))
+	refs, _ := fx.twin.References(ctx, nil, fx.h.Ref().ID, "team/app", hexOf(d))
 	if len(refs) != 2 || refs[0].Kind != rows.KindBlob || refs[0].Target != hexOf(cfg) || refs[1].Target != hexOf(layer) {
 		t.Fatalf("refs = %+v", refs)
 	}
@@ -340,7 +340,7 @@ func TestR_OCI_013_ArtifactsAreStoredByteForByte(t *testing.T) {
 	if !ok || row.ArtifactType != "application/vnd.example+json" {
 		t.Fatalf("row = %+v", row)
 	}
-	refs, _ := fx.twin.References(context.Background(), fx.h.Ref().ID, "app", hexOf(sha(doc)))
+	refs, _ := fx.twin.References(context.Background(), nil, fx.h.Ref().ID, "app", hexOf(sha(doc)))
 	if len(refs) != 1 {
 		t.Fatalf("the empty descriptor as config and as layer is one edge: %+v", refs)
 	}
@@ -406,7 +406,7 @@ func TestAnIndexIsPushedAfterItsChildrenAndRecordsTheirPlatforms(t *testing.T) {
 	resp := fx.put("multi/manifests/1", idx, ctIndex)
 	fx.wantStatus(resp, http.StatusCreated, "")
 
-	refs, _ := fx.twin.References(context.Background(), fx.h.Ref().ID, "multi", hexOf(sha(idx)))
+	refs, _ := fx.twin.References(context.Background(), nil, fx.h.Ref().ID, "multi", hexOf(sha(idx)))
 	got := map[[32]byte]string{}
 	for _, r := range refs {
 		if r.Kind != rows.KindManifest {
