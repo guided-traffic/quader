@@ -484,13 +484,14 @@ None of the after times has been seen on a runner yet.
 
 #### The render walks' resizes
 
-A grown picture costs two resizes: the light picture grows the window to the page's length, and the next state shrinks it back. Each
-resize waited as a load does (`settle`, at least 500 ms). A change of the window's height begins no call of the API, so a resize now
-waits for three frames in a row without a change to the document, then the fonts and the animations (`resizeAndSettle` of
-[settle.ts](../../web/e2e/renders/settle.ts)). It still waits as `settle` does when the resize began a call, when a call is open, or
-when the page does not count its calls. `watchCalls` of [requests.ts](../../web/e2e/renders/requests.ts) counts fetch and XHR in the
-page, because Playwright's request events can arrive after an evaluate's answer. Three cases of requests.spec.ts hold it: a resize
-whose layout begins a call, and the call its answer begins; a layout that runs over eight frames; a call open before the resize.
+A grown picture costs two resizes: the light picture grows the window to the page's length, and the window shrinks back after the
+state's pictures (without a wait since [the shrink's wait](#the-shrinks-wait)). Each resize waited as a load does (`settle`, at least
+500 ms). A change of the window's height begins no call of the API, so a resize now waits for three frames in a row without a change to
+the document, then the fonts and the animations (`resizeAndSettle` of [settle.ts](../../web/e2e/renders/settle.ts)). It still waits as
+`settle` does when the resize began a call, when a call is open, or when the page does not count its calls. `watchCalls` of
+[requests.ts](../../web/e2e/renders/requests.ts) counts fetch and XHR in the page, because Playwright's request events can arrive after
+an evaluate's answer. Three cases of requests.spec.ts hold it: a resize whose layout begins a call, and the call its answer begins; a
+layout that runs over eight frames; a call open before the resize.
 
 Three alternating runs of `renders.sh --grep` (instance 6, three workers, load 14 to 44), in seconds of each screen as one test:
 
@@ -613,6 +614,57 @@ wraps onto a second line.
 
 A part of that run rendered 153 screens as a kind of user, about three loads each. At 0.28 s a load, three workers, a leg takes about
 40 s less (derived, not yet seen on a runner).
+
+#### The shrink's wait
+
+The waits of a state in [render.spec.ts](../../web/e2e/renders/render.spec.ts), and the fact each waits for:
+
+| Wait | When | What it waits for |
+|---|---|---|
+| `settleLoad` | once per width, after `page.goto` | the screen's calls and modules, the first paint gone, still frames |
+| `settleAct` | each state, after the walk's act or a tab's click | what the act began: calls, timers due within 500 ms, frames, animations |
+| `resizeAndSettle` | each round the light picture grows the window (one, two at most seen) | the layout in the taller window, and a call the height began |
+| none | the dark picture | nothing: it is taken in the window light grew to, one layout for both schemes (2026-12-12) |
+| none | the shrink after a grown state's pictures | nothing of its own: the next state's `settleAct` or the next width's `settleLoad` waits for what it began |
+
+On 2026-12-10 a grown state waited five times: for the state, then a grow and a shrink for light and again for dark. The dark picture
+in light's window ([test-cost.md](test-cost.md#35e-the-longest-screens-of-the-renders-2026-12-12)) took two of them, and the resizes
+wait for frames since [above](#the-render-walks-resizes). The shrink's wait was the one left to cut: every picture follows a `settleAct`
+or a `settleLoad`, and a walk's act between waits for its element as Playwright's acts do.
+
+Two full passes of `make ui-renders` (`UI_RENDERS_DEBUG=1`, each on a new instance 6, three workers, the 20-core development machine at
+a load of 9 to 46, 2026-12-14):
+
+| | Before | After |
+|---|---|---|
+| Pairs of screen and kind of user | 1,179 | 1,179 |
+| States (light pictures), of them grown | 8,658, 5,051 | 8,652, 5,053 |
+| Pictures | 17,205 | 17,193 |
+| The shrinks' time | 5,020 waits for frames, 246.6 s (median 48 ms), none as `settle` | 5,029 resizes alone, 11.0 s (median 2 ms) |
+| The screens' summed time | 8,115 s | 7,988 s |
+| The run (Playwright's wall time) | 50.3 min | 47.0 min |
+
+Every picture both passes took had the same sideways overflow, offender, regions, findings and allowed findings. 284 sizes and 140 URLs
+differ, each from what the instance held and not from the wait: a relative date or a rate limit's time that wraps (a Debian version's
+pages at 390 px, the downloads screen, the documented 16 px), the replicas the system page lists, the IDs a run makes (an audit
+event's, a finding's, a device code's). 14 of the first differences of a screen follow a shrink; each recurs in a state of the same
+screen that follows none, or in the old code's run alone (`ci-accounts-outcome` failed at 1,440 px: 900 px before, 902 after and in the
+old code's runs). The 12 pictures fewer and three anonymous screens that failed: answers 429 at the run's start, from the anonymous
+screens' rate on a warm dev server, which the old code met as well. Four runs of the 82 anonymous screens and `ci-accounts-outcome`
+alone, old, new, old, new code on one instance (1,071 pictures each): 2 to 5 screens failed with 429 in each, every recorded field but
+the size was the same, and the old code's two runs differ in 38 sizes, as many as old and new (36, the Bastion's pages at 390 px).
+
+A leg of `ui-layout` renders one of six parts (`make ui-renders-parts-check`); its shrinks' saving, divided by the three workers
+(derived from the passes above, not seen on a runner):
+
+| Part | Pairs | Shrinks | Their waits before (s) | Resizes alone after (s) | A leg shorter by (s) |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 197 | 823 | 40.9 | 1.9 | 13.0 |
+| 2 | 197 | 819 | 40.1 | 1.8 | 12.8 |
+| 3 | 197 | 790 | 38.4 | 1.7 | 12.2 |
+| 4 | 196 | 893 | 43.9 | 1.9 | 14.0 |
+| 5 | 196 | 807 | 39.7 | 1.8 | 12.6 |
+| 6 | 196 | 888 | 43.6 | 1.9 | 13.9 |
 
 #### A new document's first call in Firefox
 

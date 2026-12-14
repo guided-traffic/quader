@@ -169,8 +169,8 @@ export async function settleAct(page: Page): Promise<'calls' | 'frames'> {
  * requests.ts counts them in the page) and none is open, the screen stands still once its document changed in none of three frames
  * in a row, at most 2 s, and the fonts and the finite animations are done: the 400 ms of quiet `settle` asks for are not waited. A resize
  * that began a call, a call open, or a page that does not count, waits as `settle` does. Answers which of the two it waited: `calls`
- * or `frames`. The render run grows a window to the page's length in rounds and shrinks it back for the next state; each round waited
- * at least 500 ms before (docs/developer/build-and-test.md#the-render-walks-resizes).
+ * or `frames`. The render run grows a window to the page's length in rounds, each of which waited at least 500 ms before
+ * (docs/developer/build-and-test.md#the-render-walks-resizes); it shrinks the window back without a wait (render.spec.ts).
  */
 export async function resizeAndSettle(page: Page, size: { width: number; height: number }): Promise<'calls' | 'frames'> {
   const t0 = Date.now();

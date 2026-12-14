@@ -179,7 +179,9 @@ async function tabNames(page: Page): Promise<string[]> {
 /**
  * The pictures of one state: light, then dark in the window light grew to, then the window back to its height. The two schemes have
  * one layout, so dark is not grown again: grown from the window's first height it took two more waits for the page to settle a state,
- * a third of the time of a screen with many states (the downloads of a remote, 2026-12-12).
+ * a third of the time of a screen with many states (the downloads of a remote, 2026-12-12). The shrink waits for nothing: every picture
+ * follows a `settleAct` or a `settleLoad`, which waits for what the shrink began, and a walk's act waits for its element as Playwright's
+ * acts do (docs/developer/build-and-test.md#the-shrinks-wait).
  */
 async function shootSchemes(page: Page, kind: Kind, screen: Screen, tab: string | null, width: number, dark: boolean): Promise<Shot[]> {
   const view = page.viewportSize() ?? { width, height: 900 };
@@ -190,7 +192,11 @@ async function shootSchemes(page: Page, kind: Kind, screen: Screen, tab: string 
     await page.emulateMedia({ colorScheme: 'dark' });
     shots.push((await shoot(page, kind, screen, tab, 'dark', width, light.first)).shot);
   }
-  if (page.viewportSize()?.height !== view.height) await resizeAndSettle(page, view);
+  if (page.viewportSize()?.height !== view.height) {
+    const t0 = Date.now();
+    await page.setViewportSize(view);
+    debug(`shrink: ${Date.now() - t0} ms`);
+  }
   await page.emulateMedia({ colorScheme: 'light' });
   return shots;
 }
