@@ -699,3 +699,21 @@ func TestR_REPO_065_DownloadOnProbeIsOnByDefaultAndCanBeTurnedOff(t *testing.T) 
 		t.Fatal("a string for downloadOnProbe is accepted")
 	}
 }
+
+// A stored section without cache.storeArtifacts keeps its copies: a section written before R-REPO-044, or seeded without the member,
+// never turns a remote into pass-through.
+func TestR_REPO_044_AStoredSectionWithoutStoreArtifactsKeepsItsCopies(t *testing.T) {
+	for _, raw := range []string{
+		`{"url":"https://registry.example.com/"}`,
+		`{"url":"https://registry.example.com/","cache":{"metadataTtlSeconds":3600}}`,
+	} {
+		s, err := parseStoredRemote([]byte(raw))
+		if err != nil || !s.Cache.StoreArtifacts {
+			t.Fatalf("%s reads storeArtifacts %v (%v), want true", raw, s != nil && s.Cache.StoreArtifacts, err)
+		}
+	}
+	s, err := parseStoredRemote([]byte(`{"url":"https://registry.example.com/","cache":{"storeArtifacts":false,"metadataTtlSeconds":3600}}`))
+	if err != nil || s.Cache.StoreArtifacts || s.Cache.MetadataTTLSeconds != 3600 {
+		t.Fatalf("a stored pass-through reads %+v (%v), want storeArtifacts false and the period kept", s, err)
+	}
+}

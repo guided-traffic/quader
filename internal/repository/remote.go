@@ -498,12 +498,14 @@ func (r Repository) Remote() (RemoteSettings, bool) {
 	return *r.remote, true
 }
 
-// parseStoredRemote reads the canonical section of a stored document. The members of the mirror mode and downloadOnProbe take
-// their defaults first, so that a section stored before they existed reads back with them (R-REPO-050, Q-REPO-130, R-REPO-065); a
-// member the stored section holds overwrites its default.
+// parseStoredRemote reads the canonical section of a stored document. The members of the mirror mode, downloadOnProbe and
+// cache.storeArtifacts take their defaults first, so that a section stored before they existed, or written without them, reads back
+// with them (R-REPO-050, Q-REPO-130, R-REPO-065, R-REPO-044); a member the stored section holds overwrites its default. A missing
+// storeArtifacts is a remote that keeps its copies: pass-through is only what a section says.
 func parseStoredRemote(raw json.RawMessage) (*RemoteSettings, error) {
 	s := RemoteSettings{
 		Mode: ModePullThrough, Mirror: DefaultMirrorSettings(), DownloadOnProbe: true, Delivery: DefaultDeliverySettings(), Syncs: DefaultSyncSettings(),
+		Cache: RemoteCache{StoreArtifacts: true},
 	}
 	if err := json.Unmarshal(raw, &s); err != nil {
 		return nil, err
