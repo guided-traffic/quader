@@ -377,9 +377,23 @@ func RenderDocsBlob(d rows.DocSet, m Markup) ([]byte, error) {
 
 func ptr(s string) *string { return &s }
 
-// docsShape is the version of what RenderDocsBlob makes of a set; it is raised with every change of the document's shape, so a validator
-// of the old shape no longer matches.
+// docsShape is the version of what RenderDocsBlob makes of a set and ParseUpstreamDocs of a stored document; it is raised with every
+// change of the document's shape, so a validator of the old shape no longer matches.
 const docsShape = 1
+
+// StoredDocsTag is the weak validator of the document a remote renders from its stored upstream document (R-ANS-035, Q-ANS-163): the
+// document's digest stands for the set ParseUpstreamDocs makes of it, beside the shape's version and the policy, so a request that holds
+// it reads neither the document nor a row.
+func StoredDocsTag(digest [32]byte, policy string) string {
+	h := sha256.New()
+	for _, s := range []string{"upstream", strconv.Itoa(docsShape), policy, hex.EncodeToString(digest[:])} {
+		var n [8]byte
+		binary.BigEndian.PutUint64(n[:], uint64(len(s)))
+		h.Write(n[:])
+		h.Write([]byte(s))
+	}
+	return `W/"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
+}
 
 // DocsTag is the weak validator of the document RenderDocsBlob makes of d under a Markup of the given policy (formats.Markup.Policy): a
 // digest of every field the document is made of, in the order the document has them, and of the shape's version and the policy. It is

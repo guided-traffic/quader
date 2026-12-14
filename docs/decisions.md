@@ -13330,10 +13330,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-ANS
 
-123 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+124 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 123 questions</summary>
+<summary>Q-ANS: 124 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13460,6 +13460,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-160](spec/formats/ansible.md#q-ans-160--a-copy-from-a-remote-holds-its-upstreams-signatures-as-posted-ones) | A copy from a remote holds its upstream's signatures as posted ones | Decided by the development agent on 2026-12-14 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 | [Q-ANS-161](spec/formats/ansible.md#q-ans-161--galaxys-patch-of-the-collection-document-is-r-api-085s-deprecation-answered-with-the-document) | Galaxy's PATCH of the collection document is R-API-085's deprecation, answered with the document | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-ANS-162](spec/formats/ansible.md#q-ans-162--the-cache-cleanup-takes-the-rows-a-removed-galaxy-document-wrote-but-what-a-cached-archive-needs) | The cache cleanup takes the rows a removed Galaxy document wrote, but what a cached archive needs | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-ANS-163](spec/formats/ansible.md#q-ans-163--a-remotes-docs-blob-validator-is-its-stored-documents-digest) | A remote's `docs-blob/` validator is its stored document's digest | Decided by the development agent on 2026-12-14 | (a). | — |
 
 </details>
 

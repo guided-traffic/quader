@@ -1431,9 +1431,10 @@ Quader (as the upstream of a remote) read; no client of the matrix does. The ver
 - **Local**: rendered from the rows; `collection_readme.html` and `documentation_files[].html` are the HTML the Host's Markdown renderer makes of the
   Markdown rows, and `readme_html` of a role likewise (R-ANS-039; the format imports no renderer). The order of `contents` is by type, then name. A version without a row is 404 `not_found`.
 - **Validator, every class.** The weak `ETag` is a digest of what decides the document: the rows it is made of (README, files, entries in the
-  document's order), the version of the document's shape and the Host's markup policy (`Markup.Policy`: the renderer's version and its image
-  origins). It is computed before anything is rendered, so `If-None-Match` with it is answered 304 without a rendering, and a changed policy is
-  a changed validator. A full answer renders each text once per replica (the renderer's cache of R-UI-008).
+  document's order), for a remote the stored document's digest in their place ([Q-ANS-163](#q-ans-163--a-remotes-docs-blob-validator-is-its-stored-documents-digest)),
+  the version of the document's shape and the Host's markup policy (`Markup.Policy`: the renderer's version and its image origins). It is
+  computed before anything is read or rendered, so `If-None-Match` with it is answered 304 without either, and a changed policy is a changed
+  validator. A full answer renders each text once per replica (the renderer's cache of R-UI-008).
 - **Remote**: the route is an ordinary **metadata document of the remote** (R-ARCH-013): the engine fetches it from the upstream, stores it as
   received at the canonical path `collections/<ns>/<name>/docs/<version>.json` (`Classify` maps it to metadata of the package, never to an artifact),
   revalidates it like every other document and serves it through `Rewrite`. The format adds three things to the engine's path:
@@ -4648,6 +4649,27 @@ change notice goes per collection whose documents the batch removed, as npm send
 `AnsibleRolesDrop*`; `Descriptor.DocumentRows`. Tests: `TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote` (unit, milliseconds),
 kit check 34, and the statements against PostgreSQL in `TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold`
 (integration `ansibleremote`, about 3 s: a held and an unheld collection, a held and an unheld role looked up in mixed case).
+
+### Q-ANS-163 · A remote's `docs-blob/` validator is its stored document's digest
+
+Status: **Decided by the development agent on 2026-12-14** (package SW-4, [ansible-documentation.md](../../security/ansible-documentation.md)
+H-2473 narrowed) — selected from the options below; it stands until the owner objects. **Built.** R-ANS-035.
+
+Context: a remote's validator was computed from the rows parsed out of its stored document, so a revalidation read the document (up to
+16 MiB) and parsed it (about 40 ms at 16 MiB) before it could answer 304. The remote's other documents take their validator from the
+stored document's digest and read the body only for a full answer (`remoteReply`).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The digest of the stored document, the shape's version and the markup policy (`galaxydoc.StoredDocsTag`); the document is read and parsed only for a full answer (chosen)** | A revalidation costs the engine's lookup of the entry and nothing of the document; the set is a function of the document, so the digest decides it as the rows do | A change of the parser must raise the shape's version, as a change of the renderer does |
+| (b) The validator of the rows (`DocsTag`), read from `ansible_version_docs` instead of the document | One validator for every class | A read of up to 5,000 entries' rows per revalidation |
+| (c) Keep parsing per request | Nothing to build | H-2473 as it was |
+
+**Choice:** (a). `If-Modified-Since` is not answered: no document of an Ansible remote sends `Last-Modified`, so a client has no date to send.
+**Applied:** `remoteDocs` and `replyDocs` of [handlers_remote_docs.go](../../../internal/formats/ansible/handlers_remote_docs.go) and
+[handlers_docs.go](../../../internal/formats/ansible/handlers_docs.go), `StoredDocsTag` of
+[galaxydoc/docs.go](../../../internal/formats/ansible/galaxydoc/docs.go). Test:
+`TestR_ANS_035_ARemotesDocumentationIsRevalidatedFromItsStoredDocumentsDigest` (unit, milliseconds, a stored document of 150 bytes).
 
 ## What this does not cover
 

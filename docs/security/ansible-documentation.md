@@ -36,9 +36,9 @@ markup converter), [internal/formats/ansible](../../internal/formats/ansible) (`
 | An upstream's `html`, `readme_html` | Stored as received, sanitized when an answer needs it (once per text, policy and replica), by `docs-blob/` and by the file operation | `Host.Markup().SanitizeHTML`, the allowlist of R-UI-008 |
 | An example, a sample, a default | JSON text | The UI binds it as text in a code block; it is never highlighted or evaluated |
 
-`docs-blob/` carries a validator computed from the rows and the Host's markup policy before anything is rendered, so a revalidation costs no
-rendering, and a changed policy never confirms an answer sanitized under the old one. A remote's rows are its stored document, read and
-parsed for every request ([H-2473](#h-2473--every-request-for-a-remotes-docs-blob-reads-and-parses-the-stored-document-and-a-full-answer-is-up-to-42-mb)). The format cannot sanitize on its own (R-ARCH-008 refuses it the renderer): the Host hands it the one implementation ([Q-ANS-66](../spec/formats/ansible.md#q-ans-66--the-host-gains-a-markup-capability-because-a-format-may-import-neither-the-renderer-nor-bluemonday)),
+`docs-blob/` carries a validator computed from the rows (a remote's: from its stored document's digest, Q-ANS-163) and the Host's markup
+policy before anything is read or rendered, so a revalidation costs neither, and a changed policy never confirms an answer sanitized under the
+old one. A remote's full answer reads and parses its stored document ([H-2473](#h-2473--a-full-answer-of-a-remotes-docs-blob-reads-and-parses-the-stored-document-and-is-up-to-42-mb)). The format cannot sanitize on its own (R-ARCH-008 refuses it the renderer): the Host hands it the one implementation ([Q-ANS-66](../spec/formats/ansible.md#q-ans-66--the-host-gains-a-markup-capability-because-a-format-may-import-neither-the-renderer-nor-bluemonday)),
 so there is one policy, and a policy change applies to stored upstream documents at once because nothing sanitized is stored.
 
 The converter is linear in its input (one pass pairs the parentheses, then one pass converts; R-ANS-039): a prose string of its 64 KiB
@@ -93,16 +93,15 @@ the remote sets no ceiling for anonymous callers (R-LIM-015).
 as a document of its caller's budget (the Galaxy row of R-LIM-009), and its upstream request and the bytes it reads are charged to the caller
 by R-LIM-006, the same bounds as any fetch of that remote.
 
-### H-2473 · Every request for a remote's `docs-blob/` reads and parses the stored document, and a full answer is up to 42 MB
+### H-2473 · A full answer of a remote's `docs-blob/` reads and parses the stored document and is up to 42 MB
 
-Stage: `remoteDocSet` and `serveDocs` of the remote class ([handlers_remote_docs.go](../../internal/formats/ansible/handlers_remote_docs.go),
+Stage: `remoteDocs` and `replyDocs` ([handlers_remote_docs.go](../../internal/formats/ansible/handlers_remote_docs.go),
 [handlers_docs.go](../../internal/formats/ansible/handlers_docs.go)). Subject: the CPU and heap of the `packages` replica. Live for every
-remote that fetches documentation, anonymous where the repository and its wiki are public. The renderer keeps each rendered text, and a
-revalidation is answered `304` without a rendering, but the validator is computed from the parsed rows: each request, a revalidation
-included, reads the stored document (up to 16 MiB) and parses it (about 40 ms at 16 MiB), and a request without a validator builds the
-whole answer again, about 42 MB for a document of 16 MiB of links and images (measured on 2026-11-30 before the renderer's cache; the
-answer's size does not depend on it). What makes it real: many such requests in parallel for a large document; whether the format routes'
-anonymous request limits bound them is not verified.
+remote that fetches documentation, anonymous where the repository and its wiki are public. A revalidation is answered `304` from the stored
+document's digest without reading it (Q-ANS-163), but a request without the validator reads the stored document (up to 16 MiB), parses it
+(about 40 ms at 16 MiB) and builds the whole answer, about 42 MB for a document of 16 MiB of links and images (measured on 2026-11-30; the
+renderer's cache keeps the renderings, not the answer). What makes it real: many such requests in parallel for a large document; whether
+the format routes' anonymous request limits bound them is not verified.
 
 ### H-896 · The jobs that fetch documentation are not capped per repository
 

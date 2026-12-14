@@ -41,24 +41,33 @@ func docsTarget(ns, name, ver string) formats.Target {
 	return formats.Target{Package: ns + "." + name, Version: ver, Path: DocsDocumentPath(ns, name, ver), Actions: []formats.Action{formats.ActionRead}}
 }
 
-// serveDocs answers the document of a set under the Host's renderer. Its weak validator is computed from what decides the answer (the
-// rows, the version of the document's shape and the Host's markup policy) before anything is rendered, so a revalidation renders nothing; the
-// renderer keeps what it rendered, so a full answer renders a text once per replica (R-UI-008). A Host without a renderer fails the
-// request: nothing unrendered is served.
+// serveDocs answers the document of a set under the Host's renderer, with the validator of its rows (galaxydoc.DocsTag): what decides
+// the answer (the rows, the version of the document's shape and the Host's markup policy).
 func serveDocs(rq *formats.Request, w http.ResponseWriter, set rows.DocSet) error {
-	m := rq.Host.Markup()
-	etag := galaxydoc.DocsTag(set, m.Policy())
+	return replyDocs(rq, w, galaxydoc.DocsTag(set, rq.Host.Markup().Policy()), func() (rows.DocSet, error) { return set, nil })
+}
+
+// replyDocs answers the 304 of a validator that matches before the set is loaded or anything rendered, so a revalidation loads and
+// renders nothing; otherwise the document of the set load returns. The renderer keeps what it rendered, so a full answer renders a text
+// once per replica (R-UI-008). A Host without a renderer fails the request: nothing unrendered is served.
+func replyDocs(rq *formats.Request, w http.ResponseWriter, etag string, load func() (rows.DocSet, error)) error {
 	h := w.Header()
-	h.Set("Content-Type", "application/json")
-	h.Set("ETag", etag)
 	if matches(rq.Header.Get("If-None-Match"), etag) {
+		h.Set("Content-Type", "application/json")
+		h.Set("ETag", etag)
 		w.WriteHeader(http.StatusNotModified)
 		return nil
 	}
-	body, err := galaxydoc.RenderDocsBlob(set, m)
+	set, err := load()
+	if err != nil {
+		return err
+	}
+	body, err := galaxydoc.RenderDocsBlob(set, rq.Host.Markup())
 	if err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "The documentation of the version cannot be rendered on this replica.", errs.WithCause(err))
 	}
+	h.Set("Content-Type", "application/json")
+	h.Set("ETag", etag)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(http.StatusOK)
 	if rq.Method != http.MethodHead {

@@ -121,5 +121,6 @@ Held at the unit tier and not repeated at the integration tier (the rule of [CLA
 | `TestR_ANS_034_ATapIsToldTheSizeAndKeepsAnExactSlice`, `TestR_ANS_031_TheGeneratorKeepsNoMoreThanItsBudget`, `TestR_ANS_031_WhatAPublishKeepsCountsAgainstTheBoundOfTheIngest`, `TestR_ANS_053_AChangelogReaderAloneKeepsABoundedShare` | what a publish and a fill keep of an archive stays within one budget, reserved before a member is read |
 | `TestR_ANS_035_TheDocsBlobDocumentIsMetadataOfItsVersion`, `TestR_ANS_003_TheRouteTable` | the route and the canonical path of the stored document |
 | `TestR_ANS_035_ARevalidationOfTheDocumentationRendersNothing` | the validator of `docs-blob/` is computed from the rows and the markup policy before the rendering (`serveDocs`, `galaxydoc.DocsTag`) |
+| `TestR_ANS_035_ARemotesDocumentationIsRevalidatedFromItsStoredDocumentsDigest` | a remote's validator is its stored document's digest with the policy: a revalidation reads, parses and renders nothing (`remoteDocs`, `galaxydoc.StoredDocsTag`, Q-ANS-163) |
 | `TestR_ANS_037_EverySurfaceAsksTheWikiGate`, `TestR_ANS_037_TheDocumentListsTheWikiOperations` | the seam and the marker |
 | `TestR_ANS_039_SanitizeHTMLAppliesTheREADMEPolicyToForeignHTML`, `TestR_ANS_039_TheHostMarkupRunsThePolicyOfTheREADMERenderer` | the one policy behind `Markup` |
