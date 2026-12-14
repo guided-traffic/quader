@@ -282,11 +282,12 @@ func controlText(in *incoming) string {
 }
 
 // OnItemsRemoved runs in the transaction that removed items of a Debian repository: the deletion of a package file through the
-// format's route, through /files/ or the items API, and its move to the trash can (R-DEB-013). The rows of a file in the trash can
-// stay (a build lists files that are not trashed) and go with its permanent removal; change_seq of its suites rises either way, so
-// the next generation no longer lists it. A version that has no other file goes with its last one. The deletion of a package file is
-// journaled, so a restore withholds it again (R-DEB-032, Q-DEB-22); the permanent removal of a file already in the trash can writes no
-// second event.
+// format's route, through /files/ or the items API, its move to the trash can (R-DEB-013) and its move to another repository
+// (R-STOR-019). The rows of a file in the trash can stay (a build lists files that are not trashed) and go with its permanent removal;
+// change_seq of its suites rises either way, so the next generation no longer lists it. A version that has no other file goes with its
+// last one. The deletion of a package file is journaled, so a restore withholds it again (R-DEB-032, Q-DEB-22), and so is a move, which
+// takes the file out of every suite of the source as a deletion does (Q-DEB-159); the permanent removal of a file already in the trash
+// can writes no second event.
 //
 // The ownership of the name was decided before, in the same transaction: by the delete route under the package row lock, and for a
 // delete through /files/ or the items API by the generic layer. The writer of this hook is bound to no request and decides none.
@@ -315,7 +316,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	}
 	sort.Strings(names)
 	purge := e.Reason != "trash"
-	journaled := e.Reason == "delete" || e.Reason == "trash"
+	journaled := e.Reason == "delete" || e.Reason == "trash" || e.Reason == "move"
 	// The versions this event took along. The files of a version that the same removal takes are gone before the hook runs, so each of
 	// them counts no other file of its version: the first takes the version, the others find it gone (a cleanup rule removes every
 	// architecture of a version at once).

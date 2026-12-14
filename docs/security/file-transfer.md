@@ -233,7 +233,7 @@ storage quota per unit; a refused item refuses its unit, reported per item. A mo
 sources in the transaction, before anything changes, as a delete does: the package ownership of R-AUTHZ-018 refuses the whole move
 (Q-AUTHZ-161). A dry run takes every step and rolls the transaction back. No byte is read: the target's items reference the source's blobs.
 
-Into a format with claims (npm, OCI, Maven, PyPI), two more steps decide each version as its publish would, for the copy's caller:
+Into a format with claims (npm, OCI, Maven, PyPI, Debian), two more steps decide each version as its publish would, for the copy's caller:
 
 - **Shadowing.** Before the transaction, R-REPO-048's check runs once per package name with the caller in the publisher's place; a name it
   refuses is reported per item with `shadows_remote_package` or `shadow_check_unavailable` (Q-STOR-761).
@@ -251,6 +251,11 @@ item and blocks it there whatever the source decided (Q-VULN-369), the malware s
 gate decides its downloads (Q-MAL-158), and a copied OCI manifest is scanned as the target's image. A unit's signature attachments follow
 its items, and a checked signature that reaches the target's project for the first time is trusted only once the trust step has computed it
 for that project (Q-STOR-764).
+
+A Debian copy carries no index and no signature of the source: the target's `dists/` are its own generated items, rebuilt and signed with the
+target's key, so a client that trusts only the target's key installs the copy and nothing the source's key signed reaches it
+([debian.md](../spec/formats/debian.md) Q-DEB-158). A move out of a Debian repository is journaled as a deletion, so a restored backup
+withholds the file in the source (Q-DEB-159).
 
 ```mermaid
 flowchart LR

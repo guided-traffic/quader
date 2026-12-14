@@ -300,6 +300,96 @@ func (q *Queries) DebCoordinatesOf(ctx context.Context, itemID int64) ([]DebCoor
 	return items, nil
 }
 
+const debCopyCoordinates = `-- name: DebCopyCoordinates :many
+SELECT suite, component FROM deb_coordinates WHERE item_id = $1::bigint
+UNION
+SELECT suite, component FROM deb_remote_coordinates WHERE item_id = $1::bigint
+ORDER BY suite, component
+`
+
+type DebCopyCoordinatesRow struct {
+	Suite     string
+	Component string
+}
+
+// The suites and components a package file is listed in, for a copy (Q-DEB-158): a local file's own (deb_coordinates), a cached file's
+// those its upstream's indexes list it in (deb_remote_coordinates, R-DEB-025). An item has rows in one of the two tables only.
+func (q *Queries) DebCopyCoordinates(ctx context.Context, itemID int64) ([]DebCopyCoordinatesRow, error) {
+	rows, err := q.db.Query(ctx, debCopyCoordinates, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebCopyCoordinatesRow{}
+	for rows.Next() {
+		var i DebCopyCoordinatesRow
+		if err := rows.Scan(&i.Suite, &i.Component); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debCopyFiles = `-- name: DebCopyFiles :many
+SELECT i.path, (b.item_id IS NOT NULL)::boolean AS described, COALESCE(b.package, '')::text AS package,
+       COALESCE(b.version, '')::text AS version, COALESCE(b.architecture, '')::text AS architecture,
+       COALESCE(b.source, '')::text AS source
+  FROM packages p
+  JOIN package_versions v ON v.package_id = p.id AND v.trashed_at IS NULL
+  JOIN items i ON i.repo_id = p.repo_id AND i.version_id = v.id AND i.kind = 'file' AND i.trashed_at IS NULL
+  LEFT JOIN deb_binaries b ON b.item_id = i.id
+ WHERE p.repo_id = $1::bigint AND p.name = $2::text AND v.version = $3::text
+ ORDER BY i.path
+`
+
+type DebCopyFilesParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+type DebCopyFilesRow struct {
+	Path         string
+	Described    bool
+	Package      string
+	Version      string
+	Architecture string
+	Source       string
+}
+
+// The live files of a version of a local or a remote repository with their rows: the closure of a copy (R-STOR-019, Q-DEB-158). A file a
+// remote cached that the describe job has not read yet (R-DEB-037) comes without its row.
+func (q *Queries) DebCopyFiles(ctx context.Context, arg DebCopyFilesParams) ([]DebCopyFilesRow, error) {
+	rows, err := q.db.Query(ctx, debCopyFiles, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebCopyFilesRow{}
+	for rows.Next() {
+		var i DebCopyFilesRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.Described,
+			&i.Package,
+			&i.Version,
+			&i.Architecture,
+			&i.Source,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debDeleteBinary = `-- name: DebDeleteBinary :execrows
 DELETE FROM deb_binaries WHERE item_id = $1::bigint
 `

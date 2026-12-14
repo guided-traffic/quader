@@ -7976,6 +7976,37 @@ optional interface of its own, where presence decides again (Q-STOR-771).
 **Spec:** [storage.md](spec/storage.md) R-STOR-019, R-STOR-119, Q-STOR-771; [formats/pypi.md](spec/formats/pypi.md) R-PYPI-012, Q-PYPI-58,
 H-3544; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](spec/api-and-ui.md) R-UI-013.
 
+### ADR-496 · A copy writes what the target's publish writes at once from the source's rows, and leaves the rest to the target's jobs
+
+**Status:** Decided by the development agent on 2026-12-14 while building M8-9
+([Q-DEB-158](spec/formats/debian.md#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks))
+— it stands until the owner objects. Built (package M8-9 of [m8-plan.md](projektplan/plans/m8-plan.md)): Debian's copier.
+
+**Context.** ADR-480 has the target's format write a copied version's rows from the source's rows, so no byte is read. A format's publish
+writes some rows in its transaction (Debian's binary row, coordinates and relations from the control data) and leaves others to a job
+after the commit (Debian's contents read from the data archive, the signed index). The source's rows of the second kind may not exist yet
+when the copy runs: the source's job may still be queued.
+
+**Decision.**
+- `OnItemsCopied` writes what the target's publish writes in its transaction, from the source's rows of the same name.
+- What the publish leaves to a job, the copy leaves to the same job in the target, queued by the same store call the publish makes.
+- A row the source cannot give yet (a remote's file its describe job has not read) refuses the unit with a reason that says to copy again.
+
+```mermaid
+flowchart LR
+  S["source's rows<br/>(control, coordinates)"] --> C["target: OnItemsCopied<br/>= the publish's transaction"]
+  C --> J["target's jobs:<br/>contents, index build"]
+  B["stored bytes"] -.-> J
+```
+
+**Consequences.** A copied version is complete in the target as soon as the target's jobs have run, whatever state the source's jobs are in;
+its index is signed with the target's key. The copy reads no byte in the request.
+
+**Alternatives considered.** Copying the job-written rows too: a source whose job has not run would copy nothing, and the target would
+never read them. Reading the bytes in the copy: the cost ADR-480 avoids.
+
+**Spec:** [formats/debian.md](spec/formats/debian.md) R-DEB-006, Q-DEB-158; [storage.md](spec/storage.md) R-STOR-019.
+
 ## Identity and authentication
 
 ### ADR-046 · Server-side UI sessions behind an opaque cookie
@@ -14255,10 +14286,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-124 questions on [spec/formats/debian.md](spec/formats/debian.md).
+126 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 124 questions</summary>
+<summary>Q-DEB: 126 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14386,6 +14417,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-152](spec/formats/debian.md#q-deb-152--upload-package-on-the-screen-offers-the-repositorys-own-suites-and-components) | Upload package on the screen offers the repository's own suites and components | Decided by the development agent on 2026-12-10 | (a). | — |
 | [Q-DEB-153](spec/formats/debian.md#q-deb-153--upload-package-takes-several-suites-and-components-as-names-separated-by-commas) | Upload package takes several suites and components as names separated by commas | Decided by the development agent on 2026-12-10 | (b). | — |
 | [Q-DEB-157](spec/formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step) | A change of a suite raises its change_seq and enqueues the index build in the transaction's pre-commit step | Decided by the development agent on 2026-12-10 | (a). | — |
+| [Q-DEB-158](spec/formats/debian.md#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks) | A copied package file keeps its coordinates, and the target creates the suites and components it lacks | Decided by the development agent on 2026-12-14 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
+| [Q-DEB-159](spec/formats/debian.md#q-deb-159--a-move-out-of-a-local-repository-is-journaled-as-a-deletion) | A move out of a local repository is journaled as a deletion | Decided by the development agent on 2026-12-14 | (a). | — |
 
 </details>
 

@@ -2582,7 +2582,7 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- Only npm, OCI, NuGet, Maven, PyPI, Terraform, Ollama, Helm, Go and the contract's test format have `OnItemsCopied`; every other format with package
+- Only npm, OCI, NuGet, Maven, PyPI, Terraform, Ollama, Helm, Go, Debian and the contract's test format have `OnItemsCopied`; every other format with package
   names declares `NoCopy` and answers `422 copy_not_supported` (M8-7 onward).
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
@@ -2620,6 +2620,10 @@ version's `SHA256SUMS` with its own keys and leaves the source's signature out o
 Built (package M8-12): Ollama's closure and copier ([formats/ollama.md](formats/ollama.md) R-OLL-005); a tag takes its manifest, a list's
 children and their blobs, and may be renamed
 ([Q-OLL-61](formats/ollama.md#q-oll-61--a-copied-tag-takes-its-manifest-a-lists-children-and-their-blobs-and-may-be-renamed)).
+
+Built (package M8-9): Debian's copier, a copy stored as an upload of the same bytes with the source's coordinates, at the canonical pool
+path, the target's index build queued ([formats/debian.md](formats/debian.md) R-DEB-006, Q-DEB-158); a move journaled in the source as a
+deletion (Q-DEB-159).
 
 ```mermaid
 flowchart LR

@@ -252,15 +252,43 @@ func (t *twinStore) Binary(_ context.Context, repoID int64, path string) (rows.B
 	return rows.Binary{}, false, nil
 }
 
+// BinaryOf reads the row of a package, version and architecture, live or in the trash can, as the SQL does.
 func (t *twinStore) BinaryOf(_ context.Context, _ formats.Tx, repoID int64, pkg, version, architecture string) (rows.Binary, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, b := range t.binaries {
-		if b.RepoID == repoID && b.Package == pkg && b.Version == version && b.Architecture == architecture && !b.Trashed {
+		if b.RepoID == repoID && b.Package == pkg && b.Version == version && b.Architecture == architecture {
 			return *b, true, nil
 		}
 	}
 	return rows.Binary{}, false, nil
+}
+
+// CopyFiles lists the files of a version by their rows, as the SQL lists a local repository's (every file has its row there).
+func (t *twinStore) CopyFiles(_ context.Context, repoID int64, pkg, version string) ([]rows.CopyFile, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.CopyFile
+	for _, b := range t.binaries {
+		if b.RepoID == repoID && b.Package == pkg && b.Version == version && !b.Trashed {
+			out = append(out, rows.CopyFile{Path: b.Path, Described: true, Package: b.Package, Version: b.Version, Architecture: b.Architecture, Source: b.Source})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out, nil
+}
+
+// CopySource reads a live file's row with its coordinates by its item.
+func (t *twinStore) CopySource(_ context.Context, _ formats.Tx, repoID, itemID int64) (rows.Binary, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	b, ok := t.binaries[itemID]
+	if !ok || b.RepoID != repoID || b.Trashed {
+		return rows.Binary{}, false, nil
+	}
+	out := *b
+	out.Coordinates = slices.Clone(b.Coordinates)
+	return out, true, nil
 }
 
 func (t *twinStore) RecordPackageDeleted(_ context.Context, _ formats.Tx, in rows.PackageDeleted) error {

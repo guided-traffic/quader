@@ -40,4 +40,12 @@ type LocalStore interface {
 	// BinaryOf reads the row of the file stored for a package, version and architecture; found is false when there is none. The
 	// immutability check of an upload (Q-DEB-4) asks it.
 	BinaryOf(ctx context.Context, tx formats.Tx, repoID int64, pkg, version, architecture string) (b rows.Binary, found bool, err error)
+	// CopyFiles lists the live files of a version of a local or a remote repository in path order, each with the identity its row
+	// gives: the closure of a copy (R-STOR-019, Q-DEB-158). A file a remote cached that the describe job has not read yet comes without
+	// its row (Described false).
+	CopyFiles(ctx context.Context, repoID int64, pkg, version string) ([]rows.CopyFile, error)
+	// CopySource reads, in tx, the row of a live package file of a local or a remote repository by its item, with the coordinates it
+	// is listed in there: a local file's own, a cached file's the suites and components its upstream's indexes list it in (R-DEB-025).
+	// found is false for an item without a row.
+	CopySource(ctx context.Context, tx formats.Tx, repoID, itemID int64) (b rows.Binary, found bool, err error)
 }

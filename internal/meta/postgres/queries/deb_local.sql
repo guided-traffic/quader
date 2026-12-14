@@ -203,3 +203,24 @@ SELECT DISTINCT i.version_id, substr(e.dir, 7)::text AS suite, split_part(e.inde
  WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND i.trashed_at IS NULL
    AND e.dir LIKE 'dists/%' AND e.index_path LIKE '%/%'
  ORDER BY 1, 2, 3;
+
+-- name: DebCopyFiles :many
+-- The live files of a version of a local or a remote repository with their rows: the closure of a copy (R-STOR-019, Q-DEB-158). A file a
+-- remote cached that the describe job has not read yet (R-DEB-037) comes without its row.
+SELECT i.path, (b.item_id IS NOT NULL)::boolean AS described, COALESCE(b.package, '')::text AS package,
+       COALESCE(b.version, '')::text AS version, COALESCE(b.architecture, '')::text AS architecture,
+       COALESCE(b.source, '')::text AS source
+  FROM packages p
+  JOIN package_versions v ON v.package_id = p.id AND v.trashed_at IS NULL
+  JOIN items i ON i.repo_id = p.repo_id AND i.version_id = v.id AND i.kind = 'file' AND i.trashed_at IS NULL
+  LEFT JOIN deb_binaries b ON b.item_id = i.id
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
+ ORDER BY i.path;
+
+-- name: DebCopyCoordinates :many
+-- The suites and components a package file is listed in, for a copy (Q-DEB-158): a local file's own (deb_coordinates), a cached file's
+-- those its upstream's indexes list it in (deb_remote_coordinates, R-DEB-025). An item has rows in one of the two tables only.
+SELECT suite, component FROM deb_coordinates WHERE item_id = sqlc.arg(item_id)::bigint
+UNION
+SELECT suite, component FROM deb_remote_coordinates WHERE item_id = sqlc.arg(item_id)::bigint
+ORDER BY suite, component;

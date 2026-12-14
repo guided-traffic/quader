@@ -362,3 +362,39 @@ func (s localStore) BinaryOf(ctx context.Context, tx meta.Tx, repoID int64, pkg,
 	})
 	return out, found, err
 }
+
+// CopyFiles lists the live files of a version of a local or a remote repository with their rows, the closure of a copy (R-STOR-019,
+// Q-DEB-158).
+func (s localStore) CopyFiles(ctx context.Context, repoID int64, pkg, version string) ([]rows.CopyFile, error) {
+	var out []rows.CopyFile
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.DebCopyFiles(ctx, q.DebCopyFilesParams{RepoID: repoID, Name: pkg, Version: version})
+		for _, r := range list {
+			out = append(out, rows.CopyFile{
+				Path: r.Path, Described: r.Described, Package: r.Package, Version: r.Version, Architecture: r.Architecture, Source: r.Source,
+			})
+		}
+		return err
+	})
+	return out, err
+}
+
+// CopySource reads, in tx, the row of a package file of a local or a remote repository by its item with the coordinates it is listed in
+// there, for a copy (Q-DEB-158).
+func (s localStore) CopySource(ctx context.Context, tx meta.Tx, repoID, itemID int64) (rows.Binary, bool, error) {
+	var out rows.Binary
+	found := false
+	err := s.read(ctx, tx, func(qs *q.Queries) error {
+		list, err := qs.DebBinaryByItem(ctx, q.DebBinaryByItemParams{ItemID: itemID, RepoID: repoID})
+		if err != nil || len(list) == 0 || list[0].Trashed {
+			return err
+		}
+		out, found = binaryOf(list[0]), true
+		cs, err := qs.DebCopyCoordinates(ctx, itemID)
+		for _, c := range cs {
+			out.Coordinates = append(out.Coordinates, rows.Coordinate{Suite: c.Suite, Component: c.Component})
+		}
+		return err
+	})
+	return out, found, err
+}

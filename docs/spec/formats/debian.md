@@ -351,6 +351,24 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   coordinates the file is listed in, with a link to the version; a refusal is the error notice with every fact of its problem document.
   *Built:* [deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts), `ScreenPublish` of
   [handlers_upload.go](../../../internal/formats/deb/handlers_upload.go).
+- **A copy is an upload of the same bytes** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). Built (package M8-9):
+  `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/deb/copy.go). A version is its package files, one per
+  architecture, each stored at its canonical pool path (a remote's file leaves its upstream's path) and listed in the source's
+  distributions and components; the target creates the ones it lacks, rebuilds its indexes and signs them with its own key
+  ([Q-DEB-158](#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks)).
+  A move journals the source's file as a deletion
+  ([Q-DEB-159](#q-deb-159--a-move-out-of-a-local-repository-is-journaled-as-a-deletion)).
+
+  | Target holds, per file | Outcome |
+  |---|---|
+  | the file, same bytes | `unchanged`; it gains the source's coordinates (Q-DEB-4) |
+  | the package, version and architecture, other bytes or in the trash can | `deb_version_exists`, also with `overwrite` |
+  | another version's file at the path | `deb_filename_conflict` |
+  | the bytes, withheld since a restore | `deb_withheld` (R-DEB-032) |
+  | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
+
+  A source file listed in no distribution (a remote's whose index is not read yet) is refused with `deb_distribution_required`, a remote's
+  file whose control data the describe job has not read yet with `conflict` (R-DEB-037).
 
 Acceptance criteria:
 
@@ -687,7 +705,8 @@ Priority: **P2** · Covers: PKG-DEB-006
   suites' `change_seq` again. An upload of a package, version and architecture whose file is in the trash can is refused with
   409 `deb_version_exists` ("is in the trash; restore it, or upload the package under a new version"), as Go and Helm refuse it.
 - The deletion writes the audit event `deb.package.deleted` in its transaction, with an entry in the revocation journal
-  (R-DEB-032).
+  (R-DEB-032); so does a move to another repository, whose removal takes the file out of every suite of the source
+  ([Q-DEB-159](#q-deb-159--a-move-out-of-a-local-repository-is-journaled-as-a-deletion)).
 - Removing the last file of an architecture leaves that architecture's index while the architecture is in `deb.architectures`
   or another file has it.
 - A generated item cannot be deleted (409 `generated_item`, Q-STOR-181); a virtual repository answers 405 (R-STOR-018).
@@ -4591,6 +4610,48 @@ same transaction raise each suite once. A key change and a journal replay still 
 **Applied:** `group.raise` and `raiseAtCommit` in [changes.go](../../../internal/formatdata/deb/changes.go), `RecordUpload`,
 `SetCoordinates` and `leaveRow` in [local_store.go](../../../internal/formatdata/deb/local_store.go) (the result is complete once the
 transaction committed). Test: `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` (`deblocal`).
+
+### Q-DEB-158 · A copied package file keeps its coordinates, and the target creates the suites and components it lacks
+
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
+R-DEB-006, [storage.md](../storage.md) R-STOR-019.
+
+Context: a Debian file is listed in distributions and components (R-DEB-009), which the upload names in its request. A copy has no such
+request, and the target may lack the source's suites. A remote stores a file at its upstream's path (`pool/main/h/hello/…`), which is not
+the target's canonical pool path (Q-DEB-5).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The file keeps the source's coordinates (a cached file the suites its upstream's indexes list it in); the target creates a suite or a component it lacks, as an upload that names it does, within the bounds of R-DEB-009; the file lands at its canonical pool path (chosen)** | A promotion from `staging` to `release` keeps what clients install from; nothing new to configure; the target's index is right at once | A target receives suites it did not have |
+| (b) The request names the target's coordinates | Exact control | A field of the copy API only one format reads; the copy dialog has none (R-UI-013) |
+| (c) Refuse a file whose suites the target lacks | Nothing unexpected in the target | Every first promotion into an empty repository fails |
+
+**Choice:** (a). **Rationale:** an upload creates a suite by naming it; a copy names what the source lists, so it behaves as the upload
+that put the file into the source. The coordinates can be changed afterwards (R-DEB-009). The target's build lists and signs the copy with
+its own key: no `dists/` file travels, since those are generated items (`generated_item`). A source file in no suite has nothing to
+carry and is refused (`deb_distribution_required`). A remote's file the describe job has not read has no source package and so no
+canonical path: its closure refuses it until the job has run. **Applied:** [copy.go](../../../internal/formats/deb/copy.go),
+`CopyFiles` and `CopySource` of [local_store.go](../../../internal/formatdata/deb/local_store.go). Tests:
+`TestR_DEB_006_ACopyStoresAVersionsFilesWithTheSourcesCoordinates`, `TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused`,
+`TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths` (unit, milliseconds), kit check 31,
+`TestR_DEB_006_ACopiedVersionIsPublishedInTheTargetSignedWithItsKey` (`deblocal`, about 5 s with the stack's start).
+
+### Q-DEB-159 · A move out of a local repository is journaled as a deletion
+
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
+R-DEB-013, R-DEB-032, [storage.md](../storage.md) Q-STOR-743.
+
+Context: a move removes the source's files with the reason `move`. A deletion is journaled (`deb.package.deleted`, Q-DEB-22), and so is a
+removed coordinate (Q-DEB-34), so a restore of an older backup withholds them again; a move took neither path.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The removal hook journals a move as it journals a deletion (chosen)** | A move takes the file out of every suite of the source, more than a removed coordinate, which is journaled; a restore never puts it back where it was taken from | The audit log holds `artifact.moved` and `deb.package.deleted` for one file |
+| (b) A move is not journaled | One event per file | A restore lists the file in the source again, which a coordinate change would not do |
+
+**Choice:** (a). **Rationale:** the replay only narrows (R-DEB-032); a file withheld in the source after a restore is reinstated by an
+administrator. **Applied:** `OnItemsRemoved` of [hooks.go](../../../internal/formats/deb/hooks.go). Test:
+`TestR_DEB_013_AMoveTakesTheFileOutOfTheSourceAndIsJournaled` (unit, milliseconds).
 
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 

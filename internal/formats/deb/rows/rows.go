@@ -149,6 +149,16 @@ type Published struct {
 	Shadowed           []ShadowPair
 	// Unit is the version the file's path names (<package>@<version>), the unit the audit log joins the upload's events by (R-OPS-056).
 	Unit string
+	// CopiedFrom is the source repository ("<projectKey>/<repoKey>") of a file a copy stored (R-STOR-019, Q-DEB-158), "" for an upload.
+	CopiedFrom string
+}
+
+// CopyFile is a live file of a version that a copy takes (R-STOR-019, Q-DEB-158): its path and the identity its row gives. Described is
+// false for a file a remote cached whose row the describe job has not written yet (R-DEB-037).
+type CopyFile struct {
+	Path                                   string
+	Described                              bool
+	Package, Version, Architecture, Source string
 }
 
 // ShadowPair names a virtual repository and its remote member that serves a name.
