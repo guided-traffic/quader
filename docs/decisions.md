@@ -15216,10 +15216,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-129 questions on [spec/formats/debian.md](spec/formats/debian.md).
+130 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 129 questions</summary>
+<summary>Q-DEB: 130 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15352,6 +15352,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-160](spec/formats/debian.md#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds) | The gate of a package file whose index rows are gone parses its indexes and waits 10 seconds | Decided by the development agent on 2026-12-14 | (a), bounded at 10 s, the bound the shadowing check waits for its fill (repositories-and-proxy.md Q-REPO-270), polled at 50 ms doubling to 1 s; a parse that has not ended answers as before. | — |
 | [Q-DEB-161](spec/formats/debian.md#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse) | A release or an index that is gone is fetched again by the parse | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-DEB-162](spec/formats/debian.md#q-deb-162--a-flat-directorys-index-is-parsed-from-its-plain-path) | A flat directory's index is parsed from its plain path | Decided by the development agent on 2026-12-14 | (a). | — |
+| [Q-DEB-163](spec/formats/debian.md#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period) | The gate parses a scope again only after the not-found period | Decided by the development agent on 2026-12-14 | (a). | — |
 
 </details>
 

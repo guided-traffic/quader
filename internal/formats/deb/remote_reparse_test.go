@@ -54,23 +54,31 @@ func (p *reparsePort) FileParsePending(context.Context, rows.FileScope) (bool, e
 // TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes: a package file no parsed row lists, as after the cache cleanup took
 // its index's rows (storage.md Q-STOR-788), queues the parse of the indexes that could list it before the gate answers (Q-DEB-160): the
 // rows the parse writes are the digest the fill is verified against; several fills of one scope wait on one parse; a parse that does not
-// end within the bound answers as before, no digest; a file whose policy compares nothing and a view of the cache queue nothing. Unit tier
-// against the twin, no data, about 0.2 s (the bound is lowered to 100 ms).
+// end within the bound answers as before, no digest; a scope whose parse ended without the file's row is not parsed again within the
+// remote's not-found period (Q-DEB-163); a file whose policy compares nothing and a view of the cache queue nothing. Unit tier against the
+// twin, no data, about 0.5 s (the bound is lowered to 100 ms).
 func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *testing.T) {
 	ctx := context.Background()
 	const file = "pool/main/h/hello/hello_1.0_amd64.deb"
 	entry := func(p string, b byte) rows.Entry {
 		return rows.Entry{Path: p, SHA256: [32]byte{b}, Size: 10, Package: "hello", Version: "1.0"}
 	}
-	gate := func(t *testing.T, port *reparsePort, policy string) (*Format, *formattest.Host) {
+	gateFor := func(t *testing.T, port *reparsePort, policy string, notFoundTTL int) (*Format, *formattest.Host) {
 		t.Helper()
 		f := New()
 		f.reparseWait = 100 * time.Millisecond
 		h := formattest.NewHost(f, formattest.HostOptions{
 			Class: formats.Remote, RemoteURL: "https://deb.example/debian/", Remote: &formattest.MemRemote{}, Resolver: noShadow{},
-			Document: map[string]any{"integrity": map[string]any{"checksumPolicy": policy}}, Data: port,
+			Document: map[string]any{
+				"integrity": map[string]any{"checksumPolicy": policy}, "cache": map[string]any{"notFoundTtlSeconds": notFoundTTL},
+			},
+			Data: port,
 		})
 		return f, h
+	}
+	gate := func(t *testing.T, port *reparsePort, policy string) (*Format, *formattest.Host) {
+		t.Helper()
+		return gateFor(t, port, policy, 60)
 	}
 	ask := func(t *testing.T, f *Format, h *formattest.Host, p string, view bool) formats.Digests {
 		t.Helper()
@@ -128,6 +136,32 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 		}
 		if took := time.Since(start); took < 100*time.Millisecond || took > 2*time.Second {
 			t.Errorf("the gate answered after %v; want the bound of 100 ms", took)
+		}
+	})
+	t.Run("R-DEB-022 a scope whose parse ended without the file's row is parsed again only after the not-found period", func(t *testing.T) {
+		// The parse ends and lists nothing, as for a release no key verifies or an index the upstream lacks (Q-DEB-163).
+		for _, c := range []struct {
+			notFoundTTL int
+			want        int32
+		}{{60, 1}, {0, 3}} {
+			port := &reparsePort{twinPort: twinPort{twinStore: newTwin()}, delay: 10 * time.Millisecond}
+			f, h := gateFor(t, port, checksumRequire, c.notFoundTTL)
+			for _, p := range []string{file, file, "pool/main/w/world/world_2.0_amd64.deb"} {
+				if d := ask(t, f, h, p, false); d.SHA256 != nil {
+					t.Fatalf("%s: digests %+v; want none", p, d)
+				}
+			}
+			if n := port.calls.Load(); n != c.want {
+				t.Errorf("not-found period %d s: ParseForFile ran %d times for three fills of one scope, want %d", c.notFoundTTL, n, c.want)
+			}
+		}
+		// Another scope is parsed whatever the first one's memory says.
+		port := &reparsePort{twinPort: twinPort{twinStore: newTwin()}, delay: 10 * time.Millisecond}
+		f, h := gate(t, port, checksumRequire)
+		ask(t, f, h, file, false)
+		ask(t, f, h, "pool/main/h/hello/hello_1.0_arm64.deb", false)
+		if n := port.calls.Load(); n != 2 {
+			t.Errorf("ParseForFile ran %d times for two scopes, want 2", n)
 		}
 	})
 	t.Run("R-DEB-022 nothing to compare and a view of the cache queue nothing", func(t *testing.T) {

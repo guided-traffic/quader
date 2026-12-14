@@ -110,6 +110,9 @@ type Format struct {
 	// bounds them, zero is reparseBound.
 	parses      flights
 	reparseWait time.Duration
+	// parsed remembers the scopes whose parse ran to its end, which the gate does not parse again within the not-found period
+	// (Q-DEB-163).
+	parsed parsedScopes
 }
 
 var _ formats.Format = (*Format)(nil)

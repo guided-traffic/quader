@@ -59,6 +59,13 @@ func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
 	return sc, true
 }
 
+// notFoundPeriod is the remote's not-found period (remote.cache.notFoundTtlSeconds, R-REPO-028): how long the gate does not parse a scope
+// again whose parse ran to its end (Q-DEB-163), as the remote does not ask the upstream again for a path it answered 404.
+func notFoundPeriod(rq *formats.Request) time.Duration {
+	st, _ := rq.Repo.Remote()
+	return time.Duration(st.Cache.NotFoundTTLSeconds) * time.Second
+}
+
 // awaitsParse reports whether the gate waits for the parse of a file's indexes: the file is to be filled (no cached item, not a view of
 // the cache) and its policy compares a digest. A cached file is served as it is: nothing is verified.
 func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) bool {
@@ -71,14 +78,21 @@ func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p for
 }
 
 // parseIndexesOf enqueues the parse of the indexes that could list the file of the scope and waits until no such parse has yet to run
-// or runs (one that failed is not waited for), or the bound passed. The wait is shared: the gates of every file of one scope in this process wait on one question loop,
-// which runs to its end for the others when the caller that began it goes.
-func (f *Format) parseIndexesOf(ctx context.Context, st RemoteStore, sc rows.FileScope) {
+// or runs (one that failed is not waited for), or the bound passed. The wait is shared: the gates of every file of one scope in this
+// process wait on one question loop, which runs to its end for the others when the caller that began it goes.
+//
+// A scope whose parse ran to its end within the period (the remote's not-found period, Q-DEB-163) is not parsed again: an index that got
+// no rows (no key verifies its release, the upstream lacks it) would get none from a parse a moment later either, and each would cost a
+// job and a request to the upstream per request of a package file. Zero turns the memory off.
+func (f *Format) parseIndexesOf(ctx context.Context, st RemoteStore, sc rows.FileScope, period time.Duration) {
 	bound := f.reparseWait
 	if bound <= 0 {
 		bound = reparseBound
 	}
 	key := strconv.FormatInt(sc.RepoID, 10) + "\x00" + sc.Component + "\x00" + sc.Architecture
+	if f.parsed.recent(key, period) {
+		return
+	}
 	done := f.parses.join(observability.LoggerFrom(ctx), key, func() {
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bound)
 		defer cancel()
@@ -95,7 +109,12 @@ func (f *Format) parseIndexesOf(ctx context.Context, st RemoteStore, sc rows.Fil
 				return
 			case <-t.C:
 			}
-			if pending, err := st.FileParsePending(wctx, sc); err != nil || !pending {
+			pending, err := st.FileParsePending(wctx, sc)
+			if err != nil {
+				return
+			}
+			if !pending {
+				f.parsed.mark(key)
 				return
 			}
 			pause = min(2*pause, reparsePollMax)
@@ -105,6 +124,27 @@ func (f *Format) parseIndexesOf(ctx context.Context, st RemoteStore, sc rows.Fil
 	case <-done:
 	case <-ctx.Done():
 	}
+}
+
+// parsedScopes remembers when the parse of a scope's indexes ran to its end, per scope of this process (Q-DEB-163). A scope is marked
+// only after ParseForFile queued a parse for it, which it does only for a component and an architecture a stored release lists, so the
+// keys are bounded by the releases' scopes and not by the paths clients ask for; an entry older than the period is deleted when it is
+// read.
+type parsedScopes struct{ at sync.Map }
+
+func (p *parsedScopes) mark(key string) { p.at.Store(key, time.Now()) }
+
+// recent reports whether the scope's parse ended less than period ago.
+func (p *parsedScopes) recent(key string, period time.Duration) bool {
+	v, ok := p.at.Load(key)
+	if !ok {
+		return false
+	}
+	if at, ok := v.(time.Time); ok && time.Since(at) < period {
+		return true
+	}
+	p.at.CompareAndDelete(key, v)
+	return false
 }
 
 // flights are the waits that run, one per key: a caller that finds one joins it.

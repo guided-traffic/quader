@@ -1148,7 +1148,9 @@ Priority: **P2** · Covers: PKG-DEB-021
   again once no such parse waits for its first run or runs, at most 10 seconds; the gates of one component and architecture in a
   replica wait on one loop ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
   whose document went is fetched again by that parse; a parse that fails ends the wait
-  ([Q-DEB-161](#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse)).
+  ([Q-DEB-161](#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse)). A scope whose parse ran to its end is
+  not parsed again by the gate within the remote's not-found period
+  ([Q-DEB-163](#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)).
 - **The file's own identity.** A binary package file (`.deb`, `.udeb`, `.ddeb`) is read for its control data after the digest check
   and before the commit, while it streams to the client that leads the fetch; its package and version name the file's version row, and
   one that disagrees with the index row of its digest is refused (R-DEB-036).
@@ -1161,8 +1163,9 @@ Acceptance criteria:
 - The stub serving a package file with one byte changed (its `Packages` lists the original digest): `apt-get install` fails, the
   request answered 502 `upstream_integrity_mismatch` and nothing is stored.
 - Six concurrent `apt-get install` of one package through three replicas: the stub records one request per package file.
-- Unit (`deb`, about 0.2 s): `TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes` (the parse's rows are the digest; three
-  concurrent fills, one enqueue; a stuck parse answers at the bound; another policy, a view of the cache and a `.dsc` enqueue nothing),
+- Unit (`deb`, about 0.5 s): `TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes` (the parse's rows are the digest; three
+  concurrent fills, one enqueue; a stuck parse answers at the bound; a scope whose parse ended without rows enqueues once within the
+  not-found period and at every fill with the period 0; another policy, a view of the cache and a `.dsc` enqueue nothing),
   `TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt`, `TestR_DEB_022_TheIndexesThatListAPackageFile`.
 - Integration (`debremote`, about 1.3 s, bytes of the stub): `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified`, a
   `require` remote whose release entry and index rows went serves the file with the digest of the parse it caused.
@@ -4758,6 +4761,25 @@ stored unverified or refused. Removing the `.` alone is not enough: the remote t
 **Choice:** (a). **Applied:** `byHashPath` and `fetchIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go). Tests:
 `TestR_DEB_023_TheParseReadsADistsIndexByItsHashAndAFlatDirectorysAtItsPlainPath` (unit),
 `TestR_DEB_021_TheFlatDirectoryAndTheFlatRootAreServed` (integration).
+
+### Q-DEB-163 · The gate parses a scope again only after the not-found period
+
+Status: **Decided by the development agent on 2026-12-14** (package FC-49) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-022, Q-DEB-160.
+
+Context: an index that never gets rows (no key verifies its release, the upstream lacks it) left the gate of Q-DEB-160 enqueueing one
+`deb-remote-parse` per request of a package file of its component and architecture, each reading the release from the upstream again.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Remember per replica, repository, component and architecture when the parse ran to its end, and parse the scope again only after the remote's not-found period, `remote.cache.notFoundTtlSeconds` (chosen)** | One parse per period instead of one per request; the operator's period for "the upstream has nothing here"; `0` keeps a parse per request | A release that changes within the period gives no digest until it passes; a replica each |
+| (b) Accept one parse per request and record the gap | No state | A client's `apt-get install` of many files costs as many jobs and upstream requests |
+| (c) A fixed period | No setting read | A second number beside the one the remote has |
+
+**Choice:** (a). A scope is remembered only after a parse was queued for it, which needs a component and an architecture a stored release
+lists, so the memory grows with the releases' scopes, not with the paths clients send; an entry past its period is deleted when read. A
+parse that has not ended at the bound is not remembered. **Applied:** `parseIndexesOf`, `parsedScopes` and `notFoundPeriod` of
+[remote_reparse.go](../../../internal/formats/deb/remote_reparse.go). Test: R-DEB-022's unit test.
 
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 
