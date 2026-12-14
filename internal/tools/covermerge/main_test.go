@@ -28,7 +28,7 @@ m/b/b.go:3.2,5.1 2 7
 m/a/a.go:1.1,2.1 1 0
 m/a/a.go:9.1,9.9 3 0
 `)
-	integration := writeProfile(t, dir, "integration-9.1-a.out", `mode: atomic
+	integration := writeProfile(t, dir, "integration-a.out", `mode: atomic
 m/a/a.go:9.1,9.9 3 2
 m/c/c.go:1.1,1.5 1 0
 `)

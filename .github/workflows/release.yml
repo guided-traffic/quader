@@ -1372,7 +1372,7 @@ jobs:
           retention-days: 30
 
   integration:
-    # Valkey 9.1 only: quader is in development and guarantees no older line (owner, 2026-10-29). The packages run in four
+    # One Valkey, the pin VALKEY_IMAGE (R-ARCH-031: no older line is guaranteed during development). The packages run in four
     # shards with a stack each (make test-integration SHARD=a|b|c|d), placed by their areas' seconds in CI
     # (test/integration/weights.txt, Q-ARCH-1219). When a shard passes 35 minutes green the weights are read again
     # (test/integration/weights.sh); when one still does, the matrix gets a fifth shard. The limit is not raised.
@@ -1480,7 +1480,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: profile-integration-${{ matrix.shard }}
-          path: .out/coverage/integration-9.1-${{ matrix.shard }}.out
+          path: .out/coverage/integration-${{ matrix.shard }}.out
           if-no-files-found: warn
           retention-days: 14
 

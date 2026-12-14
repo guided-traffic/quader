@@ -618,7 +618,7 @@ Ansible clients images) misses there once.
 ```mermaid
 flowchart LR
   U["make test<br/>unit.out"] -->|covermerge| PU["profile-unit"]
-  I["make test-integration SHARD=a…d<br/>integration-9.1-&lt;shard&gt;.out"] -->|covermerge| PI["profile-integration-&lt;shard&gt;"]
+  I["make test-integration SHARD=a…d<br/>integration-&lt;shard&gt;.out"] -->|covermerge| PI["profile-integration-&lt;shard&gt;"]
   PU --> R["Combined Coverage Report<br/>report.sh"]
   PI --> R
   R --> O["coverage.txt, summary.md,<br/>coverage.json"]

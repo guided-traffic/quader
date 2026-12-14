@@ -26,7 +26,6 @@ mkdir -p "$state" "$secrets/keys" "$state/spool"
 
 compose=(docker compose -f deploy/ui-dev/compose.yaml)
 export POSTGRES_IMAGE="$INTEGRATION_POSTGRES_IMAGE"
-export VALKEY_IMAGE="$VALKEY_91_IMAGE"
 export SEAWEEDFS_IMAGE
 export CERT_DIR="$certs"
 

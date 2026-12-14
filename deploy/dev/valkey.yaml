@@ -14,14 +14,14 @@
 # `default` user with the cluster password, and the same password authenticates against the Sentinels.
 # Interim, until the operator offers them or the owner decides otherwise.
 #
-# The image is substituted by lib.sh (render) from DEV_VALKEY_IMAGE.
+# The image is substituted by lib.sh (render) from VALKEY_IMAGE.
 apiVersion: vko.gtrfc.com/v1
 kind: Valkey
 metadata:
   name: quader-valkey
 spec:
   replicas: 2
-  image: ${DEV_VALKEY_IMAGE}
+  image: ${VALKEY_IMAGE}
   sentinel:
     enabled: true
     replicas: 3

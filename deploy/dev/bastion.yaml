@@ -80,7 +80,7 @@ metadata:
   namespace: ${BASTION_NS}
 spec:
   replicas: 2
-  image: ${DEV_VALKEY_IMAGE}
+  image: ${VALKEY_IMAGE}
   sentinel:
     enabled: true
     replicas: 3

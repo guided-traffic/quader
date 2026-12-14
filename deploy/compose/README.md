@@ -167,8 +167,8 @@ has renewed one: `docker compose restart postgres valkey s3`.
 | Service | Image | Memory limit | What it does |
 |---|---|---|---|
 | `init` | alpine/openssl | | One-shot, at each start: the CA, the certificates, the passwords and keys, the owners of the volumes |
-| `postgres` | postgres 18.6 | 768 MiB | TLS only, two logins: `quader` owns the schema and runs `migrate`, `quader_app` runs the containers |
-| `valkey` | valkey 9.1 | 64 MiB | Standalone, TLS only, with a password |
+| `postgres` | postgres 18.7 | 768 MiB | TLS only, two logins: `quader` owns the schema and runs `migrate`, `quader_app` runs the containers |
+| `valkey` | valkey 9.2 | 64 MiB | Standalone, TLS only, with a password |
 | `s3`, `s3-setup` | Silo (MinIO fork) | 256 MiB | One bucket `quader-blobs`, and an access key for Quader that may use only that bucket |
 | `migrate` | Quader | | One-shot, at each start: the schema |
 | `quader` | Quader | 512 MiB | `serve --role all`: the UI, the API, every package protocol, the jobs |

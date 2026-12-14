@@ -529,7 +529,7 @@ compat-check: $(OASDIFF_BIN) ## R-ARCH-025 (OpenAPI breaking changes), R-ARCH-02
 # One version per tool (E0.2): every pin of a tool that is installed on PATH is compared with the
 # pin, so a copy of another version can never be the one a check ran with.
 .PHONY: versions-check
-versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, the linters, the CI tools and the npm and NuGet client pins against their pins
+versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, the linters, the CI tools, the npm and NuGet client pins against their pins, one Valkey and one PostgreSQL version (tools/check-database-pins.sh)
 	@set -e; fail=0; \
 	have="$$(go env GOVERSION | sed 's/^go//')"; \
 	if [ "$$have" != "$(GO_MOD_GO)" ]; then echo "go: running $$have, go.mod pins $(GO_MOD_GO)"; fail=1; fi; \
@@ -574,6 +574,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	if docker buildx version >/dev/null 2>&1; then have="$$(docker buildx version | awk '{print $$2}')"; \
 	  if [ "$$have" != "$(BUILDX_VERSION)" ]; then echo "docker buildx: installed $$have, pin is $(BUILDX_VERSION)"; fail=1; fi; fi; \
 	tools/sbom-generator/check-pins.sh || fail=1; \
+	tools/check-database-pins.sh || fail=1; \
 	node test/e2e/clients/check-pins.mjs "$(NODE_VERSION)" "$(E2E_CLIENTS_NODE_IMAGE)" "$(E2E_CLIENTS_CURL_VERSION)" "$(E2E_CLIENTS_JQ_VERSION)" || fail=1; \
 	node test/e2e/nugetclients/check-pins.mjs "$(E2E_NUGETCLIENTS_SDK_IMAGE)" "$(NUGETVECTORS_SDK_IMAGE)" "$(E2E_NUGETCLIENTS_MONO_VERSION)" "$(E2E_NUGETCLIENTS_NUGET_EXE_VERSION)" "$(E2E_NUGETCLIENTS_NUGET_EXE_SHA256)" "$(E2E_NUGETCLIENTS_JQ_VERSION)" "$(E2E_NUGETCLIENTS_SDK8_IMAGE)" "$(E2E_NUGETCLIENTS_SDK9_IMAGE)" "$(E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION)" "$(E2E_NUGETCLIENTS_DOTNET_SYMBOL_SHA256)" || fail=1; \
 	node test/e2e/ociclients/check-pins.mjs "$(E2E_OCICLIENTS_DOCKER_IMAGE)" "$(E2E_OCICLIENTS_PODMAN_IMAGE)" "$(E2E_OCICLIENTS_COSIGN_IMAGE)" "$(E2E_OCICLIENTS_DMR_VERSION)" "$(E2E_OCICLIENTS_DMR_SUM)" || fail=1; \
@@ -702,17 +703,17 @@ integration-bin: ## Build the integration test binaries of SHARD and the quader 
 	  wait $$quader && exit $$status
 	$(if $(filter ./test/integration/... %/tfprovider,$(INTEGRATION_PKGS)),@$(MAKE) --no-print-directory terraform)
 
-# The coverage profile of the line is named by the Valkey line it ran against (and the shard), so the
-# profiles of the matrix merge into one report; covermerge leaves one line per block in it. Each test binary writes its coverage
+# The coverage profile of a run is integration[-<shard>].out, so the profiles of the shards merge into one report; covermerge leaves
+# one line per block in it. Each test binary writes its coverage
 # data into one directory in Go's binary form and no text profile (test/coverage/exec.sh -pods), which covermerge -pods turns into
 # the profile's blocks once; go test's own profile holds the packages without tests. -p 1 runs one package at a time; the binaries
 # are linked in parallel first (integration-bin).
 .PHONY: test-integration
-test-integration: integration-bin ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>].json and .out/coverage/integration-<line>[-<shard>].out
+test-integration: integration-bin ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>].json and .out/coverage/integration[-<shard>].out
 	@test -f $(INTEGRATION_ENV) || { echo "$(INTEGRATION_ENV) is missing: run 'make integration-up INSTANCE=$(INSTANCE)' first"; exit 1; }
 	@mkdir -p .out $(COVERAGE_DIR)
 	@set -o pipefail; set -a; . $(INTEGRATION_ENV); set +a; \
-	  profile=$(COVERAGE_DIR)/integration-$${QUADER_TEST_VALKEY_LINE:-9.1}$(if $(SHARD),-$(SHARD)).out; \
+	  profile=$(COVERAGE_DIR)/integration$(if $(SHARD),-$(SHARD)).out; \
 	  pods=$(CURDIR)/$(COVERAGE_DIR)/pods-integration$(if $(SHARD),-$(SHARD)); rm -rf $$pods; mkdir -p $$pods; \
 	  go test -count=1 -p 1 -o .out/integration-bin/ $(INTEGRATION_BUILD) -timeout $(INTEGRATION_TIMEOUT) \
 	    -exec "$(CURDIR)/test/coverage/exec.sh -pods $$pods" -coverprofile=$$profile -json $(INTEGRATION_PKGS) \
@@ -775,7 +776,7 @@ s3-conformance: ## S3 conformance tests (R-STOR-035) against the Silo of silo-up
 coverage: ## Regenerate the requirement coverage checklist from the committed evidence record, and the index of decided questions in docs/decisions.md
 	go run ./internal/tools/coverage
 
-# Merges the profiles of one run (unit and each integration line) into the combined coverage of
+# Merges the profiles of one run (unit and each integration shard) into the combined coverage of
 # the repository: coverage.txt, summary.md for the job summary, and coverage.json, the badge.
 .PHONY: coverage-report
 coverage-report: ## Merge .out/coverage/unit.out and integration-*.out: coverage.txt, summary.md, coverage.json (the badge)

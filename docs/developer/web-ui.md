@@ -118,7 +118,7 @@ through the dev server works only against a Quader whose base URL is `https://lo
 
 | Piece | Where | Set by |
 |---|---|---|
-| PostgreSQL, Valkey (standalone), SeaweedFS | containers `quader-ui-dev-*`, volumes `quader-ui-dev_*` (instance n: `quader-ui-dev<n>-*`, [Instances](#instances-one-per-builder)); images `INTEGRATION_POSTGRES_IMAGE`, `VALKEY_91_IMAGE`, `SEAWEEDFS_IMAGE` of [tools/versions.env](../../tools/versions.env) | [compose.yaml](../../deploy/ui-dev/compose.yaml), [up.sh](../../deploy/ui-dev/up.sh) |
+| PostgreSQL, Valkey (standalone), SeaweedFS | containers `quader-ui-dev-*`, volumes `quader-ui-dev_*` (instance n: `quader-ui-dev<n>-*`, [Instances](#instances-one-per-builder)); images `INTEGRATION_POSTGRES_IMAGE`, `VALKEY_IMAGE`, `SEAWEEDFS_IMAGE` of [tools/versions.env](../../tools/versions.env) | [compose.yaml](../../deploy/ui-dev/compose.yaml), [up.sh](../../deploy/ui-dev/up.sh) |
 | Certificates: a CA of its own, one certificate per service with the SANs `localhost` and `127.0.0.1` | `.dev/ui-dev/certs` | [test/integration/certs.sh](../../test/integration/certs.sh), called by `up.sh` |
 | Secret files, the key ring (`dev`), the local administrator's password | `.dev/ui-dev/secrets`, written once | `up.sh` |
 | Quader's configuration | `.dev/ui-dev/quader.yaml`, rewritten from the paths of the state directory by every `up.sh` and every `serve.sh`, so a change of the profile's configuration reaches an existing `.dev/ui-dev` at the next `make ui-dev-backend`; it creates no certificate, secret or container, and fails naming the file when one `up.sh` writes is missing | [config.sh](../../deploy/ui-dev/config.sh), run by `up.sh` and `serve.sh` |

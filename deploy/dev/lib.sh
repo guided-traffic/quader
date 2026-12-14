@@ -435,7 +435,7 @@ require_cluster() {
 # manifests use) and prints the result.
 render() {
   sed \
-    -e "s|\${DEV_VALKEY_IMAGE}|${DEV_VALKEY_IMAGE}|g" \
+    -e "s|\${VALKEY_IMAGE}|${VALKEY_IMAGE}|g" \
     -e "s|\${DEV_SEAWEEDFS_IMAGE}|${DEV_SEAWEEDFS_IMAGE}|g" \
     -e "s|\${DEV_AWSCLI_IMAGE}|${DEV_AWSCLI_IMAGE}|g" \
     -e "s|\${DEV_CNPG_POSTGRES_IMAGE}|${DEV_CNPG_POSTGRES_IMAGE}|g" \

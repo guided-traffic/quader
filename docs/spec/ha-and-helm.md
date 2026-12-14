@@ -1953,8 +1953,8 @@ older server (`server_version_num < 160000`) with a message naming the version f
 [PostgreSQL versioning page](https://www.postgresql.org/support/versioning/): 14 ends 2026-11-12,
 15 on 2027-11-11, 16 on 2028-11-09, 17 on 2029-11-08, 18 on 2030-11-14.
 
-- **Version under test (Q-ARCH-219).** The integration tier of CI and the dev profile run PostgreSQL
-  18.6 (`tools/versions.env`, [compose.yaml](../../test/integration/compose.yaml)). No CI run starts a
+- **Version under test (Q-ARCH-219, Q-ARCH-1280).** The integration tier of CI and the dev profile run PostgreSQL
+  18.7 (`tools/versions.env`, [compose.yaml](../../test/integration/compose.yaml)). No CI run starts a
   real server of 16 or 17, so the floor and the line after it are not verified against a server, and
   the refusal below `server_version_num` 160000 (`internal/meta/postgres/preflight.go`) has no test in the
   repository. The CI matrix over every supported version is not built yet: until it is, support of 16 and

@@ -5465,7 +5465,7 @@ inside the process.
   blocking command, so the client opens no blocking-pool connection. Only `internal/cluster/kv` imports
   it (R-ARCH-002).
 - **Servers.** Valkey 9.0 and every later minor line (Q-ARCH-13). While Quader is in development,
-  the integration tier tests the newest patch of the newest line only (9.1 today) and no older
+  the integration tier tests the newest patch of the newest line only (9.2 today, Q-ARCH-1280) and no older
   line is guaranteed (owner, 2026-10-29); the version check below still refuses every server
   older than 9.0, because Quader needs `DELIFEQ`. At connect, Quader
   reads the server version from the `HELLO` reply. Below 9.0 it logs
@@ -6758,7 +6758,7 @@ Reference environment (proposed):
 - 3 `web` replicas and 2 `worker` replicas, each limited to 2 vCPU and 4 GiB;
 - PostgreSQL with 4 vCPU and 16 GiB on SSD, at most 1 ms round trip, with PgBouncer in
   transaction mode in front of the `main` class (R-ARCH-019);
-- Valkey 9.1 with one primary, two replicas and three Sentinels, 1 vCPU each, in the same cluster;
+- Valkey of the pinned line (`VALKEY_IMAGE`) with one primary, two replicas and three Sentinels, 1 vCPU each, in the same cluster;
 - S3-compatible storage in the same region;
 - the load generator inside the cluster.
 
@@ -15991,6 +15991,29 @@ of those runs.
 unit job without adding a queue. `TestR_ARCH_028_TheKitsTimeBoundsRunWithoutTheRaceDetectorInAGatingJob` holds it. **Applied:**
 [Makefile](../../Makefile) (`test-kit-bounds`), [release.yml](../../.github/workflows/release.yml) (job `build-no-node`);
 [test-cost.md](../developer/test-cost.md) section 48.
+
+### Q-ARCH-1280 · Every tier runs one Valkey pin and one PostgreSQL version, the newest the owner's installation runs
+
+Status: **Decided by the development agent on 2026-12-14**, building package SW-14 — selected from the options below; it stands until
+the owner objects.
+
+Context: the owner's installation ran Valkey 9.2 and PostgreSQL 18.7 (CloudNativePG's minimal image) while every tier pinned Valkey 9.1.3
+and PostgreSQL 18.6. Neither chart deploys a database: the installation's images come from its own manifests, by tag. In the repository
+Valkey was two lines of one image (`VALKEY_91_IMAGE`, `DEV_VALKEY_IMAGE`), PostgreSQL two images (the project's for the integration stack,
+the UI profile and the Compose setup; CloudNativePG's standard image for the dev profile), and nothing held either pair equal.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Move the four lines to 9.2.2 and 18.7 | The versions match today | Smallest change | The pairs can drift again; the next Valkey line renames `VALKEY_91_IMAGE` and the line in scripts and file names once more |
+| (b) One pin `VALKEY_IMAGE` read by every tier, PostgreSQL's two images held to one version by `make versions-check`, the dev profile on CloudNativePG's minimal image (chosen) | `up.sh` takes the line from the pin's tag; the coverage profile carries no line | A second Valkey pin or a PostgreSQL version apart fails the release's `versions-check`; a new line is one edit, Renovate's | The dev profile loses the standard image's extensions (pgvector, pgaudit, all locales), which Quader does not use |
+| (c) Only one PostgreSQL image | — | One pin | CloudNativePG runs only its own images, the integration stack and Compose need no operator |
+
+**Choice:** (b). **Rationale:** the one-version rule asks for one pin, not two lines kept equal by hand. The minimal image is the one the
+owner's installation runs; it carries the C locale and the contrib extensions (`pg_trgm`, checked against the pinned image).
+`TestDatabasePinsHoldOneVersion` holds the check. The installation's own manifests stay outside the repository: they follow the pins by
+hand until they are pinned by digest. **Applied:** [tools/versions.env](../../tools/versions.env),
+[check-database-pins.sh](../../tools/check-database-pins.sh), [up.sh](../../test/integration/up.sh), R-ARCH-031, R-HA-013,
+[build-and-test.md](../developer/build-and-test.md).
 
 ## What this does not cover
 

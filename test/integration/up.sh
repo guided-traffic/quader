@@ -9,7 +9,7 @@
 # .dev/integration-<n>/env and ports of its own (test/integration/instance.sh). Start instances in the main checkout: the
 # instances belong to the machine, and locked.sh and run.sh look for their env files there.
 #
-#   Valkey runs on the 9.1 line only: quader is in development and guarantees no older line.
+#   Valkey runs the one pin VALKEY_IMAGE of tools/versions.env; its line goes into the env file for the tests.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -23,17 +23,13 @@ set -a
 . tools/versions.env
 set +a
 
-line="${QUADER_TEST_VALKEY_LINE:-9.1}"
-case "$line" in
-  9.1) VALKEY_IMAGE="$VALKEY_91_IMAGE" ;;
-  *) echo "QUADER_TEST_VALKEY_LINE must be 9.1 (got '$line')" >&2; exit 2 ;;
-esac
+line="$(printf '%s' "$VALKEY_IMAGE" | sed -nE 's|^[^:]+:([0-9]+\.[0-9]+)\..*|\1|p')"
+[ -n "$line" ] || { echo "VALKEY_IMAGE '$VALKEY_IMAGE' names no Valkey line in its tag" >&2; exit 2; }
 
 state="$IT_STATE"
 mkdir -p "$state"
 certs_out="$(test/integration/certs.sh "$state/certs")"
 
-export VALKEY_IMAGE
 export POSTGRES_IMAGE="$INTEGRATION_POSTGRES_IMAGE"
 export PGBOUNCER_IMAGE="$INTEGRATION_PGBOUNCER_IMAGE"
 export SEAWEEDFS_IMAGE
