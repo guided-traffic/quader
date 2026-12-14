@@ -1,0 +1,28 @@
+{{- if and .Values.gateway.enabled .Values.gateway.create.enabled }}
+{{- /*
+The Gateway of the release (R-HA-053), for a single-tenant cluster: <fullname>-gateway (the suffix keeps it apart from the Services
+some implementations create under the Gateway's name), of gateway.create.gatewayClassName, with the listeners of the values as
+given. The HTTPRoute attaches to it (templates/httproute.yaml). The chart creates no TLS Secret: a listener's certificateRefs name an
+existing Secret, or one cert-manager's Gateway support issues from gateway.create.annotations. An ordinary object of the release, so
+helm uninstall removes it. The values are checked in templates/_validate.tpl.
+*/ -}}
+{{- $c := .Values.gateway.create }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ include "quader.fullname" . }}-gateway
+  labels:
+    {{- include "quader.labels" (dict "root" . "component" "gateway") | nindent 4 }}
+    {{- with .Values.gateway.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- $ann := merge (dict) $c.annotations .Values.commonAnnotations }}
+  {{- if $ann }}
+  annotations:
+    {{- toYaml $ann | nindent 4 }}
+  {{- end }}
+spec:
+  gatewayClassName: {{ $c.gatewayClassName }}
+  listeners:
+    {{- tpl (toYaml $c.listeners) . | nindent 4 }}
+{{- end }}

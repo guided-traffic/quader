@@ -24,8 +24,8 @@ fi
 
 sets=("$CHART"/ci/*.yaml "$CHART"/examples/*.yaml)
 failed=0
-# helm lint takes no API versions, so a value set that enables the Gateway API (R-HA-038) is linted with the
-# HTTPRoute off and rendered with the Gateway API declared.
+# helm lint takes no API versions, so a value set that enables the Gateway API (R-HA-038, R-HA-053) is linted with the
+# HTTPRoute and the Gateway off and rendered with the Gateway API declared.
 LINT_EXTRA=()
 TEMPLATE_EXTRA=()
 run_chart() {
@@ -45,8 +45,8 @@ run() {
 
 for f in "${sets[@]}"; do
   if grep -q '^gateway:' "$f"; then
-    LINT_EXTRA=(--set gateway.enabled=false)
-    TEMPLATE_EXTRA=(--api-versions gateway.networking.k8s.io/v1/HTTPRoute)
+    LINT_EXTRA=(--set gateway.enabled=false --set gateway.create.enabled=false)
+    TEMPLATE_EXTRA=(--api-versions gateway.networking.k8s.io/v1/HTTPRoute --api-versions gateway.networking.k8s.io/v1/Gateway)
   fi
   run "${f#"$CHART"/}" -f "$f"
   LINT_EXTRA=()

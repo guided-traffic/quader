@@ -400,3 +400,17 @@ without a ca of its own, which quader.storageConnectionsConfig sets.
 {{- include "quader.scimManagedConfig" (dict "root" . "managed" $managed) -}}
 {{- $managed | mergeOverwrite (deepCopy .Values.config) | toYaml -}}
 {{- end -}}
+
+{{/*
+The IP families of a Service (R-HA-044): service.ipFamilyPolicy and service.ipFamilies on every Service of the chart, so one setting
+makes the release dual-stack; empty values leave the cluster's default. Argument: the root context.
+*/}}
+{{- define "quader.serviceFamilies" -}}
+{{- with .Values.service.ipFamilyPolicy }}
+ipFamilyPolicy: {{ . }}
+{{- end }}
+{{- with .Values.service.ipFamilies }}
+ipFamilies:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}

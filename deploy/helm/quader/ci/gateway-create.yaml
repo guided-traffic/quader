@@ -1,0 +1,50 @@
+# The Gateway the chart creates (R-HA-053): a Gateway of the release with an HTTPS listener whose Secret cert-manager issues, the
+# HTTPRoute attached to it and to a platform-owned Gateway beside it.
+config:
+  server:
+    base_url: https://quader.example.com
+  database:
+    host: quader-db-rw.quader.svc
+  storage:
+    connections:
+      - bucket: quader-blobs
+    upload:
+      max_size: 10GiB
+  valkey:
+    sentinel:
+      addresses:
+        - quader-valkey-sentinel-0.quader-valkey-sentinel.quader.svc:26379
+        - quader-valkey-sentinel-1.quader-valkey-sentinel.quader.svc:26379
+        - quader-valkey-sentinel-2.quader-valkey-sentinel.quader.svc:26379
+      primary_name: quader
+tls:
+  certManager:
+    issuerRef:
+      name: cluster-ca                             # example: the one value TLS needs (tls.enabled defaults to true): the cert-manager ClusterIssuer of the pairs
+secrets:
+  database:
+    existingSecret: quader-db-app
+  valkey:
+    existingSecret: quader-valkey
+  encryption:
+    existingSecret: quader-encryption-keys
+    keys: [2026-10.key]
+gateway:
+  enabled: true
+  parentRefs:
+    - name: shared
+      namespace: gateway-system
+      sectionName: https
+  create:
+    enabled: true
+    gatewayClassName: envoy-gateway
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt
+    listeners:
+      - name: https
+        protocol: HTTPS
+        port: 443
+        hostname: quader.example.com
+        tls:
+          certificateRefs:
+            - name: '{{ .Release.Name }}-gateway-tls'

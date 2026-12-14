@@ -1014,6 +1014,10 @@ service:
   # No sessionAffinity value: every Service renders sessionAffinity: None.
   annotations: {}
   labels: {}
+  loadBalancerSourceRanges: []          # the client CIDRs a LoadBalancer admits; only with type LoadBalancer; example: [10.0.0.0/8, "fd00::/8"]
+  externalTrafficPolicy: ""             # Kubernetes default (Cluster); only with type LoadBalancer or NodePort; example: Local (keeps the client address, R-OPS-005)
+  ipFamilyPolicy: ""                    # cluster default; on every Service of the chart; example: PreferDualStack (R-HA-044)
+  ipFamilies: []                        # cluster default; example: [IPv6, IPv4]
 
 ingress:
   enabled: false
@@ -1044,6 +1048,11 @@ gateway:
     backendRequest: 3600s
   filters: []                           # HTTPRoute filters on every path rule; example: [{type: RequestHeaderModifier, requestHeaderModifier: {set: [{name: X-Edge, value: gw}]}}]
   extraRules: []                        # HTTPRoute rules appended after the path rules
+  create:                               # a Gateway of the release, <fullname>-gateway, for a single-tenant cluster; a shared cluster attaches to a platform-owned Gateway with parentRefs
+    enabled: false                      # with gateway.enabled; the HTTPRoute attaches to it first, then to parentRefs
+    gatewayClassName: ""                # required with enabled; example: envoy-gateway
+    listeners: []                       # required with enabled; the chart creates no TLS Secret; example: [{name: https, protocol: HTTPS, port: 443, tls: {certificateRefs: [{name: quader-tls}]}}]
+    annotations: {}                     # example: {cert-manager.io/cluster-issuer: letsencrypt} (cert-manager issues the Secret of each listener's certificateRefs)
 
 # ── Endpoints (docs/spec/endpoints.md) ──────────────────────────
 # Further client entry points, each with its own listener port, Service, Ingress, NetworkPolicy,
@@ -1228,4 +1237,7 @@ extraEnv: []                            # example: [{name: QUADER_LOG_LEVEL, val
 extraEnvFrom: []
 extraVolumes: []                        # the operator's, for the Deployments only (the Jobs take backup.extraVolumes and restore.extraVolumes, Q-HA-149); the chart's volume check cannot see a claim's access mode; a remote's mounted secrets go here as one projected volume with an items path <domain>/<file> per Secret (docs/manual/operate/configuration.md)
 extraVolumeMounts: []
+initContainers: []                      # every Deployment of api, packages and worker (not the scanners, not the Jobs); run before Quader starts; example: [{name: fetch-ca, image: busybox, command: [cp, /src/ca.crt, /shared/]}]
+sidecars: []                            # the same Deployments; an entry with restartPolicy: Always is a native sidecar (an init container that keeps running)
+lifecycle: {}                           # none: Quader drains itself (R-HA-011); the Quader container's hooks; a preStop sleep is subtracted from the grace period the process plans with
 extraObjects: []                        # extra manifests rendered with tpl

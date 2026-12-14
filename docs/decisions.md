@@ -14067,10 +14067,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-75 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+76 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 75 questions</summary>
+<summary>Q-BAK: 76 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14149,6 +14149,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-123](spec/backup-and-restore.md#q-bak-123--an-object-written-after-the-restores-own-writing-fails-the-restore) | An object written after the restore's own writing fails the restore | Decided by the development agent | (a), the margin a constant. | — |
 | [Q-BAK-130](spec/backup-and-restore.md#q-bak-130--the-deletion-pause-is-seen-by-every-reader-of-settings--storage-and-ended-there-by-an-instance-administrator) | The deletion pause is seen by every reader of Settings › Storage and ended there by an instance administrator | Decided by the development agent | (a), with these details: | — |
 | [Q-BAK-131](spec/backup-and-restore.md#q-bak-131--the-restore-records-beside-its-pause-what-it-left-for-the-orphan-sweep) | The restore records beside its pause what it left for the orphan sweep | Decided by the development agent | (a) A `system_state` key `deletions_paused_restore` beside the pause, `{backupId, orphans, orphanBytes}` summed over the connections | — |
+| [Q-BAK-132](spec/backup-and-restore.md#q-bak-132--one-check-holds-the-backup-role-to-its-grants-at-both-places) | One check holds the backup role to its grants at both places | Decided by the development agent | (a) One function, `BackupRoleMissing(schema, role)`, its queries taking the role (empty: the current login); `create` calls it for itself, the migration for the configured role after its grants | — |
 
 </details>
 
@@ -15273,10 +15274,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-283 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+286 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 283 questions</summary>
+<summary>Q-HA: 286 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15563,6 +15564,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-551](spec/ha-and-helm.md#q-ha-551--the-unit-carries-the-tool-and-the-database-volume-is-mounted-at-a-path-of-no-tool) | The unit carries the tool, and the database volume is mounted at a path of no tool | Decided by the development agent | (a) One template for both tools, the unit `vuln-scanner-<tool>`, the volume `<tool>-db` at `/var/lib/quader/scanner-db` | — |
 | [Q-HA-552](spec/ha-and-helm.md#q-ha-552--syft-and-grype-are-pinned-in-the-programs-module-one-renovate-group-a-new-version-reviewed) | Syft and Grype are pinned in the program's module, one Renovate group, a new version reviewed | Decided by the development agent | (a) `cmd/quader-grype/go.mod` pins both; `SYFT_VERSION` in `tools/versions.env` is held to it by `make versions-check`; Renovate groups them and a new version needs a review | — |
 | [Q-HA-553](spec/ha-and-helm.md#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order) | HAProxy Ingress checks the exchange's regex path first by its `path-type-order` | Superseded by the owner on 2026-12-14 | (b) Q-HA-72 (b), the owner's. | [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) |
+| [Q-HA-556](spec/ha-and-helm.md#q-ha-556--the-httproute-attaches-to-the-gateway-of-the-release-and-to-gatewayparentrefs) | The HTTPRoute attaches to the Gateway of the release and to gateway.parentRefs | Decided by the development agent | (a) The Gateway of the release first, then every entry of `gateway.parentRefs`; `parentRefs` may be empty with `gateway.create` | — |
+| [Q-HA-557](spec/ha-and-helm.md#q-ha-557--the-extension-containers-are-shared-by-every-deployment-of-quader-and-run-under-its-security-context) | The extension containers are shared by every Deployment of Quader and run under its security context | Decided by the development agent | (a) The top-level values reach every Deployment of `api`, `packages` and `worker` and their pools; an extension container gets `securityContext` with its own keys over it | — |
+| [Q-HA-558](spec/ha-and-helm.md#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier) | The chart's edge and extension values are accepted at the render and schema tier | Decided by the development agent | (a) Render assertions and strict schemas of the oldest supported Kubernetes and Gateway API for each value, per push | — |
 
 </details>
 

@@ -62,16 +62,10 @@ func schemaAllows(node map[string]any, path []string) bool {
 }
 
 // unbuiltPrefixes are the values of the spec block that the chart does not carry because the feature that owns
-// them is not rendered yet: the chart-created Gateway (R-HA-053), the content origin
-// (R-HA-055), the bootstrap ConfigMap, dual-stack and Service tuning (R-HA-044), the
-// extension points (R-HA-046). The keys under config belong to the binary's schema (R-HA-029) and are shown by the spec
-// block as far as the pages name them. The backup and restore values (R-HA-060, R-HA-030) are the chart's and compared
-// like every other value.
-var unbuiltPrefixes = []string{
-	"config.", "bootstrap.", "contentOrigin.", "gateway.create.",
-	"service.externalTrafficPolicy", "service.ipFamilyPolicy", "service.ipFamilies", "service.loadBalancerSourceRanges",
-	"sidecars", "initContainers", "lifecycle",
-}
+// them is not rendered yet: the content origin (R-HA-055) and the bootstrap ConfigMap (R-HA-030). The keys under config
+// belong to the binary's schema (R-HA-029) and are shown by the spec block as far as the pages name them. The backup and
+// restore values (R-HA-060, R-HA-030) are the chart's and compared like every other value.
+var unbuiltPrefixes = []string{"config.", "bootstrap.", "contentOrigin."}
 
 func unbuiltValue(path string) bool {
 	for _, p := range unbuiltPrefixes {

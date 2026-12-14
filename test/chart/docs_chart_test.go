@@ -20,7 +20,7 @@ func docsChartDir() string { return filepath.Join(repoRoot, "deploy", "helm", "q
 func docsSet(name string) string { return filepath.Join(docsChartDir(), "ci", name+".yaml") }
 
 func docsArgs(files []string, sets []string) []string {
-	args := []string{"template", docsRelease, docsChartDir(), "--namespace", "docs", "--api-versions", gatewayAPIVersion}
+	args := []string{"template", docsRelease, docsChartDir(), "--namespace", "docs", "--api-versions", gatewayAPIVersions[0]}
 	for _, f := range files {
 		args = append(args, "-f", f)
 	}

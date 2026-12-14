@@ -45,8 +45,10 @@ At start, every replica runs the preflight ([preflight.go](../../internal/meta/p
 - behind a transaction-mode pooler (`database.pooler.mode: transaction`), the session settings that cannot travel as startup
   parameters must come from the role's defaults (`checkRoleDefaults`).
 
-Not checked by the preflight: the grants of the backup role that R-HA-014 lists. A backup role without its grants is found
-by the backup run, which fails with `backup_grant_missing` ([backup_create.go](../../cmd/quader/backup_create.go), `mapOpenError`).
+The backup role's grants (R-BAK-015) are checked twice by one function (`BackupRoleMissing`,
+[backup_grants.go](../../internal/meta/postgres/backup_grants.go)): by the migration after it granted them to `database.backup_role`,
+which stops the release and names each grant that did not take effect (a table another role owns), and by `quader backup create` on its
+own login at start, which exits `2` with `backup_grant_missing`. A replica does not check them: a missing backup grant never stops serving.
 
 The migration Job ([migrate.yaml](../../deploy/helm/quader/templates/migrate.yaml)) runs `quader migrate up` with the migration
 credentials when they are set, with no key ring, no object-store or Valkey Secret and no service-account token. It serves no
@@ -135,6 +137,10 @@ Every pod of the chart runs with the defaults of [values.yaml](../../deploy/helm
 | capabilities | `drop: [ALL]` | `securityContext` |
 | service account token | not mounted (`automountServiceAccountToken: false`, both in the service account and the pod) | `serviceAccount`, [migrate.yaml](../../deploy/helm/quader/templates/migrate.yaml) |
 
+An operator's `initContainers` and `sidecars` (R-HA-046) run in the pods of `api`, `packages` and `worker` under the same
+`securityContext`, each with its own keys over it ([_pod.tpl](../../deploy/helm/quader/templates/_pod.tpl), `quader.extensionContainers`); what
+else they reach is [H-3633](#h-3633--an-extension-container-reaches-what-the-pod-reaches).
+
 The chart renders no `Role`, `RoleBinding` or `ClusterRole`. The service account has no RBAC, and Quader never calls the
 Kubernetes API. The chart cannot set Pod Security Admission labels on a namespace; the local profile sets them in its scripts
 ([local-profile.md](../developer/local-profile.md)).
@@ -216,6 +222,20 @@ The gaps of the spec pages that bound or widen this footprint:
 - [H-516](egress.md#h-516--the-chart-restricts-no-egress-of-its-pods): the chart restricts no egress of its pods.
 - [H-1036](image-scanning.md#h-1036--the-chart-restricts-no-egress-of-the-scanner): the same for the scanner, whose pod holds no credential but reads hostile images.
 - [H-1035](image-scanning.md#h-1035--a-taken-over-analyser-holds-the-scanners-pair): a taken-over analyser holds the scanner's pair, which passes nowhere the scanner does not.
+
+### H-3633 · An extension container reaches what the pod reaches
+
+Stage: the pods of `api`, `packages` and `worker` that carry an entry of `initContainers` or `sidecars`
+([_deployment.tpl](../../deploy/helm/quader/templates/_deployment.tpl)).
+
+Dormant: live only when the operator sets one of them (empty by default). The container shares the pod's network identity, so the
+pod's NetworkPolicy lets it reach the database, Valkey and the object store as Quader does; it may mount by name any volume of the pod,
+the database password and the key ring among them; and its own `securityContext` keys win over Quader's, so an entry may ask for
+`privileged` or added capabilities, which the chart does not refuse.
+
+What makes it real: an extension image that is compromised or does more than its operator expects. The chart cannot tell a needed
+privilege from a careless one; the namespace's Pod Security Admission at `restricted` refuses a loosened entry, and the operator picks
+images as he picks the cluster's other workloads.
 
 ### H-71 · Single-role mode gives the runtime login DDL rights
 

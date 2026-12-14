@@ -99,8 +99,8 @@ spec:
               value: {{ $counts.worker | int | quote }}
             - name: TMPDIR
               value: /tmp
-            {{- with .Values.migrations.extraEnv }}
-            {{- toYaml . | nindent 12 }}
+            {{- with (include "quader.extension" (dict "root" . "value" .Values.migrations.extraEnv)) }}
+            {{- . | nindent 12 }}
             {{- end }}
           resources:
             {{- toYaml .Values.migrations.resources | nindent 12 }}

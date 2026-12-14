@@ -206,6 +206,95 @@ func TestR_HA_038_GatewayAPIExposure(t *testing.T) {
 	})
 }
 
+func gatewayCreateSet() string { return filepath.Join(chartDir, "ci", "gateway-create.yaml") }
+
+// TestR_HA_053_ChartCreatedGateway (R-HA-053): gateway.create.enabled renders the Gateway <fullname>-gateway of the class with the
+// listeners of the values, as an ordinary object of the release that helm uninstall removes, and attaches the HTTPRoute to it
+// before gateway.parentRefs; the chart creates no TLS Secret; the values are checked before anything is created.
+func TestR_HA_053_ChartCreatedGateway(t *testing.T) {
+	t.Parallel()
+	t.Run("no Gateway without gateway.create", func(t *testing.T) {
+		t.Parallel()
+		_, docs := render(t, []string{gatewaySet()})
+		if got := ofKind(docs, "Gateway"); len(got) != 0 {
+			t.Errorf("%d Gateways rendered with gateway.create.enabled false", len(got))
+		}
+	})
+
+	_, docs := render(t, []string{gatewayCreateSet()})
+	gw := find(docs, "Gateway", "quader-gateway")
+	if gw == nil {
+		t.Fatal("no Gateway quader-gateway with gateway.create.enabled")
+	}
+
+	t.Run("the Gateway carries the class, the listeners rendered with tpl and the annotations", func(t *testing.T) {
+		t.Parallel()
+		if str(gw, "apiVersion") != "gateway.networking.k8s.io/v1" || str(gw, "spec", "gatewayClassName") != "envoy-gateway" {
+			t.Errorf("Gateway = %v", gw)
+		}
+		ls := list(gw, "spec", "listeners")
+		if len(ls) != 1 || str(ls[0], "name") != "https" || str(ls[0], "protocol") != "HTTPS" || at(ls[0], "port") != 443 ||
+			str(ls[0], "hostname") != "quader.example.com" || str(ls[0], "tls", "certificateRefs", "0", "name") != "quader-gateway-tls" {
+			t.Errorf("listeners = %v", ls)
+		}
+		if str(gw, "metadata", "annotations", "cert-manager.io/cluster-issuer") != "letsencrypt" {
+			t.Errorf("annotations = %v", at(gw, "metadata", "annotations"))
+		}
+		if str(gw, "metadata", "labels", "app.kubernetes.io/component") != "gateway" {
+			t.Errorf("labels = %v", at(gw, "metadata", "labels"))
+		}
+	})
+
+	t.Run("it is an ordinary object of the release, which helm uninstall removes, and the chart makes no TLS Secret", func(t *testing.T) {
+		t.Parallel()
+		for _, k := range []string{"helm.sh/hook", "helm.sh/resource-policy"} {
+			if v := str(gw, "metadata", "annotations", k); v != "" {
+				t.Errorf("the Gateway carries %s: %s", k, v)
+			}
+		}
+		if got := ofKind(docs, "Secret"); len(got) != 0 {
+			t.Errorf("%d Secrets rendered", len(got))
+		}
+	})
+
+	t.Run("the HTTPRoute attaches to the Gateway of the release first, then to gateway.parentRefs", func(t *testing.T) {
+		t.Parallel()
+		pr := list(find(docs, "HTTPRoute", "quader"), "spec", "parentRefs")
+		if len(pr) != 2 || str(pr[0], "name") != "quader-gateway" || at(pr[0], "namespace") != nil || str(pr[1], "name") != "shared" {
+			t.Errorf("parentRefs = %v", pr)
+		}
+	})
+
+	t.Run("with the Gateway of the release gateway.parentRefs may be empty", func(t *testing.T) {
+		t.Parallel()
+		_, d := render(t, []string{gatewayCreateSet()}, "gateway.parentRefs=null")
+		pr := list(find(d, "HTTPRoute", "quader"), "spec", "parentRefs")
+		if len(pr) != 1 || str(pr[0], "name") != "quader-gateway" {
+			t.Errorf("parentRefs = %v", pr)
+		}
+	})
+
+	t.Run("without the Gateway kind in the cluster the render fails before anything is created", func(t *testing.T) {
+		t.Parallel()
+		args := []string{"template", "quader", chartDir, "--namespace", "default", "-f", gatewayCreateSet(), "--api-versions", gatewayAPIVersions[0]}
+		_, stderr, err := helm(t, args...)
+		if err == nil || !strings.Contains(stderr, "gateway.create.enabled needs the Gateway API") {
+			t.Errorf("helm template = %v\n%s", err, stderr)
+		}
+	})
+
+	t.Run("the values are checked", func(t *testing.T) {
+		t.Parallel()
+		renderFails(t, required(), []string{"gateway.create.enabled=true", "gateway.create.gatewayClassName=x"}, "gateway.create.enabled needs gateway.enabled")
+		renderFails(t, []string{gatewayCreateSet()}, []string{"gateway.create.gatewayClassName="}, "gateway.create.gatewayClassName is required")
+		renderFails(t, []string{gatewayCreateSet()}, []string{"gateway.create.listeners=null"}, "gateway.create.listeners is required")
+		renderFails(t, []string{gatewayCreateSet()}, []string{"gateway.create.listeners[0].tls=null"}, "gateway.create.listeners entry https is HTTPS without tls.certificateRefs")
+		renderFails(t, []string{gatewayCreateSet()}, []string{"gateway.create.listeners[1].name=https", "gateway.create.listeners[1].protocol=HTTP", "gateway.create.listeners[1].port=80"},
+			"names the listener https twice")
+		renderFails(t, []string{gatewayCreateSet()}, []string{"gateway.create.listeners[0].port=0"}, "/gateway/create/listeners/0/port")
+	})
+}
+
 // TestServiceMonitor (R-HA-045, the ServiceMonitor bullet only; the alerts of that requirement are not complete,
 // see docs/developer/helm-chart.md): the ops port of <fullname>-ops, every pod, with the fixed role and pool
 // relabelings first, the bearer token with config.metrics.auth static and the CA of the listener with TLS.

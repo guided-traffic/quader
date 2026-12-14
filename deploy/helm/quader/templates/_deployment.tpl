@@ -10,6 +10,7 @@ One Deployment: a role (R-HA-002), a pool (R-HA-062) or an endpoint pool (R-EP-0
 {{- $name := $unit.name }}
 {{- $r := $unit.r }}
 {{- $ctx := dict "root" $ "role" $role "r" $r "pool" $pool }}
+{{- $ext := include "quader.extensionContainers" $ | fromYaml }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -92,6 +93,11 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
       {{- include "quader.topologySpread" $ctx | nindent 6 }}
+      {{- /* The operator's init containers and native sidecars (R-HA-046); they keep the pod's security context, Quader's own container keeps its own (R-HA-033). */}}
+      {{- with $ext.init }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: quader
           image: {{ include "quader.image" $ | quote }}
@@ -142,8 +148,9 @@ spec:
                 resourceFieldRef:
                   resource: limits.memory
                   divisor: "1"
+            {{- /* The time the process has after its SIGTERM: the grace period less a preStop sleep of lifecycle, which runs first (R-HA-011, R-HA-046). */}}
             - name: QUADER_RUNTIME_TERMINATION_GRACE_PERIOD
-              value: {{ printf "%ds" (int64 $r.terminationGracePeriodSeconds) | quote }}
+              value: {{ printf "%ds" (sub (int64 $r.terminationGracePeriodSeconds) (include "quader.preStopSleep" $ | int64)) | quote }}
             {{- if not (dig "storage" "spool" "max_bytes" "" $.Values.config) }}
             - name: QUADER_STORAGE_SPOOL_MAX_BYTES
               value: {{ include "quader.spoolBudget" $ctx | quote }}
@@ -157,17 +164,21 @@ spec:
             {{- end }}
             - name: TMPDIR
               value: /tmp
-            {{- with $.Values.extraEnv }}
-            {{- toYaml . | nindent 12 }}
+            {{- with (include "quader.extension" (dict "root" $ "value" $.Values.extraEnv)) }}
+            {{- . | nindent 12 }}
             {{- end }}
-            {{- with $r.extraEnv }}
-            {{- toYaml . | nindent 12 }}
+            {{- with (include "quader.extension" (dict "root" $ "value" $r.extraEnv)) }}
+            {{- . | nindent 12 }}
             {{- end }}
-          {{- with $.Values.extraEnvFrom }}
+          {{- with (include "quader.extension" (dict "root" $ "value" $.Values.extraEnvFrom)) }}
           envFrom:
-            {{- toYaml . | nindent 12 }}
+            {{- . | nindent 12 }}
           {{- end }}
           {{- include "quader.probes" $ | nindent 10 }}
+          {{- with (include "quader.extension" (dict "root" $ "value" $.Values.lifecycle)) }}
+          lifecycle:
+            {{- . | nindent 12 }}
+          {{- end }}
           resources:
             {{- toYaml $r.resources | nindent 12 }}
           volumeMounts:
@@ -182,9 +193,12 @@ spec:
             {{- include "quader.secretVolumeMounts" (dict "root" $ "scope" "runtime" "role" $role "pool" $pool) | nindent 12 }}
             {{- /* The accounts of the registries of the project upstream (R-HA-073): every pod of api, packages and worker fetches from upstreams. */}}
             {{- include "quader.upstreamAccountsMount" $ | nindent 12 }}
-            {{- with $.Values.extraVolumeMounts }}
-            {{- toYaml . | nindent 12 }}
+            {{- with (include "quader.extension" (dict "root" $ "value" $.Values.extraVolumeMounts)) }}
+            {{- . | nindent 12 }}
             {{- end }}
+        {{- with $ext.containers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       volumes:
         - name: config
           configMap:
@@ -218,7 +232,7 @@ spec:
             sizeLimit: {{ $.Values.tmp.sizeLimit }}
         {{- include "quader.secretVolumes" (dict "root" $ "scope" "runtime" "role" $role "pool" $pool) | nindent 8 }}
         {{- include "quader.upstreamAccountsVolume" $ | nindent 8 }}
-        {{- with $.Values.extraVolumes }}
-        {{- toYaml . | nindent 8 }}
+        {{- with (include "quader.extension" (dict "root" $ "value" $.Values.extraVolumes)) }}
+        {{- . | nindent 8 }}
         {{- end }}
 {{- end -}}

@@ -72,8 +72,8 @@ func TestMain(m *testing.M) {
 }
 
 // checkHelmPin fails when the helm on PATH is not the version tools/versions.env pins.
-// gatewayAPIVersion is the capability gateway.enabled needs (R-HA-038).
-const gatewayAPIVersion = "gateway.networking.k8s.io/v1/HTTPRoute"
+// gatewayAPIVersions are the capabilities gateway.enabled (R-HA-038) and gateway.create.enabled (R-HA-053) need.
+var gatewayAPIVersions = []string{"gateway.networking.k8s.io/v1/HTTPRoute", "gateway.networking.k8s.io/v1/Gateway"}
 
 func checkHelmPin() error {
 	raw, err := os.ReadFile(filepath.Join(repoRoot, "tools", "versions.env"))
@@ -167,7 +167,10 @@ func templateArgs(release string, files []string, sets []string) []string {
 	// An explicit namespace: without one, helm takes the namespace of the current kube context,
 	// which on a runner pod is the pod's own (in-cluster) and changes every rendered service name.
 	// The Gateway API is declared: the check of R-HA-038 is a capability, which helm template does not know offline.
-	args := []string{"template", release, chartDir, "--namespace", "default", "--api-versions", gatewayAPIVersion}
+	args := []string{"template", release, chartDir, "--namespace", "default"}
+	for _, v := range gatewayAPIVersions {
+		args = append(args, "--api-versions", v)
+	}
 	for _, f := range files {
 		args = append(args, "-f", f)
 	}
@@ -302,6 +305,21 @@ func envByName(pod any) map[string]any {
 
 func base(file string) string { return filepath.Base(file) }
 
+// setsValue reports whether the value file sets the top-level key.
+func setsValue(t *testing.T, file, key string) bool {
+	t.Helper()
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]any
+	if err := yaml.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
+	}
+	_, ok := v[key]
+	return ok
+}
+
 // eachSet runs fn once per value set as a subtest.
 func eachSet(t *testing.T, fn func(t *testing.T, file string, out string, docs []doc)) {
 	t.Helper()
@@ -325,7 +343,7 @@ func TestChart(t *testing.T) {
 			t.Run(base(f), func(t *testing.T) {
 				t.Parallel()
 				// helm lint takes no API versions: a set that enables the Gateway API is linted with the HTTPRoute off.
-				args := []string{"lint", "--strict", chartDir, "-f", f, "--set", "gateway.enabled=false"}
+				args := []string{"lint", "--strict", chartDir, "-f", f, "--set", "gateway.enabled=false", "--set", "gateway.create.enabled=false"}
 				if out, stderr, err := helm(t, args...); err != nil {
 					t.Fatalf("helm lint: %v\n%s%s", err, out, stderr)
 				}
@@ -1083,8 +1101,9 @@ func TestChart(t *testing.T) {
 
 	t.Run("R-ARCH-024 probes use the operations port and no preStop hook is rendered", func(t *testing.T) {
 		t.Parallel()
-		eachSet(t, func(t *testing.T, _ string, out string, docs []doc) {
-			if strings.Contains(out, "preStop") {
+		eachSet(t, func(t *testing.T, file string, out string, docs []doc) {
+			// The chart renders no hook of its own; one of lifecycle is the operator's (R-HA-046).
+			if strings.Contains(out, "preStop") && !setsValue(t, file, "lifecycle") {
 				t.Error("a preStop hook is rendered; the drain delay lives in the process (R-HA-011)")
 			}
 			web := at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec", "containers", "0")

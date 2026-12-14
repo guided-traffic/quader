@@ -230,13 +230,52 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- end -}}
 {{- end -}}
 
-{{- /* Gateway API exposure (R-HA-038, R-HA-029). */ -}}
+{{- /* The edge values of the role Services (R-HA-044): the API server refuses each with a type that takes none. */ -}}
+{{- $svc := $v.service -}}
+{{- if and $svc.loadBalancerSourceRanges (ne $svc.type "LoadBalancer") -}}
+{{- fail (printf "quader: service.loadBalancerSourceRanges needs service.type: LoadBalancer (it is %s): only a load balancer admits by client address" $svc.type) -}}
+{{- end -}}
+{{- if and $svc.externalTrafficPolicy (eq $svc.type "ClusterIP") -}}
+{{- fail "quader: service.externalTrafficPolicy needs service.type LoadBalancer or NodePort: a ClusterIP Service takes no external traffic" -}}
+{{- end -}}
+{{- if and (eq $svc.ipFamilyPolicy "SingleStack") (gt (len $svc.ipFamilies) 1) -}}
+{{- fail (printf "quader: service.ipFamilies lists %s while service.ipFamilyPolicy is SingleStack; list one family, or set PreferDualStack or RequireDualStack (R-HA-044)" (join ", " $svc.ipFamilies)) -}}
+{{- end -}}
+
+{{- /* Gateway API exposure (R-HA-038, R-HA-053, R-HA-029). */ -}}
+{{- if and $v.gateway.create.enabled (not $v.gateway.enabled) -}}
+{{- fail "quader: gateway.create.enabled needs gateway.enabled: the Gateway of the release routes only through the chart's HTTPRoute" -}}
+{{- end -}}
 {{- if $v.gateway.enabled -}}
 {{- if not (.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/HTTPRoute") -}}
 {{- fail "quader: gateway.enabled needs the Gateway API in the cluster (gateway.networking.k8s.io/v1 HTTPRoute, CRDs v1.2 or later, Standard channel); install the CRDs, or set gateway.enabled: false. With helm template, pass --api-versions gateway.networking.k8s.io/v1/HTTPRoute" -}}
 {{- end -}}
-{{- if not $v.gateway.parentRefs -}}
-{{- fail "quader: gateway.parentRefs is required with gateway.enabled: the Gateway the HTTPRoute attaches to (example: [{name: shared, namespace: gateway-system, sectionName: https}])" -}}
+{{- $gc := $v.gateway.create -}}
+{{- if not (or $v.gateway.parentRefs $gc.enabled) -}}
+{{- fail "quader: gateway.parentRefs is required with gateway.enabled: the Gateway the HTTPRoute attaches to (example: [{name: shared, namespace: gateway-system, sectionName: https}]), or let the chart create one with gateway.create.enabled (R-HA-053)" -}}
+{{- end -}}
+{{- /* The Gateway of the release (R-HA-053). */ -}}
+{{- if $gc.enabled -}}
+{{- if not (.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/Gateway") -}}
+{{- fail "quader: gateway.create.enabled needs the Gateway API in the cluster (gateway.networking.k8s.io/v1 Gateway, CRDs v1.2 or later, Standard channel); install the CRDs, or set gateway.create.enabled: false. With helm template, pass --api-versions gateway.networking.k8s.io/v1/Gateway" -}}
+{{- end -}}
+{{- if not $gc.gatewayClassName -}}
+{{- fail "quader: gateway.create.gatewayClassName is required with gateway.create.enabled: the GatewayClass of the installed implementation (example: envoy-gateway; kubectl get gatewayclass lists them)" -}}
+{{- end -}}
+{{- if not $gc.listeners -}}
+{{- fail "quader: gateway.create.listeners is required with gateway.create.enabled: a Gateway without a listener accepts no connection (example: [{name: https, protocol: HTTPS, port: 443, tls: {certificateRefs: [{name: quader-tls}]}}])" -}}
+{{- end -}}
+{{- $names := dict -}}
+{{- range $l := include "quader.extension" (dict "root" . "value" $gc.listeners) | fromYamlArray -}}
+{{- if hasKey $names (toString $l.name) -}}
+{{- fail (printf "quader: gateway.create.listeners names the listener %s twice; every listener of a Gateway has a name of its own" $l.name) -}}
+{{- end -}}
+{{- $_ := set $names (toString $l.name) true -}}
+{{- $ltls := $l.tls | default dict -}}
+{{- if and (eq (toString $l.protocol) "HTTPS") (not (or $ltls.certificateRefs $ltls.options)) -}}
+{{- fail (printf "quader: gateway.create.listeners entry %s is HTTPS without tls.certificateRefs: the Gateway terminates TLS with a Secret the chart does not create; name an existing one, or the one cert-manager issues through gateway.create.annotations (example: tls: {certificateRefs: [{name: quader-tls}]})" $l.name) -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- $reqMs := int (include "quader.gatewayDurationMs" $v.gateway.timeouts.request) -}}
 {{- $backMs := int (include "quader.gatewayDurationMs" $v.gateway.timeouts.backendRequest) -}}

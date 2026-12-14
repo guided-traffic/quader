@@ -16,8 +16,8 @@ of being silently ignored.
 
 | In the chart | Not in the chart yet |
 |---|---|
-| `api`, `packages` and `worker` Deployments, always (R-HA-002); path pools, worker pools and endpoint pools per role (R-HA-062, R-EP-008); see [The cut into roles](#the-cut-into-roles) | the Gateway the chart creates (`gateway.create`, R-HA-053), `contentOrigin` |
-| role Services `<fullname>-api` and `<fullname>-packages`, pool Services, ops Service `<fullname>-ops`, `sessionAffinity: None` (R-HA-037) | |
+| `api`, `packages` and `worker` Deployments, always (R-HA-002); path pools, worker pools and endpoint pools per role (R-HA-062, R-EP-008); see [The cut into roles](#the-cut-into-roles) | `contentOrigin` |
+| role Services `<fullname>-api` and `<fullname>-packages`, pool Services, ops Service `<fullname>-ops`, `sessionAffinity: None` (R-HA-037); `service.loadBalancerSourceRanges`, `externalTrafficPolicy` on the role Services and `ipFamilyPolicy`, `ipFamilies` on every Service (R-HA-044) | |
 | PodDisruptionBudget and HorizontalPodAutoscaler per Deployment, topology spread with `nodeTaintsPolicy: Honor` (R-HA-032) | |
 | one NetworkPolicy per Deployment and per Job (migration, backup, restore, post-restore), ingress only (R-HA-042, ADR-154) | |
 | PrometheusRule with 68 alerts of [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl) (R-HA-045): 46 always, the six of the malware scanning and the four of each of the signatures and the signing identity while their switch is on, and the eight of the backup runs and its verification with `backup.enabled`, see [The PrometheusRule](#the-prometheusrule); `metrics.prometheusRule.*` | |
@@ -25,8 +25,8 @@ of being silently ignored.
 | post-restore hook Job `<fullname>-post-restore` with its ServiceAccount, policy and credentials file (R-HA-025 step 4), see [The post-restore Job](#the-post-restore-job) | |
 | backup CronJob `<fullname>-backup` and restore Job `<fullname>-restore`, each with its ServiceAccount and a policy that admits nothing (R-HA-060, R-BAK-012), see [The backup and restore Jobs](#the-backup-and-restore-jobs) | |
 | configuration file `quader.yaml`, Secret wiring including the login secrets `secrets.oidc` and `secrets.breakGlass`, downward-API variables (R-HA-030); `secrets.databaseBackup`, `secrets.backupTarget`, `secrets.backupTargetCA` | `trustedCA`, `bootstrap` |
-| restricted-PSS security contexts, probes, spool and `/tmp` volumes (R-HA-033 to R-HA-035, R-HA-061) | `initContainers`, `sidecars`, `lifecycle`, Service types beyond the three in the schema |
-| Ingress with the path rules of the roles (R-HA-037); HTTPRoute of the default endpoint (`gateway.*`, R-HA-038, see [The HTTPRoute](#the-httproute)); ServiceMonitor (`metrics.serviceMonitor.*`, R-HA-045, see [The ServiceMonitor](#the-servicemonitor)); TLS on Quader's listeners (R-HA-063); the values reference of the spec (R-HA-031, see [The values reference](#the-values-reference)) | the HTTPRoute of further endpoints (R-EP-008); profiles `small`, `medium`, `large` (R-HA-050) |
+| restricted-PSS security contexts, probes, spool and `/tmp` volumes (R-HA-033 to R-HA-035, R-HA-061); the extension points `extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts`, `initContainers`, `sidecars`, `lifecycle`, `extraObjects`, all rendered with `tpl` (R-HA-046, see [Extension points](#extension-points)) | Service types beyond the three in the schema |
+| Ingress with the path rules of the roles (R-HA-037); HTTPRoute of the default endpoint and the Gateway the chart creates (`gateway.*`, R-HA-038, R-HA-053, see [The HTTPRoute](#the-httproute)); ServiceMonitor (`metrics.serviceMonitor.*`, R-HA-045, see [The ServiceMonitor](#the-servicemonitor)); TLS on Quader's listeners (R-HA-063); the values reference of the spec (R-HA-031, see [The values reference](#the-values-reference)) | the HTTPRoute of further endpoints (R-EP-008); profiles `small`, `medium`, `large` (R-HA-050) |
 | further endpoints: Services, Ingress, optional pool per role, certificates (R-EP-008), see [Endpoints](#endpoints) | the validation rows of the features in the right column |
 
 Gaps in what is there:
@@ -38,7 +38,9 @@ Gaps in what is there:
   as the `config` property.
 - **The container is started with `args: [serve, --role, <role>]` and no `command`.** It relies on
   the image's `ENTRYPOINT` being the Quader binary.
-- **No kubeconform run** over the rendered output yet; the tool is not pinned.
+- **The schema check covers four kinds.** The Deployments, Services, the Gateway and the HTTPRoute of every set are validated against
+  strict schemas of the oldest supported versions ([Value sets and tests](#value-sets-and-tests)); the other kinds meet a schema only in the
+  API server of the nightly `k8s-matrix`.
 
 ## The cut into roles
 
@@ -99,6 +101,9 @@ deploy/helm/quader/
 │   ├── endpoints.yaml          two further endpoints on the main packages pods, own Ingress classes, certificates by SNI
 │   ├── endpoints-pool.yaml     an endpoint with a pool of its own
 │   ├── roles-pools.yaml        a path pool of api and of packages, two worker pools, an autoscaler, a mixed endpoint with pools
+│   ├── gateway.yaml            the HTTPRoute on a platform Gateway beside the Ingress, BackendTLSPolicies
+│   ├── gateway-create.yaml     the Gateway the chart creates, with an HTTPS listener whose Secret cert-manager issues
+│   ├── extensions.yaml         one of each extension point, rendered with tpl; a dual-stack LoadBalancer with source ranges
 
 │   └── connections.yaml        two object-store connections: one from a provisioner's Secret, one with static keys and a private CA; the backup on with a read-only login each
 └── templates/
@@ -138,6 +143,7 @@ deploy/helm/quader/
     ├── serviceaccount.yaml
     ├── migrate.yaml        hook ConfigMap, hook ServiceAccount and the migration Job
     ├── ingress.yaml        only with ingress.enabled
+    ├── httproute.yaml, gateway.yaml  the HTTPRoute with gateway.enabled; the Gateway of the release with gateway.create.enabled
     └── extra-objects.yaml  extraObjects, rendered with tpl
 ```
 
@@ -214,7 +220,7 @@ The chart sets these variables and no others (R-HA-030):
 |---|---|---|
 | `QUADER_POD_NAME`, `QUADER_POD_NAMESPACE`, `QUADER_NODE_NAME` | downward API (`metadata.name`, `metadata.namespace`, `spec.nodeName`) | every Quader pod |
 | `QUADER_RUNTIME_MEMORY_LIMIT_BYTES` | `resourceFieldRef limits.memory` | every Deployment |
-| `QUADER_RUNTIME_TERMINATION_GRACE_PERIOD` | `<terminationGracePeriodSeconds>s` | every Deployment |
+| `QUADER_RUNTIME_TERMINATION_GRACE_PERIOD` | `<terminationGracePeriodSeconds − lifecycle.preStop.sleep.seconds>s` | every Deployment |
 | `QUADER_POOL_NAME` | the pool's name, `ep-<name>` for an endpoint pool | the pods of a pool (R-HA-062, R-EP-002) |
 | `QUADER_JOBS_QUEUES` | the pool's `queues` as a JSON list, `["vuln"]` | a worker pool |
 | `QUADER_JOBS_EXCLUDE_QUEUES` | the sorted union of the worker pools' queues as a JSON list | the main `worker` while a pool lists a queue |
@@ -633,7 +639,8 @@ tests in `chart_test.go` assert both, row by row.
 | `postRestore.enabled` without an RFC 3339 `postRestore.restoredTo`, together with `restore.enabled`, or with `journalCredentials.source: static` and a connection without drain whose entry has no `journalReader` (also for `restore`; the refusal names each, Q-HA-399); `skipRevocationJournal` with a credentials source | implemented, naming the values |
 | `restore.enabled` without `restore.backupId` (its form is the command's to check); with a replica count above 0 or an autoscaler on any role, pool or endpoint pool | implemented, naming `restore.enabled` and the value; the replica minimums do not apply meanwhile (Q-HA-148) |
 | a chart-managed key of the backup set inside `config` (`backup.manual_run`, `backup.target.ca_file`, the three credential files) | implemented |
-| pooler (`session_host`, control endpoint), the Gateway the chart creates, `contentOrigin` | with those features |
+| pooler (`session_host`, control endpoint), `contentOrigin` | with those features |
+| `gateway.create.enabled` without `gateway.enabled` or the `Gateway` kind, without `gatewayClassName` or `listeners`, with two listeners of one name or an `HTTPS` listener without `tls.certificateRefs`; `service.loadBalancerSourceRanges` without `type: LoadBalancer`, `service.externalTrafficPolicy` with `ClusterIP`, `SingleStack` with two `ipFamilies`; a grace period below the drain delay + 15 s + a `preStop` sleep | implemented |
 | `gateway.enabled` without the Gateway API (`.Capabilities` lacks `gateway.networking.k8s.io/v1/HTTPRoute`; with `helm template` pass `--api-versions gateway.networking.k8s.io/v1/HTTPRoute`), without `gateway.parentRefs`, or with `gateway.timeouts.backendRequest` above `gateway.timeouts.request` (a request timeout of `0s` is no timeout and exceeds nothing); `metrics.serviceMonitor.namespace` other than the release namespace while `tls.enabled` (the CA Secret is read from the ServiceMonitor's namespace) | implemented; a timeout that is no Gateway API duration is the schema's |
 | a `ReadWriteMany` spool, `--set ingress.path=…`, any unknown key | schema |
 
@@ -642,16 +649,34 @@ tests in `chart_test.go` assert both, row by row.
 ## The HTTPRoute
 
 `gateway.enabled` renders one HTTPRoute `<fullname>` ([httproute.yaml](../../deploy/helm/quader/templates/httproute.yaml), R-HA-038) for the
-default endpoint: `gateway.parentRefs` (required), `hostnames` (default the host of `config.server.base_url`), and one rule per row of
+default endpoint: its parents (the Gateway of the release first, then `gateway.parentRefs`), `hostnames` (default the host of `config.server.base_url`), and one rule per row of
 `quader.edgeRules`, the table the Ingress reads, each a `PathPrefix` match to the Service of its role on `service.port`, with
 `gateway.timeouts` and `gateway.filters` on every rule and `gateway.extraRules` appended.
 The Ingress and the HTTPRoute may run together. The BackendTLSPolicies are `tls.backendTLSPolicy`'s and do not depend on `gateway.enabled`.
-The check for the Gateway API is a capability, so every offline render of a set with `gateway.enabled` passes
-`--api-versions gateway.networking.k8s.io/v1/HTTPRoute`: `templateArgs` in the chart tests and [lint.sh](../../test/chart/lint.sh) do, and
-`helm lint`, which takes no API versions, runs with `--set gateway.enabled=false` on a set that enables it ([ci/gateway.yaml](../../deploy/helm/quader/ci/gateway.yaml)).
-Not built: the HTTPRoute of further endpoints (R-EP-008) and the Gateway the chart creates (R-HA-053); the criteria with Envoy Gateway in
-kind (200 MB `npm publish` through the route) are not part of the render tests.
-Test: `TestR_HA_038_GatewayAPIExposure`.
+`gateway.create.enabled` adds the Gateway `<fullname>-gateway` ([gateway.yaml](../../deploy/helm/quader/templates/gateway.yaml), R-HA-053) of
+`gatewayClassName` with the `listeners` as given and `gateway.create.annotations` (cert-manager's issuer); the chart makes no TLS Secret.
+The checks for the Gateway API are capabilities, so every offline render passes `--api-versions gateway.networking.k8s.io/v1/HTTPRoute`
+and `--api-versions gateway.networking.k8s.io/v1/Gateway`: `templateArgs` in the chart tests and [lint.sh](../../test/chart/lint.sh) do, and
+`helm lint`, which takes no API versions, runs with `gateway.enabled` and `gateway.create.enabled` off on a set that enables them
+([ci/gateway.yaml](../../deploy/helm/quader/ci/gateway.yaml), [ci/gateway-create.yaml](../../deploy/helm/quader/ci/gateway-create.yaml)).
+Not built: the HTTPRoute of further endpoints (R-EP-008); the criteria with Envoy Gateway in kind are not part of the render tests
+([Q-HA-558](../spec/ha-and-helm.md#q-ha-558--the-charts-edge-and-extension-values-are-accepted-at-the-render-and-schema-tier)).
+Tests: `TestR_HA_038_GatewayAPIExposure`, `TestR_HA_053_ChartCreatedGateway`.
+
+## Extension points
+
+The values of R-HA-046 go through `quader.extension` of [_pod.tpl](../../deploy/helm/quader/templates/_pod.tpl), which renders them with `tpl`.
+Where each lands in a Deployment of `api`, `packages` or `worker` (no scanner, no Job, [Q-HA-557](../spec/ha-and-helm.md#q-ha-557--the-extension-containers-are-shared-by-every-deployment-of-quader-and-run-under-its-security-context)):
+
+| Value | Lands in |
+|---|---|
+| `initContainers` | `initContainers`, first |
+| `sidecars` with `restartPolicy: Always` | `initContainers`, after them: native sidecars, started before Quader |
+| other `sidecars` | `containers`, after `quader` |
+| `lifecycle` | the `quader` container; a `preStop` sleep is taken out of `QUADER_RUNTIME_TERMINATION_GRACE_PERIOD` and added to the grace-period check |
+| `extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts` | the `quader` container's environment and mounts, the pod's volumes |
+
+Every extension container gets `securityContext` with its own keys over it (`quader.extensionContainers`). Test: `TestR_HA_046_ExtensionPoints`.
 
 ## The ServiceMonitor
 
@@ -855,7 +880,11 @@ The package runs in 16 to 22 s on the development machine (measured 2026-12-10),
 | `R-HA-027` | all pods mount the same key Secret; ordered ring, first is active; a key-list change rolls the pods |
 | `R-HA-030` | file mount, `checksum/config`; Secrets read-only with items, mode 0440, no `subPath`, never in the environment; per-pod scoping; the config paths match the mounts; the environment set; service links off |
 | `R-HA-033` | every pod and container of every set satisfies the restricted Pod Security Standard; UID 65532 |
-| `R-HA-034`, `R-ARCH-024` | probes as the table of R-HA-034; ports; no `preStop` |
+| `R-HA-034`, `R-ARCH-024` | probes as the table of R-HA-034; ports; no `preStop` but one a set's `lifecycle` asks for |
+| `R-HA-028` (`TestR_HA_028_RenderedObjectsMatchTheirSchemas`) | the Deployments, Services, Gateway and HTTPRoute of every set match the strict schemas of Kubernetes 1.34 and Gateway API v1.2 in [testdata/schemas](../../test/chart/testdata/schemas) (its `refresh.sh` writes them, by hand, when a minimum moves); an unknown field fails |
+| `R-HA-053` (`TestR_HA_053_ChartCreatedGateway`) | the Gateway of the release, its listeners with `tpl`, no hook or keep policy, the HTTPRoute's parents, the refusals |
+| `R-HA-044` (`TestR_HA_044_ServiceValues`) | the families on every Service, source ranges and traffic policy on the role Services, the refusals |
+| `R-HA-046` (`TestR_HA_046_ExtensionPoints`) | where each extension value lands, `tpl`, the security context, the `preStop` sleep and its check |
 | `R-HA-011` (`TestChart`) | the chart half: grace period per role, its environment variable, above the drain delay |
 | `R-HA-011` (`TestShutdownBudgetDerivation`) | builds the binary and runs `quader admin config validate` over the rendered file and environment of `packages` and `worker`: `server.shutdown_timeout` equals grace - drain - 5 s and its source is `derived` |
 | `R-HA-042` (`TestNetworkPolicy`) | the policies of the roles: ports, peers, selectors that match the pods, no `from` meaning "anywhere" on 8081, `enabled: false` renders none |

@@ -183,7 +183,9 @@ scrapes the ops port with `scheme: https` when `tls.enabled` is true, and its `t
 kind's Secret and the name `<fullname>-ops.<namespace>.svc`, which every pair carries ([H-1071](#h-1071--every-pair-also-carries-the-operations-name));
 with `metrics.auth: static` it sends the bearer token of `secrets.metricsToken`. The Gateway API edge of the default endpoint is an
 `HTTPRoute` (`gateway.enabled`, [httproute.yaml](../../deploy/helm/quader/templates/httproute.yaml)), whose rules go to the Service port
-`http` of each role. How the Gateway verifies that connection is the `BackendTLSPolicy`, rendered only with `tls.enabled` and
+`http` of each role, attached to a platform Gateway or to the chart's own (`gateway.create`, [gateway.yaml](../../deploy/helm/quader/templates/gateway.yaml)), whose
+listeners and their Secrets are the operator's
+([H-3634](#h-3634--an-http-listener-of-the-charts-gateway-serves-quader-in-plain-text)). How the Gateway verifies that connection is the `BackendTLSPolicy`, rendered only with `tls.enabled` and
 `tls.backendTLSPolicy.enabled` ([backendtlspolicy.yaml](../../deploy/helm/quader/templates/backendtlspolicy.yaml)): one policy per Service
 the edge may route to, for the name of the Service's kind, with the CA from a ConfigMap (`tls.backendTLSPolicy.caConfigMapName`, which the
 render requires).
@@ -195,6 +197,17 @@ The gaps of the spec pages that sit on these connections:
 - [H-38](../spec/ha-and-helm.md#h-38--plain-http-between-the-edge-proxy-and-the-replicas): plain HTTP between the edge proxy and the replicas when `tls.enabled` is false.
 - [H-41](../spec/operations-and-observability.md#h-41--ingress-enforcement-is-verified-on-one-cni-only): the ops listener is fenced by the ingress NetworkPolicy alone, and its enforcement is verified on one CNI.
 - [H-53](../spec/operations-and-observability.md#h-53--span-export-bypasses-the-egress-address-policy): the span export bypasses the egress address policy.
+
+### H-3634 · An HTTP listener of the chart's Gateway serves Quader in plain text
+
+Stage: the Gateway the chart creates (`gateway.create`, R-HA-053); the HTTPRoute attaches to the Gateway, not to one of its listeners.
+
+Dormant: live only when `gateway.create.listeners` holds a listener of protocol `HTTP`. Every request on it, with its bearer tokens,
+Basic credentials and session cookies, crosses the network unencrypted between the client and the Gateway. The chart refuses an `HTTPS`
+listener without a certificate but not an `HTTP` one, because TLS may end at a load balancer in front of the Gateway.
+
+What makes it real: an `HTTP` listener added for a redirect to HTTPS; the chart's route answers there instead of redirecting. Without a
+load balancer that ends TLS in front, list only `HTTPS` listeners.
 
 ### H-64 · Sentinel trust with the chart defaults
 

@@ -29,6 +29,15 @@ metadata:
 spec:
   type: {{ $.Values.service.type }}
   sessionAffinity: None
+  {{- /* The edge values of a LoadBalancer or NodePort role Service (R-HA-044); the chart refuses them with a type that takes none. */}}
+  {{- with $.Values.service.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ . }}
+  {{- end }}
+  {{- with $.Values.service.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- include "quader.serviceFamilies" $ | nindent 2 }}
   ports:
     - name: http
       port: {{ $.Values.service.port }}
@@ -55,6 +64,7 @@ metadata:
 spec:
   type: ClusterIP
   sessionAffinity: None
+  {{- include "quader.serviceFamilies" . | nindent 2 }}
   ports:
     - name: ops
       port: {{ .Values.service.opsPort }}

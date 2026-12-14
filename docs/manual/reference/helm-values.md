@@ -936,7 +936,7 @@ No egress value exists: the chart renders no egress rule and no policy for pods 
 </details>
 
 <details>
-<summary>Exposure · 28 values</summary>
+<summary>Exposure · 37 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -945,6 +945,10 @@ No egress value exists: the chart renders no egress rule and no policy for pods 
 | `service.opsPort` | `8081` |
 | `service.annotations` | `{}`; The role Services \<fullname\>-api and \<fullname\>-packages and the Services of the path pools take type and port from here. A LoadBalancer or NodePort role Service reaches one role only: a host is split between roles at the Ingress. No sessionAffinity value: every Service renders sessionAffinity: None. |
 | `service.labels` | `{}` |
+| `service.loadBalancerSourceRanges` | `[]`; the client CIDRs a LoadBalancer admits; only with type LoadBalancer; example: \[10.0.0.0/8, "fd00::/8"\] |
+| `service.externalTrafficPolicy` | `""`; Kubernetes default (Cluster); only with type LoadBalancer or NodePort; example: Local (keeps the client address) |
+| `service.ipFamilyPolicy` | `""`; cluster default; on every Service of the chart; example: PreferDualStack |
+| `service.ipFamilies` | `[]`; cluster default; example: \[IPv6, IPv4\] |
 | `ingress.enabled` | `false` |
 | `ingress.className` | `""`; cluster default IngressClass; example: traefik |
 | `ingress.annotations` | `{}`; controller-specific settings; never cookie affinity |
@@ -968,6 +972,11 @@ No egress value exists: the chart renders no egress rule and no policy for pods 
 | `gateway.timeouts.backendRequest` | `3600s` |
 | `gateway.filters` | `[]`; HTTPRoute filters on every path rule; example: \[{type: RequestHeaderModifier, requestHeaderModifier: {set: \[{name: X-Edge, value: gw}\]}}\] |
 | `gateway.extraRules` | `[]`; HTTPRoute rules appended after the path rules |
+| `gateway.create` | a Gateway of the release, \<fullname\>-gateway, for a single-tenant cluster; a shared cluster attaches to a platform-owned Gateway with parentRefs |
+| `gateway.create.enabled` | `false`; with gateway.enabled; the HTTPRoute attaches to it first, then to parentRefs |
+| `gateway.create.gatewayClassName` | `""`; required with enabled; example: envoy-gateway |
+| `gateway.create.listeners` | `[]`; required with enabled; the chart creates no TLS Secret; example: \[{name: https, protocol: HTTPS, port: 443, tls: {certificateRefs: \[{name: quader-tls}\]}}\] |
+| `gateway.create.annotations` | `{}`; example: {cert-manager.io/cluster-issuer: letsencrypt} (cert-manager issues the Secret of each listener's certificateRefs) |
 
 </details>
 
@@ -1145,7 +1154,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 </details>
 
 <details>
-<summary>Extension points · 5 values</summary>
+<summary>Extension points · 8 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -1153,6 +1162,9 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `extraEnvFrom` | `[]` |
 | `extraVolumes` | `[]`; the operator's, for the Deployments only (the Jobs take backup.extraVolumes and restore.extraVolumes); the chart's volume check cannot see a claim's access mode; a remote's mounted secrets go here as one projected volume with an items path \<domain\>/\<file\> per Secret |
 | `extraVolumeMounts` | `[]` |
+| `initContainers` | `[]`; every Deployment of api, packages and worker (not the scanners, not the Jobs); run before Quader starts; example: \[{name: fetch-ca, image: busybox, command: \[cp, /src/ca.crt, /shared/\]}\] |
+| `sidecars` | `[]`; the same Deployments; an entry with restartPolicy: Always is a native sidecar (an init container that keeps running) |
+| `lifecycle` | `{}`; none: Quader drains itself; the Quader container's hooks; a preStop sleep is subtracted from the grace period the process plans with |
 | `extraObjects` | `[]`; extra manifests rendered with tpl |
 
 </details>

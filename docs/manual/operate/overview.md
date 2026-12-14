@@ -74,7 +74,7 @@ whose schema is behind its binary stays unready; one whose schema needs a newer 
 
 Besides the Deployments, the chart renders the Services `<fullname>-api`, `<fullname>-packages` and `<fullname>-ops` and the ConfigMap
 `<fullname>-config` (`quader.yaml` from the value `config`). It adds a ServiceAccount without a Kubernetes token, a PodDisruptionBudget
-and a NetworkPolicy of ingress rules per Deployment, and a cert-manager Certificate per kind of pod. On request: the Ingress, a Gateway API HTTPRoute, a
+and a NetworkPolicy of ingress rules per Deployment, and a cert-manager Certificate per kind of pod. On request: the Ingress, a Gateway API HTTPRoute and the Gateway it attaches to, a
 HorizontalPodAutoscaler per role, the Prometheus operator's ServiceMonitor and alert rules, the backup CronJob and a set per further
 endpoint. It never deploys PostgreSQL, Valkey, the object store, the ingress controller or a Secret. The pods run as non-root with a
 read-only root file system, under the restricted Pod Security Standard. Every value is in [Helm values](../reference/helm-values.md).

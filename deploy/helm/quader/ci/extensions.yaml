@@ -1,0 +1,85 @@
+# One of each extension point of the Deployments (R-HA-046), each rendered with tpl, and the edge values of the Services (R-HA-044):
+# an init container that writes a file a native sidecar reads, a plain sidecar, a preStop sleep the grace period makes room for, a
+# dual-stack LoadBalancer that admits two ranges and keeps the client address.
+config:
+  server:
+    base_url: https://quader.example.com
+  database:
+    host: quader-db-rw.quader.svc
+  storage:
+    connections:
+      - bucket: quader-blobs
+    upload:
+      max_size: 10GiB
+  valkey:
+    sentinel:
+      addresses:
+        - quader-valkey-sentinel-0.quader-valkey-sentinel.quader.svc:26379
+        - quader-valkey-sentinel-1.quader-valkey-sentinel.quader.svc:26379
+        - quader-valkey-sentinel-2.quader-valkey-sentinel.quader.svc:26379
+      primary_name: quader
+tls:
+  certManager:
+    issuerRef:
+      name: cluster-ca                             # example: the one value TLS needs (tls.enabled defaults to true): the cert-manager ClusterIssuer of the pairs
+secrets:
+  database:
+    existingSecret: quader-db-app
+  valkey:
+    existingSecret: quader-valkey
+  encryption:
+    existingSecret: quader-encryption-keys
+    keys: [2026-10.key]
+service:
+  type: LoadBalancer
+  loadBalancerSourceRanges: [10.0.0.0/8, "fd00::/8"]
+  externalTrafficPolicy: Local
+  ipFamilyPolicy: PreferDualStack
+  ipFamilies: [IPv6, IPv4]
+extraEnv:
+  - name: QUADER_LOG_LEVEL
+    value: debug
+extraEnvFrom:
+  - configMapRef:
+      name: '{{ .Release.Name }}-extra-env'
+extraVolumes:
+  - name: shared
+    emptyDir:
+      sizeLimit: 1Mi
+extraVolumeMounts:
+  - name: shared
+    mountPath: /var/run/extension
+    readOnly: true
+initContainers:
+  - name: write-marker
+    image: docker.io/library/busybox:1.37
+    command: [sh, -c, 'echo {{ .Release.Name }} > /shared/marker']
+    volumeMounts:
+      - name: shared
+        mountPath: /shared
+sidecars:
+  - name: read-marker
+    image: docker.io/library/busybox:1.37
+    restartPolicy: Always
+    command: [sh, -c, 'cat /shared/marker && exec sleep 2147483647']
+    volumeMounts:
+      - name: shared
+        mountPath: /shared
+        readOnly: true
+  - name: forwarder
+    image: docker.io/library/busybox:1.37
+    command: [sh, -c, 'exec sleep 2147483647']
+lifecycle:
+  preStop:
+    sleep:
+      seconds: 10
+extraObjects:
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: {{ .Release.Name }}-extra-env
+      labels:
+        {{- include "quader.labels" (dict "root" . "component" "extension") | nindent 4 }}
+    data:
+      QUADER_EXTENSION_MARKER: /var/run/extension/marker

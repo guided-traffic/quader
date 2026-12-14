@@ -120,8 +120,8 @@ spec:
         - name: QUADER_BACKUP_ENCRYPTION_RECIPIENTS_FILE
           value: /etc/quader/backup-recipients/recipients.txt
         {{- end }}
-        {{- with $r.extraEnv }}
-        {{- toYaml . | nindent 8 }}
+        {{- with (include "quader.extension" (dict "root" $ "value" $r.extraEnv)) }}
+        {{- . | nindent 8 }}
         {{- end }}
       resources:
         {{- toYaml $r.resources | nindent 8 }}
@@ -148,8 +148,8 @@ spec:
           readOnly: true
         {{- end }}
         {{- include "quader.secretVolumeMounts" (dict "root" $ "scope" $kind) | nindent 8 }}
-        {{- with $vols.extraVolumeMounts }}
-        {{- toYaml . | nindent 8 }}
+        {{- with (include "quader.extension" (dict "root" $ "value" $vols.extraVolumeMounts)) }}
+        {{- . | nindent 8 }}
         {{- end }}
   volumes:
     - name: config
@@ -190,8 +190,8 @@ spec:
             path: identity.txt
     {{- end }}
     {{- include "quader.secretVolumes" (dict "root" $ "scope" $kind) | nindent 4 }}
-    {{- with $vols.extraVolumes }}
-    {{- toYaml . | nindent 4 }}
+    {{- with (include "quader.extension" (dict "root" $ "value" $vols.extraVolumes)) }}
+    {{- . | nindent 4 }}
     {{- end }}
 {{- end -}}
 

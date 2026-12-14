@@ -10,6 +10,7 @@ root context.
 {{- include "quader.validatePools" . -}}
 
 {{- $drain := include "quader.seconds" (dig "health" "shutdown_drain_delay" "5s" $cfg) | int64 -}}
+{{- $preStop := include "quader.preStopSleep" . | int64 -}}
 {{- $upload := include "quader.bytes" (dig "storage" "upload" "max_size" "10GiB" $cfg) | int64 -}}
 {{- /* The UI's content route admits up to ui.deploy.max_upload_bytes, or storage.upload.max_size when that is 0 (Q-UI-106). */ -}}
 {{- $uiBound := dig "ui" "deploy" "max_upload_bytes" 104857600 $cfg -}}
@@ -40,7 +41,11 @@ root context.
 {{- if and $r.podDisruptionBudget.minAvailable $r.podDisruptionBudget.maxUnavailable -}}
 {{- fail (printf "quader: %s.podDisruptionBudget.minAvailable and %s.podDisruptionBudget.maxUnavailable are mutually exclusive; set one and null the other" $u.key $u.key) -}}
 {{- end -}}
-{{- if lt (int64 $r.terminationGracePeriodSeconds) (add $drain 15) -}}
+{{- if gt $preStop 0 -}}
+{{- if lt (int64 $r.terminationGracePeriodSeconds) (add $drain 15 $preStop) -}}
+{{- fail (printf "quader: %s.terminationGracePeriodSeconds (%v) must be at least config.health.shutdown_drain_delay + 15 s + the preStop sleep of lifecycle (%d s): the sleep runs inside the grace period, before the process gets its SIGTERM (R-HA-046)" $u.key $r.terminationGracePeriodSeconds (add $drain 15 $preStop)) -}}
+{{- end -}}
+{{- else if lt (int64 $r.terminationGracePeriodSeconds) (add $drain 15) -}}
 {{- fail (printf "quader: %s.terminationGracePeriodSeconds (%v) must be at least config.health.shutdown_drain_delay + 15 s (%d s)" $u.key $r.terminationGracePeriodSeconds (add $drain 15)) -}}
 {{- end -}}
 {{- with $r.autoscaling -}}
