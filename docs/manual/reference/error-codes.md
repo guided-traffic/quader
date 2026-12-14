@@ -434,7 +434,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>42 codes</summary>
+<summary>44 codes</summary>
 
 | Code | Title and meaning |
 |---|---|

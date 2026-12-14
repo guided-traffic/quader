@@ -460,9 +460,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    **Verified** alone, its visibility on the line below, so a German PyPI table fits at 1,024 px (Q-UI-2106; §3's finding closed). What it
    left: that table has 1.7 px to spare, a wider version cell stacks it again; a sortable header's arrow going under its last word would
    free more but reverses Q-UI-1666 for every list.
+   RS-3 landed the same day: client certificates under Settings (`/api/v1/system/client-certificates`, a sealed key, the chain bounded at
+   64 KiB, stored and deleted, never changed), a remote names one and presents it, `quader_client_certificate_expiry_timestamp_seconds`
+   with the 14-day warning, a TLS alert from the upstream is `502 upstream_tls_failed` outside the circuit; `remote.headers` with the
+   names the spec refuses, a sensitive value kept under the header's name; the object store's `proxy_credentials_file` sent through the
+   outbound layer, the chart mounting it from a Secret; migration 00266 (R-REPO-034, R-REPO-036, R-STOR-034, Q-REPO-584 to Q-REPO-586,
+   Q-API-556, Q-STOR-782, Q-UI-2102, Q-UI-2103, H-3589, H-3590). What it left: H-3589 and H-3590 (§2, §4); the storage page has no link to
+   **Client certificates** (R-UI-034); no alert rule ships for the expiry gauge, the manual gives the PromQL; the Terraform provider has no
+   `headers` (no write-only argument inside a list of objects).
 
 ## 2 · Open work
 
+- **RS-3's rest** (the builder of RS-3, 2026-12-14): (1) [H-3589](../security/egress.md#h-3589--a-pooled-connection-keeps-the-client-certificate-decision-of-the-request-that-opened-it),
+  a pooled connection keeps the certificate decision of the request that opened it: a second transport for the requests that must not
+  present the certificate (`internal/outbound`, unit plus the `proxy` integration stub, about 1 s); (2) the storage page's link to
+  **Client certificates** beside its outbound-proxies hint (R-UI-034, one line and a render); (3) an alert rule for
+  `quader_client_certificate_expiry_timestamp_seconds` where the chart keeps its rules. H-3590 waits for the owner (§4).
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
   the render check `tall-page`; the confirmation before access is taken away names the pipeline; a format's `FileProperties`, so a
   provider version shows kind, namespace and type and each zip its platform and `h1:`, ADR-477). **What it left:** the refusal of a
@@ -691,6 +704,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 4 · Waiting for the owner
 
+- **H-3590, who may name a stored client certificate in a remote?** (the builder of RS-3, 2026-12-14): storing a certificate needs
+  `settings:write`, naming one in a remote only `repositories:write-config`, so a repository administrator can present a partner's
+  certificate to any host that trusts it. **(a) recommended:** each certificate stores the hosts (patterns) it may be presented to; a
+  remote whose URL is outside them is refused at save and in the upstream test (about 1 day: a column, the check, the field on the
+  certificate's page); (b) naming a certificate needs `settings:write` too (smallest, but a repository administrator can no longer set up
+  a partner's remote alone); (c) as built, documented as H-3590. Asked on 2026-12-14.
 - **HAProxy's `path-type-order` on the owner's cluster, for pnpm's and Yarn's trusted publishing** (the builder of FC-5, 2026-12-14):
   HAProxy Ingress checks prefix paths before regex paths by default, so on wds18-k8s-main the registry-relative exchange route
   (`…/-/npm/v1/oidc/token/exchange/package/…`) reaches the `packages` role and answers 404; npm 11 exchanges at the host root and works.
