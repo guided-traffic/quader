@@ -585,6 +585,15 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    of its submodules and examples, each a view addressed by `//modules/<name>` (migration 00271; H-3632 closed). FC-29: its inputs and
    outputs from the `.tf` files, read with `hashicorp/hcl/v2` bounded and without evaluation, and `required_version` declared as the
    runtimes `terraform` and `opentofu` (R-TF-022, Q-TF-16 revised, Q-TF-88 to Q-TF-90, R-VULN-038, ADR-548).
+   FC-44, FC-46 and RS-29 landed the same day. FC-44: an LFS batch looks up its objects in one statement of each kind, 3 or 4
+   statements a batch (measured for 1,000 objects: 2,002 to 3,004 statements and 12 to 22 s before, 0.17 to 0.69 s after; R-HF-027,
+   ADR-546). FC-46: every commit to a local model writes `package.published`; the view passes each version's repository and class,
+   so a local model's page names the commit `main` points at; a commit no ref names shows its summary; the render seed holds a local
+   model of three commits and a virtual, and the docs shots' mask takes `kB` (R-HF-014, R-HF-022, R-HF-026, R-HF-037, R-HF-039,
+   Q-HF-117). RS-29: a format declares each probe as one file or its version, and the kit holds each to what it downloads (R-REPO-065,
+   ADR-552); a file search by a property reads the files that carry the pairs first (a value no file carries: 22 ms to 0.1 ms at
+   100,000 files; one every file carries: 62 to 100 ms; the plan measured beside R-API-028, Q-API-559); the empty answer of such a
+   search is rendered; deploy by checksum's cases run on the property cases' stack (0.9 s alone, 0.3 s there).
 
 ## 2 · Open work
 
@@ -617,15 +626,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     (Q-VULN-304); accepted. Not run: the live end-of-life sync of the products `terraform` and `opentofu`; whether a Bastion's
     catalogue carries `metadata.moduleDocs`; the German renders of the Inputs tab. The Terraform manual page stands at about 1,497
     of its 1,500 words.
-- **What FC-19 left** (its builder, 2026-12-14): the local model page and the local and virtual setup screens are not rendered (the
-  render seed has no local Hugging Face repository); `package.published` is written on a model's first create, not on each commit;
-  `ViewLatest`'s local branch never runs, since the host passes it the repository without its class; a branch with `/` is not shown
-  end to end. All four are FC-46's. The screen's upload hashes a file whole in memory, so it refuses a file above 1 GB; accepted
-  (`hf upload` takes any size), a streaming hash only if large uploads from the screen are asked for.
+- **What FC-19, FC-44, FC-46 and RS-29 left** (their builders, 2026-12-14):
+  - The setup of a local or virtual Hugging Face repository shows a Hub model in its install example; it should show a model of the
+    repository (`acme/my-model`). The package suggestions build their versions without repository id and class (`suggest.go`), so
+    a suggested local model is named by the order's latest, not by `main`, as the list was before FC-46.
+  - In German at 390 px the file search's chip row shows "+1 weitere" with no chip in front of it. The Hugging Face kit fixture plans
+    only `config.json`, so the kit's check of a probe of the version sees a plan of one file; two files would hold it.
+  - The screen's upload hashes a file whole in memory, so it refuses a file above 1 GB; accepted (`hf upload` takes any size), a
+    streaming hash only if large uploads from the screen are asked for.
 - **What FC-13, FC-27, RS-17 and RS-16 left** (their builders, 2026-12-14):
-  - An LFS batch costs two or three statements an object (RS-27 measured 2,002 for 1,000 objects not stored and 3,001 for 1,000
-    stored, 3 to 10 s a batch on a loaded machine): one lookup per batch is FC-44's. `hf` ran against the routes (FC-20);
-    huggingface.js's five parts at once did not.
+  - `hf` ran against the routes (FC-20); huggingface.js's five parts at once did not.
   - A held Terraform version whose stored download answer is gone asks the upstream rather than show the root README; accepted.
   - The chart's Gateway, the Service values and the extension points are held at the render and schema tier (Q-HA-558); a nightly
     case with a Gateway controller only if the nightly can pay for it.
@@ -638,8 +648,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
     named an empty commit comes back from the trash without `main` (H-3618); a commit's regular files count about 2.3 times toward
     staged bytes while it runs (H-3619). Not measured: the lookup by SHA-256 has no index; the journal replay of Hugging Face's side
     tables after a restore was not checked.
-  - Deploy by checksum's integration test starts a stack of its own (3.1 s in `files`; inside `TestR_STOR_020`'s stack it would cost
-    about 0.4 s). The property filter's query plan is not measured; the empty "no file has the property" text is not rendered.
   - pnpm printing the `400` body of FC-6 is
     read in its source, not run.
 - **FU-6 landed on 2026-12-13** (a Debian remote's and an upstream registry's keys listed by user ID and date, `archive-keys.ts`;
@@ -658,7 +666,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   (`docs-reference div.table-wrap`), the rest are tables and tab strips at 390 px; in German an npm version's download buttons wrap
   (derived, older than FU-7) (the builder of FU-7, 2026-12-13).
 
-- **The format kit does not tell a probe of one file apart** from a probe of a whole version (the builder of HF-12, 2026-12-11).
 - **A file that starts like a pickle is walked as one** (`0x80` and a protocol 0 to 5): no model file and clean for ClamAV, it ends
   `unscannable` `model_unreadable` and is refused under the switch; how often that happens is to be measured on a real artifact corpus
   before the recognition is tightened (the builder of HF-6, 2026-12-11).
@@ -670,13 +677,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   without a claim it changes the module's bytes behind that version number, and a module has no lock-file entry that would catch it;
   auto claim stays on by default (the builder of TF-8, 2026-12-11).
 
-- **A failing model card marks the whole background download failed**: a card's non-404 failure fails and retries the row after the
-  client's files are stored; a per-file "optional" flag on `formats.Path` would count it as refused (an engine change; the builder of
-  HF-7, 2026-12-11).
-- **A search by a provider's resource name** (Q-TF-82) needs the package search to check the wiki permission (R-AUTHZ-034), which
-  Ansible's documentation search needs too (the builder of TF-PDOC, 2026-12-11).
-- **A compressed joblib file is judged by ClamAV alone**: the model check reads no zlib, gzip or lzma joblib container (the builder of
-  MAL-MC2, 2026-12-11).
+- **A search by a provider's resource name** (Q-TF-82) needs the package search to check the wiki permission (R-AUTHZ-034): RS-30
+  builds the check with FC-32 as its first user. Ansible's documentation search already asks it per newest version
+  (`readableDocs` of `docs_search_api.go`).
 - **A Rekor v2 log entry carries an inclusion proof and no promise, and the upload's check refuses it as `log_entry_invalid`**
   (PY-P5, 2026-12-12: an inclusion proof signs no time, so the check takes the time from the promise): once publishers' attestations
   carry such entries, a signed timestamp (RFC 3161) is the time source to accept beside the promise (the builder of PY-P5's
@@ -685,11 +688,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   route, kit check 30 compares a missing and a hidden `404`, the reserved CI issuer names in the API description, the render mock,
   inline code in a guide, a model card's images); **what it and FU-3 left:** H-3045's fix takes effect once the trash's restore
   (R-STOR-022/023) is built (the builder of FU-5, 2026-12-13).
-- **`markDeprecated` of the package suggestions takes the order's latest version, not a format's named one** (HF-LATEST's hook):
-  harmless while Hugging Face has no deprecations; route it through `namedLatest` when a format with the hook gains them (the builder of
-  HF-LATEST, 2026-12-11).
 
 ## 3 · Findings of tests and CI
+
+- **Chain 15's gate (2026-12-14):** one unit test red, `TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument` in
+  `test/osvstub`: FC-29 added the runtimes `terraform` and `opentofu` to the products the end-of-life sync keeps, and the stub's data,
+  which the sync's reader refuses without every kept product, did not have them. A builder's gates run `./internal/...` and
+  `./cmd/...`, not the stubs under `test/`; the briefs now name a stub's tests when a list the stub mirrors changes. Fixed with both
+  products in the stub's data and the vulnsync area's count of lines.
 
 - **Chain 13 (`425003445`, run 49296055988, 2026-12-14):** green, every e2e leg included; v0.297.0 runs on the owner's installation
   with RS-6's start check. **Chain 14's gate:** the renders' seed answered `503 database_timeout` twice at a machine load of 48 to 50
