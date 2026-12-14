@@ -13,13 +13,14 @@
 //	  /v1/providers/<ns>/<type>/<version>/download/<os>/<arch>        the download answer: absolute URLs on the release host, the
 //	                                                                  zip's shasum and the upstream key
 //	  /v1/modules/<ns>/<name>/<system>/versions                       {"modules":[{"versions":[...]}]}
-//	  /v1/modules/<ns>/<name>/<system>/<version>/download             204, X-Terraform-Get: git::https://<github host>/<owner>/<repo>?ref=<40 hex>
+//	  /v1/modules/<ns>/<name>/<system>/<version>/download             204, X-Terraform-Get: git::https://<github host>/<owner>/<repo>[//<dir>]?ref=<40 hex>
 //	the release host (Config.ReleaseHost)    /<ns>/<type>/<version>/<file>: the zips, SHA256SUMS and SHA256SUMS.<id>.sig
 //	the codeload host (Config.CodeloadHost)  /<owner>/<repo>/tar.gz/<ref>: the module's archive, one top directory
 //	the GitHub host (Config.GitHubHost)      /<owner>/<repo>/archive/<ref>.tar.gz: 302 to the codeload host
 //
 // The corpus: the providers hashicorp/null (3.2.3 and 3.2.4 on darwin_arm64, linux_amd64 and linux_arm64) and acme/tiny (0.1.0 on two
-// Linux platforms), and the module acme/network/aws (1.0.0 and 1.1.0). AddVersion and DropVersion change what a provider lists.
+// Linux platforms), the module acme/network/aws (1.0.0 and 1.1.0) at its repository's root and the module acme/subnet/aws (2.0.0) in the
+// subdirectory modules/subnet of its repository (SubnetDir). AddVersion and DropVersion change what a provider lists.
 //
 // Use it in a Go test through New and Start, or as a container (cmd/terraformstub, Containerfile); a test reads what the upstream saw
 // through Counts and switches the failure cases with SetMode, or over the control API (/-/stub/) when the stub runs in a container.

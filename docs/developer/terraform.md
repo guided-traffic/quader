@@ -149,7 +149,7 @@ flowchart LR
   dropped is served from the rows and files the remote holds.
 - **The token reaches the registry only.** A remote's credential goes to the upstream's registry host, never to the release hosts the
   download answers name (`extraHosts` admits them as fetch targets).
-| [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseGitHubLocation` (the two forms Q-TF-60 translates), the codeload address |
+| [module_location.go](../../internal/formats/terraform/module_location.go) | A remote module's location: `parseGitHubLocation` (the GitHub forms Q-TF-60 translates, with the subdirectory as both clients' detection joins it), the codeload address, `withDirectory` (`//<dir>` before the grant) |
 | [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | The remote's module documents: the upstream's addresses below `modules.v1`, `acceptLocation` (the download answer as `{"location":…}`), `prepareModule` (the URL map of a GitHub archive), the archive's gate and the inspection of the stored archive |
 | [module_repack.go](../../internal/formats/terraform/module_repack.go) | `acceptGitHubArchive`: codeload's archive rewritten as it arrives, without its top directory and the PAX global header, each entry checked and kept with its mode (Q-TF-61, Q-TF-65); the bounded reader's option `GlobalHeaders` is in [untrusted/tar.go](../../internal/formats/untrusted/tar.go) |
 | [remote_module_handlers.go](../../internal/formats/terraform/remote_module_handlers.go) | The module routes of a remote (version list, download answer, archive) and `commitRemoteModule`, the commit of a fetched archive |
@@ -191,7 +191,7 @@ A remote member that serves modules (R-TF-017) composes through the same paths, 
 | Read | What the remote member contributes |
 |---|---|
 | Version list | Its stored document at `VersionsDocumentPath`; `Merge` adds the versions it holds and drops those its delivery rules refuse (`remoteEntries` over `heldEntries`, its `tf_versions` rows), and `parseList` passes over a version the protocol does not accept, so the virtual lists what the remote lists when addressed. Left out (list unreadable): its held versions alone, with the same rules |
-| Download answer | Its `download` handler on `rq.Member`; `ownArchive` rewrites the location only when it is the member's own archive address of the version, to the virtual repository's address with `qdr_member=<project>/<key>` and a fresh grant (`archiveLocation`); any other location (a `git::` address, another registry's archive URL) passes unchanged (Q-TF-60) |
+| Download answer | Its `download` handler on `rq.Member`; `ownArchive` rewrites the location only when it is the member's own archive address of the version, to the virtual repository's address with `qdr_member=<project>/<key>` and a fresh grant (`archiveLocation`), keeping a remote member's `//<dir>`; any other location (a `git::` address, another registry's archive URL) passes unchanged (Q-TF-60) |
 | Archive | `virtualArchive`: the member `qdr_member` names, if the plan admits it, answers through its own `archive` handler on `rq.Member` (its cache, else the fetch its adapter maps to codeload by the stored download answer); stored without the top directory (Q-TF-61). No member, or one the plan does not admit: 404 (Q-TF-87) |
 | Shadowing check | `Engine.Probe` asks the upstream's version list of the name: a first version of a name it serves needs `manage`. "Not served" without a request (Q-REPO-538) only when the upstream names no modules.v1 |
 | Same name in a local member | Merges with the remote's versions only while no claim takes the name (`local.autoClaim` off, no manual claim); otherwise the local member's first version claims the name and the remote's versions leave the virtual repository |
@@ -323,7 +323,11 @@ sequenceDiagram
 - **The download answer's route stays volatile.** The kit holds a volatile route's canonical path to `PathVolatile`, so the upstream's
   answer is stored under its own path, `…/<version>/location`, which `Classify` makes metadata of the version.
 - **A held archive needs no upstream.** `holdsArchive` reads the format's rows (`Store.Held`); a version with a live `archive.tar.gz` is
-  answered with Quader's address before the stored location is read.
+  answered with Quader's address and the subdirectory of the stored location, read with a copy of the request whose `CacheView` is set.
+  Only a held version whose location is no longer stored reads it through the upstream.
+- **A subdirectory is the client's to enter** (Q-TF-60). A location `…//<dir>?ref=…` stores the same whole archive as one without it
+  and is answered as `…/archive.tar.gz//<dir>?<grant>`: the client splits `//<dir>` off before the query, fetches the archive with the
+  grant and descends, so a module's `../` sources inside the repository still resolve.
 - **The archive's commit** creates or links the generic version (the archive its lead, `{"archive":"tar.gz"}`), sets the properties and
   writes `tf_versions` and `tf_files` with `Store.PutVersion`; it claims no name and records no publish.
 - **The archive is stored without GitHub's top directory.** Both clients join the subdirectory of a registry module's `X-Terraform-Get`

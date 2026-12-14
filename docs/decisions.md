@@ -4495,7 +4495,8 @@ a local Terraform repository would show a mirror it does not serve.
 ### ADR-354 · A remote's module answers its own archive address for a GitHub source and passes every other location through
 
 **Status:** Decided by the development agent on 2026-12-11, building the remote modules
-([Q-TF-60](spec/formats/terraform.md#q-tf-60--only-a-github-repository-at-one-ref-with-nothing-else-in-its-address-is-translated) to
+([Q-TF-60](spec/formats/terraform.md#q-tf-60--a-github-repository-at-one-ref-is-translated-also-with-a-subdirectory), revised by
+[ADR-539](#adr-539--a-remotes-module-in-a-subdirectory-of-a-github-repository-is-answered-as-quaders-archive-with-the-subdirectory), to
 [Q-TF-65](spec/formats/terraform.md#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over), after
 [Q-TF-12](spec/formats/terraform.md#q-tf-12--a-github-location-becomes-a-cached-archive-other-locations-pass-through)).
 
@@ -12956,6 +12957,34 @@ forward a range (an unverifiable part); turn the background switches off with th
 [malware-scanning.md](spec/malware-scanning.md) R-MAL-020; [signatures.md](spec/signatures.md) R-SIG-061;
 [api-and-ui.md](spec/api-and-ui.md) R-API-079; [architecture.md](spec/architecture.md) R-ARCH-010.
 
+### ADR-539 · A remote's module in a subdirectory of a GitHub repository is answered as Quader's archive with the subdirectory
+
+**Status:** Decided by the development agent on 2026-12-14, building package FC-27 of the formats completion plan
+([Q-TF-60](spec/formats/terraform.md#q-tf-60--a-github-repository-at-one-ref-is-translated-also-with-a-subdirectory) revised to its
+option (b)).
+
+**Context.** ADR-354 passed a GitHub location with `//<dir>` through, so a monorepo's module was fetched past Quader (H-2963), because no
+client run had shown that a registry answer `archive.tar.gz//<dir>?<grant>` works. Q-TF-61's e2e case showed it the same day: both
+clients split the subdirectory off before the query, send the grant and look for the directory as written.
+
+**Decision.**
+- The location forms of Terraform's and OpenTofu's GitHub detection with a subdirectory (`//<dir>` in both forms, the shorthand's path
+  below the repository) map the version's archive to the repository's codeload archive at the ref, as without one.
+- The archive is stored whole, without GitHub's top directory; the answer is Quader's archive address with `//<dir>` before the grant.
+  The virtual repository keeps the subdirectory of a remote member's answer when it rewrites the address.
+- A held version takes the subdirectory from its stored download answer, read from the cache without the upstream; only when none is
+  stored is the upstream asked. A subdirectory the clients would clean or expand passes through.
+
+**Consequences.** A monorepo's module installs through Quader and its `../` sources resolve inside the stored repository. The README
+stored is the repository's root one (H-3632). Another Git host and every other form still bypass Quader (H-2963).
+
+**Alternatives considered.** Store only the subdirectory: a module's `../shared` would be lost. Store the subdirectory with the version:
+a migration and a fill that knows the download answer, for what the stored answer already holds. Answer a held version's root when its
+answer is gone: an install of the wrong tree.
+
+**Spec:** [terraform.md](spec/formats/terraform.md) R-TF-017, Q-TF-60, Q-TF-62; [security/terraform.md](security/terraform.md) H-2963,
+H-3632.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -17695,9 +17724,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-57](spec/formats/terraform.md#q-tf-57--the-reindex-rebuilds-a-provider-version-only-from-files-that-prove-it) | The reindex rebuilds a provider version only from files that prove it | Decided by the development agent | (a), with one addition: a proven version that lacks the signature of a key that signs now gets it, as `terraform-resign` gives it. | — |
 | [Q-TF-58](spec/formats/terraform.md#q-tf-58--an-imported-key-is-an-rsa-key-of-3072-bits-or-more-that-quader-has-never-held) | An imported key is an RSA key of 3072 bits or more that Quader has never held | Decided by the development agent | (a) The import rules of `openpgp.ParseSecret`, RSA only, as the next key of a rotation; a fingerprint any Terraform repository holds in any state is `409` `terraform_key_in_use` | — |
 | [Q-TF-59](spec/formats/terraform.md#q-tf-59--the-promotion-waits-until-the-next-key-has-signed-every-live-version) | The promotion waits until the next key has signed every live version | Decided by the development agent | (a) `409` `terraform_resign_incomplete` while a live version lacks the next key's signature | [ADR-353](#adr-353--a-terraform-repository-rotates-its-key-through-an-overlap-stored-signatures-per-key-and-a-promotion-that-waits-for-them) |
-| [Q-TF-60](spec/formats/terraform.md#q-tf-60--only-a-github-repository-at-one-ref-with-nothing-else-in-its-address-is-translated) | Only a GitHub repository at one ref with nothing else in its address is translated | Decided by the development agent | (a) `git::https://github.com/<o>/<r>[.git]?ref=<ref>` and the shorthand `github.com/<o>/<r>[.git]?ref=<ref>`, nothing else | [ADR-354](#adr-354--a-remotes-module-answers-its-own-archive-address-for-a-github-source-and-passes-every-other-location-through) |
-| [Q-TF-61](spec/formats/terraform.md#q-tf-61--the-archive-is-stored-without-githubs-top-directory) | The archive is stored without GitHub's top directory | Decided by the development agent | (b) Rewrite the archive without its top directory as it arrives | [ADR-354](#adr-354--a-remotes-module-answers-its-own-archive-address-for-a-github-source-and-passes-every-other-location-through) |
-| [Q-TF-62](spec/formats/terraform.md#q-tf-62--the-download-answer-is-stored-as-a-document-of-its-own-and-a-held-archive-needs-no-upstream) | The download answer is stored as a document of its own, and a held archive needs no upstream | Decided by the development agent | (a) `AcceptResponse` turns either answer into `{"location":…}`, stored at `modules/<ns>/<name>/<system>/<version>/location` and revalidated as metadata; a version whose archive the remote holds is answered from the store | — |
+| [Q-TF-60](spec/formats/terraform.md#q-tf-60--a-github-repository-at-one-ref-is-translated-also-with-a-subdirectory) | A GitHub repository at one ref is translated, also with a subdirectory | Decided by the development agent | (b), on 2026-12-14. | [ADR-354](#adr-354--a-remotes-module-answers-its-own-archive-address-for-a-github-source-and-passes-every-other-location-through), [ADR-539](#adr-539--a-remotes-module-in-a-subdirectory-of-a-github-repository-is-answered-as-quaders-archive-with-the-subdirectory) |
+| [Q-TF-61](spec/formats/terraform.md#q-tf-61--the-archive-is-stored-without-githubs-top-directory) | The archive is stored without GitHub's top directory | Decided by the development agent | (b) Rewrite the archive without its top directory as it arrives | [ADR-354](#adr-354--a-remotes-module-answers-its-own-archive-address-for-a-github-source-and-passes-every-other-location-through), [ADR-539](#adr-539--a-remotes-module-in-a-subdirectory-of-a-github-repository-is-answered-as-quaders-archive-with-the-subdirectory) |
+| [Q-TF-62](spec/formats/terraform.md#q-tf-62--the-download-answer-is-stored-as-a-document-of-its-own-and-a-held-archive-needs-no-upstream) | The download answer is stored as a document of its own, and a held archive needs no upstream | Decided by the development agent | (a) `AcceptResponse` turns either answer into `{"location":…}`, stored at `modules/<ns>/<name>/<system>/<version>/location` and revalidated as metadata; a version whose archive the remote holds is answered from the store | [ADR-539](#adr-539--a-remotes-module-in-a-subdirectory-of-a-github-repository-is-answered-as-quaders-archive-with-the-subdirectory) |
 | [Q-TF-63](spec/formats/terraform.md#q-tf-63--checksumpolicy-require-refuses-a-module-archive) | checksumPolicy require refuses a module archive | Decided by the development agent | (a) The engine's rule as for every format: `require` refuses an artifact without an announced strong digest, a module archive among them | — |
 | [Q-TF-64](spec/formats/terraform.md#q-tf-64--a-remotes-patterns-refuse-a-module-as-its-delivery-rules-do) | A remote's patterns refuse a module as its delivery rules do | Decided by the development agent | (a) The delivery refusal of R-CUR-003: `403`, `Cache-Control: no-store`, the rule's reason; a refused version left out of the list | — |
 | [Q-TF-65](spec/formats/terraform.md#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over) | The PAX global header of git archive is passed over | Decided by the development agent | (a) An option `GlobalHeaders` of the bounded reader passes over a global header, counted against the entries and never handed out; the module rewrite uses it | [ADR-354](#adr-354--a-remotes-module-answers-its-own-archive-address-for-a-github-source-and-passes-every-other-location-through) |

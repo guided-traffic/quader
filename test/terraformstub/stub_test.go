@@ -1,11 +1,15 @@
 package terraformstub
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -231,5 +235,39 @@ func TestR_TF_017_TheStubsModuleLocationLeadsToItsArchive(t *testing.T) {
 	_, _, again := h.get(hdr.Get("Location"))
 	if string(again) != string(archive) {
 		t.Error("the archive differs between two requests")
+	}
+	// The module of a subdirectory names it after "//", and its repository's archive holds it with its sibling.
+	status, hdr, _ = h.get(h.run.URL + "/v1/modules/acme/subnet/aws/2.0.0/download")
+	loc = hdr.Get("X-Terraform-Get")
+	prefix = "git::" + h.run.GitHubURL + "/acme/terraform-aws-platform//" + SubnetDir + "?ref="
+	if status != http.StatusNoContent || !strings.HasPrefix(loc, prefix) || len(loc) != len(prefix)+40 {
+		t.Fatalf("module download of a subdirectory: %d %q", status, loc)
+	}
+	status, _, archive = h.get(h.run.CodeloadURL + "/acme/terraform-aws-platform/tar.gz/" + strings.TrimPrefix(loc, prefix))
+	names, err := tarNames(archive)
+	if status != http.StatusOK || err != nil || !slices.Contains(names, SubnetDir+"/main.tf") || !slices.Contains(names, "modules/shared/main.tf") {
+		t.Fatalf("codeload of a subdirectory's repository: %d %v %v", status, names, err)
+	}
+}
+
+// tarNames are the names of a codeload archive's entries below its top directory.
+func tarNames(b []byte) ([]string, error) {
+	gz, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return names, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if _, rest, ok := strings.Cut(h.Name, "/"); ok && rest != "" {
+			names = append(names, rest)
+		}
 	}
 }

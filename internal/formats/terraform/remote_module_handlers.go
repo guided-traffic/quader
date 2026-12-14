@@ -90,8 +90,9 @@ func writeModuleVersions(rq *formats.Request, w http.ResponseWriter, vs []string
 
 // remoteModuleDownload is GET v1/modules/<ns>/<name>/<system>/<version>/download of a remote (R-TF-017, Q-TF-12, Q-TF-60): 204 with
 // X-Terraform-Get. A version whose archive the remote holds, and one whose upstream location is a GitHub source, are answered with
-// Quader's archive address, the stored archive without GitHub's top directory (acceptGitHubArchive, Q-TF-61); the client fetches it with
-// the grant of the request's token, as from a local repository. Every other location is passed on as the upstream wrote it, and the client fetches it from there (H-2963).
+// Quader's archive address, the stored archive without GitHub's top directory (acceptGitHubArchive, Q-TF-61), with the location's
+// subdirectory as "//<dir>"; the client fetches it with the grant of the request's token, as from a local repository, and descends into
+// the subdirectory itself. Every other location is passed on as the upstream wrote it, and the client fetches it from there (H-2963).
 func (f Format) remoteModuleDownload(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver string) error {
 	pkg := m.Package()
 	if set := formats.Delivery(rq); set != nil {
@@ -111,26 +112,35 @@ func (f Format) remoteModuleDownload(ctx context.Context, rq *formats.Request, w
 }
 
 // remoteModuleLocation is the location a remote answers for a module version: Quader's archive when it holds it or can fetch it from
-// GitHub, else the upstream's location unchanged.
+// GitHub, with the subdirectory of the version's download answer, else the upstream's location unchanged. A held version reads the
+// stored download answer without asking the upstream (Q-TF-62); only when none is stored is the upstream asked, so that the subdirectory
+// of a module is never guessed.
 func remoteModuleLocation(ctx context.Context, rq *formats.Request, pkg, ver string) (string, error) {
 	held, err := holdsArchive(ctx, rq, pkg, ver)
 	if err != nil {
 		return "", err
 	}
-	if !held {
-		raw, err := remoteDocument(ctx, rq.Host, rq, LocationPath(pkg, ver))
-		if err != nil {
+	var raw []byte
+	if held {
+		cached := *rq
+		cached.CacheView = true
+		raw, err = remoteDocument(ctx, rq.Host, &cached, LocationPath(pkg, ver))
+	}
+	if !held || err != nil {
+		if raw, err = remoteDocument(ctx, rq.Host, rq, LocationPath(pkg, ver)); err != nil {
 			return "", err
-		}
-		loc, err := parseLocation(raw)
-		if err != nil {
-			return "", err
-		}
-		if _, ok := parseGitHubLocation(loc); !ok {
-			return loc, nil
 		}
 	}
-	return rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, ArchiveTarGz)))
+	loc, err := parseLocation(raw)
+	if err != nil {
+		return "", err
+	}
+	g, ok := parseGitHubLocation(loc)
+	if !ok && !held {
+		return loc, nil
+	}
+	addr, err := rq.Host.DownloadGrants().URL(rq, rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, ArchiveTarGz)))
+	return withDirectory(addr, g.Dir), err
 }
 
 // holdsArchive reports whether the remote holds the archive of a module version.

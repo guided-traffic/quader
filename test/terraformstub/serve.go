@@ -251,14 +251,19 @@ func (s *Server) serveModuleVersions(w http.ResponseWriter, ns, name, system str
 	writeJSON(w, map[string]any{"modules": []any{map[string]any{"source": m.path(), "versions": vs}}})
 }
 
-// serveModuleDownload answers 204 with the location registry.terraform.io gives a module on GitHub: a Git address pinned to a commit.
+// serveModuleDownload answers 204 with the location registry.terraform.io gives a module on GitHub: a Git address pinned to a commit, with
+// "//<dir>" for a module of a subdirectory.
 func (s *Server) serveModuleDownload(w http.ResponseWriter, r *http.Request, ns, name, system, ver string) {
 	m := s.module(ns, name, system)
 	if m == nil || !slices.Contains(m.versions, ver) {
 		writeErrors(w, http.StatusNotFound, "Not Found")
 		return
 	}
-	w.Header().Set("X-Terraform-Get", "git::https://"+withPort(s.cfg.GitHubHost, r.Host)+"/"+m.owner+"/"+m.repo+"?ref="+m.ref(ver))
+	repo := "git::https://" + withPort(s.cfg.GitHubHost, r.Host) + "/" + m.owner + "/" + m.repo
+	if m.dir != "" {
+		repo += "//" + m.dir
+	}
+	w.Header().Set("X-Terraform-Get", repo+"?ref="+m.ref(ver))
 	w.WriteHeader(http.StatusNoContent)
 }
 

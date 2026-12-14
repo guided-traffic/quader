@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -126,11 +127,13 @@ func (e *modEnv) repoID(key string) int64 {
 	return e.st.Number(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2`, modProject, key)
 }
 
-// TestR_TF_017_ARemotesGitHubModules runs the two cases on one installation: an archive fetched once, and a refused archive.
+// TestR_TF_017_ARemotesGitHubModules runs the three cases on one installation: an archive fetched once, a refused archive, and a module
+// of a subdirectory.
 func TestR_TF_017_ARemotesGitHubModules(t *testing.T) {
 	e := newModEnv(t, "tf-remote", "tf-refuse")
 	t.Run("fetched once", func(t *testing.T) { fetchedOnce(t, e, "tf-remote") })
 	t.Run("a refused archive stores nothing", func(t *testing.T) { refusedArchive(t, e, "tf-refuse") })
+	t.Run("a module of a subdirectory", func(t *testing.T) { subdirectory(t, e, "tf-remote") })
 }
 
 // fetchedOnce: the version list is the upstream's; the download answer of a GitHub location is Quader's archive with the grant; the
@@ -200,6 +203,65 @@ func refusedArchive(t *testing.T, e *modEnv, repo string) {
 	}
 	if n := e.st.Number(`SELECT count(*) FROM tf_versions WHERE repo_id = $1`, id); n != 0 {
 		t.Errorf("%d version rows stored", n)
+	}
+}
+
+// subdirectory: the stub's acme/subnet/aws lies in modules/subnet of its repository, and its location names it after "//". The download
+// answer is Quader's archive with "//modules/subnet" before the grant, as go-getter reads it; the client fetches the archive without the
+// subdirectory, which holds the whole repository (the module and the sibling it sources) without GitHub's top directory, fetched from the
+// codeload host once; a held version is answered with the subdirectory without asking the upstream (R-TF-017, Q-TF-60, Q-TF-62).
+func subdirectory(t *testing.T, e *modEnv, repo string) {
+	e.t = t
+	e.stub.Reset()
+	const subnet = "acme/subnet/aws"
+	answer := func() (dir, archive string) {
+		t.Helper()
+		a := e.get(repo, "v1/modules/"+subnet+"/2.0.0/download")
+		loc := a.Header.Get("X-Terraform-Get")
+		addr, query, _ := strings.Cut(loc, "?")
+		addr, dir, _ = strings.Cut(addr, "/archive.tar.gz//")
+		u, err := url.Parse(addr)
+		prefix := "/api/terraform/" + modProject + "/" + repo + "/"
+		if a.Status != http.StatusNoContent || err != nil || !strings.HasPrefix(u.Path, prefix) || !strings.Contains(query, "qdr_sig=") {
+			t.Fatalf("download answer of a subdirectory's module: %d %q", a.Status, loc)
+		}
+		return dir, strings.TrimPrefix(u.Path, prefix) + "/archive.tar.gz?" + query
+	}
+	dir, archive := answer()
+	if dir != terraformstub.SubnetDir {
+		t.Fatalf("the subdirectory of the answer: %q, want %q", dir, terraformstub.SubnetDir)
+	}
+	a := e.get(repo, archive)
+	if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Contains(names, "modules/subnet/main.tf") || !slices.Contains(names, "modules/shared/main.tf") {
+		t.Fatalf("archive: %d %v", a.Status, names)
+	}
+	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet); n != 1 {
+		t.Errorf("the codeload route was asked %d times, want once", n)
+	}
+	before := e.stub.Counts().OfKind(terraformstub.KindModuleDownload, "")
+	e.st.Exec(`UPDATE remote_cache_entries SET expires_at = now() - interval '1 hour' WHERE repo_id = $1 AND kind = 'metadata'`, e.repoID(repo))
+	if dir, _ := answer(); dir != terraformstub.SubnetDir {
+		t.Errorf("the subdirectory of a held version's answer: %q", dir)
+	}
+	if n := e.stub.Counts().OfKind(terraformstub.KindModuleDownload, ""); n != before {
+		t.Errorf("the download answer of a held version asked the upstream (%d requests, %d before)", n, before)
+	}
+}
+
+// gzipTarNames are the entry names of a gzip-compressed tar archive; nil when b is none.
+func gzipTarNames(b []byte) []string {
+	gz, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return nil
+	}
+	var names []string
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			return names
+		}
+		names = append(names, h.Name)
 	}
 }
 

@@ -104,7 +104,7 @@ A configuration's `required_providers` stays unchanged. Before a version's first
 
 The remote's own token, if it has one, goes to the registry's host only, never to the hosts the zips are downloaded from.
 
-A remote also serves the registry's modules by its bound host (`source = "<host>/<namespace>/<name>/<system>"` with a `version`). A module kept in a GitHub repository is fetched once from GitHub, stored, and shown with its README like a published one; a module kept anywhere else is fetched by the client itself, past Quader.
+A remote also serves the registry's modules by its bound host (`source = "<host>/<namespace>/<name>/<system>"` with a `version`). A module kept in a GitHub repository, or in its subdirectory, is fetched once from GitHub, stored, and shown with its README; a module kept anywhere else is fetched by the client itself, past Quader.
 
 | What happens | Why | What to do |
 |---|---|---|

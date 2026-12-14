@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -77,27 +78,35 @@ func TestR_TF_020_AMemberLeftOutListsWhatItHolds(t *testing.T) {
 }
 
 // TestR_TF_020_TheDownloadLocationOfAMember: a location that is the member's own archive address of the version, with or without a
-// grant, is the member's and is rewritten to the virtual repository's address; every other location is passed on, also an upstream's
-// that ends as this protocol's archive route does, which a remote member whose upstream is another Quader answers (R-TF-017, R-TF-018).
-// Microseconds.
+// grant and with the subdirectory a remote member adds (Q-TF-60), is the member's and is rewritten to the virtual repository's address
+// with that subdirectory; every other location is passed on, also an upstream's that ends as this protocol's archive route does, which a
+// remote member whose upstream is another Quader answers (R-TF-017, R-TF-018). Microseconds.
 func TestR_TF_020_TheDownloadLocationOfAMember(t *testing.T) {
 	const member = "https://q.example/api/terraform/infra/tf-remote/v1/modules/acme/network/aws/1.0.0/"
 	archiveURL := func(typ string) string { return member + archiveFile(typ) }
 	for _, c := range []struct {
-		loc, typ string
-		own      bool
+		loc, typ, dir string
+		own           bool
 	}{
-		{member + "archive.tar.gz?qdr_exp=1&qdr_sig=x", ArchiveTarGz, true},
-		{member + "archive.zip", ArchiveZip, true},
-		{"https://q.example/api/terraform/infra/tf-remote/v1/modules/acme/network/aws/1.1.0/archive.zip", "", false},
-		{"https://q.example/api/terraform/infra/tf-a/v1/modules/acme/network/aws/1.0.0/archive.tar.gz", "", false},
-		{"https://upstream.example/api/terraform/infra/tf-local/v1/modules/acme/network/aws/1.0.0/archive.tar.gz?qdr_sig=x", "", false},
-		{"git::https://github.example/acme/terraform-aws-network?ref=v1.0.0", "", false},
+		{member + "archive.tar.gz?qdr_exp=1&qdr_sig=x", ArchiveTarGz, "", true},
+		{member + "archive.zip", ArchiveZip, "", true},
+		{member + "archive.tar.gz//modules/vpc?qdr_exp=1&qdr_sig=x", ArchiveTarGz, "modules/vpc", true},
+		{member + "archive.tar.gz//modules/vpc", ArchiveTarGz, "modules/vpc", true},
+		{member + "archive.tar.gz//*?qdr_sig=x", "", "", false},
+		{member + "archive.tar.gz/x", "", "", false},
+		{"https://q.example/api/terraform/infra/tf-remote/v1/modules/acme/network/aws/1.1.0/archive.zip", "", "", false},
+		{"https://q.example/api/terraform/infra/tf-a/v1/modules/acme/network/aws/1.0.0/archive.tar.gz", "", "", false},
+		{"https://upstream.example/api/terraform/infra/tf-local/v1/modules/acme/network/aws/1.0.0/archive.tar.gz?qdr_sig=x", "", "", false},
+		{"git::https://github.example/acme/terraform-aws-network?ref=v1.0.0", "", "", false},
 	} {
-		typ, own := ownArchive(c.loc, archiveURL)
-		if typ != c.typ || own != c.own {
-			t.Errorf("ownArchive(%q) = %q, %v; want %q, %v", c.loc, typ, own, c.typ, c.own)
+		typ, dir, own := ownArchive(c.loc, archiveURL)
+		if typ != c.typ || dir != c.dir || own != c.own {
+			t.Errorf("ownArchive(%q) = %q, %q, %v; want %q, %q, %v", c.loc, typ, dir, own, c.typ, c.dir, c.own)
 		}
+	}
+	const virtual = "https://q.example/api/terraform/infra/tf-all/v1/modules/acme/network/aws/1.0.0/archive.tar.gz?qdr_member=infra%2Ftf-remote&qdr_sig=x"
+	if got, want := withDirectory(virtual, "modules/vpc"), strings.Replace(virtual, "?", "//modules/vpc?", 1); got != want {
+		t.Errorf("the virtual repository's answer: %q, want %q", got, want)
 	}
 }
 

@@ -22,12 +22,13 @@ import (
 // The modules of a remote (R-TF-017, Q-TF-12): a remote answers the module registry protocol of R-TF-005 for its upstream's modules,
 // on a host bound to it as a local repository does. The upstream's documents are stored and revalidated by the remote engine below the
 // module's folder; the archive of a version whose location is a GitHub source is its content, fetched once from codeload.github.com and
-// stored without GitHub's top directory (module_repack.go).
+// stored without GitHub's top directory (module_repack.go): the whole repository also for a location with a subdirectory, which the
+// download answer names as "//<dir>" (Q-TF-60), so a module's "../" sources inside the repository resolve as they do without Quader.
 //
 //	client                                  Quader (remote)                                 upstream
 //	v1/modules/…/versions        ───────▶   modules/…/versions  ─────────────────────────▶  GET <modules.v1>…/versions
 //	v1/modules/…/<v>/download    ───────▶   modules/…/<v>/location (the download answer) ─▶  GET <modules.v1>…/<v>/download
-//	                                        204, X-Terraform-Get: Quader's archive?grant, or the upstream's location unchanged
+//	                                        204, X-Terraform-Get: Quader's archive[//<dir>]?grant, or the upstream's location unchanged
 //	v1/modules/…/<v>/archive.tar.gz ────▶   modules/…/<v>/archive.tar.gz ────────────────▶  GET https://codeload.github.com/<o>/<r>/tar.gz/<ref>
 //
 // The download answer is stored as {"location": "<the upstream's location>"}, whether the upstream sent the header X-Terraform-Get
@@ -199,8 +200,8 @@ func parseModuleVersions(doc []byte) ([]string, error) {
 }
 
 // prepareModule checks a module document of the upstream before it is stored (R-TF-017): a version list must be one, a download answer
-// one location. A GitHub location maps the version's archive to its codeload address in the URL map (R-REPO-043), from where the
-// engine fetches it once.
+// one location. A GitHub location, with or without a subdirectory, maps the version's archive to its codeload address in the URL map
+// (R-REPO-043), from where the engine fetches it once.
 func prepareModule(p formats.Path, doc []byte) (formats.Prepared, error) {
 	s, _ := ParsePath(p.Path)
 	if s.Document == fileVersions {

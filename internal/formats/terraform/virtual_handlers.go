@@ -193,11 +193,12 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 	}
 	loc := answer.header.Get("X-Terraform-Get")
 	links := rq.Host.Links(res.served.rq)
-	if typ, own := ownArchive(loc, func(typ string) string { return links.Path(protocolV1 + ArchivePath(pkg, ver, typ)) }); own {
+	if typ, dir, own := ownArchive(loc, func(typ string) string { return links.Path(protocolV1 + ArchivePath(pkg, ver, typ)) }); own {
 		addr := archiveLocation(rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)), res.served.pm.Member.Name)
 		if loc, err = rq.Host.DownloadGrants().URL(rq, addr); err != nil {
 			return err
 		}
+		loc = withDirectory(loc, dir)
 	}
 	h := w.Header()
 	h.Set("X-Terraform-Get", loc)
@@ -216,18 +217,26 @@ func archiveLocation(archiveURL string, member qname.Repo) string {
 	return archiveURL + "?" + paramMember + "=" + url.QueryEscape(member.String())
 }
 
-// ownArchive reports whether a member's location names the member's own archive of the version, and of which type: the address its
-// handler builds (archiveURL of the type, the member's links), with whatever query its grant added. An upstream's location a remote
-// member passes on is never its own, also one whose path ends as this protocol's archive route does (another Quader's archive): that
-// location is the client's to fetch, as from the remote addressed directly (R-TF-017).
-func ownArchive(loc string, archiveURL func(typ string) string) (string, bool) {
+// ownArchive reports whether a member's location names the member's own archive of the version, of which type, and the subdirectory a
+// remote member's answer adds ("//<dir>", Q-TF-60): the address its handler builds (archiveURL of the type, the member's links), with
+// whatever query its grant added. An upstream's location a remote member passes on is never its own, also one whose path ends as this
+// protocol's archive route does (another Quader's archive): that location is the client's to fetch, as from the remote addressed directly
+// (R-TF-017).
+func ownArchive(loc string, archiveURL func(typ string) string) (typ, dir string, own bool) {
 	addr, _, _ := strings.Cut(loc, "?")
-	for _, typ := range []string{ArchiveTarGz, ArchiveZip} {
-		if addr == archiveURL(typ) {
-			return typ, true
+	for _, t := range []string{ArchiveTarGz, ArchiveZip} {
+		rest, ok := strings.CutPrefix(addr, archiveURL(t))
+		if !ok {
+			continue
+		}
+		if rest == "" {
+			return t, "", true
+		}
+		if d, ok := strings.CutPrefix(rest, "//"); ok && validDirectory(d) {
+			return t, d, true
 		}
 	}
-	return "", false
+	return "", "", false
 }
 
 // virtualArchive serves a module archive from the member its address names (Q-TF-87): the member whose download answer named it, through

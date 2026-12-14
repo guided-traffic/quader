@@ -96,10 +96,12 @@ func (p *providerDef) clone() *providerDef {
 	return &c
 }
 
-// moduleDef is a module of the corpus: its versions, oldest first, and the GitHub repository its locations name.
+// moduleDef is a module of the corpus: its versions, oldest first, the GitHub repository its locations name and, for a module of a
+// subdirectory of that repository, the subdirectory ("" for the repository's root).
 type moduleDef struct {
 	ns, name, system string
 	owner, repo      string
+	dir              string
 	versions         []string
 }
 
@@ -120,6 +122,7 @@ func defaultCorpus() ([]*providerDef, []*moduleDef) {
 		{ns: "acme", typ: "tiny", versions: []providerVersion{{"0.1.0", []Platform{{"linux", "amd64"}, {"linux", "arm64"}}}}},
 	}, []*moduleDef{
 		{ns: "acme", name: "network", system: "aws", owner: "acme", repo: "terraform-aws-network", versions: []string{"1.0.0", "1.1.0"}},
+		{ns: "acme", name: "subnet", system: "aws", owner: "acme", repo: "terraform-aws-platform", dir: SubnetDir, versions: []string{"2.0.0"}},
 	}
 }
 
@@ -200,8 +203,35 @@ func providerZip(typ, version string, p Platform) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// moduleArchive is the tar.gz the codeload route answers for a module version: one top directory <repo>-<ref>/ with main.tf and README.md, as
-// GitHub's archives have.
+// SubnetDir is the subdirectory of the repository acme/terraform-aws-platform that is the module acme/subnet/aws: a monorepo whose
+// modules/subnet uses its sibling modules/shared by "../shared", as a module of a subdirectory may.
+const SubnetDir = "modules/subnet"
+
+// archiveEntry is an entry of a module's archive below its top directory: a directory when its name ends in "/".
+type archiveEntry struct{ name, body string }
+
+// moduleEntries are the entries of a module version's tree. A module at the repository's root has main.tf and README.md, the README a
+// module's repository carries at its root, which Quader shows on the version's page (formats/terraform.md R-TF-022). A module of a
+// subdirectory lies there with a sibling it sources, and the repository's README at the root.
+func moduleEntries(m *moduleDef, version string) []archiveEntry {
+	body := fmt.Sprintf("# %s %s, a fixture of the Terraform test upstream.\noutput \"version\" {\n  value = %q\n}\n", m.path(), version, version)
+	readme := fmt.Sprintf("# %s\n\nRelease %s of a fixture of the Terraform test upstream.\n", m.path(), version)
+	if m.dir == "" {
+		return []archiveEntry{{"main.tf", body}, {"README.md", readme}}
+	}
+	parent, _, _ := strings.Cut(m.dir, "/")
+	return []archiveEntry{
+		{"README.md", "# " + m.owner + "/" + m.repo + "\n\nThe repository of a fixture of the Terraform test upstream; its modules lie below " + parent + "/.\n"},
+		{parent + "/", ""},
+		{m.dir + "/", ""},
+		{m.dir + "/main.tf", body + "module \"shared\" {\n  source = \"../shared\"\n}\n"},
+		{parent + "/shared/", ""},
+		{parent + "/shared/main.tf", "# The sibling of " + m.dir + " in a fixture of the Terraform test upstream.\n"},
+	}
+}
+
+// moduleArchive is the tar.gz the codeload route answers for a module version: one top directory <repo>-<ref>/ with the version's tree
+// (moduleEntries), as GitHub's archives have.
 // With loose, a file lies at the archive's root beside the top directory.
 func moduleArchive(m *moduleDef, version string, loose bool) ([]byte, error) {
 	var buf bytes.Buffer
@@ -216,21 +246,16 @@ func moduleArchive(m *moduleDef, version string, loose bool) ([]byte, error) {
 		return nil, err
 	}
 	top := m.repo + "-" + m.ref(version) + "/"
-	body := fmt.Sprintf("# %s %s, a fixture of the Terraform test upstream.\noutput \"version\" {\n  value = %q\n}\n", m.path(), version, version)
-	// The README a module's repository carries at its root, which Quader shows on the version's page (formats/terraform.md R-TF-022).
-	readme := fmt.Sprintf("# %s\n\nRelease %s of a fixture of the Terraform test upstream.\n", m.path(), version)
-	entries := []struct {
-		name string
-		body string
-		dir  bool
-	}{{top, "", true}, {top + "main.tf", body, false}, {top + "README.md", readme, false}}
+	entries := []archiveEntry{{top, ""}}
+	for _, e := range moduleEntries(m, version) {
+		entries = append(entries, archiveEntry{top + e.name, e.body})
+	}
 	if loose {
-		entries = append(entries, entries[1])
-		entries[len(entries)-1].name = "main.tf"
+		entries = append(entries, archiveEntry{"main.tf", entries[1].body})
 	}
 	for _, e := range entries {
 		h := &tar.Header{Name: e.name, Mode: 0o644, ModTime: zipTime, Size: int64(len(e.body)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}
-		if e.dir {
+		if strings.HasSuffix(e.name, "/") {
 			h.Typeflag, h.Mode = tar.TypeDir, 0o755
 		}
 		if err := tw.WriteHeader(h); err != nil {

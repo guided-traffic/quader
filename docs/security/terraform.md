@@ -265,8 +265,8 @@ download answer names where a version's source lies; Quader stores that answer a
 ```
  upstream download answer ──▶ AcceptResponse: {"location": …} (bounded, no control character) ──▶ stored as metadata
       │
-      ├─ git::https://github.com/<o>/<r>?ref=<ref> ──▶ URL map: archive.tar.gz ◀── https://codeload.github.com/<o>/<r>/tar.gz/<ref>
-      │      answer: <repo URL>…/archive.tar.gz?<grant>            fetched once through the remote's egress (codeload.github.com must be
+      ├─ git::https://github.com/<o>/<r>[//<dir>]?ref=<ref> ──▶ URL map: archive.tar.gz ◀── https://codeload.github.com/<o>/<r>/tar.gz/<ref>
+      │      answer: <repo URL>…/archive.tar.gz[//<dir>]?<grant>   fetched once through the remote's egress (codeload.github.com must be
       │                                                            the upstream's host or an extra host; no credential goes there)
       │      rewritten as it arrives without its one top directory, each entry checked as an upload's is, then stored with the
       │      version's rows
@@ -274,9 +274,12 @@ download answer names where a version's source lies; Quader stores that answer a
       └─ every other location ──▶ answered unchanged: the client fetches it itself (H-2963)
 ```
 
-**What a translation cannot do.** It never changes the tree a configuration installs: only a GitHub repository at one ref with nothing
-else in its address is translated, and its `ref` must be a name codeload's path carries as it is (no `..`, no leading `-`, no escaped
-segment), so the codeload address is built from validated parts only and names no other host or path. The location is the upstream's
+**What a translation cannot do.** It never changes the tree a configuration installs: only a GitHub repository at one ref, with at most
+a subdirectory, is translated, and its `ref` must be a name codeload's path carries as it is (no `..`, no leading `-`, no escaped
+segment), so the codeload address is built from validated parts only and names no other host or path. The subdirectory never reaches
+codeload: it goes into Quader's answer, after the archive's path, and the client resolves it inside the archive it unpacked. Its grammar
+(plain segments, none `.` or `..`, no glob, no escape) keeps it inside that archive; a held version takes it from the stored download
+answer, never from a guess. The location is the upstream's
 word: a compromised or hostile upstream can name any GitHub repository, as it could for a client without Quader; Quader fetches from
 `codeload.github.com` only, and only where the remote's egress rules let it.
 
@@ -306,7 +309,8 @@ A virtual repository holds no key, no file and no row of its own; every answer i
  version list: merged, each version as its first member wrote it
  one version: first member that holds it ──▶ its archive or zips, SHA256SUMS, signature and key
       │ the member's own URLs are rewritten to the virtual's path, with a grant of the reader's token;
-      │ a module's archive URL names that member (qdr_member); an upstream location a remote passes through stays as it is (H-2963)
+      │ a module's archive URL names that member (qdr_member) and keeps a remote member's //<dir>; an upstream location a remote
+      │ passes through stays as it is (H-2963)
       ▼
  a module's archive from the member its URL names, a zip through the engine's tiers; a grant is decided as the token's own read of the
  virtual
@@ -413,12 +417,19 @@ re-publish rule (Q-TF-80) keeps it from changing afterwards.
 
 ### H-2963 · Remote module locations outside GitHub bypass Quader
 
-Live with R-TF-017 (TF-7). A module of a remote whose upstream location is not a translated GitHub source (another Git host, a
-subdirectory of a GitHub repository, S3, GCS, a URL of the upstream's own) is answered with the upstream's location unchanged, and the
-client fetches it from there: no cache, no malware scan, no delivery rule on the archive, and an installation without internet access
+Live with R-TF-017 (TF-7), narrowed by FC-27 (2026-12-14), since when a subdirectory of a GitHub repository at one ref is translated. A
+module of a remote whose upstream location is not a translated GitHub source (another Git host, a GitHub location with something else in
+it: a parameter beside `ref`, no `ref`, a subdirectory the clients would clean or expand; S3, GCS, a URL of the upstream's own) is
+answered with the upstream's location unchanged, and the client fetches it from there: no cache, no malware scan, no delivery rule on the archive, and an installation without internet access
 fails at that fetch. The version list and the download answer still pass Quader's read and delivery rules. Real for modules of the public
 registries hosted elsewhere and for registries that serve their own archives (GitLab's, HCP Terraform, another Quader), also through a
 virtual repository that lists the remote (R-TF-020): it hands on the same location.
+
+### H-3632 · A remote's module of a subdirectory shows its repository's README
+
+Live with R-TF-017 and R-TF-022 since FC-27. The fill reads the README at the stored archive's root, and for a module of a subdirectory
+that is the repository's, not the module's: the fill sees only the archive, not the download answer that names the subdirectory. A reader
+of the version's page is shown the monorepo's text as the module's, links included; what is installed is not affected.
 
 ### H-2965 · A remote module is cached as its first fetch, with nothing to verify it against
 

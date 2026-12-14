@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -163,59 +164,116 @@ func cacheModuleArchive(h *formattest.Host) error {
 	return err
 }
 
-// moduleRemoteHost is a remote repository over the fake upstream, with the grants of the routes' tests.
+// storedRemote is the fake upstream behind the remote engine's store: a document the upstream answered is stored, and a request of the
+// cache view (CacheView) reads what is stored without asking the upstream, as the engine serves it (R-REPO-032).
+type storedRemote struct {
+	*formattest.MemRemote
+	mu     sync.Mutex
+	stored map[string][]byte
+}
+
+func (s *storedRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
+	s.mu.Lock()
+	b, ok := s.stored[p.Path]
+	s.mu.Unlock()
+	if rq.CacheView {
+		if !ok {
+			return nil, errs.NotFoundBecause("this request is answered from the cache alone")
+		}
+		return &formats.RemoteDocument{Size: int64(len(b)), Bytes: func(context.Context) ([]byte, error) { return bytes.Clone(b), nil }}, nil
+	}
+	d, err := s.MemRemote.Metadata(ctx, rq, p, variant)
+	if err != nil || d.Status.Negative {
+		return d, err
+	}
+	if b, err = d.Bytes(ctx); err == nil {
+		s.mu.Lock()
+		s.stored[p.Path] = b
+		s.mu.Unlock()
+	}
+	return d, err
+}
+
+// moduleRemoteHost is a remote repository over the fake upstream behind a store, with the grants of the routes' tests.
 func moduleRemoteHost(m *formattest.MemRemote, edit func(*formattest.HostOptions)) *formattest.Host {
 	o := hostOptions()
-	o.Class, o.RemoteURL, o.Remote, o.Grants = formats.Remote, upstreamOrigin+"/", m, grantOf{}
+	o.Class, o.RemoteURL, o.Remote, o.Grants = formats.Remote, upstreamOrigin+"/", &storedRemote{MemRemote: m, stored: map[string][]byte{}}, grantOf{}
 	if edit != nil {
 		edit(&o)
 	}
 	return formattest.NewHost(Format{}, o)
 }
 
-// TestR_TF_017_TheLocationOfARemoteModule: a GitHub source at one ref, in go-getter's forced form or its shorthand, becomes the archive
-// at codeload.github.com; every other location (another host, a subdirectory, a parameter beside ref, no ref, a user, a port, SSH, a
-// ref codeload's path would not carry as it is) is passed to the client as the upstream wrote it (R-TF-017, Q-TF-12, Q-TF-60, H-2963).
+// TestR_TF_017_TheLocationOfARemoteModule: a GitHub source at one ref, in go-getter's forced form or its shorthand, with or without a
+// subdirectory, becomes the archive at codeload.github.com and the subdirectory the client descends into, the shorthand's path below the
+// repository joined with the part after "//" as Terraform's and OpenTofu's detection join them; every other location (another host, a
+// subdirectory that is a glob or not as written, a parameter beside ref, no ref, a user, a port, SSH, a ref codeload's path would not
+// carry as it is) is passed to the client as the upstream wrote it (R-TF-017, Q-TF-12, Q-TF-60, H-2963). Microseconds.
 func TestR_TF_017_TheLocationOfARemoteModule(t *testing.T) {
 	const sha = moduleCommit
+	const net = "https://codeload.github.com/acme/net/tar.gz/v1.2.0"
 	for _, tc := range []struct {
-		loc, codeload string
+		loc, codeload, dir string
 	}{
-		{"git::https://github.com/terraform-aws-modules/terraform-aws-vpc?ref=" + sha, "https://codeload.github.com/terraform-aws-modules/terraform-aws-vpc/tar.gz/" + sha},
-		{"git::https://github.com/acme/net.git?ref=v1.2.0", "https://codeload.github.com/acme/net/tar.gz/v1.2.0"},
-		{"git::https://GitHub.com/acme/net?ref=release/1.x", "https://codeload.github.com/acme/net/tar.gz/release/1.x"},
-		{"github.com/acme/net?ref=v1.2.0", "https://codeload.github.com/acme/net/tar.gz/v1.2.0"},
-		{"github.com/acme/net.git?ref=" + sha, "https://codeload.github.com/acme/net/tar.gz/" + sha},
+		{"git::https://github.com/terraform-aws-modules/terraform-aws-vpc?ref=" + sha, "https://codeload.github.com/terraform-aws-modules/terraform-aws-vpc/tar.gz/" + sha, ""},
+		{"git::https://github.com/acme/net.git?ref=v1.2.0", net, ""},
+		{"git::https://GitHub.com/acme/net?ref=release/1.x", "https://codeload.github.com/acme/net/tar.gz/release/1.x", ""},
+		{"github.com/acme/net?ref=v1.2.0", net, ""},
+		{"github.com/acme/net.git?ref=" + sha, "https://codeload.github.com/acme/net/tar.gz/" + sha, ""},
+		// a subdirectory
+		{"git::https://github.com/acme/net//modules/vpc?ref=v1.2.0", net, "modules/vpc"},
+		{"git::https://github.com/acme/net.git//modules/vpc?ref=v1.2.0", net, "modules/vpc"},
+		{"github.com/acme/net//modules/vpc?ref=v1.2.0", net, "modules/vpc"},
+		{"github.com/acme/net.git//vpc?ref=v1.2.0", net, "vpc"},
+		{"github.com/acme/net/modules/vpc?ref=v1.2.0", net, "modules/vpc"},
+		{"github.com/acme/net/modules//vpc?ref=v1.2.0", net, "modules/vpc"},
 		// passed through
-		{"git::https://github.com/acme/net//modules/vpc?ref=v1.2.0", ""},
-		{"git::https://github.com/acme/net?ref=v1.2.0&depth=1", ""},
-		{"git::https://github.com/acme/net?ref=v1&ref=v2", ""},
-		{"git::https://github.com/acme/net", ""},
-		{"git::https://github.com/acme?ref=v1", ""},
-		{"git::https://github.com/acme/net/tree?ref=v1", ""},
-		{"git::https://user@github.com/acme/net?ref=v1", ""},
-		{"git::https://github.com:8443/acme/net?ref=v1", ""},
-		{"git::http://github.com/acme/net?ref=v1", ""},
-		{"git::ssh://git@github.com/acme/net.git?ref=v1", ""},
-		{"git@github.com:acme/net.git?ref=v1", ""},
-		{"git::https://github.com/acme/net?ref=v1#frag", ""},
-		{"git::https://github.com/acme/net?ref=../../x", ""},
-		{"git::https://github.com/acme/net?ref=-v1", ""},
-		{"git::https://github.com/acme/n%2Fet?ref=v1", ""},
-		{"git::https://github.com/-acme/net?ref=v1", ""},
-		{"git::https://github.com.evil.example/acme/net?ref=v1", ""},
-		{"git::https://gitlab.com/acme/net.git?ref=v1", ""},
-		{"https://example.com/net-1.2.0.tar.gz", ""},
-		{"s3::https://s3.amazonaws.com/bucket/net.zip", ""},
-		{"gcs::https://www.googleapis.com/storage/v1/bucket/net.zip", ""},
-		{"https://registry.upstream.test/v1/modules/acme/net/aws/1.2.0/archive.tar.gz?sig=x", ""},
+		{"git::https://github.com/acme/net//modules/*?ref=v1.2.0", "", ""},
+		{"git::https://github.com/acme/net//?ref=v1.2.0", "", ""},
+		{"git::https://github.com/acme/net//modules/../x?ref=v1.2.0", "", ""},
+		{"git::https://github.com/acme/net//modules/vpc/?ref=v1.2.0", "", ""},
+		{"git::https://github.com/acme/net//modules%2Fvpc?ref=v1.2.0", "", ""},
+		{"git::https://github.com/acme/net//a//b?ref=v1.2.0", "", ""},
+		{"git::https://github.com/acme/net/modules//vpc?ref=v1.2.0", "", ""},
+		{"git::https://github.com/acme/net?ref=v1.2.0//modules/vpc", "", ""},
+		{"github.com/acme/net//modules/vpc", "", ""},
+		{"github.com/acme/net/?ref=v1.2.0", "", ""},
+		{"git::https://github.com/acme/net?ref=v1.2.0&depth=1", "", ""},
+		{"git::https://github.com/acme/net?ref=v1&ref=v2", "", ""},
+		{"git::https://github.com/acme/net", "", ""},
+		{"git::https://github.com/acme?ref=v1", "", ""},
+		{"git::https://github.com/acme/net/tree?ref=v1", "", ""},
+		{"git::https://user@github.com/acme/net?ref=v1", "", ""},
+		{"git::https://github.com:8443/acme/net?ref=v1", "", ""},
+		{"git::http://github.com/acme/net?ref=v1", "", ""},
+		{"git::ssh://git@github.com/acme/net.git?ref=v1", "", ""},
+		{"git@github.com:acme/net.git?ref=v1", "", ""},
+		{"git::https://github.com/acme/net?ref=v1#frag", "", ""},
+		{"git::https://github.com/acme/net?ref=../../x", "", ""},
+		{"git::https://github.com/acme/net?ref=-v1", "", ""},
+		{"git::https://github.com/acme/n%2Fet?ref=v1", "", ""},
+		{"git::https://github.com/-acme/net?ref=v1", "", ""},
+		{"git::https://github.com.evil.example/acme/net?ref=v1", "", ""},
+		{"git::https://gitlab.com/acme/net.git?ref=v1", "", ""},
+		{"https://example.com/net-1.2.0.tar.gz", "", ""},
+		{"s3::https://s3.amazonaws.com/bucket/net.zip", "", ""},
+		{"gcs::https://www.googleapis.com/storage/v1/bucket/net.zip", "", ""},
+		{"https://registry.upstream.test/v1/modules/acme/net/aws/1.2.0/archive.tar.gz?sig=x", "", ""},
 	} {
 		g, ok := parseGitHubLocation(tc.loc)
 		switch {
 		case tc.codeload == "" && ok:
-			t.Errorf("%s: translated to %s, want it passed through", tc.loc, g.CodeloadURL())
-		case tc.codeload != "" && (!ok || g.CodeloadURL() != tc.codeload):
-			t.Errorf("%s: %v %q, want %s", tc.loc, ok, g.CodeloadURL(), tc.codeload)
+			t.Errorf("%s: translated to %s //%s, want it passed through", tc.loc, g.CodeloadURL(), g.Dir)
+		case tc.codeload != "" && (!ok || g.CodeloadURL() != tc.codeload || g.Dir != tc.dir):
+			t.Errorf("%s: %v %q //%q, want %s //%q", tc.loc, ok, g.CodeloadURL(), g.Dir, tc.codeload, tc.dir)
+		}
+	}
+	for addr, want := range map[string]string{
+		"https://q.example/v1/archive.tar.gz?qdr_exp=1&qdr_sig=x": "https://q.example/v1/archive.tar.gz//modules/vpc?qdr_exp=1&qdr_sig=x",
+		"https://q.example/v1/archive.tar.gz":                     "https://q.example/v1/archive.tar.gz//modules/vpc",
+	} {
+		if got := withDirectory(addr, "modules/vpc"); got != want {
+			t.Errorf("withDirectory(%q) = %q, want %q", addr, got, want)
 		}
 	}
 }
@@ -366,6 +424,56 @@ func TestR_TF_017_TheModuleProtocolOfARemote(t *testing.T) {
 	}
 	if slices.Contains(m.Asked()[asked:], "metadata "+LocationPath(moduleUpstreamPkg, moduleGitHub)) {
 		t.Errorf("the download answer of a held version asked the upstream: %v", m.Asked()[asked:])
+	}
+}
+
+// TestR_TF_017_AModuleOfASubdirectory: an upstream location with a subdirectory is fetched as the repository's archive at the ref and
+// answered as Quader's archive address with "//<dir>" before the grant; a held version is answered with the subdirectory of its stored
+// download answer without asking the upstream, and one whose answer is not stored asks the upstream for it rather than guess the
+// subdirectory (R-TF-017, Q-TF-60, Q-TF-62). Microseconds.
+func TestR_TF_017_AModuleOfASubdirectory(t *testing.T) {
+	ctx := context.Background()
+	base := "v1/modules/" + moduleUpstreamPkg + "/"
+	want := formattest.DefaultBaseURL + "/api/terraform/it/main/" + base + moduleGitHub + "/archive.tar.gz//modules/vpc?qdr_sig=test"
+	location := LocationPath(moduleUpstreamPkg, moduleGitHub)
+	download := func(h *formattest.Host, what string) {
+		t.Helper()
+		r, _ := h.Serve(ctx, http.MethodGet, base+moduleGitHub+"/download", nil, false)
+		if r.Code != http.StatusNoContent || r.Header().Get("X-Terraform-Get") != want {
+			t.Errorf("download %s: %d %q, want %q", what, r.Code, r.Header().Get("X-Terraform-Get"), want)
+		}
+	}
+	m := moduleUpstream()
+	m.Docs[location] = locationDoc("github.com/acme/terraform-aws-network//modules/vpc?ref=" + moduleCommit)
+	h := moduleRemoteHost(m, nil)
+	download(h, "of a location with a subdirectory")
+	rq, err := h.NewRequest(ctx, http.MethodGet, base+moduleGitHub+"/archive.tar.gz", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (remoteAdapter{}).BeforeArtifact(ctx, h, rq, formats.Path{Path: ArchivePath(moduleUpstreamPkg, moduleGitHub, ArchiveTarGz)}); err != nil {
+		t.Errorf("the gate of the archive: %v, want it fetched", err)
+	}
+	if err := cacheModuleArchive(h); err != nil {
+		t.Fatalf("store the archive: %v", err)
+	}
+	delete(m.Docs, location)
+	asked := len(m.Asked())
+	download(h, "of a held version")
+	if slices.Contains(m.Asked()[asked:], "metadata "+location) {
+		t.Errorf("the download answer of a held version asked the upstream: %v", m.Asked()[asked:])
+	}
+
+	// The archive is held, its download answer was never stored: the upstream is asked for it.
+	m = moduleUpstream()
+	m.Docs[location] = locationDoc("git::https://github.com/acme/terraform-aws-network.git//modules/vpc?ref=" + moduleCommit)
+	h = moduleRemoteHost(m, nil)
+	if err := cacheModuleArchive(h); err != nil {
+		t.Fatalf("store the archive: %v", err)
+	}
+	download(h, "of a held version without a stored download answer")
+	if !slices.Contains(m.Asked(), "metadata "+location) {
+		t.Errorf("the subdirectory was not read from the upstream: %v", m.Asked())
 	}
 }
 
