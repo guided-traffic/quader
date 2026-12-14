@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/npm/semver"
@@ -21,7 +20,6 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 )
 
 // The reindex of an npm repository (formats/npm.md R-NPM-035, R-REPO-016; internal/meta/postgres/queries/npm_reindex.sql). On a local
@@ -34,8 +32,7 @@ import (
 // is saved after the step commits, so it never runs ahead of the committed writes; a step repeated after a drain or a lost worker
 // changes nothing, because the rebuild is idempotent.
 //
-// On a virtual repository the transaction that records the reindex drops the merged documents on every replica through the change area
-// cache_invalidation (R-ARCH-018), and the job has nothing to do. A remote repository has no reindex (api/v1.reindexerOf answers 405).
+// A remote or a virtual repository has no reindex (api/v1.reindexerOf answers 400).
 
 // ReindexJobKind is the reindex of an npm repository (queue index, coalesce, key "index:<repository id>", the key R-REPO-016 uses for a
 // reindex, so a reindex that waits or runs is the conflict of the next request).
@@ -67,11 +64,6 @@ type TarballReader func(ctx context.Context, r io.Reader) (*tarball.Result, erro
 // the early-eviction signal the package writer attaches for a raised package (Q-ARCH-259). nil signals nothing.
 type Raised func(tx meta.Tx, repoID int64, name string)
 
-// Notifier records a change of a change area in the transaction that makes it; *cluster.Changes implements it.
-type Notifier interface {
-	Notify(tx meta.Tx, area string, version int, payload any) error
-}
-
 // runningJobs is what the reindex's enqueue needs beyond Jobs: the job that runs under a dedup key. *jobs.Queue implements it; the
 // restore's refusing queue does not, and a replica with it has no reindex.
 type runningJobs interface {
@@ -95,17 +87,12 @@ func RegisterReindexJob(r *jobs.Registry, run jobs.Handler) {
 func (s *Store) ReindexKind() string { return ReindexJobKind }
 
 // Reindex enqueues the reindex the endpoint asks for (R-REPO-016, R-NPM-035), in the caller's transaction. It implements
-// api/v1.Reindexer. A reindex that waits or runs enqueues nothing and is reported as the conflict with that job. The reindex of a
-// virtual repository drops its merged documents on every replica in the same transaction: a change of the area cache_invalidation that
-// names the repository, which a replica applies at its next change-log poll also when it missed the Valkey message (R-REPO-016).
+// api/v1.Reindexer. A reindex that waits or runs enqueues nothing and is reported as the conflict with that job. The endpoint refuses a
+// virtual repository, whose merged documents the cache invalidation drops (R-REPO-016, R-REPO-045).
 func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string) (job jobs.Job, conflict bool, err error) {
 	queue, ok := s.o.Jobs.(runningJobs)
 	if !ok {
 		return jobs.Job{}, false, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "npm: this replica queues no reindex.")
-	}
-	qs, err := queries(tx)
-	if err != nil {
-		return jobs.Job{}, false, err
 	}
 	key := ReindexDedupKey(repoID)
 	if running, ok, err := queue.Running(ctx, tx, key); err != nil {
@@ -118,17 +105,6 @@ func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string
 	})
 	if err != nil || !res.Created {
 		return res.Job, err == nil, err
-	}
-	classes, err := qs.NPMReindexRepository(ctx, repoID)
-	if err != nil {
-		return jobs.Job{}, false, err
-	}
-	if len(classes) == 1 && classes[0] == "virtual" && s.o.Notifier != nil {
-		if err := s.o.Notifier.Notify(tx, cluster.AreaCacheInvalidation, invalidation.PayloadVersion, invalidation.Payload{
-			Kind: invalidation.KindVirtual, Repo: repoID, Prefix: invalidation.EncodePrefix(""), Scope: invalidation.ScopeMetadata,
-		}); err != nil {
-			return jobs.Job{}, false, err
-		}
 	}
 	return res.Job, false, nil
 }
@@ -184,8 +160,8 @@ type reindexCheckpoint struct {
 }
 
 // ReindexHandler is the handler of npm-reindex over the data port. On a local repository it reads every live version's tarball with
-// read and writes what differs (raised signals the packages it changed); the progress counts the packages read. Any other repository
-// (a virtual one, whose merged documents the request dropped) has nothing to rebuild: the job ends with nothing done.
+// read and writes what differs (raised signals the packages it changed); the progress counts the packages read. A job for any other
+// repository has nothing to rebuild and ends with nothing done.
 func ReindexHandler(s *Store, read TarballReader, raised Raised) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		repoID, err := strconv.ParseInt(run.TargetKey, 10, 64)

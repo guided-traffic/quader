@@ -13409,6 +13409,32 @@ each stored tag (a request per tag, and a tag the upstream dropped is missed).
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048;
 [formats/ollama.md](spec/formats/ollama.md) R-OLL-015, Q-OLL-63.
 
+### ADR-584 · A reindex is offered only where a repository keeps an index of its own
+
+**Status:** Decided by the development agent on 2026-12-15, building sweep package SW-18
+([Q-REPO-603](spec/repositories-and-proxy.md#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed));
+it stands until the owner objects.
+
+**Context.** Two requirements specified `POST …/reindex`. R-OPS-022 promised a path scope, two modes, a dry run and a refusal of remote
+and virtual repositories, and none was built. R-REPO-016's route accepted every virtual repository: most formats' jobs did nothing there,
+npm's dropped the merged cache that the cache invalidation drops too, and Debian's merged and signed the suites again.
+
+**Decision.** R-REPO-016 is the one requirement. A remote repository, and a virtual one whose format builds no index for it, answer
+`400 not_applicable`; a local repository of a format without a reindex keeps `405 not_applicable`
+([Q-API-575](spec/api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405)). A format's data port that keeps
+a virtual repository's index implements `v1.VirtualIndexer`; Debian's is the one today. The path scope, the modes and the dry run are
+dropped.
+
+**Consequences.** npm's virtual reindex, and the data port's `Notifier` it needed, are gone; a virtual npm repository's merged documents
+are dropped by **Invalidate cache** (R-REPO-045). The screens offered the reindex only where it stays. A format that one day builds a
+virtual index implements the interface.
+
+**Alternatives considered.** Refusing every virtual repository, Debian's included: it would take away the immediate rebuild of a virtual
+Debian index that its page offers. Building R-OPS-022's options: a reindex steps through the repository with a checkpoint and is cheap
+enough to run whole, and a dry run does the work of the run.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-016, Q-REPO-603; [api-and-ui.md](spec/api-and-ui.md) Q-API-575.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -13564,10 +13590,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-231 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+232 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 231 questions</summary>
+<summary>Q-API: 232 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13802,6 +13828,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-571](spec/api-and-ui.md#q-api-571--a-kept-versions-reasons-are-a-closed-list-of-kinds-with-a-detail-on-every-item) | A kept version's reasons are a closed list of kinds with a detail, on every item | Decided by the development agent on 2026-12-14 (RS-40) | (a) `CleanupRunItem.reasons`, an array always present (empty on a row that is not `kept`), of `{kind, detail}` with `kind` an enum of the core's and the formats' kinds; `CleanupRun.kept`; the unsaved preview's `kept` and `keptItems` (at most 20) beside its `items` | — |
 | [Q-API-572](spec/api-and-ui.md#q-api-572--the-reduced-view-of-a-local-repository-says-whether-package-ownership-is-on) | The reduced view of a local repository says whether package ownership is on | Decided by the development agent on 2026-12-14 (SW-6a) | (a) `packageOwnership` (`enforce`, `off`) in the reduced view of a local repository of a format with package names, absent elsewhere | — |
 | [Q-API-573](spec/api-and-ui.md#q-api-573--the-description-of-a-file-names-its-package-as-the-search-does) | The description of a file names its package as the search does | Decided by the development agent on 2026-12-14 (SW-6b) | (a) The same `FilePackage` as the hit, `{id, name, key, version}`, from the same read of the version row | — |
+| [Q-API-575](spec/api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405) | A reindex refuses a class with 400 and a format with 405 | Decided by the development agent on 2026-12-15 (sweep package SW-18) | (a) `400 not_applicable` for the class, `405 not_applicable` for the format | [ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own) |
 
 </details>
 
@@ -17236,10 +17263,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-304 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+305 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 304 questions</summary>
+<summary>Q-REPO: 305 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17547,6 +17574,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-600](spec/repositories-and-proxy.md#q-repo-600--the-cleanup-counts-a-documents-period-from-its-recorded-use-plus-the-records-lag) | The cleanup counts a document's period from its recorded use plus the record's lag | Decided by the development agent on 2026-12-14 (RS-5) | (a) The job removes an entry whose recorded use is older than the period plus 61 minutes | — |
 | [Q-REPO-601](spec/repositories-and-proxy.md#q-repo-601--the-systems-work-is-no-use-of-a-document) | The system's work is no use of a document | Decided by the development agent on 2026-12-14 (RS-5) | (a) Only a client's request is a use; a background request is none | — |
 | [Q-REPO-602](spec/repositories-and-proxy.md#q-repo-602--a-background-fill-refuses-a-path-that-breaks-the-rules-of-a-clients-path-as-invalid_path) | A background fill refuses a path that breaks the rules of a client's path as `invalid_path` | Decided by the development agent on 2026-12-14 (package FC-50) | (a) A reason of its own, `invalid_path`, the code `CheckPath` answers a client with | — |
+| [Q-REPO-603](spec/repositories-and-proxy.md#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed) | R-OPS-022 is merged into R-REPO-016, and only a repository with an index of its own is reindexed | Decided by the development agent on 2026-12-15 (sweep package SW-18) | (a) R-REPO-016 stands, R-OPS-022's promises go; a remote and a virtual repository answer `400 not_applicable`, except a virtual Debian one, whose index is built by a job | [ADR-584](#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own) |
 
 </details>
 

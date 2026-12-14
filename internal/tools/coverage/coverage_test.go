@@ -333,8 +333,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// requirement): 1693 + 1.
 		// 1714 since Hugging Face's local and virtual classes are specified (L3: R-HF-020 to R-HF-039, all P2, not built):
 		// 1694 + 20.
-		if len(m.Reqs) != 1714 || count[prioMVP] != 753 || count[prioP1] != 817 || count[prioP2] != 143 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1714 (753, 817, 143)",
+		// 1713 since the metadata reindex R-OPS-022 (P1) is merged into R-REPO-016 (Q-REPO-603): 1714 - 1.
+		if len(m.Reqs) != 1713 || count[prioMVP] != 753 || count[prioP1] != 816 || count[prioP2] != 143 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 1713 (753, 816, 143)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

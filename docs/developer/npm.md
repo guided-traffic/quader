@@ -450,8 +450,8 @@ Nothing asks an upstream, so it runs on the role `api` too.
 
 `POST …/reindex` (R-NPM-035, Q-NPM-106, Q-NPM-107) reaches `Store.Reindex` of [formatdata/npm/reindex.go](../../internal/formatdata/npm/reindex.go),
 the `api/v1.Reindexer` the composition root finds on the data port (`reindexers` in [wire_formats.go](../../internal/app/wire_formats.go)).
-It enqueues `npm-reindex` on `index:<repository id>`; on a virtual repository the same transaction notifies `cache_invalidation` with the
-kind `virt` (`Options.Notifier`), and the job ends at once. On a local repository `ReindexHandler` runs `reindexPass`:
+It enqueues `npm-reindex` on `index:<repository id>`; the endpoint refuses a remote or virtual repository before (`reindexerOf` of
+[api/v1/reindex.go](../../internal/api/v1/reindex.go)). `ReindexHandler` runs `reindexPass`:
 
 | Step | Function | Transaction |
 |---|---|---|

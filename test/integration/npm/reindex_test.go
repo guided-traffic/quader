@@ -17,14 +17,12 @@ import (
 // runs; its checkpoint is set to the third package, as a run released after its third package would have left it (R-ARCH-016). The
 // worker that takes it reads only the fourth and the fifth: their file count is two again and their revision rose, the first three keep
 // theirs and their cleared count. A second reindex restores those three and raises nothing else, and the version document answers
-// dist.fileCount 2. The reindex of a virtual repository records the drop of its merged documents in the change area cache_invalidation,
-// and its job ends at once.
+// dist.fileCount 2.
 // One stack, five tarballs of about 200 bytes, about 2 s.
 func TestR_NPM_035_AReindexRestoresTheFileCountAfterItsCheckpoint(t *testing.T) {
 	e := newEnv(t)
 	keeper := e.st.User("keeper")
-	e.st.Repository("npm-reindex-all", "virtual", "npm", `{}`)
-	e.st.Policy("npm-keepers", []string{"read", "manage"}, []string{"npm-local", "npm-reindex-all"}, keeper)
+	e.st.Policy("npm-keepers", []string{"read", "manage"}, []string{"npm-local"}, keeper)
 	tokKeeper := e.st.Token(keeper, scope.Default())
 	web := e.replica("web-a")
 	names := []string{"reindex-a", "reindex-b", "reindex-c", "reindex-d", "reindex-e"}
@@ -80,16 +78,6 @@ func TestR_NPM_035_AReindexRestoresTheFileCountAfterItsCheckpoint(t *testing.T) 
 	if v := e.get(web, "npm-local", names[0]+"/1.0.0", e.tokA); v.Status != 200 || json.Unmarshal(v.Body, &doc) != nil || doc.Dist.FileCount != 2 {
 		t.Errorf("the version document after the reindex: %d %s", v.Status, v.Body)
 	}
-
-	if ans := e.st.Do(api, "POST", "/api/v1/projects/it/repositories/npm-reindex-all/reindex", tokKeeper, nil); ans.Status != 202 {
-		t.Fatalf("reindex of the virtual repository: %d %s", ans.Status, ans.Body)
-	}
-	virtual := e.st.Number(`SELECT id FROM repositories WHERE key = 'npm-reindex-all'`)
-	if n := e.st.Number(`SELECT count(*) FROM cluster_change WHERE area = 'cache_invalidation' AND payload->'p'->>'k' = 'virt'
-		AND (payload->'p'->>'r')::bigint = $1`, virtual); n != 1 {
-		t.Errorf("%d drops of the virtual repository's merged documents recorded, want 1", n)
-	}
-	waitReindexes(t, e, 3) // the virtual repository's job has nothing to do
 }
 
 // waitReindexes waits until n reindex jobs of npm have succeeded.

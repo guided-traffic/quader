@@ -6535,7 +6535,7 @@ rule and no filter by target.
 
 | Decision | Options | Choice and why |
 |---|---|---|
-| Where the section reads the reindex | (a) `GET …/reindex` beside the `POST`: the newest job of the format's reindex kind for the repository, for whoever may manage it, `405` where the `POST` is (chosen); (b) the job list filtered in the browser by kind and target; (c) the job read opened to a holder of `manage` on the job's target | (a): a manager sees every reindex of the repository, as a mirror's status names its pass (R-REPO-056); (b) misses every job another person started, the case the rule is about; (c) changes the visibility rule of every job kind for one screen |
+| Where the section reads the reindex | (a) `GET …/reindex` beside the `POST`: the newest job of the format's reindex kind for the repository, for whoever may manage it, refused where the `POST` is (chosen); (b) the job list filtered in the browser by kind and target; (c) the job read opened to a holder of `manage` on the job's target | (a): a manager sees every reindex of the repository, as a mirror's status names its pass (R-REPO-056); (b) misses every job another person started, the case the rule is about; (c) changes the visibility rule of every job kind for one screen |
 | Which job it answers | (a) The newest of the kind for the repository, whatever its state, read by `kind` on the index `job_kind_created` (chosen); (b) the waiting or running one only | (a): a job the section followed keeps its result when it ends, also for a caller who cannot read the job; a reindex is rare, so the walk from the newest job of the kind is short |
 | What it gives of the job | (a) The job as `GET /api/v1/system/jobs/{id}` renders it, without `triggeredBy` and `replica` for a caller who holds neither `settings:read` nor started it (chosen); (b) the whole job | (a): a manager of the repository learns that a reindex runs, how far it is and what it did; who started it and where it runs stay with the readers of the job, as before |
 | The formats | (a) Every format with a reindex: `Reindexer.ReindexKind` names the kind; Debian's is that of every index build, also the automatic ones (chosen); (b) NuGet only | (a): one endpoint for one resource; Debian's index state already shows its builds, and no screen reads Debian's or Ansible Galaxy's answer today |
@@ -6760,7 +6760,7 @@ Tests: `TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles`,
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
 
-The reindex re-parses the stored packages of a local repository only (Q-NUGET-182): the endpoint answers `405` for a remote repository,
+The reindex re-parses the stored packages of a local repository only (Q-NUGET-182): the endpoint answers `400` for a remote repository,
 and a remote's fill keeps the row of a version it recorded already when it fetches the package again, also after the file was evicted
 ([remote_fill.go](../../../internal/formats/nuget/remote_fill.go) `commitFill`). A fix of the package reader therefore reaches a
 remote's cached version only once the version is deleted from the remote and fetched anew. Dormant today: no installation is in use. Real once a release fixes the reader in a way that changes what a cached

@@ -22,7 +22,7 @@ regenerated.
 | P1 features covered by spec requirements | 81.9% (421 of 514) | measured from `Covers:` lines |
 | In-scope features covered (MVP, P1, P2, Later) | 42.7% (925 of 2,167) | measured from `Covers:` lines |
 | Catalog features | 2,239 on 60 pages | measured from catalog headings |
-| Spec requirements | 1,714 on 33 pages (753 MVP, 817 P1, 143 P2, 1 Out of scope) | measured from spec headings |
+| Spec requirements | 1,713 on 33 pages (753 MVP, 816 P1, 143 P2, 1 Out of scope) | measured from spec headings |
 | Requirements covering no catalog feature | 733 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 

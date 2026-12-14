@@ -1,6 +1,6 @@
 # Repositories and pull-through proxy
 
-Status: built, except the rebuild of npm's and NuGet's derived rows of R-REPO-016, P1.
+Status: built.
 
 This page specifies Quader's repository model and the management API around it: the configuration
 document of a repository, keys and addresses, validation, create, read, update, list and delete. It
@@ -1093,70 +1093,64 @@ Acceptance criteria:
   key that is not a valid key creates nothing and answers 422 at `/virtual/key`.
 
 ### R-REPO-016 · Recalculate a repository's index
-Priority: **P1** · Covers: REPO-009
+Priority: **P1** · Covers: REPO-009, API-041, OPS-070
 
 | | |
 |---|---|
-| Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` |
+| Request | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex`, no body |
 | Success | 202 with a job reference |
-| Errors | 404; 405 for formats or classes without derived metadata; 409 `reindex_running` naming the queued or running job |
-| Permission | `repositories:write-config`, or `manage` on the repository |
+| Errors | 400 `not_applicable` for a remote repository and for a virtual one other than Debian's; 404; 405 `not_applicable` for a format without a reindex; 409 `reindex_running` naming the queued or running job; 503 in read-only maintenance |
+| Permission | `manage` on the repository (an administrator's `content:bypass` holds it everywhere) |
 
-- The format plug-in rebuilds the repository's derived metadata from its items. npm and NuGet
-  metadata (npm package documents, NuGet registrations and version lists) is rendered per request
-  from package rows ([architecture.md](architecture.md) R-ARCH-012), so there are no stored
-  documents to rebuild: for them a reindex rebuilds the package and version rows from the
-  repository's items, incrementing `rev_seq` on every package row it changes, and the next request
-  renders from the rebuilt rows. A format with a job-built repository-wide index (the exception
-  of R-ARCH-012) also rebuilds that index. The Ansible Galaxy format keeps a row per stored version
-  that is read from the archive: its reindex (`ansible-reindex`) rereads the archives and rewrites
-  those rows ([formats/ansible.md](formats/ansible.md) R-ANS-012, Q-ANS-26, Q-ANS-32). The Terraform format's reindex
-  (`terraform-reindex`) writes the rows of every stored module archive again from its path and its item
-  ([formats/terraform.md](formats/terraform.md) R-TF-011). On a virtual repository the operation drops its
-  merged-metadata cache (R-REPO-020) on every replica.
-- **The drop travels through a change area.** The transaction that records a virtual
-  repository's reindex calls `cluster.Notify("cache_invalidation", …)` with the virtual
-  repository's id ([architecture.md](architecture.md) R-ARCH-018). A replica that applies a
-  `cache_invalidation` change naming a virtual repository drops that repository's merged entries.
-  The drop therefore reaches every replica at its next change-log poll, also one that missed the
-  Valkey message and while Valkey is unavailable. The signal area `metadata_changed` of R-REPO-020
-  is not enough here: it is delivered at most once, and not at all without Valkey.
-  [formats/npm.md](formats/npm.md) R-NPM-035 relies on this.
-- A reindex is a job of [architecture.md](architecture.md) R-ARCH-016 on the key `index:<repository id>`. For a format with a
-  job-built index (the exception of R-ARCH-012; the Debian format) it is a `coalesce` enqueue of the build's own kind with arguments
-  that mark it a full reindex ([Q-ARCH-384](architecture.md#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it)):
+What a reindex does, by format and class ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed)):
+
+| Repository | Answer | What the job rebuilds |
+|---|---|---|
+| local npm (`npm-reindex`) | 202 | reads every live version's tarball again and rewrites what a publish read from it where it differs, raising the revision of every package it changed ([formats/npm.md](formats/npm.md) R-NPM-035, Q-NPM-106, Q-NPM-107) |
+| local NuGet (`nuget-reindex`) | 202 | reads every stored `.nupkg` again and rewrites the version rows where its reading differs, raising the revision of every package it changed, then brings the symbol packages to their indexing ([formats/nuget.md](formats/nuget.md) R-NUGET-025, Q-NUGET-181, Q-NUGET-182) |
+| local Ansible Galaxy (`ansible-reindex`) | 202 | rereads the archives and rewrites the row of every stored version ([formats/ansible.md](formats/ansible.md) R-ANS-012, Q-ANS-26, Q-ANS-32) |
+| local Terraform (`terraform-reindex`) | 202 | writes the rows of every stored module archive again from its path and its item ([formats/terraform.md](formats/terraform.md) R-TF-011) |
+| local or virtual Debian (`deb-index`, the kind of every index build) | 202 | every suite, from the rows; a virtual repository merges its members again ([formats/debian.md](formats/debian.md) R-DEB-026) |
+| any remote | 400 | nothing: its index is the upstream's |
+| a virtual one of another format | 400 | nothing: it merges its members at each request (R-REPO-020) |
+| a local one of another format | 405 | nothing: its metadata is rendered from rows at each request (R-ARCH-012) |
+
+- npm and NuGet metadata is rendered per request from package rows ([architecture.md](architecture.md) R-ARCH-012), so a reindex
+  rebuilds those rows from the repository's items and the next request renders from them. Neither creates rows for items without one.
+- A remote's or a virtual repository's cached metadata is dropped by the cache invalidation (R-REPO-045), which the `400` names.
+- A reindex runs over the whole repository. The path scope, the `mode` (`derived`, `deep`) and the dry run that R-OPS-022 promised
+  were dropped when it was merged here: a reindex steps through the repository with a checkpoint and is cheap enough to run whole, the
+  formats that store files already reread them (R-OPS-022's `deep`), and a dry run would do the same work as the run.
+- A reindex is a job of [architecture.md](architecture.md) R-ARCH-016 on the key `index:<repository id>`, with progress and a result
+  of its format's own. For a format with a job-built index (the exception of R-ARCH-012; the Debian format) it is a `coalesce` enqueue
+  of the build's own kind with arguments that mark it a full reindex ([Q-ARCH-384](architecture.md#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it)):
   a reindex while an automatic rebuild waits upgrades that job to a full reindex and moves it to now, and the answer is `202` with
   that job; a reindex while one runs automatically waits as the one job behind it. Only a reindex that meets a waiting or running
   reindex answers 409 `reindex_running` naming that job. A manual reindex and an automatic rebuild of one repository never run at the
   same time (one key). Neither takes an advisory-lock lease: leases carry registered numbers only (R-ARCH-017). Clients are served the
   previous metadata until the rebuilt metadata commits.
-- The endpoint answers `405 not_applicable` for a repository whose format has no job-built index and for a remote repository (its
-  index is the upstream's). An npm repository answers 202 with the job `npm-reindex`, which on a local repository reads every live
-  version's tarball again and rewrites what a publish read from it where it differs, raising the revision of every package it changed,
-  and on a virtual repository drops the merged cache as above and ends ([formats/npm.md](formats/npm.md) R-NPM-035, Q-NPM-106,
-  Q-NPM-107); like NuGet's, it creates no rows for items without one. A NuGet repository answers 202 with the job `nuget-reindex`, which on a local repository reads every stored `.nupkg` again and
-  rewrites the version rows where its reading differs, raising the revision of every package it changed, and then brings the symbol
-  packages to their indexing ([formats/nuget.md](formats/nuget.md) R-NUGET-025, Q-NUGET-181, Q-NUGET-182); it creates no rows for
-  items without one. The request is recorded as the job (its target is the repository and its creator the caller); there is no audit
-  event of its own.
+- The request is recorded as the job (its target is the repository and its creator the caller); there is no audit event of its own.
 - `GET` on the same path answers `200` with `{"job": …}`, the newest job of the format's reindex kind for the repository whatever its
   state (for Debian the kind of every index build, also the automatic ones), or `{"job": null}` when none is kept. It needs `manage`
-  on the repository and answers `405` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
+  on the repository and answers `400` and `405` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
   `settings:read` or started the job, the readers of `GET /api/v1/system/jobs/{id}` (R-API-015). A screen that offers the reindex
   reads it while it is seen, so a reindex started elsewhere shows in place ([api-and-ui.md](api-and-ui.md) R-UI-213,
-  [formats/nuget.md](formats/nuget.md) Q-NUGET-183).
+  [formats/nuget.md](formats/nuget.md) Q-NUGET-183). The screens offer it for a local npm or NuGet repository and a local or virtual
+  Debian one.
+
+Built: [reindex.go](../../internal/api/v1/reindex.go) (`reindexerOf` decides the class and the format; `VirtualIndexer` marks
+Debian's), the formats' data ports named in the table. Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`
+([reindex_test.go](../../internal/api/v1/reindex_test.go), every answer validated against the document), the formats' reindexes in
+their integration areas (`npm`, `nuget`, `ansiblelocal`, `terraformlocal`, `debkeys`, `debvirtual`).
 
 Acceptance criteria:
 
-- After the package and version rows of `@acme/util` in `npm-local` are deleted in a test
-  database, `npm view @acme/util` fails; after a reindex job completes, it succeeds with all
-  versions.
+- After the file count of the versions in `npm-local` is cleared in a test database, a reindex restores it and the job's result
+  counts each changed package as `rewritten` (R-NPM-035).
 - A second `POST …/repositories/npm-local/reindex` while the first job is queued or running
   returns 409 `reindex_running` naming that job.
-- With Valkey stopped, the merged document of `lodash` is cached on replica B, and a reindex of
-  `npm-all` is requested on replica A: after the job completes, the next `npm view lodash` through
-  `npm-all` on B, sent `cluster.epoch_poll_interval` plus 1 s later, is merged again
-  (`quader_cache_requests_total{cache="merged_metadata",result="miss"}` increments on B).
+- `POST …/reindex` on `npm-remote` or `npm-all` answers 400 `not_applicable` and queues nothing; on a virtual Debian repository it
+  answers 202 with its index build.
 
 ## Virtual repositories
 
@@ -5016,7 +5010,7 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
   result and tells the operator to verify the refresh.
 - On a virtual repository, the merged entries under the prefix are dropped (R-REPO-020), on every
   replica through `cluster.Notify("cache_invalidation", …)` with the virtual repository's id and
-  the prefix, as for a reindex (R-REPO-016); on a local repository the call answers 400.
+  the prefix; on a local repository the call answers 400.
 
 Data model:
 
@@ -5923,7 +5917,7 @@ it behaves in each of these cases. A new kind needs a row here, and in
 | Cache entries, gone marks, URL mappings, stale copies (R-REPO-025, R-REPO-029, R-REPO-043) | PostgreSQL and S3 | One copy, read by every replica | Unaffected | Unaffected | Unaffected |
 | Negative entries (R-REPO-028) | Valkey, plus a bounded L1 per replica | Shared through Valkey | L1 only: one upstream request per replica, path and period | One more upstream request per path | L1 ends with the process |
 | Flights (R-REPO-026) | In-process single-flight, lock in Valkey | One upstream fetch per entry; waiters re-check entry, circuit and negative entry before they fetch | One fetch per replica and entry | A duplicate fetch | Leads no new flight once draining; releases with `failed` 5 s before the shutdown deadline; after a crash the lock expires within `cluster.flight_lock_ttl` |
-| Merged metadata (R-REPO-020), metadata bytes (R-REPO-025) | In-process caches | Self-validating: `rev_seq`, member fingerprint, blob digest; a virtual repository's reindex or invalidation drops its entries through the change area `cache_invalidation` (R-REPO-016, R-REPO-045) | The early-eviction signal is lost; a remote refresh made elsewhere appears when the merged entry expires; a reindex or invalidation applies at the next change-log poll | As unavailable | Ends with the process |
+| Merged metadata (R-REPO-020), metadata bytes (R-REPO-025) | In-process caches | Self-validating: `rev_seq`, member fingerprint, blob digest; an invalidation of a virtual repository drops its entries through the change area `cache_invalidation` (R-REPO-045) | The early-eviction signal is lost; a remote refresh made elsewhere appears when the merged entry expires; an invalidation applies at the next change-log poll | As unavailable | Ends with the process |
 | Fetch slots (R-REPO-040) | Per-replica counters | Shares of a cluster budget, from the replica registry | Unaffected | Unaffected | Ends with the process |
 | Activity and use buffers: `lastActivityAt` (R-REPO-012), metadata `last_used_at` (R-REPO-046) | Per-replica, write-only | No request reads them | Unaffected | Unaffected | Flushed at shutdown; a crash loses at most one batch |
 | Detached fetches and background refreshes (R-REPO-026, R-REPO-027) | In-process | Visible to others only through the committed entry | Unaffected | Unaffected | Cancelled 5 s before the shutdown deadline; nothing partial stored |
@@ -13056,6 +13050,28 @@ Q-DEB-162). No metric carries a refusal's reason (Q-REPO-185); the job's error a
 | (c) A `*mirror.PermanentError` | The package fails with the cause | A path no client could ask for fails a whole package where a refused item is skipped |
 
 **Choice:** (a). **Applied in the spec:** R-REPO-050.
+
+### Q-REPO-603 · R-OPS-022 is merged into R-REPO-016, and only a repository with an index of its own is reindexed
+
+Status: **Decided by the development agent** on 2026-12-15 (sweep package SW-18) — selected from the options below; it stands until the
+owner objects ([ADR-584](../decisions.md#adr-584--a-reindex-is-offered-only-where-a-repository-keeps-an-index-of-its-own)). Built:
+`reindexerOf` and `VirtualIndexer` of [reindex.go](../../internal/api/v1/reindex.go). Test:
+`TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit).
+
+Context: two requirements specified one route. R-OPS-022 promised a path scope, `mode: derived`/`deep`, a dry run and `400` on remote
+and virtual repositories; none was built. R-REPO-016's route was built without a body, answered `405` for a remote repository and `202`
+for every virtual one: npm's dropped the merged cache the cache invalidation (R-REPO-045) also drops, NuGet's, Ansible's and Terraform's
+did nothing, and Debian's merged and signed its suites again (R-DEB-026).
+
+| Option | For | Against |
+|---|---|---|
+| (a) R-REPO-016 stands, R-OPS-022's promises go; a remote and a virtual repository answer `400 not_applicable`, except a virtual Debian one, whose index is built by a job (chosen) | One requirement for one route; the refusal says the repository has no index of its own; Debian's rebuild of a virtual index, which its screen offers, stays | One format's exception, carried by an optional interface of its data port |
+| (b) As (a), and a virtual Debian repository answers `400` too | No exception | Removes the only way to rebuild a virtual Debian index at once, a button on its page and a step of the `debvirtual` integration tests |
+| (c) Build R-OPS-022's path, modes and dry run | What it promised | A reindex steps through the repository with a checkpoint and is cheap enough to run whole; the reindexes that read stored files already are R-OPS-022's `deep`; a dry run does the work of the run |
+
+**Choice:** (a). A format without a reindex keeps `405 not_applicable` on a local repository: the method is not one its repositories
+offer ([Q-API-575](api-and-ui.md#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405)).
+**Applied in the spec:** R-REPO-016, R-REPO-045, [operations-and-observability.md](operations-and-observability.md) (R-OPS-022 removed).
 
 ## What this does not cover
 

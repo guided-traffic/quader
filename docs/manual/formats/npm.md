@@ -129,4 +129,5 @@ The installation's limits of a publish (tarball size, entries) are the keys of [
 - The section shows the progress without a reload, also of a reindex started elsewhere. Closed, its heading says **Reading the packages again**.
 - At the end it counts the packages read and rewritten. It names the versions left as stored: a damaged tarball, or one the reader refuses now.
 
-On a virtual repository, `POST …/reindex` in the [API](../reference/api.md#repositories) drops the merged package documents on every replica.
+A remote or virtual repository has no reindex. To drop a virtual repository's merged package documents, use **Invalidate cache**
+in the section **Cache** of its settings.

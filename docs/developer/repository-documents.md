@@ -166,8 +166,8 @@ deb:
 The management operations of the format, below `/api/v1/projects/{projectKey}/repositories/{repoKey}`
 ([deb_keys.go](../../internal/api/v1/deb_keys.go), [deb_coordinates.go](../../internal/api/v1/deb_coordinates.go),
 [deb_index.go](../../internal/api/v1/deb_index.go), [reindex.go](../../internal/api/v1/reindex.go)); a remote repository answers the key
-operations with `400 not_applicable` and the reindex with `405 not_applicable`; a virtual repository has keys, an index state and a reindex (which
-reads the members again); a package moves between suites in the local member that holds it:
+operations and the reindex with `400 not_applicable`; a virtual repository has keys, an index state and a reindex (which
+merges the members again, the one virtual reindex of any format: `VirtualIndexer`); a package moves between suites in the local member that holds it:
 
 | Request | Permission | Answer |
 |---|---|---|

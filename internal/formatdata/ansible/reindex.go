@@ -237,7 +237,7 @@ type reindexCheckpoint struct {
 
 // ReindexHandler is the handler of the job ansible-reindex: it reads the repository named by the job's target and steps through its
 // archives with reader until the last (R-ANS-012). For a remote repository it reads the changelogs of the cached archives (R-ANS-053); a
-// job for any other repository (a virtual one, whose reindex only drops its merged documents) has nothing to rebuild.
+// job for any other repository has nothing to rebuild (the endpoint refuses a virtual one, R-REPO-016).
 func ReindexHandler(st *Store, reader rows.ArchiveReader) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		repoID, err := strconv.ParseInt(run.TargetKey, 10, 64)

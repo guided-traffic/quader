@@ -2107,11 +2107,9 @@ R-REPO-016) on an npm local repository runs the npm rebuild as the job `npm-rein
 from the blob store, recomputes `file_count`, `unpacked_size`, `has_install_script`, `has_shrinkwrap` and the readme source (with the
 server's members of the stored manifest npm's clients read), re-checks the dist-tag invariants of R-NPM-016, rebuilds the search vector
 (R-NPM-037), and increments `packages.rev_seq` of every changed package. It never changes a stored integrity value; a tarball whose
-bytes no longer match it is reported, and blob damage is handled by storage.md's integrity checks. On a virtual repository the
-transaction that records the reindex drops the merged cache (R-REPO-016) on every replica through the change area `cache_invalidation`
-of [architecture.md](../architecture.md) R-ARCH-018, so the drop reaches replicas that miss the Valkey message at the next change-log
-poll, and its job ends with nothing to do; on a remote it answers 405. The repository page offers it as **Package metadata**, the
-section NuGet's reindex has (R-UI-213).
+bytes no longer match it is reported, and blob damage is handled by storage.md's integrity checks. A remote or a virtual repository
+answers `400 not_applicable`; a virtual repository's merged cache is dropped by the cache invalidation (R-REPO-045). The repository page
+offers it as **Package metadata**, the section NuGet's reindex has (R-UI-213).
 
 ```mermaid
 flowchart LR
@@ -5635,7 +5633,7 @@ change.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A background data migration of R-HA-022 (the pattern of the sort-key fill, Q-HA-492) | Queued by a starting worker until its completion is recorded and no row is left | Runs by itself after the upgrade; reported by `GET /api/v1/system/migrations` | No operator can start it; its rule "complete when no row is left" queues the run after it every minute while a version no job can describe exists; a description is no schema step |
-| (b) The reindex of R-REPO-016 for remote repositories | An operator's `POST …/reindex` per repository | The operation that rebuilds a repository's derived rows | Answers 405 for every remote today; nothing runs it after an upgrade; one call per repository |
+| (b) The reindex of R-REPO-016 for remote repositories | An operator's `POST …/reindex` per repository | The operation that rebuilds a repository's derived rows | Answers 400 for every remote; nothing runs it after an upgrade; one call per repository |
 | (c) A maintenance task (R-OPS-019) that a starting worker queues while something is left, daily by the scheduler and by an operator through the tasks API (chosen) | `describe`: batches, a cap and a pause, the jobs below a fill's priority | Runs by itself after the upgrade and every day after; an operator starts it; bounded on a store of tens of thousands of packages; idempotent | One more task |
 
 **Choice:** (c). **Rationale:** the work is a repair of derived rows that a store may need again (a job that failed for a blob store

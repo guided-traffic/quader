@@ -1,7 +1,6 @@
 # Operations and observability
 
-Status: built, except R-OPS-022 (metadata reindex: the endpoint of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016
-rebuilds only a job-built index; npm's and NuGet's rebuild, `mode` and the dry run are not built), R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail)
+Status: built, except R-OPS-029 to R-OPS-032 (configuration as code), R-OPS-033 (outgoing mail)
 and R-OPS-035 to R-OPS-044 (the event outbox and
 webhooks), all P1. Of the maintenance tasks of R-OPS-019,
 `webhook-retention` is not built.
@@ -20,7 +19,8 @@ This page specifies how Quader is run, watched and automated from outside. It co
 - The audit event catalog, with its storage, query, export and retention.
 - OpenTelemetry tracing.
 - Administrative operations: scheduled maintenance tasks, the garbage-collection trigger, remote
-  cache invalidation, the installation-wide cache flush, metadata reindex, the storage summary,
+  cache invalidation, the installation-wide cache flush, the storage summary (the metadata reindex is
+  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016),
   read-only maintenance mode, the system banner, lock diagnostics and support bundles.
 - The configuration file and how environment variables map onto it.
 - Configuration as code: declarative documents with diff and apply semantics.
@@ -2634,7 +2634,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `system.banner_changed` | T | — | R-OPS-025 | `changes` |
 | `system.time_format_changed` | T | — | R-UI-251 | `from`, `to` |
 | `system.log_levels_changed` | T | — | R-OPS-012 | `levels`, `expires_at` |
-| `system.task_triggered` | T | — | Manual task run, garbage collection, reindex, storage-summary refresh | `task`, `job_id`, `parameters` |
+| `system.task_triggered` | T | — | Manual task run, garbage collection, storage-summary refresh (a reindex records its job instead, R-REPO-016) | `task`, `job_id`, `parameters` |
 | `system.support_bundle_created`, `system.support_bundle_downloaded`, `system.support_bundle_deleted` | T | — | R-OPS-027 | `bundle_id`, `include` |
 | `system.caches_flushed` | T | — | R-OPS-047 (P1) | `inProcess`, `negativeRepositories` |
 | `system.backup.completed` | T | — | A `quader backup create` run ended `completed` (outcome `success`) or `completed_with_warnings` (outcome `warning`, Q-BAK-61) ([backup-and-restore.md](backup-and-restore.md) R-BAK-014); actor `system:backup`, `replica` = the backup pod | `backupId`, `outcome`, `databaseBytes`, `blobsCopied`, `damaged` |
@@ -3478,35 +3478,6 @@ and no screen offers it ([Q-UI-2099](api-and-ui.md#q-ui-2099--no-screen-offers-t
 `TestR_OPS_047_CacheFlushOnTheRoleAPI` ([test/integration/api](../../test/integration/api/cache_flush_test.go)). The criteria's five
 replicas with Valkey stopped and `MONITOR` are not run: the propagation is the change log's, tested in
 [test/integration/coordination](../../test/integration/coordination/), and the code issues no Valkey command.
-
-### R-OPS-022 · Metadata reindex
-Priority: **P1** · Covers: API-041, OPS-070
-
-`POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` rebuilds the derived metadata of a local repository from
-its stored package records, through the format plug-in interface of
-[architecture.md](architecture.md). Examples: npm packument documents, NuGet registration pages and
-flat-container version lists.
-
-```json
-{"path": "@acme/", "mode": "derived", "dryRun": false}
-```
-
-- **`mode: derived`** (default) rebuilds from PostgreSQL rows only.
-- **`mode: deep`** first re-reads the package manifests from the stored blobs (`package.json`
-  inside the tarball, `.nuspec` inside the `.nupkg`) and corrects the stored records.
-- **Dry run.** A dry run reports the differences it would correct.
-- **Repository class.** Remote and virtual repositories hold no authoritative metadata, so the call
-  returns `400` there and points to R-OPS-021.
-- **Response and permission.** `202 {"job":{…}}`; `409` while a reindex of the same repository is
-  queued or running; `503` in read-only mode. Permission: repository action `manage`, or system
-  administrator. Audit: `system.task_triggered`.
-
-**Acceptance criteria:**
-
-- Corrupt the derived packument of `@acme/ui` in a test database, then run a reindex with
-  `{"path":"@acme/ui"}`.
-- `npm view @acme/ui versions --registry …/web/npm-local/` lists every stored version again.
-- The job result reports one corrected document.
 
 ### R-OPS-023 · Storage summary
 Priority: **P1** · Covers: API-031, API-032, STOR-039

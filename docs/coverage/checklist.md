@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,714 spec requirements:
-981 cover catalog features, 733 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 925 specified, 1,314 open. 1,713 spec requirements:
+980 cover catalog features, 733 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -1041,7 +1041,7 @@ Catalog page: [operations-and-monitoring.md](../features/operations-and-monitori
 | OPS-067 | Prune unreferenced data | P1 | specified | [R-STOR-026](../spec/storage.md) |
 | OPS-068 | Compact the embedded database | Out of scope | open | – |
 | OPS-069 | SHA-256 backfill job | P2 | open | – |
-| OPS-070 | Package metadata re-index | P2 | specified | [R-OPS-022](../spec/operations-and-observability.md) |
+| OPS-070 | Package metadata re-index | P2 | specified | [R-REPO-016](../spec/repositories-and-proxy.md) |
 | OPS-071 | Maven index calculation | P2 | open | – |
 | OPS-072 | Upgrade compatibility policy | MVP | specified | [R-ARCH-025](../spec/architecture.md), [R-HA-021](../spec/ha-and-helm.md) |
 | OPS-073 | Rolling upgrade of a cluster | MVP | specified | [R-ARCH-026](../spec/architecture.md), [R-HA-020](../spec/ha-and-helm.md) |
@@ -1483,7 +1483,7 @@ Catalog page: [api-content-operations.md](../features/api-content-operations.md)
 | API-038 | Recalculate the index of other formats | P2 | open | – |
 | API-039 | Recalculate RPM (YUM) metadata | P2 | open | – |
 | API-040 | Recalculate NuGet metadata | P1 | specified | [R-API-024](../spec/api-and-ui.md), [R-NUGET-025](../spec/formats/nuget.md) |
-| API-041 | Recalculate npm indexes | P1 | specified | [R-API-024](../spec/api-and-ui.md), [R-OPS-022](../spec/operations-and-observability.md) |
+| API-041 | Recalculate npm indexes | P1 | specified | [R-API-024](../spec/api-and-ui.md), [R-REPO-016](../spec/repositories-and-proxy.md) |
 | API-042 | Calculate a Maven index | P2 | open | – |
 | API-043 | Calculate Maven metadata | P1 | specified | [R-API-024](../spec/api-and-ui.md) |
 | API-044 | Generate a Maven POM | P2 | open | – |

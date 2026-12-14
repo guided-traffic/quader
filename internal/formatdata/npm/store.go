@@ -60,9 +60,6 @@ type Options struct {
 	// Jobs queues the job npm-remote-describe and, where it also reads the job that runs under a key, the reindex (reindex.go); nil
 	// queues none.
 	Jobs Jobs
-	// Notifier records the drop of a virtual repository's merged documents in the transaction of its reindex (R-NPM-035); nil records
-	// none.
-	Notifier Notifier
 }
 
 // RegistrySigning is what the data port needs of Quader's signing of npm versions (signatures.md R-SIG-049, R-SIG-050); the

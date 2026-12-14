@@ -1550,7 +1550,7 @@ of their owners:
 | Method | Path | Purpose | Permission | Priority | Owner |
 |---|---|---|---|---|---|
 | DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | Delete the cache of a disabled remote repository: 202 with the job `remote-cache-delete`; 409 `repository_enabled` for a remote that serves, 409 `cache_delete_running` naming a deletion that waits or runs, 400 `not_applicable` for another class, as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 and Q-REPO-505 state | `delete` | P1 | R-REPO-045 |
-| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | Rebuild the format's index and metadata from stored packages (npm package documents, NuGet indexes; later Maven metadata, PyPI simple index, Helm `index.yaml`); 202 with a job; 409 `reindex_running` naming the job of a reindex that waits or runs; 405 `not_applicable` for a format or a class without a job-built index (a remote repository's index is the upstream's), as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016 states | `manage` | P1 | R-OPS-022, format pages |
+| POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | Rebuild the derived metadata of a local repository from what it stores (npm, NuGet, Ansible Galaxy, Terraform, Debian; a virtual Debian repository too); 202 with a job; 409 `reindex_running` naming the job of a reindex that waits or runs; 400 `not_applicable` for a remote repository and another virtual one; 405 `not_applicable` for a format without a reindex ([Q-API-575](#q-api-575--a-reindex-refuses-a-class-with-400-and-a-format-with-405)) | `manage` | P1 | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016, format pages |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate` | Mark cached metadata (`scope` `metadata`), cached misses (`negative`) or both (`all`) of a remote or virtual repository under a path prefix as stale, on every replica within `cluster.epoch_poll_interval` plus 1 s, with or without Valkey; binaries stay cached (INV-11); `400` on a local repository | `manage`, or `admin` | MVP | R-OPS-021, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries` | Cached metadata entries for diagnosis | `repositories:read-config` or `manage` | MVP | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-032 |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/vulnerabilities/rescan` | Re-evaluate every stored version of the repository against the advisory data; 202 with the `vuln-rescan` job, 409 with the running one | `manage`, or `settings:write` | MVP (M4b) | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011, R-VULN-019 |
@@ -5305,7 +5305,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Client setup | Repository | the header (R-UI-052) | `read` | MVP |
 | Copy, move | File, folder (not the root), a version | **Copy to…** and **Move to…** in the menu of the file's page and of the folder; **Copy to…** in a version's menu (R-UI-013) | R-API-027 | P1 (built) |
 | Edit properties | File, folder | the file's Details | `annotate` | P1 (not built) |
-| Reindex | Repository | its settings (R-UI-087) | `manage` | P1 (built for Debian, **Rebuild all indexes**; the API also rebuilds Ansible, the other formats answer `405`) |
+| Reindex | A local npm, NuGet or Debian repository, a virtual Debian one | its settings (R-UI-087) | `manage` | P1 (built: Debian's **Rebuild all indexes**, npm's and NuGet's **Package metadata**; the API also rebuilds Ansible Galaxy and Terraform, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016) |
 | Invalidate cache (scope metadata, negative or all, R-API-024) | A remote or virtual repository that serves | its settings, a closed section **Cache**; path prefix and scope under **Advanced** in the question ([Q-UI-2098](#q-ui-2098--invalidate-cache-is-a-closed-section-of-the-settings-and-its-question-invalidates-everything-unless-advanced-says-otherwise)) | `manage` | MVP (built) |
 | Keep a copy of every downloaded artifact (`remote.cache.storeArtifacts`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) | A remote repository whose format can pass artifacts through (`passThrough` of `GET /api/v1/formats`) | its settings, the closed section **Cache**, above **Invalidate cache** ([Q-UI-2114](#q-ui-2114--keep-a-copy-of-every-downloaded-artifact-is-a-check-box-in-the-section-cache)) | writing the settings | P1 (built) |
 | Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188); a remote's settings under **Advanced**, alone there for a holder who may not change them and on a well-known registry (R-UI-087); with a question | `delete` | P1 (built) |
@@ -23850,6 +23850,23 @@ row, and a new reservation where package ownership is off was refused with `422 
 | (c) The claims' answer says it | `GET …/claims` | The section's own read | A setting of the repository in a list of claims |
 
 **Choice:** (a). **Applied in the spec:** R-REPO-010, R-UI-087; H-2660 closed.
+
+### Q-API-575 · A reindex refuses a class with 400 and a format with 405
+
+Status: **Decided by the development agent** on 2026-12-15 (sweep package SW-18) — selected from the options below; it stands until the
+owner objects. Built: `reindexerOf` of [reindex.go](../../internal/api/v1/reindex.go). Test:
+`TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit).
+
+Context: [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-603 refuses the reindex of a remote repository and of a virtual one
+without an index of its own. The reindex answered `405 not_applicable` for those and for a format without a reindex alike.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `400 not_applicable` for the class, `405 not_applicable` for the format (chosen) | The class refusal is the one the other repository operations give (the cache's deletion, a remote's ceilings, a mirror run); `405` stays for a method no repository of the format offers | Two statuses with one code |
+| (b) `405` for both | One status | A virtual repository of a format whose local repositories offer the method is told the method does not exist |
+| (c) A code of its own (`reindex_not_applicable`) | Telling | A new code for what `not_applicable` already says |
+
+**Choice:** (a). **Applied in the spec:** R-REPO-016, R-API-024's table.
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

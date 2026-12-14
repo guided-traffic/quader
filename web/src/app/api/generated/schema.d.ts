@@ -10873,31 +10873,33 @@ export interface paths {
          *     progress and, once it ended, its result. A screen that offers the reindex reads it again while it is seen, so a reindex
          *     started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian repository the kind is that of every index build,
          *     also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
-         *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. A format without a job-built index, and a remote
-         *     repository, answer `405 not_applicable`. Needs `manage` on the repository.
+         *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. It is refused where the `POST` is: `400 not_applicable`
+         *     for a remote repository and for a virtual one of a format other than Debian, `405 not_applicable` for a format without a
+         *     reindex. Needs `manage` on the repository.
          */
         get: operations["getRepositoryReindex"];
         put?: never;
         /**
          * Rebuild the derived metadata of a repository
-         * @description A full build of the repository's derived metadata from the rows (R-REPO-016): for a Debian repository every suite is rebuilt,
-         *     suites without files are dropped and rows of items that no longer exist are removed; for a virtual repository the members are
-         *     read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local npm repository reads every live version's
-         *     tarball again and rewrites what a publish read from it where it differs (file count, unpacked size, install script,
+         * @description A full build of the repository's derived metadata from what it stores (R-REPO-016): for a Debian repository every suite is
+         *     rebuilt, suites without files are dropped and rows of items that no longer exist are removed; for a virtual Debian repository
+         *     the members are merged again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local npm repository reads every
+         *     live version's tarball again and rewrites what a publish read from it where it differs (file count, unpacked size, install script,
          *     shrinkwrap, README), puts the dist-tags right and rebuilds the search words; its progress counts the packages read, its result
          *     `packages`, `versions`, `rewritten`, `damaged` and `refused`, with up to 20 versions named in `damagedVersions` and
-         *     `refusedVersions` (R-NPM-035). A virtual npm repository's request drops its merged package documents on every replica, and
-         *     its job does nothing else. A local NuGet repository reads every stored `.nupkg`
+         *     `refusedVersions` (R-NPM-035). A local NuGet repository reads every stored `.nupkg`
          *     again and rewrites the version rows its reading fills where they differ, then clears `index_error` of its symbol packages and
          *     queues their indexing again; the job's progress counts the packages read, its result `read`, `rewritten`, `refused`, `cleared`
-         *     and `queued` (R-NUGET-025, Q-NUGET-181, Q-NUGET-182). A virtual NuGet repository's job does nothing. A local Terraform
+         *     and `queued` (R-NUGET-025, Q-NUGET-181, Q-NUGET-182). A local Terraform
          *     repository rebuilds the rows of its modules from the stored archives' paths, then of every provider version whose stored files
          *     prove it (the stored `SHA256SUMS` is what the zips' digests render and its signature verifies under a key of the repository), and
          *     adds the signature of a key that signs now where it is missing; its result counts `read`, `written`, `skipped`, `providersRead`,
          *     `providersWritten` and `providersSkipped` (R-TF-011, Q-TF-57). A
          *     reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
-         *     that meets a waiting or running reindex answers `409 reindex_running` naming the job. A format without a job-built index
-         *     answers `405 not_applicable`. Needs `manage` on the repository.
+         *     that meets a waiting or running reindex answers `409 reindex_running` naming the job. A remote repository serves the
+         *     upstream's index and a virtual one of another format merges its members at each request, so both answer
+         *     `400 not_applicable` (invalidate the cache instead, R-REPO-045); a format without a reindex answers `405 not_applicable`. A
+         *     reindex runs over the whole repository: there is no path, mode or dry run. Needs `manage` on the repository.
          */
         post: operations["reindexRepository"];
         delete?: never;
@@ -51249,10 +51251,19 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryReindex"];
                 };
             };
+            /** @description The repository has no index of its own to rebuild (`not_applicable`): it is remote, or virtual of a format other than Debian. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The format of the repository has no job-built index (`not_applicable`). */
+            /** @description The format of the repository has no reindex (`not_applicable`). */
             405: {
                 headers: {
                     [name: string]: unknown;
@@ -51294,11 +51305,19 @@ export interface operations {
                     "application/json": components["schemas"]["JobReferenceEnvelope"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            /** @description The repository has no index of its own to rebuild (`not_applicable`): it is remote, or virtual of a format other than Debian; or the request cannot be read (`malformed_request`, `invalid_header`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The format of the repository has no job-built index (`not_applicable`). */
+            /** @description The format of the repository has no reindex (`not_applicable`). */
             405: {
                 headers: {
                     [name: string]: unknown;

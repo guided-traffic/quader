@@ -298,8 +298,8 @@ flowchart LR
 - **URLs are relative** (Q-PYPI-6): a file's URL is `../../packages/<project>/<file>#sha256=<hex>`, so it points to the address the page
   was read through (R-REPO-043). A provenance's URL alone is absolute (R-PYPI-028).
 - **A local index is computed at each request** from the format's rows and the package's revision, so it is current after every upload,
-  delete and yank, and needs no recalculation and no index job: PKG-PYPI-014's operation does not exist. The metadata reindex
-  (R-OPS-022) rebuilds the rows from the stored files.
+  delete and yank, and needs no recalculation and no index job: PKG-PYPI-014's operation does not exist, and the reindex
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016) answers `405` for PyPI.
 
 Acceptance criteria:
 
