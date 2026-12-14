@@ -338,8 +338,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    built); a savepoint rewinds every transaction value a kept hook holds (`meta.Rewindable`, Q-STOR-776), which fixed Debian's spurious
    index build and a skipped revision raise of the package writer after a refused unit; npm's and Debian's restores are journaled
    (`npm.version.restored`, `deb.package.restored`, Q-STOR-777; H-3538 closed). What it left: kit check 31's branch for a format without
-   copier or reason is unreachable. **Next of M8:** one package of the leftovers named above (the Ollama and OCI move whose closure a kept
-   tag shares, the copy dialog's refusals, H-3545 to H-3549, H-3551, H-3552, `package.published`'s schema, check 31's dead branch).
+   copier or reason is unreachable. The leftovers went to two packages beside each other, M8-L1 (the server's) and M8-L2 (the screens').
+   M8-L1 landed on 2026-12-14: a move leaves in the source what another kept tag still names and reports it per unit (`kept_in_source`,
+   `MoveKeeper`, Q-STOR-778, ADR-506), a public Go module copied into a local repository stays checked through a virtual's relay (Q-GO-42,
+   H-3545 closed), a signature file in the trash no longer counts as attached (Q-STOR-779, H-3509 closed), an Ansible restore or copy
+   reindexes only the archives without rows (Q-ANS-159, H-3505 narrowed), every format writes `package.published` in its one documented
+   shape, kit check 31's dead branch is gone. Open with their reason: H-3546 (Helm: the copy reads no byte to ask for a `.prov`) and H-3549
+   (Terraform: a backup repairs what a lost row needs); H-3541 and H-3548 are fixable and are M8-L3's (running), with the per-unit refusal's
+   test. M8-L2 is running.
 5. **What is begun, built whole; what is left, worked off** (the owner, 2026-12-13, [decisions.md](decisions.md#2026-12-13--this-session-completes-what-is-begun-no-new-registry)): no format of block D is
    begun. Planned on 2026-12-13 in two plans: [formats-completion-plan.md](plans/formats-completion-plan.md) (every begun format
    whole, Hugging Face's L3 included: 40 packages FC-1 to FC-42, 76 builder-days, FC-6 only on the owner's answer to Q-NPM-68, §4) and
