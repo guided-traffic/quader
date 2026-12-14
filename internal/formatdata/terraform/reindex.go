@@ -19,7 +19,7 @@ import (
 )
 
 // The reindex of a local repository (R-TF-011): the job terraform-reindex walks the stored module archives in path order and writes the
-// rows of tf_versions and tf_files from each archive's path and item, and the README from its bytes (R-TF-022), creating the rows of an
+// rows of tf_versions and tf_files from each archive's path and item, and the README and the views from its bytes (R-TF-022), creating the rows of an
 // archive that has none (an import by copy, a restore of the items alone) and raising the revision of the packages it touched. A version
 // stored before the README was read gets it here; a number with a tombstone stays withheld. Then it walks the provider versions the same
 // way (reindex_providers.go). It checkpoints by path and never changes stored bytes.
@@ -171,7 +171,7 @@ func (s *Store) rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q
 	if err != nil || dead {
 		return "", skipped, err // a deleted number stays withheld, whatever archive is left behind (R-TF-003)
 	}
-	readme, err := s.moduleReadme(ctx, file, a.Sha256, a.Size)
+	doc, err := s.moduleDoc(ctx, file, a.Sha256, a.Size)
 	if err != nil {
 		return "", unchanged, err
 	}
@@ -181,7 +181,7 @@ func (s *Store) rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q
 	}
 	v := rows.Version{
 		RepoID: repoID, Name: name, Version: ver, Kind: rows.KindModule, SortKey: version.Key(ver), PublishedBy: a.CreatedBy, PublishedAt: at,
-		Readme: readme, Files: []rows.File{{Name: file, ItemID: a.ItemID, Size: a.Size}},
+		Readme: doc.Readme, Views: doc.Views, Files: []rows.File{{Name: file, ItemID: a.ItemID, Size: a.Size}},
 	}
 	copy(v.Files[0].SHA256[:], a.Sha256)
 	wrote, err := putVersion(ctx, qs, v)
@@ -197,32 +197,32 @@ type BlobRanges interface {
 	ReaderAt(ctx context.Context, sha256 []byte, size int64) io.ReaderAt
 }
 
-// moduleReadme reads the README of a stored module archive (R-TF-022) as the publish read it: the file at the archive's root, through
-// the bounded readers with the format's limits. An archive the readers refuse or that crosses a bound has none; a failure of the blob
-// store fails the step, which the job runs again.
-func (s *Store) moduleReadme(ctx context.Context, file string, sha256 []byte, size int64) (rows.Readme, error) {
+// moduleDoc reads what a stored module archive of a local repository documents (R-TF-022) as the publish read it: at the archive's
+// root, through the bounded readers with the format's limits. An archive the readers refuse or that crosses a bound documents nothing; a
+// failure of the blob store fails the step, which the job runs again.
+func (s *Store) moduleDoc(ctx context.Context, file string, sha256 []byte, size int64) (moduledoc.Module, error) {
 	if s.o.Ranges == nil {
-		return rows.Readme{}, errNotBuilt("the reindex of the modules without the blob store")
+		return moduledoc.Module{}, errNotBuilt("the reindex of the modules without the blob store")
 	}
 	actx, cancel := moduledoc.Limits.Context(ctx)
 	defer cancel()
 	ra := s.o.Ranges.ReaderAt(actx, sha256, size)
-	var rd rows.Readme
+	var doc moduledoc.Module
 	var err error
 	if file == "archive.zip" {
-		rd, err = moduledoc.FromZip(actx, ra, size, moduledoc.Limits)
+		doc, err = moduledoc.FromZip(actx, ra, size, moduledoc.Limits, "")
 	} else {
-		rd, err = moduledoc.FromTarGz(actx, io.NewSectionReader(ra, 0, size), moduledoc.Limits)
+		doc, err = moduledoc.FromTarGz(actx, io.NewSectionReader(ra, 0, size), moduledoc.Limits, "")
 	}
 	switch {
 	case err == nil:
-		return rd, nil
+		return doc, nil
 	case ctx.Err() != nil:
-		return rows.Readme{}, ctx.Err()
+		return moduledoc.Module{}, ctx.Err()
 	case untrusted.IsRefused(err) || untrusted.IsTooLarge(err) || errors.Is(err, context.DeadlineExceeded):
-		return rows.Readme{}, nil // the archive's README cannot be read: the version has none, as at its publish
+		return moduledoc.Module{}, nil // the archive cannot be read: the version documents nothing, as at its publish
 	}
-	return rows.Readme{}, err
+	return moduledoc.Module{}, err
 }
 
 // reindexCheckpoint is the state of the job a drain resumes from: the last module archive, whether the modules are done, and the last

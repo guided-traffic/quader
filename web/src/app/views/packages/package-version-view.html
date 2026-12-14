@@ -460,6 +460,16 @@
                 <quader-ansible-role-readme-note [facts]="r" [hasReadme]="d.hasReadme" [project]="project()" />
               }
             }
+            @case ('submodules') {
+              @if (activeTab() === 'submodules') {
+                <quader-terraform-module-views [packageId]="d.packageId" [version]="d.version" kind="modules" [views]="moduleViews()" [doc]="doc()" />
+              }
+            }
+            @case ('examples') {
+              @if (activeTab() === 'examples') {
+                <quader-terraform-module-views [packageId]="d.packageId" [version]="d.version" kind="examples" [views]="moduleViews()" [doc]="doc()" />
+              }
+            }
             @case ('values') {
               <!-- A Helm chart's values.yaml as text, highlighted as YAML by the code window every snippet uses (R-OCI-042). -->
               @if (chartValues(); as v) {

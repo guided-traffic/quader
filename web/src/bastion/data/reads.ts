@@ -16,6 +16,7 @@ import {
   PackageVersion,
   PackageVersionContents,
   PackageVersionSummary,
+  TerraformModuleView,
   TerraformProviderDocIndex,
   TerraformProviderDocPage,
   VersionFilters,
@@ -177,6 +178,11 @@ export class BastionPackageReads extends PackageReads {
   }
 
   override async providerDocPage(): Promise<TerraformProviderDocPage> {
+    throw notHeld();
+  }
+
+  /** Nor the views of a Terraform module's submodules and examples. */
+  override async moduleView(): Promise<TerraformModuleView> {
     throw notHeld();
   }
 

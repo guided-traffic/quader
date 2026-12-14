@@ -3447,7 +3447,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-PYPI-025 | Test suites and their cost | P1 | [formats/pypi.md](../spec/formats/pypi.md) |
 | R-TF-010 | Actions, errors and headers | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-014 | The test suites | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
-| R-TF-022 | The README of a module | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
+| R-TF-022 | What a module documents: its README, its submodules and examples | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-023 | A provider's documentation, published with it and shown as pages | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-TF-024 | A remote fetches its provider's documentation | P2 | [formats/terraform.md](../spec/formats/terraform.md) |
 | R-HA-067 | Where the scanner runs outside the chart | P1 | [ha-and-helm.md](../spec/ha-and-helm.md) |

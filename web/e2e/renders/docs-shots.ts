@@ -164,6 +164,14 @@ export const docsShots: readonly DocsShot[] = [
     state: '',
     region: 'main quader-terraform-docs',
   },
+  // And a module version's submodule with its README (R-TF-022).
+  {
+    id: 'terraform-submodule',
+    screen: 'package-version-terraform-submodule',
+    kind: 'plain',
+    state: '',
+    region: 'main quader-terraform-module-views',
+  },
   // Administer, access (docs/manual/administer/): one screen of each page, as an Owner of the project or an administrator.
   { id: 'project-members', screen: 'members', kind: 'power', state: '', region: 'main quader-project-members-page' },
   {

@@ -1044,6 +1044,24 @@ func (e SignatureRole) Valid() bool {
 	}
 }
 
+// Defines values for TerraformModuleViewKind.
+const (
+	Examples TerraformModuleViewKind = "examples"
+	Modules  TerraformModuleViewKind = "modules"
+)
+
+// Valid indicates whether the value is a known member of the TerraformModuleViewKind enum.
+func (e TerraformModuleViewKind) Valid() bool {
+	switch e {
+	case Examples:
+		return true
+	case Modules:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TerraformProviderDocKind.
 const (
 	Actions            TerraformProviderDocKind = "actions"
@@ -3215,6 +3233,9 @@ type SyncSettings struct {
 	// Paused No sync of the repository starts a run; a run in progress goes on.
 	Paused *bool `json:"paused,omitempty"`
 }
+
+// TerraformModuleViewKind The directory of a view below a module's root (R-TF-022, Q-TF-88), `modules` for a submodule, `examples` for an example.
+type TerraformModuleViewKind string
 
 // TerraformProviderDocKind A kind of page of a provider's documentation, the categories of the public registries (R-TF-023).
 type TerraformProviderDocKind string

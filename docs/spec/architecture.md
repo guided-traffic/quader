@@ -815,7 +815,7 @@ quader/
 │   │   ├── npm/
 │   │   ├── ollama/              # ollama_manifests and ollama_references, the rows of a model's manifests and what they name (formats/ollama.md R-OLL-005)
 │   │   ├── pypi/                # pypi_files, a row per distribution file and the tombstone of a deleted name (formats/pypi.md R-PYPI-010)
-│   │   └── terraform/           # tf_versions, tf_files, tf_tombstones, tf_signing_keys and the job terraform-reindex (formats/terraform.md R-TF-008, R-TF-011)
+│   │   └── terraform/           # tf_versions, tf_module_views, tf_files, tf_tombstones, tf_signing_keys and the job terraform-reindex (formats/terraform.md R-TF-008, R-TF-011)
 │   ├── blob/                    # BlobStore interface, spool, digests
 │   │   ├── object/              # the object-store port (Store, its values and error kinds)
 │   │   ├── s3/                  # the S3 client; s3target/ the backup target and the restore's blob sink over it

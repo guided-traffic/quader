@@ -1770,7 +1770,8 @@ async function publishCollections(ctx: APIRequestContext, auth: Record<string, s
 
 /**
  * The versions of {@link terraformModule}, uploaded as the publish snippet does (R-TF-004): a main.tf and a README.md at the root, which
- * the version's page shows (R-TF-022): a usage block and the tables of its inputs and outputs, as a module's README has them.
+ * the version's page shows (R-TF-022): a usage block and the tables of its inputs and outputs, as a module's README has them. The newer
+ * version has the submodules vpc and subnets and the example basic, each with its main.tf and README (Q-TF-88).
  */
 async function publishModules(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
   for (const version of terraformModule.versions) {
@@ -1802,9 +1803,29 @@ async function publishModules(ctx: APIRequestContext, auth: Record<string, strin
       '| release | The release of the module |',
       '',
     ].join('\n');
+    const views: [string, Buffer][] =
+      version === terraformModule.versions[1]
+        ? [
+            ['modules/vpc/main.tf', Buffer.from('variable "cidr" {\n  type = string\n}\n\nresource "aws_vpc" "this" {\n  cidr_block = var.cidr\n}\n')],
+            [
+              'modules/vpc/README.md',
+              Buffer.from(
+                '# vpc\n\nThe VPC of the network, on its own: one address range, DNS support and host names switched on.\n\n## Usage\n\n' +
+                  '```hcl\nmodule "vpc" {\n  source  = "tf.nordwind-logistik.de/acme/network/aws//modules/vpc"\n' +
+                  `  version = "~> ${version}"\n  cidr    = "10.20.0.0/16"\n}\n` +
+                  '```\n',
+              ),
+            ],
+            ['modules/subnets/main.tf', Buffer.from('variable "vpc_id" {\n  type = string\n}\n')],
+            ['modules/subnets/README.md', Buffer.from('# subnets\n\nA public and a private subnet in each availability zone of a VPC.\n')],
+            ['examples/basic/main.tf', Buffer.from('module "network" {\n  source = "../.."\n  cidr   = "10.20.0.0/16"\n}\n')],
+            ['examples/basic/README.md', Buffer.from('# basic\n\nThe smallest use of the module: one VPC with its default subnets.\n')],
+          ]
+        : [];
     const archive = tarGz([
       ['main.tf', Buffer.from(`variable "cidr" {\n  type = string\n}\n\noutput "release" {\n  value = "${version}"\n}\n`)],
       ['README.md', Buffer.from(readme)],
+      ...views,
     ]);
     const url = `/api/terraform/${otherProject}/${terraformModule.repo}/upload/modules/${terraformModule.name}/${version}`;
     const res = await patient(() => ctx.put(url, { data: archive, headers: { ...auth, 'Content-Type': 'application/gzip' } }));

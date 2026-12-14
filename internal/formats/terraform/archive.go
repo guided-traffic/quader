@@ -10,7 +10,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
-	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -39,55 +38,55 @@ type source interface {
 }
 
 // readArchive checks a module archive (R-TF-004) and returns its type, a zip archive or a gzip-compressed tar archive by its first
-// bytes, and its README (R-TF-022): every entry a regular file or a directory with a relative name that stays inside the archive, the
-// bounds of l, and a configuration file at the root. Nothing is extracted: the names are read and every byte of the tar stream passes
-// through the bounded reader once, the README's first bytes kept on the way. A refusal is 422 terraform_invalid_archive naming the
+// bytes, and what it documents (R-TF-022): every entry a regular file or a directory with a relative name that stays inside the archive,
+// the bounds of l, and a configuration file at the root. Nothing is extracted: the names are read and every byte of the tar stream passes
+// through the bounded reader once, the READMEs' first bytes kept on the way. A refusal is 422 terraform_invalid_archive naming the
 // rule, a bound 413; a README that cannot be read is none and refuses nothing.
-func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, rows.Readme, error) {
+func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, moduledoc.Module, error) {
 	rc, err := src.Open()
 	if err != nil {
-		return "", rows.Readme{}, err
+		return "", moduledoc.Module{}, err
 	}
 	defer func() { _ = rc.Close() }()
 	head := make([]byte, len(magicZip))
 	n, err := io.ReadFull(rc, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return "", rows.Readme{}, err
+		return "", moduledoc.Module{}, err
 	}
 	head = head[:n]
 	var names []string
 	var typ string
-	var readme rows.Readme
+	var doc moduledoc.Module
 	switch {
 	case bytes.HasPrefix(head, []byte(magicZip)):
 		typ = ArchiveZip
 		var ra io.ReaderAt
 		if ra, err = src.ReaderAt(); err == nil {
-			names, readme, err = zipNames(ctx, ra, src.Size(), l)
+			names, doc, err = zipNames(ctx, ra, src.Size(), l)
 		}
 	case bytes.HasPrefix(head, []byte(magicGzip)):
 		typ = ArchiveTarGz
-		var doc moduledoc.Finder
-		names, err = tarNames(ctx, io.MultiReader(bytes.NewReader(head), rc), l, &doc)
-		readme = doc.Readme()
+		c := moduledoc.NewCollector("")
+		names, err = tarNames(ctx, io.MultiReader(bytes.NewReader(head), rc), l, c)
+		doc = c.Module()
 	default:
-		return "", rows.Readme{}, invalidArchive("The body is neither a zip archive (it starts with PK\\x03\\x04) nor a gzip-compressed tar archive (it starts with \\x1f\\x8b).")
+		return "", moduledoc.Module{}, invalidArchive("The body is neither a zip archive (it starts with PK\\x03\\x04) nor a gzip-compressed tar archive (it starts with \\x1f\\x8b).")
 	}
 	if err != nil {
-		return "", rows.Readme{}, archiveError(err)
+		return "", moduledoc.Module{}, archiveError(err)
 	}
 	if !hasRootConfig(names) {
-		return "", rows.Readme{}, invalidArchive("The archive has no configuration file at its root: at least one *.tf, *.tf.json, *.tofu or *.tofu.json lies beside no directory.")
+		return "", moduledoc.Module{}, invalidArchive("The archive has no configuration file at its root: at least one *.tf, *.tf.json, *.tofu or *.tofu.json lies beside no directory.")
 	}
-	return typ, readme, nil
+	return typ, doc, nil
 }
 
-// zipNames reads the names of a zip archive and its README: the one entry of the highest rank at the root, read once the names passed.
-// A README the reader cannot read is none; the archive is not refused for it.
-func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]string, rows.Readme, error) {
+// zipNames reads the names of a zip archive and what it documents: in each directory of the module the one entry of the highest rank,
+// read once the names passed. A README the reader cannot read costs what was read; the archive is not refused for it.
+func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]string, moduledoc.Module, error) {
 	z, err := untrusted.NewZip(ctx, ra, size, l)
 	if err != nil {
-		return nil, rows.Readme{}, err
+		return nil, moduledoc.Module{}, err
 	}
 	l = untrusted.DefaultLimits().Tighten(l)
 	var total int64
@@ -95,29 +94,29 @@ func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limit
 	for _, e := range z.Entries() {
 		name, err := entryName(e.Name, e.Dir)
 		if err != nil {
-			return nil, rows.Readme{}, err
+			return nil, moduledoc.Module{}, err
 		}
 		if !e.Dir {
 			// The declared size and ratio of each file, and the expanded size of the whole archive, against the bound of a pass that
 			// keeps nothing.
 			if err := z.CheckEntry(e, l.StreamBytes); err != nil {
-				return nil, rows.Readme{}, err
+				return nil, moduledoc.Module{}, err
 			}
 			if total += e.Size; total > l.StreamBytes {
-				return nil, rows.Readme{}, untrusted.TooLarge("the archive expands to more than the bound of a module")
+				return nil, moduledoc.Module{}, untrusted.TooLarge("the archive expands to more than the bound of a module")
 			}
 		}
 		out = append(out, name)
 	}
-	doc, err := moduledoc.FromZipReader(z)
+	doc, err := moduledoc.FromZipReader(z, "")
 	if err != nil {
-		doc = rows.Readme{} // a damaged README costs the version its README, not its publish (R-TF-022)
+		doc = moduledoc.Module{} // a damaged README costs the version its documentation, not its publish (R-TF-022)
 	}
 	return out, doc, nil
 }
 
-// tarNames reads the names of a gzip-compressed tar archive; doc, when it is given, keeps the README among the files that pass.
-func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduledoc.Finder) ([]string, error) {
+// tarNames reads the names of a gzip-compressed tar archive; doc, when it is given, keeps the READMEs among the files that pass.
+func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduledoc.Collector) ([]string, error) {
 	t := untrusted.NewTarGz(ctx, r, l)
 	var out []string
 	for {
@@ -135,7 +134,7 @@ func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduled
 		switch {
 		case e.Dir:
 		case doc != nil && doc.Wants(name):
-			// The README passes the bounded reader whole, as every file does; its first bytes are kept (R-TF-022).
+			// A README passes the bounded reader whole, as every file does; its first bytes are kept (R-TF-022).
 			if err := doc.Take(name, func(w io.Writer) error { _, err := t.Stream(w); return err }); err != nil {
 				return nil, err
 			}

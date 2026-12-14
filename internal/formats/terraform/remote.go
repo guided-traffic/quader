@@ -309,9 +309,9 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 // InspectFill checks a fetched zip as an uploaded one is checked (R-TF-006: the provider's executable at its root, the bounds of
 // providerZipLimits) and computes its h1: hash, which the version document names beside zh: once the zip is stored (R-TF-015). Its
 // SHA-256 was compared with the verified SHA256SUMS while it was fetched.
-func (remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	if isRemoteModuleArchive(p) {
-		return inspectRemoteModule(ctx, sp, Format{}.Descriptor().Limits, p)
+		return inspectRemoteModule(ctx, rc, sp, Format{}.Descriptor().Limits, p)
 	}
 	s, ok := ParseMirrorPath(p.Path)
 	if !ok || s.Kind != providerFileZip {

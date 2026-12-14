@@ -724,6 +724,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/packages/{packageId}/versions/{version}/docs/entries/{type}/{name}` | `getPackageVersionDocEntry` | public; read the documentation page of one module, plugin or role |
 | `GET /api/v1/packages/{packageId}/versions/{version}/docs/files/{file}` | `getPackageVersionDocFile` | public; read the README, a Markdown file or the changelog of the documentation of a version |
 | `GET /api/v1/packages/{packageId}/versions/{version}/provider-docs` | `getTerraformProviderDocs` | public; read the index of the documentation of a Terraform provider version |
+| `GET /api/v1/packages/{packageId}/versions/{version}/module-views/{kind}/{name}` | `getTerraformModuleView` | public; read a submodule or an example of a Terraform module version with its README |
 | `GET /api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug}` | `getTerraformProviderDocPage` | public; read one page of the documentation of a Terraform provider version |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}` | `getStatusBadge` | public; credentials ignored (`x-quader-credentials: ignored`): a public package's status badge, every refusal the same **not found** picture, loadable by any site (R-API-087) |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy` | `copyPackageVersion` | authenticated; copy a version with its closure to another repository (R-STOR-119) |

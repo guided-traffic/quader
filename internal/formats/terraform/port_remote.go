@@ -24,4 +24,8 @@ type RemoteStore interface {
 	// upstream's signature, and the key that verified the version; found is false for a version without a row or a SHA256SUMS that is
 	// no longer stored.
 	RemoteSums(ctx context.Context, repoID int64, name, ver, sumsPath string) (rows.RemoteSums, bool, error)
+	// StoredDocument reads the document a remote stores at path, verified against its digest: a module version's download answer, whose
+	// subdirectory names the module's root in the stored archive (Q-TF-89). found is false when none is stored or it is larger than
+	// limit bytes.
+	StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
 }

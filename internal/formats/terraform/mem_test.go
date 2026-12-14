@@ -36,6 +36,9 @@ type memStore struct {
 	queued map[int64]bool
 	// sums are the SHA-256 of a remote's stored SHA256SUMS documents by their stored paths (RemoteSums).
 	sums map[string][32]byte
+	// documents are a remote's stored documents by their paths (StoredDocument), and remoteDocs reads those of a remote engine's store.
+	documents  map[string][]byte
+	remoteDocs func(path string) ([]byte, bool)
 }
 
 var _ Store = (*memStore)(nil)
@@ -44,6 +47,7 @@ func newMem() *memStore {
 	return &memStore{
 		versions: map[string]rows.Version{}, tombstones: map[string]rows.Tombstone{}, primary: memKeyFingerprint,
 		signatures: map[string]map[string][]byte{}, docs: map[string]rows.DocSet{}, queued: map[int64]bool{}, sums: map[string][32]byte{},
+		documents: map[string][]byte{},
 	}
 }
 
@@ -106,15 +110,23 @@ func (m *memStore) ClearTombstone(_ context.Context, _ formats.Tx, repoID int64,
 	return nil
 }
 
-func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, readme bool) ([]rows.ViewRow, error) {
+func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, want rows.ViewWant) ([]rows.ViewRow, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []rows.ViewRow
 	for _, k := range keys {
 		if v, ok := m.versions[memKey(k.RepoID, k.Name, k.Version)]; ok {
 			has := v.Readme.Text != ""
-			if !readme {
+			if !want.Readme {
 				v.Readme.Text = ""
+			}
+			views := v.Views
+			v.Views = nil
+			for _, mv := range views {
+				if want.Views {
+					mv.Readme.Text = ""
+					v.Views = append(v.Views, mv)
+				}
 			}
 			r := rows.ViewRow{VersionID: k.VersionID, Version: v, HasReadme: has}
 			if d, ok := m.docs[memKey(k.RepoID, k.Name, k.Version)]; ok {
@@ -124,6 +136,30 @@ func (m *memStore) ViewRows(_ context.Context, keys []rows.VersionKey, readme bo
 		}
 	}
 	return out, nil
+}
+
+func (m *memStore) ModuleView(_ context.Context, repoID int64, name, ver, path string) (rows.ModuleView, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, mv := range m.versions[memKey(repoID, name, ver)].Views {
+		if mv.Path == path {
+			return mv, true, nil
+		}
+	}
+	return rows.ModuleView{}, false, nil
+}
+
+func (m *memStore) StoredDocument(_ context.Context, _ int64, path string, limit int64) ([]byte, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	d, ok := m.documents[path]
+	if !ok && m.remoteDocs != nil {
+		d, ok = m.remoteDocs(path)
+	}
+	if !ok || int64(len(d)) > limit {
+		return nil, false, nil
+	}
+	return bytes.Clone(d), true, nil
 }
 
 func (m *memStore) VersionFiles(_ context.Context, repoID int64, name, ver string) ([]string, error) {

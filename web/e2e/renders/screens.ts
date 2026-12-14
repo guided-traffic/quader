@@ -5338,6 +5338,14 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // The README at the module's root, read when the version was stored (R-TF-022): a usage block and two tables.
   { id: 'package-version-terraform-readme', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=readme`, kinds: ['plain'], de: true },
+  // Its submodules with the path a client writes, and one submodule's README (R-TF-022, Q-TF-88).
+  { id: 'package-version-terraform-submodules', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=submodules`, kinds: ['plain'], de: true },
+  {
+    id: 'package-version-terraform-submodule',
+    path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=submodules&doc=modules%2Fvpc`,
+    kinds: ['plain'],
+    de: true,
+  },
   // A Terraform provider's version: its protocols and the key ID of Quader's signature, and its platforms with both hashes (R-TF-013).
   { id: 'package-version-terraform-provider', path: `${ver(O, terraformProvider, terraformProvider.version)}?tab=details`, kinds: ['plain'], de: true },
   // A provider version's signatures as a remote answers them (R-TF-016): the registry's SHA256SUMS as the zips' covering document.

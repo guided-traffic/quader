@@ -16,6 +16,8 @@ import {
   PackageVersionContents,
   PackageVersionSummary,
   TerraformProviderDocIndex,
+  TerraformModuleView,
+  TerraformModuleViewKind,
   TerraformProviderDocPage,
   VersionFilters,
 } from './packages-api';
@@ -55,6 +57,11 @@ export abstract class PackageReads {
   abstract providerDocs(packageId: string, version: string): Promise<TerraformProviderDocIndex | null>;
   /** One page of a Terraform provider version's documentation as sanitized HTML (R-TF-023). */
   abstract providerDocPage(packageId: string, version: string, kind: string, slug: string): Promise<TerraformProviderDocPage>;
+  /**
+   * A submodule's or an example's view of a Terraform module version (R-TF-022): its README as sanitized HTML. The views a version has are
+   * named by `metadata.moduleDocs`.
+   */
+  abstract moduleView(packageId: string, version: string, kind: TerraformModuleViewKind, name: string): Promise<TerraformModuleView>;
   /** The README or a Markdown file of the documentation as sanitized HTML. */
   abstract docFile(packageId: string, version: string, file: string, repository?: string): Promise<PackageDocFile>;
   /**

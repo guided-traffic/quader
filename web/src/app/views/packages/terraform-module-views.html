@@ -1,0 +1,36 @@
+@if (open(); as o) {
+  <nav class="tfviews-trail" aria-label="Views" i18n-aria-label="@@tfviews.trail.label">
+    <a [routerLink]="[]" [queryParams]="{ doc: null }" queryParamsHandling="merge" data-testid="tfviews-list-link">
+      <span class="material-icons" aria-hidden="true">arrow_back</span>
+      {{ allLabel() }}
+    </a>
+  </nav>
+  <article class="tfviews-view" data-testid="tfviews-view" [attr.data-path]="o.path">
+    <header class="tfviews-head">
+      <p class="tfviews-kind">{{ kindLabel() }}</p>
+      @if (!opensWithHeading()) {
+        <!-- A README that names the view in its first line is the heading; otherwise the view's name is. -->
+        <h2 translate="no">{{ o.name }}</h2>
+      }
+      <p class="tfviews-source">
+        <ng-container i18n="@@tfviews.source">Source after the module's address</ng-container>{{ ': ' }}<code translate="no">{{ source(o) }}</code>
+      </p>
+    </header>
+    @if (viewFailure(); as f) {
+      <quader-error-notice [error]="f" (retry)="viewFailure.retry()" />
+    } @else if (view.isLoading() && !viewValue()) {
+      <quader-loading i18n="@@tfviews.loading">Loading the README.</quader-loading>
+    } @else if (viewValue(); as v) {
+      <quader-package-readme [readme]="asReadme(v)" />
+    }
+  </article>
+} @else {
+  <ul class="tfviews-list" data-testid="tfviews-list">
+    @for (v of shown(); track v.path) {
+      <li [attr.data-path]="v.path">
+        <a [routerLink]="[]" [queryParams]="{ doc: v.path }" queryParamsHandling="merge" class="code-name" translate="no">{{ v.name }}</a>
+        <code class="tfviews-path" translate="no">{{ source(v) }}</code>
+      </li>
+    }
+  </ul>
+}

@@ -1,0 +1,12 @@
+- navigation "Views":
+  - link "All submodules":
+    - /url: /ui/projects/platform/packages/terraform/acme/network/aws@1.2.0?tab=submodules
+- article:
+  - paragraph: Submodule
+  - paragraph:
+    - text: "Source after the module's address:"
+    - code: //modules/vpc
+  - heading "vpc" [level=1]
+  - paragraph: "The VPC of the network, on its own: one address range, DNS support and host names switched on."
+  - heading "Usage" [level=2]
+  - code: "module \"vpc\" { source = \"tf.nordwind-logistik.de/acme/network/aws//modules/vpc\" version = \"~> 1.2.0\" cidr = \"10.20.0.0/16\" }"

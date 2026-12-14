@@ -23,8 +23,12 @@ type Store interface {
 	// ClearTombstone deletes the tombstone of a version in tx: a restore from the trash brings the version back (R-TF-011).
 	ClearTombstone(ctx context.Context, tx formats.Tx, repoID int64, name, ver string) error
 	// ViewRows reads the rows of the versions the keys name, each with the key's generic version id and whether it has a README; with
-	// readme, the README's text as well (R-TF-022). A key without a row is absent.
-	ViewRows(ctx context.Context, keys []rows.VersionKey, readme bool) ([]rows.ViewRow, error)
+	// want.Readme the README's text as well, with want.Views a module's views without their text (R-TF-022). A key without a row is
+	// absent.
+	ViewRows(ctx context.Context, keys []rows.VersionKey, want rows.ViewWant) ([]rows.ViewRow, error)
+	// ModuleView reads one view of a module version, its README's text included (R-TF-022, Q-TF-88); found is false when the version
+	// has no such view.
+	ModuleView(ctx context.Context, repoID int64, name, ver, path string) (view rows.ModuleView, found bool, err error)
 	// VersionFiles lists the names of the stored files of a version, sorted; none when the repository keeps no row of it.
 	VersionFiles(ctx context.Context, repoID int64, name, ver string) ([]string, error)
 	// Stored lists at most limit versions of a package a repository serves, newest first by the time they were published.

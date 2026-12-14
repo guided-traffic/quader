@@ -156,12 +156,17 @@ func cacheModuleArchive(h *formattest.Host) error {
 	if err != nil {
 		return err
 	}
-	ins, err := (remoteAdapter{}).InspectFill(ctx, formats.RemoteContext{}, path, formattest.Spool(archive))
+	ins, err := (remoteAdapter{}).InspectFill(ctx, fillContext(h), path, formattest.Spool(archive))
 	if err != nil {
 		return err
 	}
 	_, err = h.Fill(ctx, path, "application/gzip", archive, ins)
 	return err
+}
+
+// fillContext is the remote context the engine hands InspectFill: the host's repository and its data port.
+func fillContext(h *formattest.Host) formats.RemoteContext {
+	return formats.RemoteContext{Repo: h.Repo(), Data: h.FormatData(ID)}
 }
 
 // storedRemote is the fake upstream behind the remote engine's store: a document the upstream answered is stored, and a request of the
@@ -197,9 +202,19 @@ func (s *storedRemote) Metadata(ctx context.Context, rq *formats.Request, p form
 // moduleRemoteHost is a remote repository over the fake upstream behind a store, with the grants of the routes' tests.
 func moduleRemoteHost(m *formattest.MemRemote, edit func(*formattest.HostOptions)) *formattest.Host {
 	o := hostOptions()
-	o.Class, o.RemoteURL, o.Remote, o.Grants = formats.Remote, upstreamOrigin+"/", &storedRemote{MemRemote: m, stored: map[string][]byte{}}, grantOf{}
+	sr := &storedRemote{MemRemote: m, stored: map[string][]byte{}}
+	o.Class, o.RemoteURL, o.Remote, o.Grants = formats.Remote, upstreamOrigin+"/", sr, grantOf{}
 	if edit != nil {
 		edit(&o)
+	}
+	// The data port reads the documents the remote stored, as the engine's cache entries are read (StoredDocument).
+	if mem, ok := o.Data.(*memStore); ok {
+		mem.remoteDocs = func(path string) ([]byte, bool) {
+			sr.mu.Lock()
+			defer sr.mu.Unlock()
+			b, ok := sr.stored[path]
+			return bytes.Clone(b), ok
+		}
 	}
 	return formattest.NewHost(Format{}, o)
 }
@@ -513,7 +528,8 @@ func TestR_TF_017_AGitHubArchiveIsStoredWithoutItsTopDirectory(t *testing.T) {
 	if again, err := stripped(githubArchive()); err != nil || !bytes.Equal(again, out) {
 		t.Errorf("a second rewrite of the same archive differs: %v", err)
 	}
-	if ins, err := (remoteAdapter{}).InspectFill(ctx, formats.RemoteContext{}, path, formattest.Spool(out)); err != nil || ins == nil ||
+	rc := fillContext(formattest.NewHost(Format{}, hostOptions()))
+	if ins, err := (remoteAdapter{}).InspectFill(ctx, rc, path, formattest.Spool(out)); err != nil || ins == nil ||
 		ins.Properties["terraform.archive"] != ArchiveTarGz {
 		t.Errorf("the inspection of the stored archive: %v %+v", err, ins)
 	}
@@ -537,7 +553,7 @@ func TestR_TF_017_AGitHubArchiveIsStoredWithoutItsTopDirectory(t *testing.T) {
 		}
 	}
 	link := tarGzOf(tar.Header{Name: "main.tf", Typeflag: tar.TypeReg}, tar.Header{Name: "l", Typeflag: tar.TypeSymlink, Linkname: "main.tf"})
-	if _, err := (remoteAdapter{}).InspectFill(ctx, formats.RemoteContext{}, path, formattest.Spool(link)); errs.KindOf(err) != errs.UpstreamFailed {
+	if _, err := (remoteAdapter{}).InspectFill(ctx, rc, path, formattest.Spool(link)); errs.KindOf(err) != errs.UpstreamFailed {
 		t.Errorf("the inspection of an archive with a link: %v, want 502", err)
 	}
 	if !(remoteAdapter{}).InspectsFill(path) || (remoteAdapter{}).InspectsFill(formats.Path{Path: LocationPath(moduleUpstreamPkg, moduleGitHub)}) {

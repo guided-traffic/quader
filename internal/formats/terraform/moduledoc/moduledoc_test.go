@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -47,23 +49,29 @@ func zipOf(fs ...file) []byte {
 	return buf.Bytes()
 }
 
-// both reads the README of the same files as a tar.gz and as a zip archive and fails when the two differ.
-func both(t *testing.T, fs ...file) rows.Readme {
+// bothAt reads what the module at root documents in the same files as a tar.gz and as a zip archive and fails when the two differ.
+func bothAt(t *testing.T, root string, fs ...file) Module {
 	t.Helper()
 	ctx := context.Background()
-	fromTar, err := FromTarGz(ctx, bytes.NewReader(tarGz(fs...)), Limits)
+	fromTar, err := FromTarGz(ctx, bytes.NewReader(tarGz(fs...)), Limits, root)
 	if err != nil {
 		t.Fatalf("tar.gz: %v", err)
 	}
 	z := zipOf(fs...)
-	fromZip, err := FromZip(ctx, bytes.NewReader(z), int64(len(z)), Limits)
+	fromZip, err := FromZip(ctx, bytes.NewReader(z), int64(len(z)), Limits, root)
 	if err != nil {
 		t.Fatalf("zip: %v", err)
 	}
-	if fromTar != fromZip {
+	if !reflect.DeepEqual(fromTar, fromZip) {
 		t.Fatalf("the tar.gz gives %+v, the zip %+v", fromTar, fromZip)
 	}
 	return fromTar
+}
+
+// both reads the README of the module at the archive's root.
+func both(t *testing.T, fs ...file) rows.Readme {
+	t.Helper()
+	return bothAt(t, "", fs...).Readme
 }
 
 // TestR_TF_022_TheReadmeAtTheModulesRoot: the README of a module is the file at the archive's root, README.md first, then README.markdown
@@ -88,12 +96,13 @@ func TestR_TF_022_TheReadmeAtTheModulesRoot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var got rows.Readme
+		var m Module
 		if strings.HasSuffix(c.fixture, ".zip") {
-			got, err = FromZip(ctx, bytes.NewReader(b), int64(len(b)), Limits)
+			m, err = FromZip(ctx, bytes.NewReader(b), int64(len(b)), Limits, "")
 		} else {
-			got, err = FromTarGz(ctx, bytes.NewReader(b), Limits)
+			m, err = FromTarGz(ctx, bytes.NewReader(b), Limits, "")
 		}
+		got := m.Readme
 		if err != nil || got.File != c.file || !strings.HasPrefix(got.Text, c.text) || len(got.Text) != c.size {
 			t.Errorf("%s: %+v, %v; want %s of %d bytes starting %q", c.fixture, got, err, c.file, c.size, c.text)
 		}
@@ -166,7 +175,77 @@ func TestR_TF_022_TheReadmesBound(t *testing.T) {
 	}
 	// 4 MiB of one byte compress by far more than the format's ratio: the README is no way past the bound of the pass.
 	bomb := tarGz(file{"README.md", strings.Repeat("x", 4<<20)})
-	if _, err := FromTarGz(context.Background(), bytes.NewReader(bomb), Limits); !untrusted.IsTooLarge(err) {
+	if _, err := FromTarGz(context.Background(), bytes.NewReader(bomb), Limits, ""); !untrusted.IsTooLarge(err) {
 		t.Errorf("a README past the ratio: %v, want 413", err)
+	}
+}
+
+// TestR_TF_022_TheViewsOfAModule: each submodule (modules/<name>) and example (examples/<name>) of a module is a view with the README of
+// its directory, ranked as the root's; the archives that bsdtar and Info-ZIP made give the submodule's and the example's README beside the
+// root's. A README below a view's directory, in a directory of another name or of a name outside the grammar is no view's; a view without
+// a README is none; at most 64 views are kept, the first the archive names. With a root, a remote's module of a subdirectory, the views
+// and the README are those below that root, and the repository's are none (Q-TF-88, Q-TF-89). Unit, milliseconds, archives under 2 KiB
+// but the bound's of 65 small files.
+func TestR_TF_022_TheViewsOfAModule(t *testing.T) {
+	ctx := context.Background()
+	want := []rows.ModuleView{
+		{Path: "examples/basic", Readme: rows.Readme{File: "README.md", Text: "# basic\n\nThe smallest use of the module.\n"}},
+		{Path: "modules/vpc", Readme: rows.Readme{File: "README.md", Text: "# vpc\n\nThe submodule of the VPC.\n"}},
+	}
+	for _, fixture := range []string{"module-nested.tar.gz", "module-nested.zip"} {
+		b, err := os.ReadFile("../testdata/" + fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m Module
+		if strings.HasSuffix(fixture, ".zip") {
+			m, err = FromZip(ctx, bytes.NewReader(b), int64(len(b)), Limits, "")
+		} else {
+			m, err = FromTarGz(ctx, bytes.NewReader(b), Limits, "")
+		}
+		if err != nil || m.Readme.File != "README.md" || !reflect.DeepEqual(m.Views, want) {
+			t.Errorf("%s: %+v, %v; want the views %+v", fixture, m, err, want)
+		}
+	}
+
+	files := []file{
+		{"README.md", "root"},
+		{"main.tf", "x"},
+		{"modules/vpc/README", "plain"},
+		{"modules/vpc/readme.md", "vpc"},
+		{"modules/vpc/docs/README.md", "below the view"},
+		{"modules/dns/main.tf", "no README"},
+		{"modules/bad name/README.md", "outside the grammar"},
+		{"tests/unit/README.md", "another directory"},
+		{"examples/complete/README.txt", "complete"},
+		{"infra/network/README.md", "the subdirectory's"},
+		{"infra/network/main.tf", "x"},
+		{"infra/network/modules/subnet/README.md", "subnet"},
+		{"infra/network/examples/one/README", "one"},
+	}
+	if got := bothAt(t, "", files...); got.Readme.Text != "root" || !reflect.DeepEqual(got.Views, []rows.ModuleView{
+		{Path: "examples/complete", Readme: rows.Readme{File: "README.txt", Text: "complete"}},
+		{Path: "modules/vpc", Readme: rows.Readme{File: "readme.md", Text: "vpc"}},
+	}) {
+		t.Errorf("the archive's root: %+v", got)
+	}
+	if got := bothAt(t, "infra/network", files...); got.Readme != (rows.Readme{File: "README.md", Text: "the subdirectory's"}) ||
+		!reflect.DeepEqual(got.Views, []rows.ModuleView{
+			{Path: "examples/one", Readme: rows.Readme{File: "README", Text: "one"}},
+			{Path: "modules/subnet", Readme: rows.Readme{File: "README.md", Text: "subnet"}},
+		}) {
+		t.Errorf("a subdirectory's module: %+v", got)
+	}
+	if got := bothAt(t, "infra/none", files...); got.Readme != (rows.Readme{}) || got.Views != nil {
+		t.Errorf("a root the archive lacks documents nothing: %+v", got)
+	}
+
+	many := []file{{"main.tf", "x"}}
+	for i := range rows.MaxModuleViews + 1 {
+		many = append(many, file{fmt.Sprintf("modules/m%02d/README.md", 64-i), "m"})
+	}
+	got := bothAt(t, "", many...)
+	if len(got.Views) != rows.MaxModuleViews || got.Views[0].Path != "modules/m01" {
+		t.Errorf("past the bound: %d views from %s, want 64 from modules/m01 (m00 is the 65th the archive names)", len(got.Views), got.Views[0].Path)
 	}
 }

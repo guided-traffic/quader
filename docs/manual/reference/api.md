@@ -954,7 +954,7 @@ The configured endpoints and the exposure rules that decide what an endpoint wit
 Packages across repositories, their versions, files and rendered READMEs; the client setup snippets of a repository are in the repositories tag.
 
 <details>
-<summary>22 operations</summary>
+<summary>23 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -974,6 +974,7 @@ Packages across repositories, their versions, files and rendered READMEs; the cl
 | Read the README, a Markdown file or the changelog of the documentation of a version | `GET` `/api/v1/packages/{packageId}/versions/{version}/docs/files/{file}` | Anyone |
 | Read the index of a Terraform provider version's documentation | `GET` `/api/v1/packages/{packageId}/versions/{version}/provider-docs` | Anyone |
 | Read one page of a Terraform provider version's documentation | `GET` `/api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug}` | Anyone |
+| Read a submodule or an example of a Terraform module version | `GET` `/api/v1/packages/{packageId}/versions/{version}/module-views/{kind}/{name}` | Anyone |
 | A public package's status badge | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}` | Anyone |
 | Copy a version with its closure to another repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/versions/{version}/copy` | Signed in |
 | Deprecate a version or a package | `PUT` `/api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/deprecation` | Signed in |

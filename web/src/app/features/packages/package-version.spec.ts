@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
-import { DEB_PACKAGE, FakePackagesApi, OCI_PACKAGE, ansibleFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
+import { DEB_PACKAGE, FakePackagesApi, OCI_PACKAGE, ansibleFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformModuleFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
 import { UpstreamApi } from '../../api/upstream-api';
@@ -1309,6 +1309,61 @@ describe('The page of a version (R-UI-111)', () => {
       const r = await open({ format: 'terraform', version: '0.3.0' }, terraformProviderFixture, 'acme/inventory');
       expect(tabLabels(r)).not.toContain('Documentation');
       expect(r.fake.providerDocCalls).toEqual([]);
+    });
+  });
+
+  describe('Terraform module views', () => {
+    const listed = (r: Opened) =>
+      [...r.root.querySelectorAll('[data-testid="tfviews-list"] li')].map((li) => [text(li.querySelector('a')!), text(li.querySelector('.tfviews-path')!)]);
+
+    it('R-TF-022 a module version lists its submodules and examples in tabs of their own, each with the path a client writes', async () => {
+      const r = await open({ format: 'terraform', version: '1.2.0', tab: 'submodules' }, (fake) => terraformModuleFixture(fake), 'acme/network/aws');
+      expect(tabLabels(r)).toEqual(expect.arrayContaining(['README', 'Submodules 2', 'Examples 1']));
+      expect(listed(r)).toEqual([
+        ['subnets', '//modules/subnets'],
+        ['vpc', '//modules/vpc'],
+      ]);
+      expect(r.root.querySelector<HTMLAnchorElement>('[data-path="modules/vpc"] a')!.getAttribute('href')).toContain('doc=modules%2Fvpc');
+      // The list reads no view.
+      expect(r.fake.moduleViewCalls).toEqual([]);
+      await expectAccessible(r.root);
+      await set(r, { tab: 'examples' });
+      expect(listed(r)).toEqual([['basic', '//examples/basic']]);
+    });
+
+    it('R-TF-022 a view has its own address and shows its README; a value that names no view of the tab shows the list', async () => {
+      const r = await open(
+        { format: 'terraform', version: '1.2.0', tab: 'submodules', doc: 'modules/vpc' },
+        (fake) => terraformModuleFixture(fake),
+        'acme/network/aws',
+      );
+      const view = r.root.querySelector('[data-testid="tfviews-view"]')!;
+      expect(text(view.querySelector('.tfviews-kind')!)).toBe('Submodule');
+      // Its README names it in its first line: the header repeats no name.
+      expect(view.querySelector('.tfviews-head h2')).toBeNull();
+      expect(text(view.querySelector('.tfviews-source')!)).toBe("Source after the module's address: //modules/vpc");
+      expect(text(view.querySelector('.readme')!)).toContain('The module vpc of the network.');
+      expect(r.fake.moduleViewCalls).toEqual(['modules/vpc']);
+      expect(r.root.querySelector('[data-testid="tfviews-list-link"]')!.getAttribute('href')).not.toContain('doc=');
+      await expectAccessible(r.root);
+      // An example's path in the tab Submodules is no view of it.
+      await set(r, { doc: 'examples/basic' });
+      expect(r.root.querySelector('[data-testid="tfviews-list"]')).not.toBeNull();
+      expect(r.fake.moduleViewCalls).toEqual(['modules/vpc']);
+      // In the tab Examples it is; its README starts with its text, so the header names it.
+      await set(r, { tab: 'examples' });
+      expect(text(r.root.querySelector('.tfviews-head h2')!)).toBe('basic');
+      expect(text(r.root.querySelector('.tfviews-kind')!)).toBe('Example');
+      expect(r.fake.moduleViewCalls).toEqual(['modules/vpc', 'examples/basic']);
+    });
+
+    it('R-TF-022 a module version without submodules or examples shows neither tab', async () => {
+      const r = await open({ format: 'terraform', version: '1.2.0' }, (fake) => {
+        terraformModuleFixture(fake);
+        const v = fake.versionList.find((x) => x.name === 'acme/network/aws')!;
+        v.metadata = { kind: 'module' };
+      }, 'acme/network/aws');
+      expect(tabLabels(r).some((l) => l.startsWith('Submodules') || l.startsWith('Examples'))).toBe(false);
     });
   });
 

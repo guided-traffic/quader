@@ -14,7 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
-	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
@@ -254,29 +253,59 @@ func moduleBeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Reque
 type remoteModuleArchive struct {
 	module  Module
 	version string
-	readme  rows.Readme
+	doc     moduledoc.Module
 }
 
 // inspectRemoteModule checks a stored archive of a remote's module as an uploaded one is checked (R-TF-004: every entry a regular file
 // or a directory with a relative name inside the archive, the format's bounds). The archive is the rewrite of the upstream's
-// (acceptGitHubArchive), whose top directory is gone, so no configuration file is required at its root: the module's root is the
-// repository's, and the README at that root is the module's (R-TF-022). A refusal is 502 naming the rule, and nothing is stored.
-func inspectRemoteModule(ctx context.Context, sp formats.Spooled, l formats.Limits, p formats.Path) (*formats.Inspection, error) {
+// (acceptGitHubArchive), whose top directory is gone, so no configuration file is required at its root: the archive is the whole
+// repository, and the module's root is the subdirectory the version's download answer names, the repository's root without one. What
+// the module documents is read at that root (R-TF-022, Q-TF-89). A refusal is 502 naming the rule, and nothing is stored.
+func inspectRemoteModule(ctx context.Context, rc formats.RemoteContext, sp formats.Spooled, l formats.Limits, p formats.Path) (*formats.Inspection, error) {
 	s, _ := ParsePath(p.Path)
 	m, _ := SplitPackage(s.Package)
-	rc, err := sp.Open()
+	root, known, err := remoteModuleRoot(ctx, rc, s.Package, s.Version)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rc.Close() }()
+	rd, err := sp.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rd.Close() }()
 	actx, cancel := l.Context(ctx)
 	defer cancel()
-	var doc moduledoc.Finder
-	if _, err := tarNames(actx, rc, l, &doc); err != nil {
+	var doc *moduledoc.Collector
+	if known {
+		doc = moduledoc.NewCollector(root)
+	}
+	if _, err := tarNames(actx, rd, l, doc); err != nil {
 		return nil, refusedArchive(p, err)
 	}
-	return &formats.Inspection{
-		Package: s.Package, Version: s.Version, Properties: properties(m, ArchiveTarGz),
-		Payload: &remoteModuleArchive{module: m, version: s.Version, readme: doc.Readme()},
-	}, nil
+	a := &remoteModuleArchive{module: m, version: s.Version}
+	if doc != nil {
+		a.doc = doc.Module()
+	}
+	return &formats.Inspection{Package: s.Package, Version: s.Version, Properties: properties(m, ArchiveTarGz), Payload: a}, nil
+}
+
+// remoteModuleRoot is the module's root in the stored archive of a remote's module version (Q-TF-89): the subdirectory of the GitHub
+// location in the version's stored download answer, "" for none. The engine reads that answer before it fetches the archive
+// (moduleBeforeArtifact asks the upstream when none is stored), so it is there when the archive is checked. known is false when it is
+// not (gone meanwhile, or no GitHub location): the version is then stored without a README rather than with the repository's.
+func remoteModuleRoot(ctx context.Context, rc formats.RemoteContext, pkg, ver string) (root string, known bool, err error) {
+	st, err := portOf(rc.Data)
+	if err != nil || rc.Repo == nil {
+		return "", false, err
+	}
+	doc, found, err := st.StoredDocument(ctx, rc.Repo.NumericID(), LocationPath(pkg, ver), maxLocationDocument)
+	if err != nil || !found {
+		return "", false, err
+	}
+	loc, err := parseLocation(doc)
+	if err != nil {
+		return "", false, nil
+	}
+	g, ok := parseGitHubLocation(loc)
+	return g.Dir, ok, nil
 }

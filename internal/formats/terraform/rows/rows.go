@@ -38,8 +38,22 @@ type Version struct {
 	// Readme is a module's README as the version was stored (R-TF-022); the zero value for none and for every provider. ViewRows fills
 	// its text only when it is asked for.
 	Readme Readme
-	Files  []File
+	// Views are the module's submodules and examples that the archive documents (R-TF-022, Q-TF-88), sorted by path; none for a provider.
+	// ViewRows names them without their README's text.
+	Views []ModuleView
+	Files []File
 }
+
+// ModuleView is a submodule or an example of a module version (R-TF-022, Q-TF-88): a directory modules/<name> or examples/<name> below
+// the module's root, the path a client writes after "//" in a module source, with its README.
+type ModuleView struct {
+	// Path is "modules/<name>" or "examples/<name>".
+	Path   string
+	Readme Readme
+}
+
+// MaxModuleViews bounds the views of a version (Q-TF-88): the first submodules and examples the archive names are kept.
+const MaxModuleViews = 64
 
 // RemoteSums is the SHA256SUMS a remote stores for a provider version it checked (R-TF-016): the SHA-256 of the stored document, the
 // subject of the upstream's signature, and SignedBy, the key that verified the version, "" for an upstream that returned no keys.
@@ -85,6 +99,11 @@ type VersionKey struct {
 	VersionID     int64
 	RepoID        int64
 	Name, Version string
+}
+
+// ViewWant is what ViewRows reads beyond the rows of a version: the README's text, and a module's views (R-TF-022).
+type ViewWant struct {
+	Readme, Views bool
 }
 
 // ViewRow is what the package screens read of a version, by the generic version's id.

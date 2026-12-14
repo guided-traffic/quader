@@ -25,6 +25,7 @@ import { barSeverityOf, blockedRepositories, PackageVulnerabilities } from '../v
 import { AnsibleContents } from './ansible-contents';
 import { AnsibleDocs } from './ansible-docs';
 import { TerraformDocs } from './terraform-docs';
+import { TerraformModuleViews } from './terraform-module-views';
 import { DebChangelog, DebCopyright, DebFiles } from './deb-contents';
 import { AnsibleRoleFacts, AnsibleRoleReadmeNote, roleFacts, roleRemote } from './ansible-role';
 import { DeliveryNote } from './delivery-note';
@@ -147,6 +148,8 @@ export type VersionTab =
   | 'contents'
   | 'readme'
   | 'values'
+  | 'submodules'
+  | 'examples'
   | 'files'
   | 'signatures'
   | 'details'
@@ -264,6 +267,7 @@ interface TabEntry {
     AnsibleContents,
     AnsibleDocs,
     TerraformDocs,
+    TerraformModuleViews,
     NgComponentOutlet,
     DebChangelog,
     DebCopyright,
@@ -427,6 +431,15 @@ export class PackageVersionView {
     const d = this.detail();
     return d?.format === 'terraform' && this.documentation() ? (d.metadata.providerDocs ?? null) : null;
   });
+  /**
+   * The views of a Terraform module version's submodules and examples that `metadata.moduleDocs` names (R-TF-022): wiki content, absent
+   * without documentation and for a caller who may not read the wiki of the repository, and then there is no tab for them.
+   */
+  protected readonly moduleViews = computed(() => {
+    const d = this.detail();
+    return d?.format === 'terraform' && this.documentation() ? (d.metadata.moduleDocs?.views ?? []) : [];
+  });
+  private readonly moduleViewCount = (kind: 'module' | 'example') => this.moduleViews().filter((v) => v.kind === kind).length;
   /** The tab Import log the page provides (R-UI-063, views/acts.ts); none in an application without the main installation's acts. */
   protected readonly importLog = inject(VERSION_IMPORT_LOG, { optional: true });
   /** The local repository that holds the version: the Import log tab reads its tasks (R-UI-063). */
@@ -475,6 +488,13 @@ export class PackageVersionView {
           ]
         : []),
       ...(this.docsFirst() ? [] : readme),
+      // A Terraform module's submodules and examples, each with its README (R-TF-022).
+      ...(this.moduleViewCount('module') > 0
+        ? [{ id: 'submodules' as const, label: $localize`:@@pkg.tab.submodules:Submodules`, count: this.moduleViewCount('module') }]
+        : []),
+      ...(this.moduleViewCount('example') > 0
+        ? [{ id: 'examples' as const, label: $localize`:@@pkg.tab.examples:Examples`, count: this.moduleViewCount('example') }]
+        : []),
       // A Helm chart's values.yaml, its documentation beside the README (R-OCI-042).
       ...(this.chartValues() ? [{ id: 'values' as const, label: $localize`:@@pkg.tab.values:Values` }] : []),
       { id: 'files', label: $localize`:@@pkg.tab.files:Files` },

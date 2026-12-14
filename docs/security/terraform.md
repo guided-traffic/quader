@@ -308,6 +308,12 @@ read; the archive's URL carries the token's grant as a local repository's does. 
 patterns) refuse a version or a module before the upstream is asked (Q-TF-64). Once stored, an archive is served by Quader's
 permissions alone, whatever the upstream allowed.
 
+**What the version's page shows.** The README and the submodules' and examples' views are read at the fill from the module's own root:
+the subdirectory the stored download answer names, which the fill reads from the remote's cache, never the archive's root of a monorepo
+([Q-TF-89](../spec/formats/terraform.md#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory)). A fill
+whose stored answer cannot be read stores the version without them rather than guess (H-3632 closed on 2026-12-14). Every such text is
+wiki content (R-AUTHZ-034) and rendered as every README (R-UI-008).
+
 ## A virtual repository
 
 A virtual repository holds no key, no file and no row of its own; every answer is a member's
@@ -436,12 +442,6 @@ answered with the upstream's location unchanged, and the client fetches it from 
 fails at that fetch. The version list and the download answer still pass Quader's read and delivery rules. Real for modules of the public
 registries hosted elsewhere and for registries that serve their own archives (GitLab's, HCP Terraform, another Quader), also through a
 virtual repository that lists the remote (R-TF-020): it hands on the same location.
-
-### H-3632 · A remote's module of a subdirectory shows its repository's README
-
-Live with R-TF-017 and R-TF-022 since FC-27. The fill reads the README at the stored archive's root, and for a module of a subdirectory
-that is the repository's, not the module's: the fill sees only the archive, not the download answer that names the subdirectory. A reader
-of the version's page is shown the monorepo's text as the module's, links included; what is installed is not affected.
 
 ### H-2965 · A remote module is cached as its first fetch, with nothing to verify it against
 

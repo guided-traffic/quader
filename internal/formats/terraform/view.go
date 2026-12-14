@@ -13,8 +13,8 @@ import (
 )
 
 // View is the format's part of the package screens (R-TF-013): the versions order by precedence, and a version shows its kind, its
-// archive, the archive's size and SHA-256, and a module the README at its root (R-TF-022). A module has no description and no keywords:
-// the registry protocol names none, and its HCL is not parsed (Q-TF-16).
+// archive, the archive's size and SHA-256, and a module what it documents (R-TF-022): the README at its root and its submodules and
+// examples, each a view of its own (Q-TF-88). A module has no description and no keywords: the registry protocol names none.
 func (Format) View() formats.ViewAdapter { return viewAdapter{} }
 
 type viewAdapter struct{}
@@ -58,7 +58,8 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 }
 
 // Describe returns the facts of each version with a row; a module has no member that names other versions. With ViewDetails it says
-// whether a module has a README, with ViewReadme it returns the README's text and file name (R-TF-022).
+// whether a module has a README and names its views (metadata.moduleDocs), with ViewReadme it returns the README's text and file name
+// (R-TF-022). What a module documents is wiki content (R-AUTHZ-034): the core drops it for a caller who may not read the wiki.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	p, err := hostPort(ports)
 	if err != nil {
@@ -68,7 +69,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	for i, v := range vs {
 		keys[i] = rows.VersionKey{VersionID: int64(v.ID), RepoID: v.Repo.ID, Name: v.Package, Version: v.Version}
 	}
-	rs, err := p.ViewRows(ctx, keys, want.Has(formats.ViewReadme))
+	rs, err := p.ViewRows(ctx, keys, rows.ViewWant{Readme: want.Has(formats.ViewReadme), Views: want.Has(formats.ViewDetails)})
 	if err != nil {
 		return nil, err
 	}
@@ -83,6 +84,10 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 				// caller who may not read the wiki, and the page shows no tab of it.
 				d.Metadata["providerDocs"] = map[string]any{"source": r.Docs.Source, "pages": r.Docs.Pages}
 				d.WikiMetadata = []string{"providerDocs"}
+			}
+			if r.Kind == rows.KindModule {
+				d.Metadata["moduleDocs"] = moduleMetadata(r.Version)
+				d.WikiMetadata = append(d.WikiMetadata, "moduleDocs")
 			}
 		}
 		if want.Has(formats.ViewReadme) {
@@ -117,6 +122,30 @@ func Metadata(v rows.Version) map[string]any {
 		}
 	}
 	return md
+}
+
+// moduleDoc is metadata.moduleDocs of a module version's details (R-TF-022): its views, the submodules and examples a client addresses by
+// "//<path>" after the module's source, in the order of their paths.
+type moduleDoc struct {
+	Views []moduleViewHead `json:"views"`
+}
+
+// moduleViewHead names a view: its path, its kind ("module" or "example"), its directory's name, and whether it has a README.
+type moduleViewHead struct {
+	Path   string `json:"path"`
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	Readme bool   `json:"readme"`
+}
+
+// moduleMetadata is the module member of a module version's details.
+func moduleMetadata(v rows.Version) moduleDoc {
+	out := moduleDoc{Views: make([]moduleViewHead, 0, len(v.Views))}
+	for _, mv := range v.Views {
+		kind, name, _ := strings.Cut(mv.Path, "/")
+		out.Views = append(out.Views, moduleViewHead{Path: mv.Path, Kind: strings.TrimSuffix(kind, "s"), Name: name, Readme: mv.Readme.File != ""})
+	}
+	return out
 }
 
 // platform is one platform of a provider version in its details: the zip, its zh: hash (the SHA-256 that SHA256SUMS names) and its h1:

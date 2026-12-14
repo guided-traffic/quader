@@ -2701,6 +2701,16 @@ type TfFile struct {
 	H1      pgtype.Text
 }
 
+type TfModuleView struct {
+	RepoID     int64
+	Name       string
+	Version    string
+	Path       string
+	Readme     pgtype.Text
+	ReadmeFile pgtype.Text
+	Interface  json.RawMessage
+}
+
 type TfSignature struct {
 	RepoID      int64
 	Name        string
@@ -2750,6 +2760,7 @@ type TfVersion struct {
 	SignedBy    pgtype.Text
 	Readme      pgtype.Text
 	ReadmeFile  pgtype.Text
+	Interface   json.RawMessage
 }
 
 type TrashOperation struct {

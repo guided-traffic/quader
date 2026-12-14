@@ -164,6 +164,32 @@ func (q *Queries) TerraformRecordVerified(ctx context.Context, arg TerraformReco
 	return err
 }
 
+const terraformRemoteDocument = `-- name: TerraformRemoteDocument :one
+SELECT e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+`
+
+type TerraformRemoteDocumentParams struct {
+	RepoID int64
+	Path   string
+}
+
+type TerraformRemoteDocumentRow struct {
+	BlobSha256 []byte
+	Size       int64
+}
+
+// A document a remote stores at a path (R-TF-017, Q-TF-89): the blob of the stored metadata entry and its size, to read a module version's
+// download answer when its archive is checked. No row: none is stored.
+func (q *Queries) TerraformRemoteDocument(ctx context.Context, arg TerraformRemoteDocumentParams) (TerraformRemoteDocumentRow, error) {
+	row := q.db.QueryRow(ctx, terraformRemoteDocument, arg.RepoID, arg.Path)
+	var i TerraformRemoteDocumentRow
+	err := row.Scan(&i.BlobSha256, &i.Size)
+	return i, err
+}
+
 const terraformRemoteSums = `-- name: TerraformRemoteSums :one
 SELECT e.blob_sha256, COALESCE(v.signed_by, '')::text AS signed_by
   FROM tf_versions v

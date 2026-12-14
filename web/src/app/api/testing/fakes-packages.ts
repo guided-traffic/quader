@@ -21,6 +21,8 @@ import {
   PackageYank,
   PackageYankInput,
   PackagesApi,
+  TerraformModuleView,
+  TerraformModuleViewKind,
   TerraformProviderDocIndex,
   TerraformProviderDocPage,
   VersionFilters,
@@ -824,6 +826,78 @@ export function terraformProviderFixture(fake: FakePackagesApi): void {
   });
 }
 
+/** The Terraform module `acme/network/aws` of a local Terraform repository (formats/terraform.md R-TF-013). */
+export const TERRAFORM_MODULE: PackageSummary = {
+  id: 'pkg_01JBQ9TFMOD1',
+  format: 'terraform',
+  name: 'acme/network/aws',
+  description: '',
+  latestVersion: '1.2.0',
+  keywords: [],
+  repositories: ['infra/terraform'],
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  versionCount: 1,
+  downloadCount: 0,
+};
+
+/**
+ * Adds {@link TERRAFORM_MODULE} with `1.2.0` as the view adapter describes a module version (internal/formats/terraform/view.go): its
+ * README, and in `metadata.moduleDocs` the views of its submodules and examples (R-TF-022), `extra` more submodules after the two, each view
+ * with its README.
+ */
+export function terraformModuleFixture(fake: FakePackagesApi, extra = 0): void {
+  fake.packages.push(TERRAFORM_MODULE);
+  const names = ['subnets', 'vpc', ...Array.from({ length: extra }, (_, i) => `zone-${String(i).padStart(2, '0')}`)];
+  const views = [
+    { path: 'examples/basic', kind: 'example' as const, name: 'basic', readme: true },
+    ...names.map((name) => ({ path: `modules/${name}`, kind: 'module' as const, name, readme: true })),
+  ];
+  fake.versionList.push({
+    packageId: TERRAFORM_MODULE.id,
+    format: 'terraform',
+    name: 'acme/network/aws',
+    version: '1.2.0',
+    prerelease: false,
+    publishedAt: '2026-12-01T00:00:00.000Z',
+    licenses: [],
+    keywords: [],
+    sizeBytes: 2048,
+    sizePartial: false,
+    downloadCount: 0,
+    lastDownloadedAt: null,
+    hasReadme: true,
+    metadata: { kind: 'module', moduleDocs: { views } },
+    repositories: [{ key: 'infra/terraform', class: 'local', publishedAt: '2026-12-01T00:00:00.000Z', available: true, badge: false }],
+    files: [
+      {
+        path: 'modules/acme/network/aws/1.2.0.tar.gz',
+        sizeBytes: 2048,
+        storedAt: '2026-12-01T00:00:00.000Z',
+        sha256: sha(0x7f01),
+        sha1: sha1Of(sha(0x7f01)),
+        downloadUrl: `${BASE}/api/terraform/infra/terraform/modules/acme/network/aws/1.2.0.tar.gz`,
+        contentUrl: '/api/v1/projects/infra/repositories/terraform/content/modules/acme/network/aws/1.2.0.tar.gz',
+      },
+    ],
+    readme: { contentType: 'text/markdown', html: '<h1>network</h1><p>The network of an AWS account.</p>', truncated: false, externalImagesBlocked: 0 },
+  });
+  for (const v of views) {
+    const kind = v.kind === 'module' ? 'modules' : 'examples';
+    fake.moduleViewFixtures.set(`${TERRAFORM_MODULE.id}@1.2.0/${kind}/${v.name}`, {
+      repository: 'infra/terraform',
+      path: v.path,
+      kind,
+      name: v.name,
+      readmeFile: 'README.md',
+      // A submodule's README opens with its name, as a module's does; the example's starts with its text.
+      html: `${v.kind === 'module' ? `<h1>${v.name}</h1>` : ''}<p>The ${v.kind} ${v.name} of the network.</p>`,
+      truncated: false,
+      externalImagesBlocked: 0,
+    });
+  }
+}
+
 /** The PyPI project `acme-client` of a local PyPI repository (formats/pypi.md R-PYPI-021). */
 export const PYPI_PACKAGE: PackageSummary = {
   id: 'pkg_01JBQ9PYPI01',
@@ -1091,6 +1165,10 @@ export class FakePackagesApi extends PackagesApi {
   providerDocFixtures = new Map<string, { index: TerraformProviderDocIndex; pages: Map<string, TerraformProviderDocPage> }>();
   /** The calls of the provider documentation's operations, `index` or `<kind>/<slug>`. */
   providerDocCalls: string[] = [];
+  /** The views of Terraform module versions by `<packageId>@<version>/<kind>/<name>` (R-TF-022). */
+  moduleViewFixtures = new Map<string, TerraformModuleView>();
+  /** The calls of `moduleView`, `<kind>/<name>`. */
+  moduleViewCalls: string[] = [];
   /** What the reader of a Debian data archive kept, by `<packageId>@<version>`; a version without one is `pending` (R-DEB-039). */
   contentsFixtures = new Map<string, PackageVersionContents>();
   contentsCalls: string[] = [];
@@ -1298,6 +1376,13 @@ export class FakePackagesApi extends PackagesApi {
   override async providerDocs(packageId: string, v: string): Promise<TerraformProviderDocIndex | null> {
     this.providerDocCalls.push('index');
     return this.providerDocFixtures.get(`${packageId}@${v}`)?.index ?? null;
+  }
+
+  override async moduleView(packageId: string, v: string, kind: TerraformModuleViewKind, name: string): Promise<TerraformModuleView> {
+    this.moduleViewCalls.push(`${kind}/${name}`);
+    const view = this.moduleViewFixtures.get(`${packageId}@${v}/${kind}/${name}`);
+    if (!view) throw notFound();
+    return view;
   }
 
   override async providerDocPage(packageId: string, v: string, kind: string, slug: string): Promise<TerraformProviderDocPage> {

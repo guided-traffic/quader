@@ -212,7 +212,7 @@ type archiveEntry struct{ name, body string }
 
 // moduleEntries are the entries of a module version's tree. A module at the repository's root has main.tf and README.md, the README a
 // module's repository carries at its root, which Quader shows on the version's page (formats/terraform.md R-TF-022). A module of a
-// subdirectory lies there with a sibling it sources, and the repository's README at the root.
+// subdirectory lies there with its own README and a sibling it sources, and the repository's README at the root.
 func moduleEntries(m *moduleDef, version string) []archiveEntry {
 	body := fmt.Sprintf("# %s %s, a fixture of the Terraform test upstream.\noutput \"version\" {\n  value = %q\n}\n", m.path(), version, version)
 	readme := fmt.Sprintf("# %s\n\nRelease %s of a fixture of the Terraform test upstream.\n", m.path(), version)
@@ -225,6 +225,7 @@ func moduleEntries(m *moduleDef, version string) []archiveEntry {
 		{parent + "/", ""},
 		{m.dir + "/", ""},
 		{m.dir + "/main.tf", body + "module \"shared\" {\n  source = \"../shared\"\n}\n"},
+		{m.dir + "/README.md", readme},
 		{parent + "/shared/", ""},
 		{parent + "/shared/main.tf", "# The sibling of " + m.dir + " in a fixture of the Terraform test upstream.\n"},
 	}

@@ -3,6 +3,7 @@ package terraform
 import (
 	"context"
 	"fmt"
+	"io"
 
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -86,6 +87,39 @@ func (s *Store) RemoteSums(ctx context.Context, repoID int64, name, ver, sumsPat
 	out := rows.RemoteSums{SignedBy: r.SignedBy}
 	copy(out.SHA256[:], r.BlobSha256)
 	return out, true, nil
+}
+
+// StoredDocument implements the remote part of the port (Q-TF-89): the document a remote stores at path, read whole from the blob store
+// and verified against its digest; none when it is not stored or larger than limit.
+func (s *Store) StoredDocument(ctx context.Context, repoID int64, path string, limit int64) ([]byte, bool, error) {
+	if s.o.Blobs == nil {
+		return nil, false, errNotBuilt("the read of a remote's stored document without the blob store")
+	}
+	var r q.TerraformRemoteDocumentRow
+	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		r, err = qs.TerraformRemoteDocument(ctx, q.TerraformRemoteDocumentParams{RepoID: repoID, Path: path})
+		return err
+	})
+	switch {
+	case postgres.IsNoRows(err):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
+	case r.Size > limit || len(r.BlobSha256) != 32:
+		return nil, false, nil
+	}
+	var sum [32]byte
+	copy(sum[:], r.BlobSha256)
+	rc, err := s.o.Blobs.Open(ctx, sum, r.Size)
+	if err != nil {
+		return nil, false, err
+	}
+	defer func() { _ = rc.Close() }()
+	doc, err := io.ReadAll(io.LimitReader(rc, limit+1))
+	if err != nil {
+		return nil, false, err
+	}
+	return doc, int64(len(doc)) <= limit, nil
 }
 
 // EraseFunc empties one remote repository's cached items through the storage delete path (R-STOR-018, the trash can bypassed). It is

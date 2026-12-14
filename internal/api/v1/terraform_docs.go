@@ -19,16 +19,18 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// The documentation operations of a Terraform provider version (formats/terraform.md R-TF-023): the index and one page. Both are wiki
-// content (x-quader-part: wiki, R-AUTHZ-034), read rows only and never an upstream. The repository is resolved as the Ansible
-// documentation's is (docsCandidates): the one the query names, a virtual one by the member its route for the version takes, or the
-// first that holds the version, local before remote; the first of them whose wiki the caller may read and that holds a set answers.
+// The documentation operations of a Terraform version: a provider's index and one page (formats/terraform.md R-TF-023), and a module's
+// view, a submodule or an example with its README (R-TF-022, Q-TF-88). All are wiki content (x-quader-part: wiki, R-AUTHZ-034), read
+// rows only and never an upstream. The repository is resolved as the Ansible documentation's is (docsCandidates): the one the query
+// names, a virtual one by the member its route for the version takes, or the first that holds the version, local before remote; the
+// first of them whose wiki the caller may read and that holds what is asked answers.
 
 // TerraformDocStore is the part of the Terraform data port the documentation operations read.
 type TerraformDocStore interface {
 	DocHead(ctx context.Context, repoID int64, name, ver string) (rows.DocHead, bool, error)
 	DocIndex(ctx context.Context, repoID int64, name, ver string) (rows.DocIndex, bool, error)
 	DocPage(ctx context.Context, repoID int64, name, ver, kind, slug string) (rows.DocPage, bool, error)
+	ModuleView(ctx context.Context, repoID int64, name, ver, path string) (rows.ModuleView, bool, error)
 }
 
 // providerDocsRead is a documentation read resolved to one repository.
@@ -39,10 +41,20 @@ type providerDocsRead struct {
 	repo      repository.Repository
 }
 
-// resolveProviderDocs finds the repository a read of a provider version's documentation is answered from. A version the caller cannot
-// see, a format other than Terraform, a repository whose wiki the caller may not read and a version without documentation are all the
-// 404 of a version that does not exist.
+// resolveProviderDocs finds the repository a read of a provider version's documentation is answered from: the first that holds a set.
 func (s *Server) resolveProviderDocs(r *http.Request, id gen.PackageId, version gen.PackageVersionPath, repoParam *gen.DocRepository) (*providerDocsRead, error) {
+	return s.resolveTerraformDocs(r, id, version, repoParam, func(ctx context.Context, st TerraformDocStore, repoID int64, name string) (bool, error) {
+		_, has, err := st.DocHead(ctx, repoID, name, version)
+		return has, err
+	})
+}
+
+// resolveTerraformDocs finds the repository a read of a Terraform version's documentation is answered from: the first candidate whose
+// wiki the caller may read and that has what holds asks for. A version the caller cannot see, a format other than Terraform, a repository
+// whose wiki the caller may not read and a version without what is asked are all the 404 of a version that does not exist.
+func (s *Server) resolveTerraformDocs(r *http.Request, id gen.PackageId, version gen.PackageVersionPath, repoParam *gen.DocRepository,
+	holds func(ctx context.Context, st TerraformDocStore, repoID int64, name string) (bool, error),
+) (*providerDocsRead, error) {
 	ps, err := s.packageServices()
 	if err != nil {
 		return nil, err
@@ -84,7 +96,7 @@ func (s *Server) resolveProviderDocs(r *http.Request, id gen.PackageId, version 
 		if !sc.MayReadWiki(c.Name, name, version) {
 			continue
 		}
-		if _, has, err := st.DocHead(ctx, c.NumericID(), name, version); err != nil {
+		if has, err := holds(ctx, st, c.NumericID(), name); err != nil {
 			return nil, err
 		} else if has {
 			return &providerDocsRead{st: st, readme: ps.Readme, name: name, ver: version, repo: c}, nil
@@ -174,6 +186,47 @@ func providerDocTag(rd *readme.Renderer, p rows.DocPage) string {
 		p.Kind, p.Slug, p.Title, p.Subcategory, p.Description, strconv.FormatBool(p.Truncated), p.Body,
 		strconv.Itoa(readme.Version), rd.PolicyHash(),
 	} {
+		h.Write([]byte(s))
+		h.Write([]byte{0})
+	}
+	return `"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
+}
+
+// GetTerraformModuleView implements GET /api/v1/packages/{packageId}/versions/{version}/module-views/{kind}/{name} (R-TF-022, Q-TF-88):
+// a submodule or an example of a module version with its README rendered by the README renderer, with a strong tag over its source, the
+// renderer version and the image policy.
+func (s *Server) GetTerraformModuleView(w http.ResponseWriter, r *http.Request, id gen.PackageId, version gen.PackageVersionPath,
+	kind gen.TerraformModuleViewKind, name string, params gen.GetTerraformModuleViewParams,
+) {
+	path := string(kind) + "/" + name
+	var view rows.ModuleView
+	d, err := s.resolveTerraformDocs(r, id, version, params.Repository, func(ctx context.Context, st TerraformDocStore, repoID int64, pkg string) (bool, error) {
+		v, found, err := st.ModuleView(ctx, repoID, pkg, version, path)
+		view = v
+		return found, err
+	})
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.getTerraformModuleView"))
+		return
+	}
+	tag := moduleViewTag(d.readme, view)
+	if NotModified(w, r, tag) {
+		return
+	}
+	out := gen.TerraformModuleView{Repository: repoName(d.repo), Path: path, Kind: kind, Name: name, ReadmeFile: view.Readme.File}
+	if view.Readme.Text != "" {
+		res := d.readme.Render(view.Readme.Text)
+		out.Html, out.Truncated, out.ExternalImagesBlocked = res.HTML, res.Truncated, res.ExternalImagesBlocked
+	}
+	w.Header().Set("ETag", tag)
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSONKeepCache(w, r, http.StatusOK, out)
+}
+
+// moduleViewTag is the strong tag of a view: its source, the renderer version and the image policy (the README rule of R-API-029).
+func moduleViewTag(rd *readme.Renderer, v rows.ModuleView) string {
+	h := sha256.New()
+	for _, s := range []string{"module-view", v.Path, v.Readme.File, v.Readme.Text, strconv.Itoa(readme.Version), rd.PolicyHash()} {
 		h.Write([]byte(s))
 		h.Write([]byte{0})
 	}

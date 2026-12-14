@@ -67,7 +67,17 @@ A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<
 | The number of a deleted version | `409 terraform_version_deleted`, for good |
 | An archive without a configuration file at its root, a link, a name that leaves the archive | `422 terraform_invalid_archive` |
 
-Installing needs read, publishing deploy. A module's page shows the README at the root of its archive (`README.md`, else `README.markdown`, `README.txt` or `README`), up to 64 KiB, not those of its submodules and examples. A module without one has no README tab. The version's **Details** list a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
+Installing needs read, publishing deploy. A module's page shows the README at the root of its archive (`README.md`, else `README.markdown`, `README.txt` or `README`), up to 64 KiB. A module without one has no README tab. Its submodules (`modules/<name>/`) and examples (`examples/<name>/`) that carry a README have the tabs **Submodules** and **Examples**: each lists them with the path a configuration writes after the module's source (`//modules/<name>`) and opens one with its README.
+
+| Tab | Shows | Address of a view |
+|---|---|---|
+| README | the README at the module's root | — |
+| Submodules | each `modules/<name>` with a README, at most 64 views per version | `?tab=submodules&doc=modules/<name>` |
+| Examples | each `examples/<name>` with a README | `?tab=examples&doc=examples/<name>` |
+
+![The tab Submodules of a module version: a submodule's README with the path //modules/vpc](../shots/terraform-submodule.light.png)
+
+The version's **Details** list a provider's platforms with their `zh:` and `h1:` hashes and the key ID of Quader's signature.
 
 ## A provider's documentation
 
@@ -111,7 +121,7 @@ A configuration's `required_providers` stays unchanged. Before a version's first
 
 The remote's own token, if it has one, goes to the registry's host only, never to the hosts the zips are downloaded from.
 
-A remote also serves the registry's modules by its bound host (`source = "<host>/<namespace>/<name>/<system>"` with a `version`). A module kept in a GitHub repository, or in its subdirectory, is fetched once from GitHub, stored, and shown with its README; a module kept anywhere else is fetched by the client itself, past Quader.
+A remote also serves the registry's modules by its bound host (`source = "<host>/<namespace>/<name>/<system>"` with a `version`). A module kept in a GitHub repository, or in its subdirectory, is fetched once from GitHub, stored, and shown with its README (for a subdirectory, that directory's README); a module kept anywhere else is fetched by the client itself, past Quader.
 
 | What happens | Why | What to do |
 |---|---|---|

@@ -9055,6 +9055,42 @@ func (e TechnicalTokenCreatedState) Valid() bool {
 	}
 }
 
+// Defines values for TerraformModuleViewHeadKind.
+const (
+	TerraformModuleViewHeadKindExample TerraformModuleViewHeadKind = "example"
+	TerraformModuleViewHeadKindModule  TerraformModuleViewHeadKind = "module"
+)
+
+// Valid indicates whether the value is a known member of the TerraformModuleViewHeadKind enum.
+func (e TerraformModuleViewHeadKind) Valid() bool {
+	switch e {
+	case TerraformModuleViewHeadKindExample:
+		return true
+	case TerraformModuleViewHeadKindModule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TerraformModuleViewKind.
+const (
+	Examples TerraformModuleViewKind = "examples"
+	Modules  TerraformModuleViewKind = "modules"
+)
+
+// Valid indicates whether the value is a known member of the TerraformModuleViewKind enum.
+func (e TerraformModuleViewKind) Valid() bool {
+	switch e {
+	case Examples:
+		return true
+	case Modules:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TerraformProviderDocKind.
 const (
 	Actions            TerraformProviderDocKind = "actions"
@@ -22703,9 +22739,10 @@ type PackageVersion struct {
 	//   range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 	//   wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
 	//   `role`.
-	// - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
-	//   `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
-	//   caller who may not read the wiki of the repository and for a version without documentation).
+	// - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
+	//   `files`, `publishedAt`, a provider version's `providerDocs` (the announcement of its documentation) and a module version's
+	//   `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the wiki of the
+	//   repository.
 	// - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
 	//   `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
 	//   facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
@@ -22771,9 +22808,10 @@ type PackageVersion struct {
 //     range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 //     wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
 //     `role`.
-//   - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
-//     `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
-//     caller who may not read the wiki of the repository and for a version without documentation).
+//   - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
+//     `files`, `publishedAt`, a provider version's `providerDocs` (the announcement of its documentation) and a module version's
+//     `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the wiki of the
+//     repository.
 //   - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
 //     `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
 //     facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
@@ -22789,6 +22827,10 @@ type PackageVersion_Metadata struct {
 	// Docs The announcement of the documentation of a version, `metadata.docs` of the version details for the format Ansible Galaxy
 	// (R-ANS-036, Q-API-263), so that the page chooses its tabs without a probing request.
 	Docs *PackageVersionDocs `json:"docs,omitempty"`
+
+	// ModuleDocs What a Terraform module version documents beside the README at its root, `metadata.moduleDocs` of the version details (R-TF-022): its
+	// submodules and examples, in the order of their paths, at most 64.
+	ModuleDocs *TerraformModuleDoc `json:"moduleDocs,omitempty"`
 
 	// ProviderDocs The announcement of a Terraform provider version's documentation, `metadata.providerDocs` of the version details (R-TF-023), so
 	// that the page shows its tab without a probing request.
@@ -27905,6 +27947,54 @@ type TechnicalTokenSecret struct {
 	Scope TokenScope `json:"scope"`
 }
 
+// TerraformModuleDoc What a Terraform module version documents beside the README at its root, `metadata.moduleDocs` of the version details (R-TF-022): its
+// submodules and examples, in the order of their paths, at most 64.
+type TerraformModuleDoc struct {
+	Views []TerraformModuleViewHead `json:"views"`
+}
+
+// TerraformModuleView A submodule or an example of a module version with its README (R-TF-022, Q-TF-88).
+type TerraformModuleView struct {
+	ExternalImagesBlocked int32 `json:"externalImagesBlocked"`
+
+	// Html The README's Markdown as sanitized HTML; empty for a view without one.
+	Html string `json:"html"`
+
+	// Kind The directory of a view below a module's root (R-TF-022, Q-TF-88), `modules` for a submodule, `examples` for an example.
+	Kind TerraformModuleViewKind `json:"kind"`
+	Name string                  `json:"name"`
+
+	// Path The path a client writes after `//` in a module source.
+	Path string `json:"path"`
+
+	// ReadmeFile The README's file name within the view's directory; empty for a view without one.
+	ReadmeFile string `json:"readmeFile"`
+	Repository string `json:"repository"`
+
+	// Truncated The rendered HTML exceeded a limit of R-UI-008 and was cut.
+	Truncated bool `json:"truncated"`
+}
+
+// TerraformModuleViewHead A view of a module version, as `metadata.moduleDocs.views` names it (R-TF-022).
+type TerraformModuleViewHead struct {
+	Kind TerraformModuleViewHeadKind `json:"kind"`
+
+	// Name The view's directory name.
+	Name string `json:"name"`
+
+	// Path The path a client writes after `//` in a module source, `modules/<name>` or `examples/<name>`.
+	Path string `json:"path"`
+
+	// Readme Whether the view has a README.
+	Readme bool `json:"readme"`
+}
+
+// TerraformModuleViewHeadKind defines model for TerraformModuleViewHead.Kind.
+type TerraformModuleViewHeadKind string
+
+// TerraformModuleViewKind The directory of a view below a module's root (R-TF-022, Q-TF-88), `modules` for a submodule, `examples` for an example.
+type TerraformModuleViewKind string
+
 // TerraformProviderDocEntry defines model for TerraformProviderDocEntry.
 type TerraformProviderDocEntry struct {
 	// Name The name a configuration writes the page's subject by: `<type>_<slug>` of a resource, a data source, an ephemeral resource, a
@@ -32145,6 +32235,17 @@ type GetPackageVersionLicenseParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// GetTerraformModuleViewParams defines parameters for GetTerraformModuleView.
+type GetTerraformModuleViewParams struct {
+	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
+	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
+	// member that serves the version document.
+	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // GetTerraformProviderDocsParams defines parameters for GetTerraformProviderDocs.
 type GetTerraformProviderDocsParams struct {
 	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
@@ -35229,6 +35330,14 @@ func (a *PackageVersion_Metadata) UnmarshalJSON(b []byte) error {
 		delete(object, "docs")
 	}
 
+	if raw, found := object["moduleDocs"]; found {
+		err = json.Unmarshal(raw, &a.ModuleDocs)
+		if err != nil {
+			return fmt.Errorf("error reading 'moduleDocs': %w", err)
+		}
+		delete(object, "moduleDocs")
+	}
+
 	if raw, found := object["providerDocs"]; found {
 		err = json.Unmarshal(raw, &a.ProviderDocs)
 		if err != nil {
@@ -35260,6 +35369,13 @@ func (a PackageVersion_Metadata) MarshalJSON() ([]byte, error) {
 		object["docs"], err = json.Marshal(a.Docs)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'docs': %w", err)
+		}
+	}
+
+	if a.ModuleDocs != nil {
+		object["moduleDocs"], err = json.Marshal(a.ModuleDocs)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'moduleDocs': %w", err)
 		}
 	}
 
@@ -36857,6 +36973,9 @@ type ServerInterface interface {
 	// GetPackageVersionLicense Read the licence file a version's package embeds
 	// (GET /api/v1/packages/{packageId}/versions/{version}/license)
 	GetPackageVersionLicense(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionLicenseParams)
+	// GetTerraformModuleView Read a submodule or an example of a Terraform module version
+	// (GET /api/v1/packages/{packageId}/versions/{version}/module-views/{kind}/{name})
+	GetTerraformModuleView(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, kind TerraformModuleViewKind, name string, params GetTerraformModuleViewParams)
 	// GetTerraformProviderDocs Read the index of a Terraform provider version's documentation
 	// (GET /api/v1/packages/{packageId}/versions/{version}/provider-docs)
 	GetTerraformProviderDocs(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetTerraformProviderDocsParams)
@@ -46485,6 +46604,96 @@ func (siw *ServerInterfaceWrapper) GetPackageVersionLicense(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPackageVersionLicense(w, r, packageId, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTerraformModuleView operation middleware
+func (siw *ServerInterfaceWrapper) GetTerraformModuleView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageId PackageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version PackageVersionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "kind" -------------
+	var kind TerraformModuleViewKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTerraformModuleViewParams
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTerraformModuleView(w, r, packageId, version, kind, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -67797,6 +68006,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/docs/files/{file}", wrapper.GetPackageVersionDocFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/provider-docs", wrapper.GetTerraformProviderDocs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/provider-docs/{kind}/{slug}", wrapper.GetTerraformProviderDocPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/module-views/{kind}/{name}", wrapper.GetTerraformModuleView)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens", wrapper.CreateUploadToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/client-setup", wrapper.GetClientSetup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/guide", wrapper.GetRepositoryGuide)

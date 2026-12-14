@@ -35,6 +35,10 @@ export type TerraformProviderDocGroup = Schema<'TerraformProviderDocGroup'>;
 export type TerraformProviderDocEntry = Schema<'TerraformProviderDocEntry'>;
 export type TerraformProviderDocKind = Schema<'TerraformProviderDocKind'>;
 export type TerraformProviderDocPage = Schema<'TerraformProviderDocPage'>;
+export type TerraformModuleDoc = Schema<'TerraformModuleDoc'>;
+export type TerraformModuleViewHead = Schema<'TerraformModuleViewHead'>;
+export type TerraformModuleViewKind = Schema<'TerraformModuleViewKind'>;
+export type TerraformModuleView = Schema<'TerraformModuleView'>;
 export type PackageDeprecation = Schema<'PackageDeprecation'>;
 export type PackageDeprecationInput = Schema<'PackageDeprecationInput'>;
 export type PackageYank = Schema<'PackageYank'>;
@@ -260,6 +264,12 @@ export class HttpPackagesApi extends PackagesApi {
       await this.client.getJson<TerraformProviderDocPage>(
         `${packageUrl(packageId)}/versions/${seg(version)}/provider-docs/${seg(kind)}/${seg(slug)}`,
       )
+    ).body;
+  }
+
+  override async moduleView(packageId: string, version: string, kind: TerraformModuleViewKind, name: string): Promise<TerraformModuleView> {
+    return (
+      await this.client.getJson<TerraformModuleView>(`${packageUrl(packageId)}/versions/${seg(version)}/module-views/${seg(kind)}/${seg(name)}`)
     ).body;
   }
 

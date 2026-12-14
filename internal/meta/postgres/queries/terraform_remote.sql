@@ -41,3 +41,11 @@ SELECT e.blob_sha256, COALESCE(v.signed_by, '')::text AS signed_by
   JOIN remote_cache_entries e ON e.repo_id = v.repo_id AND e.path = sqlc.arg(sums_path)::text AND e.variant = '' AND e.kind = 'metadata'
  WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
    AND v.kind = 'provider';
+
+-- name: TerraformRemoteDocument :one
+-- A document a remote stores at a path (R-TF-017, Q-TF-89): the blob of the stored metadata entry and its size, to read a module version's
+-- download answer when its archive is checked. No row: none is stored.
+SELECT e.blob_sha256, b.size
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';

@@ -8,7 +8,7 @@ import (
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
 )
 
@@ -17,9 +17,9 @@ type publish struct {
 	module  Module
 	version string
 	archive string
-	// readme is the archive's README, read in the pass that checked it (R-TF-022).
-	readme rows.Readme
-	guard  publishGuard
+	// doc is what the archive documents, read in the pass that checked it (R-TF-022).
+	doc   moduledoc.Module
+	guard publishGuard
 }
 
 // uploadAnswer is the body of a publish (R-TF-004).
@@ -58,7 +58,7 @@ func (f Format) upload(ctx context.Context, rq *formats.Request, w http.Response
 	}
 	lim := f.Descriptor().Limits
 	actx, cancel := lim.Context(ctx)
-	typ, readme, err := readArchive(actx, sp, lim)
+	typ, doc, err := readArchive(actx, sp, lim)
 	cancel()
 	if err != nil {
 		return err
@@ -101,7 +101,7 @@ func (f Format) upload(ctx context.Context, rq *formats.Request, w http.Response
 	if err != nil {
 		return err
 	}
-	p := &publish{module: m, version: ver, archive: typ, readme: readme, guard: guard}
+	p := &publish{module: m, version: ver, archive: typ, doc: doc, guard: guard}
 	insp := &formats.Inspection{Package: pkg, Version: ver, Properties: properties(m, typ), Payload: p}
 	if _, err := rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
 		Path: formats.Path{Path: path}, MediaType: MediaTypeOf(typ), CreateOnly: true, Inspection: insp, Payload: p,

@@ -6982,6 +6982,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packages/{packageId}/versions/{version}/module-views/{kind}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+                /** @description The directory of the view below the module's root, `modules` for a submodule and `examples` for an example. */
+                kind: components["schemas"]["TerraformModuleViewKind"];
+                /** @description The view's directory name, as `metadata.moduleDocs.views` names it. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a submodule or an example of a Terraform module version
+         * @description One view of a visible Terraform module version (formats/terraform.md R-TF-022, Q-TF-88): a submodule (`modules/<name>`) or an
+         *     example (`examples/<name>`) below the module's root, the path a client writes after `//` in a module source, with its README as
+         *     sanitized HTML, rendered as the README operation renders a README (R-API-029, R-UI-008). The views are the wiki part of the
+         *     repository (R-AUTHZ-034): a caller who may not read the wiki, a version that is not visible and a view the version does not
+         *     have get the answer of a version that does not exist. `repository` selects the repository (`<projectKey>/<repoKey>`); without it
+         *     the first repository the caller may read that holds the view is used, local before remote, and a virtual repository is resolved
+         *     to the member that serves the version. A read never queries an upstream. The `ETag` is a strong tag over the source, the renderer
+         *     version and the image policy.
+         */
+        get: operations["getTerraformModuleView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/upload-tokens": {
         parameters: {
             query?: never;
@@ -20715,9 +20751,10 @@ export interface components {
              *       range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
              *       wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
              *       `role`.
-             *     - Terraform (formats/terraform.md R-TF-013, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`, `files`,
-             *       `publishedAt`, and a provider version's `providerDocs` (the announcement of its documentation, wiki content, absent for a
-             *       caller who may not read the wiki of the repository and for a version without documentation).
+             *     - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
+             *       `files`, `publishedAt`, a provider version's `providerDocs` (the announcement of its documentation) and a module version's
+             *       `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the wiki of the
+             *       repository.
              *     - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
              *       `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
              *       facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
@@ -20733,6 +20770,7 @@ export interface components {
             metadata: {
                 docs?: components["schemas"]["PackageVersionDocs"];
                 providerDocs?: components["schemas"]["TerraformProviderDocHead"];
+                moduleDocs?: components["schemas"]["TerraformModuleDoc"];
             } & {
                 [key: string]: unknown;
             };
@@ -21210,6 +21248,45 @@ export interface components {
             /** @description The page's Markdown as sanitized HTML. */
             html: string;
             /** @description The page was cut at the source's bound of 500 KB, or the rendered HTML exceeded a limit of R-UI-008. */
+            truncated: boolean;
+            /** Format: int32 */
+            externalImagesBlocked: number;
+        };
+        /**
+         * @description The directory of a view below a module's root (R-TF-022, Q-TF-88), `modules` for a submodule, `examples` for an example.
+         * @enum {string}
+         */
+        TerraformModuleViewKind: "modules" | "examples";
+        /** @description A view of a module version, as `metadata.moduleDocs.views` names it (R-TF-022). */
+        TerraformModuleViewHead: {
+            /** @description The path a client writes after `//` in a module source, `modules/<name>` or `examples/<name>`. */
+            path: string;
+            /** @enum {string} */
+            kind: "module" | "example";
+            /** @description The view's directory name. */
+            name: string;
+            /** @description Whether the view has a README. */
+            readme: boolean;
+        };
+        /**
+         * @description What a Terraform module version documents beside the README at its root, `metadata.moduleDocs` of the version details (R-TF-022): its
+         *     submodules and examples, in the order of their paths, at most 64.
+         */
+        TerraformModuleDoc: {
+            views: components["schemas"]["TerraformModuleViewHead"][];
+        };
+        /** @description A submodule or an example of a module version with its README (R-TF-022, Q-TF-88). */
+        TerraformModuleView: {
+            repository: string;
+            /** @description The path a client writes after `//` in a module source. */
+            path: string;
+            kind: components["schemas"]["TerraformModuleViewKind"];
+            name: string;
+            /** @description The README's file name within the view's directory; empty for a view without one. */
+            readmeFile: string;
+            /** @description The README's Markdown as sanitized HTML; empty for a view without one. */
+            html: string;
+            /** @description The rendered HTML exceeded a limit of R-UI-008 and was cut. */
             truncated: boolean;
             /** Format: int32 */
             externalImagesBlocked: number;
@@ -44079,6 +44156,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerraformProviderDocPage"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getTerraformModuleView: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
+                 *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
+                 *     member that serves the version document.
+                 */
+                repository?: components["parameters"]["DocRepository"];
+            };
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+                /** @description The directory of the view below the module's root, `modules` for a submodule and `examples` for an example. */
+                kind: components["schemas"]["TerraformModuleViewKind"];
+                /** @description The view's directory name, as `metadata.moduleDocs.views` names it. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The view. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerraformModuleView"];
                 };
             };
             304: components["responses"]["NotModified"];

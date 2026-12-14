@@ -23,13 +23,16 @@ import (
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// The tables of migrations 00228, 00230, 00232, 00235 and 00236 are data (R-BAK-004, R-TF-008, R-TF-021, R-TF-023): a restore brings
-// back the rows of the stored versions with their items, the tombstones that keep a deleted number from being published again, the
-// signing keys with their sealed private keys and the signatures of a rotation, so that the restored signatures verify with the keys the
-// download answers name, and the documentation sets, of which a remote's could not be read again from its source; the reindex rebuilds
-// the rows of the versions and a published version's set from its archive, never a tombstone, a key or a signature.
+// The tables of migrations 00228, 00230, 00232, 00235, 00236 and 00271 are data (R-BAK-004, R-TF-008, R-TF-021, R-TF-022, R-TF-023): a
+// restore brings back the rows of the stored versions with their items and their modules' views, the tombstones that keep a deleted
+// number from being published again, the signing keys with their sealed private keys and the signatures of a rotation, so that the
+// restored signatures verify with the keys the download answers name, and the documentation sets, of which a remote's could not be read
+// again from its source; the reindex rebuilds the rows of the versions, a module's views and a published version's set from its archive,
+// never a tombstone, a key or a signature.
 func init() {
-	for _, t := range []string{"tf_versions", "tf_files", "tf_tombstones", "tf_signing_keys", "tf_signatures", "tf_doc_sets", "tf_doc_pages"} {
+	for _, t := range []string{
+		"tf_versions", "tf_files", "tf_tombstones", "tf_signing_keys", "tf_signatures", "tf_doc_sets", "tf_doc_pages", "tf_module_views",
+	} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}
 }
@@ -116,6 +119,11 @@ func putVersion(ctx context.Context, qs *q.Queries, v rows.Version) (bool, error
 	if err != nil {
 		return false, err
 	}
+	m, err := putViews(ctx, qs, v)
+	if err != nil {
+		return false, err
+	}
+	n += m
 	for _, f := range v.Files {
 		m, err := qs.TerraformPutFile(ctx, q.TerraformPutFileParams{
 			RepoID: v.RepoID, Name: v.Name, Version: v.Version, File: f.Name, ItemID: f.ItemID, Sha256: f.SHA256[:], Size: f.Size,
@@ -126,6 +134,29 @@ func putVersion(ctx context.Context, qs *q.Queries, v rows.Version) (bool, error
 		n += m
 	}
 	return n > 0, nil
+}
+
+// putViews writes the views of a module version and deletes those its archive no longer documents (Q-TF-88); it counts the rows it wrote
+// or deleted.
+func putViews(ctx context.Context, qs *q.Queries, v rows.Version) (int64, error) {
+	keep := make([]string, 0, len(v.Views))
+	var n int64
+	for _, mv := range v.Views {
+		readme := mv.Readme
+		if readme.Text == "" || readme.File == "" {
+			readme = rows.Readme{}
+		}
+		m, err := qs.TerraformPutView(ctx, q.TerraformPutViewParams{
+			RepoID: v.RepoID, Name: v.Name, Version: v.Version, Path: mv.Path, Readme: readme.Text, ReadmeFile: readme.File,
+		})
+		if err != nil {
+			return 0, err
+		}
+		n += m
+		keep = append(keep, mv.Path)
+	}
+	m, err := qs.TerraformDeleteViewsBut(ctx, q.TerraformDeleteViewsButParams{RepoID: v.RepoID, Name: v.Name, Version: v.Version, Keep: keep})
+	return n + m, err
 }
 
 // putProviderVersion writes the row of a provider version with its protocols and signing key, and the rows of the files it names: each
@@ -189,16 +220,16 @@ func (s *Store) ClearTombstone(ctx context.Context, tx meta.Tx, repoID int64, na
 	return qs.TerraformClearTombstone(ctx, q.TerraformClearTombstoneParams{RepoID: repoID, Name: name, Version: ver})
 }
 
-// ViewRows implements the port: the rows of the generic versions the keys name, one value per version with its files, and with readme
-// the text of a module's README.
-func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, readme bool) ([]rows.ViewRow, error) {
+// ViewRows implements the port: the rows of the generic versions the keys name, one value per version with its files, with want.Readme
+// the text of a module's README, and with want.Views a module's views without their text.
+func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, want rows.ViewWant) ([]rows.ViewRow, error) {
 	ids := make([]int64, 0, len(keys))
 	for _, k := range keys {
 		ids = append(ids, k.VersionID)
 	}
 	var list []q.TerraformViewRowsRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		list, err = qs.TerraformViewRows(ctx, q.TerraformViewRowsParams{Ids: ids, Readme: readme})
+		list, err = qs.TerraformViewRows(ctx, q.TerraformViewRowsParams{Ids: ids, Readme: want.Readme, Views: want.Views})
 		return err
 	}); err != nil {
 		return nil, err
@@ -213,6 +244,13 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, readme boo
 			if r.DocsSource != "" {
 				out[len(out)-1].Docs = &rows.DocHead{Source: r.DocsSource, Pages: int(r.DocsPages)}
 			}
+			for i, path := range r.ViewPaths {
+				mv := rows.ModuleView{Path: path}
+				if i < len(r.ViewReadmeFiles) {
+					mv.Readme.File = r.ViewReadmeFiles[i]
+				}
+				out[len(out)-1].Views = append(out[len(out)-1].Views, mv)
+			}
 		}
 		f := rows.File{Name: r.File, ItemID: r.ItemID, Size: r.Size, H1: r.H1}
 		copy(f.SHA256[:], r.Sha256)
@@ -220,6 +258,19 @@ func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey, readme boo
 		last.Files = append(last.Files, f)
 	}
 	return out, nil
+}
+
+// ModuleView implements the port: one view of a module version with its README's text (Q-TF-88).
+func (s *Store) ModuleView(ctx context.Context, repoID int64, name, ver, path string) (rows.ModuleView, bool, error) {
+	var list []q.TerraformModuleViewRow
+	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		list, err = qs.TerraformModuleView(ctx, q.TerraformModuleViewParams{RepoID: repoID, Name: name, Version: ver, Path: path})
+		return err
+	}); err != nil || len(list) == 0 {
+		return rows.ModuleView{}, false, err
+	}
+	r := list[0]
+	return rows.ModuleView{Path: r.Path, Readme: rows.Readme{File: r.ReadmeFile, Text: r.Readme}}, true, nil
 }
 
 // providerProtocols are a provider version's protocols as its row carries them, none for a module, whose column holds the empty default.

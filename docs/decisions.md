@@ -17829,10 +17829,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-62 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+64 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 62 questions</summary>
+<summary>Q-TF: 64 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17895,6 +17895,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-85](spec/formats/terraform.md#q-tf-85--a-move-leaves-a-tombstone-and-the-publishs-signature-file-in-the-source) | A move leaves a tombstone and the publish's signature file in the source | Decided by the development agent on 2026-12-14 (package M8-11) | (a), as NuGet decides it ([nuget.md](spec/formats/nuget.md) R-NUGET-006). | [ADR-480](#adr-480--the-format-contract-gains-the-copy-of-a-version-its-closure-its-rows-in-the-target-or-a-reason) |
 | [Q-TF-86](spec/formats/terraform.md#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest) | A provider's zip is a route of its own, the one that declares a client digest | Decided by the development agent | (a) The zip on `terraform.provider.zip`, which declares; `SHA256SUMS` and its signatures stay on `terraform.provider.file` | — |
 | [Q-TF-87](spec/formats/terraform.md#q-tf-87--a-virtual-repositorys-archive-address-names-the-member-whose-download-answer-named-it) | A virtual repository's archive address names the member whose download answer named it | Decided by the development agent | (a) The member in a query parameter `qdr_member` of the archive address, served by that member's own handler | — |
+| [Q-TF-88](spec/formats/terraform.md#q-tf-88--a-submodule-and-an-example-are-views-of-the-version-addressed-by-their-directory) | A submodule and an example are views of the version, addressed by their directory | Decided by the development agent | (a) A row per view in `tf_module_views`, read in the pass that reads the root's README; the details name the views, one operation answers one | — |
+| [Q-TF-89](spec/formats/terraform.md#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory) | A remote's module of a subdirectory is documented from its own directory | Decided by the development agent | (a) The fill reads the stored download answer and takes its subdirectory as the module's root; without a stored answer it stores no README | — |
 | [Q-TF-91](spec/formats/terraform.md#q-tf-91--loginv1-announces-the-client-terraform-cli-the-ports-10000-to-10010-and-the-two-endpoints-on-the-host-asked) | login.v1 announces the client terraform-cli, the ports 10000 to 10010 and the two endpoints on the host asked | Decided by the development agent on 2026-12-14 | (a) `client: terraform-cli`, `grant_types: ["authz_code"]`, the paths `/api/v1/auth/code/authorize` and `/api/v1/auth/code/token`, `ports: [10000, 10010]`; offered where the endpoint's configured surface has `api`, it takes `pat` tokens and the request is no Bastion's forward | — |
 | [Q-TF-92](spec/formats/terraform.md#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone) | An anonymous caller who may not read the repository gets login.v1 alone | Decided by the development agent on 2026-12-14 | (a) A refusal for want of a credential reaches the handler, which answers `{"login.v1":…}` alone | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login) |
 | [Q-TF-93](spec/formats/terraform.md#q-tf-93--the-setup-offers-the-clients-login-of-the-host-as-a-fold-beside-the-variable) | The setup offers the client's login of the host as a fold beside the variable | Decided by the development agent on 2026-12-14 | (a) `terraform login <host>` as a snippet of its own behind the fold "With terraform login", only for a bound host whose repository needs a credential | — |

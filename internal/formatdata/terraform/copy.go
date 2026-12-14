@@ -30,6 +30,11 @@ func (s *Store) CopyVersion(ctx context.Context, tx meta.Tx, in rows.CopyInput) 
 	if _, err := qs.TerraformCopyFiles(ctx, p); err != nil {
 		return false, err
 	}
+	if _, err := qs.TerraformCopyViews(ctx, q.TerraformCopyViewsParams{
+		TargetRepoID: in.TargetRepoID, SourceRepoID: in.SourceRepoID, Name: in.Name, Version: in.Version,
+	}); err != nil {
+		return false, err
+	}
 	key := q.TerraformCopyDocSetParams{TargetRepoID: in.TargetRepoID, SourceRepoID: in.SourceRepoID, Name: in.Name, Version: in.Version}
 	if sets, err := qs.TerraformCopyDocSet(ctx, key); err != nil || sets == 0 {
 		return err == nil, err

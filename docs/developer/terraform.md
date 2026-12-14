@@ -91,8 +91,8 @@ flowchart LR
 | [names.go](../../internal/formats/terraform/names.go) | The module address grammar of R-TF-003 (held against terraform-registry-address v0.5.0), `Normalize`, the stored layout (`ArchivePath`, `ParsePath`) |
 | [provider_names.go](../../internal/formats/terraform/provider_names.go) | The provider address grammar, `Provider`, the stored layout of a provider version (`ProviderFilePath`, `ParseProviderPath`, the folder `publisher/`), `SigningKeyPath` |
 | [version/](../../internal/formats/terraform/version/version.go) | A leaf: SemVer 2.0.0 without build metadata, the leading `v` of an upload, the memcmp-ordered key of `versionkey` |
-| [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only, no absolute name or `..`, a configuration file at the root (Q-TF-6); the README at the root, read in the same pass (`tarNames` with a `moduledoc.Finder`, `zipNames`) |
-| [moduledoc/](../../internal/formats/terraform/moduledoc/moduledoc.go) | A leaf the format and its data port share: the ranking of a README's names at the module's root (`Rank`), the bound and the clean-up of its text (`Text`, `rows.MaxReadmeBytes`), the readers `FromTarGz`, `FromZip`, `FromZipReader`, the archives' `Limits` (R-TF-022) |
+| [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only, no absolute name or `..`, a configuration file at the root (Q-TF-6); the README at the root and the views, read in the same pass (`tarNames` with a `moduledoc.Collector`, `zipNames`) |
+| [moduledoc/](../../internal/formats/terraform/moduledoc/moduledoc.go) | A leaf the format and its data port share: the ranking of a README's names at the module's root (`Rank`), the bound and the clean-up of its text (`Text`, `rows.MaxReadmeBytes`), the readers `FromTarGz`, `FromZip`, `FromZipReader`, the archives' `Limits`; the `Collector` that reads the root's README and the views `modules/<name>`, `examples/<name>` below a given root (R-TF-022, Q-TF-88) |
 | [upload.go](../../internal/formats/terraform/upload.go) | The module publish and `Inspect`: `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
 | [provider_files.go](../../internal/formats/terraform/provider_files.go) | The multipart body of a provider publish: the release's file names, the parts' bounds, the manifest's protocols |
 | [provider_zip.go](../../internal/formats/terraform/provider_zip.go), [h1.go](../../internal/formats/terraform/h1.go) | A provider zip through `untrusted.NewZip` with the bounds measured on hashicorp/aws; the `h1:` hash as Terraform records it |
@@ -341,15 +341,16 @@ sequenceDiagram
 The guide of a remote says what a team writes in `source`: the remote's bound host, `<host>/<ns>/<name>/<system>`, with a `version`
 constraint ([install.md](../../internal/formats/terraform/guide/install.md)).
 
-## A module's README
+## A module's README and views
 
-R-TF-022: the README at a module's root is read once, when the version is stored, and kept beside the version's row (Q-TF-70).
+R-TF-022: the README at a module's root and the views of its submodules and examples are read once, when the version is stored, and
+kept beside the version's row (Q-TF-70, Q-TF-88).
 
 | Where | What reads it | The archive |
 |---|---|---|
 | Publish | `readArchive` of [archive.go](../../internal/formats/terraform/archive.go), the pass that checks the archive | the uploaded body, spooled |
-| A remote's fill | `inspectRemoteModule` of [remote_modules.go](../../internal/formats/terraform/remote_modules.go) | the stored archive, already without GitHub's top directory |
-| Reindex | `moduleReadme` of [reindex.go](../../internal/formatdata/terraform/reindex.go) | the stored blob through ranged reads |
+| A remote's fill | `inspectRemoteModule` of [remote_modules.go](../../internal/formats/terraform/remote_modules.go), at the root `remoteModuleRoot` reads from the stored download answer (`StoredDocument`, Q-TF-89) | the stored archive, already without GitHub's top directory |
+| Reindex (local) | `moduleDoc` of [reindex.go](../../internal/formatdata/terraform/reindex.go) | the stored blob through ranged reads |
 
 - **Which file.** `moduledoc.Rank`: `README.md` 3, `README.markdown` and `README.txt` 2, `README` 1, the case ignored, nothing with a
   `/` in its name. A tar.gz is walked once and keeps the best; a zip tries its root entries rank by rank until one has text, so an empty
@@ -362,6 +363,11 @@ R-TF-022: the README at a module's root is read once, when the version is stored
 - **Read.** `View.Describe` asks `ViewRows` with `readme` only when the README is wanted (`formats.ViewReadme`); the details carry
   `hasReadme` alone, so the package list and the version's details never load the text. The generic README read
   (`/api/v1/packages/{id}/versions/{version}/readme`) renders and sanitizes it as every format's.
+- **Views.** `moduledoc.Collector.ViewOf` maps an entry to the root or to a view (`modules|examples/<name>/<file>`, the name 1 to 64
+  of `[A-Za-z0-9._-]`); a view gets a `Finder` of its own, at most `rows.MaxModuleViews` (64) in the archive's order, and `Module()`
+  keeps those with a README, sorted by path. Stored in `tf_module_views` (migration 00271, cascades with the version, copied by
+  `TerraformCopyViews`); `putViews` upserts each and deletes the others. The details carry `metadata.moduleDocs.views` (wiki content),
+  and `getTerraformModuleView` of [terraform_docs.go](../../internal/api/v1/terraform_docs.go) renders one view's README.
 - **Older versions.** Only the reindex fills them (Q-TF-72); there is no migration that reads blobs.
 
 ## Tests

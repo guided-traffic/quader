@@ -209,7 +209,8 @@ func refusedArchive(t *testing.T, e *modEnv, repo string) {
 // subdirectory: the stub's acme/subnet/aws lies in modules/subnet of its repository, and its location names it after "//". The download
 // answer is Quader's archive with "//modules/subnet" before the grant, as go-getter reads it; the client fetches the archive without the
 // subdirectory, which holds the whole repository (the module and the sibling it sources) without GitHub's top directory, fetched from the
-// codeload host once; a held version is answered with the subdirectory without asking the upstream (R-TF-017, Q-TF-60, Q-TF-62).
+// codeload host once; a held version is answered with the subdirectory without asking the upstream (R-TF-017, Q-TF-60, Q-TF-62). The
+// version's README is the subdirectory's, not the repository's at the archive's root (R-TF-022, Q-TF-89).
 func subdirectory(t *testing.T, e *modEnv, repo string) {
 	e.t = t
 	e.stub.Reset()
@@ -237,6 +238,11 @@ func subdirectory(t *testing.T, e *modEnv, repo string) {
 	}
 	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet); n != 1 {
 		t.Errorf("the codeload route was asked %d times, want once", n)
+	}
+	readme := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("terraform", subnet))+"/versions/2.0.0/readme", e.admin, nil)
+	if html, _ := readme.JSON(t)["html"].(string); readme.Status != http.StatusOK || !strings.Contains(html, "Release 2.0.0 of a fixture") ||
+		strings.Contains(html, "its modules lie below") {
+		t.Errorf("the README of a subdirectory's module: %d %s, want the subdirectory's", readme.Status, readme.Body)
 	}
 	before := e.stub.Counts().OfKind(terraformstub.KindModuleDownload, "")
 	e.st.Exec(`UPDATE remote_cache_entries SET expires_at = now() - interval '1 hour' WHERE repo_id = $1 AND kind = 'metadata'`, e.repoID(repo))

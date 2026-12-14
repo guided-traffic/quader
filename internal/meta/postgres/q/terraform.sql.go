@@ -231,9 +231,10 @@ func (q *Queries) TerraformCopyFiles(ctx context.Context, arg TerraformCopyFiles
 }
 
 const terraformCopyVersion = `-- name: TerraformCopyVersion :execrows
-INSERT INTO tf_versions (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by, readme, readme_file)
+INSERT INTO tf_versions (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by, readme, readme_file,
+                         interface)
 SELECT $1::bigint, v.name, v.version, v.kind, v.sort_key, $2::text,
-       now(), v.protocols, NULLIF($3::text, ''), v.readme, v.readme_file
+       now(), v.protocols, NULLIF($3::text, ''), v.readme, v.readme_file, v.interface
   FROM tf_versions v
  WHERE v.repo_id = $4::bigint AND v.name = $5::text AND v.version = $6::text
 ON CONFLICT (repo_id, name, version) DO NOTHING
@@ -256,6 +257,35 @@ func (q *Queries) TerraformCopyVersion(ctx context.Context, arg TerraformCopyVer
 		arg.TargetRepoID,
 		arg.PublishedBy,
 		arg.SignedBy,
+		arg.SourceRepoID,
+		arg.Name,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformCopyViews = `-- name: TerraformCopyViews :execrows
+INSERT INTO tf_module_views (repo_id, name, version, path, readme, readme_file, interface)
+SELECT $1::bigint, mv.name, mv.version, mv.path, mv.readme, mv.readme_file, mv.interface
+  FROM tf_module_views mv
+ WHERE mv.repo_id = $2::bigint AND mv.name = $3::text AND mv.version = $4::text
+ON CONFLICT (repo_id, name, version, path) DO NOTHING
+`
+
+type TerraformCopyViewsParams struct {
+	TargetRepoID int64
+	SourceRepoID int64
+	Name         string
+	Version      string
+}
+
+// The views of a copied module version (Q-TF-88).
+func (q *Queries) TerraformCopyViews(ctx context.Context, arg TerraformCopyViewsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformCopyViews,
+		arg.TargetRepoID,
 		arg.SourceRepoID,
 		arg.Name,
 		arg.Version,
@@ -336,6 +366,33 @@ type TerraformDeleteVersionParams struct {
 func (q *Queries) TerraformDeleteVersion(ctx context.Context, arg TerraformDeleteVersionParams) error {
 	_, err := q.db.Exec(ctx, terraformDeleteVersion, arg.RepoID, arg.Name, arg.Version)
 	return err
+}
+
+const terraformDeleteViewsBut = `-- name: TerraformDeleteViewsBut :execrows
+DELETE FROM tf_module_views
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+   AND NOT (path = ANY($4::text[]))
+`
+
+type TerraformDeleteViewsButParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+	Keep    []string
+}
+
+// The views of a module version its archive no longer documents (Q-TF-88).
+func (q *Queries) TerraformDeleteViewsBut(ctx context.Context, arg TerraformDeleteViewsButParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformDeleteViewsBut,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Keep,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const terraformDocEntries = `-- name: TerraformDocEntries :many
@@ -615,6 +672,52 @@ func (q *Queries) TerraformLockKeys(ctx context.Context, repoID int64) ([]Terraf
 	for rows.Next() {
 		var i TerraformLockKeysRow
 		if err := rows.Scan(&i.ID, &i.Fingerprint, &i.State); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const terraformModuleView = `-- name: TerraformModuleView :many
+SELECT mv.path, COALESCE(mv.readme_file, '')::text AS readme_file, COALESCE(mv.readme, '')::text AS readme
+  FROM tf_module_views mv
+ WHERE mv.repo_id = $1::bigint AND mv.name = $2::text AND mv.version = $3::text
+   AND mv.path = $4::text
+`
+
+type TerraformModuleViewParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+	Path    string
+}
+
+type TerraformModuleViewRow struct {
+	Path       string
+	ReadmeFile string
+	Readme     string
+}
+
+// One view of a module version with its README's text (R-TF-022, Q-TF-88); no row for a version without that view.
+func (q *Queries) TerraformModuleView(ctx context.Context, arg TerraformModuleViewParams) ([]TerraformModuleViewRow, error) {
+	rows, err := q.db.Query(ctx, terraformModuleView,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Path,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TerraformModuleViewRow{}
+	for rows.Next() {
+		var i TerraformModuleViewRow
+		if err := rows.Scan(&i.Path, &i.ReadmeFile, &i.Readme); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -975,6 +1078,39 @@ func (q *Queries) TerraformPutVersion(ctx context.Context, arg TerraformPutVersi
 		arg.SortKey,
 		arg.PublishedBy,
 		arg.PublishedAt,
+		arg.Readme,
+		arg.ReadmeFile,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const terraformPutView = `-- name: TerraformPutView :execrows
+INSERT INTO tf_module_views AS mv (repo_id, name, version, path, readme, readme_file)
+VALUES ($1::bigint, $2::text, $3::text, $4::text,
+        NULLIF($5::text, ''), NULLIF($6::text, ''))
+ON CONFLICT (repo_id, name, version, path) DO UPDATE SET readme = EXCLUDED.readme, readme_file = EXCLUDED.readme_file
+ WHERE (mv.readme, mv.readme_file) IS DISTINCT FROM (EXCLUDED.readme, EXCLUDED.readme_file)
+`
+
+type TerraformPutViewParams struct {
+	RepoID     int64
+	Name       string
+	Version    string
+	Path       string
+	Readme     string
+	ReadmeFile string
+}
+
+// The row of a view of a module version (Q-TF-88), counted only where it was written, so an unchanged reindex raises no revision.
+func (q *Queries) TerraformPutView(ctx context.Context, arg TerraformPutViewParams) (int64, error) {
+	result, err := q.db.Exec(ctx, terraformPutView,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Path,
 		arg.Readme,
 		arg.ReadmeFile,
 	)
@@ -1480,50 +1616,62 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
                 v.signed_by, '')::text AS signed_by,
        f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1,
-       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages
+       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages,
+       CASE WHEN $2::boolean THEN
+         COALESCE((SELECT array_agg(mv.path ORDER BY mv.path) FROM tf_module_views mv
+                    WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
+       ELSE '{}' END::text[] AS view_paths,
+       CASE WHEN $2::boolean THEN
+         COALESCE((SELECT array_agg(COALESCE(mv.readme_file, '') ORDER BY mv.path) FROM tf_module_views mv
+                    WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
+       ELSE '{}' END::text[] AS view_readme_files
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
   JOIN tf_files f ON f.repo_id = v.repo_id AND f.name = v.name AND f.version = v.version
   LEFT JOIN tf_doc_sets d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
- WHERE pv.id = ANY($2::bigint[])
+ WHERE pv.id = ANY($3::bigint[])
  ORDER BY pv.id, f.file
 `
 
 type TerraformViewRowsParams struct {
 	Readme bool
+	Views  bool
 	Ids    []int64
 }
 
 type TerraformViewRowsRow struct {
-	VersionID   int64
-	RepoID      int64
-	Name        string
-	Version     string
-	Kind        string
-	SortKey     []byte
-	PublishedBy string
-	PublishedAt time.Time
-	Protocols   []string
-	HasReadme   bool
-	ReadmeFile  string
-	Readme      string
-	SignedBy    string
-	File        string
-	ItemID      int64
-	Sha256      []byte
-	Size        int64
-	H1          string
-	DocsSource  string
-	DocsPages   int32
+	VersionID       int64
+	RepoID          int64
+	Name            string
+	Version         string
+	Kind            string
+	SortKey         []byte
+	PublishedBy     string
+	PublishedAt     time.Time
+	Protocols       []string
+	HasReadme       bool
+	ReadmeFile      string
+	Readme          string
+	SignedBy        string
+	File            string
+	ItemID          int64
+	Sha256          []byte
+	Size            int64
+	H1              string
+	DocsSource      string
+	DocsPages       int32
+	ViewPaths       []string
+	ViewReadmeFiles []string
 }
 
 // The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key,
 // each zip's h1: hash, which its details show (R-TF-013), and the head of its documentation set (R-TF-023). The signing key is the one
 // the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
-// named always and its text read only when asked for (R-TF-022): a list never carries it.
+// named always and its text read only when asked for (R-TF-022): a list never carries it; its views are named, in the order of their
+// paths, only when asked for, each with its README's file name (” for none) and never its text (Q-TF-88).
 func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsParams) ([]TerraformViewRowsRow, error) {
-	rows, err := q.db.Query(ctx, terraformViewRows, arg.Readme, arg.Ids)
+	rows, err := q.db.Query(ctx, terraformViewRows, arg.Readme, arg.Views, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -1552,6 +1700,8 @@ func (q *Queries) TerraformViewRows(ctx context.Context, arg TerraformViewRowsPa
 			&i.H1,
 			&i.DocsSource,
 			&i.DocsPages,
+			&i.ViewPaths,
+			&i.ViewReadmeFiles,
 		); err != nil {
 			return nil, err
 		}

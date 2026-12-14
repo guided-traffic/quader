@@ -40,7 +40,8 @@ DELETE FROM tf_tombstones WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = s
 -- The rows of the generic versions the package screens ask about, one row per file: a provider version's protocols and signing key,
 -- each zip's h1: hash, which its details show (R-TF-013), and the head of its documentation set (R-TF-023). The signing key is the one
 -- the download answer names: the primary key when a stored signature of it exists, else the publish's (R-TF-021). A module's README is
--- named always and its text read only when asked for (R-TF-022): a list never carries it.
+-- named always and its text read only when asked for (R-TF-022): a list never carries it; its views are named, in the order of their
+-- paths, only when asked for, each with its README's file name ('' for none) and never its text (Q-TF-88).
 SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.published_by, v.published_at,
        v.protocols, (v.readme IS NOT NULL)::boolean AS has_readme, COALESCE(v.readme_file, '')::text AS readme_file,
        CASE WHEN sqlc.arg(readme)::boolean THEN COALESCE(v.readme, '') ELSE '' END::text AS readme,
@@ -49,7 +50,15 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
                   WHERE k.repo_id = v.repo_id AND k.state = 'primary' AND s.name = v.name AND s.version = v.version),
                 v.signed_by, '')::text AS signed_by,
        f.file, f.item_id, f.sha256, f.size, COALESCE(f.h1, '')::text AS h1,
-       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages
+       COALESCE(d.source, '')::text AS docs_source, COALESCE(d.pages, 0)::int AS docs_pages,
+       CASE WHEN sqlc.arg(views)::boolean THEN
+         COALESCE((SELECT array_agg(mv.path ORDER BY mv.path) FROM tf_module_views mv
+                    WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
+       ELSE '{}' END::text[] AS view_paths,
+       CASE WHEN sqlc.arg(views)::boolean THEN
+         COALESCE((SELECT array_agg(COALESCE(mv.readme_file, '') ORDER BY mv.path) FROM tf_module_views mv
+                    WHERE mv.repo_id = v.repo_id AND mv.name = v.name AND mv.version = v.version), '{}')
+       ELSE '{}' END::text[] AS view_readme_files
   FROM package_versions pv
   JOIN packages pk ON pk.id = pv.package_id
   JOIN tf_versions v ON v.repo_id = pk.repo_id AND v.name = pk.name AND v.version = pv.version
@@ -57,6 +66,27 @@ SELECT pv.id AS version_id, v.repo_id, v.name, v.version, v.kind, v.sort_key, v.
   LEFT JOIN tf_doc_sets d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[])
  ORDER BY pv.id, f.file;
+
+-- name: TerraformModuleView :many
+-- One view of a module version with its README's text (R-TF-022, Q-TF-88); no row for a version without that view.
+SELECT mv.path, COALESCE(mv.readme_file, '')::text AS readme_file, COALESCE(mv.readme, '')::text AS readme
+  FROM tf_module_views mv
+ WHERE mv.repo_id = sqlc.arg(repo_id)::bigint AND mv.name = sqlc.arg(name)::text AND mv.version = sqlc.arg(version)::text
+   AND mv.path = sqlc.arg(path)::text;
+
+-- name: TerraformPutView :execrows
+-- The row of a view of a module version (Q-TF-88), counted only where it was written, so an unchanged reindex raises no revision.
+INSERT INTO tf_module_views AS mv (repo_id, name, version, path, readme, readme_file)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(path)::text,
+        NULLIF(sqlc.arg(readme)::text, ''), NULLIF(sqlc.arg(readme_file)::text, ''))
+ON CONFLICT (repo_id, name, version, path) DO UPDATE SET readme = EXCLUDED.readme, readme_file = EXCLUDED.readme_file
+ WHERE (mv.readme, mv.readme_file) IS DISTINCT FROM (EXCLUDED.readme, EXCLUDED.readme_file);
+
+-- name: TerraformDeleteViewsBut :execrows
+-- The views of a module version its archive no longer documents (Q-TF-88).
+DELETE FROM tf_module_views
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
+   AND NOT (path = ANY(sqlc.arg(keep)::text[]));
 
 -- name: TerraformStored :many
 -- The versions of a package a repository serves, newest first by the time they were published: a file of each is live, and no
@@ -319,12 +349,21 @@ SELECT p.title, p.subcategory, p.description, p.body, p.truncated FROM tf_doc_pa
 -- The row of a version a copy gives another repository (storage.md R-STOR-019, formats/terraform.md Q-TF-85): the source's row under the
 -- target, published by the copy's actor at the copy's transaction time, a provider version signed by the target's key; a row the target keeps
 -- already stays as it is.
-INSERT INTO tf_versions (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by, readme, readme_file)
+INSERT INTO tf_versions (repo_id, name, version, kind, sort_key, published_by, published_at, protocols, signed_by, readme, readme_file,
+                         interface)
 SELECT sqlc.arg(target_repo_id)::bigint, v.name, v.version, v.kind, v.sort_key, sqlc.arg(published_by)::text,
-       now(), v.protocols, NULLIF(sqlc.arg(signed_by)::text, ''), v.readme, v.readme_file
+       now(), v.protocols, NULLIF(sqlc.arg(signed_by)::text, ''), v.readme, v.readme_file, v.interface
   FROM tf_versions v
  WHERE v.repo_id = sqlc.arg(source_repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
 ON CONFLICT (repo_id, name, version) DO NOTHING;
+
+-- name: TerraformCopyViews :execrows
+-- The views of a copied module version (Q-TF-88).
+INSERT INTO tf_module_views (repo_id, name, version, path, readme, readme_file, interface)
+SELECT sqlc.arg(target_repo_id)::bigint, mv.name, mv.version, mv.path, mv.readme, mv.readme_file, mv.interface
+  FROM tf_module_views mv
+ WHERE mv.repo_id = sqlc.arg(source_repo_id)::bigint AND mv.name = sqlc.arg(name)::text AND mv.version = sqlc.arg(version)::text
+ON CONFLICT (repo_id, name, version, path) DO NOTHING;
 
 -- name: TerraformCopyFiles :execrows
 -- The rows of the files a copy linked: each source file's row on the target item linked to its blob; a file the copy left out (the
@@ -356,3 +395,4 @@ SELECT s.signature
   FROM tf_versions v
   JOIN tf_signatures s ON s.repo_id = v.repo_id AND s.name = v.name AND s.version = v.version AND s.fingerprint = v.signed_by
  WHERE v.repo_id = sqlc.arg(repo_id)::bigint AND v.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text;
+
