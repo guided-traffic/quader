@@ -164,7 +164,7 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
 
 ### Only the database was lost
 
-Stop the old installation, then add `--set restore.existingBlobs=reuse`: it keeps the objects,
+With the old installation stopped, `--set restore.existingBlobs=reuse` keeps the objects,
 [pauses deletions](storage.md#deletions-paused) and [fences the old one](monitor.md#readiness-checks).
 
 ## Restore to a point in time
